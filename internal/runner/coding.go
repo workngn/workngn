@@ -28,22 +28,23 @@ func (r *Runner) codingTools() []api.CodingTool {
 	return all
 }
 
-// aiService is who answers OpenCode, and with which model. The owner of the computer chooses both here. The server
-// never gets the address, and hears the name of the model only from a run that used it.
-type aiService struct{ Address, Model string }
-
 // codingFor returns the tool of a run, if this program can start it and the computer's owner allows it in the
 // project's folder. The server is asked for neither. This is looked at before each start, also when a run goes on.
 func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error) {
 	var coding tool.Tool
-	allowed := false
+	allowed, noService := false, false
 	switch name := codingOf(run); {
 	case name == api.ToolClaude:
 		return r.claude(), nil
 	case name == api.ToolCodex && r.codexOn:
 		coding, allowed = r.codex(), chosen.Codex
 	case name == api.ToolOpenCode && r.openCodeOn:
-		coding, allowed = r.openCode(), chosen.OpenCode
+		service, err := r.openCodeAI()
+		if err != nil {
+			return nil, err
+		}
+		coding, allowed = r.openCode(service), chosen.OpenCode
+		noService = service == (aiService{})
 	default:
 		return nil, errors.New("this version of the runner can't work with the agent's coding tool")
 	}
@@ -51,13 +52,13 @@ func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error
 		prefix, _, _ := strings.Cut(run.Ticket, "-")
 		return nil, errors.New("the owner of this computer hasn't allowed " + coding.Name().Title() + " for this project. To allow it, type there: workbench-runner rules " + prefix + " --change")
 	}
-	if coding.Name() == tool.OpenCode && r.openCodeAI == (aiService{}) {
+	if noService {
 		return nil, errNoAIService
 	}
 	return coding, nil
 }
 
-var errNoAIService = errors.New("the owner of this computer hasn't chosen an AI service for OpenCode yet")
+var errNoAIService = errors.New("the owner of this computer hasn't chosen an AI service for OpenCode yet. To choose one, type there: workbench-runner opencode <address> <model>")
 
 // madeUpKey is all that the pretend Codex gets. The person's own key is one of Anthropic, so it must never go to
 // OpenAI. Before the real Codex can start, a computer must be able to keep a second key.

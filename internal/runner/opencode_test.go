@@ -59,7 +59,10 @@ func openCodeProject(t *testing.T) (w *session, git func(args ...string) string)
 	t.Cleanup(model.Close)
 	w.runner.Helper = []string{self, HelperCommand}
 	w.runner.find = exec.LookPath
-	w.runner.openCodeOn, w.runner.openCodeAI = true, aiService{Address: model.URL + "/v1", Model: localModel}
+	w.runner.openCodeOn = true
+	if _, err := w.asks(func() error { return w.runner.ChooseOpenCodeAI(t.Context(), model.URL+"/v1/", localModel) }, "yes"); err != nil {
+		t.Fatal(err)
+	}
 	return w, git
 }
 
@@ -114,11 +117,13 @@ func TestOpenCodeNeedsAYes(t *testing.T) {
 	refused("workbench-runner rules APP --change")
 	w.runner.codexOn = false
 	w.allowOpenCode()
-	service := w.runner.openCodeAI
-	w.runner.openCodeAI = aiService{}
-	refused("hasn't chosen an AI service")
-	w.runner.openCodeAI, w.runner.openCodeOn = service, false
+	w.runner.openCodeOn = false
 	refused("can't work with")
+	w.runner.openCodeOn = true
+	if err := w.runner.ForgetOpenCodeAI(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	refused("workbench-runner opencode <address> <model>")
 	if copies, _ := filepath.Glob(filepath.Join(w.runner.home, "workbench-runs", "*")); len(copies) > 0 {
 		t.Error(copies)
 	}
@@ -177,13 +182,16 @@ func TestATicketWithOpenCode(t *testing.T) {
 func TestOpenCodeGetsNoKey(t *testing.T) {
 	w, _ := openCodeProject(t)
 	w.allowOpenCode()
-	w.runner.openCodeAI = aiService{Address: "https://api.openai.com/v1", Model: "gpt-6.1-sol"}
-	if w.runner.keyFor(w.runner.openCode()) != nil {
+	company := aiService{Address: "https://api.openai.com/v1", Model: "gpt-6.1-sol"}
+	if w.runner.keyFor(w.runner.openCode(company)) != nil {
 		t.Error("it gets a key")
 	}
-	_, log, _ := w.whole(withOpenCode(aRun))
-	if !strings.Contains(w.text(), "needs a key for this AI service") {
-		t.Errorf("%s %s", log, w.text())
+	write(t, w.runner.openCodeAIPath(), `{"address":"https://api.openai.com/v1","model":"gpt-6.1-sol"}`) // by hand
+	if _, err := w.runner.codingFor(withOpenCode(aRun), rules{OpenCode: true}); err == nil || !strings.Contains(err.Error(), "a program on this computer") {
+		t.Error(err)
+	}
+	if found := w.runner.lookForOpenCode(t.Context()); found.State != api.ToolFound {
+		t.Errorf("%+v", found)
 	}
 }
 
@@ -197,12 +205,50 @@ func TestWhatTheServerHearsAboutOpenCode(t *testing.T) {
 		}
 	}
 	hears(api.ToolReady, "2.6.7", true)
-	service := w.runner.openCodeAI
-	w.runner.openCodeAI = aiService{}
-	hears(api.ToolFound, "", true)
-	w.runner.openCodeAI, w.runner.openCodeOn = service, false
+	w.runner.openCodeOn = false
 	hears(api.ToolFound, "", false)
+	w.runner.openCodeOn = true
+	if err := w.runner.ForgetOpenCodeAI(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	hears(api.ToolFound, "", true)
 	if tool.OpenCodeIsOn() {
 		t.Error("an ordinary program has it on")
+	}
+}
+
+// Only a program on this computer can be chosen, and only after a yes.
+func TestChoosingAnAIServiceForOpenCode(t *testing.T) {
+	t.Parallel()
+	w := connected(t)
+	choose := func(address, model string, answers ...string) (string, error) {
+		return w.asks(func() error { return w.runner.ChooseOpenCodeAI(t.Context(), address, model) }, answers...)
+	}
+	const local = "http://127.0.0.1:11434/v1"
+	for _, address := range []string{"https://api.openai.com/v1", "http://ana:hunter2@127.0.0.1/v1", "http://192.168.1.7:11434/v1", "https://example.com/v1", "http://127.0.0.1.example.com/v1", ""} {
+		if _, err := choose(address, "coder"); err == nil || !strings.Contains(err.Error(), "a program on this computer") || strings.Contains(err.Error(), "hunter2") {
+			t.Errorf("%s: %v", address, err)
+		}
+	}
+	if _, err := choose(local, "--two words"); err == nil {
+		t.Error("this is no model")
+	}
+	if _, err := choose(local, "coder", "no"); err == nil || there(w.runner.openCodeAIPath()) {
+		t.Error("the no doesn't count")
+	}
+	if shown, err := choose("http://localhost:11434/v1/", "coder:7b", "yes"); err != nil || !strings.Contains(shown, "one that you trust") {
+		t.Fatal(err, shown)
+	}
+	if now, err := w.runner.openCodeAI(); err != nil || now != (aiService{local, "coder:7b"}) {
+		t.Errorf("%+v %v", now, err)
+	}
+	if shown, err := w.asks(w.runner.ShowOpenCodeAI); err != nil || !strings.Contains(shown, "coder:7b at "+local) {
+		t.Error(err, shown)
+	}
+	if err := w.runner.ForgetOpenCodeAI(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if shown, err := w.asks(w.runner.ShowOpenCodeAI); err != nil || !strings.Contains(shown, "No AI service") {
+		t.Error(err, shown)
 	}
 }

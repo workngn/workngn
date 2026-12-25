@@ -81,3 +81,14 @@ func TestABadAddress(t *testing.T) {
 		}
 	}
 }
+
+// No released runner can start OpenCode, so none may talk of it.
+func TestNothingAboutOpenCode(t *testing.T) {
+	var out, errOut bytes.Buffer
+	if run(t.Context(), []string{"help"}, nil, &out, io.Discard); strings.Contains(strings.ToLower(out.String()), "opencode") {
+		t.Error("the help names it")
+	}
+	if code := run(t.Context(), []string{"opencode"}, nil, io.Discard, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") {
+		t.Errorf("code=%d err=%q", code, errOut.String())
+	}
+}
