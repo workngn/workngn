@@ -16,7 +16,7 @@
 
 - **Chat:** channels, private channels, direct messages, threads, reactions, files, mentions and search. New messages appear by themselves.
 - **Tickets:** projects with a board and a list, labels, priorities and linked tickets. A ticket made from a thread keeps its conversation.
-- **Your overview:** an inbox for what waits for you, and one page with everything that is assigned to you.
+- **Your overview:** your inbox shows what waits for you. "My work" shows the open tickets assigned to you.
 - **Your team:** invite links, owners and members, and an export of the public channels.
 - **Every screen:** on a computer and a phone, with a keyboard, in light and dark.
 
@@ -47,7 +47,7 @@ cd workngn
 make dev
 ```
 
-Open <http://127.0.0.1:5173> and create the first account, with the setup code that the server prints in the terminal. Ctrl+C stops it. If a tool isn't found, [Work on Workngn](CONTRIBUTING.md#1-start-it) helps.
+Open <http://127.0.0.1:5173> and create the first account, with the setup code that the server prints in the terminal. Ctrl+C stops the page and the server. `make stop` stops the database too. If a tool isn't found, [Work on Workngn](CONTRIBUTING.md#1-start-it) helps.
 
 ## Install it for your team
 
