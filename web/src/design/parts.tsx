@@ -128,6 +128,7 @@ export function SendButton<Success extends { ok: true }>(
  * It starts on the safe button, and Escape gives the safe answer too.
  */
 export function Question(props: {
+  ref?: Ref<HTMLFieldSetElement>;
   /** With a title, it stands in a card that nobody overlooks. */
   title?: string;
   text: string;
@@ -144,6 +145,7 @@ export function Question(props: {
   const question = (
     <fieldset
       className="w-question"
+      ref={props.ref}
       aria-labelledby={id}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key !== "Escape") return;

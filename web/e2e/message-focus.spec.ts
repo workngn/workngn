@@ -65,3 +65,55 @@ test("the first earlier message or reply takes the button's place", {
     await expect(first).toBeFocused();
   }
 });
+
+test("the only message leaves the keyboard at the writer or the read-only list", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.page.getByRole("link", { name: "All channels" }).first().click();
+  await ana.button("Create channel").click();
+  await ana.page.getByLabel("Name").fill("plans");
+  await ana.button("Create channel").click();
+  const writer = ana.page.getByRole("textbox", { name: "Message #plans" });
+  await writer.fill("Lunch?");
+  await writer.press("Enter");
+  const row = ana.message("Lunch?");
+  await row.getByRole("button", { name: "React" }).press("Enter");
+  await row.getByRole("button", { name: "👍", exact: true }).press("Enter");
+  await bo.page.goto(ana.page.url());
+  const reading = bo.message("Lunch?");
+  const reaction = reading.getByRole("button", { name: "👍 Ana" });
+  await reaction.focus();
+  await row.getByRole("button", { name: "👍 You" }).press("Enter");
+  await expect(reading).toBeFocused();
+
+  await row.getByRole("button", { name: "Delete", exact: true }).press("Enter");
+  await ana.button("Delete message").press("Enter");
+  await expect(writer).toBeFocused();
+  await expect(bo.page.locator(".channel .messages")).toBeFocused();
+});
+
+test("after leaving or archiving a channel, the keyboard is on its name", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page, button } = ana;
+  for (const [name, action] of [
+    ["plans", "Leave channel"],
+    ["ideas", "Archive channel"],
+  ] as const) {
+    await page.getByRole("link", { name: "All channels" }).first().click();
+    await button("Create channel").click();
+    await page.getByLabel("Name").fill(name);
+    await button("Create channel").click();
+    await page.getByText("Channel settings").click();
+    await button(action).press("Enter");
+    if (action === "Archive channel") {
+      await expect(button("Keep channel open")).toBeFocused();
+      await button(action).press("Enter");
+    }
+    await expect(
+      page.getByRole("heading", { name: `# ${name}` }),
+    ).toBeFocused();
+  }
+});

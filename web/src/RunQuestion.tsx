@@ -120,7 +120,7 @@ export function RunQuestion(props: Props) {
         <Card>
           <h3 className="run-question-title">{run.agent.name} asked</h3>
           <QuestionText question={latest} />
-          <p className="run-question-hint">
+          <p className="run-question-hint" ref={outcome}>
             This run is over, so nobody can answer it any more.
           </p>
         </Card>

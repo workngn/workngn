@@ -1,13 +1,6 @@
-import {
-  type ComponentProps,
-  type KeyboardEvent,
-  useContext,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type KeyboardEvent, useContext, useId, useRef, useState } from "react";
 import { Button, Buttons, Field } from "./design";
+import { onFocusLost } from "./focus";
 import { Say } from "./JustArrived";
 import { commonEmoji, type Reaction, whoReacted } from "./reactions";
 import "./reactions.css";
@@ -27,7 +20,9 @@ type Props = {
  * without pressing, so it gets a button for the names.
  */
 export function Reactions(props: Props) {
-  const { reactions, me, canReact, onChoose, onFocusLost } = props;
+  const { reactions, me, canReact, onChoose } = props;
+  const follow = (button: HTMLButtonElement | null) =>
+    onFocusLost(button, props.onFocusLost);
   const [high, setHigh] = useState(false); // then there is more room for the names below
   const [open, setOpen] = useState(false);
   const names = useId();
@@ -40,9 +35,10 @@ export function Reactions(props: Props) {
           const mine = people.some(({ id }) => id === me);
           const who = whoReacted(people, me);
           return (
-            <ReactionButton
+            <Button
+              className="reaction"
               key={emoji}
-              onFocusLost={onFocusLost}
+              ref={follow}
               aria-pressed={mine}
               aria-label={`${emoji} ${who}`}
               aria-disabled={canReact ? undefined : true}
@@ -52,12 +48,13 @@ export function Reactions(props: Props) {
             >
               {emoji} {people.length}
               <span className="reaction-who">{who}</span>
-            </ReactionButton>
+            </Button>
           );
         })}
         <Button
           kind="quiet"
           className="reaction-names-button"
+          ref={follow}
           aria-expanded={open}
           aria-controls={open ? names : undefined}
           onClick={() => setOpen(!open)}
@@ -76,25 +73,6 @@ export function Reactions(props: Props) {
       )}
     </>
   );
-}
-
-type ReactionButtonProps = ComponentProps<"button"> & {
-  onFocusLost: () => void;
-};
-
-function ReactionButton({ onFocusLost, ...rest }: ReactionButtonProps) {
-  const button = useRef<HTMLButtonElement>(null);
-  const lost = useRef(onFocusLost);
-  lost.current = onFocusLost;
-  useLayoutEffect(() => {
-    const { current } = button;
-    // Someone else can take the last one back while the keyboard is on it. This runs just
-    // before the button leaves the page.
-    return () => {
-      if (current && current === document.activeElement) lost.current();
-    };
-  }, []);
-  return <Button ref={button} className="reaction" {...rest} />;
 }
 
 type PickerProps = {
