@@ -97,3 +97,12 @@ test("on a phone, the question about @channel leaves the last message in view", 
   };
   await expect.poll(covered).toBeLessThanOrEqual(0);
 });
+
+test("a separate accent after @ still finds Bo", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await ana.writeBox.fill("Cafe\u0301 @BO\u0301");
+  await expect(list(ana).getByRole("option")).toHaveText([/Bo$/]);
+  await ana.writeBox.press("Enter");
+  await expect(ana.writeBox).toHaveValue("Cafe\u0301 @Bo ");
+  await expect(told(ana, "This tells Bo.")).toBeVisible();
+});

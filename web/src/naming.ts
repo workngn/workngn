@@ -59,8 +59,11 @@ export function follow(
     if (one.start < oldEnd && endOf(one) > from) return [];
     const moved = one.start >= oldEnd ? newEnd - oldEnd : 0;
     const next = { ...one, start: one.start + moved };
-    const [left = "", right = ""] = [after[next.start - 1], after[endOf(next)]];
-    return /[\p{L}\p{N}]/u.test(left + right) ? [] : [next];
+    const left = after.slice(Math.max(0, next.start - 2), next.start);
+    const right = after.slice(endOf(next), endOf(next) + 2);
+    return /[\p{L}\p{N}\p{M}]$/u.test(left) || /^[\p{L}\p{N}\p{M}]/u.test(right)
+      ? []
+      : [next];
   });
 }
 
@@ -125,7 +128,7 @@ export function inCode(text: string): boolean {
 
 type Nameless = Pick<Somebody, "name">;
 const firstName = ({ name }: Nameless) => name.split(/\s/)[0] ?? name;
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+const comparable = (name: string) => name.normalize().toLowerCase();
 
 /**
  * People who can't see the place, but whose name somebody typed by hand after "@": all of it, or
@@ -136,21 +139,28 @@ export function typedOutsiders(
   outside: Somebody[],
   inside: Nameless[],
 ): Somebody[] {
-  /** Whether a name stands at a place, and not only the start of a longer word. */
-  const standsAt = (from: number, name: string) =>
-    same(text.slice(from, from + name.length), name) &&
-    !/[\p{L}\p{N}]/u.test(text[from + name.length] ?? "");
   const found = new Set<Somebody>();
-  for (const { index } of text.matchAll(/(?<![\p{L}\p{N}])@/gu)) {
+  for (const { index } of text.matchAll(/(?<![\p{L}\p{N}\p{M}])@/gu)) {
     if (names.some(({ start }) => start === index)) continue;
     if (inCode(text.slice(0, index))) continue;
-    const from = index + 1;
-    if (inside.some(({ name }) => standsAt(from, name))) continue;
-    const whole = outside.filter(({ name }) => standsAt(from, name));
+    // Keep the original offsets for chosen names and code. Only compare normalized text.
+    const typed = comparable(text.slice(index + 1));
+    const standsAt = (name: string) => {
+      const wanted = comparable(name);
+      return (
+        typed.startsWith(wanted) &&
+        !/^[\p{L}\p{N}\p{M}]/u.test(typed.slice(wanted.length))
+      );
+    };
+    if (inside.some(({ name }) => standsAt(name))) continue;
+    const whole = outside.filter(({ name }) => standsAt(name));
     const first = outside.filter(
       (one) =>
-        standsAt(from, firstName(one)) &&
-        !inside.some((other) => same(firstName(other), firstName(one))),
+        standsAt(firstName(one)) &&
+        !inside.some(
+          (other) =>
+            comparable(firstName(other)) === comparable(firstName(one)),
+        ),
     );
     for (const one of whole.length > 0 ? whole : first) found.add(one);
   }
