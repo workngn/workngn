@@ -1,9 +1,0 @@
-{
-  "name": "workngn-api-types",
-  "private": true,
-  "description": "Only the generator of web/src/api/schema.gen.ts, with a TypeScript of its own, because it doesn't work with version 7. Nothing of it ends up inside the page.",
-  "devDependencies": {
-    "openapi-typescript": "7.13.0",
-    "typescript": "5.9.3"
-  }
-}

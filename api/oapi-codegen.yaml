@@ -1,8 +1,0 @@
-# Settings for the tool that turns openapi.yaml into Go code.
-package: api
-output: internal/api/api.gen.go
-generate:
-  models: true # the data types
-  std-http-server: true # the routes, using only Go's standard library
-output-options:
-  skip-prune: true # also generate types that no request uses yet

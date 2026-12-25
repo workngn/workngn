@@ -1,6 +1,0 @@
-{
-  "name": "workngn-desktop-tool",
-  "private": true,
-  "description": "Only Tauri's own tool, which packs the app. Nothing of it ends up inside the app.",
-  "devDependencies": { "@tauri-apps/cli": "2.13.1" }
-}

@@ -1,5 +1,0 @@
-# The finished site, made by pnpm build
-dist/
-
-# Pictures of the finished pages, to look at
-.preview/
