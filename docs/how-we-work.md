@@ -19,7 +19,7 @@ Until the agents have accounts of their own, which will be marked as automated, 
 
 ## From an idea to `main`
 
-1. **Issue.** It says what people can do afterwards, and when it's done. One issue for each piece of work.
+1. **Issue.** It says why, and when it's done. One issue for each piece of work.
 2. **Design,** only if the work is large or hard to undo. It's a [discussion](https://github.com/workngn/workngn/discussions) with the choices, what each costs us and a recommendation. The decision goes into the [decision notes](decisions/).
 3. **Ready.** A maintainer sets the label `ready`. Nobody starts without it.
 4. **Draft pull request.** Opened early, with one topic, and "Closes #" with the number of its issue. Pictures, if people see a change.
@@ -30,6 +30,27 @@ Until the agents have accounts of their own, which will be marked as automated, 
 **Dangerous work** is who may see what, sign-in, keys, money, database changes, losing people's work, and code that ends programs or deletes files. The label is `core-team-only`, and the owner merges it.
 
 What was built before the project became public has no issues or pull requests here. The [features](https://workngn.ai/features/) say what works today.
+
+## What an issue and a pull request say
+
+Somebody who has never seen the project should understand them. The [templates](../.github) have these parts as headings. The names stay as they are here, so that a program can find them, too. Any other part with nothing to say is left out, never filled.
+
+| Text | Always | If there is something to say |
+|---|---|---|
+| **A problem** | What happens, What should happen, How to see it | Where, Who it hits, Done when, Where to begin |
+| **A task** | Why, What people can do afterwards, Done when | Not part of it, Decided, Where to begin, Depends on |
+| **A pull request** | Why, What people notice, Tested | For the reviewer, Not tested, What could go wrong |
+
+- **The reason comes first.** "Why" says what is hard today and for whom, before any file or function.
+- **"Done when" can be checked by a person.** A plan of the code belongs under "Where to begin", or nowhere.
+- **"Tested" means that somebody ran it and saw it pass.** What nobody ran stands under "Not tested".
+- **As long as needed.** A change with one point needs three or four sentences in all. For several points, a table shows what was before and what is now. Dangerous work and very large changes say what could go wrong and how to go back.
+- **The last line of a pull request** is "Closes #12", "Part of #12", or "No issue:" with the reason. If people see a change, there is a picture, or "No picture:" with the reason.
+- **An issue that only looks for something** gets its findings in short form, under "What was found". If nobody has tried them, it says that they come from reading the code. What we repair gets an issue of its own, and then the first one closes. A finding about security never stands there.
+- **Labels.** An issue has one `team-…` label, and says with `bug`, `enhancement` or `documentation` what it is. Its pull request has the same ones. When an issue closes, `ready`, `in-progress` and `in-review` go away.
+- **When something changes, the text changes too.** A decision goes into the issue itself, not only into a comment.
+
+The words follow ["Voice"](brand.md#voice). No tool and no AI is named as author, and [what isn't public](#what-isnt-public) stays out.
 
 ## Where things are
 

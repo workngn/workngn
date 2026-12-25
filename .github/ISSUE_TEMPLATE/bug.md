@@ -1,16 +1,28 @@
 ---
 name: Something doesn't work
-about: Tell us what went wrong
+about: Tell us what went wrong. Three sentences are enough to begin
 labels: bug
 ---
 
 <!-- Is it a security hole? Then don't write it here. SECURITY.md says how to tell us. -->
 <!-- Leave out passwords, keys and other people's messages, also in pictures. -->
+<!-- Delete every part that you can't answer. -->
 
-**What did you do?** Step by step, if you can.
+### What happens
 
-**What happened?**
 
-**What did you expect?**
+### What should happen
 
-**Where?** The browser or the desktop app, and the version of Workngn.
+
+### How to see it
+<!-- Step by step, from the page you begin on. "It happened once, and I don't know how" also helps. -->
+
+1.
+
+### Where
+<!-- The browser or the desktop app, on which computer or phone, and the version of Workngn: click your name at the foot of the menu. -->
+
+
+### Who it hits
+<!-- And how badly. Such as: everyone with a long thread. Nothing is lost, but they have to search. -->
+
