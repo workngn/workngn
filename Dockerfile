@@ -22,17 +22,17 @@ COPY --from=page /build/web/dist ./web/dist
 RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -trimpath -tags page \
 	-ldflags "-X workbench/internal/buildinfo.Version=$(cat VERSION 2>/dev/null || echo dev)" -o /server ./cmd/server
 
-FROM alpine:3.24
+FROM alpine:3.25
 # The certificates are for mail servers and AI services. pg_dump and pg_restore make backups, and must
 # be at least as new as the database in compose.yaml.
-RUN apk add --no-cache ca-certificates tzdata postgresql18-client \
+RUN apk add --no-cache ca-certificates tzdata postgresql19-client \
 	&& adduser -D -H -u 10001 workngn \
 	&& install -d -o workngn -g workngn -m 755 /data/password \
 	&& install -d -o workngn -g workngn -m 700 /data/secrets /data/files
 COPY --from=server /server /usr/local/bin/server
 COPY deploy/workngn.sh /usr/local/bin/workngn
-ENV PATH=/usr/libexec/postgresql18:$PATH
-ENV PASSWORD_FOLDER=/data/password SECRETS_FOLDER=/data/secrets FILES_FOLDER=/data/files LISTEN_ADDR=0.0.0.0:8080
+ENV PATH=/usr/libexec/postgresql19:$PATH
+ENV PASSWORD_FOLDER=/data/password SECRETS_FOLDER=/data/secrets DATABASE_FOLDER=/data/database FILES_FOLDER=/data/files LISTEN_ADDR=0.0.0.0:8080
 USER workngn
 EXPOSE 8080
 ENTRYPOINT ["workngn"]

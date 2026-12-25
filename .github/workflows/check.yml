@@ -108,7 +108,7 @@ jobs:
     # An empty Postgres, deleted after the run. Only this run can reach it, so it needs no password.
     services: &postgres
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:

@@ -14,7 +14,8 @@ x-logging: &logging
   options: { max-size: 10m, max-file: "5" }
 
 services:
-  # Creates the database's password and the key for secrets on the first start, then ends.
+  # Creates the database's password and the key for secrets on the first start, then ends. It stops
+  # everything if the data is from another main version of Postgres.
   prepare:
     <<: *server
     command: prepare
@@ -22,9 +23,14 @@ services:
     volumes:
       - password:/data/password
       - secrets:/data/secrets
+      - type: volume
+        source: database
+        target: /data/database
+        read_only: true
+        volume: { nocopy: true }
 
   database:
-    image: postgres:18-alpine
+    image: postgres:19-alpine # another main version needs a way for existing data: docs/own-server.md
     user: postgres
     restart: unless-stopped
     depends_on:

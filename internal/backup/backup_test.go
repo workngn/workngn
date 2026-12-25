@@ -127,6 +127,9 @@ func TestBrokenBackups(t *testing.T) {
 		if _, err := Restore(t.Context(), fresh.address, fresh.folder, bytes.NewReader(content)); err == nil {
 			t.Fatalf("%s: it says that all is well", name)
 		}
+		if _, err := Check(bytes.NewReader(content)); err == nil {
+			t.Errorf("%s: the check says that all is well", name)
+		}
 		fresh.expectNothing(name)
 	}
 	restore("empty", nil)
@@ -204,6 +207,9 @@ func TestABackupFromANewerVersion(t *testing.T) {
 	if _, err := Restore(t.Context(), fresh.address, fresh.folder, bytes.NewReader(copied)); !errors.Is(err, database.ErrNewer) {
 		t.Errorf("%v", err)
 	}
+	if _, err := Check(bytes.NewReader(copied)); !errors.Is(err, database.ErrNewer) {
+		t.Errorf("the check: %v", err)
+	}
 	fresh.expectNothing("a newer backup")
 }
 
@@ -222,6 +228,9 @@ func TestAMissingFile(t *testing.T) {
 	copied, report := old.backUp()
 	if report != (Report{Files: 1, Missing: 1}) {
 		t.Errorf("backup: %+v", report)
+	}
+	if report, err := Check(bytes.NewReader(copied)); err != nil || report != (Report{Files: 1, Missing: 1}) {
+		t.Errorf("check: %+v, %v", report, err)
 	}
 	fresh := emptyPlace(t)
 	if report, err := Restore(t.Context(), fresh.address, fresh.folder, bytes.NewReader(copied)); err != nil || report != (Report{Files: 1, Missing: 1}) {

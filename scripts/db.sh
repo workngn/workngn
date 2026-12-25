@@ -21,6 +21,16 @@ start() {
 			echo "Port $port is already in use" >&2
 			exit 1
 		fi
+		# Postgres can't read the data of another main version, and says so only in its log.
+		if [ -s "$data/PG_VERSION" ]; then
+			was=$(cat "$data/PG_VERSION")
+			now=$(pg_ctl --version | sed -E 's/^[^0-9]*([0-9]+).*/\1/')
+			if [ "$was" != "$now" ]; then
+				echo "The data in .dev/postgres is from Postgres $was, and pg_ctl is version $now. Nothing was changed." >&2
+				echo "Put Postgres $was first in your PATH, or delete the data and start anew with: scripts/db.sh reset" >&2
+				exit 1
+			fi
+		fi
 		if [ ! -d "$data" ]; then
 			mkdir -p .dev
 			# The builtin locale sorts text the same way on macOS and Linux.

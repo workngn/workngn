@@ -49,11 +49,11 @@ jobs:
           web: true
           cache: false
       # The upgrade needs the same Postgres as compose.yaml, and its pg_dump.
-      - name: Install Postgres 18
+      - name: Install Postgres 19
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y --no-install-recommends postgresql-18
-          echo /usr/lib/postgresql/18/bin >>"$GITHUB_PATH"
+          sudo apt-get install -y --no-install-recommends postgresql-19
+          echo /usr/lib/postgresql/19/bin >>"$GITHUB_PATH"
       - run: scripts/release.sh "${TAG#v}" "refs/tags/$TAG"
       # For the ARM64 image. Both also start a program of others, so that is an exact copy too.
       - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0

@@ -43,7 +43,7 @@ import (
 )
 
 const (
-	usage       = "usage: server migrate|serve|reset-link EMAIL|backup|restore|version|new-secrets-key"
+	usage       = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key"
 	newKey      = "new-secrets-key"
 	headerLimit = 10 * time.Second // for a visitor to send the start of a request
 	bodyLimit   = 30 * time.Second // to send all of it. Nobody can hold a request open for ever
@@ -78,6 +78,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 		command = backUp
 	case "restore":
 		command = restore
+	case "check-backup": // it needs no settings
+		if err := checkBackup(out); err != nil {
+			fmt.Fprintln(out, "error:", err)
+			return 1
+		}
+		return 0
 	case newKey:
 		fmt.Fprintln(out, secrets.NewKey().Reveal()) // it needs no settings
 		return 0
@@ -147,6 +153,22 @@ func backUp(ctx context.Context, settings config.Config, out io.Writer) error {
 	fmt.Fprintf(out, "The backup is complete. It holds the database and %s.\n", uploaded(report.Files))
 	if report.Missing > 0 {
 		fmt.Fprintf(out, "Warning: files that are missing in the folder %[2]s, so they aren't in the backup: %[1]d.\n", report.Missing, settings.Files.Folder)
+	}
+	return nil
+}
+
+// checkBackup says whether a backup is whole, before somebody deletes what it replaces.
+func checkBackup(out io.Writer) error {
+	if isTerminal(os.Stdin) {
+		return errors.New("say which backup, for example: server check-backup < backup.tar")
+	}
+	report, err := backup.Check(os.Stdin)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "The backup is whole. It holds the database and %s.\n", uploaded(report.Files))
+	if report.Missing > 0 {
+		fmt.Fprintf(out, "Warning: files that were already missing when the backup was made: %d.\n", report.Missing)
 	}
 	return nil
 }

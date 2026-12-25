@@ -37,7 +37,7 @@ func TestWrongUse(t *testing.T) {
 		"migrate, no database given": {[]string{"migrate"}, 1, "DATABASE_URL is not set"},
 		"reset-link, no email":       {[]string{"reset-link"}, 2, "usage: server migrate|serve|reset-link EMAIL"},
 		"reset-link, two emails":     {[]string{"reset-link", "a@example.com", "b@example.com"}, 2, "usage:"},
-		"backup, and a file":         {[]string{"backup", "a.tar"}, 2, "|backup|restore|"},
+		"backup, and a file":         {[]string{"backup", "a.tar"}, 2, "|backup|check-backup|restore|"},
 		"new-secrets-key, and more":  {[]string{"new-secrets-key", "please"}, 2, "|new-secrets-key"},
 		"version":                    {[]string{"version"}, 0, "dev\n"},
 		"serve, no database given":   {[]string{"serve"}, 1, "DATABASE_URL is not set"},

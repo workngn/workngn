@@ -22,5 +22,8 @@ same Node "$node" CONTRIBUTING.md '^\| \[Node\.js\]\([^)]*\) \| ([0-9.]+)'
 postgres=$(sed -nE 's/.*image: postgres:([0-9]+)-alpine.*/\1/p' compose.yaml)
 same Postgres "$postgres" Dockerfile 'postgresql([0-9]+)-client'
 same Postgres "$postgres" Dockerfile '^ENV PATH=.*postgresql([0-9]+)'
+same Postgres "$postgres" README.md '\[Postgres\]\([^)]*\) ([0-9]+)'
+same Postgres "$postgres" CONTRIBUTING.md '^\| \[Postgres\]\([^)]*\) \| ([0-9]+)\.'
 same Postgres "$postgres" .github/workflows/check.yml 'image: postgres:([0-9]+)'
+same Postgres "$postgres" .github/workflows/release.yml 'postgresql-([0-9]+)$'
 exit "$code"

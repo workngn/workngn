@@ -1,7 +1,9 @@
 #!/bin/sh
 # What a container of the server runs. compose.yaml calls it.
-#   workngn prepare             creates the secrets on the first start, and then never changes them
+#   workngn prepare             creates the secrets on the first start, and then never changes them.
+#                               It fails if the data is from another main version of Postgres
 #   workngn serve               updates the database, then starts the server
+#   workngn check-backup        says whether a backup is whole. It needs neither secrets nor a database
 #   workngn reset-link EMAIL    and every other command of the server
 set -eu
 
@@ -22,11 +24,27 @@ create() {
 
 random() { head -c 32 /dev/urandom | od -An -v -tx1 | tr -d ' \n'; }
 
+# A new main version of Postgres can't read the data of an older one. Its image would only fail with a
+# long text of its own, so this says what to do, and the database doesn't start at all.
+check_data() {
+	wanted=$(pg_dump --version | sed -E 's/^[^0-9]*([0-9]+).*/\1/')
+	for data in "$DATABASE_FOLDER"/[0-9]*; do
+		version=${data##*/}
+		[ -d "$data" ] && [ "$version" != "$wanted" ] || continue
+		echo "The data of this server is from Postgres $version, and this version of Workngn needs Postgres $wanted." >&2
+		echo "Nothing was started or changed. docs/own-server.md says how to move it, under \"To a new Postgres\"." >&2
+		exit 1
+	done
+}
+
 if [ "${1:-}" = prepare ]; then
+	check_data
 	create "$password" 444 random
 	create "$key" 400 server new-secrets-key
 	exit
 fi
+
+[ "${1:-}" != check-backup ] || exec server check-backup
 
 if [ ! -s "$password" ] || [ ! -s "$key" ]; then
 	echo "The secrets are missing. The step \"prepare\" creates them." >&2

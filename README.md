@@ -39,7 +39,7 @@ The server sends no usage data to anyone. [Architecture](docs/architecture.md) h
 
 ## Try it on your computer
 
-You need macOS or Linux with [Go](https://go.dev/dl/) 1.27, [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/installation) 12 and [Postgres](https://www.postgresql.org/download/) 18. You don't need to set up Postgres: the project runs its own copy.
+You need macOS or Linux with [Go](https://go.dev/dl/) 1.27, [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/installation) 12 and [Postgres](https://www.postgresql.org/download/) 19. You don't need to set up Postgres: the project runs its own copy.
 
 ```bash
 git clone https://github.com/workngn/workngn.git
