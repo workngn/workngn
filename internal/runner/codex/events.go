@@ -1,7 +1,6 @@
 package codex
 
 import (
-	"path/filepath"
 	"regexp"
 	"strings"
 
@@ -43,14 +42,6 @@ func (t *translator) text(kind tool.Kind, text string) tool.Event {
 	return t.hide.Event(kind, text, t.job.Word)
 }
 
-// file names a file from the copy on, so that no one sees the rest of the computer.
-func (t *translator) file(path string) string {
-	if name, err := filepath.Rel(t.job.Copy, path); err == nil && filepath.IsLocal(name) {
-		path = name
-	}
-	return tool.Short(t.hide.Clean(path))
-}
-
 var inShell = regexp.MustCompile(`(?s)^(?:/[\w/]*/)?(?:ba|z)?sh -l?c '([^']*)'$`)
 
 // item translates one item when it starts, and again when it's done. strange is the name of a kind that the
@@ -84,7 +75,7 @@ func (t *translator) item(i item, done bool) (events []tool.Event, strange strin
 			if reads && !failed {
 				for _, action := range i.Actions {
 					if action.Type == "read" {
-						events = append(events, tool.Event{Kind: tool.Read, File: t.file(action.Path)})
+						events = append(events, tool.Event{Kind: tool.Read, File: t.hide.File(t.job.Copy, action.Path)})
 					} else {
 						events = append(events, tool.Event{Kind: tool.Read, Text: t.text(tool.Ran, command).Text})
 					}
@@ -100,7 +91,7 @@ func (t *translator) item(i item, done bool) (events []tool.Event, strange strin
 		}
 	case "fileChange":
 		for _, change := range i.Changes {
-			e := tool.Event{Kind: tool.Changed, File: t.file(change.Path)}
+			e := tool.Event{Kind: tool.Changed, File: t.hide.File(t.job.Copy, change.Path)}
 			switch {
 			case !done:
 				continue
@@ -116,7 +107,7 @@ func (t *translator) item(i item, done bool) (events []tool.Event, strange strin
 		}
 	case "imageView":
 		if done {
-			events = append(events, tool.Event{Kind: tool.Read, File: t.file(i.Path)})
+			events = append(events, tool.Event{Kind: tool.Read, File: t.hide.File(t.job.Copy, i.Path)})
 		}
 	case "userMessage": // our own words, and never the agent's
 		if done && i.ClientID != "" {

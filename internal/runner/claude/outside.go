@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"workbench/internal/runner/tool"
 )
 
 // outside says if a reading tool looks anywhere but in the copy. Claude Code's own rules should refuse that
@@ -29,7 +31,7 @@ func inCopy(copy, path string) bool {
 	if !filepath.IsAbs(path) {
 		path = filepath.Join(copy, path)
 	}
-	name, err := filepath.Rel(realPath(copy), realPath(path))
+	name, err := filepath.Rel(tool.RealPath(copy), tool.RealPath(path))
 	return err == nil && filepath.IsLocal(name)
 }
 
@@ -99,16 +101,4 @@ func meansUp(part string) bool {
 	}
 	matches, err := path.Match(strings.ReplaceAll(part, "[!", "[^"), "..")
 	return matches || err != nil
-}
-
-// realPath follows links, also if the end of the path doesn't exist.
-func realPath(path string) string {
-	path = filepath.Clean(path)
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		return real
-	}
-	if parent := filepath.Dir(path); parent != path {
-		return filepath.Join(realPath(parent), filepath.Base(path))
-	}
-	return path
 }

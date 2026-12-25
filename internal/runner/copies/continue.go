@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"syscall"
+
+	"workbench/internal/runner/tool"
 )
 
 // A follow-up run goes on in the copy of an earlier one, on the same branch. Between the two runs, the
@@ -75,7 +77,7 @@ func (c *Copies) Continue(ctx context.Context, further Further) (Continued, erro
 		r = next
 	}
 	known := r.Name != ""
-	if known && r.Project != realPath(further.Project) {
+	if known && r.Project != tool.RealPath(further.Project) {
 		return Continued{}, fmt.Errorf("the copy %s belongs to another folder, %s", r.Name, r.Project)
 	}
 	switch {

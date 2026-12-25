@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"syscall"
+
+	"workbench/internal/runner/tool"
 )
 
 // record is a copy, and what else we have to remember about it.
@@ -52,7 +54,7 @@ type record struct {
 // closed are the folders that no agent may open: the project, its Git data and all copies.
 func (r record) closed(runs string) []string {
 	all := []string{r.Project, r.Common, runs}
-	if large := realPath(r.Large); !isInside(large, r.Common) {
+	if large := tool.RealPath(r.Large); !isInside(large, r.Common) {
 		all = append(all, large)
 	}
 	return all

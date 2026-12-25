@@ -2,7 +2,6 @@ package opencode
 
 import (
 	"encoding/json"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -81,14 +80,6 @@ type translator struct {
 
 func (t *translator) show(kind tool.Kind, text string) tool.Event {
 	return t.hide.Event(kind, text, t.job.Word)
-}
-
-// file names a file from the copy on, so that no one sees the rest of the computer.
-func (t *translator) file(path string) string {
-	if name, err := filepath.Rel(t.job.Copy, path); err == nil && filepath.IsLocal(name) {
-		path = name
-	}
-	return tool.Short(t.hide.Clean(path))
 }
 
 // said returns the message that came in, now that it's complete.
@@ -183,20 +174,20 @@ func (t *translator) tool(u update, name string) (events []tool.Event, strange s
 		case done && t.job.Once != "":
 			return events, "it changed a file, and only one command was allowed"
 		case refused:
-			events = append(events, tool.Event{Kind: tool.Refused, Text: "change", File: t.file(path)})
+			events = append(events, tool.Event{Kind: tool.Refused, Text: "change", File: t.hide.File(t.job.Copy, path)})
 		case failed:
-			events = append(events, tool.Event{Kind: tool.Output, Text: "The file couldn't be changed.", File: t.file(path), Failed: true})
+			events = append(events, tool.Event{Kind: tool.Output, Text: "The file couldn't be changed.", File: t.hide.File(t.job.Copy, path), Failed: true})
 		case done:
 			for _, file := range files {
-				events = append(events, tool.Event{Kind: tool.Changed, File: t.file(file.File), Added: file.Added, Removed: file.Removed})
+				events = append(events, tool.Event{Kind: tool.Changed, File: t.hide.File(t.job.Copy, file.File), Added: file.Added, Removed: file.Removed})
 			}
 			if len(files) == 0 {
-				events = append(events, tool.Event{Kind: tool.Changed, File: t.file(path)})
+				events = append(events, tool.Event{Kind: tool.Changed, File: t.hide.File(t.job.Copy, path)})
 			}
 			t.did.ChangedAfter = t.did.Ran > 0
 		}
 	default:
-		what := tool.Event{Kind: tool.Read, File: t.file(u.input("path"))}
+		what := tool.Event{Kind: tool.Read, File: t.hide.File(t.job.Copy, u.input("path"))}
 		if name != "read" {
 			what.Text = tool.Short(t.hide.Clean(name + " " + u.input("pattern")))
 		}

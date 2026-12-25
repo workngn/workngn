@@ -23,6 +23,8 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"workbench/internal/runner/tool"
 )
 
 var (
@@ -135,19 +137,7 @@ func New(runs, settings string) (*Copies, error) {
 	if !filepath.IsAbs(runs) || !filepath.IsAbs(settings) {
 		return nil, errors.New("the folders for runs need their full path")
 	}
-	return &Copies{runs: realPath(runs), list: filepath.Join(realPath(settings), "copies"), git: "git", env: os.Environ(), at: func(string) {}}, nil
-}
-
-// realPath follows links, also if the end of the path doesn't exist yet.
-func realPath(path string) string {
-	path = filepath.Clean(path)
-	if real, err := filepath.EvalSymlinks(path); err == nil {
-		return real
-	}
-	if parent := filepath.Dir(path); parent != path {
-		return filepath.Join(realPath(parent), filepath.Base(path))
-	}
-	return path
+	return &Copies{runs: tool.RealPath(runs), list: filepath.Join(tool.RealPath(settings), "copies"), git: "git", env: os.Environ(), at: func(string) {}}, nil
 }
 
 const (
