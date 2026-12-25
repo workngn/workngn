@@ -675,6 +675,7 @@ textarea {
 }
 .sidebar :is(select, input) {
   width: 100%;
+  color-scheme: dark; /* on Linux, the browser paints the box of a select itself */
   border-color: var(--w-on-side-quiet);
   background: var(--w-side);
   color: var(--w-on-side);

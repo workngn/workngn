@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the app, with 4 cores and low priority. Usage: desktop/build.sh app | installer | attack | front | test
+# Builds the app for the system it runs on, a Mac or Linux, with 4 cores and low priority. Usage: desktop/build.sh app | installer | attack | front | test
 set -euo pipefail
 cd "$(dirname "$0")"
 toolchain=${WORKNGN_RUST:-$HOME/.local/toolchains/rust}
@@ -16,8 +16,25 @@ fi
 # The runner is packed into the app. The test app gets a pretend one, which never touches a real connection.
 command -v go >/dev/null || PATH=$PATH:$HOME/.local/toolchains/go/bin
 runner() {
-  case $(uname -m) in arm64) system=aarch64-apple-darwin ;; *) system=x86_64-apple-darwin ;; esac
+  case $(uname -sm) in
+  "Darwin arm64") system=aarch64-apple-darwin ;;
+  Darwin*) system=x86_64-apple-darwin ;;
+  "Linux aarch64") system=aarch64-unknown-linux-gnu ;;
+  "Linux x86_64") system=x86_64-unknown-linux-gnu ;;
+  *) echo "The app can't be built on this system yet."; exit 1 ;;
+  esac
   (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/workbench-runner-$system" "$2")
+}
+clean() {
+  name=/$(id -un)/
+  [ "$name" != /runner/ ] || name=$HOME # GitHub's computers are called like a part of our own code
+  for program in "$@"; do
+    # Not with grep -q, which would end strings early and so hide what it finds.
+    if strings -a "$program" | grep -F -e "$HOME" -e "$name" >&2; then
+      echo "$program contains folders of this computer. Nobody may get it."
+      exit 1
+    fi
+  done
 }
 command -v cargo >/dev/null || { echo "Rust is missing. See docs/desktop.md."; exit 1; }
 [ "${1:-app}" = test ] || [ -d tool/node_modules ] || { echo "Tauri's tool is missing. See docs/desktop.md."; exit 1; }
@@ -41,14 +58,15 @@ app | installer)
   unset WORKNGN_TEST_CLICKS WORKNGN_TEST_FOLDER WORKNGN_TEST_NOTICES WORKNGN_TEST_QUIET # the real app never answers by itself
   touch build.rs # packs the pages again. Otherwise, the test clicks of another build could stay in them
   runner real ./cmd/runner
+  if [ "$(uname)" = Linux ]; then
+    # Only the package for Debian and Ubuntu. For others, Tauri would download tools without a fixed checksum.
+    rm -rf "$CARGO_TARGET_DIR"/release/bundle
+    nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles deb -- --locked
+    clean "$CARGO_TARGET_DIR"/release/workngn "$CARGO_TARGET_DIR"/release/workbench-runner
+    exit
+  fi
   nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{\"bundle\":{\"macOS\":{\"signingIdentity\":\"$name\"}}}" -- --locked
-  for program in "$CARGO_TARGET_DIR"/release/bundle/macos/Workngn.app/Contents/MacOS/*; do
-    # Not with grep -q, which would end strings early and so hide what it finds.
-    if strings -a "$program" | grep -F -e "$HOME" -e "/$(id -un)/" >&2; then
-      echo "$program contains folders of this computer. Nobody may get it."
-      exit 1
-    fi
-  done
+  clean "$CARGO_TARGET_DIR"/release/bundle/macos/Workngn.app/Contents/MacOS/*
   [ "${1:-app}" = app ] || ./installer.sh "$CARGO_TARGET_DIR" "$name"
   ;;
 # An app with another name for the attack tests, so that they never touch the settings and sign-ins of the real one.
@@ -59,7 +77,8 @@ attack | front)
   unset WORKNGN_TEST_QUIET
   quiet=
   [ "$1" = front ] || { export WORKNGN_TEST_QUIET=1; quiet=',"macOS":{"infoPlist":"test/quiet.plist"}'; }
-  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/workbench-runner\"]$quiet}}" -- --locked
+  [ "$(uname)" = Darwin ] && pack="--bundles app" || pack=--no-bundle # the tests on Linux start the program itself
+  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/workbench-runner\"]$quiet}}" -- --locked
   ;;
 test)
   runner real ./cmd/runner

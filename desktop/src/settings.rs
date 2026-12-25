@@ -8,6 +8,8 @@ pub struct Settings {
     pub server: Option<String>,
     pub zoom: Option<f64>,
     pub shortcut: Option<String>,
+    /// What the app has explained once and doesn't repeat.
+    pub told: Vec<String>,
 }
 
 impl Settings {
@@ -43,7 +45,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("workngn-settings-{}", std::process::id()));
         let file = folder.join("deeper/settings.json");
         assert_eq!(Settings::read(&file), Settings::default());
-        let some = Settings { server: Some("https://chat.example.com/".into()), zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()) };
+        let some = Settings { server: Some("https://chat.example.com/".into()), zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), told: vec!["tray".into()] };
         some.write(&file).unwrap();
         assert_eq!(Settings::read(&file), some);
         fs::write(&file, "{\"server\": ").unwrap();

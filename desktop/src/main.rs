@@ -5,6 +5,8 @@ mod address;
 mod bar;
 mod computer;
 mod folders;
+#[cfg(target_os = "linux")]
+mod linux;
 mod notices;
 mod picker;
 mod quiet;
@@ -18,7 +20,10 @@ use tauri::{
     AppHandle, Manager, RunEvent, WindowEvent,
     menu::{AboutMetadata, Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
 };
+#[cfg(target_os = "linux")]
+use tauri::Url;
 
+#[cfg(not(target_os = "linux"))]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
     let about = AboutMetadata { name: Some("Workngn".into()), ..Default::default() };
@@ -51,7 +56,43 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     MenuBuilder::new(app).items(&[&own, &file, &edit, &view, &window]).build()
 }
 
+/// The bar inside the workspace's window. The library can't undo, hide or fill the screen on Linux.
+#[cfg(target_os = "linux")]
+fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
+    let about = AboutMetadata { name: Some("Workngn".into()), version: Some(app.package_info().version.to_string()), ..Default::default() };
+    let own = SubmenuBuilder::new(app, "Workngn")
+        .text("change-server", "Change Address…")
+        .text("computer", "This Computer…")
+        .text("shortcut", "Keyboard Shortcut…")
+        .text("licenses", "Licenses")
+        .separator()
+        .about(Some(about))
+        .separator()
+        .item(&item("close", "Close Window", "CmdOrCtrl+W")?)
+        .item(&item("quit", "Quit", "CmdOrCtrl+Q")?)
+        .build()?;
+    let edit = SubmenuBuilder::new(app, "Edit").cut().copy().paste().select_all().build()?;
+    let view = SubmenuBuilder::new(app, "View")
+        .item(&item("reload", "Reload", "CmdOrCtrl+R")?)
+        .separator()
+        .item(&item("zoom-normal", "Actual Size", "CmdOrCtrl+0")?)
+        .item(&item("zoom-in", "Zoom In", "CmdOrCtrl+=")?)
+        .item(&item("zoom-out", "Zoom Out", "CmdOrCtrl+-")?)
+        .build()?;
+    MenuBuilder::new(app).items(&[&own, &edit, &view]).build()
+}
+
 fn main() {
+    let context = tauri::generate_context!();
+    #[cfg(target_os = "linux")]
+    {
+        let link = std::env::args().nth(1).and_then(|text| Url::parse(&text).ok());
+        if !linux::first(&context.config().identifier, link.as_ref()) {
+            return;
+        }
+        link.iter().for_each(shell::early);
+    }
     let app = tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             shell::about,
@@ -84,6 +125,12 @@ fn main() {
             "computer" => shell::show_computer(app),
             "shortcut" => shell::choose_shortcut(app),
             "licenses" => shell::open_licenses(app),
+            #[cfg(target_os = "linux")]
+            "open" => shell::come_back(app),
+            #[cfg(target_os = "linux")]
+            "close" => shell::close(app),
+            #[cfg(target_os = "linux")]
+            "quit" => bar::leave(app),
             "reload" => shell::reload(app),
             "zoom-normal" => shell::zoom(app, None),
             "zoom-in" => shell::zoom(app, Some(1)),
@@ -99,6 +146,8 @@ fn main() {
             app.manage(notices::Limit::default());
             app.manage(saving::Saves::default());
             saving::clean(app.handle());
+            #[cfg(target_os = "linux")]
+            linux::listen(app.handle());
             notices::listen(app.handle());
             bar::start(app.handle());
             computer::start(app.handle());
@@ -110,18 +159,23 @@ fn main() {
         .on_window_event(|window, event| {
             let page = window.app_handle().get_webview_window(window.label());
             match (event, page) {
-                // On a Mac, closing the workspace keeps the app and its connection. A click on its icon shows it again.
+                // Closing the workspace keeps the app and its connection. A click on its icon shows it again.
                 (WindowEvent::CloseRequested { api, .. }, _) if window.label().starts_with("workspace-") => {
                     api.prevent_close();
+                    #[cfg(not(target_os = "linux"))]
                     let _ = window.hide();
+                    #[cfg(target_os = "linux")]
+                    bar::close(window.app_handle(), window.label());
                 }
+                #[cfg(target_os = "linux")]
+                (WindowEvent::CloseRequested { .. }, _) if window.label() == "own" => bar::own_closes(window.app_handle()),
                 // Destroyed, and not CloseRequested: a window can also end in other ways.
                 (WindowEvent::Destroyed, _) if window.label() == "own" => shell::own_closed(window.app_handle()),
                 (WindowEvent::Focused(true) | WindowEvent::ThemeChanged(_), Some(page)) => shell::paint(&page),
                 _ => {}
             }
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("the app didn't start");
     #[cfg(target_os = "macos")]
     let app = {

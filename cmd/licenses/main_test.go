@@ -21,7 +21,9 @@ func TestNeed(t *testing.T) {
 		"":                           "",
 		"(MIT":                       "",
 		"MIT WITH Something-unusual": "",
-		"SEE LICENSE IN LICENSE.md":  "",
+		"Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT": "MIT",
+		"MIT AND Apache-2.0 WITH LLVM-exception":              "",
+		"SEE LICENSE IN LICENSE.md":                           "",
 	} {
 		got, ok := need(expression, allowed)
 		if ok != (want != "") || ok && strings.Join(got, " ") != want {

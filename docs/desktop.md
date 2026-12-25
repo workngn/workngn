@@ -2,7 +2,9 @@
 
 One app that shows the workspace in its own window, tells people when something needs them, and keeps their computer connected. It's a thin shell around the page: [note 0007](decisions/0007-tauri.md) says why it uses Tauri.
 
-**What works today, on a Mac:** choosing a server, signing in, staying signed in, links that open in the browser, saving files, `workngn://` links that open a page in the app, notifications, a number on the icon, a shortcut that brings the app to the front, connecting this computer, folders and rules for agents, and an icon in the menu bar. You can build an installer yourself. There is no download yet. Windows and Linux aren't tried yet.
+**What works today, on a Mac:** choosing a server, signing in, staying signed in, links that open in the browser, saving files, `workngn://` links that open a page in the app, notifications, a number on the icon, a shortcut that brings the app to the front, connecting this computer, folders and rules for agents, and an icon in the menu bar. You can build an installer yourself. There is no download yet.
+
+**On Linux** the same works, as a `.deb` package for Debian and Ubuntu, for x64 and ARM64. [More below](#on-linux). Windows isn't tried yet.
 
 ## The files
 
@@ -21,6 +23,7 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/bar.rs` | The icon in the menu bar, and the question before quitting |
 | `src/shortcut.rs` | The keys that bring the app to the front |
 | `src/quiet.rs` | Shows every window. In the test build, nobody sees them |
+| `src/linux.rs` | Only on Linux: talks to the desktop over its bus, and keeps a second start from opening a second app |
 | `src/main.rs` | The menu, and what closing and quitting do |
 
 The runner is a program of its own beside the app. It has the computer's key and starts the agents. [How the desktop app talks to the runner](architecture.md#how-the-desktop-app-talks-to-the-runner) lists their messages.
@@ -33,7 +36,7 @@ The page comes from the server that the person chose. Inside the app, `window.__
 |---|---|---|
 | `about` | Answers `version`, `connected` (this computer belongs to this server) and `canConnect` (show the button only then) | Say anything about another server |
 | `connect` | Answers `code` and `secondsLeft`, or fails with a sentence. The page enters the code for the signed-in person. Then the app's own window asks that person. Call it only after a click: the app allows five tries in 10 minutes | Say yes, or learn the answer. The page sees the computer in its list |
-| `unread` with `{ count }` | Shows a number on the app's icon, at most 999. 0 removes it, together with all notifications. Send it after every page load, and 0 when the person signs out. When they lose a channel, send 0, wait for the answer, then send the real number | Show a text there |
+| `unread` with `{ count }` | Shows a number on the app's icon, at most 999. On Linux, only some desktops show it. 0 removes it, together with all notifications. Send it after every page load, and 0 when the person signs out. When they lose a channel, send 0, wait for the answer, then send the real number | Show a text there |
 | `notify` with `{ title, text, page }` | Shows a notification: at most 80 characters for the title and 200 for the text, without formatting. A click opens `page`, which starts with `/w/`. The first one makes the Mac ask the person. It fails if they said no, or after five in a minute | Lead to another server |
 
 The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
@@ -75,7 +78,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 
 ## Build and check it
 
-You need a Mac, Go, Rust 1.101.0 and Tauri's own tool. Together with what a build leaves behind, that takes about 2 GB. Nothing else in the project needs Rust.
+You need a Mac (or Linux, [see below](#on-linux)), Go, Rust 1.101.0 and Tauri's own tool. Together with what a build leaves behind, that takes about 2 GB. Nothing else in the project needs Rust.
 
 1. Install Rust with [rustup](https://rustup.rs), the "minimal" profile. The scripts also find it in `~/.local/toolchains/rust`.
 2. Get Tauri's tool: `cd desktop/tool && pnpm install --frozen-lockfile --ignore-workspace`
@@ -90,13 +93,35 @@ You need a Mac, Go, Rust 1.101.0 and Tauri's own tool. Together with what a buil
 | `desktop/check.sh front` | One test that works only in front. It takes the screen for some seconds |
 | `node desktop/icons/make.mjs`, `node desktop/installer-background/make.mjs` | Draw the icons and the picture behind the installer again, after the logo changes |
 
-Run `make desktop-check` after every change in `desktop/`, or to the colors, parts or fonts in `web/src/design/`. `make check` leaves it out, because it needs a Mac and Rust. On GitHub, a maintainer starts "Desktop app" under "Actions" by hand.
+Run `make desktop-check` after every change in `desktop/`, or to the colors, parts or fonts in `web/src/design/`. `make check` leaves it out, because it needs Rust. On GitHub, a maintainer starts "Desktop app" under "Actions" by hand.
 
 **The attacks** start the real app, as "Workngn Test" with settings of its own, and let it open a hostile server on this computer. The page tries every request, files, the camera, new windows, other servers, and links that lead elsewhere, and reports what worked. Your own app and its sign-in aren't touched, and no browser opens.
 
 **The tests don't disturb whoever works at the computer.** The test build only runs in the background: it has no icon, its windows are fully transparent, and clicks go through them. `test/watch.js` looks ten times a second which app is in front. If it's ever the test app, that is ended at once and the check fails. The switch is `WORKNGN_TEST_QUIET`. It counts only while the app is built, and `build.sh app` removes it.
 
+**While the Mac's screen is locked,** no window goes away, whatever an app does. So the two tests that wait for that are skipped then, and say so with `NOT TESTED`. Run the check again with an open screen before a release.
+
 **Only by hand:** the app follows the page's colors only while its window is in front. After a change of `keep_painted` in `src/shell.rs`, run `desktop/check.sh front`.
+
+## On Linux
+
+The package is for Debian and Ubuntu: Ubuntu 22.04, Debian 12 or something newer. There is none for other systems. The app draws the page with the system's own web engine, WebKitGTK 4.1.
+
+| What | How it works | When the desktop can't do it |
+|---|---|---|
+| The icon in the panel | A click opens its menu: what this computer does, open, "This Computer…" and quit. It has a dot while an agent works | GNOME without an extension shows none. Then the first closing of the window asks "Keep running" or "Quit Workngn", and says if there are no notifications either. Opening the app again shows the window |
+| Closing the window | Hides it, and agents go on | Without the desktop's bus, a second start couldn't find the first. So closing quits, and asks first while an agent works |
+| Notifications | Through the desktop's own. A click opens the page | The app says so once, at the latest when the window is opened again. The page still shows everything in the inbox |
+| The number on the icon | Ubuntu's dock and KDE show it | Other desktops ignore it. The page still shows the number |
+| Saving a file, choosing a folder | Windows of GTK, with the whole question in them | |
+| The keys that bring the app to the front | Only with X11 | With Wayland, the app's window says that they don't work there |
+
+- **Every server has a folder of its own** for its sign-in, in `~/.local/share/ai.workngn.desktop/servers/`. Only this person can open it. The settings are in `~/.config/ai.workngn.desktop/`.
+- **To build it,** you need a Linux computer with the packages that [the job on GitHub](../.github/workflows/desktop-linux.yml) installs. `desktop/build.sh installer` makes the `.deb`.
+- **To check it,** run `desktop/check.sh` there. It brings its own screen, which exists only in memory, so nobody sees a window.
+- **What was tried on 2026-12-25,** in containers with a screen in memory: on ARM64 the checks, and the package with a real server on Ubuntu 22.04, Ubuntu 24.04 and Debian 12. For x64, the package was only built, and its programs started. Not tried yet: a real desktop such as GNOME or KDE, Wayland, the page on x64 and the job on GitHub.
+- **A hidden page stays awake:** after 8 minutes with the window closed, a notification came within 2 seconds.
+- **For a release,** somebody starts "Desktop app for Linux" under "Actions" on GitHub by hand. The packages then wait beside the run for 14 days.
 
 ## Sign the installer
 
@@ -119,4 +144,5 @@ The script then signs the app and the file, sends the file to Apple for its auto
 - A review of everything that a page from a server can reach in the app
 - The signing, and updates that install themselves
 - A place to keep an API key for Claude Code
-- Windows and Linux
+- A test on real Linux desktops, such as GNOME and KDE
+- Windows

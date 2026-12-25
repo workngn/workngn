@@ -152,6 +152,10 @@ func need(expression string, allowed []string) ([]string, bool) {
 			found, ok := either()
 			return found, next() == ")" && ok
 		}
+		if len(words) > 1 && words[0] == "WITH" { // and an exception, which a person has to read
+			next()
+			return []string{word + " WITH " + next()}, false
+		}
 		return []string{word}, slices.Contains(allowed, word)
 	}
 	both := func() ([]string, bool) {
@@ -174,7 +178,7 @@ func need(expression string, allowed []string) ([]string, bool) {
 		return found, ok
 	}
 	found, ok := either()
-	return found, ok && len(words) == 0 // such as "WITH" and an exception, which a person has to read
+	return found, ok && len(words) == 0
 }
 
 // recognize names the license of a Go module, which says it only with its text. Anything unusual stays unknown.

@@ -18,12 +18,12 @@ use serde::Serialize;
 use std::{
     path::PathBuf,
     process::Command,
-    sync::{Mutex, mpsc},
+    sync::{Arc, Mutex, mpsc},
     thread,
     time::{Duration, Instant},
 };
 use tauri::{
-    AppHandle, LogicalSize, Manager, State, Theme, TitleBarStyle, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
+    AppHandle, LogicalSize, Manager, State, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     ipc::CapabilityBuilder,
     utils::config::{BackgroundThrottlingPolicy, Color},
     webview::{NewWindowResponse, PageLoadEvent, PermissionResponse},
@@ -61,6 +61,9 @@ struct Inside {
     busy: bool,
     /// The page that a link asked for, until the workspace shows it.
     wanted: Option<String>,
+    /// Whether the workspace's page has loaded.
+    #[cfg(target_os = "linux")]
+    loaded: bool,
 }
 
 /// A link that started the app arrives before anything else is ready.
@@ -104,25 +107,38 @@ pub fn come_back(app: &AppHandle) {
     let window = app.get_webview_window(OWN).or_else(|| workspace(app));
     if let Some(window) = window {
         let _ = quiet::front(&window);
+        #[cfg(target_os = "linux")]
+        notices::explain_missed(app, &window);
     } else if !app.state::<Shell>().with(|i| i.busy) {
         start(app);
     }
 }
 
+/// Keeps a link until the app is ready.
+pub fn early(link: &Url) {
+    if let Ok(mut early) = EARLY.lock() {
+        *early = Some(link.clone());
+    }
+}
+
 /// Opens a workngn:// link. It can come from any website, so it only ever shows a page of the person's own server.
 pub fn follow(app: &AppHandle, link: &Url) {
-    let Some(shell) = app.try_state::<Shell>() else {
-        if let Ok(mut early) = EARLY.lock() {
-            *early = Some(link.clone());
-        }
-        return;
-    };
+    let Some(shell) = app.try_state::<Shell>() else { return early(link) };
     let Some(server) = shell.server() else { return come_back(app) };
     match address::link(link.as_str(), &server) {
         Link::Page(path) => {
             let (busy, unreachable) = shell.with(|i| (i.busy, i.view.page == "unreachable"));
             let own = app.get_webview_window(OWN);
             match workspace(app) {
+                // On Linux, a script for a page that still loads can come after the page has looked at its address.
+                // Nobody has written anything there yet, so the other page can simply load instead.
+                #[cfg(target_os = "linux")]
+                Some(window) if !busy && own.is_none() && !shell.with(|i| i.loaded) => {
+                    if let Ok(page) = server.join(&path) {
+                        let _ = window.navigate(page);
+                    }
+                    let _ = quiet::front(&window);
+                }
                 Some(window) if !busy && !(own.is_some() && unreachable) => {
                     // Moves inside the page. Loading it again would lose what the person is writing.
                     let path = serde_json::Value::from(path);
@@ -246,6 +262,41 @@ pub fn zoom(app: &AppHandle, step: Option<isize>) {
     shell.save();
 }
 
+/// Whether the person hasn't been told this yet. It counts as told from now on, also after a restart.
+#[cfg(target_os = "linux")]
+pub fn tell_once(app: &AppHandle, what: &str) -> bool {
+    let shell = app.state::<Shell>();
+    let new = shell.with(|i| {
+        let new = !i.settings.told.iter().any(|told| told == what);
+        if new {
+            i.settings.told.push(what.into());
+        }
+        new
+    });
+    if new {
+        shell.save();
+    }
+    new
+}
+
+#[cfg(target_os = "linux")]
+pub fn was_told(app: &AppHandle, what: &str) -> bool {
+    app.state::<Shell>().with(|i| i.settings.told.iter().any(|told| told == what))
+}
+
+/// Closes the window that the person is using, like its own button does.
+#[cfg(target_os = "linux")]
+pub fn close(app: &AppHandle) {
+    if let Some(window) = app.webview_windows().values().find(|window| window.is_focused().unwrap_or(false)) {
+        let _ = window.close();
+    }
+}
+
+#[cfg(target_os = "linux")]
+pub fn has_workspace(app: &AppHandle) -> bool {
+    workspace(app).is_some()
+}
+
 fn workspace(app: &AppHandle) -> Option<WebviewWindow> {
     let name = app.state::<Shell>().with(|i| i.workspace.as_ref().map(|(name, _)| name.clone()))?;
     app.get_webview_window(&name)
@@ -320,7 +371,12 @@ fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
     let health = server.join("/api/v1/health").map_err(|_| OTHER)?;
     let (loaded, wait) = mpsc::channel();
     let home = server.clone();
-    let window = WebviewWindowBuilder::new(app, CHECK, WebviewUrl::External(health.clone()))
+    let builder = WebviewWindowBuilder::new(app, CHECK, WebviewUrl::External(health.clone()));
+    // On Linux, Tauri offers the app's own pages once for each folder, and counts this window although it keeps
+    // nothing. In the same folder as the app's own window, that window would stay empty.
+    #[cfg(target_os = "linux")]
+    let builder = builder.data_directory(app.path().app_local_data_dir().map_err(|_| NOTHING)?.join("check"));
+    let window = builder
         .visible(false)
         .focused(false)
         .incognito(true)
@@ -341,7 +397,11 @@ fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
     let begin = Instant::now();
     let result = loop {
         if wait.recv_timeout(Duration::from_millis(50)).is_ok() {
-            let text = answer(&window, "document.body ? document.body.innerText : ''");
+            // On Linux, a failed load ends with an error page of the web engine, which has no address of its own.
+            let text = answer(&window, "location.protocol === 'about:' ? 'about:' : document.body ? document.body.innerText : ''");
+            if text.as_deref() == Some("about:") {
+                break Err(NOTHING);
+            }
             break if text.is_some_and(|text| address::is_workngn(&text)) { Ok(()) } else { Err(OTHER) };
         }
         // After a failed first load, the window has no address any more.
@@ -393,16 +453,14 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
         CapabilityBuilder::new(&name).local(false).remote(address::pages(server)).window(&name).permission("allow-about").permission("allow-connect").permission("allow-unread").permission("allow-notify"),
     )?;
 
-    let (home, links) = (server.clone(), Mutex::new(Links::default()));
+    let (home, links) = (server.clone(), Arc::new(Mutex::new(Links::default())));
+    #[cfg(target_os = "linux")]
+    let more = links.clone();
     let (offers, opens, own, label) = (server.clone(), server.clone(), app.clone(), name.clone());
     let builder = WebviewWindowBuilder::new(app, &name, WebviewUrl::External(wanted.unwrap_or_else(|| server.clone())))
         .title("Workngn")
         .inner_size(1200.0, 800.0)
         .min_inner_size(360.0, 480.0)
-        // The normal title bar lets blurred remains of scrolled text shine through. This one has a color
-        // of its own, see paint. The page can't tell us its theme, so a title could be unreadable: none.
-        .title_bar_style(TitleBarStyle::Transparent)
-        .hidden_title(true)
         // Messages must arrive while the window is closed.
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .profile_identifier(address::storage(server))
@@ -413,9 +471,13 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
             }
             way == Way::Stay
         })
-        // A link for a new window comes through on_navigation first. The app shows no second window, but such a
-        // file of the server, for example a PDF, can be saved.
+        // On a Mac, a link for a new window comes through on_navigation first. The app shows no second window, but
+        // such a file of the server, for example a PDF, can be saved.
         .on_new_window(move |to, _| {
+            #[cfg(target_os = "linux")]
+            if address::way(&to, &opens) == Way::Browser && more.lock().is_ok_and(|mut links| links.may_open(Instant::now())) {
+                open_browser(&to);
+            }
             if address::way(&to, &opens) == Way::Stay && to.path().starts_with("/api/") {
                 saving::fetch(&own, &label, to);
             }
@@ -424,11 +486,22 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
         .on_download(move |page, event| saving::happens(page.app_handle(), page.label(), &offers, event))
         // Without this line, the camera and the microphone would be allowed.
         .on_permission_request(|_, _| PermissionResponse::Deny)
-        .on_page_load(|window, page| match page.event() {
-            // The number belongs to the page before, perhaps of another person or server.
-            PageLoadEvent::Started => show_unread(&window, 0),
-            PageLoadEvent::Finished => paint(&window),
+        .on_page_load(|window, page| {
+            #[cfg(target_os = "linux")]
+            window.state::<Shell>().with(|i| i.loaded = page.event() == PageLoadEvent::Finished);
+            match page.event() {
+                // The number belongs to the page before, perhaps of another person or server.
+                PageLoadEvent::Started => show_unread(&window, 0),
+                PageLoadEvent::Finished => paint(&window),
+            }
         });
+    // The normal title bar lets blurred remains of scrolled text shine through. This one has a color
+    // of its own, see paint. The page can't tell us its theme, so a title could be unreadable: none.
+    #[cfg(target_os = "macos")]
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(true);
+    // Linux knows no profiles, so each server gets a folder of its own. The sign-in lies there.
+    #[cfg(target_os = "linux")]
+    let builder = builder.data_directory(private_folder(app, server)?);
     let window = quiet::build(builder, true)?;
     if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
         let _ = window.set_background_color(Some(Color(0x17, 0x1b, 0x24, 255))); // until the page has loaded
@@ -437,6 +510,17 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
     window.set_zoom(size)?;
     keep_painted(window);
     Ok(())
+}
+
+/// Only this person may look into it.
+#[cfg(target_os = "linux")]
+fn private_folder(app: &AppHandle, server: &Url) -> tauri::Result<PathBuf> {
+    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+    let name: String = address::storage(server).iter().map(|byte| format!("{byte:02x}")).collect();
+    let folder = app.path().app_local_data_dir()?.join("servers").join(name);
+    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder)?;
+    std::fs::set_permissions(&folder, PermissionsExt::from_mode(0o700))?;
+    Ok(folder)
 }
 
 /// Gives the title bar the page's color.
@@ -473,13 +557,23 @@ fn open_browser(to: &Url) {
         Ok(mut open) => drop(thread::spawn(move || open.wait())),
         Err(e) => eprintln!("not opened in the browser: {to} ({e})"),
     }
+    #[cfg(target_os = "linux")]
+    match Command::new("xdg-open").arg(to.as_str()).spawn() {
+        Ok(mut open) => drop(thread::spawn(move || open.wait())),
+        Err(e) => eprintln!("not opened in the browser: {to} ({e})"),
+    }
 }
 
-/// Shows the licenses of the software of others, a file inside the app, in the Mac's own program for texts.
+/// Shows the licenses of the software of others, a file inside the app, in the system's own program for texts.
 pub fn open_licenses(app: &AppHandle) {
     let Ok(folder) = app.path().resource_dir() else { return };
     #[cfg(target_os = "macos")]
     match Command::new("/usr/bin/open").arg("-t").arg(folder.join("LICENSES-OF-OTHERS.txt")).spawn() {
+        Ok(mut open) => drop(thread::spawn(move || open.wait())),
+        Err(e) => eprintln!("the licenses didn't open ({e})"),
+    }
+    #[cfg(target_os = "linux")]
+    match Command::new("xdg-open").arg(folder.join("LICENSES-OF-OTHERS.txt")).spawn() {
         Ok(mut open) => drop(thread::spawn(move || open.wait())),
         Err(e) => eprintln!("the licenses didn't open ({e})"),
     }
@@ -505,8 +599,6 @@ fn show_own(app: &AppHandle, view: View) {
         .title("Workngn")
         .inner_size(560.0, height)
         .min_inner_size(360.0, 400.0)
-        .title_bar_style(TitleBarStyle::Transparent)
-        .hidden_title(true)
         .on_page_load(|window, page| {
             if page.event() == PageLoadEvent::Finished {
                 let _ = quiet::front(&window);
@@ -515,9 +607,15 @@ fn show_own(app: &AppHandle, view: View) {
         .on_navigation(|to| to.scheme() == "tauri") // nothing else is ever shown here
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .on_permission_request(|_, _| PermissionResponse::Deny);
+    #[cfg(target_os = "macos")]
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(true);
     // It appears when there is something to see.
-    if let Err(e) = quiet::build(builder, false) {
-        eprintln!("the app's own window didn't open: {e}");
+    match quiet::build(builder, false) {
+        #[cfg(target_os = "linux")]
+        Ok(own) => drop(own.hide_menu()), // it is for the workspace
+        #[cfg(not(target_os = "linux"))]
+        Ok(_) => {}
+        Err(e) => eprintln!("the app's own window didn't open: {e}"),
     }
 }
 
@@ -578,6 +676,9 @@ pub fn notify(window: WebviewWindow, shell: State<Shell>, limit: State<Limit>, t
 }
 
 fn show_unread(window: &WebviewWindow, count: u32) {
+    #[cfg(target_os = "linux")]
+    let _ = (window, bar::unread(count.min(999)));
+    #[cfg(not(target_os = "linux"))]
     let _ = window.set_badge_count((count > 0).then_some(count.min(999).into()));
 }
 
