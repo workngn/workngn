@@ -46,13 +46,22 @@ import { useOpen } from "./useOpen";
 
 export function CreateAgent(props: AgentProps) {
   const { base, workspace, forms } = props;
-  const { computers, problem } = useOwnComputers(props);
+  const { computers, disconnected, problem } = useOwnComputers(props);
   const { typed } = useSyncExternalStore(forms.subscribe, () =>
     forms.read(newAgent),
   );
   // Once someone typed something, the form stays, whatever happens to their computers.
   const started = Object.values(typed).some((edit) => edit !== undefined);
-  const noComputer = computers?.length === 0 && !started;
+  // Remember the automatic choice if the only computer disappears.
+  const [only, setOnly] = useState<string>();
+  const lost = disconnected?.some((one) => one.id === only);
+  const automatic = lost
+    ? only
+    : computers?.length === 1
+      ? computers[0]?.id
+      : undefined;
+  if (automatic !== only) setOnly(automatic);
+  const noComputer = computers?.length === 0 && !started && !lost;
   return (
     <div className="stack">
       <title>{`Create an agent in ${workspace.name} – Workngn`}</title>
@@ -81,7 +90,12 @@ export function CreateAgent(props: AgentProps) {
         </EmptyState>
       )}
       {computers && !noComputer && (
-        <AgentForm {...props} computers={computers} />
+        <AgentForm
+          {...props}
+          computers={computers}
+          disconnected={disconnected}
+          automatic={automatic}
+        />
       )}
     </div>
   );
@@ -91,7 +105,7 @@ export function EditAgent(props: AgentProps) {
   const { base, workspace, accountId } = props;
   const { agentId = "" } = useParams();
   const { result, reload } = useAgents(props);
-  const { computers, problem } = useOwnComputers(props);
+  const { computers, disconnected, problem } = useOwnComputers(props);
   const agent = result?.ok && result.agents.find((one) => one.id === agentId);
   if (result?.ok && (!agent || agent.ownerId !== accountId)) {
     // The server would refuse a change.
@@ -109,6 +123,7 @@ export function EditAgent(props: AgentProps) {
           key={agent.id}
           agent={agent}
           computers={computers}
+          disconnected={disconnected}
           onRefused={reload}
         />
       )}
@@ -122,6 +137,8 @@ const fullName = "claude-";
 type FormProps = AgentProps & {
   agent?: Agent; // or a new one
   computers: Computer[];
+  disconnected?: Computer[];
+  automatic?: string;
   onRefused?: () => void;
 };
 
@@ -138,8 +155,8 @@ function AgentForm(props: FormProps) {
   const button = useRef<HTMLButtonElement>(null); // to go on, once a question is answered
   const open = useOpen();
 
-  const only = computers.length === 1 ? computers[0]?.id : undefined;
-  const picked = typed.computerId?.to ?? agent?.computerId ?? only;
+  const picked = typed.computerId?.to ?? agent?.computerId ?? props.automatic;
+  const gone = props.disconnected?.find((one) => one.id === picked);
   // A computer can be disconnected while this is open. Then nothing is chosen, and never the next
   // one in the list.
   const chosen = computers.find((one) => one.id === picked)?.id ?? "";
@@ -176,6 +193,7 @@ function AgentForm(props: FormProps) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
+    if (agent?.archived) return;
     // The computer they chose here is gone, and they have no other. The agent stays where it is.
     if (agent && !chosen) forms.takeSaved(key, "computerId");
     const done = await (agent ? forms.change(key) : forms.create(chosen));
@@ -215,6 +233,13 @@ function AgentForm(props: FormProps) {
       <FocusHeading>{title}</FocusHeading>
       <NotYet />
       <form className="agents-form" onSubmit={submit}>
+        {agent?.archived && (
+          <Note kind="problem">
+            This agent was archived. Restore it on{" "}
+            <Link to={`${base}/agents/${agent.id}`}>the agent's page</Link> to
+            save your changes.
+          </Note>
+        )}
         <Field
           label="Name"
           value={text("name")}
@@ -226,7 +251,7 @@ function AgentForm(props: FormProps) {
           required
         />
         {conflict("name", "name", saved.name)}
-        {computers.length > 0 ? (
+        {(computers.length > 0 || gone) && (
           <ChoiceField
             label="Computer"
             hint="Only your own computers are here."
@@ -239,7 +264,9 @@ function AgentForm(props: FormProps) {
                 saved.computerId,
               )
             }
-            required={!agent || typed.computerId !== undefined}
+            required={
+              computers.length > 0 && (!agent || typed.computerId !== undefined)
+            }
           >
             {!chosen && <option value="">Choose a computer</option>}
             {computers.map((computer) => (
@@ -249,7 +276,9 @@ function AgentForm(props: FormProps) {
               </option>
             ))}
           </ChoiceField>
-        ) : (
+        )}
+        {gone && <Note kind="problem">{gone.name} was disconnected.</Note>}
+        {computers.length === 0 && (
           <Note>
             You have no connected computer.{" "}
             <Link to={`${base}/computers/connect`}>Connect a computer</Link>
@@ -341,8 +370,17 @@ function AgentForm(props: FormProps) {
         {conflict("instructions", "instructions", saved.instructions)}
         {problems.other && <Note kind="problem">{problems.other}</Note>}
         <Buttons>
-          <Button ref={button} type="submit" kind="main" aria-disabled={busy}>
-            {agent ? "Save changes" : "Create agent"}
+          <Button
+            ref={button}
+            type={agent?.archived ? "button" : "submit"}
+            kind="main"
+            aria-disabled={busy || !!agent?.archived}
+          >
+            {agent?.archived
+              ? "Archived"
+              : agent
+                ? "Save changes"
+                : "Create agent"}
           </Button>
           <CancelChanges
             changed={changedAgent(typed, saved)}

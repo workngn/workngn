@@ -328,3 +328,29 @@ test("a half-finished agent comes back only to its writer", async ({
   await ana.button("Create agent").click();
   await expect(main(ana)).toContainText("You created Secret plan.");
 });
+
+test("archiving in another tab keeps the draft and keyboard focus", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await startAlone(open, newRunner);
+  await createAgent(ana, "Scout");
+  const other = await ana.page.context().newPage();
+  await other.goto(ana.page.url());
+  await link(ana, "Edit agent").click();
+  const instructions = textOf(ana);
+  await instructions.fill("Check the tests.");
+  const archive = other.getByRole("button", { name: "Archive agent" });
+  await archive.click();
+  await archive.click();
+  const notice = main(ana).getByRole("alert");
+  await expect(notice).toContainText("This agent was archived.");
+  await expect(instructions).toBeFocused();
+  await expect(instructions).toHaveValue("Check the tests.");
+  await expect(ana.button("Save changes")).toHaveCount(0);
+  await other.getByRole("button", { name: "Restore agent" }).click();
+  await expect(notice).toHaveCount(0);
+  await expect(ana.button("Save changes")).toBeEnabled();
+  await expect(instructions).toHaveValue("Check the tests.");
+  await other.close();
+});
