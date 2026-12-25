@@ -1,4 +1,5 @@
 import { type Agent, usableAgents } from "./agents";
+import { nameInList } from "./people";
 import type { Run, Ticket, Work } from "./tickets";
 
 export type AcceptResult = { ok: true } | { ok: false; message: string };
@@ -64,9 +65,9 @@ export const mayContinue = (
 export function mayDoWords(agent: Agent | undefined, what: string): string {
   const names =
     agent && !agent.archived
-      ? [
-          ...new Set([agent.ownerName, ...agent.users.map((one) => one.name)]),
-        ].filter(Boolean)
+      ? [...new Set([agent.ownerName, ...agent.users.map((one) => one.name)])]
+          .filter(Boolean)
+          .map(nameInList)
       : [];
   if (names.length === 0)
     return `Only people who may use this agent can ${what}.`;

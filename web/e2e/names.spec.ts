@@ -154,3 +154,35 @@ test("on a narrow phone, names and times stay whole", {
   await expect(row.getByRole("group")).toBeInViewport({ ratio: 1 });
   expect(await sticksOut(bo.page)).toBeLessThanOrEqual(0);
 });
+
+test("the names behind a reaction read in order", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await ana.say("Lunch?");
+  await ana.hasSentAll();
+  const people = ["نور", "טל", "Bo"].map((name, i) => ({ name, id: `p${i}` }));
+  await changeMessages(ana.page, (message) => ({
+    ...message,
+    reactions: [{ emoji: "👍", people }],
+  }));
+  await ana.page.reload();
+  const row = ana.message("Lunch?");
+  await row.getByRole("button", { name: /^👍/ }).hover();
+  const who = row.locator(".reaction-who");
+  await expect(who).toBeVisible();
+  const positions = await who.evaluate(
+    (element, names) => {
+      const text = element.firstChild as Text;
+      return names.map((name) => {
+        const range = document.createRange();
+        const start = text.data.indexOf(name);
+        range.setStart(text, start);
+        range.setEnd(text, start + name.length);
+        return range.getBoundingClientRect().left;
+      });
+    },
+    ["نور", "טל"],
+  );
+  expect(positions[0]).toBeLessThan(positions[1] ?? 0);
+});

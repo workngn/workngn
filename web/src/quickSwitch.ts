@@ -165,9 +165,13 @@ export function findPlaces(
     .map(({ place }) => place);
 }
 
-/** Small letters without accents, so that "joao" finds "João". */
+/** Small letters without accents, so that "joao" finds "João". Also without the signs of nameInList. */
 const plain = (text: string) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
+  text
+    .normalize("NFD")
+    .replace(/[\p{M}\u2068\u2069]/gu, "")
+    .toLowerCase()
+    .trim();
 
 /** Whether a word in the name starts like this. */
 function hasBeginning(name: string, word: string): boolean {

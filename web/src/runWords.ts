@@ -1,6 +1,7 @@
 import type { Agent } from "./agents";
 import { type Computer, toolNames } from "./computers";
 import type { Message } from "./messages";
+import { nameInList } from "./people";
 import { pausedWords } from "./questions";
 import { mustWait } from "./readiness";
 import { sentWhen } from "./sentWhen";
@@ -104,7 +105,9 @@ export function getsWords({ parts, skills, secrets }: AgentText): string {
         : ` It also gets ${others} linked tickets.`;
   if (messages.length === 0)
     return `It gets the ticket.${linked}${given}${keys}`;
-  const names = listed([...new Set(messages.map((one) => one.author ?? ""))]);
+  const names = listed(
+    [...new Set(messages.map((one) => one.author ?? ""))].map(nameInList),
+  );
   const count =
     messages.length === 1 ? "1 message" : `${messages.length} messages`;
   return `It gets the ticket and ${count} by ${names}.${linked}${given}${keys}`;

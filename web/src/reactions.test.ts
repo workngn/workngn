@@ -108,3 +108,10 @@ test("nobody reacts to a deleted message", () => {
   const deleted = { ...message(), text: "", deleted: true };
   expect(withReaction(deleted, "👍", ana.id, true)).toEqual(deleted);
 });
+
+test("right-to-left names stay in reaction order", () => {
+  const people = [{ id: "a1", name: "טל" }, { id: "b1", name: "نور" }, sam];
+  expect(whoReacted(people, ana.id)).toBe(
+    "\u2068טל\u2069, \u2068نور\u2069 and Sam",
+  );
+});

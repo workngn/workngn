@@ -129,3 +129,18 @@ test("a title keeps mentions inside code as typed", () => {
   );
   expect(title("```\n<@channel>\n```")).toBe("<@channel>");
 });
+
+test.each(["**Bo**", "**Bo  Cy**"])(
+  "the title keeps the name %s as written",
+  (name) => {
+    expect(
+      titleFrom({ text: "**Ask** <@person:b>", mentions: [{ id: "b", name }] }),
+    ).toBe(`Ask @${name}`);
+  },
+);
+
+test("a title still shortens spaces inside code beside a name", () => {
+  expect(titleFrom({ text: "Tell <@person:b> `a   b`", mentions })).toBe(
+    "Tell @Bo a b",
+  );
+});

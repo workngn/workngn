@@ -78,3 +78,26 @@ test("a thread says only that it has a ticket to people who can't see it", async
   await expect(his.panel).toContainText("This thread already has a ticket.");
   await expect(his.panel).not.toContainText("Costs of the old cards");
 });
+
+test("a suggested title keeps the spelling of a mentioned name", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await bo.say("Ask about checkout");
+  await bo.hasSentAll();
+  await bo.page.route("**/replies", async (route) => {
+    const response = await route.fetch();
+    const thread = await response.json();
+    const id = thread.first.author.id;
+    thread.first.text = `**Ask** <@person:${id}> about checkout`;
+    thread.first.mentions = [{ id, name: "**Bo  Cy**" }];
+    await route.fulfill({ response, json: thread });
+  });
+  const thread = threadsOf(bo);
+  await thread.open("Ask about checkout");
+  await thread.panel.getByRole("button", { name: "Create ticket" }).click();
+  await expect(thread.panel.getByLabel("Title")).toHaveValue(
+    "Ask @**Bo  Cy** about checkout",
+  );
+});

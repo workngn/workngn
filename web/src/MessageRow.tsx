@@ -33,6 +33,7 @@ import { MessageActions } from "./MessageActions";
 import { EmojiPicker, Reactions, useReacting } from "./MessageReactions";
 import { type Message, type MessageResult, speakerOf } from "./messages";
 import { toBox, toStored } from "./naming";
+import { nameInList } from "./people";
 import { withWishes } from "./reactions";
 import { placeOfRun } from "./runWords";
 import { SafetyNet } from "./SafetyNet";
@@ -304,8 +305,8 @@ export function MessageRow(props: Props) {
       {progress && <p className="quiet answer-basis">{progress}</p>}
       {mine && unreached.length > 0 && (
         <p className="quiet">
-          {words.format(unreached.map(({ name }) => name))} can't see this, so
-          they weren't told.
+          {words.format(unreached.map(({ name }) => nameInList(name)))} can't
+          see this, so they weren't told.
         </p>
       )}
       <QuestionInThread message={message} />

@@ -1,6 +1,7 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { Message } from "./messages";
+import { nameInList } from "./people";
 import { type Owner, remembered } from "./remembered";
 import { failure, hasTexts, limit } from "./replies";
 
@@ -72,7 +73,9 @@ function isConversation(value: unknown): value is Conversation {
 
 /** A conversation has no name of its own. It's called by the others in it. */
 export const namesOf = ({ people }: Conversation) =>
-  people.map(({ name }) => name).join(", ");
+  people
+    .map(({ name }) => (people.length > 1 ? nameInList(name) : name))
+    .join(", ");
 
 /** Why nobody can write in a closed conversation, and what would open it. */
 export function whyClosed({ people }: Conversation): string {

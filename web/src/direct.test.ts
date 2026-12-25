@@ -212,3 +212,13 @@ test("the form is called New message, and its button stands beside the field", (
   expect(html).toMatch(/<h2[^>]*>New message<\/h2>/);
   expect(html).toMatch(/w-people-beside[\s\S]*Start conversation/);
 });
+
+test("each right-to-left name stays in its place in a group", () => {
+  const people = [
+    { id: "a", name: "نور" },
+    { id: "b", name: "טל" },
+  ];
+  expect(namesOf({ ...withBoth, people })).toBe(
+    "\u2068نور\u2069, \u2068טל\u2069",
+  );
+});
