@@ -95,7 +95,7 @@ const today = [
   ],
   [
     "AI help",
-    "Summaries and ticket drafts from an AI service that an owner connects. Off until then.",
+    "An owner connects a service and turns on each kind of help separately, such as summaries or ticket drafts.",
   ],
   ["Computers", "Connect your own computer and see whether it's online."],
   [
@@ -129,7 +129,7 @@ const questions = [
   ],
   [
     "Is it safe?",
-    html`Your messages are stored on your own server. Text only goes to an AI company if you connect one or use an agent. Private channels are closed even to the workspace's owners. An independent security review comes before the first version. Read <a href="/docs/security/">what is stored and who sees it</a>, and <a href="/agents/">what an agent may do</a>.`,
+    html`Your messages are stored on your own server. For AI help, text goes to an AI company only if an owner connects the service and turns on a kind of help, and someone in your workspace asks for it. That can include messages you wrote in channels they can read. Once agents can work, their coding tool also sends what they read to its AI company. Private channels are closed even to the workspace's owners. An independent security review comes before the first version. Read <a href="/docs/security/">what is stored and who sees it</a>, and <a href="/agents/">what an agent may do</a>.`,
   ],
   [
     "Do I have to use agents?",

@@ -86,7 +86,7 @@ const areas: {
         "Tickets in messages",
         "Write a name such as APP-12, and the message shows the ticket as it is now.",
       ],
-      ["My work", "Everything that is assigned to you, in one place."],
+      ["My work", "Open tickets assigned to you."],
       [
         "Drafted tickets",
         "An AI service that an owner connects drafts a ticket from a thread, and a person edits it before it's created.",
@@ -284,7 +284,7 @@ export function serverPage(): Page {
 <h2>How you install it</h2>
 <ol>
 <li>Start it with one file for Docker Compose.</li>
-<li>The server prints a code. The first person who signs up with it becomes the administrator.</li>
+<li>Sign up with the code the server prints to create the first account. Then create a workspace. You own it.</li>
 <li>Everyone else joins with an invite link.</li>
 </ol>
 <p>The <a href="/docs/install/">guide for installing</a> has every step, and another one says how to <a href="/docs/backup/">back up, restore and upgrade</a>.</p>
@@ -300,7 +300,7 @@ export function serverPage(): Page {
 <h2>Your data</h2>
 <ul>
 <li>The server sends no usage data to us.</li>
-<li>A backup is the database and the folder of files together.</li>
+<li>Back up the database and the folder of files together. To restore them, you also need the server's key for secrets. Without it, owners must enter their service keys again.</li>
 <li>An owner can export the public channels, their tickets and the members as JSON, with the files. Private channels and direct messages are left out, and the export says so.</li>
 </ul>
 
