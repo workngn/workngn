@@ -642,9 +642,6 @@ func TestALostSummarySaysThatItMayHaveCostMoney(t *testing.T) {
 // A service can need 10 seconds until it's reached. What happens in that time still counts, and
 // then nothing is sent and nothing is paid. Each change here comes while the thread is being read. In the
 // channel, it has to wait and happens right after that. Another service doesn't wait.
-//
-// The pretend service is reached at once. So on a busy computer, the last look can come before the
-// change that waited, and then sending is right. Such a try counts only if it happens three times.
 func TestALateChangeKeepsTheTextHere(t *testing.T) {
 	t.Parallel()
 	becomesPrivate := func(ana, _ *browser, _, thread string) {
@@ -712,18 +709,24 @@ func TestALateChangeKeepsTheTextHere(t *testing.T) {
 				}
 				return ""
 			}
-			for range 2 {
-				problem := try()
-				if problem == "" {
-					return
-				}
-				t.Log(problem)
-			}
-			if problem := try(); problem != "" {
-				t.Error(problem)
-			}
+			threeTries(t, try)
 		})
 	}
+}
+
+// threeTries is for a change that waits until a text is about to go out. The pretend service is reached
+// at once. So on a busy computer, the last look can come before the change that waited, and then sending
+// is right. Such a try counts only if it happens three times. Without the last look, it always does.
+func threeTries(t *testing.T, try func() (problem string)) {
+	t.Helper()
+	var problem string
+	for range 3 {
+		if problem = try(); problem == "" {
+			return
+		}
+		t.Log(problem)
+	}
+	t.Error("three times: " + problem)
 }
 
 // somethingWaits returns when a change waits for someone else's lock. It fails if the change didn't

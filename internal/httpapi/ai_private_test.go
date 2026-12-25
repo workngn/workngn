@@ -222,14 +222,7 @@ func TestALateChangeKeepsAPrivateTextHere(t *testing.T) {
 					}
 					return ""
 				}
-				var problem string
-				for range 3 {
-					if problem = try(); problem == "" {
-						return
-					}
-					t.Log(problem)
-				}
-				t.Error(problem)
+				threeTries(t, try)
 			})
 		}
 	}
