@@ -1,14 +1,25 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router";
 import { AccountMenu } from "./AccountMenu";
-import { ChoiceField, Note, PhoneBar, SideList, Wordmark } from "./design";
+import {
+  Button,
+  ChoiceField,
+  Note,
+  PhoneBar,
+  SideList,
+  Wordmark,
+} from "./design";
 import { newsOf } from "./menuFacts";
 import { focusOnTitle, skipToPage, useNewPage } from "./newPage";
 import { unreachable } from "./replies";
 import { SideLink } from "./SideLink";
 import type { Account, Session } from "./session";
 import { useHealth } from "./useHealth";
+import { createVersionNotice } from "./versionNotice";
 import type { Workspace } from "./workspaces";
+
+// Moving between workspaces can mount a new frame without reloading the page.
+const notice = createVersionNotice();
 
 type Props = {
   account: Account;
@@ -27,6 +38,10 @@ export function Frame(props: Props) {
   const [problem, setProblem] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const health = useHealth();
+  const [update, setUpdate] = useState<string>();
+  useEffect(() => {
+    if (health) setUpdate(notice.check(health));
+  }, [health]);
 
   async function signOut() {
     if (signingOut) return;
@@ -171,11 +186,27 @@ export function Frame(props: Props) {
         <div role="status">
           {health?.kind === "problem" ? (
             <p className="problem">{health.message} Trying again…</p>
+          ) : props.late ? (
+            <p className="problem">
+              New messages may be late. Connecting again…
+            </p>
           ) : (
-            props.late && (
-              <p className="problem">
-                New messages may be late. Connecting again…
-              </p>
+            update && (
+              <div className="version-notice">
+                <span key={update}>Workngn was updated.</span>
+                <Button kind="quiet" onClick={() => window.location.reload()}>
+                  Reload page
+                </Button>
+                <Button
+                  kind="quiet"
+                  onClick={() => {
+                    notice.dismiss(update);
+                    setUpdate(undefined);
+                  }}
+                >
+                  Dismiss
+                </Button>
+              </div>
             )
           )}
         </div>
