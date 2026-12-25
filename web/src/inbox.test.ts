@@ -535,3 +535,12 @@ test("a backtick that starts no code leaves the names in a preview", () => {
   ] as const)
     expect(preview(mentioning(typed))).toBe(shown);
 });
+
+test("Back keeps the inbox pages it loaded if the next one fails", async () => {
+  const list = async (before?: string) => {
+    if (!before) return view("9 8", true);
+    if (before === "8") return view("7 6", true);
+    return { ok: false as const, message: "Try again" };
+  };
+  expect(await listDownTo(list, "4", true)).toEqual(view("9 8 7 6", true));
+});

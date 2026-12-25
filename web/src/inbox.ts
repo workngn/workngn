@@ -103,13 +103,14 @@ export function createInbox(
 export async function listDownTo(
   list: Inbox["list"],
   last: string | undefined,
+  keepPartial = false,
 ): ReturnType<Inbox["list"]> {
   let page = await list();
   while (page.ok && page.earlier && last !== undefined) {
     const lowest = page.rows.at(-1)?.id;
     if (lowest === undefined || lowest <= last) break;
     const next = await list(lowest);
-    if (!next.ok) return next;
+    if (!next.ok) return keepPartial ? page : next;
     page = { ...next, rows: [...page.rows, ...next.rows] };
   }
   return page;

@@ -281,3 +281,21 @@ test("both ends of a search result keep whole emoji", () => {
   );
   expect(start).toMatch(/^…(👩🏽‍💻)?\.+match$/u);
 });
+
+test("Back loads each search group to its own size and keeps partial results", async () => {
+  const fetchFn = async (request: Request) => {
+    const { before } = await request.json();
+    if (request.url.endsWith("/tickets"))
+      return Response.json(tickets(before ? ["2", "1"] : ["4", "3"], true));
+    if (before === 3) return new Response(null, { status: 503 });
+    return Response.json(page(before ? [4, 3] : [6, 5], true));
+  };
+  const api = createSearch(url, "1", "a", vi.fn(), fetchFn as typeof fetch);
+  expect(await api.find(nothing, undefined, 6)).toEqual(
+    page([6, 5, 4, 3], true),
+  );
+  expect(await api.findTickets(nothing, undefined, 4)).toEqual(
+    tickets(["4", "3", "2", "1"], true),
+  );
+  expect(await api.find(nothing)).toEqual(page([6, 5], true));
+});
