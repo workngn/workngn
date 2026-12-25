@@ -25,6 +25,7 @@ import {
   Question,
   SendButton,
 } from "./design";
+import { checkMessage } from "./excess";
 import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
 import { focusOn, followMessage, messageNeighbor, onFocusLost } from "./focus";
@@ -579,9 +580,10 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   const own = sent !== undefined && sameText(sent, message.text);
   const from = own ? message.text : seen;
   const { busy, problem, submit, forget } = useSubmit(
-    () => {
+    async () => {
       const { text, names } = naming.written();
-      const stored = toStored(text, names);
+      const { text: stored, tooLong } = checkMessage(toStored(text, names));
+      if (tooLong) return { ok: false as const, message: tooLong };
       setSent(stored);
       return props.send(stored, from);
     },
@@ -636,10 +638,15 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
           aria-describedby={naming.describedBy}
           defaultValue={start.text}
           rows={2}
-          onChange={naming.changed}
+          onChange={() => {
+            naming.changed();
+            forget();
+          }}
           onKeyDown={(event) => {
             if (naming.onKeyDown(event)) return;
             if (event.key === "Escape") {
+              if (event.nativeEvent.isComposing || event.keyCode === 229)
+                return;
               event.preventDefault(); // so that it doesn't close a thread too
               if (!gone) onCancel(); // their text is nowhere else
             } else if (!gone) sendOnEnter(event);
