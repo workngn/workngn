@@ -110,15 +110,63 @@ export const nameOf = (project: Project, ticket: Ticket) =>
 export const addressOf = (base: string, ticket: Ticket) =>
   `${base}/p/${ticket.projectId}/t/${ticket.id}`;
 
+/** Keep the recent tickets in place while asking for the rest. */
+export function useProjectTickets(api: Tickets, project: Project, live: Live) {
+  const [attempt, setAttempt] = useState(0);
+  const ask = useCallback(
+    () => api.list(project.id, attempt > 0),
+    [api, project.id, attempt],
+  );
+  const [result, setResult, reload, failed] = useAnswer<TicketList>(
+    ask,
+    isProblem,
+  );
+  useTicketNews(live, project.homeChannelId, reload);
+  const moreTickets = {
+    loading: attempt > 0 && !failed,
+    problem: attempt > 0 && failed && !failed.ok ? failed.message : undefined,
+    show: () => setAttempt((n) => n + 1),
+  };
+  return { result, setResult, reload, moreTickets };
+}
+
+export function OlderTickets({
+  more,
+  onShow,
+  column,
+}: {
+  more: ReturnType<typeof useProjectTickets>["moreTickets"];
+  onShow: () => void;
+  column?: string;
+}) {
+  return (
+    <>
+      {more.problem && <Note kind="problem">{more.problem}</Note>}
+      <Button
+        aria-disabled={more.loading}
+        onClick={() => {
+          if (more.loading) return;
+          onShow();
+          more.show();
+        }}
+      >
+        {more.loading
+          ? "Loading older tickets…"
+          : more.problem
+            ? "Try again"
+            : "Show older tickets"}
+        {column && <span className="w-hidden-text"> in {column}</span>}
+      </Button>
+    </>
+  );
+}
+
 /** The tickets of a project, kept up to date. Without "forms", nobody can add one. */
 export function ProjectTickets(props: InProject & { forms?: NewTickets }) {
   const { base, project, api, live, forms } = props;
-  const { id, homeChannelId } = project;
+  const { id } = project;
   const narrow = useNarrow();
-  const [withOlder, setWithOlder] = useState(false); // also those that were finished long ago
-  const ask = useCallback(() => api.list(id, withOlder), [api, id, withOlder]);
-  const [result, , reload] = useAnswer<TicketList>(ask, isProblem);
-  useTicketNews(live, homeChannelId, reload);
+  const { result, moreTickets } = useProjectTickets(api, project, live);
   const { labels } = useLabels(api, live, id);
   const [filter, setFilter] = useFilter(labels);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -213,14 +261,10 @@ export function ProjectTickets(props: InProject & { forms?: NewTickets }) {
         </Card>
       )}
       {!!more && (
-        <Button
-          onClick={() => {
-            setWithOlder(true);
-            focusOn(heading.current); // this button goes away
-          }}
-        >
-          Show older tickets
-        </Button>
+        <OlderTickets
+          more={moreTickets}
+          onShow={() => focusOn(heading.current)}
+        />
       )}
     </section>
   );

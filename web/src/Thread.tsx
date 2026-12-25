@@ -188,7 +188,7 @@ export function ThreadMessages(props: Props) {
             me={accountId}
             myName={props.accountName}
             inThread
-            loading={rest.loading}
+            loading={rest.loading || (!thread && !failure)}
             problem={rest.problem}
             onEarlier={() => loadEarlier(keepPlace)}
             earlierLabel="Show earlier replies"

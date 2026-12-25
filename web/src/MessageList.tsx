@@ -8,6 +8,7 @@ import { JustArrived } from "./JustArrived";
 import { LargePicture } from "./LargePicture";
 import { Byline, focusAtEnd, HiddenName, rowClass } from "./MessageRow";
 import type { History, Message } from "./messages";
+import { Loading } from "./NotLoaded";
 import type { Outbox, Outgoing } from "./outbox";
 import { unreachable } from "./replies";
 
@@ -21,7 +22,7 @@ type Props = {
   /** The thread beside the list. */
   openThread?: string | undefined;
   inThread?: boolean;
-  loading: boolean; // whether earlier messages are on their way
+  loading: boolean; // whether the first or an earlier page is on its way
   problem: string; // why they didn't come
   onEarlier: () => void;
   earlierLabel: string;
@@ -97,6 +98,8 @@ export function MessageList(props: Props) {
           {props.earlierLabel}
         </Button>
       )}
+      {/* Not for earlier ones: the messages on the page would jump down and back. */}
+      {loading && !history && <Loading />}
       {problem && <Note kind="problem">{problem}</Note>}
       {nothing && props.empty && (
         <EmptyState

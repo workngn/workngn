@@ -129,7 +129,7 @@ export function ChannelMessages(props: Props) {
           me={accountId}
           myName={props.accountName}
           openThread={openThread}
-          loading={rest.loading}
+          loading={rest.loading || (!history && !failure)}
           problem={rest.problem}
           onEarlier={() => loadEarlier(keepPlace)}
           earlierLabel="Show earlier messages"
