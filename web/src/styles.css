@@ -142,6 +142,9 @@ button[aria-disabled="true"] {
   pointer-events: none;
 }
 .frame main {
+  --notice-line: 2rem;
+  --notice-extra: max(0px, var(--notice-height, 0px) - var(--notice-line));
+
   min-width: 0;
   padding: 2rem;
   overflow-wrap: anywhere;
@@ -149,18 +152,18 @@ button[aria-disabled="true"] {
 .write > .w-note {
   grid-column: 1 / -1;
 }
-/* Fills the empty strip above the page. It stays in view, and nothing moves when it appears. */
+/* Reserve one line even when empty. Only extra lines push the page down. */
 .frame > main > [role="status"] {
   position: sticky;
   top: 0;
   z-index: 2;
-  height: 2rem;
-  margin-top: -2rem;
+  min-height: var(--notice-line);
+  margin-top: calc(-1 * var(--notice-line));
 }
 .frame > main > [role="status"] .problem {
   background: var(--page);
   font-size: 0.875rem;
-  line-height: 2rem;
+  line-height: var(--notice-line);
 }
 .version-notice {
   display: flex;
@@ -173,7 +176,7 @@ button[aria-disabled="true"] {
   pointer-events: auto;
 }
 .version-notice .w-button {
-  min-height: 2rem;
+  min-height: var(--notice-line);
   padding-block: 0;
 }
 .name-form {
@@ -299,7 +302,7 @@ h3 {
 }
 .channel > header {
   position: sticky;
-  top: 0;
+  top: var(--notice-extra);
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
@@ -871,10 +874,19 @@ textarea {
   flex-basis: 100%;
 }
 
+/* Panels already leave one line above their controls, even when fixed over the channel. */
+.frame main :is(.thread, .board-ticket) {
+  top: var(--notice-extra);
+  height: calc(100vh - var(--notice-extra));
+}
+
 /* Too narrow for both. The channel keeps its place underneath, but nobody can reach it. */
 @media (max-width: 64rem) {
   .beside:has(> .thread) {
     display: block;
+  }
+  .frame main :is(.thread, .board-ticket) {
+    height: auto;
   }
   .thread {
     position: fixed;
@@ -914,17 +926,8 @@ textarea {
     height: auto;
   }
   .frame main {
+    --notice-line: 1.5rem;
     padding: 1.5rem 1.25rem;
-  }
-  .frame > main > [role="status"] {
-    height: 1.5rem;
-    margin-top: -1.5rem;
-  }
-  .frame > main > [role="status"] .problem {
-    line-height: 1.5rem;
-  }
-  .version-notice .w-button {
-    min-height: 1.5rem;
   }
   .narrow {
     display: inline-block;
@@ -948,14 +951,8 @@ textarea {
 }
 @media (max-width: 26rem) {
   /* Give the buttons their own line above the page on small phones. */
-  .frame > main > [role="status"]:has(.version-notice) {
-    height: auto;
-  }
   .version-notice > span {
     flex-basis: 100%;
     line-height: 1.5rem;
-  }
-  .frame:has(.version-notice) :is(.thread, .board-ticket, .channel > header) {
-    top: 1.5rem;
   }
 }
