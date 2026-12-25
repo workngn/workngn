@@ -132,6 +132,19 @@ func TestLoad(t *testing.T) {
 			wantError   string
 		}{environment: environment, wantError: "PUBLIC_URL"}
 	}
+	tests["the source of a changed program"] = struct {
+		environment map[string]string
+		want        Config
+		wantError   string
+	}{environment: map[string]string{"DATABASE_URL": "postgres://x", "SOURCE_URL": "https://git.example.com/our-workngn"},
+		want: Config{DatabaseURL: "postgres://x", ListenAddr: "127.0.0.1:8080", SourceURL: "https://git.example.com/our-workngn"}}
+	for name, address := range map[string]string{"a script": "javascript:alert(1)", "a password": "https://me:secret-word@example.com", "no scheme": "git.example.com"} {
+		tests["source with "+name] = struct {
+			environment map[string]string
+			want        Config
+			wantError   string
+		}{environment: map[string]string{"DATABASE_URL": "postgres://x", "SOURCE_URL": address}, wantError: "SOURCE_URL"}
+	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
 			got, err := Load(func(key string) string { return tt.environment[key] })

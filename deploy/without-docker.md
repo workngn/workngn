@@ -28,3 +28,9 @@ Now update the database and start. Do both again after every new version, always
 - **From Postgres 18 to 19:** make a backup, create an empty database in the new Postgres, and restore the backup into it with a new, empty `FILES_FOLDER`. Keep the old database and folder until you have seen that everything is there.
 
 [Settings](https://github.com/workngn/workngn/blob/main/docs/settings.md) explains every one of them.
+
+## Licenses
+
+Workngn's license is in `LICENSE`. The licenses of the software of others in this program are in `LICENSES-OF-OTHERS.txt`.
+
+If you change the program and let others use it, the license asks you to offer them your source. Set `SOURCE_URL` to its address, and the page links to it.

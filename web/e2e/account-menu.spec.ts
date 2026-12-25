@@ -30,6 +30,15 @@ test("on a laptop the whole menu is in view, and the person's name opens the res
   await page.keyboard.press("Tab");
   await expect(colors).toBeFocused();
   await colors.selectOption("Dark");
+  const about = page.locator(".about");
+  await expect(about).toContainText("Workngn dev");
+  await expect(
+    about.getByRole("link", { name: "Source code" }),
+  ).toHaveAttribute("href", /^https:\/\/github\.com\/workngn\/workngn/);
+  await expect(about.getByRole("link", { name: "Licenses" })).toHaveAttribute(
+    "href",
+    "/licenses.txt",
+  );
   await page.keyboard.press("Escape");
   await expect(signOut).toHaveCount(0);
   await expect(accountButton(page)).toBeFocused();

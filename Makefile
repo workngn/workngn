@@ -15,6 +15,7 @@ dev:
 # Build bin/server: one program with the server and the page. Beside Postgres, another computer needs nothing else.
 build:
 	@cd web && pnpm install --frozen-lockfile --loglevel=error && pnpm vite build --logLevel warn
+	@go run ./cmd/licenses server dev web/dist/licenses.txt
 	@CGO_ENABLED=0 go build -trimpath -tags page -o bin/server ./cmd/server
 	@echo "Built bin/server"
 
@@ -46,12 +47,17 @@ check-go:
 		echo "$$files"; \
 		exit 1; \
 	fi
+	@echo "== Licenses of Go libraries"
+	@go run ./cmd/licenses check
 	@echo "== Go mistakes"
 	@go vet ./...
 	@echo "== Go mistakes on Linux"
 	@GOOS=linux GOARCH=amd64 CGO_ENABLED=0 go vet ./...
 
 check-generated:
+	@echo "== Licenses of the tools for the API"
+	@cd api/types && pnpm install --frozen-lockfile --ignore-workspace --loglevel=error
+	@node scripts/check-licenses.mjs api/types
 	@echo "== Generated files"
 	@scripts/check-generated.sh
 
@@ -60,6 +66,8 @@ check-go-tests:
 	@$(MAKE) --no-print-directory test GO_TEST_FLAGS="-race $(GO_TEST_FLAGS)"
 
 check-web: web-libraries
+	@echo "== Licenses of web libraries"
+	@node scripts/check-licenses.mjs web
 	@echo "== Web style and mistakes"
 	@cd web && pnpm biome ci .
 	@echo "== Web types"
@@ -73,6 +81,7 @@ check-web: web-libraries
 check-website: web-libraries
 	@echo "== Website"
 	@cd website && pnpm install --frozen-lockfile --loglevel=error && pnpm --silent check
+	@node scripts/check-licenses.mjs website
 
 check-browser: web-libraries
 	@echo "== Browser tests"

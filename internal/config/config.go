@@ -21,6 +21,7 @@ type Config struct {
 	ListenAddr  string
 	OpenSignUp  bool   // anyone may create an account, not only the first person
 	PublicURL   string // where people open the page, without a slash at the end
+	SourceURL   string // where the source of a changed program is. Empty means ours
 	Mail        Mail
 	// SecretsKey encrypts secrets in the database. It isn't checked here, because the server also
 	// works without it, or with a broken one. Only what needs it says so.
@@ -68,6 +69,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	var err error
 	if config.PublicURL, err = publicURL(getenv("PUBLIC_URL")); err != nil {
+		return Config{}, err
+	}
+	if config.SourceURL, err = sourceURL(getenv("SOURCE_URL")); err != nil {
 		return Config{}, err
 	}
 	config.Mail = Mail{
@@ -160,6 +164,18 @@ func publicURL(value string) (string, error) {
 		(address.Port() != "" && !validPort(address.Port())) || (address.Scheme != "https" && address.Scheme != "http") ||
 		address.String() != address.Scheme+"://"+address.Host {
 		return "", errors.New("PUBLIC_URL must look like https://chat.example.com, with nothing after the name and port")
+	}
+	return address.String(), nil
+}
+
+// sourceURL may have a path, unlike the address of the page. Everyone sees it, so it can't hold a password.
+func sourceURL(value string) (string, error) {
+	if value == "" {
+		return "", nil
+	}
+	address, err := url.Parse(value)
+	if err != nil || address.Hostname() == "" || address.User != nil || (address.Scheme != "https" && address.Scheme != "http") {
+		return "", errors.New("SOURCE_URL must look like https://git.example.com/our-workngn, without a password")
 	}
 	return address.String(), nil
 }

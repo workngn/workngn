@@ -28,6 +28,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .text("change-server", "Change Address…")
         .text("computer", "This Computer…")
         .text("shortcut", "Keyboard Shortcut…")
+        .text("licenses", "Licenses")
         .separator()
         .hide()
         .hide_others()
@@ -82,6 +83,7 @@ fn main() {
             "change-server" => shell::change_server(app),
             "computer" => shell::show_computer(app),
             "shortcut" => shell::choose_shortcut(app),
+            "licenses" => shell::open_licenses(app),
             "reload" => shell::reload(app),
             "zoom-normal" => shell::zoom(app, None),
             "zoom-in" => shell::zoom(app, Some(1)),

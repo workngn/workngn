@@ -1,7 +1,45 @@
 // Package buildinfo holds facts about the program that are set when it is built.
 package buildinfo
 
+import "runtime/debug"
+
 // Version is "dev" unless a release build replaces it:
 //
 //	go build -ldflags "-X workbench/internal/buildinfo.Version=1.2.3" ./cmd/runner
 var Version = "dev"
+
+const project = "https://github.com/workngn/workngn"
+
+// Source is where people find the source of exactly this program. The license asks for that. Whoever changes the
+// program and lets others use it sets SOURCE_URL instead: docs/settings.md.
+func Source() string {
+	if Version == "dev" {
+		if commit := commit(debug.ReadBuildInfo()); commit != "" {
+			return project + "/tree/" + commit
+		}
+	}
+	return SourceOf(Version)
+}
+
+// SourceOf is the same for a released version. Without one, it's the whole project.
+func SourceOf(version string) string {
+	if version == "dev" {
+		return project
+	}
+	return project + "/tree/v" + version
+}
+
+// commit is empty if the program wasn't built from exactly one, for example with changes that aren't committed.
+func commit(info *debug.BuildInfo, ok bool) string {
+	if !ok {
+		return ""
+	}
+	found := map[string]string{}
+	for _, setting := range info.Settings {
+		found[setting.Key] = setting.Value
+	}
+	if found["vcs.modified"] != "false" {
+		return ""
+	}
+	return found["vcs.revision"]
+}

@@ -66,20 +66,10 @@ build() { # PROGRAM SYSTEM PROCESSOR FILE
 	(cd "$work/new" && CGO_ENABLED=0 GOOS=$2 GOARCH=$3 nice -n 15 go build -p 4 -trimpath -buildvcs=false -tags page \
 		-ldflags "-X workbench/internal/buildinfo.Version=$version" -o "$4" "./cmd/$1")
 }
-# The licenses of Go and of every library inside the runner. They ask that their text comes along.
-licenses() { # SYSTEM PROCESSOR
-	(
-		cd "$work/new"
-		printf 'workbench-runner contains the following software of others.\n\n== Go\n\n'
-		cat "$(go env GOROOT)/LICENSE"
-		CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' ./cmd/runner |
-			LC_ALL=C sort -u | while read -r library number folder; do
-			texts=("$folder"/LICENSE*)
-			[ -f "${texts[0]}" ] || fail "$library has no file with its license"
-			printf '\n== %s %s\n\n' "$library" "$number"
-			cat "${texts[@]}"
-		done
-	)
+# The licenses of the software of others. They ask that their text comes along.
+(cd "$work/new" && go build -trimpath -buildvcs=false -o "$work/licenses" ./cmd/licenses)
+licenses() { # PROGRAM SYSTEM PROCESSOR FILE
+	(cd "$work/new" && CGO_ENABLED=0 GOOS=$2 GOARCH=$3 "$work/licenses" "$1" "$version" "$4")
 }
 moment=$(git show -s --format=%ct "$commit") # every file in an archive gets this date
 go build -o "$work/pack" ./scripts/pack
@@ -90,6 +80,8 @@ for processor in amd64 arm64; do
 	echo "== The server for Linux, $processor"
 	name="workngn-server-$version-linux-$processor"
 	mkdir "$work/$name"
+	licenses server linux "$processor" "$work/$name/LICENSES-OF-OTHERS.txt"
+	cp "$work/$name/LICENSES-OF-OTHERS.txt" "$work/new/web/dist/licenses.txt" # the server shows them too
 	build server linux "$processor" "$work/$name/server"
 	cp "$work/new/LICENSE" "$work/$name/LICENSE"
 	cp "$work/new/deploy/without-docker.md" "$work/$name/README.md"
@@ -105,7 +97,7 @@ for system in darwin linux; do
 		mkdir "$work/$name"
 		build runner "$system" "$processor" "$work/$name/workbench-runner"
 		cp "$work/new/LICENSE" "$work/$name/LICENSE"
-		licenses "$system" "$processor" >"$work/$name/LICENSES-OF-OTHERS.txt"
+		licenses runner "$system" "$processor" "$work/$name/LICENSES-OF-OTHERS.txt"
 		cp "$work/new/deploy/runner.md" "$work/$name/README.md"
 		pack "$name" workbench-runner
 		if [ "$system/$processor" = "$(go env GOOS)/$(go env GOARCH)" ]; then

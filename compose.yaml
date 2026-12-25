@@ -78,6 +78,7 @@ services:
       TOOLS_LOCAL_ADDRESSES: ${TOOLS_LOCAL_ADDRESSES:-}
       FILES_LIMIT_GB: ${FILES_LIMIT_GB:-10}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      SOURCE_URL: ${SOURCE_URL:-}
     volumes:
       - password:/data/password:ro
       - secrets:/data/secrets:ro

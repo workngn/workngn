@@ -475,6 +475,16 @@ fn open_browser(to: &Url) {
     }
 }
 
+/// Shows the licenses of the software of others, a file inside the app, in the Mac's own program for texts.
+pub fn open_licenses(app: &AppHandle) {
+    let Ok(folder) = app.path().resource_dir() else { return };
+    #[cfg(target_os = "macos")]
+    match Command::new("/usr/bin/open").arg("-t").arg(folder.join("LICENSES-OF-OTHERS.txt")).spawn() {
+        Ok(mut open) => drop(thread::spawn(move || open.wait())),
+        Err(e) => eprintln!("the licenses didn't open ({e})"),
+    }
+}
+
 fn show_own(app: &AppHandle, view: View) {
     let before = app.state::<Shell>().with(|i| std::mem::replace(&mut i.view, view.clone()).page);
     if before == "folders" && view.page != "folders" {

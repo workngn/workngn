@@ -23,6 +23,20 @@ test("everything works", async () => {
   });
 });
 
+test("the address of the source is only ever a website", async () => {
+  const about = async (source: string) =>
+    loadHealth(
+      url,
+      reply(200, JSON.stringify({ version: "1", source, database: "ok" })),
+    );
+  const source = "https://git.example.com/ours";
+  expect(await about(source)).toEqual({ kind: "ok", version: "1", source });
+  expect(await about("javascript:alert(1)")).toEqual({
+    kind: "ok",
+    version: "1",
+  });
+});
+
 test("the database is down", async () => {
   const server = reply(503, '{"version":"1.2.3","database":"unavailable"}');
   expect(await loadHealth(url, server)).toEqual({

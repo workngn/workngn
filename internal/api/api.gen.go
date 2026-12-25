@@ -2775,6 +2775,9 @@ type GivenSkillList struct {
 type HealthResponse struct {
 	Database HealthResponseDatabase `json:"database"`
 
+	// Source Where the source of this program is
+	Source string `json:"source"`
+
 	// Version The server's version, or "dev"
 	Version string `json:"version"`
 }
