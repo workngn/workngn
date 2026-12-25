@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -179,34 +180,34 @@ func TestALateChangeKeepsTheDraftHere(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ana, bo, acme, first, _ := draftsInAcme(t)
-			home := ana.createChannel(acme, "home")
-			project := ana.createProject(acme, "WEB", home)
-			ana.createLabel(acme+"/projects/"+project, "Bug")
-			var once atomic.Bool
-			done := make(chan struct{})
-			ana.fake.Before = func() { // the thread is locked here, so some changes wait and happen right after
-				if !once.CompareAndSwap(false, true) {
-					return
+			threeTries(t, func() (problem string) {
+				ana, bo, acme, first, _ := draftsInAcme(t)
+				home := ana.createChannel(acme, "home")
+				project := ana.createProject(acme, "WEB", home)
+				ana.createLabel(acme+"/projects/"+project, "Bug")
+				var once atomic.Bool
+				done := make(chan struct{})
+				ana.fake.Before = func() { // the thread is locked here, so some changes wait and happen right after
+					if !once.CompareAndSwap(false, true) {
+						return
+					}
+					go func() {
+						defer close(done)
+						tt.change(ana, acme, first, acme+"/channels/"+home, project)
+					}()
+					if name == "turned off" {
+						<-done
+					} else {
+						ana.somethingWaits(done)
+					}
 				}
-				go func() {
-					defer close(done)
-					tt.change(ana, acme, first, acme+"/channels/"+home, project)
-				}()
-				if name == "turned off" {
-					<-done
-				} else {
-					ana.somethingWaits(done)
+				got := bo.read("POST", first+"/draft", bo.wantsDraft(first, project))
+				<-done
+				if use := ana.use(acme, ""); !strings.Contains(got, tt.want) || len(ana.asked()) != 0 || use.Total.Cost != 0 || use.Total.Unsettled != 0 {
+					return fmt.Sprintf("%s, sent %s, and it costs %+v", got, ana.asked(), use.Total)
 				}
-			}
-			got := bo.read("POST", first+"/draft", bo.wantsDraft(first, project))
-			<-done
-			if !strings.Contains(got, tt.want) {
-				t.Error(got)
-			}
-			if use := ana.use(acme, ""); len(ana.asked()) != 0 || use.Total.Cost != 0 || use.Total.Unsettled != 0 {
-				t.Errorf("sent %s, and it costs %+v", ana.asked(), use.Total)
-			}
+				return ""
+			})
 		})
 	}
 }

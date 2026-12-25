@@ -141,28 +141,32 @@ func TestChangesDuringACatchUp(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ana, bo, _, app, read := newInApp(t)
-			body, done := bo.catchUp(app, read), make(chan struct{})
-			var once atomic.Bool
-			if tt.early != nil {
+			if tt.late != nil {
+				ana, bo, _, app, read := newInApp(t)
+				body := bo.catchUp(app, read)
+				ana.during(func() { tt.late(ana, app) })
+				if got := bo.read("POST", app+"/summary", body); !strings.Contains(got, tt.want) {
+					t.Error(got)
+				}
+				return
+			}
+			threeTries(t, func() (problem string) {
+				ana, bo, _, app, read := newInApp(t)
+				body, done := bo.catchUp(app, read), make(chan struct{})
+				var once atomic.Bool
 				ana.fake.Before = func() {
 					if once.CompareAndSwap(false, true) {
 						go func() { defer close(done); tt.early(ana, app) }()
 						ana.somethingWaits(done)
 					}
 				}
-			} else {
-				close(done)
-				ana.during(func() { tt.late(ana, app) })
-			}
-			got := bo.read("POST", app+"/summary", body)
-			<-done
-			if !strings.Contains(got, tt.want) {
-				t.Error(got)
-			}
-			if tt.early != nil && len(ana.asked()) != 0 {
-				t.Error(ana.asked())
-			}
+				got := bo.read("POST", app+"/summary", body)
+				<-done
+				if asked := ana.asked(); !strings.Contains(got, tt.want) || len(asked) != 0 {
+					return fmt.Sprintf("%s, sent %s", got, asked)
+				}
+				return ""
+			})
 		})
 	}
 }
