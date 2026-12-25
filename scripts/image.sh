@@ -41,6 +41,11 @@ for processor in amd64 arm64; do
 	build "type=docker,name=$try" "linux/$processor"
 	said=$(docker run --rm --network none --platform "linux/$processor" --entrypoint server "$try" version)
 	[ "$said" = "$version" ] || fail "the server in the image calls itself: $said"
+	# cmd/licenses/system.go writes these words.
+	list=$(docker run --rm --network none --platform "linux/$processor" --entrypoint cat "$try" /usr/share/doc/workngn/LICENSES-OF-OTHERS.txt)
+	if unknown=$(grep -B 3 "still has to be added to this list" <<<"$list"); then
+		fail "a license is missing, see docs/licenses.md:"$'\n'"$unknown"
+	fi
 done
 
 # In the file, index.json names one list, and that list names the image for each processor.

@@ -5,14 +5,22 @@ Our programs contain libraries and fonts of others. Their licenses ask that thei
 | Who gets | Finds the licenses |
 |---|---|
 | The server's archive | In `LICENSES-OF-OTHERS.txt`, and at `/licenses.txt` of the running server |
-| The Docker image | In `/usr/share/doc/workngn/`, and at the same address |
+| The Docker image | In `/usr/share/doc/workngn/`, and at the same address. They include the system around the server: Alpine, and the programs of Postgres that make backups |
 | The runner's archive | In `LICENSES-OF-OTHERS.txt` |
 | The desktop app | In its menu "Workngn", under "Licenses" |
 | The website | Beside its two fonts, in `/fonts/` |
 
 The person's menu on the page has both: the source of exactly this version, and the licenses. Whoever changes the program and lets others use it sets [`SOURCE_URL`](settings.md#all-settings) to their own source.
 
-We publish no Docker image. Before we do, the packages of Alpine and Postgres in it need the same care.
+The image that `compose.yaml` takes for the database is not ours. It comes from Postgres directly.
+
+## The system in the image
+
+Alpine's packages name their license, but don't bring its text. So `cmd/licenses/system` has the notices of each one, copied from its source. The file has the name that Alpine calls the origin. For each package, the list also says where its source and Alpine's changes to it are.
+
+These are programs of their own beside our server, so they may have licenses that a library inside it may not, such as the GPL. `besideTheServerToo` in `allowed.json` names them.
+
+If Alpine brings a package or a license that we don't know, an own server is still built, and the list says that something is missing. `scripts/image.sh` stops then, so we never publish such an image. Look at the source that the list names. Add the notices of the package, and the license to `allowed.json` if it's fine.
 
 ## When a check stops
 

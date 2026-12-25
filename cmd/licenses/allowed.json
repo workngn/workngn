@@ -1,5 +1,15 @@
 {
   "inside": ["Apache-2.0", "BSD-3-Clause", "ISC", "MIT", "OFL-1.1", "Unicode-3.0", "Zlib"],
   "insideTheAppToo": ["MPL-2.0"],
-  "onlyForBuildingToo": ["MPL-2.0", "Python-2.0"]
+  "onlyForBuildingToo": ["MPL-2.0", "Python-2.0"],
+  "besideTheServerToo": [
+    "BSD-2-Clause",
+    "GPL-2.0-only",
+    "GPL-2.0-or-later",
+    "GPL-3.0-or-later",
+    "MPL-2.0",
+    "PostgreSQL",
+    "Public-Domain",
+    "X11"
+  ]
 }

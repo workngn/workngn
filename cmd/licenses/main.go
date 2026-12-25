@@ -1,6 +1,6 @@
 // Command licenses collects the licenses of the software of others inside our programs, because they ask that their
 // text comes along. It stops if one isn't in allowed.json. The lists come from the tools that build the programs:
-// go list, Vite and cargo. So nobody keeps them by hand. docs/licenses.md says more.
+// go list, Vite and cargo, and for the image from Alpine. So nobody keeps them by hand. docs/licenses.md says more.
 //
 // Run it from the project's folder. GOOS and GOARCH say for which system, as for "go build".
 package main
@@ -24,6 +24,7 @@ import (
 
 const usage = `usage: licenses check
        licenses server VERSION FILE   after "vite build" in web/
+       licenses image VERSION FILE INSTALLED   the same with the system around it, from Alpine's list of packages
        licenses runner VERSION FILE
        licenses app VERSION FILE      needs cargo`
 
@@ -45,7 +46,7 @@ func main() {
 }
 
 func run(args []string) error {
-	var allowed struct{ Inside, InsideTheAppToo, OnlyForBuildingToo []string }
+	var allowed struct{ Inside, InsideTheAppToo, OnlyForBuildingToo, BesideTheServerToo []string }
 	if err := json.Unmarshal(allowedFile, &allowed); err != nil {
 		return err
 	}
@@ -57,7 +58,8 @@ func run(args []string) error {
 		}
 		return check(parts, slices.Concat(allowed.Inside, allowed.OnlyForBuildingToo))
 	}
-	if len(args) != 3 {
+	image := len(args) == 4 && args[0] == "image"
+	if len(args) != 3 && !image {
 		return errors.New(usage)
 	}
 	var parts []part
@@ -71,7 +73,7 @@ func run(args []string) error {
 	}
 	allow := allowed.Inside
 	switch args[0] {
-	case "server":
+	case "server", "image":
 		add(func() ([]part, error) { return goParts("./cmd/server") })
 		add(pageParts)
 		add(fontParts)
@@ -90,6 +92,13 @@ func run(args []string) error {
 	}
 	if err := check(parts, allow); err != nil {
 		return err
+	}
+	if image { // after the check, because these are programs of their own, under more licenses
+		more, err := systemParts(args[3], slices.Concat(allowed.Inside, allowed.BesideTheServerToo))
+		if err != nil {
+			return err
+		}
+		parts = append(parts, more...)
 	}
 	return os.WriteFile(args[2], write(args[0], args[1], parts), 0o644)
 }
@@ -112,7 +121,7 @@ func check(parts []part, allowed []string) error {
 // write puts packages with the same text together, because hundreds share a few.
 func write(program, version string, parts []part) []byte {
 	var out bytes.Buffer
-	name := map[string]string{"server": "server", "runner": "runner", "app": "desktop app"}[program]
+	name := map[string]string{"server": "server", "image": "Docker image", "runner": "runner", "app": "desktop app"}[program]
 	fmt.Fprintf(&out, "Workngn's %s, version %s, contains the following software of others.\nThe source of Workngn itself: %s\n",
 		name, version, buildinfo.SourceOf(version))
 	heads, order := map[string][]string{}, []string{}
