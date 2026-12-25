@@ -1,6 +1,7 @@
 // Uses the choice of people in a real browser, with the keyboard only, and listens to what a
 // screen reader would hear. The part lies under the title of a side panel, inside a form, so
 // this also shows that Escape and Enter go to the list first.
+import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { file } from "./reading";
 
@@ -36,7 +37,7 @@ beforeAll(async () => {
     build: {
       write: false,
       lib: {
-        entry: new URL("./look/Try.tsx", import.meta.url).pathname,
+        entry: fileURLToPath(new URL("./look/Try.tsx", import.meta.url)),
         formats: ["iife"],
         name: "Try",
       },

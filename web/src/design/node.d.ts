@@ -11,4 +11,8 @@ declare module "node:fs" {
   export function existsSync(path: string | URL): boolean;
 }
 
+declare module "node:url" {
+  export function fileURLToPath(url: URL): string;
+}
+
 declare const process: { env: Record<string, string | undefined> };
