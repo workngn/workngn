@@ -76,6 +76,8 @@ test("an empty server starts with an account, and Bo's arrival shows", async ({
   const early = stranger.page;
   await early.goto("/"); // finds the new server first, but not its code
   await early.getByLabel("Setup code").fill("GUESSED");
+  const hint = "If your team invited you, open its invite link.";
+  await expect(early.getByText(hint)).toHaveCount(0);
   await early.getByLabel("Name").fill("Stranger");
   await early.getByLabel("Email").fill("stranger@example.com");
   await early.getByLabel("Password").fill("a few random words");
@@ -84,9 +86,17 @@ test("an empty server starts with an account, and Bo's arrival shows", async ({
 
   const ana = await open("Ana");
   await ana.signUp(); // from the bare address, without choosing anything
+  await expect(ana.page.getByRole("main")).toContainText(
+    "Your team talks in channels and tracks work in tickets. Agents can write code for those tickets on a computer you connect.",
+  );
   await ana.createWorkspace("Acme");
   await stranger.page.goto("/");
   await expect(stranger.heading("Sign in")).toBeVisible();
+  await early.getByRole("link", { name: "Create an account" }).click();
+  await expect(early.getByText(hint)).toBeVisible();
+  await expect(early.getByRole("main")).toContainText(
+    "You can create an account here if this server lets anyone sign up.",
+  );
 
   // Ana invites from the list of members, and Bo can't.
   const members = ana.page.getByRole("link", { name: "Members" });

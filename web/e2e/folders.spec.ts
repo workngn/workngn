@@ -26,11 +26,16 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   await connectComputer(bo, runner);
   await createAgent(bo, "Claude");
   await expect(main(bo)).toContainText("None yet.");
+  await expect(main(bo)).toContainText(
+    "the top folder of Web app's main Git copy",
+  );
   await expect(main(bo)).toContainText("workbench-runner allow APP .");
   await expect(bo.button("Copy the command").last()).toBeVisible();
   await openAgents(ana);
   await link(ana, "Claude").click();
   await expect(ana.heading("Approved folders")).toBeVisible();
+  const ask = "Ask Bo to approve a folder for your project.";
+  await expect(main(ana)).toContainText(ask);
 
   const folder = runner.newProject("web-app");
   // The runner stays online in the first window.
@@ -58,7 +63,7 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   await expect(main(bo)).toContainText("No new work starts in web-app.");
   await expect(bo.heading("Approved folders")).toBeFocused();
   await runner.shows("The folder for APP was removed on the page");
-  await expect(main(ana)).toContainText("None yet.");
+  await expect(main(ana)).toContainText(ask);
   expect(await runner.command("folders")).toContain("No folder is allowed");
 
   // While the computer is offline, the page says that it still has to hear it.
@@ -68,5 +73,5 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   await bo.button("Remove approval").click();
   await expect(main(ana)).toContainText("The computer confirms it");
   await runner.run();
-  await expect(main(ana)).toContainText("None yet.");
+  await expect(main(ana)).toContainText(ask);
 });

@@ -184,14 +184,15 @@ function EnterCode({ api, onFound }: EnterCodeProps) {
   return (
     <div className="stack computers-step">
       <FocusHeading>Connect a computer</FocusHeading>
+      <p>The runner is the program that connects your computer.</p>
+      <GetRunner />
       <p>
-        On your own computer, run this command in a terminal. It starts the
-        runner, the program that connects your computer, and shows a code.
+        On your own computer, run this command in a terminal. The runner will
+        show you a code.
       </p>
       <pre className="computers-command">
         <code>workbench-runner connect {window.location.origin}</code>
       </pre>
-      <GetRunner />
       <form className="computers-code" onSubmit={submit}>
         <Field
           label="Code"

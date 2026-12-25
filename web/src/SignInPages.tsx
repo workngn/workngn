@@ -45,6 +45,7 @@ export function SignIn({ session, onDone, notice }: Props) {
 }
 
 type SignUpProps = Props & {
+  firstAccount?: boolean;
   invitation?: { code: string; workspaceName: string };
   needsCode?: boolean; // for the first account of a server
 };
@@ -79,6 +80,12 @@ export function SignUp(props: SignUpProps) {
         </Link>
       }
     >
+      {!invitation && !props.firstAccount && (
+        <p>
+          If your team invited you, open its invite link. You can create an
+          account here if this server lets anyone sign up.
+        </p>
+      )}
       {needsCode && (
         <Field
           label="Setup code"

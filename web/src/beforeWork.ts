@@ -34,13 +34,13 @@ export function folderLines(
   if (!project) return [];
   const lines: ReadinessLine[] = [
     {
-      text: `On the computer, open the folder of ${project.name} in a terminal and type this:`,
+      text: `On the computer, open a terminal in the top folder of ${project.name}'s main Git copy. Run this command:`,
       command: `workbench-runner allow ${project.prefix} .`,
     },
   ];
   if (open.length > 1)
     lines.push({
-      text: "For another project, use its prefix, in its own folder.",
+      text: "For another project, use its prefix in the top folder of its main Git copy.",
     });
   return lines;
 }

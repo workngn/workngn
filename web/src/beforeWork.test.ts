@@ -94,6 +94,9 @@ test("a folder that was removed doesn't count", () => {
 });
 
 test("the command names a real project, first one without a folder", () => {
+  expect(folderLines([project], [])[0]?.text).toContain(
+    "the top folder of Checkout's main Git copy",
+  );
   const words = (...all: Parameters<typeof folderLines>) =>
     folderLines(...all).map((line) => line.command ?? line.text);
   expect(words([project], [])).toEqual(["workbench-runner allow PAY ."]);
@@ -103,7 +106,7 @@ test("the command names a real project, first one without a folder", () => {
   expect(words([project], [folder])).toEqual([]);
   expect(words([project, other], [])).toEqual([
     "workbench-runner allow PAY .",
-    "For another project, use its prefix, in its own folder.",
+    "For another project, use its prefix in the top folder of its main Git copy.",
   ]);
   expect(words([], [])).toEqual(["Create a project first."]);
   expect(words(undefined, []).join()).not.toContain("workbench-runner");

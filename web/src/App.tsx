@@ -163,6 +163,7 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
               onDone={onDone}
               notice={notice}
               needsCode={state.needsCode}
+              firstAccount={state.empty}
             />
           }
         />

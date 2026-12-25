@@ -52,6 +52,9 @@ test("Ana connects her computer, closes it, comes back and disconnects it", asyn
   await link(ana, "Connect a computer").click();
   await ana.page.getByText("How to get the runner").click();
   const main = ana.page.getByRole("main");
+  await expect(main).toHaveText(
+    /How to get the runner[\s\S]*go build[\s\S]*workbench-runner connect/,
+  );
   await expect(main).toContainText("There is no download yet.");
   await expect(main).toContainText("go build -o bin/workbench-runner");
   await expect(main).not.toContainText("tar.gz");
