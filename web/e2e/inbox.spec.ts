@@ -391,3 +391,32 @@ test("marking an item as done shows the server's own message", async ({
   await expect(bo.page.getByRole("alert")).toContainText(message);
   await expect(inbox.done("One")).toHaveCount(0);
 });
+
+test("a direct message that is done opens in view, with many after it", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await ana.page.getByRole("link", { name: "All direct messages" }).click();
+  await ana.button("New message").click();
+  const choice = ana.page.getByRole("combobox", { name: "Write to" });
+  await choice.fill("Bo");
+  await choice.press("Enter");
+  await ana.button("Start conversation").click();
+  await ana.page.getByRole("textbox", { name: "Message Bo" }).fill("At twelve");
+  await ana.page.keyboard.press("Enter");
+  await inbox.open();
+  await inbox.press("At twelve", "Mark as done");
+  await expect(inbox.done("At twelve")).toBeVisible();
+  await ana.hasSentAll();
+  await ana.saveAll(Array.from({ length: 70 }, (_, n) => `Later ${n + 1}.`));
+
+  await bo.page.getByRole("link", { name: "Done items" }).click();
+  await bo.page
+    .getByRole("listitem")
+    .filter({ hasText: "At twelve" })
+    .getByRole("link", { name: "Open conversation" })
+    .click();
+  const message = bo.message("At twelve");
+  await expect(message).toBeInViewport();
+  await expect(message).toBeFocused();
+});

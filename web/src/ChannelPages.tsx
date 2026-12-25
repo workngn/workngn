@@ -127,7 +127,9 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
   const newHelp = useHelpHere(chat.newHelp, "summaries", channel, aiHere);
   const ticketHelp = useHelpHere(chat.ticketHelp, "drafts", channel, aiHere);
   const [fresh, setFresh] = useState<Fresh>();
-  const [shown, setShown] = useState<GoTo>();
+  const [shown, setShown] = useState<GoTo | undefined>(
+    threadId ? undefined : goTo,
+  );
   const summary = useNewSummary({
     help: newHelp,
     channel,

@@ -355,6 +355,18 @@ const one = (change: Partial<InboxItem>, channels = [app]) =>
     { channels },
   ).replace(/<[^>]*>/g, "");
 
+test("only a row for a single message leads to it", () => {
+  const first = (change: Partial<InboxItem>) =>
+    firstOf({ ...item("9"), ...change });
+  const reply = { ...message, threadId: "m0" };
+  expect(first({ kind: "reply", message: { ...reply, id: "m9" } })).toBe("m9");
+  for (const kind of ["direct", "message"]) expect(first({ kind })).toBe("m9");
+  const group = { count: 3, mentions: 0, oldest: "1", first: "m2" };
+  expect(first({ kind: "direct", group })).toBeUndefined();
+  for (const kind of ["ticket_assigned", "run_ended"])
+    expect(first({ kind, about: "p1/t1/2" })).toBeUndefined();
+});
+
 test("every item says who did what, and where", () => {
   const reply = { ...message, threadId: "m0" };
   expect(one({})).toContain("Bo mentioned you in #app");

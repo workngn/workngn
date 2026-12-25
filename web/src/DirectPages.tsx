@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { CannotReply } from "./CannotReply";
 import { ChannelMessages } from "./ChannelMessages";
@@ -70,6 +70,8 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
   const names = namesOf(open);
   const address = `${base}/c/${id}`;
   const { threadId, opened, goTo, linkTo, close } = useAddress(address);
+  // Only once, so coming back from a thread later doesn't jump there again.
+  const [shown] = useState(threadId ? undefined : goTo);
   const messages = {
     channelId: id,
     accountId: chat.accountId,
@@ -99,6 +101,7 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
         </header>
         <ChannelMessages
           {...messages}
+          goTo={shown}
           openThread={threadId}
           linkToThread={(first) => linkTo(`t/${first}`)}
         >
