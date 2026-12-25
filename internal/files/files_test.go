@@ -86,6 +86,19 @@ func TestFailedUploadsLeaveNothing(t *testing.T) {
 	s.upload(t, "a", "ten chars!")
 }
 
+func TestAPictureWithTooManyNotesIsRefused(t *testing.T) {
+	t.Parallel()
+	s := setUp(t, 1<<30)
+	content := gifOf(3, 2) + strings.Repeat("<GPS ", 1001)
+	_, err := s.Upload(t.Context(), s.acme, s.ana, "a.gif", int64(len(content)), strings.NewReader(content))
+	if !errors.Is(err, files.ErrTooManyNotes) {
+		t.Fatalf("got %v", err)
+	}
+	if lines, contents := s.count(t); lines != 0 || contents != 0 {
+		t.Errorf("%d lines and %d contents stayed", lines, contents)
+	}
+}
+
 // The browser leaves in the middle. The clean-up after that must not depend on the same request.
 func TestAnUploadThatIsCancelled(t *testing.T) {
 	t.Parallel()

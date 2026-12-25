@@ -316,6 +316,8 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusBadRequest, api.InvalidRequest, "This file's name is too long. Use at most 255 characters.")
 	case errors.Is(err, files.ErrIncomplete):
 		reply(http.StatusBadRequest, api.InvalidRequest, "The file didn't arrive completely. Try again.")
+	case errors.Is(err, files.ErrTooManyNotes):
+		reply(http.StatusBadRequest, api.InvalidRequest, "This picture holds too many notes to remove its place. Save it anew without them, and try again.")
 	case errors.Is(err, files.ErrFull):
 		reply(http.StatusConflict, api.FilesFull, "This server has no space left for files. Ask its administrator for more.")
 	case errors.Is(err, files.ErrNotSetUp):
