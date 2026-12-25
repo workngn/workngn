@@ -37,6 +37,23 @@
   gap: var(--w-gap-small);
   padding: var(--w-gap-large);
 }
+.jump-head {
+  display: contents;
+}
+.jump-head .w-button {
+  display: none;
+}
+@media (hover: none), (any-pointer: coarse), (max-width: 48rem) {
+  .jump-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--w-gap-small);
+  }
+  .jump-head .w-button {
+    display: inline-flex;
+  }
+}
 .jump-inside > p {
   margin: 0;
 }

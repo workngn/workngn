@@ -569,9 +569,7 @@ a.w-mention:hover {
 .w-message-row-follows {
   margin-top: calc(var(--w-gap-tight) - var(--w-gap-large));
 }
-/* When a later message was sent. Screen readers always hear it. With a mouse or the keyboard
-   it shows in front of the row, where the sign would stand. A narrow screen has no room there
-   and no pointer above the row, so the group's first time speaks for all. */
+/* On a wide screen the time fits where the sign would stand. */
 .w-message-time {
   position: absolute;
   top: 0;
@@ -585,8 +583,17 @@ a.w-mention:hover {
   white-space: nowrap;
   opacity: 0;
 }
-@media (hover: hover) and (min-width: 48.0625rem) {
-  .w-message-row:is(:hover, :focus-within) > .w-message-time {
+[data-touch] .w-message-time,
+.w-message-row:is(:hover, :focus-within) > .w-message-time {
+  opacity: 1;
+}
+@media (hover: none), (max-width: 48rem) {
+  .w-message-time {
+    position: static;
+    display: block;
+    width: auto;
+    line-height: var(--w-line-small);
+    text-align: left;
     opacity: 1;
   }
 }
@@ -2285,7 +2292,7 @@ a.w-file-row:hover {
   font-weight: var(--w-weight-strong);
 }
 
-/* A ticket inside a sentence of a message: no higher than the line */
+/* A ticket inside a sentence of a message */
 .w-ticket-link {
   display: inline-flex;
   gap: 0.375rem;
@@ -2556,10 +2563,6 @@ a.w-file-row:hover {
   .w-tag-chosen {
     line-height: 1.75rem;
   }
-  .w-tag-remove {
-    width: 2rem;
-    height: 2rem;
-  }
   .w-tag-option {
     min-height: var(--w-target);
   }
@@ -2628,4 +2631,22 @@ a.w-file-row:hover {
 }
 .w-linked-hidden > svg {
   flex: none;
+}
+
+@media (hover: none), (any-pointer: coarse), (max-width: 30rem) {
+  .w-needs-card .w-button,
+  .w-panel-head > .w-button,
+  .w-waiting-retry,
+  .w-ticket-link {
+    min-height: var(--w-target);
+  }
+  .w-tag-remove {
+    flex: none;
+    width: var(--w-target);
+    height: var(--w-target);
+  }
+  .w-waiting-file .w-file-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 }

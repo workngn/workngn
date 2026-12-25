@@ -113,3 +113,20 @@ test("the parts and the basic styles only use values that exist", () => {
     }
   }
 });
+
+test("touch controls use the full target height", () => {
+  expect(tokens.get("target")).toBe("2.75rem");
+  const css = file("./parts.css");
+  const targets = [
+    ...css.matchAll(/([^{}]+)\{[^{}]*height: var\(--w-target\)/g),
+  ].flatMap(([, names]) => names?.split(",").map((name) => name.trim()));
+  expect(targets).toEqual(
+    expect.arrayContaining([
+      ".w-needs-card .w-button",
+      ".w-panel-head > .w-button",
+      ".w-waiting-retry",
+      ".w-tag-remove",
+      ".w-ticket-link",
+    ]),
+  );
+});

@@ -456,9 +456,14 @@ function JumpWindow(props: {
       onMouseDown={(event) => event.target === event.currentTarget && onClose()}
     >
       <div className="jump-inside">
-        <label className="w-field-label" htmlFor={id}>
-          {props.label}
-        </label>
+        <div className="jump-head">
+          <label className="w-field-label" htmlFor={id}>
+            {props.label}
+          </label>
+          <Button large onClick={onClose}>
+            Close
+          </Button>
+        </div>
         <input
           ref={field}
           id={id}

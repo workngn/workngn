@@ -649,6 +649,16 @@ textarea {
   gap: 0.25rem 1rem;
   font-size: var(--w-size-small);
 }
+@media (hover: none), (any-pointer: coarse), (max-width: 30rem) {
+  .thread-links {
+    align-items: center;
+  }
+  .thread-links > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--w-target);
+  }
+}
 .hidden-replies {
   margin: 1rem 0 0;
   padding: 0;

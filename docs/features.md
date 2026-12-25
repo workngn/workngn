@@ -86,7 +86,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Enter sends, and Shift+Enter adds a line.
 - People edit and delete their own messages. A workspace owner can also delete those of others, where they can see them.
 - Edited messages are marked. Deleted messages disappear, but leave "Message deleted" if they had replies.
-- Several messages of one person within five minutes stand together, with the name and picture once. A new day, the line for new messages, a line by the product, a deleted message and a reply end such a group. The time of each later one shows with the mouse or the keyboard, and screen readers always hear who wrote it.
+- Several messages of one person within five minutes stand together, with the name and picture once. A new day, the line for new messages, a line by the product, a deleted message and a reply end such a group. The time of each later one shows with the mouse or the keyboard, and always on a phone, and screen readers always hear who wrote it.
 - On a phone, a small button with three dots at the end of a message opens its buttons below it. Only one message is open at a time, and a tap elsewhere or Escape closes it. A computer with a mouse and a touch screen has this too while somebody uses a finger.
 - A message that can't be sent stays visible with a retry button. Retrying never posts it twice.
 - After a lost connection, missed messages appear in order without refreshing.

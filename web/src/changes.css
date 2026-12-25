@@ -215,6 +215,11 @@
     height: 1.75rem; /* 28 px, so that a finger finds one line */
     padding-block: var(--w-gap-tight);
   }
+  /* Give only lines that take comments more room. */
+  .changes-lines tr:has(.changes-number button) > td {
+    height: var(--w-control);
+    padding-block: var(--w-gap-small);
+  }
   .changes-lines .changes-number:has(button) {
     position: relative;
   }
