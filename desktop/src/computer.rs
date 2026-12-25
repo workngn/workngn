@@ -1,7 +1,7 @@
 //! Looks after the runner, the program that connects this computer. The app starts it with fixed words and
 //! talks to it in short messages, one per line. The page of a server can only ask for a code. Whether this
 //! computer gets connected is decided by a click in the app's own window.
-use crate::{folders::Folders, shell};
+use crate::{folders::Folders, key::Key, shell};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -40,6 +40,7 @@ pub struct Message {
     pub claude: String,
     pub version: String,
     pub key: String,
+    pub saved: String,
     pub suggested: bool,
     pub left: Vec<String>,
     pub offers: Vec<String>,
@@ -421,7 +422,7 @@ pub fn connect(app: &AppHandle, server: Url) -> Result<Code, &'static str> {
     }
     if !reserve(app) {
         // An open question stays where it is. Otherwise, a page could push it under a click that was meant for the page.
-        if computer.shown().state != "question" && !app.state::<Folders>().asks() {
+        if computer.shown().state != "question" && !app.state::<Folders>().asks() && !app.state::<Key>().asks() {
             shell::show_computer(app);
         }
         return Err(NO);

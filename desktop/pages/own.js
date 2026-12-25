@@ -21,7 +21,10 @@ function show(view) {
       ? "allow"
       : rule
         ? view.folders.state
-        : view.page;
+        : view.page === "key" && view.key.state !== "form"
+          ? "working"
+          : view.page;
+  const afterKey = !one("key").hidden || !one("working").hidden;
   for (const page of [
     "choose",
     "looking",
@@ -37,8 +40,12 @@ function show(view) {
     "limits",
     "quit",
     "setup",
+    "key",
+    "working",
+    "unkey",
   ])
     one(page).hidden = page !== part;
+  if (part !== "key") one("y-key").value = "";
   for (const place of document.querySelectorAll(".address"))
     place.textContent = view.address;
   if (view.page === "choose") {
@@ -60,6 +67,8 @@ function show(view) {
   if (part === "risks") risks(view.folders);
   if (part === "limits") limits(view.folders);
   if (part === "setup") setup(view.setup);
+  if (part === "setup" && afterKey) document.querySelector("#setup h1").focus();
+  if (part === "key") key(view.key);
   if (part === "quit") quit(view.computer);
   if (view.page === "unreachable") {
     one("reason").textContent = view.problem ?? "";
@@ -146,7 +155,7 @@ const states = {
   ],
 };
 const asked = { number: 0, since: 0 };
-const careful = ["yes", "a-yes", "k-yes", "x-yes"];
+const careful = ["yes", "a-yes", "k-yes", "x-yes", "d-yes"];
 /** The window can appear right under a click that was meant for something else. So a yes waits a second. */
 function wait() {
   asked.since = performance.now();
@@ -288,7 +297,12 @@ function folders(now) {
 /** What agents need on this computer, and what to do about each problem. */
 function setup(now) {
   // The first view comes a moment before the check has begun.
-  const { state, good, text, lines } = now ?? { state: "looking", lines: [] };
+  const { state, good, text, lines, note } = now ?? {
+    state: "looking",
+    lines: [],
+  };
+  one("s-note").textContent = note ?? "";
+  one("s-note").hidden = !note;
   one("s-text").textContent =
     state === "looking"
       ? "Looking for Git and Claude Code…"
@@ -316,6 +330,13 @@ function setup(now) {
         ),
         make("span", "", line.text),
       );
+      if (line.can.length)
+        return make(
+          "div",
+          "problem",
+          row,
+          make("div", "w-buttons", ...line.can.map((what) => keyButton(what))),
+        );
       if (!line.help) return row;
       const open = button("Open instructions", "", () =>
         ask("own_help", { what: line.help }),
@@ -325,6 +346,68 @@ function setup(now) {
     }),
   );
 }
+// The API key. It is only ever in its field, until it is sent or the window shows something else.
+const keyWords = {
+  add: ["Add key", () => ask("own_key")],
+  replace: ["Replace key", () => ask("own_key")],
+  delete: ["Delete key…", askToDelete],
+};
+function keyButton(what) {
+  const [text, click] = keyWords[what];
+  return button(text, "", async () => {
+    try {
+      await click();
+    } catch (problem) {
+      keepKey(problem);
+    }
+  });
+}
+/** Back from the question to the programs, perhaps with the reason why something didn't work. */
+function keepKey(problem = "") {
+  one("unkey").hidden = true;
+  one("setup").hidden = false;
+  one("s-note").textContent = problem;
+  one("s-note").hidden = !problem;
+  document.querySelector("#setup h1").focus();
+}
+function askToDelete() {
+  one("setup").hidden = true;
+  one("unkey").hidden = false;
+  wait(); // a double click must not say yes
+  document.querySelector("#unkey h1").focus();
+}
+let keyForm = 0;
+function key({ number, saved, text, problem }) {
+  if (keyForm === number) return; // as for the rules
+  keyForm = number;
+  one("y-title").textContent = saved
+    ? "Replace your API key"
+    : "Add your API key";
+  one("y-text").textContent = text;
+  one("y-key").value = "";
+  keyProblem(problem);
+  one("y-key").focus();
+}
+function keyProblem(problem) {
+  one("y-problem").textContent = problem;
+  one("y-key").setAttribute("aria-invalid", problem ? "true" : "false");
+}
+one("key").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const typed = one("y-key").value.trim();
+  if (!typed) return keyProblem("Paste your API key first.");
+  one("y-key").value = "";
+  ask("own_save_key", { number: keyForm, key: typed });
+});
+one("y-back").addEventListener("click", () => {
+  one("y-key").value = "";
+  ask("own_save_key", { number: keyForm, key: null });
+});
+one("d-yes").addEventListener("click", () => {
+  if (performance.now() - asked.since > 1000)
+    ask("own_delete_key").catch(keepKey);
+});
+one("d-no").addEventListener("click", () => keepKey());
 function allow({ number, question: now }) {
   for (const name of ["project", "prefix", "workspace", "server", "name"])
     one(`a-${name}`).textContent = now[name];

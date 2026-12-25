@@ -23,7 +23,7 @@ fn main() {
         fs::write(&own, fs::read_to_string(&own).unwrap() + &fs::read_to_string(clicks).unwrap()).unwrap();
     }
     // A request that is missing here can't be allowed to anyone.
-    let requests = &["about", "connect", "unread", "notify", "own_view", "own_open", "own_again", "own_change", "own_shortcut", "own_answer", "own_online", "own_folders", "own_choose", "own_allow", "own_forbid", "own_rules", "own_typed", "own_save", "own_limits", "own_save_limits", "own_quit", "own_setup", "own_help"];
+    let requests = &["about", "connect", "unread", "notify", "own_view", "own_open", "own_again", "own_change", "own_shortcut", "own_answer", "own_online", "own_folders", "own_choose", "own_allow", "own_forbid", "own_rules", "own_typed", "own_save", "own_limits", "own_save_limits", "own_quit", "own_setup", "own_help", "own_key", "own_save_key", "own_delete_key"];
     let manifest = tauri_build::AppManifest::new().commands(requests);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).unwrap();
 }

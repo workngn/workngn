@@ -7,6 +7,7 @@ use crate::{
     bar,
     computer::{self, Code, Computer, Limits, Rules, Shown},
     folders::{self, Folders},
+    key::{self, Key},
     notices::{self, Limit, Notice},
     quiet,
     saving,
@@ -37,13 +38,14 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
 pub struct View {
-    page: &'static str, // "choose", "looking", "unreachable", "shortcut", "computer", "folders", "setup" or "quit"
+    page: &'static str, // "choose", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key" or "quit"
     address: String,
     problem: Option<String>,
     shortcut: Option<String>,
     computer: Option<Shown>,
     folders: Option<folders::Shown>,
     setup: Option<setup::Shown>,
+    key: Option<key::Shown>,
 }
 
 pub struct Shell {
@@ -221,10 +223,29 @@ pub fn setup_changed(app: &AppHandle) {
     }
 }
 
+/// The window for the API key has something new to show. Says whether anybody can see it.
+pub fn key_changed(app: &AppHandle) -> bool {
+    let view = app.state::<Shell>().with(|i| {
+        i.view.key = Some(app.state::<Key>().shown());
+        (i.view.page == "key").then(|| i.view.clone())
+    });
+    let (Some(view), Some(own)) = (view, app.get_webview_window(OWN)) else { return false };
+    serde_json::to_string(&view).is_ok_and(|view| own.eval(format!("show({view})")).is_ok())
+}
+
+/// Goes back to the programs and looks again, unless the person has gone somewhere else.
+pub fn key_done(app: &AppHandle, note: String) {
+    if app.state::<Shell>().with(|i| i.view.page == "key") && app.get_webview_window(OWN).is_some() {
+        show_own(app, View { page: "setup", ..Default::default() });
+        setup::look(app, note);
+    }
+}
+
 pub fn own_closed(app: &AppHandle) {
     match app.state::<Shell>().with(|i| i.view.page) {
         "computer" => computer::closed(app),
         "folders" => folders::closed(app),
+        "key" => key::closed(app),
         _ => {}
     }
 }
@@ -348,7 +369,7 @@ fn open(app: &AppHandle, server: Url) {
                     eprintln!("the workspace's window didn't open: {e}");
                 }
                 // A question about this computer stays until somebody answers it.
-                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "quit")) {
+                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "quit")) {
                     let _ = own.destroy();
                 }
             }
@@ -583,6 +604,9 @@ fn show_own(app: &AppHandle, view: View) {
     let before = app.state::<Shell>().with(|i| std::mem::replace(&mut i.view, view.clone()).page);
     if before == "folders" && view.page != "folders" {
         folders::closed(app);
+    }
+    if before == "key" && view.page != "key" {
+        key::closed(app);
     }
     let height = if view.page == "folders" { 680.0 } else { 520.0 };
     if let Some(own) = app.get_webview_window(OWN) {
@@ -841,7 +865,7 @@ pub fn own_setup(window: WebviewWindow, shell: State<Shell>) -> Result<(), &'sta
     if shell.with(|i| i.view.page != "setup") {
         show_own(app, View { page: "setup", ..Default::default() });
     }
-    setup::look(app);
+    setup::look(app, String::new());
     Ok(())
 }
 
@@ -851,5 +875,41 @@ pub fn own_help(window: WebviewWindow, what: String) -> Result<(), &'static str>
     is_own(&window)?;
     let address = setup::help(&what).and_then(|address| Url::parse(address).ok()).ok_or("not known")?;
     open_browser(&address);
+    Ok(())
+}
+
+/// Shows the window for the API key, if the check has offered this. Only the person can open it.
+fn show_key(window: &WebviewWindow, what: &str) -> Result<AppHandle, &'static str> {
+    is_own(window)?;
+    let app = window.app_handle();
+    if !app.state::<Shell>().with(|i| i.view.page == "setup") || !app.state::<Setup>().can(what) {
+        return Err("not possible now");
+    }
+    if !app.state::<Key>().reserve() {
+        return Err("One moment. Then try it again.");
+    }
+    show_own(app, View { page: "key", key: Some(app.state::<Key>().shown()), ..Default::default() });
+    Ok(app.clone())
+}
+
+/// Opens the form for a new key, also for one that replaces another.
+#[tauri::command]
+pub fn own_key(window: WebviewWindow, setup: State<Setup>) -> Result<(), &'static str> {
+    key::enter(&show_key(&window, if setup.can("add") { "add" } else { "replace" })?);
+    Ok(())
+}
+
+/// The key as it was typed. Without one, the person went back.
+#[tauri::command]
+pub fn own_save_key(window: WebviewWindow, number: u32, key: Option<String>) -> Result<(), &'static str> {
+    is_own(&window)?;
+    key::save(window.app_handle(), number, key);
+    Ok(())
+}
+
+/// Deletes the key from this computer. The page has asked before.
+#[tauri::command]
+pub fn own_delete_key(window: WebviewWindow) -> Result<(), &'static str> {
+    key::delete(&show_key(&window, "delete")?);
     Ok(())
 }

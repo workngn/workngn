@@ -16,6 +16,8 @@ pub struct Shown {
     good: bool,
     text: String,
     lines: Vec<Line>,
+    /// How the last change of the key went.
+    note: String,
 }
 
 #[derive(Serialize, Clone, Default, Debug, PartialEq)]
@@ -25,6 +27,8 @@ pub struct Line {
     text: String,
     /// Which address helps, see `help`.
     help: &'static str,
+    /// What the person can do with the key: "add", "replace" or "delete".
+    can: &'static [&'static str],
 }
 
 #[derive(Default)]
@@ -46,6 +50,11 @@ impl Setup {
     pub fn shown(&self) -> Shown {
         self.with(|i| i.shown.clone())
     }
+
+    /// Whether the last check offers this for the key. A runner without a place for a key never does.
+    pub fn can(&self, what: &str) -> bool {
+        self.with(|i| i.shown.lines.iter().any(|line| line.can.contains(&what)))
+    }
 }
 
 /// The addresses are fixed here, so nobody else can choose what opens.
@@ -59,7 +68,7 @@ pub fn help(what: &str) -> Option<&'static str> {
 
 fn read(found: &Message) -> Shown {
     const AGAIN: &str = "This couldn't be checked. Check again, or start it once in a terminal.";
-    let line = |name, good, text: &str, help| Line { name, good, text: text.into(), help };
+    let line = |name, good, text: &str, help| Line { name, good, text: text.into(), help, can: &[] };
     let version = plain(&found.version);
     let git = match found.git.as_str() {
         "ready" => line("Git", true, "Installed", ""),
@@ -76,19 +85,19 @@ fn read(found: &Message) -> Shown {
         _ => line("Claude Code", false, AGAIN, ""),
     };
     let key = match found.key.as_str() {
-        "there" => Some(line("API key", true, "Saved on this computer", "")),
-        "missing" => Some(line("API key", false, "There is no API key for Claude Code yet. This version of the app can't save one.", "")),
+        "there" => Some(Line { can: &["replace", "delete"], ..line("API key", true, "Saved on this computer", "") }),
+        "missing" => Some(Line { can: &["add"], ..line("API key", false, "There is no API key for Claude Code yet.", "") }),
         "unknown" => Some(line("API key", false, "This couldn't be checked. Check again.", "")),
         _ => None, // this runner can't keep one, so there is nothing to do about it
     };
     let lines = if found.claude == "unsupported" { vec![claude] } else { [Some(git), Some(claude), key].into_iter().flatten().collect() };
-    Shown { state: "done", good: lines.iter().all(|line| line.good), text: String::new(), lines }
+    Shown { state: "done", good: lines.iter().all(|line| line.good), lines, ..Default::default() }
 }
 
-/// Looks again, in the background. There is never a second look at the same time.
-pub fn look(app: &AppHandle) {
+/// Looks again, in the background. There is never a second look at the same time. `note` stays above what it finds.
+pub fn look(app: &AppHandle, note: String) {
     let busy = app.state::<Setup>().with(|i| {
-        i.shown = Shown { state: "looking", ..Default::default() };
+        i.shown = Shown { state: "looking", note, ..Default::default() };
         std::mem::replace(&mut i.busy, true)
     });
     shell::setup_changed(app);
@@ -112,7 +121,7 @@ pub fn look(app: &AppHandle) {
             },
             ..Default::default()
         });
-        app.state::<Setup>().with(|i| (i.shown, i.busy) = (shown, false));
+        app.state::<Setup>().with(|i| (i.shown, i.busy) = (Shown { note: std::mem::take(&mut i.shown.note), ..shown }, false));
         shell::setup_changed(&app);
     });
 }
@@ -138,5 +147,13 @@ mod tests {
         assert_eq!(found("ready", "unsupported", "missing").lines.len(), 1);
         assert_eq!(found("ready", "found", "unsupported").lines[1].text, "This version can't use Claude Code yet.");
         assert_eq!(help("https://evil.example"), None);
+    }
+
+    #[test]
+    fn offers_only_what_is_possible_with_the_key() {
+        let can = |key: &str| found("ready", "ready", key).lines.iter().flat_map(|line| line.can).copied().collect::<Vec<_>>();
+        assert_eq!(can("missing"), ["add"]);
+        assert_eq!(can("there"), ["replace", "delete"]);
+        assert!(can("unknown").is_empty() && can("unsupported").is_empty() && can("new word").is_empty());
     }
 }

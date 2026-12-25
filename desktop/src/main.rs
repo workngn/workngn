@@ -5,6 +5,7 @@ mod address;
 mod bar;
 mod computer;
 mod folders;
+mod key;
 #[cfg(target_os = "linux")]
 mod linux;
 mod notices;
@@ -117,7 +118,10 @@ fn main() {
             shell::own_save_limits,
             shell::own_quit,
             shell::own_setup,
-            shell::own_help
+            shell::own_help,
+            shell::own_key,
+            shell::own_save_key,
+            shell::own_delete_key
         ])
         .menu(menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -143,6 +147,7 @@ fn main() {
             app.manage(computer::Computer::default());
             app.manage(folders::Folders::default());
             app.manage(setup::Setup::default());
+            app.manage(key::Key::default());
             app.manage(notices::Limit::default());
             app.manage(saving::Saves::default());
             saving::clean(app.handle());
