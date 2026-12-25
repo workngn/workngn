@@ -265,10 +265,12 @@ export function placeOf(item: InboxItem) {
 }
 
 /**
- * The message to start with in a thread. In a row for several, it's the first one that the person hasn't
- * read, so that they don't miss what is above the newest.
+ * The message to start with. In a row for several in a thread, it's the first one that the person hasn't
+ * read, so that they don't miss what is above the newest. A row for several direct messages has none.
  */
 export function firstOf({ kind, message, group }: InboxItem) {
+  if (kind === "direct" || kind === "message")
+    return group ? undefined : message?.id;
   if (kind !== "mention" && kind !== "reply") return undefined;
   return group?.first || (message?.threadId && message.id) || undefined;
 }
