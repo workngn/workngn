@@ -39,6 +39,8 @@ gh issue list --label ready --label team-frontend --search "-label:in-progress -
 
 Take the oldest one that fits. If there is none, stop and say so. Don't invent work.
 
+If you write an issue yourself, use [a template](.github/ISSUE_TEMPLATE). A task needs "Why", "What people can do afterwards" and "Done when" with a list. A problem needs "What happens", "What should happen" and "How to see it". Without them, GitHub takes the label `ready` away again and says what is missing. You can check it before: `node scripts/check-description.mjs issue <text.md> --title "<title>"`, for a problem with `--labels bug`.
+
 ## Claim it
 
 Several helpers can look at the same moment, so claim before you start:
@@ -79,8 +81,18 @@ Work on one issue at a time, and have at most two pull requests open. If you giv
 
 3. **Name no tool and no AI as author,** in commits, code or pull requests. Turn off lines such as "Co-Authored-By" and "Generated with", also if your tool adds them by default.
 4. Push your branch, never to `main`, and never with force on a branch that isn't yours.
-5. Open a draft pull request. Fill in the template honestly, and end it with `Closes #<number>`. Pictures, wide and narrow, belong to every change that people see.
-6. Wait for the job "All checks". If it's red, repair it. If a test fails that has nothing to do with your change, say so instead of changing or skipping the test.
+5. Write the text of your pull request into a file, with the parts of [the template](.github/pull_request_template.md), and check it before you open anything:
+
+   ```bash
+   node scripts/check-description.mjs pr <text.md> --title "<title>" --base origin/main
+   ```
+
+   - **Always:** "Why", "What people notice", "Tested" (if nothing could be run, say so and why), and `Closes #<number>`. One honest sentence for each is enough for a small change.
+   - **If people see the change:** a picture, wide and narrow, or a line "No picture:" with the reason.
+   - **If it's large or dangerous:** "What could go wrong", and how to go back.
+
+   GitHub runs the same check as "Description", again after every change of the text. **An unfinished text blocks the merge.** Never fill a part only to pass: a reviewer compares the text with the change.
+6. Open a draft pull request with this text. Wait for "Description" and "All checks". If it's red, repair it. If a test fails that has nothing to do with your change, say so instead of changing or skipping the test.
 7. When it's green, mark it as ready, and set `in-review` instead of `in-progress` on the issue.
 8. Answer the review with commits, not with excuses. After two rounds without a yes, stop: somebody else takes over.
 

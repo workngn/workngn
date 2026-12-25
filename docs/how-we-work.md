@@ -23,7 +23,7 @@ Until the agents have accounts of their own, which will be marked as automated, 
 2. **Design,** only if the work is large or hard to undo. It's a [discussion](https://github.com/workngn/workngn/discussions) with the choices, what each costs us and a recommendation. The decision goes into the [decision notes](decisions/).
 3. **Ready.** A maintainer sets the label `ready`. Nobody starts without it.
 4. **Draft pull request.** Opened early, with one topic, and "Closes #" with the number of its issue. Pictures, if people see a change.
-5. **Checks and review.** "All checks" must be green. Dangerous work also gets a safety review, and its result is a comment on the pull request.
+5. **Checks and review.** "Description" and "All checks" must be green. Dangerous work also gets a safety review, and its result is a comment on the pull request.
 6. **Merge.** The pull request becomes one commit, and the issue closes by itself.
 7. **Release.** The title and text of a pull request say what people notice. When a version is prepared, someone picks its key changes from there, about seven at most, for the [changelog](https://workngn.ai/changelog/). Nothing else goes into it.
 
@@ -49,6 +49,8 @@ Somebody who has never seen the project should understand them. The [templates](
 - **An issue that only looks for something** gets its findings in short form, under "What was found". If nobody has tried them, it says that they come from reading the code. What we repair gets an issue of its own, and then the first one closes. A finding about security never stands there.
 - **Labels.** An issue has one `team-…` label, and says with `bug`, `enhancement` or `documentation` what it is. Its pull request has the same ones. When an issue closes, `ready`, `in-progress` and `in-review` go away.
 - **When something changes, the text changes too.** A decision goes into the issue itself, not only into a comment.
+
+**GitHub checks it, whoever writes.** [One program](../scripts/check-description.mjs) looks whether the needed parts say something. A pull request with an unfinished text can't be merged, and an issue loses the label `ready` until somebody could start with it. The program can't see whether a text is true. For that, whoever reviews compares it with the change.
 
 The words follow ["Voice"](brand.md#voice). No tool and no AI is named as author, and [what isn't public](#what-isnt-public) stays out.
 

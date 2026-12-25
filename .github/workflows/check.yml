@@ -61,8 +61,9 @@ jobs:
           .github/changed.sh | tee /dev/stderr | .github/affected.sh | tee -a "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
-      # It takes a second and needs nothing installed, so it needs no job of its own.
+      # They take a second and need nothing installed, so they need no job of their own.
       - run: make check-links
+      - run: make check-descriptions
       # So that a person sees it. It never stops a pull request, which isn't to blame.
       - name: How the last night went
         if: always() && github.event_name == 'pull_request'

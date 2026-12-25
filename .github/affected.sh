@@ -18,6 +18,8 @@ while read -r file; do
 	.github/workflows/desktop-mac.yml | .github/workflows/desktop-linux.yml) app=true ;;
 	.github/workflows/rehearsal.yml | scripts/rehearse-server.*) ;; # it starts by hand and once a week
 	.github/workflows/nightly.yml) ;; # each night
+	.github/workflows/description.yml | .github/workflows/issues.yml) go=true ;; # a Go test looks at their rights
+	scripts/check-description.*) ;; # always checked
 	deploy/workngn.sh) go=true image=true ;; # the image starts it
 	deploy/*) go=true ;;
 	desktop/*.go) go=true app=true ;;
