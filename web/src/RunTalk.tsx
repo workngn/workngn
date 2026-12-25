@@ -28,6 +28,7 @@ import {
   Question,
   SendButton,
 } from "./design";
+import { excess } from "./excess";
 import { focusOn } from "./focus";
 import type { Live } from "./live";
 import { newId } from "./messages";
@@ -216,6 +217,11 @@ function TextForm(props: {
       setProblem("Write a comment.");
       return;
     }
+    const tooLong = excess(text, "A comment", 10_000);
+    if (tooLong) {
+      setProblem(tooLong);
+      return;
+    }
     setProblem("");
     setBusy(true);
     const result = await props.send(text);
@@ -230,7 +236,6 @@ function TextForm(props: {
         label={props.label}
         hint={props.hint}
         rows={3}
-        maxLength={10_000}
         value={text}
         readOnly={busy}
         onChange={(event) => {

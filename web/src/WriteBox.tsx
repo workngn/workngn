@@ -8,6 +8,7 @@ import {
   WaitingFile,
   WaitingFiles,
 } from "./design";
+import { excess } from "./excess";
 import { sendOnEnter } from "./MessageRow";
 import { toldBy, toStored } from "./naming";
 import type { Outbox, Place } from "./outbox";
@@ -86,11 +87,9 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
       setProblem("Your files are still uploading. Send again in a moment.");
       return;
     }
-    const length = [...text].length; // an emoji counts as one
-    if (length > limit) {
-      setProblem(
-        `That's ${length.toLocaleString()} characters. A message can have ${limit.toLocaleString()}.`,
-      );
+    const tooLong = excess(text, "A message", limit, []);
+    if (tooLong) {
+      setProblem(tooLong);
       return;
     }
     const asking = naming.asked;

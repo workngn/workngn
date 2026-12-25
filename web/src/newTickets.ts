@@ -1,3 +1,4 @@
+import { excess } from "./excess";
 import { newId } from "./messages";
 import {
   type Draft,
@@ -121,18 +122,12 @@ export function tooLong(
   description: string,
 ): Problems | undefined {
   const problems = {
-    title: excess(title.trim(), "title", titleLimit),
+    title: excess(title.trim(), "A title", titleLimit),
     description: excess(
       description.replace(/^\n+/, "").trimEnd(),
-      "description",
+      "A description",
       descriptionLimit,
     ),
   };
   return problems.title || problems.description ? problems : undefined;
-}
-
-function excess(text: string, name: string, limit: number) {
-  const length = [...text].length; // an emoji counts as one
-  if (length <= limit) return undefined;
-  return `That's ${length.toLocaleString("en")} characters. A ${name} can have ${limit.toLocaleString("en")}.`;
 }
