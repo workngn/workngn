@@ -162,6 +162,20 @@ button[aria-disabled="true"] {
   font-size: 0.875rem;
   line-height: 2rem;
 }
+.version-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  width: fit-content;
+  background: var(--page);
+  color: var(--w-quiet);
+  font-size: 0.875rem;
+  pointer-events: auto;
+}
+.version-notice .w-button {
+  min-height: 2rem;
+  padding-block: 0;
+}
 .name-form {
   display: grid;
   gap: 1rem;
@@ -908,6 +922,9 @@ textarea {
   .frame > main > [role="status"] .problem {
     line-height: 1.5rem;
   }
+  .version-notice .w-button {
+    min-height: 1.5rem;
+  }
   .narrow {
     display: inline-block;
   }
@@ -926,5 +943,18 @@ textarea {
   }
   .channel .below {
     margin-bottom: -1.5rem;
+  }
+}
+@media (max-width: 26rem) {
+  /* Give the buttons their own line above the page on small phones. */
+  .frame > main > [role="status"]:has(.version-notice) {
+    height: auto;
+  }
+  .version-notice > span {
+    flex-basis: 100%;
+    line-height: 1.5rem;
+  }
+  .frame:has(.version-notice) :is(.thread, .board-ticket, .channel > header) {
+    top: 1.5rem;
   }
 }
