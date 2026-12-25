@@ -67,7 +67,7 @@ Run the runner itself as yourself, never with `sudo`. [Connect a computer](/docs
 
 ## Let your agents use a program
 
-Agents can't work yet, but you can prepare this. A program on your computer can be a tool for your own agents, if it speaks MCP and needs no key:
+Agents can't work yet, but you can prepare this. [Connect your computer](/docs/agents/) before you add a tool. A program on your computer can be a tool for your own agents, if it speaks MCP and needs no key:
 
 ```
 workbench-runner tools add Notes /path/to/program its arguments
@@ -77,7 +77,24 @@ It shows the full path and every argument, and asks before it starts the program
 
 Run `workbench-runner tools` to list programs and `workbench-runner tools show <name>` to see one program's actions. To change one action, run `workbench-runner tools set <name> <action> <level>`. Replace `<name>` and `<action>` with the names from the list. For `<level>`, choose `allowed`, `approval` or `blocked`.
 
-Then turn it on for an agent, on the agent's page. It works only in runs that you start. If the program changes, also by an update, it's off until you add it again with the same name.
+If an action needs approval, run `workbench-runner rules <project> --change` after you approve the project's folder. Replace `<project>` with the project's prefix. Say yes when the runner asks if the agent may ask for a command outside your list. Otherwise the runner refuses the action.
+
+Then turn the tool on for an agent, on the agent's page. It works only in runs that you start. If the program changes, also by an update, it's off until you add it again with the same name.
+
+## Other commands
+
+Start each command with `workbench-runner`. Replace `APP` with your project's prefix.
+
+| Command                  | What it does                                                          |
+| ------------------------ | --------------------------------------------------------------------- |
+| `folders`                | List and check the folders you approved.                              |
+| `forbid APP`             | Take back your approval for the folder. No new work starts there.     |
+| `copies --remove <copy>` | Delete a copy by name. Run `copies` first and keep any work you need. |
+| `rules` or `rules APP`   | Show this computer's limits or the project's rules.                   |
+| `tools remove <name>`    | Remove a tool from the list. The program stays on your computer.      |
+| `check`                  | Check for Git and Claude Code.                                        |
+| `status`                 | Show which workspace and server this computer belongs to.             |
+| `help`                   | List all commands.                                                    |
 
 ## Update
 
@@ -87,7 +104,7 @@ Then turn it on for an agent, on the agent's page. It works only in runs that yo
 
 ## Remove
 
-1. Press Ctrl+C in the runner's window, and run `workbench-runner disconnect`.
+1. Press Ctrl+C in the runner's window, and run `workbench-runner disconnect`. If the server didn't answer, open "Computers" in Workngn. If the computer is still there, disconnect it there too.
 2. Run `workbench-runner copies`. It shows whether agents left copies of your projects, with work that you may still need.
 3. Delete the program with `sudo rm /usr/local/bin/workbench-runner`.
 4. Its settings are in `~/Library/Application Support/workbench-runner` on a Mac, and in `~/.config/workbench-runner` on Linux. If you set `XDG_CONFIG_HOME` on Linux, look for `workbench-runner` there instead. Delete that folder if you want them gone too. The desktop app uses the same one, so keep it if you have the app.

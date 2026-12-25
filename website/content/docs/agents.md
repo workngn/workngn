@@ -60,7 +60,7 @@ By default, the rules allow changes in the copy but no test commands. To choose 
 
 - **Commands** it may run without asking, such as `go test *`. An allowed command can start other programs.
 - **Show changes**, so that people can read the changed lines on the page.
-- **Approve on the page**, so that it can ask you for one more command, and you decide in Workngn. Without this, the runner refuses requests for commands outside your list.
+- **Approve on the page**, so that it can ask you for one more command, and you decide in Workngn. Without this, the runner refuses commands outside your list and tool actions that need approval.
 
 Before you type yes, it says what these rules mean.
 
