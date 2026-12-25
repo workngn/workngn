@@ -43,7 +43,18 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   await expect(main(ana).getByRole("button")).toHaveCount(0);
   await fits(bo);
 
-  await bo.button("Remove the folder for APP").click();
+  const remove = bo.button("Remove the folder for APP");
+  await remove.click();
+  await expect(bo.button("Keep approval")).toBeFocused();
+  await expect(main(bo)).toContainText("Active runs stop and queued runs wait");
+  await expect(main(bo)).toContainText("The files stay on the computer.");
+  await fits(bo);
+  await bo.page.keyboard.press("Escape");
+  await expect(remove).toBeFocused();
+  await expect(main(bo)).toContainText("APP Web app");
+  await remove.click();
+  await expect(bo.button("Remove approval")).toHaveClass(/w-button-danger/);
+  await bo.button("Remove approval").click();
   await expect(main(bo)).toContainText("No new work starts in web-app.");
   await expect(bo.heading("Approved folders")).toBeFocused();
   await runner.shows("The folder for APP was removed on the page");
@@ -54,6 +65,7 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   await runner.command("allow", "APP", folder);
   await runner.close();
   await bo.button("Remove the folder for APP").click();
+  await bo.button("Remove approval").click();
   await expect(main(ana)).toContainText("The computer confirms it");
   await runner.run();
   await expect(main(ana)).toContainText("None yet.");

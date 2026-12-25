@@ -17,6 +17,7 @@ import { AgentUsers } from "./AgentUsers";
 import { AgentWorkspace } from "./AgentWorkspace";
 import type { Agent, Agents } from "./agents";
 import { toolNames } from "./computers";
+import { archiveAgent } from "./confirmationWords";
 import {
   AgentSign,
   AgentWord,
@@ -216,11 +217,16 @@ function Actions(props: {
   if (asking) {
     return (
       <Question
-        text={`Archive ${agent.name}? You can restore it later.${props.secretsGone}`}
+        text={archiveAgent(agent.name)}
+        detail={props.secretsGone}
         keep="Keep agent"
         onKeep={stop}
       >
-        <SendButton send={() => api.archive(agent.id)} onDone={done}>
+        <SendButton
+          kind="danger"
+          send={() => api.archive(agent.id)}
+          onDone={done}
+        >
           Archive agent
         </SendButton>
       </Question>

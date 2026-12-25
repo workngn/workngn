@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
+import { resetPassword } from "./confirmationWords";
 import { Note } from "./design";
 import { Email, Entrance, EntranceForm, NewPassword } from "./SignInPages";
 import type { Session } from "./session";
@@ -81,6 +82,7 @@ function ChooseForm({ code, session, onDone }: ChooseProps & { code: string }) {
     <EntranceForm
       title="Choose a new password"
       button="Change password"
+      kind="danger"
       busyButton="Changing password…"
       send={(text) => session.resetPassword(code, text("password"))}
       onDone={() => {
@@ -90,6 +92,7 @@ function ChooseForm({ code, session, onDone }: ChooseProps & { code: string }) {
       other={another}
     >
       <NewPassword label="New password" />
+      <Note kind="warning">{resetPassword}</Note>
     </EntranceForm>
   );
 }

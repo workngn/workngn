@@ -6,12 +6,19 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import type { AgentProps } from "./AgentsPage";
 import type { Agent } from "./agents";
 import { folderLines } from "./beforeWork";
 import { WhatToDo } from "./ComputerReadiness";
-import { createComputers, type Folder, type FolderList } from "./computers";
-import { Card, Note, SendButton } from "./design";
+import {
+  type Computers,
+  createComputers,
+  type Folder,
+  type FolderList,
+} from "./computers";
+import { removeFolder } from "./confirmationWords";
+import { Button, Card, Note, Question, SendButton } from "./design";
 import { useAnswer } from "./useAnswer";
 
 const isProblem = (result: FolderList) => !result.ok;
@@ -84,18 +91,13 @@ export function AgentFolders(props: AgentProps & { agent: Agent }) {
                   </span>
                 </div>
                 {mine && !folder.removed && (
-                  <SendButton
+                  <RemoveFolder
+                    key={folder.name}
+                    folder={folder}
+                    computer={agent.computerName}
                     send={() => api.removeFolder(computerId, folder.projectId)}
                     onDone={() => removed(folder)}
-                  >
-                    <span>
-                      Remove
-                      <span className="w-hidden-text">
-                        {" "}
-                        the folder for {folder.prefix}
-                      </span>
-                    </span>
-                  </SendButton>
+                  />
                 )}
               </li>
             ))}
@@ -115,5 +117,42 @@ export function AgentFolders(props: AgentProps & { agent: Agent }) {
         {message && <Note kind="good">{message}</Note>}
       </div>
     </section>
+  );
+}
+
+function RemoveFolder(props: {
+  folder: Folder;
+  computer: string;
+  send: () => ReturnType<Computers["removeFolder"]>;
+  onDone: () => void;
+}) {
+  const [asking, setAsking] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  if (!asking) {
+    return (
+      <Button ref={opener} onClick={() => setAsking(true)}>
+        <span>
+          Remove
+          <span className="w-hidden-text">
+            {" "}
+            the folder for {props.folder.prefix}
+          </span>
+        </span>
+      </Button>
+    );
+  }
+  return (
+    <Question
+      text={removeFolder(props.folder.name, props.computer)}
+      keep="Keep approval"
+      onKeep={() => {
+        flushSync(() => setAsking(false));
+        opener.current?.focus();
+      }}
+    >
+      <SendButton kind="danger" send={props.send} onDone={props.onDone}>
+        Remove approval
+      </SendButton>
+    </Question>
   );
 }

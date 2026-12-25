@@ -9,6 +9,7 @@ import {
   createComputers,
   lastSeen,
 } from "./computers";
+import { disconnectComputer } from "./confirmationWords";
 import { CantShow, Loading } from "./NotLoaded";
 import "./computers.css";
 import { ComputerReadiness } from "./ComputerReadiness";
@@ -208,11 +209,16 @@ function ComputerRow(props: RowProps) {
       )}
       {canDisconnect && asking && (
         <Question
-          text={`Disconnect ${computer.name}? ${mine ? "" : `It belongs to ${computer.ownerName}. `}It can only come back with a new code.${props.secretsGone}`}
+          text={disconnectComputer(
+            computer.name,
+            mine ? undefined : computer.ownerName,
+          )}
+          detail={props.secretsGone}
           keep="Keep computer"
           onKeep={stop}
         >
           <SendButton
+            kind="danger"
             send={() => api.disconnect(computer.id)}
             onDone={props.onDisconnected}
           >
