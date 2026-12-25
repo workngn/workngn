@@ -43,6 +43,7 @@ import { CantShow, Loading } from "./NotLoaded";
 import { SideLink } from "./SideLink";
 import { sentWhen } from "./sentWhen";
 import { useAnswer } from "./useAnswer";
+import { useListPlace } from "./useListPlace";
 import "./inbox.css";
 
 type Props = {
@@ -76,10 +77,12 @@ const useInbox = ({ workspaceId, accountId, onSessionEnded }: Who) =>
 export function InboxPage(props: Props) {
   const { mark, live } = props;
   const api = useInbox(props);
+  const [place, keep] = useListPlace(props);
   const last = useRef<string>(undefined); // the lowest item on the page
   const list = useCallback(
-    (): Promise<InboxView> => listDownTo(api.list, last.current),
-    [api],
+    (): Promise<InboxView> =>
+      listDownTo(api.list, last.current ?? place?.last, !last.current),
+    [api, place],
   );
   const [view, change, reload] = useAnswer(list, isProblem, mergeInbox);
   useEffect(() => {
@@ -111,6 +114,9 @@ export function InboxPage(props: Props) {
       api={api}
       onChange={(make) => change((old) => old && make(old))}
       onUndone={reload}
+      onClickCapture={keep({
+        last: view?.ok ? view.rows.at(-1)?.id : undefined,
+      })}
     />
   );
 }
@@ -120,11 +126,21 @@ const allDone = (api: Inbox, before?: string) => api.list(before, true);
 /** What the person finished in the last 30 days. They can take it back here. */
 export function DoneInboxPage(props: Omit<Props, "mark" | "live">) {
   const api = useInbox(props);
-  const list = useCallback((): Promise<InboxView> => allDone(api), [api]);
+  const [place, keep] = useListPlace(props);
+  const list = useCallback(
+    (): Promise<InboxView> =>
+      listDownTo((before) => allDone(api, before), place?.last, true),
+    [api, place],
+  );
   // What was taken back stays in its place, so a mistake is one press away.
   const [view, change] = useAnswer(list, isProblem, keepRows);
   return (
-    <div className="inbox">
+    <div
+      className="inbox"
+      onClickCapture={keep({
+        last: view?.ok ? view.rows.at(-1)?.id : undefined,
+      })}
+    >
       <title>Done – Workngn</title>
       <header>
         <h1>Done</h1>
@@ -189,6 +205,7 @@ export function InboxList(
   props: Omit<ListProps, "view"> & {
     view: InboxView | undefined;
     onUndone: () => void;
+    onClickCapture?: React.MouseEventHandler;
   },
 ) {
   const { base, view, api, onChange, onUndone } = props;
@@ -207,7 +224,7 @@ export function InboxList(
     },
   };
   return (
-    <div className="inbox">
+    <div className="inbox" onClickCapture={props.onClickCapture}>
       <title>Inbox – Workngn</title>
       <header>
         <h1 ref={heading}>Inbox</h1>
@@ -352,6 +369,7 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
           {place && (
             <Link
               className="w-button w-button-quiet"
+              data-list-row={row.id}
               to={`${base}/${place}`}
               state={{ goTo: firstOf(row) }}
             >

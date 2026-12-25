@@ -61,6 +61,7 @@ import { addressOf, nameOf, StatusLabel } from "./TicketPages";
 import type { Ticket } from "./tickets";
 import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { useListPlace } from "./useListPlace";
 import "./search.css";
 
 /** The field at the top of the menu. It opens the page of the search. */
@@ -154,6 +155,7 @@ export function SearchPage(props: Props) {
   const { workspaceId, accountId, channels, conversations } = props;
   const { onSessionEnded } = props;
   const [search, open] = useSearch(props);
+  const { key } = useLocation();
   const form = useFields(search);
   const [people, , reloadPeople] = useAnswer<MemberList>(
     props.members.list,
@@ -237,7 +239,7 @@ export function SearchPage(props: Props) {
       </form>
       {!isEmpty(search) && (
         <Results
-          key={JSON.stringify(search)}
+          key={key}
           {...props}
           api={api}
           search={search}
@@ -292,8 +294,16 @@ type ResultProps = Props & { api: MessageSearch; search: Search };
 /** Groups, because places, tickets and messages look different. It waits for all, so nothing moves later. */
 function Results(props: ResultProps & { people: Person[] | undefined }) {
   const { api, search, live } = props;
-  const find = useCallback(() => api.find(search), [api, search]);
-  const findTickets = useCallback(() => api.findTickets(search), [api, search]);
+  const [place, keep] = useListPlace(props);
+  const initial = useRef(place);
+  const find = useCallback(
+    () => api.find(search, undefined, initial.current?.messages),
+    [api, search],
+  );
+  const findTickets = useCallback(
+    () => api.findTickets(search, undefined, initial.current?.tickets),
+    [api, search],
+  );
   const [found, change, reload] = useAnswer(find, isProblem, mergeFound);
   const [tickets, changeTickets, reloadTickets] = useAnswer(
     findTickets,
@@ -312,6 +322,9 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
       }),
     [live, reload, reloadTickets, change],
   );
+  useEffect(() => {
+    if (found?.ok && tickets?.ok) initial.current = null;
+  }, [found, tickets]);
   const { people } = props;
   const ready = found && tickets && people;
   // A place has no writer and no day. Everything here came from the server for this person.
@@ -327,7 +340,14 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
   ].filter(Boolean);
   const empty = found?.ok && tickets?.ok && counts.length === 0;
   return (
-    <section aria-label="Results" className="search-results">
+    <section
+      aria-label="Results"
+      className="search-results"
+      onClickCapture={keep({
+        messages: found?.ok ? found.results.length : 0,
+        tickets: tickets?.ok ? tickets.tickets.length : 0,
+      })}
+    >
       <p role="status" className="quiet">
         {empty ? (
           <span className="w-hidden-text">Nothing fits</span>
@@ -486,7 +506,7 @@ function TicketRow(props: Props & { ticket: Ticket; search: Search }) {
   const project = props.projects.find(({ id }) => id === ticket.projectId);
   const around = aroundMatch(ticket.description ?? "", search.words);
   return (
-    <li>
+    <li data-list-row={ticket.id}>
       <ListRow
         href={addressOf(base, ticket)}
         link={RowLink}
@@ -569,6 +589,7 @@ function Row(props: Props & { found: Found; search: Search }) {
       when={<time dateTime={sentAt}>{sentWhen(new Date(sentAt))}</time>}
       action={
         <Link
+          data-list-row={message.id}
           data-result-id={message.id}
           className="w-button w-button-quiet"
           to={`${props.base}/c/${channelId}/t/${thread}`}

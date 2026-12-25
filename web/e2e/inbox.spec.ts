@@ -420,3 +420,42 @@ test("a direct message that is done opens in view, with many after it", async ({
   await expect(message).toBeInViewport();
   await expect(message).toBeFocused();
 });
+
+test("Back restores the open and done lists without bringing back finished items", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await ana.saveAll(
+    Array.from({ length: 54 }, (_, n) => `<@channel> Parcel ${n}.`),
+  );
+  await inbox.counts(54);
+  await inbox.open();
+  await bo.button("Show earlier").click();
+  await inbox.press("Parcel 2.", "Mark as done");
+  await inbox.counts(53);
+  const link = inbox.item("Parcel 1.").getByRole("link");
+  await link.press("Enter");
+  await expect(threadsOf(bo).panel).toContainText("Parcel 1.");
+  await bo.page.goBack();
+  await expect(inbox.items).toHaveCount(53);
+  await expect(inbox.item("Parcel 2.")).toHaveCount(0);
+  await expect(link).toBeFocused();
+  await expect(link).toBeInViewport();
+
+  await link.click();
+  await expect(threadsOf(bo).panel).toContainText("Parcel 1.");
+  await inbox.open();
+  await expect(inbox.items).toHaveCount(50);
+  await inbox.all.click();
+  await inbox.counts(0);
+  await bo.page.getByRole("link", { name: "Done items" }).click();
+  await bo.button("Show earlier").click();
+  const done = bo.page.getByRole("list", { name: "Done" }).locator("> li");
+  const again = done.filter({ hasText: "Parcel 1." }).getByRole("link");
+  await again.click();
+  await expect(threadsOf(bo).panel).toContainText("Parcel 1.");
+  await bo.page.goBack();
+  await expect(done).toHaveCount(54);
+  await expect(again).toBeFocused();
+  await expect(again).toBeInViewport();
+});
