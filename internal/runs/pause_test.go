@@ -388,7 +388,7 @@ func TestTheComputerCannotGoOnYet(t *testing.T) {
 		}
 	}
 	// One question is one line in the thread, however often the computer tries.
-	if n := w.text("SELECT count(*)::text FROM messages WHERE run_id = $1 AND text LIKE '%needs you on%'", run.ID); n != "1" {
+	if n := w.text("SELECT count(*)::text FROM messages WHERE run_id = $1 AND text LIKE '%has a question on%'", run.ID); n != "1" {
 		t.Errorf("%s lines say that the agent needs someone", n)
 	}
 	if got, err := w.runs.Take(t.Context(), w.laptop, w.goesOn()); err != nil || got == nil || got.HoldReason != "" {
@@ -485,7 +485,7 @@ func TestAPausedRunsTicket(t *testing.T) {
 		}
 	}
 	lines := w.text(`SELECT string_agg(text, '|' ORDER BY number) FROM messages WHERE run_id = $1`, run.ID)
-	if status := w.text("SELECT status FROM tickets WHERE id = $1", run.TicketID); status != string(tickets.InProgress) || strings.Count(lines, "started on") != 1 || strings.Count(lines, "needs you on") != 1 {
+	if status := w.text("SELECT status FROM tickets WHERE id = $1", run.TicketID); status != string(tickets.InProgress) || strings.Count(lines, "started on") != 1 || strings.Count(lines, "has a question on") != 1 {
 		t.Errorf("%s: %s", status, lines)
 	}
 }

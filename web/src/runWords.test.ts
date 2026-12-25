@@ -4,6 +4,7 @@ import type { Computer } from "./computers";
 import {
   canWake,
   getsWords,
+  leftBehind,
   runWords,
   sentWords,
   startWords,
@@ -145,6 +146,8 @@ test("the question names the agent, the computer and the limits", () => {
     cost: 10,
     model: "",
     level: "" as const,
+    ticketStatus: "backlog" as const,
+    ticketAgentId: "",
   };
   const names = {
     agentName: "Claude",
@@ -253,6 +256,8 @@ test("the question says what else the agent can read", () => {
     cost: 1,
     model: "",
     level: "" as const,
+    ticketStatus: "backlog" as const,
+    ticketAgentId: "",
   };
   const preview = {
     agentName: "Claude",
@@ -351,4 +356,36 @@ test("a stopped run names the person, and nobody if only the computer stopped it
 test("a run that waits until another year shows the year", () => {
   const paused = { ...run, pausedUntil: "2099-06-01T12:00:00Z" };
   expect(runWords(paused, agent, "PAY-1", "me", [])).toContain("2099");
+});
+
+test("a run on a computer that is away says so, and when it ends", () => {
+  const works = { ...run, state: "working", computerName: "Laptop" } as Run;
+  const words = (one: Run, status: Agent["status"], on = "Laptop") =>
+    runWords(one, { ...agent, status, computerName: on }, "APP-12", "me", []);
+  expect(words(works, "online")).toBe("It works on this ticket now.");
+  expect(words(works, "offline")).toMatch(
+    /^Laptop can't be reached.*6 minutes/,
+  );
+  expect(words(works, "needs_computer")).toMatch(/^Laptop can't be reached/);
+  expect(words({ ...works, stopping: true }, "offline")).toMatch(
+    /^It was asked to stop, but Laptop/,
+  );
+  // The agent has moved. This says nothing about the computer where it still works.
+  expect(words(works, "offline", "Desk")).toBe("It works on this ticket now.");
+});
+
+test("after its agent was archived, a run says how another one can take over", () => {
+  const over = { ...run, state: "interrupted" } as Run;
+  const gone = { ...agent, archived: true };
+  expect(leftBehind(over, gone, "in_progress")).toBe(
+    " Claude is archived. To go on with another agent, choose it as the assignee and move the ticket to Todo.",
+  );
+  expect(
+    leftBehind({ ...over, reason: "agent-archived" }, gone, "in_progress"),
+  ).toMatch(/^ To go on with/); // the reason has just said it
+  expect(leftBehind(over, agent, "in_progress")).toBe("");
+  expect(leftBehind(over, gone, "done")).toBe("");
+  expect(leftBehind({ ...over, state: "finished" }, gone, "in_progress")).toBe(
+    "",
+  );
 });

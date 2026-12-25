@@ -3912,6 +3912,10 @@ export interface components {
             comments?: string[];
             /** @description The agent may look things up in the workspace. Missing if it may not */
             workspace?: boolean;
+            /** @description The ticket's status as the person saw it when they were asked. If it or the agent is another one now, nothing changes, and the problem is "changed_meanwhile" */
+            ticketStatus: components["schemas"]["TicketStatus"];
+            /** @description The agent that the ticket had then. Empty for none */
+            ticketAgentId: string;
         };
         AgentRunList: {
             runs: components["schemas"]["AgentRun"][];
@@ -5515,6 +5519,8 @@ export interface components {
         };
         AINotice: {
             show: boolean;
+            /** @description What is left is too little for any request */
+            stopped: boolean;
             /** @description Such as 2026-12, in UTC */
             month: string;
             /**

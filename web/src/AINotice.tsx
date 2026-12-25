@@ -55,8 +55,11 @@ export function AINotice(props: Props) {
         <div className="ai-notice-text">
           <Note>
             AI help has used {about(notice.used)} of its {dollars(notice.limit)}{" "}
-            for {monthName(notice.month)}. At the limit, it stops until the next
-            month. <Link to={`${props.base}/ai`}>See the use</Link>{" "}
+            for {monthName(notice.month)}.{" "}
+            {notice.stopped
+              ? "What is left is too little for another request, so it has stopped until the next month. To go on, raise the limit or choose a cheaper model."
+              : "At the limit, it stops until the next month."}{" "}
+            <Link to={`${props.base}/ai`}>See the use</Link>{" "}
             <Button kind="quiet" onClick={close}>
               Close until next month
             </Button>

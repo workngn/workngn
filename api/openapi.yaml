@@ -10238,7 +10238,7 @@ components:
         A person's yes to a run, exactly as the preview showed it. A change that starts an agent needs it.
         If something is different now, nothing changes, and the problem is "start_needs_yes"
       type: object
-      required: [agentId, computerId, text, minutes, cost, model, level]
+      required: [agentId, computerId, text, minutes, cost, model, level, ticketStatus, ticketAgentId]
       properties:
         text:
           description: Stands for exactly the text in the preview
@@ -10275,6 +10275,15 @@ components:
         workspace:
           description: The agent may look things up in the workspace. Missing if it may not
           type: boolean
+        ticketStatus:
+          description: >
+            The ticket's status as the person saw it when they were asked. If it or the agent is another one
+            now, nothing changes, and the problem is "changed_meanwhile"
+          allOf:
+            - $ref: "#/components/schemas/TicketStatus"
+        ticketAgentId:
+          description: The agent that the ticket had then. Empty for none
+          type: string
 
     AgentRunList:
       type: object
@@ -13155,9 +13164,12 @@ components:
 
     AINotice:
       type: object
-      required: [show, month, used, limit]
+      required: [show, stopped, month, used, limit]
       properties:
         show:
+          type: boolean
+        stopped:
+          description: What is left is too little for any request
           type: boolean
         month:
           description: Such as 2026-12, in UTC

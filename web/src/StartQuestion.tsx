@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { AgentTextView } from "./AgentText";
-import { Button, Disclosure, Question } from "./design";
+import { Button, Disclosure, Note, Question } from "./design";
 import { RunModel } from "./ModelFields";
 import { NotYet } from "./NotYet";
 import { getsWords, startWords, toolWords, workspaceWords } from "./runWords";
+import { canStart, changedWords, stateOf } from "./starts";
 import { endsRun } from "./suggestions";
 import type {
   Preview,
@@ -14,7 +15,13 @@ import type {
   Tickets,
 } from "./tickets";
 
-type Prompt = { stop: string } | { preview: Preview };
+/** What to ask about. "news" says what changed since the person was asked before. */
+type Prompt = { stop: string } | { preview: Preview; news?: string };
+/** The page that asks: the ticket as it shows it, and what gets the ticket as it is now. */
+type Page = {
+  seenOf: (ticketId: string) => Ticket | undefined;
+  onNews: (ticket: Ticket) => void;
+};
 type Accept = () => Promise<TicketResult>;
 type Answer = Start | true | undefined;
 type Asked = {
@@ -28,11 +35,21 @@ const cancelled: TicketResult = { ok: false, message: "" };
 /**
  * Asks before a change stops an agent or starts one. The server decides when a yes is
  * needed, so no change can start one without it. If something is different by the time of the yes, such
- * as the agent's computer, the server refuses it, and the person is asked again.
+ * as the agent's computer, the server refuses it, and the person is asked again. The same if someone else
+ * moved the ticket or gave it to an agent. "seenOf" returns a ticket as the page shows it, and "onNews"
+ * gets it as it is now.
  */
-export function useTicketQuestion(api: Tickets) {
+export function useTicketQuestion(
+  api: Tickets,
+  seenOf: Page["seenOf"],
+  onNews: Page["onNews"],
+) {
   const [asked, setAsked] = useState<Asked>();
   const last = useRef<Asked>(undefined);
+  const latest = useRef(seenOf);
+  useEffect(() => {
+    latest.current = seenOf;
+  });
   useEffect(() => () => last.current?.answer(), []);
 
   function ask(ticketId: string, prompt: Prompt): Promise<Answer> {
@@ -68,6 +85,7 @@ export function useTicketQuestion(api: Tickets) {
       (prompt) => ask(ticket.id, prompt),
       runs,
       accept,
+      { seenOf: (id) => latest.current(id), onNews },
     );
   }
 
@@ -75,12 +93,13 @@ export function useTicketQuestion(api: Tickets) {
 }
 
 export async function changeWithQuestions(
-  api: Pick<Tickets, "change" | "runs" | "preview">,
+  api: Pick<Tickets, "change" | "get" | "runs" | "preview">,
   ticket: Ticket,
   changes: TicketChanges,
   ask: (prompt: Prompt) => Promise<Answer>,
   runs?: Run[],
   accept?: Accept,
+  page: Page = { seenOf: () => ticket, onNews: () => {} },
 ): Promise<TicketResult> {
   const { id, assignee } = ticket;
   const { status, agentId, assigneeId } = changes;
@@ -107,12 +126,27 @@ export async function changeWithQuestions(
   // A suggested status change is saved by accepting the suggestion.
   if (accept) return accept();
   let result = await api.change(id, changes);
-  while (!result.ok && result.needsYes) {
+  let news: string | undefined;
+  while (!result.ok && (result.needsYes || result.changed)) {
+    let seen: Ticket | undefined;
+    if (result.changed) {
+      const now = await api.get(id);
+      if (!now.ok) return now;
+      seen = now.ticket;
+      page.onNews(seen);
+      if (!canStart(seen, changes)) return result;
+      news = changedWords(seen);
+    }
     const answer = await api.preview(id, changes.agentId);
     if (!answer.ok) return answer;
-    const start = await ask({ preview: answer.preview });
+    // Only now, because an earlier choice of the same person may just have been saved.
+    seen ??= page.seenOf(id);
+    const start = await ask({ preview: answer.preview, ...(news && { news }) });
     if (!start || start === true) return cancelled;
-    result = await api.change(id, { ...changes, start });
+    result = await api.change(id, {
+      ...changes,
+      start: { ...start, ...(seen && stateOf(seen)) },
+    });
   }
   return result;
 }
@@ -134,15 +168,24 @@ export function TicketQuestion({ asked, name }: Props) {
         </Button>
       </Question>
     );
-  return <StartQuestion preview={prompt.preview} answer={answer} name={name} />;
+  return (
+    <StartQuestion
+      preview={prompt.preview}
+      news={prompt.news}
+      answer={answer}
+      name={name}
+    />
+  );
 }
 
 function StartQuestion({
   preview,
+  news,
   answer,
   name,
 }: {
   preview: Preview;
+  news: string | undefined;
   answer: Asked["answer"];
   name: string;
 }) {
@@ -153,6 +196,7 @@ function StartQuestion({
       text={startWords(preview, name)}
       detail={
         <>
+          {news && <Note>{news}</Note>}
           <NotYet start={preview.agentName} />
           <p>{getsWords(preview.text)}</p>
           {preview.start.workspace && <p>{workspaceWords(preview)}</p>}

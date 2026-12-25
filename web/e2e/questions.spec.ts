@@ -52,7 +52,7 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
   laptop.letAgentAsk();
   await startClaude(ana, laptop);
   await expect(main(ana)).toContainText("Needs you", slowStart);
-  await expect(thread(ana)).toContainText("Claude needs you on PAY-1");
+  await expect(thread(ana)).toContainText("Claude has a question on PAY-1");
   await expect(thread(ana)).toContainText("Which account should win?");
 
   // It stands above everything else in My work.
@@ -144,7 +144,7 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
     if (!answer || text === undefined) return route.abort().catch(() => {});
     return route.fulfill({
       response: answer,
-      body: text.replaceAll("Claude started on", "Claude needs you on"),
+      body: text.replaceAll("Claude started on", "Claude has a question on"),
     });
   });
   const ask = async (question: Partial<RunQuestion>) => {

@@ -38,15 +38,28 @@ const run = (more: Partial<RunQuestion> = {}, rest: Partial<Run> = {}) =>
 
 test("a run needs somebody until its question has an answer", () => {
   expect(openQuestion(run())?.number).toBe(1);
-  expect(lookOf(run())).toBe("needs-you");
+  const claude = {
+    id: "claude",
+    ownerId: "ana",
+    users: [{ id: "bo" }],
+  } as Agent;
+  const look = (one: Run, me = "ana") =>
+    lookOf({ ...one, agent: { id: "claude", name: "Claude" } }, [claude], me);
+  expect(look(run())).toBe("needs-you");
+  expect(look(run(), "bo")).toBe("needs-you");
+  expect(look(run(), "sam")).toBe("waiting"); // Sam can't use this agent
+  expect(look(run({ kind: "command" }))).toBe("waiting"); // it's Sam's computer
+  expect(look(run({ kind: "command" }), "sam")).toBe("needs-you");
+  expect(look(run({ kind: "action" }))).toBe("waiting");
+  expect(look(run({ kind: "action" }), "sam")).toBe("needs-you");
   expect(openQuestion(run({ answer }))).toBeUndefined();
-  expect(lookOf(run({ answer }))).toBe("waiting");
+  expect(look(run({ answer }))).toBe("waiting");
   expect(openQuestion(run({}, { state: "stopped" }))).toBeUndefined();
 });
 
 test("a run that goes on by itself waits for nobody", () => {
   const goesOn = run({}, { question: undefined });
-  expect(lookOf(goesOn)).toBe("waiting");
+  expect(lookOf(goesOn, [], "ana")).toBe("waiting");
   expect(pausedWords(goesOn, undefined)).toBe("It goes on in a moment.");
 });
 

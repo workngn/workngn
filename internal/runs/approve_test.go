@@ -244,7 +244,7 @@ func TestACommandThatNobodyCanRead(t *testing.T) {
 	if next, err := w.runs.Take(t.Context(), w.laptop, w.goesOn()); err != nil || next == nil || next.ID != run.ID {
 		t.Errorf("%+v, %v", next, err)
 	}
-	lines := w.text("SELECT coalesce(string_agg(text, '|'), '') FROM messages WHERE notice AND text LIKE '%needs you%'")
+	lines := w.text("SELECT coalesce(string_agg(text, '|'), '') FROM messages WHERE notice AND text LIKE '%has a question%'")
 	if lines != "" {
 		t.Errorf("someone is called for nothing: %s", lines)
 	}

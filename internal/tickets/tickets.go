@@ -112,6 +112,12 @@ type Yes struct {
 	Workspace  bool    // it may look things up in the workspace
 }
 
+// Seen is a ticket as a person saw it when they were asked whether an agent should start.
+type Seen struct {
+	Status  Status
+	AgentID string // empty for none
+}
+
 // Runs is the queue of agent runs. All of these are steps of a change to a ticket. That change has locked
 // the person and the project, and records its event only afterwards.
 type Runs interface {

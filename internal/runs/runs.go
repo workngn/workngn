@@ -253,7 +253,8 @@ type Offer struct {
 	Gets           Text
 	PrivateChannel string   // the one that it may read besides the public ones, if it may look things up
 	Blocked        *Blocked // the ticket is blocked, so it would wait
-	from           Run      // whose work it goes on with, if any
+	Seen           tickets.Seen
+	from           Run // whose work it goes on with, if any
 }
 
 // Blocked says which open tickets block a run's ticket, as far as the person who asks can see them.
@@ -335,13 +336,14 @@ func (s *Service) Preview(ctx context.Context, workspaceID, userID, ticketID, ag
 		} else if !sees {
 			return ErrNotFound
 		}
-		var projectID, its string
-		err := tx.QueryRow(ctx, "SELECT project_id::text, coalesce(agent_id::text, '') FROM tickets WHERE workspace_id = $1 AND id = $2", workspaceID, id).Scan(&projectID, &its)
+		var projectID string
+		var seen tickets.Seen
+		err := tx.QueryRow(ctx, "SELECT project_id::text, status, coalesce(agent_id::text, '') FROM tickets WHERE workspace_id = $1 AND id = $2", workspaceID, id).Scan(&projectID, &seen.Status, &seen.AgentID)
 		if err != nil {
 			return err
 		}
 		if agentID == "" {
-			agentID = its
+			agentID = seen.AgentID
 		}
 		agent, ok := uuid(agentID)
 		if !ok {
@@ -353,6 +355,7 @@ func (s *Service) Preview(ctx context.Context, workspaceID, userID, ticketID, ag
 		if asked, err = offer(ctx, tx, workspaceID, projectID, id.String(), agent.String(), userID, wish{run: continues, all: true, leaveOut: leaveOut}); err != nil {
 			return err
 		}
+		asked.Seen = seen
 		asked.Blocked, err = blockedFor(ctx, tx, workspaceID, id.String(), userID)
 		return err
 	})

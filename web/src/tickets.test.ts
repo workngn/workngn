@@ -86,6 +86,10 @@ test("a change that starts an agent needs a yes", async () => {
     message: "No.",
     needsYes: true,
   });
+  const late = setup(409, { code: "changed_meanwhile", message: "Late." });
+  expect(await late.api.change("t", { status: "todo" })).toMatchObject({
+    changed: true,
+  });
   const start = {
     agentId: "a",
     computerId: "",
@@ -94,6 +98,8 @@ test("a change that starts an agent needs a yes", async () => {
     cost: 10,
     model: "",
     level: "",
+    ticketStatus: "backlog",
+    ticketAgentId: "",
   };
   const names = {
     agentName: "Claude",
@@ -250,8 +256,15 @@ const run = {
   stopping: false,
 } as const;
 
+const pretend = () => ({
+  change: vi.fn(),
+  get: vi.fn(),
+  preview: vi.fn(),
+  runs: vi.fn(),
+});
+
 test("a no keeps the ticket and the agent's work unchanged", async () => {
-  const api = { change: vi.fn(), preview: vi.fn(), runs: vi.fn() };
+  const api = pretend();
   const ask = vi.fn();
   for (const state of ["waiting", "working", "paused"] as const) {
     api.runs.mockResolvedValue({ ok: true, runs: [{ ...run, state }] });
@@ -275,9 +288,8 @@ test("a no keeps the ticket and the agent's work unchanged", async () => {
 
 test("only a move that can stop work checks runs, and a yes keeps the drop position", async () => {
   const api = {
+    ...pretend(),
     change: vi.fn().mockResolvedValue({ ok: true, ticket }),
-    preview: vi.fn(),
-    runs: vi.fn(),
   };
   const ask = vi.fn().mockResolvedValue(true);
   const move = { status: "done", place: { above: "next" } } as const;
@@ -309,7 +321,7 @@ test("exactly the moves that stop the agent ask", async () => {
       "done",
       "cancelled",
     ] as const) {
-      const api = { change: vi.fn(), preview: vi.fn(), runs: vi.fn() };
+      const api = pretend();
       api.change.mockResolvedValue({ ok: true, ticket });
       api.runs.mockResolvedValue({
         ok: true,
@@ -338,7 +350,7 @@ test("exactly the moves that stop the agent ask", async () => {
 });
 
 test("a suggestion to close the ticket also waits for a yes", async () => {
-  const api = { change: vi.fn(), preview: vi.fn(), runs: vi.fn() };
+  const api = pretend();
   const accept = vi.fn().mockResolvedValue({ ok: true, ticket });
   const ask = vi
     .fn()

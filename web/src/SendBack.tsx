@@ -105,7 +105,7 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
       status: "todo",
       start: { ...preview.start, ...choice },
     });
-    if (result.ok || !result.needsYes) return result;
+    if (result.ok || !(result.needsYes || result.changed)) return result;
     setLeft([]);
     setChoice(undefined);
     await load([], true);

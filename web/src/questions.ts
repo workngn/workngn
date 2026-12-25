@@ -1,5 +1,5 @@
 import { mayDoWords } from "./accept";
-import type { Agent } from "./agents";
+import { type Agent, usableAgents } from "./agents";
 import { needsYes, type RunQuestion } from "./asking";
 import type { Message } from "./messages";
 import { runTime } from "./runTime";
@@ -15,12 +15,25 @@ export const openQuestion = (run: Run): RunQuestion | undefined =>
 const isTooLate = ({ until, answer }: RunQuestion) =>
   !answer && until !== undefined && Date.parse(until) <= Date.now();
 
-/** A paused run that has its answer, or asks nothing, only waits for its computer. So it doesn't say "Needs you". */
-export const lookOf = ({ state, question }: Run) => {
+/** Whether this person can answer. About a command or a tool, only the owner of the computer decides. */
+const canAnswer = (run: Run, agents: Agent[], me: string) =>
+  run.question && needsYes(run.question)
+    ? run.computerOwner?.id === me
+    : usableAgents(agents, me).some((one) => one.id === run.agent.id);
+
+/**
+ * A paused run says "Needs you" only to people who can answer. It says "Waiting" to all others, and if
+ * it has its answer, or asks nothing, because then it only waits for its computer.
+ */
+export const lookOf = (run: Run, agents: Agent[], me: string) => {
+  const { state, question } = run;
   if (state !== "paused") return state;
-  return !question || question.answer || isTooLate(question)
-    ? ("waiting" as const)
-    : ("needs-you" as const);
+  return question &&
+    !question.answer &&
+    !isTooLate(question) &&
+    canAnswer(run, agents, me)
+    ? ("needs-you" as const)
+    : ("waiting" as const);
 };
 
 /** Whole minutes, rounded up, so that it never says 0 while there is time. */

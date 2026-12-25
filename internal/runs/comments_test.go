@@ -40,7 +40,11 @@ func (w *world) back(personID string, run Run, leaveOut ...string) (*tickets.Yes
 
 func (w *world) send(personID string, run Run, yes *tickets.Yes) error {
 	todo := tickets.Todo
-	_, err := w.withRuns().Change(w.t.Context(), w.acme, run.TicketID, personID, tickets.Changes{Status: &todo, Yes: yes})
+	var seen tickets.Seen // the person looks at the ticket right before
+	if err := w.pool.QueryRow(w.t.Context(), "SELECT status, coalesce(agent_id::text, '') FROM tickets WHERE id = $1", run.TicketID).Scan(&seen.Status, &seen.AgentID); err != nil {
+		return err
+	}
+	_, err := w.withRuns().Change(w.t.Context(), w.acme, run.TicketID, personID, tickets.Changes{Status: &todo, Yes: yes, Seen: seen})
 	return err
 }
 

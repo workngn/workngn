@@ -122,7 +122,8 @@ func (s server) PreviewTicketRun(w http.ResponseWriter, r *http.Request, _, tick
 		writeTicketProblem(w, err)
 		return
 	}
-	start := api.RunStart{AgentId: offer.AgentID, ComputerId: offer.ComputerID, Text: offer.Text, Minutes: offer.Minutes, Cost: offer.Cost, Tool: codingToAPI(offer.Tool), Model: offer.Model, Level: api.ThinkingLevel(offer.Level)}
+	start := api.RunStart{AgentId: offer.AgentID, ComputerId: offer.ComputerID, Text: offer.Text, Minutes: offer.Minutes, Cost: offer.Cost, Tool: codingToAPI(offer.Tool), Model: offer.Model, Level: api.ThinkingLevel(offer.Level),
+		TicketStatus: api.TicketStatus(offer.Seen.Status), TicketAgentId: offer.Seen.AgentID}
 	if offer.Continues != "" {
 		ids := strings.FieldsFunc(offer.Comments, func(r rune) bool { return r == ',' })
 		start.Continues, start.Comments = &offer.Continues, &ids

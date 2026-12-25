@@ -460,12 +460,16 @@ export function OpenTicket(props: OpenProps) {
     (runs: Run[], again: () => void) => setWork({ runs, reload: again }),
     [],
   );
-  const [change, asked] = useTicketQuestion(api);
   const show = (ticket: Ticket) =>
     setResult((old) => {
       const saved = { ok: true, ticket } as const;
       return old ? newer(old, saved) : saved;
     });
+  const [change, asked] = useTicketQuestion(
+    api,
+    () => (result?.ok ? result.ticket : undefined),
+    show,
+  );
   if (!result) return <Loading />;
   if (!result.ok && !result.missing)
     return <LoadProblem message={result.message} />;

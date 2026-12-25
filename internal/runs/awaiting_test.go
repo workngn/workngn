@@ -120,7 +120,7 @@ func TestWhoHearsAboutACommand(t *testing.T) {
 		return run
 	}
 	run := asks()
-	expect("a request", "Ana, Bo", "APP-1 run 1 asks pnpm add zod")
+	expect("a request", "Bo", "APP-1 run 1 asks pnpm add zod")
 	if err := w.decide(w.bo, run, 1, AllowOnce); err != nil {
 		t.Fatal(err)
 	}
@@ -129,7 +129,7 @@ func TestWhoHearsAboutACommand(t *testing.T) {
 
 	w.exec("UPDATE tickets SET place = 'bbbbbbbbb' WHERE id = $1", run.TicketID)
 	run = asks()
-	expect("another request", "Ana, Bo", "APP-2 run 1 asks pnpm add zod")
+	expect("another request", "Bo", "APP-2 run 1 asks pnpm add zod")
 	w.exec("UPDATE run_questions SET until = clock_timestamp() WHERE run_id = $1", run.ID)
 	expect("after its time", "", "")
 	w.stop(t.Context(), w.bo, run.ID)

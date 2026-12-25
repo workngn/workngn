@@ -620,3 +620,66 @@ test("an agent suggests a change to another ticket, and a person decides", async
   laptop.letAgentFinish();
   await expect(work(ana)).toContainText("It says that it has finished.");
 });
+
+test("a late yes stops nobody, and the question comes again with what changed", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana } = await agentTeam(open, laptop);
+  const { page } = ana;
+  await createAgent(ana, "Betty");
+  await openProject(ana);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await page.getByLabel("Status").selectOption("Backlog");
+  await page.getByLabel("Assignee").selectOption("Claude");
+  await expect(
+    page.getByLabel("Assignee").locator("option:checked"),
+  ).toHaveText("Claude");
+  const second = await page.context().newPage();
+  await second.goto(page.url());
+  await second.getByLabel("Status").selectOption("Todo");
+  await expect(
+    second.getByRole("button", { name: "Start Claude" }),
+  ).toBeVisible();
+
+  // Meanwhile, the ticket goes to Betty, who starts.
+  await page.getByLabel("Assignee").selectOption("Betty");
+  await expect(
+    page.getByLabel("Assignee").locator("option:checked"),
+  ).toHaveText("Betty");
+  await page.getByLabel("Status").selectOption("Todo");
+  await ana.button("Start Betty").click();
+  await expect(work(ana)).toContainText("Waiting");
+
+  // The first question asked for Todo, and the ticket is there already. So nothing changes.
+  await second.getByRole("button", { name: "Start Claude" }).click();
+  await expect(
+    second.getByRole("button", { name: "Start Claude" }),
+  ).toBeHidden();
+  await expect(work(ana).getByRole("listitem")).toHaveCount(1);
+  await expect(work(ana)).toContainText("Waiting");
+
+  // A question is open while someone else moves the ticket on. What was agreed to isn't true any more.
+  await ana.button("Stop Betty").click();
+  await expect(second.getByLabel("Status")).toHaveValue("backlog");
+  await second.getByLabel("Status").selectOption("Todo");
+  await expect(
+    second.getByRole("button", { name: "Start Betty" }),
+  ).toBeVisible();
+  await page.getByLabel("Status").selectOption("In review");
+  await expect(page.getByLabel("Status")).not.toHaveAttribute(
+    "aria-busy",
+    "true",
+  );
+  await second.getByRole("button", { name: "Start Betty" }).click();
+  const question = second.getByRole("group", { name: /^Start Betty on PAY-1/ });
+  await expect(question).toContainText(
+    "Someone changed this ticket while you decided. Its status is now In review, and it's assigned to Betty.",
+  );
+  await expect(work(ana).getByRole("listitem")).toHaveCount(1);
+  await question.getByRole("button", { name: "Start Betty" }).click();
+  await expect(work(ana)).toContainText("Run 2");
+});

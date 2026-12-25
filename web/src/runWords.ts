@@ -6,7 +6,7 @@ import { pausedWords } from "./questions";
 import { mustWait } from "./readiness";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
-import type { AgentText, Preview, Run } from "./tickets";
+import type { AgentText, Preview, Run, Status } from "./tickets";
 
 /** What people read before an agent starts: on whose computer, and what it may cost at most. */
 export function startWords(preview: Preview, ticket: string): string {
@@ -144,6 +144,7 @@ export function runWords(
         ? folderWords(agent.computerName, agent.ownerName, ticket)
         : waitingWords(run, agent, accountId, computers);
     case "working":
+      if (isAway(run, agent)) return awayWords(run, agent, ticket);
       return run.stopping
         ? "It was asked to stop, and ends in a moment."
         : "It works on this ticket now.";
@@ -163,6 +164,40 @@ export function runWords(
       );
   }
 }
+
+/**
+ * Whether nobody can reach the computer where the agent works. An agent can move meanwhile, and then
+ * its status is about another computer.
+ */
+const isAway = (run: Run, agent: Agent | undefined) =>
+  agent !== undefined &&
+  agent.status !== "online" &&
+  agent.computerName === run.computerName;
+
+/** The server waits 6 minutes for the computer, because the agent may still work there. */
+function awayWords(run: Run, agent: Agent | undefined, ticket: string) {
+  const { computerName: on, stopping } = run;
+  const why = agent?.archived ? ` because ${run.agent.name} was archived,` : "";
+  const now = stopping
+    ? `It was asked to stop,${why} but ${on} can't be reached.`
+    : `${on} can't be reached, so nobody knows whether ${run.agent.name} still works.`;
+  return `${now} If that lasts for about 6 minutes, this run ends. What it has done for ${ticket} until then stays on ${on}.`;
+}
+
+/**
+ * The way on when a run ended without a result and its agent is archived, such as after its owner left.
+ * Then there is no Retry, and choosing another agent alone starts nothing.
+ */
+export const leftBehind = (
+  run: Run,
+  agent: Agent | undefined,
+  status: Status,
+): string =>
+  agent?.archived &&
+  status === "in_progress" &&
+  ["failed", "stopped", "interrupted"].includes(run.state)
+    ? `${run.reason === "agent-archived" ? "" : ` ${run.agent.name} is archived.`} To go on with another agent, choose it as the assignee and move the ticket to Todo.`
+    : "";
 
 /** The state of a run in a few words, for people who hear the page. */
 export const stateWords: Record<Run["state"], string> = {
