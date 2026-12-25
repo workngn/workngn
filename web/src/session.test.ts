@@ -182,7 +182,7 @@ test("a page can't sign out someone else, and learns that its own person is gone
   const ended = vi.fn();
   const refused = server(401, problem("not_signed_in", "No."));
   const result = await session(refused).signOut("1", ended);
-  expect(result.ok).toBe(false);
+  expect(result).toEqual({ ok: false, message: "No." });
   expect(ended).toHaveBeenCalledTimes(1);
 });
 

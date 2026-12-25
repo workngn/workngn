@@ -1,6 +1,7 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import {
+  failure,
   hasTexts,
   isProblem,
   limit,
@@ -111,12 +112,14 @@ export function createSession(baseUrl: string, fetchFn: typeof fetch = fetch) {
     ): Promise<{ ok: true } | Failure> {
       const own = connect(baseUrl, accountId, onSignedOut, fetchFn);
       try {
-        const { response } = await own.DELETE("/api/v1/session", limit());
-        if (response.ok) return { ok: true };
+        const { response, error } = await own.DELETE(
+          "/api/v1/session",
+          limit(),
+        );
+        return response.ok ? { ok: true } : failure(error);
       } catch {
-        // Fall through.
+        return failure();
       }
-      return { ok: false, message: unreachable };
     },
   };
 }

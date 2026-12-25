@@ -9,6 +9,7 @@ import { LargePicture } from "./LargePicture";
 import { Byline, focusAtEnd, HiddenName, rowClass } from "./MessageRow";
 import type { History, Message } from "./messages";
 import type { Outbox, Outgoing } from "./outbox";
+import { unreachable } from "./replies";
 
 type Props = {
   history: History | undefined;
@@ -140,7 +141,11 @@ export function MessageList(props: Props) {
             </div>
             {entry.problem ? (
               <div className="unsent">
-                <Note kind="problem">Not sent. {entry.problem}</Note>
+                <Note kind="problem">
+                  {entry.problem === unreachable
+                    ? "No reply from the server. Your message may have been sent. Try again. Workngn won't post it twice."
+                    : `Not sent. ${entry.problem}`}
+                </Note>
                 <Button
                   ref={backToWriter}
                   onClick={() => outbox.retry(entry.id)}

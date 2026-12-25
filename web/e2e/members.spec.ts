@@ -59,6 +59,24 @@ test("Ana removes Bo with the keyboard", { tag: "@webkit" }, async ({
   await expect(ana.page.locator(".members > li")).toHaveCount(1); // the invite link has a list too
   // Bo may still have a link, so none of them works any more.
   await expect(ana.page.getByLabel("New invite link")).toHaveCount(0);
-  await expect(ana.heading("Links that work now")).toHaveCount(0);
+  await expect(ana.heading("Invite links")).toHaveCount(0);
   await expect(bo.heading("You can't open this workspace")).toBeVisible();
+});
+
+test("a lost reply leaves the invite link in doubt", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  const { page } = ana;
+  await page.getByRole("link", { name: "Members" }).click();
+  await ana.button("Create invite link").click();
+  const cancel = page.getByRole("button", { name: /^Cancel link:/ });
+  await page.route("**/invitations/*", (route) => route.abort());
+  await cancel.press("Enter");
+  await expect(ana.heading("Invite links")).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveText(
+    "No reply from the server. The invite link may still work. Reload the page. If the link is still listed, cancel it again.",
+  );
 });

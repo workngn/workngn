@@ -58,3 +58,18 @@ test("on a phone, Escape closes the person's part before the menu", async ({
   await page.keyboard.press("Escape");
   await expect(accountButton(page)).not.toBeInViewport();
 });
+
+test("a lost reply leaves sign-out in doubt", { tag: "@webkit" }, async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await page.route("**/api/v1/session", (route) =>
+    route.request().method() === "DELETE" ? route.abort() : route.continue(),
+  );
+  await accountButton(page).click();
+  await ana.button("Sign out").press("Enter");
+  await expect(page.getByRole("alert")).toHaveText(
+    "No reply from the server. You may still be signed in. Reload the page. If you're still signed in, sign out again.",
+  );
+});

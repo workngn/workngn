@@ -14,7 +14,7 @@ Whoever creates a workspace owns it. Only owners can invite people, change roles
 2. Choose "Create invite link", and then "Copy link" at once. The link is shown only once.
 3. Send it to the people you want. Anyone who has the link can join as a member.
 
-A link works for up to 7 days. An owner can cancel it sooner. When someone leaves or is removed, all invite links stop working. "Links that work now" lists them with their creator and their last day.
+A link works for up to 7 days. An owner can cancel it sooner. When someone leaves or is removed, all invite links stop working. "Invite links" lists them with their creator and their last day.
 
 ## Members and owners
 

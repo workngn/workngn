@@ -7,6 +7,7 @@ import {
 } from "./invitations";
 import type { Live } from "./live";
 import { keepsTrying } from "./NotLoaded";
+import { unreachable } from "./replies";
 import { useAnswer } from "./useAnswer";
 import { useSubmit } from "./useSubmit";
 
@@ -64,7 +65,11 @@ export function InvitePeople(props: Props) {
     setCancelProblem("");
     const answer = await api.cancel(workspaceId, id);
     if (!answer.ok) {
-      setCancelProblem(`The link still works. ${answer.message}`);
+      setCancelProblem(
+        answer.message === unreachable
+          ? "No reply from the server. The invite link may still work. Reload the page. If the link is still listed, cancel it again."
+          : answer.message,
+      );
       return;
     }
     setCreated((old) => (old?.id === id ? undefined : old));
@@ -99,10 +104,10 @@ export function InvitePeople(props: Props) {
       )}
       {list.length > 0 && (
         <>
-          <h3>Links that work now</h3>
+          <h3>Invite links</h3>
           <ul className="rows">
             {list.map((one) => {
-              const text = `Created by ${one.createdBy}, works until ${time.format(new Date(one.expiresAt))}`;
+              const text = `Created by ${one.createdBy}, expires ${time.format(new Date(one.expiresAt))}`;
               return (
                 <li key={one.id}>
                   <span>{text}</span>
