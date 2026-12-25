@@ -55,4 +55,4 @@ Port 465 uses encryption from the start. On other ports, Workngn sends mail with
 
 To try it, ask for a link with "Forgot your password?" for your own account.
 
-Without a mail server, everything works except the email for a forgotten password. You create that link [with a command](/docs/commands/).
+Without a mail server, everything works except the email for a forgotten password. Use the [password reset command](/docs/commands/).

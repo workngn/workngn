@@ -118,3 +118,26 @@ test("a broken entry stops the whole build", () => {
   );
   expect(broken(`${text} [x](/nowhere/)`)).toThrow("/nowhere/ doesn't exist");
 });
+
+test("the agents overview and guide have different link names", () => {
+  for (const [file, body] of makeSite(now)) {
+    if (!file.endsWith(".html")) continue;
+    const names = (path: string) =>
+      [...String(body).matchAll(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/g)]
+        .filter((link) => link[1] === path)
+        .map((link) => link[2]?.toLowerCase());
+    const overview = names("/agents/");
+    for (const name of names("/docs/agents/"))
+      expect(overview, file).not.toContain(name);
+  }
+});
+
+test("links name the reset command and AI help in private channels", () => {
+  const files = makeSite(now);
+  expect(page(files, "docs/settings/index.html")).toMatch(
+    /href="\/docs\/commands\/">[^<]*password reset[^<]*<\/a>/,
+  );
+  expect(page(files, "changelog/summaries/index.html")).toMatch(
+    /href="\/changelog\/ai-in-private-channels\/">[^<]*AI help in private channels<\/a>/,
+  );
+});

@@ -93,8 +93,10 @@ main > * + section {
   font: var(--w-weight-text) var(--site-lead) var(--w-font-text);
 }
 .skip {
-  position: absolute;
-  z-index: 1;
+  position: fixed;
+  top: var(--w-gap-small);
+  left: var(--w-gap-small);
+  z-index: 2;
   padding: var(--w-gap-small) var(--w-gap-large);
   background: var(--w-page);
 }
@@ -104,15 +106,23 @@ main > * + section {
 
 /* The menu */
 header {
-  position: sticky;
-  top: 0;
   z-index: 1;
   border-bottom: var(--w-border-width) solid var(--w-border);
   background: var(--w-page);
 }
-/* A part of the page that a link jumps to stays clear of the menu. */
-[id] {
-  scroll-margin-top: 5rem;
+/* A part of the page that a link jumps to isn't at the very edge. */
+html {
+  scroll-padding-top: var(--w-gap-large);
+}
+/* Keep the menu on screen only when the full bar fits on one line. */
+@media (min-width: 76rem) {
+  header {
+    position: sticky;
+    top: 0;
+  }
+  html {
+    scroll-padding-top: 5rem;
+  }
 }
 .bar {
   display: flex;
@@ -125,6 +135,9 @@ header {
   color: var(--w-text);
   font-size: var(--w-size-heading);
   text-decoration: none;
+}
+.bar a[aria-current] {
+  text-decoration: underline;
 }
 .address {
   color: var(--w-quiet);
@@ -701,7 +714,8 @@ time {
   white-space: nowrap;
 }
 .text pre {
-  overflow-x: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
   padding: var(--w-gap-large);
   border-radius: var(--w-corner);
   background: var(--w-code);
@@ -830,10 +844,6 @@ footer nav {
 @media (max-width: 30rem) {
   .near {
     grid-template-columns: minmax(0, 1fr);
-  }
-  /* Five names need two lines here, so the menu doesn't follow down the page. */
-  header {
-    position: static;
   }
   .bar nav {
     width: 100%;
