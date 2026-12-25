@@ -15,6 +15,8 @@ node=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee8
 old=$(git -C "$project" tag --list 'v[0-9]*' --merged HEAD^ --sort=-v:refname | head -1)
 old=${old:-796067a1d1f4484559d61008a6599293db9947d6}
 new=$(git -C "$project" rev-parse HEAD)
+# The last version with Postgres 18, for the chapter "To a new Postgres".
+with18=a0621aa1
 
 say() {
 	printf '\n== %s\n' "$*"
@@ -26,7 +28,9 @@ fail() {
 }
 
 [ -z "$(docker volume ls -q | grep '^workngn_' || true)" ] || fail "there is a Workngn server on this computer already, and this would delete it"
-old=$(git -C "$project" rev-parse --verify --quiet "$old^{commit}") || fail "the older version isn't here. Get the whole history first: git fetch --unshallow"
+commit_of() { git -C "$project" rev-parse --verify --quiet "$1^{commit}" || fail "$1 isn't here. Get the whole history first: git fetch --unshallow"; }
+old=$(commit_of "$old")
+with18=$(commit_of "$with18")
 
 work=$(mktemp -d)
 clean_up() {
@@ -39,16 +43,18 @@ clean_up() {
 	fi
 	docker rm -f -v rehearsal-caddy rehearsal-mail >/dev/null 2>&1 || true
 	[ ! -d "$work/workngn" ] || (cd "$work/workngn" && docker compose down -v >/dev/null 2>&1) || true
+	docker volume rm -f workngn_database_18 workngn_files_18 >/dev/null 2>&1 || true
 	rm -rf "$work"
 }
 trap clean_up EXIT
 trap 'exit 130' INT TERM HUP
 cd "$work"
 
-# block TEXT prints the first piece of code in the guide that contains TEXT. With chapter=NAME, only from there on.
+# block TEXT prints the first piece of code in the guide that contains TEXT. With after=LINE, only from a line on that
+# begins like this.
 block() {
-	awk -v wanted="$1" -v chapter="${chapter:-}" '
-		chapter != "" { if ($0 == "## " chapter) chapter = ""; next }
+	awk -v wanted="$1" -v after="${after:-}" '
+		after != "" { if (index($0, after) == 1) after = ""; next }
 		/^ *```/ {
 			if (!inside) { inside = 1; text = ""; indent = index($0, "`") - 1; next }
 			inside = 0
@@ -58,13 +64,75 @@ block() {
 		inside { text = text substr($0, indent + 1) "\n" }
 		END { exit !found }' "$guide" || fail "the guide has no code with \"$1\" any more"
 }
-# follow TEXT [NAME=VALUE] runs that piece. NAME=VALUE stands for what the guide asks people to fill in.
+# every_block GUIDE FOLDER writes each piece of code into a file of its own.
+every_block() {
+	mkdir -p "$2"
+	awk -v folder="$2" '
+		/^ *```/ { inside = !inside; if (inside) { file = folder "/" ++n; indent = index($0, "`") - 1 } else close(file); next }
+		inside { print substr($0, indent + 1) > file }' "$1"
+}
+# follow TEXT [NAME=VALUE] runs that piece. NAME=VALUE stands for what the guide asks people to fill in. The next piece
+# still knows BACKUP, as in one terminal, until new_terminal.
 follow() {
 	local code
 	code=$(block "$1")
 	[ $# -lt 2 ] || code=$(sed -E "s|^${2%%=*}=.*|$2|" <<<"$code")
 	printf '%s\n' "$code" >&2
-	bash -euo pipefail -c "$code"
+	# shellcheck disable=SC2016
+	bash -e -o pipefail -c 'terminal=$0; [ ! -f "$terminal" ] || . "$terminal"; trap "declare -p BACKUP >\"$terminal\" 2>/dev/null || true" EXIT; eval "$1"' \
+		"$work/terminal" "$code"
+}
+cut_off="**If the very first start was cut off,**"
+new_terminal() { rm -f "$work/terminal"; }
+# What runs, since when, and which volumes there are.
+state() {
+	docker ps -aq --no-trunc | sort | xargs -r docker inspect --format '{{.Name}} {{.Id}} {{.State.StartedAt}}'
+	docker volume ls -q | sort | xargs -r docker volume inspect --format '{{.Name}} {{.CreatedAt}}'
+}
+# Every piece that deletes the data must do nothing if the terminal doesn't know a backup, or if the copies aren't there.
+# Only one is meant to start from nothing: the one for a first start that was cut off.
+deletes_nothing() {
+	local before code name tried=0
+	before=$(state)
+	: >empty.tar
+	every_block "$guide" "$work/blocks"
+	after="$cut_off" block "docker volume rm -f workngn_database &&" >"$work/cut-off"
+	for code in "$work/blocks"/*; do
+		if ! grep -q "docker volume rm" "$code" || cmp -s "$code" "$work/cut-off"; then continue; fi
+		for name in missing "" not-there.tar empty.tar; do
+			if (
+				unset BACKUP
+				[ "$name" = missing ] || export BACKUP="$name"
+				bash "$code" >"$work/said" 2>&1
+			); then
+				cat "$code" "$work/said" >&2
+				fail "this went through with BACKUP \"$name\""
+			fi
+			if [ "$(state)" != "$before" ]; then
+				cat "$code" "$work/said" >&2
+				fail "this changed something with BACKUP \"$name\""
+			fi
+			tried=$((tried + 1))
+		done
+	done
+	rm empty.tar
+	[ "$tried" -gt 0 ] || fail "the guide has no code that deletes the data any more"
+	echo "$tried times, nothing was deleted or stopped."
+}
+# check_and_replace does the two steps that put a backup in place of the data.
+check_and_replace() {
+	new_terminal
+	follow "server check-backup <" "BACKUP=$backup" 2>&1 | tee "$work/said"
+	grep -q "The backup is whole" "$work/said" || fail "the backup isn't whole"
+	replace
+}
+replace() {
+	local before
+	before=$(docker volume inspect --format '{{.CreatedAt}}' workngn_database workngn_files)
+	# shellcheck disable=SC2016
+	follow '[ -s "$BACKUP" ] &&'
+	[ "$(docker volume inspect --format '{{.CreatedAt}}' workngn_database workngn_files)" != "$before" ] || fail "the old data is still there"
+	healthy
 }
 # On this computer, chat.example.com leads to Caddy.
 people() { # NETWORK ADDRESS STEP...
@@ -104,10 +172,25 @@ guide="$project/docs/own-server.md"
 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="url.file://$project.insteadOf" GIT_CONFIG_VALUE_0=https://github.com/workngn/workngn.git \
 	follow "git clone"
 cd workngn
-guide="$PWD/docs/own-server.md"
+cp docs/own-server.md "$work/guide.md" # this one, also with the files of an older version
+guide="$work/guide.md"
 [ "$(git rev-parse HEAD)" = "$new" ] || fail "this isn't the version to try"
 block "PUBLIC_URL=" >.env
 follow "docker compose up -d --build"
+healthy
+
+say "A first start that was cut off before Postgres had the database"
+docker compose stop server
+docker compose exec -T database psql -U workngn -d postgres -qc "DROP DATABASE workngn"
+docker compose up -d --wait
+docker compose logs server | grep "Added it" || fail "the missing database wasn't added"
+
+say "A first start that was cut off in the middle of making the database"
+docker compose down
+docker run --rm -v workngn_database:/database alpine find /database -name pg_control -delete
+if docker compose up -d --wait; then fail "it starts with half a database"; fi
+docker compose logs | grep pg_control || fail "the log doesn't say what the guide says"
+after="$cut_off" follow "docker volume rm -f workngn_database &&"
 healthy
 
 say "https, with a certificate that Caddy makes itself"
@@ -150,10 +233,25 @@ docker compose up -d
 healthy
 here reset
 
-say "A backup, and restoring it into an empty server"
+say "The website shows the same commands"
+every_block docs/own-server.md "$work/here"
+for page in install settings backup; do every_block "website/content/docs/$page.md" "$work/website/$page"; done
+for code in "$work/website"/*/*; do
+	cat "$work/here"/* | tr '\n' '\r' | grep -qF "$(tr '\n' '\r' <"$code")" || fail "docs/own-server.md doesn't have this: $(cat "$code")"
+done
+
+say "Without the name of a backup, or without the copies, nothing is deleted"
+deletes_nothing
+
+say "A backup, and restoring it on the same computer"
 back_up
-follow "docker volume rm workngn_database workngn_files" "BACKUP=$backup"
-docker volume rm workngn_password workngn_secrets # as on a new computer
+after="**On the same computer,**" check_and_replace
+trust_caddy
+here look
+
+say "Restoring it on a new computer"
+docker compose down -v
+new_terminal
 follow "server restore <" "BACKUP=$backup"
 healthy
 trust_caddy
@@ -170,9 +268,42 @@ here begin "$(setup_code)"
 back_up
 git switch -q --detach "$new"
 image=$(docker image ls -q --no-trunc workngn:latest)
-chapter=Upgrade follow "docker compose"
+after="## Upgrade" follow "docker compose"
 healthy
 here look
 [ "$image" != "$(docker image ls -q --no-trunc workngn:latest)" ] || fail "the old program still runs"
+
+say "Back to ${old:0:8}"
+git switch -q --detach "$old"
+after="**On the same computer,**" check_and_replace
+here look
+
+say "From Postgres 18 to a new Postgres"
+docker compose down -v
+rm ./*.tar
+git switch -q --detach "$with18"
+follow "docker compose up -d --build"
+healthy
+here begin "$(setup_code)"
+follow "docker compose stop server"
+back_up
+after="## To a new Postgres" follow "workngn_database_18:/to" | tee "$work/said"
+grep -q "Both copies are complete" "$work/said" || fail "the copies aren't complete"
+git switch -q --detach "$new"
+after="## To a new Postgres" check_and_replace
+here look
+
+say "Back to Postgres 18, with the backup"
+git switch -q --detach "$with18"
+new_terminal
+after="**The way back.**" follow "BACKUP=" "BACKUP=$backup"
+after="**The way back.**" replace
+here look
+
+say "Back to Postgres 18, with the copies"
+new_terminal
+follow "docker volume inspect workngn_database_18"
+healthy
+here look
 
 say "Everything worked"
