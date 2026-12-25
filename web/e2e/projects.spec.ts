@@ -22,6 +22,11 @@ async function createProject(
   await person.button("Create project").click();
   await person.page.getByLabel("Name").fill(name);
   await person.page.getByLabel("Prefix").fill(prefix);
+  await expect(
+    person.page.getByLabel("Home channel"),
+  ).toHaveAccessibleDescription(
+    /Each ticket you create on the board starts a conversation in the home channel/,
+  );
   await person.page.getByLabel("Home channel").selectOption(home);
   await person.button("Create project").click();
 }

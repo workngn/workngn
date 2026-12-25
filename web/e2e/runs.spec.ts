@@ -69,6 +69,9 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   ).toBeVisible();
   // Bo may not use Ana's agent, so he can't choose it.
   const assignee = bo.page.getByLabel("Assignee");
+  await expect(assignee).toHaveAccessibleDescription(
+    "Missing an agent? Ask its owner to share it. Agents in the menu shows who that is.",
+  );
   await expect(
     assignee.getByRole("option", { name: "Bo", exact: true }),
   ).toHaveCount(1);

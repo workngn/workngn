@@ -516,6 +516,10 @@ export function OpenTicket(props: OpenProps) {
                     ticket={ticket}
                     send={send}
                     agents={usableAgents(agents, rest.accountId)}
+                    hasOtherAgents={
+                      usableAgents(agents, rest.accountId).length <
+                      agents.filter((one) => !one.archived).length
+                    }
                     members={members}
                     live={live}
                   />

@@ -118,7 +118,7 @@ test("a run says so when agents can't work on the computer yet", () => {
   expect(words("ready", "offline")[1]).toBe(true);
   // What somebody has to do comes first.
   expect(words("found", "online", { textChanged: true })[0]).toContain(
-    "Stop this run and start again",
+    "Stop this run. The ticket goes back to Backlog. Move it to Todo to start again.",
   );
   expect(words("found", "needs_computer")[0]).toContain("until Bo chooses");
 });
@@ -265,7 +265,15 @@ test("a run waits when someone changed the text", () => {
   expect(
     runWords({ ...run, computerChanged: true }, agent, "PAY-1", "me", []),
   ).toBe(
-    "Claude moved to another computer since Ana said yes. Stop this run and start again.",
+    "Claude moved to another computer since Ana said yes. Stop this run. The ticket goes back to Backlog. Move it to Todo to start again.",
+  );
+});
+
+test("changed comments explain how to restart a waiting run", () => {
+  expect(
+    runWords({ ...run, commentsGone: true }, agent, "PAY-1", "me", []),
+  ).toContain(
+    "Stop this run. The ticket goes back to Backlog. Move it to Todo to start again.",
   );
 });
 
