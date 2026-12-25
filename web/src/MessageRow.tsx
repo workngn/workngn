@@ -35,6 +35,7 @@ import { MessageActions } from "./MessageActions";
 import { EmojiPicker, Reactions, useReacting } from "./MessageReactions";
 import { type Message, type MessageResult, speakerOf } from "./messages";
 import { toBox, toStored } from "./naming";
+import { type Edit, editKey, type Outbox, type Place } from "./outbox";
 import { nameInList } from "./people";
 import { withWishes } from "./reactions";
 import { placeOfRun } from "./runWords";
@@ -65,6 +66,7 @@ export type ThreadLink = {
 };
 
 type Props = {
+  edits?: { outbox: Outbox; place: Place };
   message: Message;
   mine: boolean;
   owner: boolean;
@@ -106,10 +108,20 @@ export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
 }
 
 export function MessageRow(props: Props) {
-  const { message, mine, me, thread } = props;
+  const { message, mine, me, thread, edits } = props;
+  const canEdit = !props.readOnly && !message.notice && mine;
+  const kept = canEdit
+    ? edits?.outbox.edit(edits.place, message.id)
+    : undefined;
   const [chosen, setDoing] = useState<
-    "editing" | "deleting" | "reacting" | AnswerTarget | "expired" | "sending"
-  >();
+    | "editing"
+    | "deleting"
+    | "reacting"
+    | AnswerTarget
+    | "expired"
+    | "sending"
+    | undefined
+  >(kept ? "editing" : undefined);
   // What they wrote stays, also if the message is deleted meanwhile.
   const doing =
     chosen === "expired" || (message.deleted && chosen !== "editing")
@@ -147,7 +159,7 @@ export function MessageRow(props: Props) {
     !props.readOnly &&
     !notice &&
     (mine || behind || props.owner || answer?.ownerId === me);
-  const canEdit = !props.readOnly && !message.notice && mine;
+
   // What the product wrote, such as "Bo joined", needs neither an answer nor an emoji. What there
   // is already stays, and works as before.
   const canReply = thread?.canReply && !message.threadId && !notice;
@@ -272,6 +284,8 @@ export function MessageRow(props: Props) {
         <p className="quiet">Message deleted</p>
       ) : doing === "editing" ? (
         <EditForm
+          edits={edits}
+          kept={kept}
           message={message}
           channelId={props.channelId}
           send={props.onEdit}
@@ -538,6 +552,8 @@ function ThreadLinks({ message, thread }: LinksProps) {
 }
 
 type EditProps = {
+  edits: Props["edits"];
+  kept: Edit | undefined;
   message: Message;
   channelId: string;
   send: (text: string, from: string) => Promise<MessageResult>;
@@ -552,13 +568,14 @@ type EditProps = {
 function EditForm(props: EditProps) {
   const [start, setStart] = useState({
     round: 0,
-    message: props.message,
-    focus: true,
+    message: props.kept?.original ?? props.message,
+    focus: !props.kept,
   });
   return (
     <EditBox
       key={start.round}
       {...props}
+      kept={start.round === 0 ? props.kept : undefined}
       start={start.message}
       focus={start.focus}
       onRestart={(focus) =>
@@ -582,7 +599,9 @@ type BoxProps = EditProps & {
 function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   const { onDone, onCancel, onRestart, onNothingLeft } = props;
   const [start] = useState(() => toBox(began.text, began.mentions));
-  const [seen, setSeen] = useState(began.text); // what they know that they replace
+  const { edits, kept } = props;
+  const [initial] = useState(kept ?? start);
+  const [seen, setSeen] = useState(kept?.seen ?? began.text); // what they know that they replace
   const [sent, setSent] = useState<string>();
   const form = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
@@ -590,9 +609,31 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   const naming = useNaming({
     field: box,
     channelId,
-    start,
+    start: initial,
     known: start.names,
   });
+  function clear(edit = edits?.outbox.edit(edits.place, message.id)) {
+    if (edit) edits?.outbox.clearEdits((one) => one === edit);
+  }
+  function hasChanges() {
+    const { text, names } = naming.written();
+    return text !== start.text || toStored(text, names) !== began.text;
+  }
+  function remember(from: string) {
+    if (!edits) return;
+    if (!hasChanges()) return clear();
+    const { id, number, author, text, mentions, sentAt, threadId } = began;
+    edits.outbox.keepEdit({
+      place: edits.place,
+      original: { id, number, author, text, mentions, sentAt, threadId },
+      seen: from,
+      ...naming.written(),
+    });
+  }
+  function cancel() {
+    clear();
+    onCancel();
+  }
   // A save can work although its answer got lost. Then the new text is their own.
   const own = sent !== undefined && sameText(sent, message.text);
   const from = own ? message.text : seen;
@@ -602,11 +643,15 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
       const { text: stored, tooLong } = checkMessage(toStored(text, names));
       if (tooLong) return { ok: false as const, message: tooLong };
       setSent(stored);
-      return props.send(stored, from);
+      const saving = edits?.outbox.edit(edits.place, message.id);
+      const result = await props.send(stored, from);
+      // The form may have closed, or they may have written more since.
+      if (result.ok && saving) clear(saving);
+      return result;
     },
     (result) => onDone(result.message),
   );
-  const changed = naming.text !== start.text;
+  const changed = hasChanges();
   const gone = message.deleted === true;
   function backToEdit(button: HTMLButtonElement | null) {
     return onFocusLost(button, () => box.current?.focus());
@@ -635,11 +680,15 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
         <Meanwhile
           says="You changed this message in another tab while you were writing."
           onMine={() => {
+            remember(message.text);
             setSeen(message.text);
             forget();
             focusAtEnd(box.current); // the buttons are gone
           }}
-          onTheirs={() => onRestart(true)}
+          onTheirs={() => {
+            clear();
+            onRestart(true);
+          }}
         >
           <FormattedText text={message.text} mentions={message.mentions} />
         </Meanwhile>
@@ -652,11 +701,13 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
           className="w-field-input"
           name="text"
           aria-label="Edit message"
+          data-edit={edits && editKey(edits.place, message.id)}
           aria-describedby={naming.describedBy}
-          defaultValue={start.text}
+          defaultValue={initial.text}
           rows={2}
           onChange={() => {
             naming.changed();
+            remember(from);
             forget();
           }}
           onKeyDown={(event) => {
@@ -665,7 +716,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
               if (event.nativeEvent.isComposing || event.keyCode === 229)
                 return;
               event.preventDefault(); // so that it doesn't close a thread too
-              if (!gone) onCancel(); // their text is nowhere else
+              if (!gone) cancel();
             } else if (!gone) sendOnEnter(event);
           }}
         />
@@ -673,8 +724,12 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
       {gone ? (
         <KeptEdit
           original={start.text}
+          changed={changed}
           text={naming.text}
-          onDiscard={props.onDiscard}
+          onDiscard={() => {
+            clear();
+            props.onDiscard();
+          }}
         />
       ) : (
         <>
@@ -692,7 +747,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
             >
               Save changes
             </Button>
-            <Button ref={backToEdit} onClick={onCancel}>
+            <Button ref={backToEdit} onClick={cancel}>
               Cancel
             </Button>
           </Buttons>

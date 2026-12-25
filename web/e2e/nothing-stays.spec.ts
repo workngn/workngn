@@ -222,6 +222,63 @@ test("also when Ana signs in in the same tab, and nothing goes out as hers", asy
   await expect(page.getByText("My salary is too low")).toHaveCount(0);
 });
 
+/** Bo changes a message and doesn't save it. The change survives a reload. */
+async function leaveEdit({ page, say, message, hasSentAll }: Person) {
+  await say("My salary");
+  await hasSentAll();
+  await message("My salary").hover();
+  await message("My salary")
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
+  const box = page.getByLabel("Edit message");
+  await box.fill("My salary is too low");
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  await expect(box).toHaveValue("My salary is too low");
+  expect(await stored(page)).toContain("unsent");
+  return box;
+}
+
+test("a half edit is gone when the session ends, and Ana doesn't see it", async ({
+  open,
+  playwright,
+}) => {
+  const { bo } = await startTeam(open);
+  const { page } = bo;
+  const box = await leaveEdit(bo);
+  await endSession(playwright, bo);
+  await expect(page.getByLabel("Password")).toBeVisible();
+  expect(await stored(page)).toEqual([]);
+  await signIn(page, "ana");
+  await page.getByRole("link", { name: /^# general/ }).click();
+  await expect(bo.message("My salary")).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await expect(page.getByText("too low")).toHaveCount(0);
+  expect(await stored(page)).not.toContain("unsent");
+});
+
+test("a half edit is gone when Bo signs out in another tab or loses the workspace", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await leaveEdit(bo);
+  const second = await page.context().newPage();
+  await second.goto(page.url());
+  await signOut(second);
+  await expect(page.getByLabel("Password")).toBeVisible();
+  expect(await stored(page)).toEqual([]);
+
+  // The open tab gives it back to him, and stores it again until he loses the workspace.
+  await signIn(page, "bo");
+  await expect(page.getByText("My salary is too low")).toBeVisible();
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await ana.button("Remove Bo").click();
+  await ana.button("Remove Bo").click(); // the question
+  await expect(ana.page.getByText("You removed Bo.")).toBeVisible();
+  await expect.poll(() => stored(page)).toEqual([]);
+});
+
 test("a file that Bo opened doesn't come back for the next person", {
   tag: "@webkit",
 }, async ({ open }) => {

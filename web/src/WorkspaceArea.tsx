@@ -165,7 +165,9 @@ export function WorkspaceArea(props: Props) {
   useEffect(() => {
     const channels = result?.ok ? result.channels : [];
     known.current = (place) => isKnown(place, channels, direct);
-  }, [result, direct]);
+    if (result?.ok && direct?.ok)
+      outbox.clearEdits(({ place }) => !known.current(place.channelId));
+  }, [result, direct, outbox]);
 
   // Someone who lost a channel sends nothing there any more, so its waiting files go.
   const lastChannels = useRef<Channel[]>([]);
@@ -176,9 +178,9 @@ export function WorkspaceArea(props: Props) {
       ({ id }) => !channels.some((one) => one.id === id),
     );
     lastChannels.current = channels;
-    outbox.uploads?.clear(({ channelId }) =>
-      lost.some(({ id }) => id === channelId),
-    );
+    const gone = (channelId: string) => lost.some(({ id }) => id === channelId);
+    outbox.uploads?.clear(({ channelId }) => gone(channelId));
+    outbox.clearEdits(({ place }) => gone(place.channelId));
   }, [result, outbox]);
 
   const live = useMemo(

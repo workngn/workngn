@@ -298,3 +298,68 @@ async function holdAnswer(page: Page, url: RegExp) {
   });
   return letGo;
 }
+
+test("an edit in a thread survives a reload and ends on Cancel or Discard", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("First");
+  await bo.sees("First");
+  const here = threadsOf(bo);
+  await here.open("First");
+  await here.reply("Answer");
+  await bo.hasSentAll();
+  const reply = here.inThread("Answer");
+  await reply.hover();
+  await reply.getByRole("button", { name: "Edit", exact: true }).click();
+  await box(bo).fill("Better answer");
+  await bo.page.reload();
+  await expect(box(bo)).toHaveValue("Better answer");
+  await here.panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await bo.page.reload();
+  await expect(reply).toBeVisible();
+  await expect(box(bo)).toHaveCount(0);
+  await reply.hover();
+  await reply.getByRole("button", { name: "Edit", exact: true }).click();
+  await box(bo).fill("Another answer");
+  await bo.button("Close").click();
+  const there = threadsOf(ana);
+  await there.open("First");
+  await expect(there.inThread("Answer")).toBeVisible();
+  await remove(ana, "Answer");
+  await expect(there.inThread("Answer")).toHaveCount(0);
+  await ana.button("Close").click();
+  await remove(ana, "First");
+  await here.channel
+    .getByRole("link", { name: "You didn't finish an edit" })
+    .click();
+  await expect(box(bo)).toHaveValue("Another answer");
+  await bo.button("Discard my text").click();
+  await bo.page.reload();
+  await expect(here.panel.getByRole("alert")).toBeVisible();
+  await expect(box(bo)).toHaveCount(0);
+});
+
+test("returning checks the saved version even beyond the newest messages", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await ana.say("Before");
+  await ana.hasSentAll();
+  const other = await secondTab(ana);
+  await edit(ana, "Before", "My change");
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await edit(other, "Before", "Other change");
+  await other.button("Save changes").click();
+  await other.sees("Other change");
+  await other.sayAll(Array.from({ length: 51 }, (_, i) => `Later ${i}`));
+  await other.hasSentAll();
+  await ana.page.goBack();
+  await expect(box(ana)).toHaveValue("My change");
+  await expect(ana.page.locator(".meanwhile")).toContainText("Other change");
+  await ana.button("Use the new one").click();
+  await expect(box(ana)).toHaveValue("Other change");
+  await ana.page.reload();
+  await expect(ana.message("Later 50")).toBeVisible();
+  await expect(box(ana)).toHaveCount(0);
+});

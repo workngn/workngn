@@ -272,3 +272,26 @@ test("a later message of a group has no name to see, but readers hear it", () =>
   expect(later).toContain('<span class="w-message-edited">(edited)</span>');
   expect(later).toContain(">Edit</button>");
 });
+
+test("returning to an edit keeps the chosen name and checks the original message", () => {
+  const outbox = createOutbox(nothing, () => true);
+  const place = { channelId: "7" };
+  outbox.keepEdit({
+    place,
+    original: message,
+    seen: message.text,
+    text: "Hello @Bo",
+    names: [{ start: 6, id: "2", name: "Bo" }],
+  });
+  const editing = { edits: { outbox, place } };
+  const restored = row({}, editing);
+  expect(restored).toContain("Hello @Bo</textarea>");
+  expect(restored).toContain("This tells Bo.");
+  const changed = row({ text: "Other tab" }, editing);
+  expect(changed).toContain("Other tab");
+  expect(changed).toContain("Keep mine");
+  expect(changed).toContain("Use the new one");
+  const gone = row({ deleted: true, text: "" }, editing);
+  expect(gone).toContain("Discard my text");
+  expect(gone).not.toContain("Save changes");
+});

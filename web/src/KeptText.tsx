@@ -33,10 +33,12 @@ export function KeptText({ texts, onDiscard }: Props) {
 /** The edit box above still holds the person's own words. */
 export function KeptEdit(props: {
   original: string;
+  changed?: boolean; // Two people can have the same name.
   text: string;
   onDiscard: () => void;
 }) {
-  if (props.text === props.original) return null;
+  const changed = props.changed ?? props.text !== props.original;
+  if (!changed) return null;
   return (
     <>
       <Note kind="problem">

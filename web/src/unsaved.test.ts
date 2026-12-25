@@ -266,3 +266,50 @@ test("whole and line comments wait in their run until sent, cancelled or signed 
   unsaved.forget("bo");
   expect(unsaved.of("bo").commentDrafts("acme", "run").size).toBe(0);
 });
+
+test("an edit counts after leaving the channel and goes with its workspace or account", () => {
+  const unsaved = createUnsaved();
+  const bo = unsaved.of("bo");
+  const outbox = bo.outbox("w", never);
+  const original = {
+    id: "m",
+    number: 1,
+    author: { id: "bo", name: "Bo" },
+    text: "Hi",
+    sentAt: "2027-01-02T09:12:00Z",
+  };
+  const edit = { place, original, seen: "Hi", text: "Bye", names: [] };
+  outbox.keepEdit(edit);
+  expect(bo.isEmpty()).toBe(false);
+  bo.storeOnly(new Set());
+  expect(outbox.edits()).toEqual([]);
+  bo.storeOnly(new Set(["w"]));
+  outbox.keepEdit(edit);
+  unsaved.forget("bo");
+  expect(unsaved.of("bo").outbox("w", never).edits()).toEqual([]);
+});
+
+test("the text to copy after a session ends belongs only to the open edit", () => {
+  const bo = createUnsaved().of("bo");
+  const outbox = bo.outbox("w", never);
+  const original = {
+    id: "m",
+    number: 1,
+    author: { id: "bo", name: "Bo" },
+    text: "Hi",
+    sentAt: "2027-01-02T09:12:00Z",
+  };
+  const edit = { place, original, seen: "Hi", text: "Bye", names: [] };
+  outbox.keepEdit(edit);
+  const thread = { ...place, threadId: "m" };
+  outbox.keepEdit({ ...edit, place: thread });
+  bo.leave(
+    typedIn(
+      [{ ...textField, value: "Bye", dataset: { edit: "general/m" } }],
+      () => "Edit message",
+    ),
+  );
+  expect(bo.typed().map((one) => one.text)).toEqual(["Bye"]);
+  expect(outbox.edit(place, "m")).toBeUndefined();
+  expect(outbox.edit(thread, "m")).toBeDefined();
+});
