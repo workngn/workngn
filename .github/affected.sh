@@ -16,6 +16,7 @@ while read -r file; do
 	.github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml | .github/CODEOWNERS) ;;
 	.github/workflows/desktop.yml | .github/workflows/codeql.yml) ;;
 	.github/workflows/desktop-mac.yml | .github/workflows/desktop-linux.yml) app=true ;;
+	.github/workflows/test-build.yml | .github/test-build.sh) go=true ;; # its tests
 	.github/workflows/rehearsal.yml | scripts/rehearse-server.*) ;; # it starts by hand and once a week
 	.github/workflows/nightly.yml) ;; # each night
 	deploy/workngn.sh) go=true image=true ;; # the image starts it

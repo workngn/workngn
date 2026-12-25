@@ -283,6 +283,17 @@ func TestReleaseRights(t *testing.T) {
 			if filepath.Base(name) == "codeql.yml" {
 				code = strings.Replace(code, "\n      security-events: write\n", "\n", 1)
 			}
+			// The hidden draft of a test build. Its job may write, so it runs none of the code that was built.
+			if filepath.Base(name) == "test-build.yml" {
+				start, draft, _ := strings.Cut(code, "\n  draft:\n")
+				runs := regexp.MustCompile(`(?m)^\s*-?\s*run:.*$`).FindAllString(draft, -1)
+				if !strings.Contains(code, "\non:\n  push:\n    branches: [test-build]\n  workflow_dispatch:\n\n") || !strings.Contains(start, "\npermissions: {}\n") ||
+					strings.Contains(start, "github.token") || strings.Contains(code, "secrets") || strings.Contains(draft, "uses: ./") ||
+					len(runs) != 1 || strings.TrimSpace(runs[0]) != "- run: .github/test-build.sh trial/workngn-trial-mac.zip" {
+					t.Error("a stranger's code could reach the job that writes the draft of a test build")
+				}
+				code = start + strings.Replace(draft, "\n      contents: write", "\n", 1)
+			}
 			if strings.Contains(code, ": write") {
 				t.Errorf("%s can write", name)
 			}
