@@ -18,6 +18,8 @@ var places = []string{
 	// somewhere else, so they are in the list too.
 	".config", ".config/gcloud", ".config/gh", ".config/git", ".config/op",
 	"Library/Keychains", "Library/Cookies", "Library/WebKit/ai.workngn.desktop", "Library/HTTPStorages/ai.workngn.desktop", "Library/Mail", "Library/Messages",
+	// A Workngn that runs on this computer: its database, files, backups and key.
+	"Library/Application Support/Workngn Local",
 	// Our own settings. The copies may be in there too, so the file with the key has its own line.
 	".config/workbench-runner", "Library/Application Support/workbench-runner",
 	".config/workbench-runner/computer.json", "Library/Application Support/workbench-runner/computer.json",

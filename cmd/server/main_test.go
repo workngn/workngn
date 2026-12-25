@@ -442,6 +442,62 @@ func startServer(t *testing.T, settings map[string]string) (address string, stop
 	}
 }
 
+// With ONLY_PUBLIC_URL, nothing of the server answers under another name, although the page there and
+// the address that the browser reports are the same.
+func TestServeOnlyAtItsAddress(t *testing.T) {
+	keyFile := filepath.Join(t.TempDir(), "key")
+	if err := os.WriteFile(keyFile, []byte(secrets.NewKey().Reveal()+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	settings := map[string]string{
+		"DATABASE_URL": dbtest.Empty(t), "PUBLIC_URL": "http://own.test:8080", "ONLY_PUBLIC_URL": "true", "OPEN_SIGN_UP": "true", "SECRETS_KEY_FILE": keyFile,
+	}
+	if code := run(t.Context(), []string{"migrate"}, environment(settings), io.Discard); code != 0 {
+		t.Fatal(code)
+	}
+	address, _ := startServer(t, settings)
+	ask := func(host, method, path, body string) int {
+		t.Helper()
+		request, err := http.NewRequestWithContext(t.Context(), method, address+path, strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Host = host
+		request.Header.Set("Origin", "http://"+host)
+		request.Header.Set("Content-Type", "application/json")
+		if strings.HasSuffix(path, "/live") {
+			for name, value := range map[string]string{"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="} {
+				request.Header.Set(name, value)
+			}
+		}
+		reply, err := visitor.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply.Body.Close()
+		return reply.StatusCode
+	}
+	const account = `{"name":"Ana","email":"ana@example.com","password":"correct horse battery"}`
+	for _, one := range []struct {
+		method, path, body string
+		want               int
+	}{
+		{"GET", "/api/v1/health", "", 200},
+		{"POST", "/api/v1/accounts", account, 201},
+		{"GET", "/api/v1/workspaces/01a2af97-6656-7df7-88c0-7b107406992d/live", "", 401},
+		{"GET", "/api/v1/runner/live", "", 401},
+	} {
+		for _, other := range []string{"other.test:8080", "own.test", strings.TrimPrefix(address, "http://")} {
+			if got := ask(other, one.method, one.path, one.body); got != http.StatusMisdirectedRequest {
+				t.Errorf("%s as %s: status %d", one.path, other, got)
+			}
+		}
+		if got := ask("own.test:8080", one.method, one.path, one.body); got != one.want {
+			t.Errorf("%s at its own address: status %d, want %d", one.path, got, one.want)
+		}
+	}
+}
+
 func TestServeNamesAnAddressInUse(t *testing.T) {
 	taken := listen(t)
 	defer taken.Close()

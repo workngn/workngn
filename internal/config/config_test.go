@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"maps"
 	"net/netip"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,6 +15,14 @@ import (
 
 func TestLoad(t *testing.T) {
 	key := secrets.NewKey()
+	inFile := func(content string) string {
+		name := filepath.Join(t.TempDir(), "key")
+		if err := os.WriteFile(name, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return name
+	}
+	keyFile := inFile(key.Reveal() + "\n")
 	tests := map[string]struct {
 		environment map[string]string
 		want        Config
@@ -73,6 +83,20 @@ func TestLoad(t *testing.T) {
 		"a key for secrets": {
 			environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY": key.Reveal()},
 			want:        Config{DatabaseURL: "postgres://x", ListenAddr: "127.0.0.1:8080", SecretsKey: key},
+		},
+		"a key for secrets in a file": {
+			environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY_FILE": keyFile},
+			want:        Config{DatabaseURL: "postgres://x", ListenAddr: "127.0.0.1:8080", SecretsKey: secrets.NewText(key.Reveal() + "\n")},
+		},
+		"a broken key in a file":     {environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY_FILE": inFile("secret-word")}, wantError: "SECRETS_KEY_FILE is invalid"},
+		"an empty file for the key":  {environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY_FILE": inFile("")}, wantError: "SECRETS_KEY_FILE is invalid"},
+		"no file for the key":        {environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY_FILE": keyFile + "-2"}, wantError: "SECRETS_KEY_FILE"},
+		"a key and a file with one":  {environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY": key.Reveal(), "SECRETS_KEY_FILE": keyFile}, wantError: "both set"},
+		"only at an unknown address": {environment: map[string]string{"DATABASE_URL": "postgres://x", "ONLY_PUBLIC_URL": "true"}, wantError: "PUBLIC_URL is not set"},
+		"unclear about the address":  {environment: map[string]string{"DATABASE_URL": "postgres://x", "ONLY_PUBLIC_URL": "yes"}, wantError: "ONLY_PUBLIC_URL"},
+		"only at one address": {
+			environment: map[string]string{"DATABASE_URL": "postgres://x", "PUBLIC_URL": "http://127.0.0.1:8080", "ONLY_PUBLIC_URL": "true"},
+			want:        Config{DatabaseURL: "postgres://x", ListenAddr: "127.0.0.1:8080", PublicURL: "http://127.0.0.1:8080", OnlyPublicURL: true},
 		},
 		"files": {
 			environment: map[string]string{"DATABASE_URL": "postgres://x", "FILES_FOLDER": "/files"},
@@ -191,6 +215,18 @@ func TestMailHosts(t *testing.T) {
 		c := Config{PublicURL: "https://example.com", Mail: Mail{From: "a@example.com", Server: host + ":0465"}}
 		if err := c.checkMail(); err != nil {
 			t.Error(host, err)
+		}
+	}
+}
+
+// The error goes to the log, so it says only which setting is wrong and why.
+func TestAKeyInsteadOfItsFileStaysHidden(t *testing.T) {
+	key := secrets.NewKey().Reveal()
+	for name, value := range map[string]string{"the key": key, "the key with a line": key + "\n", "a folder with it": filepath.Join(t.TempDir(), key), "a broken name": key + "\x00"} {
+		settings := map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY_FILE": value}
+		_, err := Load(func(name string) (string, bool) { value, ok := settings[name]; return value, ok })
+		if err == nil || !strings.Contains(err.Error(), "can't read SECRETS_KEY_FILE: ") || strings.Contains(err.Error(), key) {
+			t.Errorf("%s: a wrong error, or one with the key in it", name)
 		}
 	}
 }

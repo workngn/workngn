@@ -69,6 +69,7 @@ func TestSettings(t *testing.T) {
 		"/home/ana/go/pkg/x":            {true, false},
 		"/home/ana/.ssh/id_ed25519":     {false, false},
 		"/home/ana/letter.txt":          {false, false},
+		"/home/ana/Library/Application Support/Workngn Local/data/x": {false, false},
 		"/home/ana/app/.env":            {false, false},
 		"/home/ana/app/.git/config":     {false, false},
 		"/home/ana/git-data/app/config": {false, false}, // Git's data can be outside of the project

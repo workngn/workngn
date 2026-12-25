@@ -224,7 +224,7 @@ func TestSandboxSettings(t *testing.T) {
 	if want := []string{job.Copy, job.Temp, filepath.Join(one, "memory")}; !slices.Equal(files.AllowWrite, want) {
 		t.Errorf("it can write in %v", files.AllowWrite)
 	}
-	for _, shut := range []string{home, filepath.Join(home, ".ssh"), filepath.Join(home, ".config"), job.Folder, opencode.Home, job.Closed[0], "/tmp", filepath.Join(job.Copy, ".git")} {
+	for _, shut := range []string{home, filepath.Join(home, ".ssh"), filepath.Join(home, ".config"), filepath.Join(home, "Library/Application Support/Workngn Local"), job.Folder, opencode.Home, job.Closed[0], "/tmp", filepath.Join(job.Copy, ".git")} {
 		if !slices.Contains(files.DenyRead, shut) || slices.Contains(files.AllowRead, shut) {
 			t.Errorf("it can read %s", shut)
 		}

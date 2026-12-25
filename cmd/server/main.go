@@ -294,6 +294,11 @@ func serve(ctx context.Context, settings config.Config, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if settings.OnlyPublicURL {
+		if handler, err = page.OnlyAt(settings.PublicURL, handler); err != nil {
+			return err
+		}
+	}
 	// People were told that an email is coming, so send those before the database closes.
 	return serveUntilStopped(ctx, listener, handler, log, people.Wait)
 }

@@ -370,7 +370,8 @@ func TestWhatStaysClosed(t *testing.T) {
 	files := settings["permissions"].(table)[profile].(table)["filesystem"].(table)
 	for path, want := range map[string]any{
 		":minimal": "read", job.Copy: "write", job.Temp: "write", read: "read", filepath.Join(job.Copy, ".git"): "deny", codex.Home: "deny", job.Folder: "deny",
-		filepath.Join(home, ".ssh"): "deny", filepath.Join(home, ".codex"): "deny", filepath.Join(home, "project"): "deny",
+		filepath.Join(home, "Library/Application Support/Workngn Local"): "deny",
+		filepath.Join(home, ".ssh"):                                      "deny", filepath.Join(home, ".codex"): "deny", filepath.Join(home, "project"): "deny",
 		filepath.Join(home, "copies"): nil, ":root": nil, ":tmpdir": nil, ":slash_tmp": nil, home: nil,
 	} {
 		if files[path] != want {
