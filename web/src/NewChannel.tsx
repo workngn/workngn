@@ -2,6 +2,7 @@ import { useRef, useState } from "react";
 import type { ChannelResult } from "./channels";
 import { Button, Buttons, ChoiceField, Field, Note } from "./design";
 import { newId } from "./messages";
+import { channelNameProblem } from "./nameProblem";
 import { useSubmit } from "./useSubmit";
 
 type Props = {
@@ -19,6 +20,7 @@ type Props = {
 
 /** Creates a channel, for everyone or only for some people. */
 export function NewChannel({ hint, create, onDone, onCancel }: Props) {
+  const [nameError, setNameError] = useState<string>();
   const [who, setWho] = useState("public");
   const last = useRef({ form: "", id: "" });
   const { busy, problem, submit } = useSubmit(
@@ -35,13 +37,19 @@ export function NewChannel({ hint, create, onDone, onCancel }: Props) {
     },
   );
   return (
-    <form className="name-form" onSubmit={submit}>
+    <form
+      className="name-form"
+      onSubmit={(event) => (nameError ? event.preventDefault() : submit(event))}
+    >
       <h2>Create a channel</h2>
       <Field
         label="Name"
         hint={hint}
         name="name"
-        maxLength={80}
+        problem={nameError}
+        onChange={(event) =>
+          setNameError(channelNameProblem(event.target.value))
+        }
         autoComplete="off"
         required
       />
@@ -61,7 +69,7 @@ export function NewChannel({ hint, create, onDone, onCancel }: Props) {
       </ChoiceField>
       {problem && <Note kind="problem">{problem}</Note>}
       <Buttons>
-        <Button type="submit" kind="main" aria-disabled={busy}>
+        <Button type="submit" kind="main" aria-disabled={busy || !!nameError}>
           Create channel
         </Button>
         <Button onClick={onCancel}>Cancel</Button>

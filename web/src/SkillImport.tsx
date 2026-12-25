@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router";
 import { Button, Buttons, Card, Fact, Field, Note } from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { newId } from "./messages";
+import { skillNameProblem } from "./nameProblem";
 import { descriptionHint, nameHint } from "./SkillForm";
 import { skillWarning } from "./SkillPage";
 import { type SkillProps, useSkills } from "./SkillsPage";
@@ -132,15 +133,18 @@ function Review(props: SkillProps & Picked) {
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const nameError = skillNameProblem(name);
   const known =
-    result?.ok && result.skills.find((skill) => skill.name === name.trim());
+    !nameError &&
+    result?.ok &&
+    result.skills.find((skill) => skill.name === name.trim());
   const unread = content.files.filter(
     (file) => isScript(file) && !opened.has(file.path),
   );
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || unread.length > 0) return;
+    if (nameError || busy || unread.length > 0) return;
     setBusy(true);
     setProblem("");
     const all = { ...content, description };
@@ -165,7 +169,7 @@ function Review(props: SkillProps & Picked) {
         hint={nameHint}
         value={name}
         onChange={(event) => setName(event.target.value)}
-        maxLength={64}
+        problem={nameError}
         autoCapitalize="none"
         autoComplete="off"
         spellCheck={false}
@@ -230,7 +234,7 @@ function Review(props: SkillProps & Picked) {
         <Button
           type="submit"
           kind="main"
-          aria-disabled={busy || unread.length > 0}
+          aria-disabled={busy || !!nameError || unread.length > 0}
         >
           {known && !known.archived ? "Save new version" : "Save skill"}
         </Button>

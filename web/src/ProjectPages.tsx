@@ -26,6 +26,7 @@ import type { Live } from "./live";
 import { Meanwhile } from "./Meanwhile";
 import { newId } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
+import { nameProblem } from "./nameProblem";
 import type { NewTickets } from "./newTickets";
 import type { ProjectChanges, Typed } from "./projectChanges";
 import type { Project, ProjectList, Projects } from "./projects";
@@ -47,6 +48,15 @@ type Props = {
 
 const prefixHint =
   "2 to 6 letters from A to Z. Every ticket number starts with it, such as APP-12.";
+
+function projectProblems({ name = "", prefix = "" }: Typed) {
+  const nameError = nameProblem(name);
+  const prefixError =
+    prefix && !/^[a-zA-Z]{2,6}$/.test(prefix.trim())
+      ? "Use 2 to 6 letters from A to Z."
+      : undefined;
+  return { nameError, prefixError, invalid: !!(nameError || prefixError) };
+}
 
 export function AllProjects(props: Props) {
   const { base, channels, result } = props;
@@ -115,6 +125,8 @@ function CreateProject(props: Props & { onCancel: () => void }) {
   const { base, channels, api, onSaved, onCancel } = props;
   const navigate = useNavigate();
   const active = channels.filter((channel) => !channel.archived);
+  const [typed, setTyped] = useState<Typed>({});
+  const { nameError, prefixError, invalid } = projectProblems(typed);
   const [picked, setPicked] = useState("");
   // The home can't change later. So if the channel is archived in the meantime, ask again.
   const home = active.some((channel) => channel.id === picked) ? picked : "";
@@ -136,12 +148,15 @@ function CreateProject(props: Props & { onCancel: () => void }) {
     },
   );
   return (
-    <form onSubmit={submit}>
+    <form
+      onSubmit={(event) => (invalid ? event.preventDefault() : submit(event))}
+    >
       <h2>Create a project</h2>
       <Field
         label="Name"
         name="name"
-        maxLength={80}
+        problem={nameError}
+        onChange={(event) => setTyped({ ...typed, name: event.target.value })}
         autoComplete="off"
         required
       />
@@ -149,7 +164,8 @@ function CreateProject(props: Props & { onCancel: () => void }) {
         label="Prefix"
         name="prefix"
         hint={prefixHint}
-        maxLength={6}
+        problem={prefixError}
+        onChange={(event) => setTyped({ ...typed, prefix: event.target.value })}
         autoComplete="off"
         required
       />
@@ -172,7 +188,7 @@ function CreateProject(props: Props & { onCancel: () => void }) {
       </ChoiceField>
       {problem && <Note kind="problem">{problem}</Note>}
       <Buttons>
-        <Button type="submit" kind="main" aria-disabled={busy}>
+        <Button type="submit" kind="main" aria-disabled={busy || invalid}>
           Create project
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
@@ -343,6 +359,7 @@ function ChangeProject(props: ChangeProps) {
   const { project, api, onSaved, changes } = props;
   const read = () => changes.read(project.id);
   const typed = useSyncExternalStore(changes.subscribe, read);
+  const { nameError, prefixError, invalid } = projectProblems(typed);
   const [saved, setSaved] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const { busy, problem, submit, forget } = useSubmit(
@@ -404,7 +421,7 @@ function ChangeProject(props: ChangeProps) {
     <form
       ref={form}
       onSubmit={(event) =>
-        inConflict ? event.preventDefault() : submit(event)
+        inConflict || invalid ? event.preventDefault() : submit(event)
       }
     >
       <h2>Change this project</h2>
@@ -414,7 +431,7 @@ function ChangeProject(props: ChangeProps) {
         name="name"
         value={typed.name ?? project.name}
         onChange={(event) => type("name", event.target.value)}
-        maxLength={80}
+        problem={nameError}
         autoComplete="off"
         required
       />
@@ -425,12 +442,16 @@ function ChangeProject(props: ChangeProps) {
         hint={`${prefixHint} It can't change once the project has a ticket.`}
         value={typed.prefix ?? project.prefix}
         onChange={(event) => type("prefix", event.target.value)}
-        maxLength={6}
+        problem={prefixError}
         autoComplete="off"
         required
       />
       {problem && !inConflict && <Note kind="problem">{problem}</Note>}
-      <Button type="submit" kind="main" aria-disabled={busy || inConflict}>
+      <Button
+        type="submit"
+        kind="main"
+        aria-disabled={busy || inConflict || invalid}
+      >
         Save changes
       </Button>
       <div aria-live="polite">

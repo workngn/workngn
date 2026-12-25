@@ -10,6 +10,7 @@ import { CancelChanges, Discard } from "./Discard";
 import { Button, Buttons, Disclosure, Field, LongField, Note } from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { CantShow, Loading } from "./NotLoaded";
+import { skillNameProblem } from "./nameProblem";
 import { skillWarning } from "./SkillPage";
 import { type SkillProps, SkillsProblem, useSkills } from "./SkillsPage";
 import { SkillTexts, useVersion } from "./SkillTexts";
@@ -82,6 +83,7 @@ function SkillForm(props: FormProps) {
     content: newest?.content ?? emptyContent,
   };
   const { name, content } = draft ?? now;
+  const problem = !skill ? skillNameProblem(name) : undefined;
   const busy = draft?.busy ?? false;
   const button = useRef<HTMLButtonElement>(null); // to go on, once a question is answered
   const add = useRef<HTMLButtonElement>(null);
@@ -135,7 +137,7 @@ function SkillForm(props: FormProps) {
             hint={nameHint}
             value={name}
             onChange={(event) => edit({ name: event.target.value })}
-            maxLength={64}
+            problem={problem}
             autoCapitalize="none"
             autoComplete="off"
             spellCheck={false}
@@ -243,7 +245,12 @@ function SkillForm(props: FormProps) {
         )}
         {nothing && <Note>You haven't changed anything yet.</Note>}
         <Buttons>
-          <Button ref={button} type="submit" kind="main" aria-disabled={busy}>
+          <Button
+            ref={button}
+            type="submit"
+            kind="main"
+            aria-disabled={busy || !!problem}
+          >
             {skill ? "Save new version" : "Save skill"}
           </Button>
           <CancelChanges
