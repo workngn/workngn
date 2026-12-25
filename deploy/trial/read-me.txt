@@ -1,0 +1,42 @@
+Workngn, test build
+===================
+
+Built from BUILD, TIME
+
+A build of the newest code, only to try it. It's no version. It runs only on this Mac: nobody else
+can reach it, and nothing goes to the internet unless you connect an AI service or a tool yourself.
+
+START
+Double-click "Start Workngn". A black window opens, and then your browser. Keep the black window open.
+The first time, create an account. Any email address works, because no email is sent.
+
+THE MAC APP
+Start Workngn first, then open "Workngn.app" and enter this address: 127.0.0.1:8480
+If the Mac doesn't open it: click Done, open System Settings, Privacy & Security, scroll down and
+click "Open Anyway". The app isn't signed by Apple yet.
+
+STOP
+Double-click "Stop Workngn". Everything you wrote is kept.
+
+GET A NEWER ONE
+Quit the app, then double-click "Update Workngn Trial" and press Return. It gets the newest build,
+shows what is new and starts it. The version before goes into the folder "Earlier versions".
+
+TRY ONE PULL REQUEST
+Double-click "Update Workngn Trial" and type its number. It gets a folder and data of its own, beside
+this one, and runs at 127.0.0.1:8481. You begin with an empty workspace, and yours isn't touched.
+
+GO BACK TO AN EARLIER VERSION
+What you wrote since the update isn't in the earlier version.
+1. Double-click "Stop Workngn".
+2. In the Finder, hold the Option key, open the menu "Go" and choose Library.
+   Then open "Application Support".
+3. Rename "Workngn Trial" to "Workngn Trial new".
+4. Rename the right "Workngn Trial, copy of ..." to "Workngn Trial".
+5. Open "Earlier versions", and in it the folder of that version. Double-click its "Start Workngn".
+
+YOUR DATA
+It's in your Library: Application Support / Workngn Trial. Before each new version starts for the
+first time, it makes a complete copy beside it. Nothing ever deletes these copies. When you don't
+need an old one any more, you can delete it.
+It uses Postgres 18, which has to be installed: brew install postgresql@18
