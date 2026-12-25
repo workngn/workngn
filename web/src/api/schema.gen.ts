@@ -30,7 +30,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Create an account and sign in */
+        /**
+         * Create an account and sign in
+         * @description Unless sign-up is open, the first account may need a setup code and later accounts need an invite link.
+         */
         post: operations["signUp"];
         delete?: never;
         options?: never;
@@ -47,7 +50,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sign in */
+        /**
+         * Sign in
+         * @description Failed attempts delay further tries by 30 seconds, doubling up to 15 minutes. An hour without attempts resets the count.
+         */
         post: operations["signIn"];
         /** Sign out. It also succeeds if nobody was signed in */
         delete: operations["signOut"];
@@ -65,7 +71,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask for an email with a link to choose a new password */
+        /**
+         * Ask for an email with a link to choose a new password
+         * @description The link works once for one hour. Requests count separately from sign-in attempts.
+         */
         post: operations["requestPasswordReset"];
         delete?: never;
         options?: never;
@@ -362,7 +371,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Hide a channel from everyone who isn't in it. This can't be undone */
+        /**
+         * Hide a channel from everyone who isn't in it. This can't be undone
+         * @description Only a workspace owner in the channel can make it private.
+         */
         put: operations["makeChannelPrivate"];
         post?: never;
         delete?: never;
@@ -381,7 +393,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Who is in a channel */
+        /** Who is in a channel or direct conversation, sorted by name */
         get: operations["listChannelPeople"];
         put?: never;
         post?: never;
@@ -474,7 +486,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** Delete your own message. Owners can delete any message */
+        /**
+         * Delete a message you can see and have permission to remove
+         * @description You can delete your messages and your agent's answers. Workspace owners can delete other people's messages too. The run starter and owner can delete messages its agent wrote. Ordinary notices stay.
+         */
         delete: operations["deleteMessage"];
         options?: never;
         head?: never;
@@ -563,7 +578,7 @@ export interface paths {
         put?: never;
         /**
          * Upload one file, to send it in a message afterwards
-         * @description Until it's sent, only you can open it. After a day it's deleted. The request must say how long the file is, with Content-Length, as browsers do by themselves.
+         * @description Send Content-Length and at most 25 MiB. Allow at most 30 seconds between reads and 30 minutes in all. Only you can open an unsent file. Unsent files expire after a day. At 20 across your workspaces, files older than an hour can make room for new uploads.
          */
         post: operations["uploadFile"];
         delete?: never;
@@ -584,7 +599,7 @@ export interface paths {
         };
         /**
          * The content of a file
-         * @description Known pictures and PDFs may open in the browser. Everything else is only downloaded, as application/octet-stream, whatever its name says. It can also send a part, with the header Range.
+         * @description You can open your own unsent file or a file on a message you can see. The server can remove location data from pictures. PNG, JPEG, GIF, WebP and PDF may open in the browser. Everything else is only downloaded, as application/octet-stream, whatever its name says. Use Range for part of the file or If-None-Match with the saved ETag to check a cached copy. The server checks access again each time.
          */
         get: operations["openFile"];
         put?: never;
@@ -1017,7 +1032,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change fields of a ticket. Fields that are missing stay as they are */
+        /**
+         * Change fields of a ticket. Fields that are missing stay as they are
+         * @description Starting a run requires confirmation that matches the run preview. Without it, the whole change fails.
+         */
         patch: operations["changeTicket"];
         trace?: never;
     };
@@ -1313,7 +1331,7 @@ export interface paths {
         put?: never;
         /**
          * Comment on a run that has ended, for everyone who can see its ticket
-         * @description A comment reaches the agent only if someone who may use it sends it back. If the same person sends the same ID again, nothing changes
+         * @description A run can have 200 comments of up to 10,000 characters each and 40,000 characters in all. A comment reaches the agent only if someone who may use it sends it back. If the same person sends the same ID again, nothing changes
          */
         post: operations["addRunComment"];
         delete?: never;
@@ -1461,7 +1479,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Open a WebSocket that sends every change in the workspace, in order
+         * Open a WebSocket that sends changes you can see in the workspace, in order
          * @description The first update is always "ready". The person's own state comes soon after it, and again whenever it changes. Only that person gets it. The server closes the connection with code 4401 when the person is no longer signed in, and with 4404 when they no longer belong to the workspace. After any other code, connect again with the last number received.
          */
         get: operations["watchWorkspace"];
@@ -1652,7 +1670,10 @@ export interface paths {
         /** Every skill of the workspace, also the archived ones, sorted by name */
         get: operations["listSkills"];
         put?: never;
-        /** Write a skill, or save one that the page read from a folder. No agent gets it yet */
+        /**
+         * Write a skill, or save one that the page read from a folder. No agent gets it yet
+         * @description The server reads up to 4,000,000 bytes of JSON.
+         */
         post: operations["createSkill"];
         delete?: never;
         options?: never;
@@ -1671,7 +1692,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Read a folder of a public project on GitHub, so that the person can look at it. It saves nothing */
+        /**
+         * Read a folder of a public project on GitHub, so that the person can look at it. It saves nothing
+         * @description The server allows 20 seconds, up to 20 MiB to download and 100 MiB unpacked.
+         */
         post: operations["readSkillFromGitHub"];
         delete?: never;
         options?: never;
@@ -1711,7 +1735,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a new version. If nothing is different, there is no new one */
+        /**
+         * Save a new version. If nothing is different, there is no new one
+         * @description The server reads up to 4,000,000 bytes of JSON.
+         */
         post: operations["editSkill"];
         delete?: never;
         options?: never;
@@ -1818,7 +1845,10 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Change your agent, or move it to another of your computers. What you leave out stays */
+        /**
+         * Change your agent, or move it to another of your computers. What you leave out stays
+         * @description The server reads up to 128 KiB of JSON.
+         */
         patch: operations["changeAgent"];
         trace?: never;
     };
@@ -1936,7 +1966,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** What your agent may use at which website, sorted by name. Nobody can read a secret itself */
+        /**
+         * What your agent may use at which website, sorted by name. Nobody can read a secret itself
+         * @description Only the agent owner can manage its secrets. If the server has disabled this feature, these requests return 404.
+         */
         get: operations["listAgentSecrets"];
         put?: never;
         /** Give your agent a new secret. It never replaces one */
@@ -2155,7 +2188,7 @@ export interface paths {
         };
         /**
          * Open the WebSocket that keeps a computer online
-         * @description The runner first sends "hello", and the server answers "welcome". Or it sends "disconnect" to end the connection for good. Then both send "beat" every 25 seconds, and 60 seconds of silence mean that the connection is lost. The server closes with code 4409 when a newer connection of the same computer took over, with 4410 when the computer is disconnected for good, and with 4426 when runner and server don't speak the same protocol. After any other code, connect again.
+         * @description The runner sends "hello" within 10 seconds, and the server answers "welcome". Or it sends "disconnect" to end the connection for good. Then both send "beat" every 25 seconds, and 60 seconds of silence mean that the connection is lost. The server closes with code 4409 when a newer connection of the same computer took over, with 4410 when the computer is disconnected for good, and with 4426 when runner and server don't speak the same protocol. After any other code, connect again.
          */
         get: operations["connectRunner"];
         put?: never;
@@ -2419,7 +2452,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Look something up for the agent of a run. It gets only what everyone who sees the ticket can see */
+        /**
+         * Read, comment, create a ticket or suggest a change for a run
+         * @description The agent can read only what everyone who sees the ticket can see. A run gets up to 100 lookups, 5 comments, 10 new tickets and 10 suggestions. Searches return up to 20 results.
+         */
         post: operations["askWorkspace"];
         delete?: never;
         options?: never;
@@ -2438,7 +2474,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save the project's own file with rules, before the agent gets it. Saving the same text twice does no harm */
+        /**
+         * Save the project's own file with rules, before the agent gets it. Saving the same text twice does no harm
+         * @description The server reads up to 256 KiB of JSON.
+         */
         post: operations["saveProjectFile"];
         delete?: never;
         options?: never;
@@ -2457,7 +2496,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Add lines to a run's log. Sending a line twice does no harm */
+        /**
+         * Add lines to a run's log. Sending a line twice does no harm
+         * @description Send up to 2 MiB of JSON at once. The text and file name of a line can take up to 128 KiB together.
+         */
         post: operations["addRunLog"];
         delete?: never;
         options?: never;
@@ -2476,7 +2518,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Send what a run changed, in one or more pieces. The piece with the first file begins again, so sending all of it twice does no harm */
+        /**
+         * Send what a run changed, in one or more pieces. The piece with the first file begins again, so sending all of it twice does no harm
+         * @description The server reads up to 2 MiB of JSON at once and stores up to 500 files and 6 MiB of changes per run. Changed lines are limited to 256 KiB per file.
+         */
         post: operations["addRunChanges"];
         delete?: never;
         options?: never;
@@ -2497,7 +2542,7 @@ export interface paths {
         put?: never;
         /**
          * Say that nothing of a run works any more, but that it can go on later
-         * @description Either its agent asked something, or the computer couldn't go on after the answer. Then "result" has the reason, and the computer tries again a few minutes later. Only the first word about a stretch counts, here and in "end"
+         * @description The server reads up to 512 KiB of JSON. Either its agent asked something, or the computer couldn't go on after the answer. Then "result" has the reason, and the computer tries again a few minutes later. Only the first word about a stretch counts, here and in "end"
          */
         post: operations["pauseRun"];
         delete?: never;
@@ -2517,7 +2562,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Say how a run ended. Only the first answer counts, so sending it twice does no harm */
+        /**
+         * Say how a run ended. Only the first answer counts, so sending it twice does no harm
+         * @description The server reads up to 512 KiB of JSON.
+         */
         post: operations["endRun"];
         delete?: never;
         options?: never;
@@ -2997,8 +3045,9 @@ export interface components {
         SignUpRequest: {
             /** @description 1 to 80 characters, and at least one that people can see */
             name: string;
+            /** @description An email address of up to 254 bytes */
             email: string;
-            /** @description At least 12 characters */
+            /** @description At least 12 characters and at most 1,024 bytes */
             password: string;
             /** @description The code of an invite link. The new person also joins its workspace */
             invitation?: string;
@@ -3006,16 +3055,18 @@ export interface components {
             setupCode?: string;
         };
         SignInRequest: {
+            /** @description An email address of up to 254 bytes */
             email: string;
             password: string;
         };
         PasswordResetRequest: {
+            /** @description An email address of up to 254 bytes */
             email: string;
         };
         NewPassword: {
             /** @description The part of the link after the "#" */
             code: string;
-            /** @description At least 12 characters */
+            /** @description At least 12 characters and at most 1,024 bytes */
             password: string;
         };
         Account: {
@@ -3173,19 +3224,19 @@ export interface components {
             step: components["schemas"]["SkillStep"];
             content: components["schemas"]["SkillContent"];
         };
-        /** @description Up to 1 MB in all */
+        /** @description Up to 1,000,000 bytes in all */
         SkillContent: {
             /** @description One sentence that says when to use the skill, up to 300 characters */
             description: string;
-            /** @description Up to 200 KB */
+            /** @description Up to 200,000 bytes */
             instructions: string;
             /** @description Up to 50 */
             files: components["schemas"]["SkillFile"][];
         };
         SkillFile: {
-            /** @description Such as scripts/check.sh, from the skill's own folder. Only simple letters, digits, spaces and some signs, so that it means the same on every computer. No hidden files */
+            /** @description Up to 200 characters, such as scripts/check.sh, from the skill's own folder. Only simple letters, digits, spaces and some signs, so that it means the same on every computer. No hidden files */
             path: string;
-            /** @description Up to 200 KB */
+            /** @description Up to 200,000 bytes */
             text: string;
         };
         GitHubAddress: {
@@ -3213,7 +3264,7 @@ export interface components {
             /** @description Up to 64 small letters, digits and single hyphens */
             name: string;
             content: components["schemas"]["SkillContent"];
-            /** @description Where it was imported from, if it was */
+            /** @description Where it was imported from, if it was. One line of up to 300 characters */
             source?: string;
         };
         SkillEdit: {
@@ -3275,7 +3326,7 @@ export interface components {
             unreadable?: boolean;
         };
         NewAgentSecret: {
-            /** @description Up to 100 capital letters, digits and underscores, such as NPM_TOKEN */
+            /** @description Up to 100 capital letters, digits and underscores. The first character cannot be a digit */
             name: string;
             /** @description The name of one website, such as registry.npmjs.org */
             website: string;
@@ -3386,6 +3437,7 @@ export interface components {
             /** @description Approval IDs */
             removed: string[];
         };
+        /** @description The name, system and version each need 1 to 80 visible characters */
         NewPairing: {
             /** @description The computer's name */
             name: string;
@@ -4240,12 +4292,13 @@ export interface components {
              * @enum {string}
              */
             kind?: "question" | "command" | "action";
-            /** @description The question, or the exact command. For "action", the server knows it */
+            /** @description The server keeps up to 2,000 characters of a question. A command must fit in 200 bytes. For "action", the server knows it */
             text: string;
             /** @description Only for "action", the number of the call that waits */
             call?: number;
             /** @description Why the agent needs the command */
             reason?: string;
+            /** @description The server keeps up to 4 choices of up to 200 characters each */
             choices: string[];
         };
         /** @description The earlier work that a follow-up run goes on with. Without it, a run starts from the beginning. Only the computer that has the earlier copy can do this */
@@ -5487,7 +5540,7 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description The server is working but the database is not */
+            /** @description The database didn't answer successfully within 2 seconds */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -5598,7 +5651,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Too many attempts. The Retry-After header says how many seconds to wait */
+            /** @description After 5 attempts per email or 20 per network address, wait the seconds in Retry-After */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -5649,7 +5702,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The link is on its way, if the email has an account. The answer never says whether it has */
+            /** @description The request was accepted. This confirms neither that the account exists nor that mail arrived */
             202: {
                 headers: {
                     [name: string]: unknown;
@@ -5674,7 +5727,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Too many attempts. The Retry-After header says how many seconds to wait */
+            /** @description After 5 attempts per email or 20 per network address, wait the seconds in Retry-After */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -6022,7 +6075,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You're a member, not an owner */
+            /** @description Only workspace owners can cancel invite links */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -6143,7 +6196,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description They no longer belong to the workspace */
+            /** @description The person is no longer a member. Removing a member also ends all invite links for this workspace */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -6414,7 +6467,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The name is taken or not the one you started from any more, the channel is archived, or it is */
+            /** @description The name is taken or not the one you started from any more, the channel is archived, or this is #general or a direct message */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6464,7 +6517,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The channel is archived */
+            /** @description The channel is archived, or this is a direct message */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6514,7 +6567,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Nobody can leave #general, and the last person can't leave a private channel */
+            /** @description You can't leave #general, a direct message or a private channel where you're the last person */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6627,7 +6680,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description null */
+            /** @description You can't archive #general or a direct message */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6670,6 +6723,15 @@ export interface operations {
             };
             /** @description The workspace or channel doesn't exist, or you don't belong to the workspace */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This is a direct message */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -6727,7 +6789,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You aren't in the channel, or it is #general */
+            /** @description You aren't in the channel, it's archived, or this is #general or a direct message */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6817,7 +6879,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You aren't in the channel, or it is archived */
+            /** @description You aren't in the channel, it's archived, or this is a direct message */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6866,7 +6928,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You aren't in the channel, it is #general, or this is the last person in a private channel */
+            /** @description You aren't in the channel, this is #general or a direct message, or this is the last person in a private channel */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -6889,7 +6951,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description All agents of the workspace, sorted by name */
+            /** @description Unarchived agents sorted by name. The list is empty for archived channels, direct messages and channels without a project enabled for answers */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6942,7 +7004,7 @@ export interface operations {
                     "application/json": components["schemas"]["MessagePage"];
                 };
             };
-            /** @description The number can't be read */
+            /** @description The before value must be a positive signed 64-bit integer */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -6996,7 +7058,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description The text or the ID isn't allowed */
+            /** @description Invalid message ID or text, more than 10 files, or the message doesn't name the agent you asked */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7023,7 +7085,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You haven't joined the channel, it is archived, another message has this ID, or one of the files is gone */
+            /** @description You haven't joined, the channel is archived, the conversation is closed, the ID is taken, a file is unavailable or the agent can't answer here */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7047,7 +7109,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The message and its text are gone */
+            /** @description The text, files and reactions are gone. A thread with replies keeps a placeholder */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -7063,7 +7125,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Someone else wrote it and you're not an owner, or it is a notice */
+            /** @description This is a protected notice or you can't delete this message */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -7081,7 +7143,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The channel is archived */
+            /** @description The channel is archived or the conversation is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7154,7 +7216,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The channel is archived */
+            /** @description The channel is archived or the conversation is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7232,7 +7294,7 @@ export interface operations {
                     "application/json": components["schemas"]["Thread"];
                 };
             };
-            /** @description The number can't be read, or the message is itself a reply */
+            /** @description The before value is not a positive signed 64-bit integer or the message is itself a reply */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7287,7 +7349,7 @@ export interface operations {
                     "application/json": components["schemas"]["Message"];
                 };
             };
-            /** @description The text or the ID isn't allowed, or the message is itself a reply */
+            /** @description Invalid ID or text, more than 10 files, a reply to a reply, or the reply doesn't name the agent you asked */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -7314,7 +7376,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You haven't joined the channel, it is archived, another message has this ID, or one of the files is gone */
+            /** @description You haven't joined, the channel is archived, the conversation is closed, the ID is taken, a file is unavailable or the agent can't answer here */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7427,7 +7489,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The file's name, percent-encoded like a part of an address. It's a header, so that names don't end up in lists of addresses */
+                /** @description The file's name, up to 255 characters, percent-encoded like a part of an address. It's a header, so that names don't end up in lists of addresses */
                 "Workbench-File-Name"?: string;
             };
             path: {
@@ -7486,7 +7548,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The file is larger than 25 MB */
+            /** @description The file is larger than 25 MiB (26,214,400 bytes) */
             413: {
                 headers: {
                     [name: string]: unknown;
@@ -7509,7 +7571,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file, exactly as it was uploaded */
+            /** @description The stored file with its detected content type and ETag */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -7517,6 +7579,22 @@ export interface operations {
                 content: {
                     "application/octet-stream": string;
                 };
+            };
+            /** @description The requested byte range or ranges */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": string;
+                };
+            };
+            /** @description The ETag matches. Use the cached file */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Nobody is signed in */
             401: {
@@ -7545,6 +7623,22 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            /** @description The file does not match If-Match */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The byte range is invalid or outside the file */
+            416: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
         };
     };
     deleteFile: {
@@ -7559,7 +7653,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file is gone */
+            /** @description Your unsent file was removed. For any other file, nothing changed */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -7635,7 +7729,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The channel is archived, you're not in it, or the message already has 20 different emoji */
+            /** @description The channel is archived, you haven't joined, the conversation is closed or the message has 20 different emoji */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7695,7 +7789,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The channel is archived, or you're not in it */
+            /** @description The channel is archived, you haven't joined or the conversation is closed */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8335,7 +8429,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The prefix can't be used, or the home channel is archived */
+            /** @description The ID or prefix is taken, or the home channel is archived or a direct message */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -8950,6 +9044,15 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            /** @description You can't use this agent on the ticket. The agent must exist, you must have permission and its owner must see the ticket */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The workspace or ticket doesn't exist, or you can't see it */
             404: {
                 headers: {
@@ -8959,7 +9062,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The description has changed since the version you started from, or the project's home channel is archived */
+            /** @description The description changed, the home channel is archived, the agent is archived or busy, the run can't continue or the start needs confirmation (start_needs_yes) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9048,6 +9151,15 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
+            /** @description You can't use this agent on the ticket. The agent must exist, you must have permission and its owner must see the ticket */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
             /** @description The workspace or ticket doesn't exist, or you can't see it */
             404: {
                 headers: {
@@ -9057,7 +9169,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Nobody can go on with the work of that run. The message says why */
+            /** @description The agent is archived or the earlier run can't continue */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9165,13 +9277,22 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The next lines */
+            /** @description Up to 100 lines in order. Check more for another page */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": components["schemas"]["RunLog"];
+                };
+            };
+            /** @description The after value must be a positive signed 64-bit integer */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Nobody is signed in */
@@ -9790,7 +9911,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The run still works, its line isn't among the changes any more, or there are too many comments. The message says which */
+            /** @description The run hasn't ended, the line is gone, the ID is taken, the project is archived or the comments reached their limit */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9841,6 +9962,15 @@ export interface operations {
             };
             /** @description The comment doesn't exist, or you can't see its ticket */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The project's home channel is archived */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -9912,7 +10042,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description It was sent already, or there is too much text */
+            /** @description The comment was sent already, the project is archived or the comments exceed 40,000 characters together */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -9945,6 +10075,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TicketHistory"];
+                };
+            };
+            /** @description The before value must be a positive signed 64-bit integer */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Nobody is signed in */
@@ -10242,7 +10381,7 @@ export interface operations {
             query?: {
                 /** @description The ID of the account whose page this is, because a browser can't add the header Workbench-Account here. It isn't a secret */
                 account?: string;
-                /** @description The last number the page has seen. Leave it out the first time */
+                /** @description The last number the page has seen, a nonnegative signed 64-bit integer. Leave it out the first time */
                 after?: string;
             };
             header?: never;
@@ -10271,7 +10410,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Nobody is signed in */
+            /** @description Nobody is signed in or the account ID differs from the session */
             401: {
                 headers: {
                     [name: string]: unknown;
@@ -10315,6 +10454,15 @@ export interface operations {
                     "application/json": components["schemas"]["PairingComputer"];
                 };
             };
+            /** @description The request can't be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Nobody is signed in */
             401: {
                 headers: {
@@ -10333,7 +10481,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Too many wrong codes. Retry-After says how many seconds to wait */
+            /** @description After 5 wrong guesses per person, wait the seconds in Retry-After */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10368,6 +10516,15 @@ export interface operations {
                     "application/json": components["schemas"]["Pairing"];
                 };
             };
+            /** @description The request can't be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Nobody is signed in */
             401: {
                 headers: {
@@ -10386,7 +10543,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Too many wrong codes. Retry-After says how many seconds to wait */
+            /** @description After 5 wrong guesses per person, wait the seconds in Retry-After */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -10764,7 +10921,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Another skill has that name. It may be archived */
+            /** @description The ID is taken or a skill already has this name, even if archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11202,7 +11359,7 @@ export interface operations {
                     "application/json": components["schemas"]["Agent"];
                 };
             };
-            /** @description The name or the instructions can't be used */
+            /** @description The ID, name, instructions, coding tool, model or thinking level is invalid */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11238,7 +11395,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You already have an agent with that name. It may be archived */
+            /** @description The ID is taken or you already have an agent with this name, even if archived */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -11274,7 +11431,7 @@ export interface operations {
                     "application/json": components["schemas"]["Agent"];
                 };
             };
-            /** @description The name or the instructions can't be used */
+            /** @description The name, instructions, coding tool, model or thinking level is invalid */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -11310,7 +11467,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You already have an agent with that name, or this one is archived */
+            /** @description The name is taken, the agent is archived or a field changed since you read it (changed_meanwhile) */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -12226,7 +12383,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Too many codes from this address. Retry-After says how many seconds to wait */
+            /** @description Too many requests from this network address (20 free attempts) or too many pending codes on the server. Retry-After gives the wait in seconds */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -12840,15 +12997,6 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description Nobody wants the answer any more (run_over) */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Problem"];
-                };
-            };
         };
     };
     confirmRun: {
@@ -13339,7 +13487,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description What it may read. Something hidden looks the same as something that doesn't exist */
+            /** @description Hidden items look missing. The state is limit when the run has used its allowance */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -13479,7 +13627,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description They are saved. What is over 10 MB in all is left out */
+            /** @description The server keeps up to 10 MiB of log entries per run and leaves out the rest */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -14393,7 +14541,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You already have a test running, or the whole server has too many */
+            /** @description Tests and model lists share a default limit of 1 at a time per person, 2 per workspace and 4 per server */
             429: {
                 headers: {
                     [name: string]: unknown;
@@ -14736,7 +14884,7 @@ export interface operations {
                     "application/json": components["schemas"]["AISummary"];
                 };
             };
-            /** @description The message is a reply, or the thread has no replies */
+            /** @description Invalid request, a reply instead of a thread, no replies or too much text */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14772,8 +14920,26 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You already wait for a summary, or the whole server has too many */
+            /** @description Summaries and drafts share a limit of 1 at a time per person, 5 per workspace and 20 per server */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server could not save the cost or finish the request. The service may still charge for it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server is restarting (server_stopping). The service may already have charged for the request */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -14808,7 +14974,7 @@ export interface operations {
                     "application/json": components["schemas"]["AISummary"];
                 };
             };
-            /** @description Nobody wrote anything after that message */
+            /** @description Invalid request, no new messages or too much text */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -14844,8 +15010,26 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You already wait for a summary, or the whole server has too many */
+            /** @description Summaries and drafts share a limit of 1 at a time per person, 5 per workspace and 20 per server */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server could not save the cost or finish the request. The service may still charge for it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server is restarting (server_stopping). The service may already have charged for the request */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15339,7 +15523,7 @@ export interface operations {
                     "application/json": components["schemas"]["AIDraft"];
                 };
             };
-            /** @description The message is a reply, or the thread is too long */
+            /** @description Invalid request, a reply instead of a thread, no text or too much text */
             400: {
                 headers: {
                     [name: string]: unknown;
@@ -15366,7 +15550,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description There is no draft. The code and the message say why */
+            /** @description The thread already has a ticket, its readers differ from the project's or AI help couldn't produce a draft. Check the problem code */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -15375,8 +15559,26 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You already wait for an answer, or the whole server has too many */
+            /** @description Summaries and drafts share a limit of 1 at a time per person, 5 per workspace and 20 per server */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server could not save the cost or finish the request. The service may still charge for it */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server is restarting (server_stopping). The service may already have charged for the request */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -15656,7 +15858,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You already have a test running, or the whole server has too many */
+            /** @description Tests and model lists share a default limit of 1 at a time per person, 2 per workspace and 4 per server */
             429: {
                 headers: {
                     [name: string]: unknown;
