@@ -1,15 +1,16 @@
 /**
  * What this browser remembers about a person: the places they used last, which notifications they
- * have seen, and what belongs to a page they can go back to. Everything here goes when they sign
- * out, are signed out, or lose the workspace. So whatever says something about a person is stored
- * here and nowhere else. An address, its title and its state stay in the history of the browser.
+ * have seen, what belongs to a page they can go back to, and what they haven't sent. Everything
+ * here goes when they sign out, are signed out, or lose the workspace. So whatever says something
+ * about a person is stored here and nowhere else. An address, its title and its state stay in the
+ * history of the browser.
  */
 export type Owner = { accountId: string; workspaceId: string };
-type Kind = "places" | "told" | "page";
+type Kind = "places" | "told" | "page" | "unsent";
 
 const keyOf = (kind: Kind, { accountId, workspaceId }: Owner, id?: string) =>
   [kind, accountId, workspaceId, ...(id ? [id] : [])].join(".");
-const pattern = /^(?:places|told|page)\.([^.]*)\.([^.]*)/;
+const pattern = /^(?:places|told|page|unsent)\.([^.]*)\.([^.]*)/;
 const before = "workngn-told"; // older versions kept it for everyone together
 
 /** The browser's own stores can be blocked. Then nothing is remembered, except pages in "own". */
@@ -57,6 +58,17 @@ export function createRemembered(
       return typeof id === "string"
         ? read(ofTab, keyOf("page", owner, id))
         : null;
+    },
+    /** What this tab keeps through a reload, see keptUnsent.ts. */
+    unsent: (owner: Owner) => read(ofTab, keyOf("unsent", owner)),
+    saveUnsent(owner: Owner, value: unknown) {
+      const key = keyOf("unsent", owner);
+      try {
+        if (value === undefined) ofTab().removeItem(key);
+        else ofTab().setItem(key, JSON.stringify(value));
+      } catch {
+        // Without the storage, or if it's full, the page itself still has everything.
+      }
     },
     /** Deletes what belongs to these owners. */
     forget(isGone: (owner: Owner) => boolean) {

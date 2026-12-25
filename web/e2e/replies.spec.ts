@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { numbered } from "./conversation";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
+import { refuse } from "./refusal";
 import { threadsOf } from "./thread";
 
 // What someone writes in a thread is never lost, and an open thread shows what the server knows.
@@ -15,7 +16,7 @@ async function deleteMessage(person: Person, text: string) {
 /** Refuses replies, as if the connection was gone for a moment. Reading still works. */
 const refuseReplies = (page: Page) =>
   page.route("**/replies", (route) =>
-    route.request().method() === "POST" ? route.abort() : route.continue(),
+    route.request().method() === "POST" ? refuse(route) : route.continue(),
   );
 
 test("replies that Bo couldn't send, or didn't finish, never vanish", async ({
@@ -184,7 +185,7 @@ test("a draft opens as Ana left it", async ({ open }) => {
   await expect(threads.box).toHaveValue("hello world");
 
   // The box stays when the thread can't be loaded, because there is something in it.
-  await ana.page.route("**/replies", (route) => route.abort());
+  await ana.page.route("**/replies", refuse);
   await close(ana);
   const reply = threads
     .inChannel("Lunch?")
@@ -211,7 +212,7 @@ test("a draft opens as Ana left it", async ({ open }) => {
   });
   await ana.page.route("**/replies", async (route) => {
     await typed;
-    await route.abort();
+    await refuse(route);
   });
   await reply.click();
   await expect(threads.box).toBeFocused();

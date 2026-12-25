@@ -18,7 +18,7 @@ export type Upload = {
   name: string;
   size: number;
   type: string; // what the browser thinks. The server looks for itself
-  file: File;
+  file?: File; // missing after a reload. Then only the server has it
   state: "uploading" | "ready" | "failed";
   done: number; // from 0 to 1
   saved?: SavedFile;
@@ -29,6 +29,10 @@ export type Uploads = ReturnType<typeof createUploads>;
 
 const atOnce = 3;
 const tooLate: UploadResult = { ok: false, message: "This page closed first." };
+const notHere: UploadResult = {
+  ok: false,
+  message: "Its files waited too long. Discard it, and add them again.",
+};
 const keyOf = (place: Place) => place.threadId ?? place.channelId;
 
 /**
@@ -89,6 +93,7 @@ export function createUploads(api: FileApi, isOpen: () => boolean) {
   }
 
   async function start({ key, file }: Upload) {
+    if (!file) return;
     const result = await send(
       file,
       (done) => change(key, { done }),
@@ -187,13 +192,15 @@ export function createUploads(api: FileApi, isOpen: () => boolean) {
       files: readonly Upload[],
     ): Promise<{ ok: true; files: Upload[] } | { ok: false; message: string }> {
       const results = await Promise.all(
-        files.map((one) =>
-          send(
-            one.file,
-            () => {},
-            () => {},
-            () => true,
-          ),
+        files.map(({ file }) =>
+          file
+            ? send(
+                file,
+                () => {},
+                () => {},
+                () => true,
+              )
+            : notHere,
         ),
       );
       const failed = results.find((result) => !result.ok);

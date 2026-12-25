@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { refuse } from "./refusal";
 
 const text = [
   "**Plan** for [today](https://example.com/plan):",
@@ -48,7 +49,7 @@ test("a message that couldn't be sent has formatting too", async ({ open }) => {
   await ana.createWorkspace("Acme");
   // Only sending fails. The page may load its messages again at any moment, and needs them.
   await ana.page.route("**/messages", (route) =>
-    route.request().method() === "POST" ? route.abort() : route.fallback(),
+    route.request().method() === "POST" ? refuse(route) : route.fallback(),
   );
   await ana.say("**Hello**");
   await expect(ana.button("Try again")).toBeVisible();

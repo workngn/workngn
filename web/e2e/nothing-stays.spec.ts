@@ -1,4 +1,9 @@
-import { type BrowserContext, expect, type Page } from "@playwright/test";
+import {
+  type BrowserContext,
+  expect,
+  type Page,
+  type PlaywrightWorkerArgs,
+} from "@playwright/test";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
@@ -6,6 +11,8 @@ import { startProject } from "./ticketing";
 
 // Nothing of a person may stay in the browser once they are out, however that happened. The next
 // person on a shared computer would find it.
+
+type Playwright = PlaywrightWorkerArgs["playwright"];
 
 /** Notifications are allowed, and nothing comes up on the screen. */
 const allowNotices = (context: BrowserContext) =>
@@ -99,16 +106,12 @@ test("the places that Bo used last are gone when he comes back", async ({
   await expect(checkout).toBeVisible();
 });
 
-test("also when another device ends the session", async ({
-  open,
-  playwright,
-}) => {
-  const { ana, bo } = await startTeam(open);
-  const second = await leaveTraces(ana, bo);
-  const elsewhere = await playwright.request.newContext({
-    storageState: await bo.page.context().storageState(),
+/** Ends Bo's session as another device can, so his own page only learns of it. */
+async function endSession({ request }: Playwright, { page }: Person) {
+  const elsewhere = await request.newContext({
+    storageState: await page.context().storageState(),
   });
-  const address = new URL("/api/v1/session", bo.page.url());
+  const address = new URL("/api/v1/session", page.url());
   const me = await elsewhere.get(new URL("/api/v1/me", address).href);
   const answer = await elsewhere.delete(address.href, {
     headers: {
@@ -118,6 +121,15 @@ test("also when another device ends the session", async ({
   });
   expect(answer.ok(), await answer.text()).toBe(true);
   await elsewhere.dispose();
+}
+
+test("also when another device ends the session", async ({
+  open,
+  playwright,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const second = await leaveTraces(ana, bo);
+  await endSession(playwright, bo);
   for (const tab of [bo.page, second]) {
     await expect(tab.getByLabel("Password")).toBeVisible();
     expect(await stored(tab)).toEqual([]);
@@ -133,6 +145,81 @@ test("also when Bo loses the workspace", async ({ open }) => {
   await expect(ana.page.getByText("You removed Bo.")).toBeVisible();
   for (const tab of [bo.page, second])
     await expect.poll(() => stored(tab)).toEqual([]);
+});
+
+/** Bo has a message that finds no connection, and a draft. Both survive a reload. */
+async function leaveUnsent({ page, say, writeBox }: Person) {
+  await page.route("**/messages", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  await say("My salary is too low");
+  await expect(page.getByText(/goes out by itself/)).toBeVisible();
+  await writeBox.fill("I will look for");
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  await expect(writeBox).toHaveValue("I will look for");
+  expect(await stored(page)).toContain("unsent");
+}
+
+test("what Bo didn't send is stored no longer when he signs out in another tab", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { bo } = await startTeam(open);
+  const { page } = bo;
+  await leaveUnsent(bo);
+  const second = await page.context().newPage();
+  await second.goto(page.url());
+  await signOut(second);
+  await expect(page.getByLabel("Password")).toBeVisible();
+  expect(await stored(page)).toEqual([]);
+
+  // The open tab still has it for him, and stores it again once he is back.
+  await signIn(page, "bo");
+  await expect(bo.writeBox).toHaveValue("I will look for");
+  await page.reload();
+  await expect(bo.writeBox).toHaveValue("I will look for");
+});
+
+test("also when his session ends by itself, and a reload then finds nothing", async ({
+  open,
+  playwright,
+}) => {
+  const { bo } = await startTeam(open);
+  const { page } = bo;
+  await leaveUnsent(bo);
+  await endSession(playwright, bo);
+  await expect(page.getByLabel("Password")).toBeVisible();
+  expect(await stored(page)).toEqual([]);
+  await page.reload();
+  await signIn(page, "bo");
+  await expect(bo.writeBox).toHaveValue("");
+  await expect(page.getByText("My salary is too low")).toHaveCount(0);
+});
+
+test("also when Ana signs in in the same tab, and nothing goes out as hers", async ({
+  open,
+  playwright,
+}) => {
+  const { bo } = await startTeam(open);
+  const { page } = bo;
+  await leaveUnsent(bo);
+  await endSession(playwright, bo);
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await page.unroute("**/messages");
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/messages"))
+      sent.push(request.postData() ?? "");
+  });
+  await signIn(page, "ana");
+  await page.getByRole("link", { name: /^# general/ }).click();
+  await expect(bo.writeBox).toHaveValue("");
+  await bo.say("Hello from Ana");
+  await bo.hasSentAll();
+  expect(await stored(page)).not.toContain("unsent");
+  expect(sent).toHaveLength(1);
+  expect(sent[0]).toContain("Hello from Ana");
+  await expect(page.getByText("My salary is too low")).toHaveCount(0);
 });
 
 test("a file that Bo opened doesn't come back for the next person", {

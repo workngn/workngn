@@ -27,12 +27,13 @@ export type NewMessage = Place & {
 };
 export type MessageResult = { ok: true; message: Message } | Failure;
 /**
- * Also says whether the server had cleared a file of the message away, or doesn't let the agent
- * answer any more.
+ * Also says whether the server had cleared a file of the message away, doesn't let the agent
+ * answer any more, or never answered. Then the message may be saved or not.
  */
 export type SendResult = MessageResult & {
   filesGone?: true;
   askRefused?: true;
+  unreachable?: true;
 };
 /** A change to one message, from the live connection. */
 export type MessageNews =
@@ -362,11 +363,14 @@ function addInOrder<H extends History>(old: H, message: Message): H {
 }
 
 async function messageFrom(
-  request: Promise<{ data?: unknown; error?: unknown }>,
+  request: Promise<{ data?: unknown; error?: unknown; response?: Response }>,
 ): Promise<SendResult> {
   try {
-    const { data, error } = await request;
+    const { data, error, response } = await request;
     if (isMessage(data)) return { ok: true, message: data };
+    // Something in front of the server answers so while the server itself is away.
+    if (!isProblem(error) && [502, 503, 504].includes(response?.status ?? 0))
+      return { ...failure(), unreachable: true };
     const filesGone = isProblem(error) && error.code === "file_gone";
     const askRefused = isProblem(error) && error.code === "agent_cannot_answer";
     return {
@@ -375,7 +379,7 @@ async function messageFrom(
       ...(askRefused && { askRefused }),
     };
   } catch {
-    return failure();
+    return { ...failure(), unreachable: true };
   }
 }
 

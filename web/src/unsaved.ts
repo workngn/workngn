@@ -1,9 +1,11 @@
 import { type AgentForms, createAgentForms } from "./agentForms";
 import type { Agents } from "./agents";
+import { createKeeper } from "./keptUnsent";
 import type { NewMessage, SendResult } from "./messages";
 import { createNewTickets, type NewTickets } from "./newTickets";
 import { createOutbox, type Outbox, wordsOf } from "./outbox";
 import { createProjectChanges } from "./projectChanges";
+import { remembered } from "./remembered";
 import { createSkillForms, type SkillForms } from "./skillForms";
 import type { Skills } from "./skills";
 import { createTicketEdits, type TicketEdits } from "./ticketEdits";
@@ -22,14 +24,15 @@ export type Own = ReturnType<Unsaved["of"]>;
 
 /**
  * Keeps what each person wrote but didn't send, also after someone else signed in to the same
- * browser. It only gives it to its writer. It lives in this tab's memory and nowhere else, so
- * closing the tab ends it.
+ * browser. It only gives it to its writer. It lives in this tab's memory, so closing the tab ends
+ * it. While the writer is signed in, messages are also in the browser's storage for this one tab,
+ * see keptUnsent.ts.
  */
 export function createUnsaved() {
   const people = new Map<string, ReturnType<typeof createOwn>>();
   return {
     of(accountId: string) {
-      const own = people.get(accountId) ?? createOwn();
+      const own = people.get(accountId) ?? createOwn(accountId);
       people.set(accountId, own);
       return own;
     },
@@ -37,13 +40,14 @@ export function createUnsaved() {
     forget(accountId: string) {
       people.get(accountId)?.end();
       people.delete(accountId);
+      remembered.forget((owner) => owner.accountId === accountId);
     },
     /** Whether closing the tab loses nothing that anyone wrote. */
     isEmpty: () => [...people.values()].every((own) => own.isEmpty()),
   };
 }
 
-function createOwn() {
+function createOwn(accountId: string) {
   const outboxes = new Map<string, Outbox>(); // for each workspace
   const tickets = new Map<string, NewTickets>(); // the same
   const ticketEdits = new Map<string, TicketEdits>(); // the same
@@ -55,6 +59,7 @@ function createOwn() {
   const skills = new Map<string, SkillForms>(); // the same
   let typed: readonly Typed[] = [];
   let here = false;
+  let isLost = (_workspaceId: string) => false; // whether they left it, or were removed
   let typedNow = (): readonly Typed[] => []; // in the forms of the page that is open
 
   /** For texts that no other place here has already. */
@@ -74,8 +79,16 @@ function createOwn() {
     arrive(typedOnPage = typedNow) {
       here = true;
       typedNow = typedOnPage;
+      for (const outbox of outboxes.values()) {
+        outbox.save();
+        outbox.wake();
+      }
     },
     isHere: () => here,
+    /** For the workspaces that the person still has. Of the others, nothing is stored any more. */
+    storeOnly(open: ReadonlySet<string>) {
+      isLost = (workspaceId) => !open.has(workspaceId);
+    },
     /**
      * For a part of the page that breaks while the rest stays. Call it before the part goes away,
      * and the result after that. It keeps what was typed in forms that are gone.
@@ -101,9 +114,15 @@ function createOwn() {
       send: (message: NewMessage) => Promise<SendResult>,
       files?: FileApi,
     ) {
-      const outbox =
-        outboxes.get(workspaceId) ?? createOutbox(send, () => here, files);
+      const known = outboxes.get(workspaceId);
+      if (known) return known;
+      const keeper = createKeeper(
+        { accountId, workspaceId },
+        () => here && !isLost(workspaceId),
+      );
+      const outbox = createOutbox(send, () => here, files, keeper);
       outboxes.set(workspaceId, outbox);
+      queueMicrotask(outbox.wake); // what was left before a reload
       return outbox;
     },
     /** One draft for the whole result and one for each line. */

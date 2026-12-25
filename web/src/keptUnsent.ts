@@ -1,0 +1,54 @@
+import type { Place } from "./messages";
+import type { Draft, Outgoing } from "./outbox";
+import { type Owner, remembered } from "./remembered";
+
+/** What someone wrote in one workspace and that isn't sent. */
+export type Unsent = {
+  entries: Outgoing[];
+  drafts: (Draft & { place: Place })[];
+};
+export type Keeper = {
+  read: () => Unsent;
+  write: (unsent: Unsent) => void;
+};
+
+const isPlace = (value: Partial<Place> | undefined) =>
+  typeof value?.channelId === "string" &&
+  ["string", "undefined"].includes(typeof value.threadId);
+
+const listFrom = <T>(value: T[] | undefined) =>
+  Array.isArray(value) ? value : [];
+
+/**
+ * Keeps what isn't sent through a reload. A phone throws the page away while it sleeps, and loads
+ * it again later. The browser's storage for this one tab ends with the tab, and remembered.ts
+ * clears it when the session ends. "isKept" says whether the writer's page is still open: after
+ * that, a late answer must not bring anything back.
+ */
+export function createKeeper(
+  owner: Owner,
+  isKept: () => boolean,
+  store: Pick<typeof remembered, "unsent" | "saveUnsent"> = remembered,
+): Keeper {
+  return {
+    read() {
+      const kept = store.unsent(owner) as Partial<Unsent> | null;
+      return {
+        entries: listFrom(kept?.entries).filter(
+          (one) =>
+            isPlace(one) &&
+            typeof one.id === "string" &&
+            typeof one.text === "string",
+        ),
+        drafts: listFrom(kept?.drafts).filter(
+          (one) => isPlace(one?.place) && typeof one.text === "string",
+        ),
+      };
+    },
+    write(unsent) {
+      if (!isKept()) return;
+      const isEmpty = unsent.entries.length + unsent.drafts.length === 0;
+      store.saveUnsent(owner, isEmpty ? undefined : unsent);
+    },
+  };
+}

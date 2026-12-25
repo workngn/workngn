@@ -1,19 +1,7 @@
 import { expect, test } from "vitest";
+import { memory } from "./pretendStorage";
 import { createRemembered } from "./remembered";
 
-function memory() {
-  const kept = new Map<string, string>();
-  return {
-    get length() {
-      return kept.size;
-    },
-    key: (at: number) => [...kept.keys()][at] ?? null,
-    getItem: (key: string) => kept.get(key) ?? null,
-    setItem: (key: string, value: string) => kept.set(key, value),
-    removeItem: (key: string) => kept.delete(key),
-    clear: () => kept.clear(),
-  } as Storage;
-}
 const ana = { accountId: "ana", workspaceId: "1" };
 const bo = { accountId: "bo", workspaceId: "1" };
 
@@ -32,10 +20,14 @@ test("forgets one person and keeps the others, and what says nothing about anybo
   const page = all.savePage(ana, { words: "plan" });
   expect(all.page(ana, page)).toEqual({ words: "plan" });
   expect(all.page(bo, page)).toBeNull();
+  all.saveUnsent(ana, { drafts: ["Half a"] });
+  expect(all.unsent(ana)).toEqual({ drafts: ["Half a"] });
+  expect(all.unsent(bo)).toBeNull();
   all.forget(({ accountId }) => accountId === "ana");
   expect(all.list("places", ana)).toEqual([]);
   expect(all.list("told", ana)).toEqual([]);
   expect(all.page(ana, page)).toBeNull();
+  expect(all.unsent(ana)).toBeNull();
   expect(all.list("told", bo)).toEqual(["9"]);
   all.forget(() => true);
   expect([lasting.length, lasting.getItem("theme")]).toEqual([1, "dark"]);

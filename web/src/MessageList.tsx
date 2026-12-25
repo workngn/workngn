@@ -148,7 +148,9 @@ export function MessageList(props: Props) {
                 <Note kind="problem">
                   {entry.problem === unreachable
                     ? "No reply from the server. Your message may have been sent. Try again. Workngn won't post it twice."
-                    : `Not sent. ${entry.problem}`}
+                    : entry.waits
+                      ? entry.problem
+                      : `Not sent. ${entry.problem}`}
                 </Note>
                 <Button
                   ref={backToWriter}

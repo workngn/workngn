@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { refuse } from "./refusal";
 
 test("a message that is too long says so, and nothing is lost", async ({
   open,
@@ -36,7 +37,7 @@ test("a finger can press everything around the box to write in", async ({
   const phone = await open("Bo", { phone: true });
   await phone.signIn("some other random words");
   await phone.page.route(/\/messages$/, (route) =>
-    route.request().method() === "POST" ? route.abort() : route.continue(),
+    route.request().method() === "POST" ? refuse(route) : route.continue(),
   );
   await phone.say("On my way");
   for (const name of ["Send", "Try again", "Discard"]) {
