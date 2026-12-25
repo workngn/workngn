@@ -150,13 +150,18 @@ func (r *Runner) Check(ctx context.Context) error {
 	if len(advice) == 0 {
 		r.say("Git and Claude Code %s are installed.\n", one.Version)
 	}
+	others := append([]otherProgram{}, r.otherPrograms(found)...) // never null
+	for _, other := range others {
+		r.say("%s\n", other.Text)
+	}
 	switch one.Key { // the app has its own window for it
 	case api.KeyMissing:
 		r.say("There is no API key for Claude Code yet. To save one, run: workbench-runner key\n")
 	case api.KeyUnknown:
 		r.say("We couldn't check whether there is an API key for Claude Code. Check again.\n")
 	}
-	r.tell("tools", fields{"git": found.Git, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " ")})
+	r.tell("tools", fields{"git": found.Git, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " "),
+		"others": others})
 	return nil
 }
 
