@@ -559,12 +559,15 @@ test("the bar on a phone says where I am, and what its button opens", () => {
   const closed = draw(make(PhoneBar, { ...bar, open: false, waiting: 2 }));
   expect(closed).toContain('<span class="w-phone-place">general</span>');
   expect(closed).toMatch(
-    /<button type="button" aria-expanded="false" aria-controls="menu" class="w-button">Menu<span class="w-needs-count">2<span class="w-hidden-text"> new<\/span><\/span><\/button>/,
+    /<button type="button" aria-expanded="false" aria-controls="menu" class="w-button">Menu<span class="w-needs-count">2<span class="w-hidden-text"> waiting for you<\/span><\/span><\/button>/,
   );
   const open = draw(make(PhoneBar, { ...bar, open: true, phoneOnly: true }));
   expect(open).toContain('class="w-phone-bar w-phone-only"');
   expect(open).toContain('aria-expanded="true"');
   expect(open).not.toContain("w-needs-count");
+  const fresh = draw(make(PhoneBar, { ...bar, open: false, unread: true }));
+  expect(fresh).toMatch(/<span class="w-row-new">.*New<\/span><\/button>/);
+  expect(closed).not.toContain("w-row-new");
 });
 
 test("two people with the same name are told apart by their note", () => {

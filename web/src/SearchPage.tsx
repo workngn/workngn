@@ -26,7 +26,6 @@ import {
 } from "./design";
 import { type Conversation, type Direct, namesOf } from "./direct";
 import { focusOn } from "./focus";
-import { when } from "./InboxPage";
 import { fileNames } from "./inbox";
 import type { Live } from "./live";
 import type { MemberList, Members, Person } from "./members";
@@ -55,6 +54,7 @@ import {
   type TicketsView,
   updateFound,
 } from "./search";
+import { sentWhen } from "./sentWhen";
 import { addressOf, nameOf, StatusLabel } from "./TicketPages";
 import type { Ticket } from "./tickets";
 import { titleOf } from "./ticketWords";
@@ -536,7 +536,7 @@ function Row(props: Props & { found: Found; search: Search }) {
       who={author.id === props.accountId ? "You" : author.name}
       what={message.threadId ? "replied in a thread" : "wrote"}
       where={whereIs(channelId, props.channels, props.conversations)}
-      when={<time dateTime={sentAt}>{when(new Date(sentAt), new Date())}</time>}
+      when={<time dateTime={sentAt}>{sentWhen(new Date(sentAt))}</time>}
       action={
         <Link
           className="w-button w-button-quiet"

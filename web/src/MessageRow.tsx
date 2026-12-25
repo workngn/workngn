@@ -35,6 +35,7 @@ import { toBox, toStored } from "./naming";
 import { withWishes } from "./reactions";
 import { placeOfRun } from "./runWords";
 import { SafetyNet } from "./SafetyNet";
+import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import {
   QuestionInThread,
@@ -210,7 +211,7 @@ export function MessageRow(props: Props) {
       dateTime={message.sentAt}
       title={fullFormat.format(sentAt)}
     >
-      {timeFormat.format(sentAt)}
+      {sentWhen(sentAt)}
     </time>
   );
   const hasActions =

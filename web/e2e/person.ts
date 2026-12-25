@@ -33,7 +33,11 @@ export function createPerson(
     await page.getByLabel("Password").fill(password);
   }
 
-  async function ask(method: "GET" | "POST", path: string, data?: object) {
+  async function ask(
+    method: "GET" | "POST" | "PATCH",
+    path: string,
+    data?: object,
+  ) {
     const answer = await page
       .context()
       .request.fetch(`${pageAddress}/api/v1${path}`, { method, data });

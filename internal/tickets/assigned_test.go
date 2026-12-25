@@ -50,8 +50,16 @@ func TestAnAssignmentReachesTheInbox(t *testing.T) {
 		t.Errorf("%+v", item)
 	}
 	s.give(t, s.ana, first.ID, s.bo) // again, which changes nothing
-	s.change(t, s.ana, first.ID, tickets.Changes{Status: to(tickets.Done)})
+	s.change(t, s.ana, first.ID, tickets.Changes{Status: to(tickets.InProgress)})
 	want("another change", "", "ana assigned WEB-1 to you")
+	for _, finished := range []tickets.Status{tickets.Done, tickets.Cancelled} {
+		s.give(t, s.ana, second.ID, s.bo)
+		want("and the second", "", "ana assigned WEB-2 to you|ana assigned WEB-1 to you")
+		s.change(t, s.ana, second.ID, tickets.Changes{Status: &finished})
+		want("finished while Bo was away", "", "ana assigned WEB-1 to you") // it doesn't wait for him any more
+		s.give(t, s.ana, second.ID, "")
+		s.change(t, s.ana, second.ID, tickets.Changes{Status: to(tickets.Todo)})
+	}
 	s.give(t, s.bo, second.ID, s.bo)
 	want("Bo took one", "", "ana assigned WEB-1 to you")
 	s.give(t, s.bo, first.ID, s.ana)

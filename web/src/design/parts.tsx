@@ -839,13 +839,15 @@ export function NewLine() {
 
 /**
  * The slim bar on top of a narrow screen: the sign, where the person is, and the button
- * that opens the menu over the page. The button says how much is new behind it.
+ * that opens the menu over the page. The button says how much waits behind it.
  * With "phoneOnly" it is hidden on a wide screen, where the menu stands at the side.
  */
 export function PhoneBar(props: {
   place: string;
-  /** How many places in the menu have something new. */
+  /** How many things wait for the person, as beside the inbox. */
   waiting?: number;
+  /** Something in the menu is new. It's only said while nothing waits. */
+  unread?: boolean;
   /** A message couldn't be sent. The menu says where. */
   unsent?: boolean;
   open: boolean;
@@ -868,10 +870,11 @@ export function PhoneBar(props: {
       >
         Menu
         {props.unsent && <span className="w-phone-unsent">Not sent</span>}
-        {waiting > 0 && (
-          <span className="w-needs-count">
-            {waiting}
-            <span className="w-hidden-text"> new</span>
+        <NeedsYouCount count={waiting} />
+        {waiting < 1 && props.unread && (
+          <span className="w-row-new">
+            <Icon name="new" size={8} />
+            New
           </span>
         )}
       </Button>

@@ -142,7 +142,8 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Unread and inbox (F2.4, F2.5)**
 - Reading on one device marks it as read on all of them.
 - The inbox collects these events. Items can be opened, marked as done or cleared together.
-- The number of open items stands next to "Inbox" in the sidebar, in the color for "needs you".
+- The number of open items stands next to "Inbox" in the sidebar, in the color for "needs you". On a phone, the closed menu shows the same number, or "New" if only channels have something new.
+- A message from another day says its day beside the time.
 - A mention or a reply opens in the panel for its thread, so an old one is in view at once. A direct message opens its conversation, and an item from "all messages" its channel, because reading there clears them.
 - Reading a thread clears its replies from the inbox. Mentions stay until they're marked as done.
 - What a person decides is done for them at once: when they accept a result or move its ticket to another status, the ends of its runs leave their own inbox. Everyone else keeps theirs.
@@ -225,7 +226,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Finding work (F3.11, F3.12)**
 - **My work** lists the open tickets assigned to you, and the agent runs waiting for you. What waits for you stands above your tickets, and only for runs that you started: first the questions of agents, and then finished results, until someone accepts them, moves the ticket or takes it over. A command that needs a yes waits for the owner of the computer instead, whoever started the run. Tickets in progress or in review stand first, then Todo, then Backlog, each by priority.
 - Search covers ticket numbers, titles and descriptions. Tickets stand above messages, and someone who types exactly `APP-12` gets that ticket first. "Written by" is who created the ticket.
-- Whoever is given a ticket finds that in their inbox, unless they took it themselves. If it's taken back or given to someone else, the item goes.
+- Whoever is given a ticket finds that in their inbox, unless they took it themselves. If it's taken back or given to someone else, the item goes. Once the ticket is done or cancelled, whoever did that, the item is done too.
 
 ## 7. Agents
 

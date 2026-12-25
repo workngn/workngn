@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router";
 import { AccountMenu } from "./AccountMenu";
 import { ChoiceField, Note, PhoneBar, SideList, Wordmark } from "./design";
-import { placesWithNews } from "./menuFacts";
+import { newsOf } from "./menuFacts";
 import { focusOnTitle, skipToPage, useNewPage } from "./newPage";
 import { unreachable } from "./replies";
 import { SideLink } from "./SideLink";
@@ -44,7 +44,7 @@ export function Frame(props: Props) {
   const menu = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { place, waiting, unsent } = useMenuFacts(menu);
+  const { place, waiting, unread, unsent } = useMenuFacts(menu);
   const open = useMatch("/w/:workspaceId/*")?.params.workspaceId;
   const workspace = workspaces.find((one) => one.id === open)?.name;
 
@@ -115,6 +115,7 @@ export function Frame(props: Props) {
         phoneOnly
         place={place || workspace || "Workngn"}
         waiting={waiting}
+        unread={unread}
         unsent={unsent}
         open={menuOpen}
         menuId={menuId}
@@ -178,12 +179,17 @@ export function Frame(props: Props) {
 const narrowScreen = "(max-width: 48rem)"; // as in design/parts.css
 
 /**
- * What the slim bar says about the menu: the name of the open place, how many places have
- * something new, and whether a message wasn't sent. It reads them from the menu itself, so each team's rows count
+ * What the slim bar says about the menu: the name of the open place, how much waits for the person,
+ * whether something is new, and whether a message wasn't sent. It reads them from the menu itself, so each team's rows count
  * without telling the frame.
  */
 function useMenuFacts(menu: { current: HTMLElement | null }) {
-  const [facts, setFacts] = useState({ place: "", waiting: 0, unsent: false });
+  const [facts, setFacts] = useState({
+    place: "",
+    waiting: 0,
+    unread: false,
+    unsent: false,
+  });
   useEffect(() => {
     const list = menu.current;
     if (!list) return;
@@ -198,17 +204,23 @@ function useMenuFacts(menu: { current: HTMLElement | null }) {
       // Search, for example, has no line in the menu. Then the page's own title names it.
       const place =
         row?.textContent?.trim() || document.title.replace(/ – Workngn$/, "");
-      const waiting = placesWithNews(
+      const { waiting, unread } = newsOf(
         [...list.querySelectorAll(".w-row")].map((line) => ({
           unread: line.classList.contains("w-row-unread"),
-          counted: line.querySelector(".w-needs-count") !== null,
+          waiting: Number.parseInt(
+            line.querySelector(".w-needs-count")?.textContent ?? "0",
+            10,
+          ),
         })),
       );
       const unsent = list.querySelector(".not-sent") !== null;
       setFacts((old) =>
-        old.place === place && old.waiting === waiting && old.unsent === unsent
+        old.place === place &&
+        old.waiting === waiting &&
+        old.unread === unread &&
+        old.unsent === unsent
           ? old
-          : { place, waiting, unsent },
+          : { place, waiting, unread, unsent },
       );
     };
     read();

@@ -140,7 +140,7 @@ func EndAbout(ctx context.Context, tx pgx.Tx, workspaceID, kind, about, personID
 }
 
 // Settle marks what a person was told about one thing as done, because they have just decided about it
-// themselves. about is the start of what the items are about, such as a ticket for all of its runs.
+// themselves, or because it doesn't wait for them any more. about is the start of what the items are about, such as a ticket for all of its runs.
 func Settle(ctx context.Context, tx pgx.Tx, workspaceID, kind, about, personID string) error {
 	if err := takeCounter(ctx, tx, workspaceID); err != nil {
 		return err
