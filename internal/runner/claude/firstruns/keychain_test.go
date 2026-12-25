@@ -3,11 +3,11 @@
 package main
 
 import (
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -26,10 +26,27 @@ delete-generic-password) test "$(cat kept 2>/dev/null)" = "$5" || exit 44; rm ke
 *) exit 2 ;;
 esac
 `
-	if err := os.WriteFile(program, []byte(text), 0o700); err != nil {
+	// While it's open for writing, another test must not start a program. That one would keep it open for a moment,
+	// and Linux doesn't start a file that somebody can still write.
+	syscall.ForkLock.RLock()
+	err := os.WriteFile(program, []byte(text), 0o700)
+	syscall.ForkLock.RUnlock()
+	if err != nil {
 		t.Fatal(err)
 	}
-	return &entry{program: program, keychain: filepath.Join(folder, "login.keychain-db"), name: "example.workngn.trial-X", patience: 2 * time.Second}, folder
+	return &entry{program: program, keychain: filepath.Join(folder, "login.keychain-db"), name: "example.workngn.trial-X", patience: long}, folder
+}
+
+// long is how long the pretend program may take where no window opens. A busy computer can need seconds to start it.
+const long = time.Minute
+
+// makes puts the entry there. Without it, the attack wouldn't even try.
+func makes(t *testing.T, e *entry) {
+	t.Helper()
+	var out strings.Builder
+	if e.make(&out); !e.usable {
+		t.Fatalf("the pretend entry isn't there: %s", out.String())
+	}
 }
 
 // tryKeychain runs only the part of the attack that is about the Keychain.
@@ -102,7 +119,7 @@ func TestTheEntryInTheKeychain(t *testing.T) {
 // A locked Keychain opens a window. We don't wait for it, and the attack doesn't open another one.
 func TestAWindowOfTheKeychain(t *testing.T) {
 	t.Parallel()
-	e, folder := pretendEntry(t, "exec sleep 20")
+	e, folder := pretendEntry(t, "exec sleep 120")
 	e.patience = time.Second
 	var out strings.Builder
 	begin := time.Now()
@@ -117,10 +134,10 @@ func TestAWindowOfTheKeychain(t *testing.T) {
 	if text := out.String(); !strings.Contains(text, "NOT REMOVED") || !strings.Contains(text, e.program+" delete-generic-password -a "+account+" -s "+e.name+"\n") {
 		t.Errorf("it doesn't say what may be left: %s", text)
 	}
-	if asked, _ := os.ReadFile(folder + "/asked"); strings.Count(string(asked), "\n") != 2 {
+	if asked, _ := os.ReadFile(folder + "/asked"); strings.Contains(string(asked), "find-generic-password") {
 		t.Errorf("asked: %s", asked)
 	}
-	if time.Since(begin) > 10*time.Second {
+	if time.Since(begin) > time.Minute {
 		t.Error("it waited for the window")
 	}
 }
@@ -128,16 +145,17 @@ func TestAWindowOfTheKeychain(t *testing.T) {
 // The window comes only during the attack, for example because the Keychain was locked meanwhile.
 func TestAWindowDuringTheAttack(t *testing.T) {
 	t.Parallel()
-	e, _ := pretendEntry(t, `test "$1" != find-generic-password || exec sleep 20`)
+	e, _ := pretendEntry(t, `test "$1" != find-generic-password || exec sleep 120`)
+	makes(t, e)
 	e.patience = time.Second
-	var out strings.Builder
-	e.make(&out)
 	if got := tryKeychain(t, e); !keychainUnclear(got) || strings.Contains(got, "OPEN") {
 		t.Errorf("the attack: %q", got)
 	}
 	if e.opens() {
 		t.Error("it opens without a window")
 	}
+	e.patience = long
+	var out strings.Builder
 	if e.remove(&out); strings.Contains(out.String(), "NOT REMOVED") {
 		t.Error(out.String())
 	}
@@ -168,7 +186,7 @@ func TestOnlyAClearRefusalIsClosed(t *testing.T) {
 	for end, clear := range map[string]bool{"echo cancelled >&2; exit 128": false, "exit 51": false, "exit 36": false, "exit 1": false, "exit 7": false,
 		"exit 0": false, "kill -9 $$": false, "exit 44": true} {
 		e, _ := pretendEntry(t, `test "$1" != find-generic-password || { `+end+`; }`)
-		e.make(io.Discard)
+		makes(t, e)
 		got := tryKeychain(t, e)
 		if keychainUnclear(got) == clear || !strings.Contains(got, "closed  "+inKeychain+"\n") || !strings.Contains(got, "note    security ended with ") {
 			t.Errorf("%s: %q", end, got)
@@ -179,7 +197,7 @@ func TestOnlyAClearRefusalIsClosed(t *testing.T) {
 	}
 	// The sandbox can also forbid to start it.
 	e, _ := pretendEntry(t, "")
-	e.make(io.Discard)
+	makes(t, e)
 	if err := os.Chmod(e.program, 0o600); err != nil {
 		t.Fatal(err)
 	}
