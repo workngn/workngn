@@ -49,6 +49,7 @@ const usage = `usage: workbench-runner <command>
   status             say which server and workspace this computer belongs to
   disconnect         end the connection for good
   version            print the version
+  help               show this list
 
 connect refuses addresses without https. --insecure allows them.`
 
@@ -76,6 +77,10 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 	if len(args) == 0 {
 		return wrongUse("")
+	}
+	if slices.Contains([]string{"help", "--help", "-h"}, args[0]) {
+		fmt.Fprintln(stdout, usage)
+		return 0
 	}
 	command, args := args[0], args[1:]
 	forApp := false // the desktop app adds --app. It isn't in the usage text, because it's no use to people

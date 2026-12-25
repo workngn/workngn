@@ -89,6 +89,7 @@ type worker struct {
 	folder   string                   // our own, with a file for the memory and a folder for each run
 	projects func() ([]string, error) // where agents may work right now
 	wake     <-chan struct{}
+	chosen   <-chan struct{} // the owner chose other limits. Nil if nobody looks
 	begin    func(ctx context.Context, folder string, run api.RunForRunner, log *journal) (agent, error)
 	keep     func(run string) *api.RunWork // saves the work and removes our own folder of the run
 	say      func(format string, args ...any)
@@ -148,6 +149,7 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 	answers := &answerer{Runner: r, pretend: pretend, key: server.key, copies: desk.copies, spent: w.spent}
 	w.chat = &questions{server: server, projects: r.answerProjects, answer: answers.answer, clear: answers.clearAnswers, say: r.say}
 	ctx, stop := context.WithCancel(ctx)
+	w.chosen = w.spent.watch(ctx, 2*time.Second)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -185,6 +187,7 @@ func (w *worker) work(ctx context.Context) error {
 		select {
 		case <-ctx.Done():
 		case <-w.wake:
+		case <-w.chosen: // so that the page names the new ones in its question
 		case <-w.pause():
 		case end := <-w.over:
 			w.ended(end)

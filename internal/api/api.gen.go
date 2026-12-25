@@ -2072,6 +2072,9 @@ type AgentRun struct {
 	// State "paused": its agent asked something, and nothing of it works until the answer
 	State AgentRunState `json:"state"`
 
+	// StoppedBy The name of the person who stopped it. Missing if nobody did
+	StoppedBy *string `json:"stoppedBy,omitempty"`
+
 	// Stopping It still works, but was asked to stop
 	Stopping bool `json:"stopping"`
 

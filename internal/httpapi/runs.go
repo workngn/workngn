@@ -36,6 +36,9 @@ func (s server) ListTicketRuns(w http.ResponseWriter, r *http.Request, _, ticket
 		if shown.Question != nil && run.Work != nil && run.Asked.Kind == runs.KindCommand {
 			shown.Question.FilesChanged = &run.Work.Files
 		}
+		if run.StoppedBy != "" {
+			shown.StoppedBy = &run.StoppedBy
+		}
 		if run.HoldReason != "" {
 			shown.HoldReason = &run.HoldReason
 		}

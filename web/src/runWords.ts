@@ -145,6 +145,8 @@ export function runWords(
     case "finished":
       return "It says that it has finished.";
     default:
+      if (run.reason === "person" && run.stoppedBy)
+        return `${run.stoppedBy} stopped it.`;
       return (
         reasons[run.reason]?.replaceAll(
           toolNames.claude,
@@ -243,7 +245,9 @@ function waitingWords(
 
 // The first ones come from the server, and the others from the computer.
 const reasons: Record<string, string> = {
-  person: "Somebody stopped it.",
+  // Without a name, see stoppedBy above. Then nobody pressed Stop.
+  person:
+    "Its computer stopped it. The program there was closed, or had no connection for too long.",
   "no-right":
     "It was stopped, because the person who started it may no longer use the agent here, or its owner can't see the ticket.",
   "agent-archived": "It was stopped, because the agent was archived.",

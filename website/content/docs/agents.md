@@ -43,11 +43,16 @@ At first only you can use your agent. On the agent's page, "Share with" adds a p
 
 Agents on your computer may work only in copies of folders that you approved. Each must be the top folder of a Git project.
 
-1. On the computer, open the project's folder in a terminal.
-2. Type the command that the agent's page shows, such as `workbench-runner allow APP .`, where APP is the project's prefix.
-3. Read what it asks, and type yes.
+1. In Workngn, create the project if it doesn't exist yet. The agent's page shows the command only then.
+2. On the computer, open the project's folder in a terminal.
+3. Type the command that the agent's page shows, such as `workbench-runner allow APP .`, where APP is the project's prefix.
+4. Read what it asks, and type yes.
 
 For project rules, the runner checks files committed in the project's top folder. It looks for `CLAUDE.md` first, then `AGENTS.md`. Everyone who can see the ticket can read the text the agent gets.
+
+## While an agent works
+
+Keep the computer awake and the runner's window open. If you close the window, or the computer sleeps for more than a few minutes, the run ends. What the agent has changed until then stays on the computer, and the ticket offers to continue from there.
 
 ## Choose rules for the project
 
@@ -61,7 +66,9 @@ Before you type yes, it says what these rules mean.
 
 ## Choose the limits
 
-Without a change, a run may work for 60 minutes and cost an estimated US$10, and all runs on the computer together may cost an estimated US$50 a day. To change this, type `workbench-runner rules --change` on the computer. The highest you can choose is 240 minutes, US$50 for a run and US$200 a day. Before you confirm a start, the page shows the time and cost limits for that run.
+Without a change, a run may work for 60 minutes and cost an estimated US$10, and all runs on the computer together may cost an estimated US$50 a day. To change this, type `workbench-runner rules --change` on the computer. The highest you can choose is 240 minutes, US$50 for a run and US$200 a day. New limits count from the next run on. Before each start, the page names the limits for one run on that computer.
+
+If a run is stopped or cut off, nobody knows what it really cost. So it counts with the whole limit of a run. After a few of those, the day's limit can be reached, and new runs wait until the next day. You can raise the limit if you don't want to wait.
 
 ## Give it skills
 

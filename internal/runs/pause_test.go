@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -133,6 +134,53 @@ func TestARunPausesAndGoesOn(t *testing.T) {
 	w.expect(next, Waiting, "")
 	if got, err := w.runs.Take(t.Context(), w.laptop, w.taking()); err != nil || got == nil || got.ID != next.ID {
 		t.Errorf("%+v, %v", got, err)
+	}
+}
+
+// The computer counts only since the agent's last question. People read about the whole run.
+func TestTheSummaryIsAboutTheWholeRun(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	first := stretch(1, 2)
+	first.Summary = &Summary{Said: "I must know something.", Ran: 6, Commands: []Command{{"a", false}, {"b", false}, {"c", false}, {"go vet", false}, {"go test", true}}}
+	run := w.working()
+	for range 2 { // the first answer got lost, and nothing counts twice
+		if _, err := w.runs.Pause(t.Context(), w.laptop, run.ID, first, which); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := w.answer(w.ana, run, 1, "The older one"); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := w.runs.Take(t.Context(), w.laptop, w.goesOn()); err != nil || again == nil {
+		t.Fatalf("%+v, %v", again, err)
+	}
+	// It ran nothing after the answer, but it changed files.
+	if _, err := w.runs.Pause(t.Context(), w.laptop, run.ID, stretch(2, 1), which); err != nil {
+		t.Fatal(err)
+	}
+	list, err := w.runs.OfTicket(t.Context(), w.acme, w.bo, run.TicketID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if sum := list[0].Summary; sum == nil || sum.Said != "Changed: a" || sum.Ran != 6 || len(sum.Commands) != 5 || !sum.ChangedAfter {
+		t.Errorf("after an answer without commands: %+v", sum)
+	}
+	if err := w.answer(w.ana, run, 2, "The older one"); err != nil {
+		t.Fatal(err)
+	}
+	if again, err := w.runs.Take(t.Context(), w.laptop, w.goesOn()); err != nil || again == nil {
+		t.Fatalf("%+v, %v", again, err)
+	}
+	last := stretch(3, 1)
+	last.Summary = &Summary{Said: "Done.", Ran: 2, Commands: []Command{{"go test", false}, {"make", false}}}
+	if _, err := w.runs.End(t.Context(), w.laptop, run.ID, last); err != nil {
+		t.Fatal(err)
+	}
+	list, err = w.runs.OfTicket(t.Context(), w.acme, w.bo, run.TicketID)
+	want := []Command{{"b", false}, {"c", false}, {"go vet", false}, {"go test", false}, {"make", false}}
+	if sum := list[0].Summary; err != nil || sum.Ran != 8 || !slices.Equal(sum.Commands, want) || sum.ChangedAfter {
+		t.Errorf("at the end: %+v, %v", sum, err)
 	}
 }
 

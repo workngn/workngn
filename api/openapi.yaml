@@ -10078,6 +10078,9 @@ components:
           $ref: "#/components/schemas/Author"
         starter:
           $ref: "#/components/schemas/Author"
+        stoppedBy:
+          description: The name of the person who stopped it. Missing if nobody did
+          type: string
         computerName:
           description: Missing until a computer has taken it
           type: string

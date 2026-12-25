@@ -161,6 +161,25 @@ func TestARunGetsTheOwnersLimits(t *testing.T) {
 	}
 }
 
+// The owner chooses other limits in a second window while the computer is online. The server hears them before
+// the next usual question, because the page names them before a start.
+func TestNewLimitsAreToldAtOnce(t *testing.T) {
+	t.Parallel()
+	folder := t.TempDir()
+	q := &queue{}
+	w, _ := newWorker(t, q, folder)
+	w.pause = func() <-chan time.Time { return nil } // only the change can wake it
+	w.chosen = w.spent.watch(t.Context(), time.Millisecond)
+	stop := working(t, w)
+	defer stop()
+	says := func(minutes int) func() bool {
+		return func() bool { return q.limits != nil && q.limits.Minutes == minutes }
+	}
+	q.until(t, "it says the usual limits", says(60))
+	setLimits(t, folder, limits{Minutes: 30, Cost: 2, Day: 5})
+	q.until(t, "it says the new ones", says(30))
+}
+
 // With limits that nobody can read, nothing starts. The computer names the file.
 func TestUnreadableLimits(t *testing.T) {
 	t.Parallel()

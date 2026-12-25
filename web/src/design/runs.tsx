@@ -372,7 +372,8 @@ export function LinesChanged(props: { added: number; removed: number }) {
         −{props.removed}
       </span>
       <span className="w-hidden-text">
-        {props.added} lines added, {props.removed} removed
+        {props.added} {props.added === 1 ? "line" : "lines"} added,{" "}
+        {props.removed} removed
       </span>
     </span>
   );

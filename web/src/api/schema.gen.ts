@@ -3835,6 +3835,8 @@ export interface components {
             number: number;
             agent: components["schemas"]["Author"];
             starter: components["schemas"]["Author"];
+            /** @description The name of the person who stopped it. Missing if nobody did */
+            stoppedBy?: string;
             /** @description Missing until a computer has taken it */
             computerName?: string;
             /** @description The owner of that computer. Only they can merge the work */
