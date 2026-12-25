@@ -2,6 +2,7 @@ import { drawing } from "../design.ts";
 import type { Entry } from "../entries.ts";
 import { html } from "../html.ts";
 import { site } from "../site.ts";
+import { featureList, searchFeatures } from "./features.ts";
 import { type Page, showDate } from "./layout.ts";
 import { channelWindow, stepShots } from "./mocks.ts";
 import { labelList, planned, worksToday } from "./states.ts";
@@ -84,14 +85,7 @@ const today = [
     "Unread marks and inbox",
     "Find what is new and what waits for you, on every device you use.",
   ],
-  [
-    "Search",
-    "Find messages and tickets by their words, writer, place or date.",
-  ],
-  [
-    "Quick switcher",
-    "Jump to any channel, person, project or ticket with the keyboard.",
-  ],
+  ...searchFeatures,
   [
     "Live updates",
     "New messages appear by themselves, also after a lost connection.",
@@ -214,8 +208,8 @@ ${channelWindow}
 <p class="lead">"Works today" means that it's built and tested. There is no release yet, so don't use it for important data.</p>
 <img class="w-scene scene" src="/scenes/desk-by-window-strip.webp" width="1672" height="523" alt="" loading="lazy" decoding="async">
 <div class="states">
-<div class="w-card now"><h3>Works today</h3>${list(today, "icon-finished")}</div>
-<div class="w-card w-card-soft"><h3>Planned</h3>${list(later, "icon-waiting")}<p>In this order. We don't promise dates.</p></div>
+<div class="w-card now"><h3>Works today</h3>${featureList(today, "icon-finished")}</div>
+<div class="w-card w-card-soft"><h3>Planned</h3>${featureList(later, "icon-waiting")}<p>In this order. We don't promise dates.</p></div>
 </div>
 <p class="more">The <a href="/features/">features</a> have everything by area. Read <a href="/agents/">how agents work and stay safe</a>, how you <a href="/your-server/">run your own server</a>, and what is <a href="/open-source/">open source</a>.</p>
 </section>
@@ -232,6 +226,3 @@ ${channelWindow}
 </section>`,
   };
 }
-
-const list = (lines: readonly (readonly [string, string])[], icon: string) =>
-  html`<dl>${lines.map(([name, text]) => html`<div><dt>${drawing(icon)}${name}</dt><dd>${text}</dd></div>`)}</dl>`;

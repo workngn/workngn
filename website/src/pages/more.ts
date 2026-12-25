@@ -1,6 +1,6 @@
-import { drawing } from "../design.ts";
 import { type Html, html } from "../html.ts";
 import { site } from "../site.ts";
+import { featureList, type Lines, searchFeatures } from "./features.ts";
 import type { Page } from "./layout.ts";
 import { planned, worksToday } from "./states.ts";
 
@@ -8,15 +8,10 @@ import { planned, worksToday } from "./states.ts";
 // how to run it, and what is open. Every sentence says what is true today.
 // "Works today" only stands where the changelog has told about it.
 
-type Lines = readonly (readonly [name: string, text: string])[];
-
-const list = (lines: Lines, icon: string) =>
-  html`<dl>${lines.map(([name, text]) => html`<div><dt>${drawing(icon)}${name}</dt><dd>${text}</dd></div>`)}</dl>`;
-
 const both = (now: Lines, later: Lines) =>
   html`<div class="states">
-<div class="w-card now"><h3>Works today</h3>${list(now, "icon-finished")}</div>
-${later.length ? html`<div class="w-card w-card-soft"><h3>Planned</h3>${list(later, "icon-waiting")}</div>` : ""}
+<div class="w-card now"><h3>Works today</h3>${featureList(now, "icon-finished")}</div>
+${later.length ? html`<div class="w-card w-card-soft"><h3>Planned</h3>${featureList(later, "icon-waiting")}</div>` : ""}
 </div>`;
 
 const areas: {
@@ -49,14 +44,7 @@ const areas: {
         "Mentions, unread marks and the inbox",
         "See what is new and what waits for you, the same on every device.",
       ],
-      [
-        "Search",
-        "Find messages and tickets by their words, writer, place or date.",
-      ],
-      [
-        "Quick switcher",
-        "Jump to any channel, person, project or ticket with the keyboard.",
-      ],
+      ...searchFeatures,
       [
         "Summaries",
         "An AI service that an owner connects drafts a summary of a thread or of new messages, with links to its sources.",
