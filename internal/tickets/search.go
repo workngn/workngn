@@ -26,6 +26,32 @@ const searchPage = 10 // they stand above the messages that were found, so only 
 // ticketName is a search for one ticket, such as APP-12. A longer number can't exist.
 var ticketName = regexp.MustCompile(`^([A-Za-z]{2,6})-([0-9]{1,9})$`)
 
+// findTickets finds the IDs of one page. It has the same rule for who sees what as selectTicket, because
+// a hidden ticket must not take the place of another one.
+//
+// It asks for the channel of each ticket's thread by itself. With a join, Postgres would rather read all
+// messages of the workspace. And it looks for the number by itself, because "OR" across two tables
+// couldn't use the index of the words.
+const findTickets = `
+	SELECT f.id FROM (
+		SELECT t.id, t.created_at, t.number, p.prefix, p.home_channel_id,
+			(SELECT m.channel_id FROM messages AS m WHERE m.workspace_id = t.workspace_id AND m.id = t.thread_id) AS thread_channel_id
+		FROM tickets AS t JOIN projects AS p ON p.workspace_id = t.workspace_id AND p.id = t.project_id
+		WHERE t.workspace_id = $1
+			AND ($3::text IS NULL OR t.words @@ $3::text::tsquery OR t.id = (
+				SELECT n.id FROM tickets AS n JOIN projects AS q ON q.workspace_id = n.workspace_id AND q.id = n.project_id
+				WHERE n.workspace_id = $1 AND q.prefix = $4 AND n.number = $5))
+			AND ($6 = '' OR t.creator_id = NULLIF($6, '')::uuid AND t.made_by IS NULL)
+			AND ($8::timestamptz IS NULL OR t.created_at >= $8)
+			AND ($9::timestamptz IS NULL OR t.created_at < $9)
+			AND ($10::timestamptz IS NULL OR ((t.created_at, t.id) < ($10, $11::uuid) AND NOT (p.prefix = $4 AND t.number = $5)))
+	) AS f
+	WHERE f.home_channel_id = ANY(ARRAY(SELECT channel_id FROM visible_channels($1, $2)))
+		AND f.thread_channel_id = ANY(ARRAY(SELECT channel_id FROM visible_channels($1, $2)))
+		AND ($7 = '' OR NULLIF($7, '')::uuid IN (f.home_channel_id, f.thread_channel_id))
+		AND ($13 OR NOT EXISTS (SELECT 1 FROM channels AS c WHERE c.id IN (f.home_channel_id, f.thread_channel_id) AND c.private AND c.id IS DISTINCT FROM NULLIF($14, '')::uuid))
+	ORDER BY (f.prefix = $4 AND f.number = $5) DESC, f.created_at DESC, f.id DESC LIMIT $12`
+
 // Search finds tickets that the person may see. selectTicket has the rule for that, so nothing hidden
 // ever leaves the database. The words are looked for in the title and the description. The person is who
 // created the ticket, and the channel is the home of its project or has its thread.
@@ -76,15 +102,8 @@ func SearchIn(ctx context.Context, tx pgx.Tx, workspaceID, userID string, search
 		return page, err
 	}
 	everything, privateID := search.Limits()
-	rows, _ := tx.Query(ctx, selectTicket+`
-			AND ($3::text IS NULL OR t.words @@ $3::text::tsquery OR (p.prefix = $4 AND t.number = $5))
-			AND ($6 = '' OR t.creator_id = NULLIF($6, '')::uuid AND t.made_by IS NULL)
-			AND ($7 = '' OR NULLIF($7, '')::uuid IN (p.home_channel_id, m.channel_id))
-			AND ($8::timestamptz IS NULL OR t.created_at >= $8)
-			AND ($9::timestamptz IS NULL OR t.created_at < $9)
-			AND ($10::timestamptz IS NULL OR ((t.created_at, t.id) < ($10, $11::uuid) AND NOT (p.prefix = $4 AND t.number = $5)))
-			AND ($13 OR NOT EXISTS (SELECT 1 FROM channels AS c WHERE c.id IN (p.home_channel_id, m.channel_id) AND c.private AND c.id IS DISTINCT FROM NULLIF($14, '')::uuid))
-		ORDER BY (p.prefix = $4 AND t.number = $5) DESC, t.created_at DESC, t.id DESC LIMIT $12`,
+	rows, _ := tx.Query(ctx, selectTicket+` AND t.id = ANY(ARRAY(`+findTickets+`))
+		ORDER BY (p.prefix = $4 AND t.number = $5) DESC, t.created_at DESC, t.id DESC`,
 		workspaceID, userID, query, prefix, number, search.PersonID, search.ChannelID,
 		unlessZero(search.From), unlessZero(search.Until), below, last, searchPage+1, everything, privateID) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Ticket])

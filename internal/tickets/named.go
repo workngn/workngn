@@ -54,7 +54,11 @@ func (s *Service) Named(ctx context.Context, workspaceID, userID string, names [
 		projectIDs, numbers = append(projectIDs, project.ID), append(numbers, number)
 	}
 	// This also runs without any name, so that the time says nothing about the projects.
-	rows, _ := s.db.Query(ctx, selectForLists+` AND (t.project_id, t.number) IN (SELECT * FROM unnest($3::uuid[], $4::integer[]))
+	// The IDs come from a query of their own. selectForLists joins so many tables that Postgres would read
+	// the thread of every ticket before it looked at the numbers.
+	rows, _ := s.db.Query(ctx, selectForLists+` AND t.id = ANY(ARRAY(
+			SELECT n.id FROM tickets AS n JOIN unnest($3::uuid[], $4::integer[]) AS name (project_id, number)
+				ON n.workspace_id = $1 AND n.project_id = name.project_id AND n.number = name.number))
 		ORDER BY p.prefix, t.number`, workspaceID, userID, projectIDs, numbers) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Ticket])
 	if err != nil {

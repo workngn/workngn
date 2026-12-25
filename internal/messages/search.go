@@ -91,6 +91,8 @@ type SearchPage struct {
 //
 // The names of files are a search of their own, because one with "OR" couldn't use the indexes.
 // An agent, which always has a scope, finds only texts.
+//
+// The channels come as a list. With a join, Postgres may look up every message once for each channel.
 const findWords = `
 	SELECT id::text, channel_id::text FROM (
 		(` + fitting + ` AND ($3::text IS NULL OR m.words @@ $3::text::tsquery) ORDER BY m.number DESC LIMIT $9)
@@ -104,7 +106,7 @@ const findWords = `
 const fitting = `
 	SELECT m.id, m.channel_id, m.number FROM messages AS m
 	WHERE m.workspace_id = $1 AND m.deleted_at IS NULL AND NOT m.notice
-		AND m.channel_id IN (SELECT channel_id FROM visible_channels($1, $2))
+		AND m.channel_id = ANY(ARRAY(SELECT channel_id FROM visible_channels($1, $2)))
 		AND ($4::uuid IS NULL OR m.author_id = $4 AND m.agent_id IS NULL)
 		AND ($5::uuid IS NULL OR m.channel_id = $5)
 		AND ($6::timestamptz IS NULL OR m.sent_at >= $6)
