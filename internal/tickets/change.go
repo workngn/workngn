@@ -24,6 +24,8 @@ var (
 	ErrInvalidAssignee = errors.New("a ticket can only be assigned to someone who can see it")
 	// ErrChangedMeanwhile protects a title that the person hasn't seen yet.
 	ErrChangedMeanwhile = errors.New("someone else changed the title in the meantime")
+	// ErrNoStart means that somebody said yes to a start, but the ticket has another status or agent now.
+	ErrNoStart = errors.New("the ticket was moved in the meantime, so no agent can start on it")
 	// ErrDescriptionChanged protects a description that the person hasn't seen yet.
 	ErrDescriptionChanged = errors.New("someone else changed the description in the meantime")
 	errTwoAssignees       = fmt.Errorf("%w, and only to one", ErrInvalidAssignee)
@@ -44,6 +46,7 @@ type Changes struct {
 	AddLabels, RemoveLabels []string
 	Place                   *Place // without one, a ticket with a new status goes to the top of that column
 	Yes                     *Yes   // needed if this starts an agent
+	Seen                    Seen   // what the yes was based on
 	suggestedBy             string // the agent whose suggestion the person accepts, or empty
 }
 
@@ -148,6 +151,11 @@ func (s *Service) change(ctx context.Context, tx pgx.Tx, workspaceID, userID str
 	if len(lines) == 0 && after.Place == before.Place {
 		return before, nil
 	}
+	// The yes was for the ticket that the person saw. Now it could stop an agent that someone else has just
+	// started, or pay for the same work twice.
+	if changes.Yes != nil && (changes.Seen != Seen{before.Status, before.AgentID} || !starts(before, after)) {
+		return Ticket{}, ErrNoStart
+	}
 	if after.AssigneeID != before.AssigneeID && after.AssigneeID != "" {
 		if err := checkAssignee(ctx, tx, workspaceID, after.AssigneeID, home, before.ChannelID); err != nil {
 			return Ticket{}, err
@@ -226,10 +234,15 @@ func (s *Service) moveRun(ctx context.Context, tx pgx.Tx, workspaceID, userID st
 			return err
 		}
 	}
-	if after.AgentID != "" && after.Status == Todo && (other || before.Status != Todo) {
+	if starts(before, after) {
 		return s.runs.StartTicket(ctx, tx, workspaceID, before.ProjectID, before.ID, after.AgentID, userID, yes)
 	}
 	return nil
+}
+
+// starts says whether an agent begins to work because of a change.
+func starts(before, after Ticket) bool {
+	return after.AgentID != "" && after.Status == Todo && (before.AgentID != after.AgentID || before.Status != Todo)
 }
 
 // StopRun is for a person who presses Stop. If the run was still waiting, its ticket goes to Backlog.

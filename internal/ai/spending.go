@@ -406,12 +406,15 @@ func (s *Services) limit(ctx context.Context, workspaceID string) (limit Money, 
 // Notice tells an owner that 80% of the monthly limit is used.
 type Notice struct {
 	Show        bool
+	Stopped     bool // what is left is too little for any request
 	Month       time.Time
 	Used, Limit Money
 }
 
-// Notice says whether this owner should see it. A running request doesn't count here, because it
-// will probably cost much less than what is reserved for it, and then the notice would go away again.
+// Notice says whether this owner should see it. With a very small limit, no request may fit any more long
+// before 80%, because each must fit with its highest possible cost. So that counts too. A running request
+// doesn't count here, because it will probably cost much less than what is reserved for it, and then the
+// notice would go away again.
 func (s *Services) Notice(ctx context.Context, workspace workspaces.Workspace, userID string) (Notice, error) {
 	if workspace.Role != workspaces.Owner {
 		return Notice{}, workspaces.ErrOwnersOnly
@@ -430,8 +433,51 @@ func (s *Services) Notice(ctx context.Context, workspace workspaces.Workspace, u
 		workspace.ID, notice.Month, now.Add(-lostAfter), userID).Scan(&notice.Used, &closed); err != nil {
 		return Notice{}, fmt.Errorf("read AI use: %w", err)
 	}
-	notice.Show = !closed && limit > 0 && notice.Used*5 >= limit*4
+	least, err := s.leastCost(ctx, workspace.ID)
+	if err != nil {
+		return Notice{}, fmt.Errorf("read what AI help costs: %w", err)
+	}
+	notice.Stopped = least > 0 && notice.Used+least > limit
+	notice.Show = !closed && limit > 0 && (notice.Used*5 >= limit*4 || notice.Stopped)
 	return notice, nil
+}
+
+// leastCost returns the highest possible cost of the smallest request, for the cheapest kind of help that is
+// on. Below that, nothing goes out. It's 0 if nothing is on, or if one costs nothing or has no price.
+func (s *Services) leastCost(ctx context.Context, workspaceID string) (least Money, err error) {
+	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		for i, orders := range []string{threadOrders, draftOrders} {
+			service, model, err := s.chosen(ctx, tx, workspaceID, []Kind{Summaries, Drafts}[i])
+			if errors.Is(err, ErrOff) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			price, err := s.priceOf(ctx, tx, service.Service, model, s.settings.Now())
+			if errors.Is(err, ErrNoPrice) {
+				least = 0
+				return nil // that is another problem, and the page says so elsewhere
+			}
+			if err != nil {
+				return err
+			}
+			_, body, err := connected{company: service.Company, base: service.Address}.question(model, orders, "", answerLength)
+			if err != nil {
+				return err
+			}
+			cost := price.Cost(highest(service.Company, body, answerLength))
+			if cost == 0 {
+				least = 0
+				return nil
+			}
+			if least == 0 || cost < least {
+				least = cost
+			}
+		}
+		return nil
+	})
+	return least, err
 }
 
 // CloseNotice keeps the notice away from this owner until next month.

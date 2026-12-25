@@ -158,7 +158,7 @@ function ReadRun(
             Run {run.number}
             {run.computerName && ` on ${run.computerName}`}
           </span>
-          <RunState state={lookOf(run)} />
+          <RunState state={lookOf(run, agents, accountId)} />
         </p>
         {first !== run.number && (
           <p>

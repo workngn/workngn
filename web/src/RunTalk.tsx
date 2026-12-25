@@ -114,7 +114,10 @@ export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
   const id = useId();
   const [round, setRound] = useState(0); // an empty field after each comment
   const field = useRef<HTMLDivElement>(null);
-  if (!open && comments.length === 0 && !problem) return null;
+  // Someone else can decide while this person still writes. Their words must not vanish with the field.
+  const left = open ? [] : [...talk.drafts].filter(([, text]) => text.trim());
+  if (!open && comments.length === 0 && !problem && left.length === 0)
+    return null;
   return (
     <section className="talk" aria-labelledby={id}>
       <h2 id={id}>Comments</h2>
@@ -141,6 +144,16 @@ export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
           />
         </div>
       )}
+      {left.map(([key, text]) => (
+        <LongField
+          key={key}
+          label="Your comment that wasn't added"
+          hint="Someone has decided about this result or let the agent go on meanwhile, so nobody can comment on it any more. Copy your text if you still need it, for example into the ticket's thread."
+          rows={3}
+          value={text}
+          readOnly
+        />
+      ))}
     </section>
   );
 }

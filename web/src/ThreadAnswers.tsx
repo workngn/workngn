@@ -23,14 +23,14 @@ export const ThreadAnswersContext = createContext<Context | undefined>(
   undefined,
 );
 
-/** The server writes the line: "Claude needs you on APP-12". An older one of the run says other things. */
-const asks = " needs you on ";
+/** The server writes the line: "Claude has a question on APP-12". Until 26 December 2026 it was "needs you on". */
+const asks = / (has a question|needs you) on /;
 
-/** Below our line "Claude needs you": what the agent asked, and who answered. Else nothing. */
+/** Below that line: what the agent asked, and who answered. Else nothing. */
 export function QuestionInThread({ message }: { message: Message }) {
   const context = useContext(ThreadAnswersContext);
   const question = context?.runs.find((run) => isAbout(message, run))?.question;
-  if (!message.notice || !question || !message.text.includes(asks)) return null;
+  if (!message.notice || !question || !asks.test(message.text)) return null;
   return (
     <div className="run-question-in-thread">
       <Card soft>

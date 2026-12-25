@@ -163,7 +163,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | You get a direct message | Yes | Yes |
 | Reply in a thread you follow | Yes | No |
 | A ticket is assigned to you | Yes | Yes |
-| An agent you started needs you | Yes | Yes |
+| An agent you started has a question | Yes | Yes |
 | An agent on your computer wants to run a command that needs your yes | Yes | Yes |
 | An agent you started finishes, fails or is interrupted | Yes | Yes |
 | A limit or someone else stops an agent you started, while it works | Yes | Yes |

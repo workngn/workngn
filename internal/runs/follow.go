@@ -64,8 +64,8 @@ func (s *Service) move(ctx context.Context, tx pgx.Tx, held tickets.Held, run Ru
 // say writes a line about the run into its ticket's thread. We write it, never the agent, so a tricked
 // agent can't talk to people there. It has nothing that the agent or its computer wrote, only a number.
 // The person who started the run finds the end in their inbox, and before that each question, if they can
-// still see the ticket and didn't stop the run themselves. The owner of the computer also finds each request
-// for a command there, because nobody else can decide about it. It's the last step, because of the inbox.
+// still see the ticket and didn't stop the run themselves. Only the owner of the computer finds a request
+// for a command or a tool there, because nobody else can decide about it. It's the last step, because of the inbox.
 func (s *Service) say(ctx context.Context, tx pgx.Tx, held tickets.Held, run Run) error {
 	var agent, stopper string
 	err := tx.QueryRow(ctx, "SELECT a.name, coalesce(r.stop_asked_by::text, '') FROM runs AS r JOIN agents AS a ON a.id = r.agent_id WHERE r.id = $1", run.ID).Scan(&agent, &stopper)
@@ -81,7 +81,11 @@ func (s *Service) say(ctx context.Context, tx pgx.Tx, held tickets.Held, run Run
 	}
 	line := agent + " " + lines[run.State] + " " + held.Name
 	if held.Thread != nil {
-		if err := held.Thread.PostRun(ctx, run.ID, run.StarterID, line+changedFiles(run), run.State == Working); err != nil {
+		forAll := line
+		if run.State == Paused { // most of those who read the thread can't answer
+			forAll = agent + " has a question on " + held.Name
+		}
+		if err := held.Thread.PostRun(ctx, run.ID, run.StarterID, forAll+changedFiles(run), run.State == Working); err != nil {
 			return err
 		}
 	}
@@ -111,12 +115,13 @@ func (s *Service) say(ctx context.Context, tx pgx.Tx, held tickets.Held, run Run
 	return inbox.Add(ctx, tx, run.WorkspaceID, news)
 }
 
-// askedPeople returns who hears about the newest question of a run.
+// askedPeople returns who hears about the newest question of a run: only somebody who can answer it. That is
+// the starter, and for a command or a tool the owner of the computer.
 func askedPeople(ctx context.Context, tx pgx.Tx, run Run) (people []string, err error) {
 	err = tx.QueryRow(ctx, `
-		SELECT array_agg(DISTINCT person::text) FROM (SELECT $2::uuid AS person UNION ALL
-			SELECT c.user_id FROM runs AS r JOIN computers AS c ON c.id = r.computer_id
-			WHERE r.id = $1 AND (SELECT q.kind FROM run_questions AS q WHERE q.run_id = r.id ORDER BY q.number DESC LIMIT 1) <> 'question') AS all_of_them`,
+		SELECT ARRAY[CASE WHEN (SELECT q.kind FROM run_questions AS q WHERE q.run_id = r.id ORDER BY q.number DESC LIMIT 1) <> 'question'
+			THEN c.user_id ELSE $2::uuid END]::text[]
+		FROM runs AS r JOIN computers AS c ON c.id = r.computer_id WHERE r.id = $1`,
 		run.ID, run.StarterID).Scan(&people)
 	if err != nil {
 		return nil, fmt.Errorf("look for who can answer: %w", err)

@@ -132,19 +132,20 @@ func TestARunFromBeginningToEnd(t *testing.T) {
 	ana.expect("GET", ticket+"/runs", "", 200, `"summary":{"changedAfter":true,"commands":[{"failed":true,"text":"go test"}],"cut":false,"ran":1,"said":"Changed: it"}`)
 
 	// The next one stops when somebody takes the agent off. Everyone who sees the ticket can do that.
-	ana.expect("PATCH", ticket, `{"status":"todo"`+yes+`}`, 200, "")
+	ana.expect("PATCH", ticket, `{"status":"todo"`+ana.yes(ticket)+`}`, 200, "")
 	ana.expect("PATCH", ticket, `{"status":"in_progress"}`, 200, "") // nobody works on it, so it ends
 	if all := ana.runs(ticket); len(all) != 2 || all[0].State != "stopped" {
 		t.Errorf("%+v", all)
 	}
-	ana.expect("PATCH", ticket, `{"status":"todo"`+yes+`}`, 200, "")
+	ana.expect("PATCH", ticket, `{"status":"todo"`+ana.yes(ticket)+`}`, 200, "")
+	seen := strings.Replace(ana.yes(ticket), `"ticketAgentId":"`+claude.Id+`"`, `"ticketAgentId":""`, 1) // in Todo, without the agent
 	ana.expect("PATCH", ticket, `{"agentId":""}`, 200, "")
 	if all := ana.runs(ticket); len(all) != 3 || all[0].Number != 3 || all[0].State != "stopped" {
 		t.Errorf("%+v", all)
 	}
 	ana.expect("GET", ticket+"/changes", "", 200, `"from":"Claude"`)
 	bo.expect("PATCH", ticket, give, 409, `"start_needs_yes"`) // it is still in Todo, so this starts it too
-	bo.expect("PATCH", ticket, strings.TrimSuffix(give, "}")+yes+"}", 200, "")
+	bo.expect("PATCH", ticket, strings.TrimSuffix(give, "}")+seen+"}", 200, "")
 	bo.expect("PATCH", ticket, `{"assigneeId":"`+people["Ana"].Id+`"}`, 200, `"kind":"person"`)
 	if all := ana.runs(ticket); len(all) != 4 || all[0].State != "stopped" {
 		t.Errorf("%+v", all)
@@ -440,4 +441,93 @@ func TestAnAgentLooksThingsUp(t *testing.T) {
 	ana.expect("POST", decision, `{"decision":"accept"}`, 200, `"title":"Third"`)
 	bo.expect("POST", decision, `{"decision":"decline"}`, 409, `"changed_meanwhile"`)
 	ana.expect("GET", third+"/changes", "", 200, `"suggestedBy":{"id":"`+claude.Id+`","name":"Claude"},"to":"Third"`)
+}
+
+// Two people start two agents on the same ticket. The second one's page is a moment old. Its yes must not end
+// the work that the first one has just started.
+func TestALateYesStopsNobodysRun(t *testing.T) {
+	t.Parallel()
+	ana, _, acme, general := twoInAcme(t)
+	laptop := ana.connected(acme)
+	claude, betty := ana.newAgent(acme, "Claude", laptop.id), ana.newAgent(acme, "Betty", laptop.id)
+	project := ana.createProject(acme, "APP", strings.TrimPrefix(general, acme+"/channels/"))
+	laptop.expect("PUT", runnerFolders, folderList(approvalOne, project, "app"), 200, "")
+	ticket := acme + "/tickets/" + ana.createTicket(acme+"/projects/"+project, `{"id":"`+newID()+`","title":"Login fails"}`).Id
+	yesTo := func(agent string) string {
+		t.Helper()
+		var preview struct{ Start json.RawMessage }
+		if err := json.Unmarshal([]byte(strings.TrimPrefix(ana.read("GET", ticket+"/run-preview?agentId="+agent, ""), "200 ")), &preview); err != nil || preview.Start == nil {
+			t.Fatal(err)
+		}
+		return `{"agentId":"` + agent + `","start":` + string(preview.Start) + `}`
+	}
+	first, late := yesTo(claude.Id), yesTo(betty.Id)
+	ana.expect("PATCH", ticket, first, 200, "")
+	laptop.expect("POST", "/api/v1/runner/claims", fmt.Sprintf(`{"question":{"start":1,"count":1},"claim":"%s","projects":["%s"],"places":1}`, messageID(7), project), 200, `"id"`)
+	ana.expect("GET", ticket, "", 200, `"status":"in_progress"`)
+	ana.expect("PATCH", ticket, late, 409, `"changed_meanwhile"`)
+	ana.expect("PATCH", ticket, first, 200, "") // the same again, because the answer can get lost
+	if run := ana.runs(ticket)[0]; run.State != "working" || run.Stopping || run.Agent.Name != "Claude" {
+		t.Errorf("%+v", run)
+	}
+}
+
+// Two people have the question open for the same ticket in Backlog, and the first one has said yes. What the
+// second one agreed to isn't true any more, so nothing stops, and nobody pays for the same work twice.
+func TestAYesIsForTheTicketThatWasSeen(t *testing.T) {
+	t.Parallel()
+	for _, state := range []string{"waiting", "working", "paused", "finished"} {
+		for _, other := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, other agent %v", state, other), func(t *testing.T) {
+				t.Parallel()
+				ana, _, acme, general := twoInAcme(t)
+				laptop := ana.connected(acme)
+				claude, betty := ana.newAgent(acme, "Claude", laptop.id), ana.newAgent(acme, "Betty", laptop.id)
+				project := ana.createProject(acme, "APP", strings.TrimPrefix(general, acme+"/channels/"))
+				laptop.expect("PUT", runnerFolders, folderList(approvalOne, project, "app"), 200, "")
+				ticket := acme + "/tickets/" + ana.createTicket(acme+"/projects/"+project, `{"id":"`+newID()+`","title":"Login fails","status":"backlog"}`).Id
+				yesTo := func(agent string) string {
+					t.Helper()
+					var preview struct{ Start json.RawMessage }
+					if err := json.Unmarshal([]byte(strings.TrimPrefix(ana.read("GET", ticket+"/run-preview?agentId="+agent, ""), "200 ")), &preview); err != nil || preview.Start == nil {
+						t.Fatal(err)
+					}
+					return `{"status":"todo","agentId":"` + agent + `","start":` + string(preview.Start) + `}`
+				}
+				chosen := claude.Id
+				if other {
+					chosen = betty.Id
+				}
+				first, late := yesTo(claude.Id), yesTo(chosen)
+				ana.expect("PATCH", ticket, first, 200, `"status":"todo"`)
+				run := ana.runs(ticket)[0]
+				if state != "waiting" {
+					laptop.expect("POST", "/api/v1/runner/claims", fmt.Sprintf(`{"question":{"start":1,"count":1},"claim":"%s","projects":["%s"],"places":1,"goesOn":true}`, messageID(7), project), 200, run.Id)
+				}
+				switch state {
+				case "paused":
+					laptop.expect("POST", "/api/v1/runner/runs/"+run.Id+"/pause", `{"question":{"text":"Which one?","choices":[]},"result":{"stretch":1,"state":"finished","reason":"","detail":"","version":"2.1.400","model":"m","cost":2,"costKnown":true,
+						"summary":{"said":"Changed: it","cut":false,"ran":0,"commands":[],"changedAfter":false},"work":{"folder":"APP-1-1","branch":"agent/APP-1-1","commit":"abc","saved":true,"files":1,"hidden":0,"leftOut":[],"secret":[],"hooks":[],"unclear":[]}}}`, 204, "")
+				case "finished":
+					ana.changedFile(run.Id, "a.go")
+					ana.expect("PATCH", ticket, `{"status":"in_review"}`, 200, "")
+				}
+				before := ana.read("GET", ticket, "")
+				if state == "waiting" && !other {
+					ana.expect("PATCH", ticket, late, 200, "") // it's what they wanted
+				} else {
+					ana.expect("PATCH", ticket, late, 409, `"changed_meanwhile"`)
+				}
+				if after := ana.read("GET", ticket, ""); after != before {
+					t.Errorf("the ticket was %s and is %s", before, after)
+				}
+				if now := ana.runs(ticket); len(now) != 1 || now[0].State != api.AgentRunState(state) || now[0].Stopping || now[0].Agent.Name != "Claude" {
+					t.Errorf("%+v", now)
+				}
+				if state == "finished" { // whoever sees that it's in review may still want another try
+					ana.expect("PATCH", ticket, yesTo(chosen), 200, `"status":"todo"`)
+				}
+			})
+		}
+	}
 }

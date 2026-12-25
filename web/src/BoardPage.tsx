@@ -93,9 +93,13 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
     setResult((old) =>
       old?.ok ? { ...old, tickets: putTicket(old.tickets, ticket, add) } : old,
     );
-  const [change, asked] = useTicketQuestion(api);
   const open = useOpenCard(`${address}/board`);
   const tickets = result?.ok ? result.tickets : [];
+  const [change, asked] = useTicketQuestion(
+    api,
+    (id) => tickets.find((one) => one.id === id),
+    show,
+  );
   const shown = tickets.find((one) => one.id === open.id);
   const nameOfId = (id: string) => {
     const ticket = tickets.find((one) => one.id === id);

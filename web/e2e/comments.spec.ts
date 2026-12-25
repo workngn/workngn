@@ -157,9 +157,15 @@ test("Bo comments on a line, and Ana sends the result back with it", async ({
   await expect(question.locator("pre", { hasText: "Only for" })).toHaveCount(0);
   await ana.page.setViewportSize({ width: 375, height: 800 });
   await fits(ana);
+  await comments(bo).getByRole("textbox").fill("Bo still writes this");
   await question.getByRole("button", { name: "Send back" }).click();
   for (const person of [ana, bo])
     await expect(main(person)).toContainText("Ana sent this back to Claude.");
+  // Nobody can comment any more, but what Bo has typed isn't lost.
+  await expect(bo.button("Add comment")).toHaveCount(0);
+  await expect(
+    comments(bo).getByLabel("Your comment that wasn't added"),
+  ).toHaveValue("Bo still writes this");
   await expect(comments(bo)).toContainText("sent back with run 2");
   await expect(bo.button("Edit your comment")).toHaveCount(0);
 

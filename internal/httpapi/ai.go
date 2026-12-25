@@ -204,7 +204,7 @@ func (s server) GetAINotice(w http.ResponseWriter, r *http.Request, _ string) {
 		return
 	}
 	writeJSON(w, http.StatusOK, api.AINotice{
-		Show: notice.Show, Month: notice.Month.Format(monthFormat), Used: int64(notice.Used), Limit: int64(notice.Limit),
+		Show: notice.Show, Stopped: notice.Stopped, Month: notice.Month.Format(monthFormat), Used: int64(notice.Used), Limit: int64(notice.Limit),
 	})
 }
 

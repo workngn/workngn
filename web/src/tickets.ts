@@ -45,9 +45,13 @@ export type TicketList =
 /** A run that waits for this person: with a question for an answer, and else for a decision. */
 export type MyRun = components["schemas"]["MyRun"];
 export type MyRunList = { ok: true; runs: MyRun[] } | Failure;
-/** "needsYes" says that the change would start an agent, and that nobody agreed to it as it is now. */
+/**
+ * "needsYes" says that the change would start an agent, and that nobody agreed to it as it is now.
+ * "changed" says that the ticket isn't any more what the person saw when they were asked.
+ */
 export type TicketResult =
-  { ok: true; ticket: Ticket } | (Failure & { needsYes?: true });
+  | { ok: true; ticket: Ticket }
+  | (Failure & { needsYes?: true; changed?: true });
 /** What to say yes to before an agent starts. */
 export type Preview = components["schemas"]["RunPreview"];
 /** What an agent gets to read about a ticket. */
@@ -434,6 +438,7 @@ async function ticketFrom(
       ...failure(error),
       ...(code === "not_found" && { missing: true }),
       ...(code === "start_needs_yes" && { needsYes: true }),
+      ...(code === "changed_meanwhile" && { changed: true }),
     };
   } catch {
     return failure();
@@ -491,7 +496,15 @@ function isPreview(value: unknown): value is Preview {
   const { start, text, blockedBy } = value as Preview;
   return (
     (blockedBy === undefined || isBlockers(blockedBy)) &&
-    hasTexts(start, ["agentId", "computerId", "text", "model", "level"]) &&
+    hasTexts(start, [
+      "agentId",
+      "computerId",
+      "text",
+      "model",
+      "level",
+      "ticketStatus",
+      "ticketAgentId",
+    ]) &&
     isAgentText(text) &&
     typeof start.minutes === "number" &&
     typeof start.cost === "number"

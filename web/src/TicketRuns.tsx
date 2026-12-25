@@ -39,6 +39,7 @@ import { RunQuestion } from "./RunQuestion";
 import { RunRequests } from "./RunRequests";
 import {
   canWake,
+  leftBehind,
   runAnchor,
   runWords,
   sentWords,
@@ -182,6 +183,7 @@ export function TicketRuns(props: Props) {
               >
                 <OneRun
                   run={run}
+                  look={lookOf(run, agents, accountId)}
                   now={now}
                   open={
                     index === 0 ||
@@ -193,6 +195,7 @@ export function TicketRuns(props: Props) {
                   reason={
                     <>
                       {runWords(run, agent, name, accountId, computers)}
+                      {index === 0 && leftBehind(run, agent, props.status)}
                       {canWake(run, agent, accountId, computers) && (
                         <>
                           {" "}
@@ -394,6 +397,7 @@ function useNow(works: boolean): Date {
 
 type OneRunProps = {
   run: Run;
+  look: ReturnType<typeof lookOf>;
   now: Date;
   open: boolean; // the newest one, and each that still waits or works
   reason: ReactNode;
@@ -402,12 +406,13 @@ type OneRunProps = {
 };
 
 /** A run, whole or closed to one line. The result names the computer too, so it's named only once. */
-function OneRun({ run, now, open, reason, action, children }: OneRunProps) {
+function OneRun(props: OneRunProps) {
+  const { run, look, now, open, reason, action, children } = props;
   const took = costWords(run, now);
   const head = {
     agent: run.agent.name,
     number: run.number,
-    state: lookOf(run),
+    state: look,
   };
   const model = runModelWords(run);
   const started = `Started by ${run.starter.name}${run.computerName && !run.work ? ` on ${run.computerName}` : ""}${run.continues ? `. It goes on from run ${run.continues}` : ""}${model && `. ${model}`}`;

@@ -168,6 +168,7 @@ func (s server) ChangeTicket(w http.ResponseWriter, r *http.Request, _, ticketID
 		if yes.Comments != nil {
 			changes.Yes.Comments = strings.Join(*yes.Comments, ",")
 		}
+		changes.Seen = tickets.Seen{Status: tickets.Status(yes.TicketStatus), AgentID: yes.TicketAgentId}
 		changes.Yes.Workspace = yes.Workspace != nil && *yes.Workspace
 	}
 	changed, err := s.tickets.Change(r.Context(), workspaceOf(r).ID, ticketID, accountOf(r).ID, changes)
@@ -269,6 +270,8 @@ func writeTicketProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusBadRequest, api.InvalidRequest, "The request can't be read.")
 	case errors.Is(err, tickets.ErrChangedMeanwhile):
 		reply(http.StatusConflict, api.ChangedMeanwhile, "Someone else changed the title in the meantime.")
+	case errors.Is(err, tickets.ErrNoStart):
+		reply(http.StatusConflict, api.ChangedMeanwhile, "Someone else has just moved this ticket or started an agent on it, so nothing was changed. Look at it, then decide again.")
 	case errors.Is(err, tickets.ErrDescriptionChanged):
 		reply(http.StatusConflict, api.DescriptionChanged, "Someone else changed the description in the meantime.")
 	case errors.Is(err, tickets.ErrInvalidLink):

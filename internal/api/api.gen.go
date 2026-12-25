@@ -1782,6 +1782,9 @@ type AINotice struct {
 	Month string `json:"month"`
 	Show  bool   `json:"show"`
 
+	// Stopped What is left is too little for any request
+	Stopped bool `json:"stopped"`
+
 	// Used In billionths of a dollar
 	Used int64 `json:"used"`
 }
@@ -4114,6 +4117,12 @@ type RunStart struct {
 
 	// Text Stands for exactly the text in the preview
 	Text string `json:"text"`
+
+	// TicketAgentId The agent that the ticket had then. Empty for none
+	TicketAgentId string `json:"ticketAgentId"`
+
+	// TicketStatus The ticket's status as the person saw it when they were asked. If it or the agent is another one now, nothing changes, and the problem is "changed_meanwhile"
+	TicketStatus TicketStatus `json:"ticketStatus"`
 
 	// Tool What the agent works with. Missing for Claude Code
 	Tool *CodingTool `json:"tool,omitempty"`

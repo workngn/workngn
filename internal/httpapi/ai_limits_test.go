@@ -12,6 +12,7 @@ import (
 	"sync"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"workbench/internal/ai"
 	"workbench/internal/aitest"
@@ -292,5 +293,44 @@ func TestOwnersSeeEachOthersLimitsAndPrices(t *testing.T) {
 	both.Wait()
 	if saved.Load() != 1 {
 		t.Errorf("%d of 2 limits were saved", saved.Load())
+	}
+}
+
+// With a very small limit, the last request that fits ends far below 80%. Owners must still hear that AI help
+// has stopped.
+func TestTheNoticeWithAVerySmallLimit(t *testing.T) {
+	t.Parallel()
+	c := newCrowd(t, 1)
+	c.at(time.Date(2026, 12, 24, 0, 0, 0, 0, time.UTC))
+	notice := func() ai.Notice {
+		t.Helper()
+		notice, err := c.services.Notice(t.Context(), c.workspace, c.people[0])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return notice
+	}
+	c.limit(ai.Dollar / 100) // a summary can cost a little more than 2 cents
+	if notice().Show {
+		t.Error("nothing is on, so nothing has stopped")
+	}
+	if err := c.services.TurnOn(t.Context(), c.workspace, c.people[0], ai.Summaries, c.service.ID, "small"); err != nil {
+		t.Fatal(err)
+	}
+	if got := notice(); !got.Show || !got.Stopped {
+		t.Errorf("no request fits: %+v", got)
+	}
+	c.limit(5 * ai.Dollar / 100)
+	if got := notice(); got.Show || got.Stopped {
+		t.Errorf("two requests fit: %+v", got)
+	}
+	c.sql(`INSERT INTO ai_requests (workspace_id, user_id, month, asked_at, company, address, model, input_price, output_price, cost, settled)
+		VALUES ($1, $2, date_trunc($$month$$, $3::timestamptz AT TIME ZONE $$UTC$$), $3, $$openai$$, $$$$, $$small$$, 1, 1, $4, true)`, c.workspace.ID, c.people[0], *c.now.Load(), 3*ai.Dollar/100)
+	if got := notice(); !got.Show || !got.Stopped {
+		t.Errorf("at 60%%, nothing fits any more: %+v", got)
+	}
+	c.limit(0)
+	if notice().Show {
+		t.Error("the owner switched it off")
 	}
 }

@@ -206,7 +206,7 @@ func TestAQuestionInTheInbox(t *testing.T) {
 	}
 	w.check()
 	lines, _ := w.said(run)
-	w.same("the thread", lines, "Claude started on APP-1", "Claude needs you on APP-1")
+	w.same("the thread", lines, "Claude started on APP-1", "Claude has a question on APP-1")
 	w.same("after the hold", w.told(w.ana))
 
 	// A run that is over needs nobody.
