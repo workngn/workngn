@@ -4,8 +4,14 @@ about: Tell us what you would like to do with Workngn
 labels: enhancement
 ---
 
-**What would you like to do?** The task itself, more than the button you imagine.
+<!-- Delete every part that you can't answer. -->
 
-**How do you do it today?**
+### What you would like to do
+<!-- The task itself, more than the button you imagine. -->
 
-**Who else would need it?**
+
+### How you do it today, and what is hard about it
+
+
+### Who else would need it
+
