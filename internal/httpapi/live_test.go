@@ -108,8 +108,7 @@ func TestAGapWhileConnected(t *testing.T) {
 	}
 }
 
-// The promise of phase 1: two people send 200 messages at the same moment while a page loses its
-// connection 20 times. That page, and one that stays connected, get all 200 once and in the same order.
+// With two people sending at once, use the page that stays connected to check the order after reconnects.
 func TestNothingIsLostOrRepeated(t *testing.T) {
 	t.Parallel()
 	ana, bo, acme, general := twoInAcme(t)

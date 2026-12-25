@@ -72,7 +72,7 @@ CREATE TEMP TABLE tickets_here ON COMMIT DROP AS
 		random() AS state, 1 + floor(random() * 50)::integer AS creator, 1 + floor(random() * 70)::integer AS assignee
 	FROM lines AS l WHERE notice;
 
--- Most work is in two projects, so APP has 6,000 tickets.
+-- Give APP most of the tickets so one board is much busier than the others.
 UPDATE tickets_here SET project = 1 WHERE project IN (3, 4) OR (project = 5 AND n % 2 = 0);
 UPDATE tickets_here AS t SET number = again.number FROM (SELECT id, row_number() OVER (PARTITION BY project ORDER BY n) AS number FROM tickets_here) AS again WHERE t.id = again.id;
 UPDATE lines AS l SET room = 1 + t.project FROM tickets_here AS t WHERE t.thread_id = l.id;

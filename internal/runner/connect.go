@@ -1,5 +1,5 @@
-// Package runner is the part of Workbench on a person's own computer. For now, it connects the
-// computer to a workspace and keeps it online. It can't start anything yet.
+// Package runner connects a person's computer to a workspace and runs agents there
+// under the rules the owner set for each folder.
 package runner
 
 import (

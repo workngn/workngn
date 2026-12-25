@@ -28,8 +28,7 @@ type rules struct {
 	// Approve lets the computer's owner allow single commands on the page. Without a yes, whatever isn't in
 	// Commands is refused, and nobody is asked.
 	Approve bool `json:"approve,omitempty"`
-	// Answers lets agents answer questions in the project's home channel, and quote its code there. Without
-	// a yes, it's off. No command asks for the yes yet, because the owner of Workngn hasn't decided on it.
+	// Answers needs separate permission because an agent can quote project code in the home channel.
 	Answers bool `json:"answers,omitempty"`
 	// OpenCode lets agents that work with OpenCode into this folder. It holds less tightly than Claude Code, so
 	// it needs a yes of its own. Nobody is asked for it yet, because the runner can't start OpenCode. The app has the
