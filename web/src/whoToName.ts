@@ -37,23 +37,24 @@ export function createWhoToName(options: Options): WhoToName {
     ]);
     if (!all.ok || inside?.ok === false) return undefined;
     const here = inside && new Set(inside.people.map(({ id }) => id));
-    const others = all.members.filter(({ id }) => id !== options.me);
-    const people = others.filter(({ id }) => !here || here.has(id));
-    const outside = others
-      .filter((one) => !people.includes(one))
-      .map(({ id, name }) => ({ id, name }));
+    const people: Person[] = [];
+    const outside: Somebody[] = [];
+    for (const person of all.members) {
+      const { id } = person;
+      if (id === options.me) continue;
+      if (here && !here.has(id)) outside.push({ id, name: person.name });
+      else people.push(person);
+    }
+    const shared = sharedNames(people);
     const offered: Choosable[] = people.map((person) => {
-      const twice = people.some(
-        (other) => other.id !== person.id && sameName(other, person),
-      );
       const { id, name } = person;
+      const twice = shared.has(plain(name));
       return twice ? { id, name, note: joined(person) } : { id, name };
     });
     const askable = agents?.agents ?? [];
+    const sharedAgents = sharedNames(askable);
     for (const { id, name, ownerName } of askable) {
-      const twice = askable.some(
-        (other) => other.id !== id && sameName(other, { name }),
-      );
+      const twice = sharedAgents.has(plain(name));
       const note = twice ? `${ownerName}'s agent` : "Agent";
       offered.push({ id, name, agent: true, note });
     }
@@ -71,9 +72,18 @@ export function createWhoToName(options: Options): WhoToName {
 
 const none: AgentsToAsk = { agents: [], minutes: 0, cost: 0 };
 
-type Named = Pick<Person, "name">;
-const sameName = (a: Named, b: Named) =>
-  a.name.normalize().toLowerCase() === b.name.normalize().toLowerCase();
+const plain = (name: string) => name.normalize().toLowerCase();
+function sharedNames(list: Pick<Person, "id" | "name">[]) {
+  const first = new Map<string, string>();
+  const shared = new Set<string>();
+  for (const { id, name } of list) {
+    const key = plain(name);
+    const seen = first.get(key);
+    if (seen === undefined) first.set(key, id);
+    else if (seen !== id) shared.add(key);
+  }
+  return shared;
+}
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 const joined = (person: Person) =>

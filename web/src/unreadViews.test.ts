@@ -174,3 +174,24 @@ test("a muted channel stays in the menu without a mark, but its threads still te
   expect(html).not.toContain(">New<");
   expect(html).toContain("New replies in a thread");
 });
+
+test("300 channels show the same marks as small menus in one pass over places", () => {
+  const groups = Array.from({ length: 100 }, (_, i) => ({
+    channels: [channel(`a${i}`), channel(`b${i}`), channel(`c${i}`)],
+    places: [place(`a${i}`), place(`b${i}`, "t"), place(`b${i}`, "old")],
+  }));
+  const small = groups.map((g) => links(g.channels, g.places)).join("");
+  let reads = 0;
+  const places = groups.flatMap((g) =>
+    g.places.map((p) => ({
+      ...p,
+      get channelId() {
+        reads++;
+        return p.channelId;
+      },
+    })),
+  );
+  const channels = groups.flatMap((g) => g.channels);
+  expect(links(channels, places)).toBe(small);
+  expect(reads).toBe(places.length);
+});
