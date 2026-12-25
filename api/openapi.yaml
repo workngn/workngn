@@ -4,8 +4,20 @@ info:
   title: Workbench API
   version: 0.1.0
   description: |
-    A request can say whose page it comes from, with the header Workbench-Account and the ID of an account. If
-    someone else is signed in by then, for example in another tab, the answer is 401 and nothing happens.
+    Sign-up and sign-in set a session cookie. Keep the cookies the server sets, including renewals.
+    Sessions expire after 30 days without use. For requests that check the session, the optional
+    Workbench-Account header gives the account ID the page expects. A mismatch returns 401.
+    Sign-out also checks this ID if someone is signed in.
+
+    Every request under /api/v1/workspaces/{workspaceId} needs a signed-in workspace member.
+    A missing session gives 401. A hidden workspace, channel or ticket looks missing (404).
+    Even owners can only see private channels and direct messages they belong to.
+    Runner requests use the computer's bearer key instead of a session.
+
+    Send JSON with only the fields listed. The server reads up to 64 KiB unless the operation
+    gives a different limit. Unreadable JSON returns 400 (invalid_request).
+    Unexpected server errors normally return 500 (server_error). Cross-origin writes can be
+    refused with 403 in plain text before the handler runs.
 
 paths:
   /api/v1/health:
@@ -20,7 +32,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/HealthResponse"
         "503":
-          description: The server is working but the database is not
+          description: The database didn't answer successfully within 2 seconds
           content:
             application/json:
               schema:
@@ -30,6 +42,7 @@ paths:
     post:
       operationId: signUp
       summary: Create an account and sign in
+      description: Unless sign-up is open, the first account may need a setup code and later accounts need an invite link.
       requestBody:
         required: true
         content:
@@ -72,6 +85,7 @@ paths:
     post:
       operationId: signIn
       summary: Sign in
+      description: Failed attempts delay further tries by 30 seconds, doubling up to 15 minutes. An hour without attempts resets the count.
       requestBody:
         required: true
         content:
@@ -98,7 +112,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: Too many attempts. The Retry-After header says how many seconds to wait
+          description: After 5 attempts per email or 20 per network address, wait the seconds in Retry-After
           content:
             application/json:
               schema:
@@ -120,6 +134,7 @@ paths:
     post:
       operationId: requestPasswordReset
       summary: Ask for an email with a link to choose a new password
+      description: The link works once for one hour. Requests count separately from sign-in attempts.
       requestBody:
         required: true
         content:
@@ -128,7 +143,7 @@ paths:
               $ref: "#/components/schemas/PasswordResetRequest"
       responses:
         "202":
-          description: The link is on its way, if the email has an account. The answer never says whether it has
+          description: The request was accepted. This confirms neither that the account exists nor that mail arrived
         "400":
           description: That isn't an email address
           content:
@@ -142,7 +157,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: Too many attempts. The Retry-After header says how many seconds to wait
+          description: After 5 attempts per email or 20 per network address, wait the seconds in Retry-After
           content:
             application/json:
               schema:
@@ -384,7 +399,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: You're a member, not an owner
+          description: Only workspace owners can cancel invite links
           content:
             application/json:
               schema:
@@ -539,7 +554,7 @@ paths:
       description: Their messages stay. It also succeeds if the person was already gone.
       responses:
         "204":
-          description: They no longer belong to the workspace
+          description: The person is no longer a member. Removing a member also ends all invite links for this workspace
         "401":
           description: Nobody is signed in
           content:
@@ -688,7 +703,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The name is taken or not the one you started from any more, the channel is archived, or it is #general
+          description: "The name is taken or not the one you started from any more, the channel is archived, or this is #general or a direct message"
           content:
             application/json:
               schema:
@@ -733,7 +748,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The channel is archived
+          description: The channel is archived, or this is a direct message
           content:
             application/json:
               schema:
@@ -761,7 +776,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "Nobody can leave #general, and the last person can't leave a private channel"
+          description: "You can't leave #general, a direct message or a private channel where you're the last person"
           content:
             application/json:
               schema:
@@ -863,7 +878,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: #general can't be archived
+          description: "You can't archive #general or a direct message"
           content:
             application/json:
               schema:
@@ -890,6 +905,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "409":
+          description: This is a direct message
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /api/v1/workspaces/{workspaceId}/channels/{channelId}/private:
     parameters:
@@ -910,6 +931,7 @@ paths:
     put:
       operationId: makeChannelPrivate
       summary: Hide a channel from everyone who isn't in it. This can't be undone
+      description: Only a workspace owner in the channel can make it private.
       responses:
         "200":
           description: The channel, private
@@ -936,7 +958,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "You aren't in the channel, or it is #general"
+          description: "You aren't in the channel, it's archived, or this is #general or a direct message"
           content:
             application/json:
               schema:
@@ -960,7 +982,7 @@ paths:
               type: string
     get:
       operationId: listChannelPeople
-      summary: Who is in a channel
+      summary: Who is in a channel or direct conversation, sorted by name
       responses:
         "200":
           description: The people, sorted by name
@@ -1023,7 +1045,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: You aren't in the channel, or it is archived
+          description: You aren't in the channel, it's archived, or this is a direct message
           content:
             application/json:
               schema:
@@ -1047,7 +1069,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: "You aren't in the channel, it is #general, or this is the last person in a private channel"
+          description: "You aren't in the channel, this is #general or a direct message, or this is the last person in a private channel"
           content:
             application/json:
               schema:
@@ -1077,7 +1099,7 @@ paths:
         Then don't show anything about asking agents.
       responses:
         "200":
-          description: All agents of the workspace, sorted by name
+          description: Unarchived agents sorted by name. The list is empty for archived channels, direct messages and channels without a project enabled for answers
           content:
             application/json:
               schema:
@@ -1131,7 +1153,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/MessagePage"
         "400":
-          description: The number can't be read
+          description: The before value must be a positive signed 64-bit integer
           content:
             application/json:
               schema:
@@ -1165,7 +1187,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Message"
         "400":
-          description: The text or the ID isn't allowed
+          description: Invalid message ID or text, more than 10 files, or the message doesn't name the agent you asked
           content:
             application/json:
               schema:
@@ -1183,7 +1205,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: You haven't joined the channel, it is archived, another message has this ID, or one of the files is gone
+          description: You haven't joined, the channel is archived, the conversation is closed, the ID is taken, a file is unavailable or the agent can't answer here
           content:
             application/json:
               schema:
@@ -1253,17 +1275,18 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The channel is archived
+          description: The channel is archived or the conversation is closed
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
     delete:
       operationId: deleteMessage
-      summary: Delete your own message. Owners can delete any message
+      summary: Delete a message you can see and have permission to remove
+      description: You can delete your messages and your agent's answers. Workspace owners can delete other people's messages too. The run starter and owner can delete messages its agent wrote. Ordinary notices stay.
       responses:
         "204":
-          description: The message and its text are gone
+          description: The text, files and reactions are gone. A thread with replies keeps a placeholder
         "401":
           description: Nobody is signed in
           content:
@@ -1271,7 +1294,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: Someone else wrote it and you're not an owner, or it is a notice
+          description: This is a protected notice or you can't delete this message
           content:
             application/json:
               schema:
@@ -1283,7 +1306,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The channel is archived
+          description: The channel is archived or the conversation is closed
           content:
             application/json:
               schema:
@@ -1379,7 +1402,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Thread"
         "400":
-          description: The number can't be read, or the message is itself a reply
+          description: The before value is not a positive signed 64-bit integer or the message is itself a reply
           content:
             application/json:
               schema:
@@ -1414,7 +1437,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Message"
         "400":
-          description: The text or the ID isn't allowed, or the message is itself a reply
+          description: Invalid ID or text, more than 10 files, a reply to a reply, or the reply doesn't name the agent you asked
           content:
             application/json:
               schema:
@@ -1432,7 +1455,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: You haven't joined the channel, it is archived, another message has this ID, or one of the files is gone
+          description: You haven't joined, the channel is archived, the conversation is closed, the ID is taken, a file is unavailable or the agent can't answer here
           content:
             application/json:
               schema:
@@ -1523,11 +1546,12 @@ paths:
       operationId: uploadFile
       summary: Upload one file, to send it in a message afterwards
       description: >
-        Until it's sent, only you can open it. After a day it's deleted. The request must say how long
-        the file is, with Content-Length, as browsers do by themselves.
+        Send Content-Length and at most 25 MiB. Allow at most 30 seconds between reads and 30 minutes in all.
+        Only you can open an unsent file. Unsent files expire after a day. At 20 across your workspaces,
+        files older than an hour can make room for new uploads.
       parameters:
         - name: Workbench-File-Name
-          description: The file's name, percent-encoded like a part of an address. It's a header, so that names don't end up in lists of addresses
+          description: The file's name, up to 255 characters, percent-encoded like a part of an address. It's a header, so that names don't end up in lists of addresses
           in: header
           content:
             text/plain:
@@ -1572,7 +1596,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "413":
-          description: The file is larger than 25 MB
+          description: The file is larger than 25 MiB (26,214,400 bytes)
           content:
             application/json:
               schema:
@@ -1598,16 +1622,27 @@ paths:
       operationId: openFile
       summary: The content of a file
       description: >
-        Known pictures and PDFs may open in the browser. Everything else is only downloaded, as
-        application/octet-stream, whatever its name says. It can also send a part, with the header Range.
+        You can open your own unsent file or a file on a message you can see.
+        The server can remove location data from pictures. PNG, JPEG, GIF, WebP and PDF may open in the browser. Everything else is only downloaded, as
+        application/octet-stream, whatever its name says. Use Range for part of the file or If-None-Match
+        with the saved ETag to check a cached copy. The server checks access again each time.
       responses:
         "200":
-          description: The file, exactly as it was uploaded
+          description: The stored file with its detected content type and ETag
           content:
             application/octet-stream:
               schema:
                 type: string
                 format: binary
+        "206":
+          description: The requested byte range or ranges
+          content:
+            "*/*":
+              schema:
+                type: string
+                format: binary
+        "304":
+          description: The ETag matches. Use the cached file
         "401":
           description: Nobody is signed in
           content:
@@ -1626,13 +1661,21 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "412":
+          description: The file does not match If-Match
+        "416":
+          description: The byte range is invalid or outside the file
+          content:
+            text/plain:
+              schema:
+                type: string
     delete:
       operationId: deleteFile
       summary: Take back a file that you uploaded and didn't send yet
       description: It also succeeds if there is no such file. To delete a sent file, delete its message.
       responses:
         "204":
-          description: The file is gone
+          description: Your unsent file was removed. For any other file, nothing changed
         "401":
           description: Nobody is signed in
           content:
@@ -1702,7 +1745,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The channel is archived, you're not in it, or the message already has 20 different emoji
+          description: The channel is archived, you haven't joined, the conversation is closed or the message has 20 different emoji
           content:
             application/json:
               schema:
@@ -1732,7 +1775,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The channel is archived, or you're not in it
+          description: The channel is archived, you haven't joined or the conversation is closed
           content:
             application/json:
               schema:
@@ -2284,7 +2327,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The prefix can't be used, or the home channel is archived
+          description: The ID or prefix is taken, or the home channel is archived or a direct message
           content:
             application/json:
               schema:
@@ -2761,6 +2804,7 @@ paths:
     patch:
       operationId: changeTicket
       summary: Change fields of a ticket. Fields that are missing stay as they are
+      description: Starting a run requires confirmation that matches the run preview. Without it, the whole change fails.
       requestBody:
         required: true
         content:
@@ -2786,6 +2830,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "403":
+          description: You can't use this agent on the ticket. The agent must exist, you must have permission and its owner must see the ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "404":
           description: The workspace or ticket doesn't exist, or you can't see it
           content:
@@ -2793,7 +2843,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The description has changed since the version you started from, or the project's home channel is archived
+          description: The description changed, the home channel is archived, the agent is archived or busy, the run can't continue or the start needs confirmation (start_needs_yes)
           content:
             application/json:
               schema:
@@ -2892,6 +2942,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
+        "403":
+          description: You can't use this agent on the ticket. The agent must exist, you must have permission and its owner must see the ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "404":
           description: The workspace or ticket doesn't exist, or you can't see it
           content:
@@ -2899,7 +2955,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: Nobody can go on with the work of that run. The message says why
+          description: The agent is archived or the earlier run can't continue
           content:
             application/json:
               schema:
@@ -3012,11 +3068,17 @@ paths:
                 type: string
       responses:
         "200":
-          description: The next lines
+          description: Up to 100 lines in order. Check more for another page
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/RunLog"
+        "400":
+          description: The after value must be a positive signed 64-bit integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           description: Nobody is signed in
           content:
@@ -3519,6 +3581,7 @@ paths:
       operationId: addRunComment
       summary: Comment on a run that has ended, for everyone who can see its ticket
       description: >
+        A run can have 200 comments of up to 10,000 characters each and 40,000 characters in all.
         A comment reaches the agent only if someone who may use it sends it back. If the same person sends the
         same ID again, nothing changes
       requestBody:
@@ -3553,7 +3616,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The run still works, its line isn't among the changes any more, or there are too many comments. The message says which
+          description: The run hasn't ended, the line is gone, the ID is taken, the project is archived or the comments reached their limit
           content:
             application/json:
               schema:
@@ -3623,7 +3686,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: It was sent already, or there is too much text
+          description: The comment was sent already, the project is archived or the comments exceed 40,000 characters together
           content:
             application/json:
               schema:
@@ -3648,6 +3711,12 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "404":
           description: The comment doesn't exist, or you can't see its ticket
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: The project's home channel is archived
           content:
             application/json:
               schema:
@@ -3687,6 +3756,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/TicketHistory"
+        "400":
+          description: The before value must be a positive signed 64-bit integer
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           description: Nobody is signed in
           content:
@@ -3962,7 +4037,7 @@ paths:
               type: string
     get:
       operationId: watchWorkspace
-      summary: Open a WebSocket that sends every change in the workspace, in order
+      summary: Open a WebSocket that sends changes you can see in the workspace, in order
       description: >
         The first update is always "ready". The person's own state comes soon after it, and again
         whenever it changes. Only that person gets it.
@@ -3980,7 +4055,7 @@ paths:
               schema:
                 type: string
         - name: after
-          description: The last number the page has seen. Leave it out the first time
+          description: The last number the page has seen, a nonnegative signed 64-bit integer. Leave it out the first time
           in: query
           content:
             text/plain:
@@ -4000,7 +4075,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "401":
-          description: Nobody is signed in
+          description: Nobody is signed in or the account ID differs from the session
           content:
             application/json:
               schema:
@@ -4038,6 +4113,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PairingComputer"
+        "400":
+          description: The request can't be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           description: Nobody is signed in
           content:
@@ -4051,7 +4132,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: Too many wrong codes. Retry-After says how many seconds to wait
+          description: After 5 wrong guesses per person, wait the seconds in Retry-After
           content:
             application/json:
               schema:
@@ -4082,6 +4163,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Pairing"
+        "400":
+          description: The request can't be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           description: Nobody is signed in
           content:
@@ -4095,7 +4182,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: Too many wrong codes. Retry-After says how many seconds to wait
+          description: After 5 wrong guesses per person, wait the seconds in Retry-After
           content:
             application/json:
               schema:
@@ -4386,6 +4473,7 @@ paths:
     post:
       operationId: createSkill
       summary: Write a skill, or save one that the page read from a folder. No agent gets it yet
+      description: The server reads up to 4,000,000 bytes of JSON.
       requestBody:
         required: true
         content:
@@ -4418,7 +4506,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: Another skill has that name. It may be archived
+          description: The ID is taken or a skill already has this name, even if archived
           content:
             application/json:
               schema:
@@ -4436,6 +4524,7 @@ paths:
     post:
       operationId: readSkillFromGitHub
       summary: Read a folder of a public project on GitHub, so that the person can look at it. It saves nothing
+      description: The server allows 20 seconds, up to 20 MiB to download and 100 MiB unpacked.
       requestBody:
         required: true
         content:
@@ -4538,6 +4627,7 @@ paths:
     post:
       operationId: editSkill
       summary: Save a new version. If nothing is different, there is no new one
+      description: The server reads up to 4,000,000 bytes of JSON.
       requestBody:
         required: true
         content:
@@ -4795,7 +4885,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Agent"
         "400":
-          description: The name or the instructions can't be used
+          description: The ID, name, instructions, coding tool, model or thinking level is invalid
           content:
             application/json:
               schema:
@@ -4819,7 +4909,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: You already have an agent with that name. It may be archived
+          description: The ID is taken or you already have an agent with this name, even if archived
           content:
             application/json:
               schema:
@@ -4844,6 +4934,7 @@ paths:
     patch:
       operationId: changeAgent
       summary: Change your agent, or move it to another of your computers. What you leave out stays
+      description: The server reads up to 128 KiB of JSON.
       requestBody:
         required: true
         content:
@@ -4858,7 +4949,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Agent"
         "400":
-          description: The name or the instructions can't be used
+          description: The name, instructions, coding tool, model or thinking level is invalid
           content:
             application/json:
               schema:
@@ -4882,7 +4973,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: You already have an agent with that name, or this one is archived
+          description: The name is taken, the agent is archived or a field changed since you read it (changed_meanwhile)
           content:
             application/json:
               schema:
@@ -5229,6 +5320,7 @@ paths:
     get:
       operationId: listAgentSecrets
       summary: What your agent may use at which website, sorted by name. Nobody can read a secret itself
+      description: Only the agent owner can manage its secrets. If the server has disabled this feature, these requests return 404.
       responses:
         "200":
           description: The secrets that the agent has now, never their values
@@ -5597,7 +5689,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: Too many codes from this address. Retry-After says how many seconds to wait
+          description: Too many requests from this network address (20 free attempts) or too many pending codes on the server. Retry-After gives the wait in seconds
           content:
             application/json:
               schema:
@@ -5848,7 +5940,7 @@ paths:
       operationId: connectRunner
       summary: Open the WebSocket that keeps a computer online
       description: >
-        The runner first sends "hello", and the server answers "welcome". Or it sends "disconnect" to
+        The runner sends "hello" within 10 seconds, and the server answers "welcome". Or it sends "disconnect" to
         end the connection for good. Then both send "beat" every 25 seconds, and 60 seconds of
         silence mean that the connection is lost. The server closes with code 4409 when a newer
         connection of the same computer took over, with 4410 when the computer is disconnected for
@@ -6083,12 +6175,6 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "404":
           description: This computer has no such question
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/Problem"
-        "409":
-          description: Nobody wants the answer any more (run_over)
           content:
             application/json:
               schema:
@@ -6500,7 +6586,10 @@ paths:
               type: string
     post:
       operationId: askWorkspace
-      summary: Look something up for the agent of a run. It gets only what everyone who sees the ticket can see
+      summary: Read, comment, create a ticket or suggest a change for a run
+      description: >
+        The agent can read only what everyone who sees the ticket can see. A run gets up to 100
+        lookups, 5 comments, 10 new tickets and 10 suggestions. Searches return up to 20 results.
       security:
         - computerKey: []
       requestBody:
@@ -6511,7 +6600,7 @@ paths:
               $ref: "#/components/schemas/NewWorkspaceRequest"
       responses:
         "200":
-          description: What it may read. Something hidden looks the same as something that doesn't exist
+          description: Hidden items look missing. The state is limit when the run has used its allowance
           content:
             application/json:
               schema:
@@ -6559,6 +6648,7 @@ paths:
     post:
       operationId: saveProjectFile
       summary: Save the project's own file with rules, before the agent gets it. Saving the same text twice does no harm
+      description: The server reads up to 256 KiB of JSON.
       security:
         - computerKey: []
       requestBody:
@@ -6613,6 +6703,7 @@ paths:
     post:
       operationId: addRunLog
       summary: Add lines to a run's log. Sending a line twice does no harm
+      description: Send up to 2 MiB of JSON at once. The text and file name of a line can take up to 128 KiB together.
       security:
         - computerKey: []
       requestBody:
@@ -6623,7 +6714,7 @@ paths:
               $ref: "#/components/schemas/NewRunLog"
       responses:
         "204":
-          description: They are saved. What is over 10 MB in all is left out
+          description: The server keeps up to 10 MiB of log entries per run and leaves out the rest
         "400":
           description: The request can't be read
           content:
@@ -6661,6 +6752,7 @@ paths:
     post:
       operationId: addRunChanges
       summary: Send what a run changed, in one or more pieces. The piece with the first file begins again, so sending all of it twice does no harm
+      description: The server reads up to 2 MiB of JSON at once and stores up to 500 files and 6 MiB of changes per run. Changed lines are limited to 256 KiB per file.
       security:
         - computerKey: []
       requestBody:
@@ -6710,6 +6802,7 @@ paths:
       operationId: pauseRun
       summary: Say that nothing of a run works any more, but that it can go on later
       description: >
+        The server reads up to 512 KiB of JSON.
         Either its agent asked something, or the computer couldn't go on after the answer. Then "result" has
         the reason, and the computer tries again a few minutes later. Only the first word about a stretch
         counts, here and in "end"
@@ -6761,6 +6854,7 @@ paths:
     post:
       operationId: endRun
       summary: Say how a run ended. Only the first answer counts, so sending it twice does no harm
+      description: The server reads up to 512 KiB of JSON.
       security:
         - computerKey: []
       requestBody:
@@ -7338,7 +7432,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: You already have a test running, or the whole server has too many
+          description: Tests and model lists share a default limit of 1 at a time per person, 2 per workspace and 4 per server
           content:
             application/json:
               schema:
@@ -7605,7 +7699,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AISummary"
         "400":
-          description: The message is a reply, or the thread has no replies
+          description: Invalid request, a reply instead of a thread, no replies or too much text
           content:
             application/json:
               schema:
@@ -7629,7 +7723,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: You already wait for a summary, or the whole server has too many
+          description: Summaries and drafts share a limit of 1 at a time per person, 5 per workspace and 20 per server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: The server could not save the cost or finish the request. The service may still charge for it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The server is restarting (server_stopping). The service may already have charged for the request
           content:
             application/json:
               schema:
@@ -7668,7 +7774,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AISummary"
         "400":
-          description: Nobody wrote anything after that message
+          description: Invalid request, no new messages or too much text
           content:
             application/json:
               schema:
@@ -7692,7 +7798,19 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: You already wait for a summary, or the whole server has too many
+          description: Summaries and drafts share a limit of 1 at a time per person, 5 per workspace and 20 per server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: The server could not save the cost or finish the request. The service may still charge for it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The server is restarting (server_stopping). The service may already have charged for the request
           content:
             application/json:
               schema:
@@ -8027,7 +8145,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/AIDraft"
         "400":
-          description: The message is a reply, or the thread is too long
+          description: Invalid request, a reply instead of a thread, no text or too much text
           content:
             application/json:
               schema:
@@ -8045,13 +8163,25 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: There is no draft. The code and the message say why
+          description: The thread already has a ticket, its readers differ from the project's or AI help couldn't produce a draft. Check the problem code
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: You already wait for an answer, or the whole server has too many
+          description: Summaries and drafts share a limit of 1 at a time per person, 5 per workspace and 20 per server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: The server could not save the cost or finish the request. The service may still charge for it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The server is restarting (server_stopping). The service may already have charged for the request
           content:
             application/json:
               schema:
@@ -8274,7 +8404,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "429":
-          description: You already have a test running, or the whole server has too many
+          description: Tests and model lists share a default limit of 1 at a time per person, 2 per workspace and 4 per server
           content:
             application/json:
               schema:
@@ -8355,7 +8485,7 @@ paths:
 components:
   securitySchemes:
     computerKey:
-      description: The secret key that the runner made for its computer
+      description: Use Authorization with Bearer, one space and the computer's 26 characters (A-Z and 2-7)
       type: http
       scheme: bearer
 
@@ -8379,9 +8509,10 @@ components:
           description: 1 to 80 characters, and at least one that people can see
           type: string
         email:
+          description: An email address of up to 254 bytes
           type: string
         password:
-          description: At least 12 characters
+          description: At least 12 characters and at most 1,024 bytes
           type: string
         invitation:
           description: The code of an invite link. The new person also joins its workspace
@@ -8395,6 +8526,7 @@ components:
       required: [email, password]
       properties:
         email:
+          description: An email address of up to 254 bytes
           type: string
         password:
           type: string
@@ -8404,6 +8536,7 @@ components:
       required: [email]
       properties:
         email:
+          description: An email address of up to 254 bytes
           type: string
 
     NewPassword:
@@ -8414,7 +8547,7 @@ components:
           description: The part of the link after the "#"
           type: string
         password:
-          description: At least 12 characters
+          description: At least 12 characters and at most 1,024 bytes
           type: string
 
     Account:
@@ -8804,7 +8937,7 @@ components:
           $ref: "#/components/schemas/SkillContent"
 
     SkillContent:
-      description: Up to 1 MB in all
+      description: Up to 1,000,000 bytes in all
       type: object
       required: [description, instructions, files]
       properties:
@@ -8812,7 +8945,7 @@ components:
           description: One sentence that says when to use the skill, up to 300 characters
           type: string
         instructions:
-          description: Up to 200 KB
+          description: Up to 200,000 bytes
           type: string
         files:
           description: Up to 50
@@ -8826,11 +8959,11 @@ components:
       properties:
         path:
           description: >
-            Such as scripts/check.sh, from the skill's own folder. Only simple letters, digits, spaces and
+            Up to 200 characters, such as scripts/check.sh, from the skill's own folder. Only simple letters, digits, spaces and
             some signs, so that it means the same on every computer. No hidden files
           type: string
         text:
-          description: Up to 200 KB
+          description: Up to 200,000 bytes
           type: string
 
     GitHubAddress:
@@ -8885,7 +9018,7 @@ components:
         content:
           $ref: "#/components/schemas/SkillContent"
         source:
-          description: Where it was imported from, if it was
+          description: Where it was imported from, if it was. One line of up to 300 characters
           type: string
 
     SkillEdit:
@@ -8998,7 +9131,7 @@ components:
       required: [name, website, value]
       properties:
         name:
-          description: Up to 100 capital letters, digits and underscores, such as NPM_TOKEN
+          description: Up to 100 capital letters, digits and underscores. The first character cannot be a digit
           type: string
         website:
           description: The name of one website, such as registry.npmjs.org
@@ -9218,6 +9351,7 @@ components:
             type: string
 
     NewPairing:
+      description: The name, system and version each need 1 to 80 visible characters
       type: object
       required: [name, system, version]
       properties:
@@ -10766,7 +10900,7 @@ components:
           type: string
           enum: [question, command, action]
         text:
-          description: The question, or the exact command. For "action", the server knows it
+          description: The server keeps up to 2,000 characters of a question. A command must fit in 200 bytes. For "action", the server knows it
           type: string
         call:
           description: Only for "action", the number of the call that waits
@@ -10775,6 +10909,7 @@ components:
           description: Why the agent needs the command
           type: string
         choices:
+          description: The server keeps up to 4 choices of up to 200 characters each
           type: array
           items:
             type: string

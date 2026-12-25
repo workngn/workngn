@@ -3179,7 +3179,7 @@ type NewAgent struct {
 
 // NewAgentSecret defines model for NewAgentSecret.
 type NewAgentSecret struct {
-	// Name Up to 100 capital letters, digits and underscores, such as NPM_TOKEN
+	// Name Up to 100 capital letters, digits and underscores. The first character cannot be a digit
 	Name string `json:"name"`
 
 	// Value One line with 8 to 4,000 characters. At least 6 of them aren't spaces
@@ -3267,7 +3267,7 @@ type NewMessage struct {
 	Text string `json:"text"`
 }
 
-// NewPairing defines model for NewPairing.
+// NewPairing The name, system and version each need 1 to 80 visible characters
 type NewPairing struct {
 	// Name The computer's name
 	Name   string `json:"name"`
@@ -3282,7 +3282,7 @@ type NewPassword struct {
 	// Code The part of the link after the "#"
 	Code string `json:"code"`
 
-	// Password At least 12 characters
+	// Password At least 12 characters and at most 1,024 bytes
 	Password string `json:"password"`
 }
 
@@ -3403,7 +3403,9 @@ type NewRunMessage struct {
 // NewRunQuestion defines model for NewRunQuestion.
 type NewRunQuestion struct {
 	// Call Only for "action", the number of the call that waits
-	Call    *int     `json:"call,omitempty"`
+	Call *int `json:"call,omitempty"`
+
+	// Choices The server keeps up to 4 choices of up to 200 characters each
 	Choices []string `json:"choices"`
 
 	// Kind Without it, this is a question
@@ -3412,7 +3414,7 @@ type NewRunQuestion struct {
 	// Reason Why the agent needs the command
 	Reason *string `json:"reason,omitempty"`
 
-	// Text The question, or the exact command. For "action", the server knows it
+	// Text The server keeps up to 2,000 characters of a question. A command must fit in 200 bytes. For "action", the server knows it
 	Text string `json:"text"`
 }
 
@@ -3421,7 +3423,7 @@ type NewRunQuestionKind string
 
 // NewSkill defines model for NewSkill.
 type NewSkill struct {
-	// Content Up to 1 MB in all
+	// Content Up to 1,000,000 bytes in all
 	Content SkillContent `json:"content"`
 
 	// Id A new random UUID, made by the page. Sending the same one again returns the skill that is already there
@@ -3430,7 +3432,7 @@ type NewSkill struct {
 	// Name Up to 64 small letters, digits and single hyphens
 	Name string `json:"name"`
 
-	// Source Where it was imported from, if it was
+	// Source Where it was imported from, if it was. One line of up to 300 characters
 	Source *string `json:"source,omitempty"`
 }
 
@@ -3575,6 +3577,7 @@ type PairingQuestion struct {
 
 // PasswordResetRequest defines model for PasswordResetRequest.
 type PasswordResetRequest struct {
+	// Email An email address of up to 254 bytes
 	Email string `json:"email"`
 }
 
@@ -4371,12 +4374,14 @@ type SecretsKeyState string
 
 // SignInRequest defines model for SignInRequest.
 type SignInRequest struct {
+	// Email An email address of up to 254 bytes
 	Email    string `json:"email"`
 	Password string `json:"password"`
 }
 
 // SignUpRequest defines model for SignUpRequest.
 type SignUpRequest struct {
+	// Email An email address of up to 254 bytes
 	Email string `json:"email"`
 
 	// Invitation The code of an invite link. The new person also joins its workspace
@@ -4385,7 +4390,7 @@ type SignUpRequest struct {
 	// Name 1 to 80 characters, and at least one that people can see
 	Name string `json:"name"`
 
-	// Password At least 12 characters
+	// Password At least 12 characters and at most 1,024 bytes
 	Password string `json:"password"`
 
 	// SetupCode Only for the first account of a server. The server prints it when it starts
@@ -4418,7 +4423,7 @@ type SkillChoice struct {
 	Version int `json:"version"`
 }
 
-// SkillContent Up to 1 MB in all
+// SkillContent Up to 1,000,000 bytes in all
 type SkillContent struct {
 	// Description One sentence that says when to use the skill, up to 300 characters
 	Description string `json:"description"`
@@ -4426,13 +4431,13 @@ type SkillContent struct {
 	// Files Up to 50
 	Files []SkillFile `json:"files"`
 
-	// Instructions Up to 200 KB
+	// Instructions Up to 200,000 bytes
 	Instructions string `json:"instructions"`
 }
 
 // SkillEdit defines model for SkillEdit.
 type SkillEdit struct {
-	// Content Up to 1 MB in all
+	// Content Up to 1,000,000 bytes in all
 	Content SkillContent `json:"content"`
 
 	// From The version that the person saw when they began. Refused with changed_meanwhile if there is a newer one
@@ -4444,16 +4449,16 @@ type SkillEdit struct {
 
 // SkillFile defines model for SkillFile.
 type SkillFile struct {
-	// Path Such as scripts/check.sh, from the skill's own folder. Only simple letters, digits, spaces and some signs, so that it means the same on every computer. No hidden files
+	// Path Up to 200 characters, such as scripts/check.sh, from the skill's own folder. Only simple letters, digits, spaces and some signs, so that it means the same on every computer. No hidden files
 	Path string `json:"path"`
 
-	// Text Up to 200 KB
+	// Text Up to 200,000 bytes
 	Text string `json:"text"`
 }
 
 // SkillForRun defines model for SkillForRun.
 type SkillForRun struct {
-	// Content Up to 1 MB in all
+	// Content Up to 1,000,000 bytes in all
 	Content *SkillContent `json:"content,omitempty"`
 	Name    string        `json:"name"`
 }
@@ -4503,7 +4508,7 @@ type SkillUser struct {
 
 // SkillVersion defines model for SkillVersion.
 type SkillVersion struct {
-	// Content Up to 1 MB in all
+	// Content Up to 1,000,000 bytes in all
 	Content SkillContent `json:"content"`
 
 	// Step Who made a version, and how
@@ -5042,7 +5047,7 @@ type RemoveConnectedToolParams struct {
 
 // UploadFileParams defines parameters for UploadFile.
 type UploadFileParams struct {
-	// WorkbenchFileName The file's name, percent-encoded like a part of an address. It's a header, so that names don't end up in lists of addresses
+	// WorkbenchFileName The file's name, up to 255 characters, percent-encoded like a part of an address. It's a header, so that names don't end up in lists of addresses
 	WorkbenchFileName *string `json:"Workbench-File-Name,omitempty"`
 }
 
@@ -5060,7 +5065,7 @@ type WatchWorkspaceParams struct {
 	// Account The ID of the account whose page this is, because a browser can't add the header Workbench-Account here. It isn't a secret
 	Account *string `form:"account,omitempty" json:"account,omitempty"`
 
-	// After The last number the page has seen. Leave it out the first time
+	// After The last number the page has seen, a nonnegative signed 64-bit integer. Leave it out the first time
 	After *string `form:"after,omitempty" json:"after,omitempty"`
 }
 
@@ -5447,7 +5452,7 @@ type ServerInterface interface {
 	// OpenRunTool Ask a connected tool what it can do, right before the agent starts. The run can call exactly that
 	// (POST /api/v1/runner/runs/{runId}/tools/{toolId})
 	OpenRunTool(w http.ResponseWriter, r *http.Request, runId string, toolId string)
-	// AskWorkspace Look something up for the agent of a run. It gets only what everyone who sees the ticket can see
+	// AskWorkspace Read, comment, create a ticket or suggest a change for a run
 	// (POST /api/v1/runner/runs/{runId}/workspace-requests)
 	AskWorkspace(w http.ResponseWriter, r *http.Request, runId string)
 	// SaveRunnerTools Say which programs for agents this computer has, so that the page can show it
@@ -5612,7 +5617,7 @@ type ServerInterface interface {
 	// ArchiveChannel Archive a channel. It becomes read-only
 	// (PUT /api/v1/workspaces/{workspaceId}/channels/{channelId}/archive)
 	ArchiveChannel(w http.ResponseWriter, r *http.Request, workspaceId string, channelId string)
-	// ListChannelPeople Who is in a channel
+	// ListChannelPeople Who is in a channel or direct conversation, sorted by name
 	// (GET /api/v1/workspaces/{workspaceId}/channels/{channelId}/members)
 	ListChannelPeople(w http.ResponseWriter, r *http.Request, workspaceId string, channelId string)
 	// RemoveFromChannel Take someone out of a channel. If they're not in it, nothing changes
@@ -5633,7 +5638,7 @@ type ServerInterface interface {
 	// SendMessage Send a message. Sending the same ID again returns the message that was already saved
 	// (POST /api/v1/workspaces/{workspaceId}/channels/{channelId}/messages)
 	SendMessage(w http.ResponseWriter, r *http.Request, workspaceId string, channelId string)
-	// DeleteMessage Delete your own message. Owners can delete any message
+	// DeleteMessage Delete a message you can see and have permission to remove
 	// (DELETE /api/v1/workspaces/{workspaceId}/channels/{channelId}/messages/{messageId})
 	DeleteMessage(w http.ResponseWriter, r *http.Request, workspaceId string, channelId string, messageId string)
 	// EditMessage Change the text of your own message
@@ -5753,7 +5758,7 @@ type ServerInterface interface {
 	// CancelInvitation Cancel a link. It also succeeds if the link was already gone
 	// (DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId})
 	CancelInvitation(w http.ResponseWriter, r *http.Request, workspaceId string, invitationId string)
-	// WatchWorkspace Open a WebSocket that sends every change in the workspace, in order
+	// WatchWorkspace Open a WebSocket that sends changes you can see in the workspace, in order
 	// (GET /api/v1/workspaces/{workspaceId}/live)
 	WatchWorkspace(w http.ResponseWriter, r *http.Request, workspaceId string, params WatchWorkspaceParams)
 	// ListMembers Who is in the workspace, sorted by name
