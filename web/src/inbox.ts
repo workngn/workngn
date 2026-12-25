@@ -4,6 +4,7 @@ import { displayMention } from "./formatting";
 import { isMessage, type Message } from "./messages";
 import { failure, hasTexts, limit, done as succeeded } from "./replies";
 import { placeOfRun } from "./runWords";
+import { ticketPath } from "./ticketWords";
 
 export type InboxItem = components["schemas"]["InboxItem"];
 /** How many rows of the list wait, and a mark that changes with the list. */
@@ -249,7 +250,7 @@ export function placeOf(item: InboxItem) {
   const { kind, channelId, message, group } = item;
   if (kind === "ticket_assigned") {
     const [projectId, ticketId] = item.about?.split("/") ?? [];
-    return projectId && ticketId ? `p/${projectId}/t/${ticketId}` : undefined;
+    return projectId && ticketId ? ticketPath(projectId, ticketId) : undefined;
   }
   if (["run_ended", "run_accepted", "run_asks"].includes(kind)) {
     const [projectId, ticketId, number] = item.about?.split("/") ?? [];

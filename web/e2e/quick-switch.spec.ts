@@ -25,6 +25,7 @@ test("Ana jumps with the keyboard, and her text stays", {
   await title(ana).fill("Search is slow");
   await ana.button("Create ticket").last().click();
   await expect(ana.heading("Search is slow")).toBeVisible();
+  const ticketAddress = ana.page.url();
   const jump = switcherOf(ana);
 
   await jump.open();
@@ -53,6 +54,7 @@ test("Ana jumps with the keyboard, and her text stays", {
   await ana.page.keyboard.type("pay-1");
   await ana.page.keyboard.press("Enter");
   await expect(ana.heading("Search is slow")).toBeVisible();
+  await expect(ana.page).toHaveURL(ticketAddress);
 
   // Without typing, the last places, without the one that is open.
   await jump.open();

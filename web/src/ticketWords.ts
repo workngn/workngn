@@ -1,4 +1,5 @@
 import type { Channel } from "./channels";
+import type { TicketStage } from "./design";
 import { showHidden } from "./showHidden";
 import type { Priority, Status, Ticket } from "./tickets";
 
@@ -12,6 +13,15 @@ export const statusWords: Record<Status, string> = {
   cancelled: "Cancelled",
 };
 
+export const stages: Record<Status, TicketStage> = {
+  backlog: "waiting",
+  todo: "waiting",
+  in_progress: "going",
+  in_review: "going",
+  done: "done",
+  cancelled: "cancelled",
+};
+
 export const priorityWords: Record<Priority, string> = {
   none: "None",
   low: "Low",
@@ -19,6 +29,14 @@ export const priorityWords: Record<Priority, string> = {
   high: "High",
   urgent: "Urgent",
 };
+
+export const ticketPath = (projectId: string, ticketId: string) =>
+  `p/${projectId}/t/${ticketId}`;
+
+export const ticketNumber = (prefix: string, number: number) =>
+  `${prefix}-${number}`;
+
+export const titleLimit = 200; // characters, as on the server
 
 /** A ticket's title for people to read. Fields to change it have the title itself. */
 export const titleOf = (ticket: Pick<Ticket, "title">) =>

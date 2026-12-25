@@ -4,6 +4,7 @@ import type { Person } from "./members";
 import type { Project } from "./projects";
 import { remembered } from "./remembered";
 import type { Ticket } from "./tickets";
+import { ticketNumber, ticketPath } from "./ticketWords";
 import type { Workspace } from "./workspaces";
 
 /** Something that a person can jump to. */
@@ -128,8 +129,8 @@ export function ticketPlace(
       name: title,
       note: "Ticket",
       sign: "ticket",
-      number: `${project.prefix}-${number}`,
-      to: `${base}/p/${projectId}/t/${id}`,
+      number: ticketNumber(project.prefix, number),
+      to: `${base}/${ticketPath(projectId, id)}`,
     }
   );
 }

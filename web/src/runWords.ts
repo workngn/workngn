@@ -7,6 +7,7 @@ import { mustWait } from "./readiness";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import type { AgentText, Preview, Run, Status } from "./tickets";
+import { ticketPath } from "./ticketWords";
 
 /** What people read before an agent starts: on whose computer, and what it may cost at most. */
 export function startWords(preview: Preview, ticket: string): string {
@@ -325,6 +326,6 @@ const reasons: Record<string, string> = {
 /** Where a run is, inside its workspace: on the page of its ticket, see TicketRuns. */
 export const placeOfRun = (
   run: Pick<NonNullable<Message["run"]>, "projectId" | "ticketId" | "number">,
-) => `p/${run.projectId}/t/${run.ticketId}#${runAnchor(run.number)}`;
+) => `${ticketPath(run.projectId, run.ticketId)}#${runAnchor(run.number)}`;
 
 export const runAnchor = (number: number) => `run-${number}`;

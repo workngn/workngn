@@ -43,7 +43,12 @@ import type {
   ThreadTicketResult,
   Tickets,
 } from "./tickets";
-import { priorityWords, titleOf } from "./ticketWords";
+import {
+  priorityWords,
+  ticketNumber,
+  ticketPath,
+  titleOf,
+} from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import "./threadTicket.css";
 
@@ -143,8 +148,11 @@ export function useThreadTicket(props: Props): {
     const line = (
       <p className="thread-ticket">
         Ticket:{" "}
-        <Link ref={link} to={`${base}/p/${ticket.projectId}/t/${ticket.id}`}>
-          {project && `${project.prefix}-${ticket.number} `}
+        <Link
+          ref={link}
+          to={`${base}/${ticketPath(ticket.projectId, ticket.id)}`}
+        >
+          {project && `${ticketNumber(project.prefix, ticket.number)} `}
           {titleOf(ticket)}
         </Link>
       </p>
