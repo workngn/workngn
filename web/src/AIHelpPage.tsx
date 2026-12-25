@@ -464,6 +464,12 @@ function TestForm(props: TestProps) {
     props.onLate(`The price of ${priced.name} was already changed.`);
   }
 
+  /** Someone else changed the price, so this one was refused. The form stays, and compares with it. */
+  function changedPrice(now: AIModel) {
+    if (asks.current) setPricing(true);
+    props.onPriced(now);
+  }
+
   function closePrice(priced?: AIModel) {
     flushSync(() => {
       if (priced) props.onPriced(priced);
@@ -516,7 +522,8 @@ function TestForm(props: TestProps) {
         <PriceForm
           key={name} // another model starts with its own price
           model={model}
-          send={(entered) => api.setPrice(service.id, name, entered)}
+          send={(entered) => api.setPrice(service.id, model, entered)}
+          onChanged={changedPrice}
           onCancel={() => closePrice()}
           onDone={closePrice}
           onLate={latePrice}
@@ -526,9 +533,12 @@ function TestForm(props: TestProps) {
   );
 }
 
+type Priced = Extract<ModelAnswer, { ok: true }>;
+
 type PriceProps = {
   model: AIModel;
   send: (price?: AIPrice) => Promise<ModelAnswer>;
+  onChanged: (now: AIModel) => void;
   onCancel: () => void;
   onDone: (model: AIModel) => void;
   /** Like onDone, but this form was closed in the meantime. */
@@ -545,16 +555,29 @@ function PriceForm(props: PriceProps) {
     const typing = form.current?.contains(document.activeElement);
     if (changing && !typing) form.current?.querySelector("input")?.focus();
   }, [changing]);
+  // If the price changes while the form is open, a field that nobody touched takes the new one.
+  // Otherwise, saving again would bring the old one back.
+  const before = useRef(price);
+  useEffect(() => {
+    for (const name of ["input", "output"] as const) {
+      const field = form.current?.elements.namedItem(name);
+      const old = before.current ? priceText(before.current[name]) : "";
+      if (field instanceof HTMLInputElement && field.value === old)
+        field.value = price ? priceText(price[name]) : "";
+    }
+    before.current = price;
+  }, [price]);
   const open = useOpen();
   async function send(entered?: AIPrice): Promise<ModelAnswer> {
     const answer = await props.send(entered);
     if (answer.ok && !open.current) props.onLate(answer.model);
+    if (!answer.ok && answer.now) props.onChanged(answer.now);
     return answer;
   }
   function done(answer: { model: AIModel }) {
     if (open.current) props.onDone(answer.model);
   }
-  const { busy, problem, submit } = useSubmit(
+  const { busy, problem, submit } = useSubmit<Priced>(
     async (text) => {
       const input = toUnits(text("input"), 3);
       const output = toUnits(text("output"), 3);
@@ -613,7 +636,7 @@ function PriceForm(props: PriceProps) {
       </form>
       {model.ownPrice && (
         <Buttons>
-          <SendButton send={() => send()} onDone={done}>
+          <SendButton<Priced> send={() => send()} onDone={done}>
             Forget this price
           </SendButton>
         </Buttons>

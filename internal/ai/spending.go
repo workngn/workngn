@@ -127,8 +127,19 @@ func (s *Services) settle(ctx context.Context, workspaceID string, held reservat
 	return nil
 }
 
-// SetLimit changes the monthly limit. Requests that already went out may still end above it.
-func (s *Services) SetLimit(ctx context.Context, workspace workspaces.Workspace, userID string, monthly Money) error {
+// LimitChangedError protects a limit that the person hasn't seen yet.
+type LimitChangedError struct{ Now Money }
+
+func (e *LimitChangedError) Error() string { return "someone changed the AI limit in the meantime" }
+
+// PriceChangedError does the same for a price.
+type PriceChangedError struct{ Now Model }
+
+func (e *PriceChangedError) Error() string { return "someone changed the AI price in the meantime" }
+
+// SetLimit changes the monthly limit. Requests that already went out may still end above it. saw is
+// the limit that the person had before their eyes. Without it, nothing is compared.
+func (s *Services) SetLimit(ctx context.Context, workspace workspaces.Workspace, userID string, monthly Money, saw *Money) error {
 	if monthly < 0 || monthly > mostLimit {
 		return ErrInvalidLimit
 	}
@@ -136,8 +147,12 @@ func (s *Services) SetLimit(ctx context.Context, workspace workspaces.Workspace,
 		if err := lockOwner(ctx, tx, workspace.ID, userID); err != nil {
 			return err
 		}
-		if _, err := lockLimit(ctx, tx, workspace.ID); err != nil {
+		now, err := lockLimit(ctx, tx, workspace.ID)
+		if err != nil {
 			return err
+		}
+		if saw != nil && *saw != now && monthly != now { // the same again is fine, because an answer can get lost
+			return &LimitChangedError{Now: now}
 		}
 		if _, err := tx.Exec(ctx, "UPDATE ai_limits SET monthly = $1 WHERE workspace_id = $2", monthly, workspace.ID); err != nil {
 			return err
@@ -171,10 +186,15 @@ func (s *Services) priceOf(ctx context.Context, tx pgx.Tx, service Service, mode
 	return price, nil
 }
 
+// querier is the database, or a transaction in it.
+type querier interface {
+	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
+}
+
 // withPrices adds the prices to the names of models.
-func (s *Services) withPrices(ctx context.Context, service Service, names []string) ([]Model, error) {
+func (s *Services) withPrices(ctx context.Context, db querier, service Service, names []string) ([]Model, error) {
 	own := map[string]Price{}
-	rows, _ := s.db.Query(ctx, "SELECT model, input_price, output_price FROM ai_prices WHERE service_id = $1", service.ID) // ForEachRow reports the error
+	rows, _ := db.Query(ctx, "SELECT model, input_price, output_price FROM ai_prices WHERE service_id = $1", service.ID) // ForEachRow reports the error
 	var name string
 	var price Price
 	if _, err := pgx.ForEachRow(rows, []any{&name, &price.Input, &price.Output}, func() error {
@@ -199,8 +219,12 @@ func (s *Services) withPrices(ctx context.Context, service Service, names []stri
 	return models, nil
 }
 
-// SetPrice stores what a model costs from now on. Without a price, our own list counts again.
-func (s *Services) SetPrice(ctx context.Context, workspace workspaces.Workspace, userID, serviceID, model string, price *Price) (Model, error) {
+// SeenPrice is the price that a person had before their eyes, or nil if nobody knew it.
+type SeenPrice struct{ Price *Price }
+
+// SetPrice stores what a model costs from now on. Without a price, our own list counts again. Without
+// saw, nothing is compared.
+func (s *Services) SetPrice(ctx context.Context, workspace workspaces.Workspace, userID, serviceID, model string, price *Price, saw *SeenPrice) (Model, error) {
 	if !modelName.MatchString(model) {
 		return Model{}, ErrInvalidModel
 	}
@@ -219,6 +243,15 @@ func (s *Services) SetPrice(ctx context.Context, workspace workspaces.Workspace,
 		if repeatsKey(key, secretPiece)(model) { // it would be stored and shown
 			return "", ErrInvalidModel
 		}
+		if saw != nil {
+			now, err := s.withPrices(ctx, tx, found.Service, []string{model}) // change locked the service
+			if err != nil {
+				return "", err
+			}
+			if !samePrice(saw.Price, now[0].Price) && !now[0].is(price) {
+				return "", &PriceChangedError{Now: now[0]}
+			}
+		}
 		if price == nil {
 			_, err = tx.Exec(ctx, "DELETE FROM ai_prices WHERE service_id = $1 AND model = $2", found.ID, model)
 			return found.ID, err
@@ -232,11 +265,23 @@ func (s *Services) SetPrice(ctx context.Context, workspace workspaces.Workspace,
 	if err != nil {
 		return Model{}, fmt.Errorf("set an AI price: %w", err)
 	}
-	models, err := s.withPrices(ctx, service, []string{model})
+	models, err := s.withPrices(ctx, s.db, service, []string{model})
 	if err != nil {
 		return Model{}, fmt.Errorf("read AI prices: %w", err)
 	}
 	return models[0], nil
+}
+
+func samePrice(a, b *Price) bool {
+	return a == b || a != nil && b != nil && *a == *b
+}
+
+// is says whether SetPrice with this price would change nothing.
+func (m Model) is(price *Price) bool {
+	if price == nil {
+		return !m.Own
+	}
+	return m.Own && samePrice(m.Price, price)
 }
 
 // Use is what AI help cost in one month, as far as one person may see it.

@@ -213,3 +213,25 @@ test("the coding tool is sent like the other fields", async () => {
     tool: { from: "claude", to: "codex" },
   });
 });
+
+test("what someone begins during a save is compared with what they saw, not with the reply", async () => {
+  const { api, forms, answer } = setup();
+  forms.edit("7", "name", "Claudia", "Claude");
+  const first = forms.change("7");
+  // Another tab has changed the instructions. This page still shows the old ones.
+  forms.edit("7", "instructions", "Mine.", "Run the tests.");
+  forms.edit("7", "model", "x", "");
+  forms.edit("7", "model", "", ""); // begun and undone, so there is nothing to save
+  const agent = {
+    ...claude,
+    name: "Claudia",
+    instructions: "From the other tab.",
+    model: "other",
+  };
+  answer({ ok: true, agent });
+  await first;
+  void forms.change("7");
+  expect(api.change).toHaveBeenLastCalledWith("7", {
+    instructions: { from: "Run the tests.", to: "Mine." },
+  });
+});

@@ -148,7 +148,7 @@ export function createAgentForms(
         return undefined;
       }
       const { agent } = result;
-      const rest = discarded ? {} : missing(agent, now.typed);
+      const rest = discarded ? {} : missing(agent, now.typed, typed);
       const complete = isEmpty(rest);
       if (!discarded)
         put(agentId, {
@@ -182,13 +182,17 @@ function onlyEdits(typed: Typed): AgentChange {
   );
 }
 
-/** What someone typed that the agent doesn't have. The server cuts off space around a text. */
-function missing(agent: Agent, typed: Typed): Typed {
+/**
+ * What someone typed that the agent doesn't have. The server cuts off space around a text. A field
+ * that wasn't sent keeps its start, because the person hasn't seen what the reply says about it.
+ */
+function missing(agent: Agent, typed: Typed, sent?: Typed): Typed {
   const rest: Typed = {};
   for (const field of fields) {
-    const to = typed[field]?.to;
-    if (to !== undefined && to.trim() !== agent[field])
-      rest[field] = { from: agent[field], to };
+    const edit = typed[field];
+    if (!edit || edit.to.trim() === agent[field]) continue;
+    if (!sent || sent[field]) rest[field] = { from: agent[field], to: edit.to };
+    else if (edit.to !== edit.from) rest[field] = edit;
   }
   return rest;
 }

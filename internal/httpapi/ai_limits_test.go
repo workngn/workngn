@@ -7,8 +7,10 @@ import (
 	"io"
 	"net/http"
 	"net/netip"
+	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"workbench/internal/ai"
@@ -245,5 +247,50 @@ func TestTheKeyIsNoModelToTest(t *testing.T) {
 	ana.expect("POST", one+"/test", `{"model":"`+strings.ToUpper(goodAIKey[:20])+`"}`, 400, "Choose a model")
 	if strings.Contains(ana.everything(), strings.ToUpper(goodAIKey[:20])) || len(ana.fake.Requests()) != 0 {
 		t.Error("it was used")
+	}
+}
+
+// Two owners with old pages. Nobody undoes what the other has just saved without seeing it.
+func TestOwnersSeeEachOthersLimitsAndPrices(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, _ := twoInAcme(t)
+	ana.expect("PATCH", acme+"/members/"+ana.members(acme)["Bo"].Id, `{"role":"owner"}`, 200, "")
+	limit := acme + "/ai/limit"
+	first := strconv.FormatInt(*ana.use(acme, "").Limit, 10)
+	ana.expect("PUT", limit, `{"monthly":5000000000,"from":`+first+`}`, 204, "")
+	bo.expect("PUT", limit, `{"monthly":40000000000,"from":`+first+`}`, 409, `{"code":"changed_meanwhile","message":"Someone changed the limit to $5.00 in the meantime, so nothing was saved. Save again to use yours.","monthly":5000000000}`)
+	if now := *bo.use(acme, "").Limit; now != 5000000000 {
+		t.Errorf("the limit is %d", now)
+	}
+	ana.expect("PUT", limit, `{"monthly":5000000000,"from":`+first+`}`, 204, "") // her first answer got lost
+	bo.expect("PUT", limit, `{"monthly":40000000000,"from":5000000000}`, 204, "")
+
+	price := acme + "/ai/services/" + ana.connectAI(acme, "openai").Id + "/price"
+	set := func(input, output int, from string) string {
+		return fmt.Sprintf(`{"model":"unpriced","price":{"input":%d,"output":%d},"from":%s}`, input, output, from)
+	}
+	const old = `{"price":{"input":1000,"output":5000}}`
+	ana.expect("PUT", price, set(1000, 5000, `{}`), 200, "")
+	bo.expect("PUT", price, set(1000, 1000, `{}`), 409, `"model":{"name":"unpriced","ownPrice":true,"price":{"input":1000,"output":5000}}`)
+	ana.expect("PUT", price, set(2000, 5000, old), 200, "")
+	bo.expect("PUT", price, set(1000, 7000, old), 409, `"model":{"name":"unpriced","ownPrice":true,"price":{"input":2000,"output":5000}}`)
+	bo.expect("PUT", price, `{"model":"unpriced","from":`+old+`}`, 409, "changed_meanwhile")
+	ana.expect("PUT", price, set(2000, 5000, old), 200, "") // the same again
+	bo.expect("PUT", price, `{"model":"unpriced","from":{"price":{"input":2000,"output":5000}}}`, 200, `{"name":"unpriced","ownPrice":false}`)
+	ana.expect("PUT", price, set(3000, 5000, `{"price":{"input":2000,"output":5000}}`), 409, `"model":{"name":"unpriced","ownPrice":false}`)
+
+	// Both at the same moment: exactly one of them wins.
+	var saved atomic.Int32
+	var both sync.WaitGroup
+	for i, one := range []*browser{ana, bo} {
+		both.Go(func() {
+			if strings.HasPrefix(one.read("PUT", limit, fmt.Sprintf(`{"monthly":%d,"from":40000000000}`, i+1)), "204") {
+				saved.Add(1)
+			}
+		})
+	}
+	both.Wait()
+	if saved.Load() != 1 {
+		t.Errorf("%d of 2 limits were saved", saved.Load())
 	}
 }

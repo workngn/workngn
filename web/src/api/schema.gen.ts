@@ -5171,6 +5171,18 @@ export interface components {
             model: string;
             /** @description Leave it out to use our price list again */
             price?: components["schemas"]["AIPrice"];
+            from?: components["schemas"]["AIPriceSeen"];
+        };
+        /** @description What the page showed when the person decided. If the price is another one by now, nothing is saved. A page that leaves this out replaces every price */
+        AIPriceSeen: {
+            /** @description Missing if nobody knew the price */
+            price?: components["schemas"]["AIPrice"];
+        };
+        AIPriceProblem: {
+            code: string;
+            message: string;
+            /** @description With its price now, if that's why nothing was saved */
+            model?: components["schemas"]["AIModel"];
         };
         AIPrivateChannels: {
             /** @description Even then, AI help is off in a private channel until someone in it turns it on */
@@ -5278,10 +5290,24 @@ export interface components {
             /** Format: date-time */
             sentAt: string;
         };
-        AILimit: {
+        NewAILimit: {
             /**
              * Format: int64
              * @description In billionths of a dollar, up to a million dollars
+             */
+            monthly: number;
+            /**
+             * Format: int64
+             * @description The limit that the page showed when the person decided. If it's another one by now, nothing is saved. A page that leaves this out replaces every limit
+             */
+            from?: number;
+        };
+        AILimitProblem: {
+            code: string;
+            message: string;
+            /**
+             * Format: int64
+             * @description The limit now
              */
             monthly: number;
         };
@@ -14417,13 +14443,13 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The server's SECRETS_KEY is missing, broken or another one */
+            /** @description Someone changed the price after the page showed it, or the server's SECRETS_KEY is missing, broken or another one. Nothing was saved */
             409: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Problem"];
+                    "application/json": components["schemas"]["AIPriceProblem"];
                 };
             };
         };
@@ -14439,7 +14465,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["AILimit"];
+                "application/json": components["schemas"]["NewAILimit"];
             };
         };
         responses: {
@@ -14484,6 +14510,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Someone changed the limit after the page showed it. Nothing was saved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AILimitProblem"];
                 };
             };
         };

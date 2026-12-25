@@ -1744,9 +1744,12 @@ type AIKindSeen struct {
 	ServiceId string `json:"serviceId"`
 }
 
-// AILimit defines model for AILimit.
-type AILimit struct {
-	// Monthly In billionths of a dollar, up to a million dollars
+// AILimitProblem defines model for AILimitProblem.
+type AILimitProblem struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+
+	// Monthly The limit now
 	Monthly int64 `json:"monthly"`
 }
 
@@ -1799,6 +1802,21 @@ type AIPrice struct {
 
 	// Output For the answer, and for what the model thinks before it
 	Output int64 `json:"output"`
+}
+
+// AIPriceProblem defines model for AIPriceProblem.
+type AIPriceProblem struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+
+	// Model With its price now, if that's why nothing was saved
+	Model *AIModel `json:"model,omitempty"`
+}
+
+// AIPriceSeen What the page showed when the person decided. If the price is another one by now, nothing is saved. A page that leaves this out replaces every price
+type AIPriceSeen struct {
+	// Price Missing if nobody knew the price
+	Price *AIPrice `json:"price,omitempty"`
 }
 
 // AIPrivateChannels defines model for AIPrivateChannels.
@@ -3075,9 +3093,20 @@ type NewAIKey struct {
 	Paid *bool `json:"paid,omitempty"`
 }
 
+// NewAILimit defines model for NewAILimit.
+type NewAILimit struct {
+	// From The limit that the page showed when the person decided. If it's another one by now, nothing is saved. A page that leaves this out replaces every limit
+	From *int64 `json:"from,omitempty"`
+
+	// Monthly In billionths of a dollar, up to a million dollars
+	Monthly int64 `json:"monthly"`
+}
+
 // NewAIPrice defines model for NewAIPrice.
 type NewAIPrice struct {
-	Model string `json:"model"`
+	// From What the page showed when the person decided. If the price is another one by now, nothing is saved. A page that leaves this out replaces every price
+	From  *AIPriceSeen `json:"from,omitempty"`
+	Model string       `json:"model"`
 
 	// Price Leave it out to use our price list again
 	Price *AIPrice `json:"price,omitempty"`
@@ -5153,7 +5182,7 @@ type LimitAgentToolJSONRequestBody = NewAgentToolLimit
 type TurnOnAIDraftsJSONRequestBody = NewAIChosen
 
 // SetAILimitJSONRequestBody defines body for SetAILimit for application/json ContentType.
-type SetAILimitJSONRequestBody = AILimit
+type SetAILimitJSONRequestBody = NewAILimit
 
 // ConnectAIServiceJSONRequestBody defines body for ConnectAIService for application/json ContentType.
 type ConnectAIServiceJSONRequestBody = NewAIService
