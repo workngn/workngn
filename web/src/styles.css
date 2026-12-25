@@ -567,6 +567,12 @@ textarea {
 .write:has(> .w-add-files) {
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
+.write-stacked > .w-people-place {
+  grid-column: 1 / -1;
+}
+.write-stacked > [type="submit"] {
+  grid-column: -2;
+}
 .write > :is(.w-waiting, .w-note) {
   grid-column: 1 / -1;
 }
