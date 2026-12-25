@@ -55,7 +55,7 @@ You need a computer with Docker. **There is no release yet, so only try it, with
 
 ```bash
 echo "PUBLIC_URL=https://chat.example.com" > .env
-docker compose up -d --build
+docker compose up -d --build --wait
 docker compose logs server
 ```
 

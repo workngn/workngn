@@ -318,6 +318,10 @@ func TestResetLinkCommand(t *testing.T) {
 	if _, _, err := people.SignUp(t.Context(), "Ana", "ana@example.com", "correct horse battery"); err != nil {
 		t.Fatal(err)
 	}
+	var link bytes.Buffer
+	usual := linkOutput
+	linkOutput = &link
+	defer func() { linkOutput = usual }()
 	command := func(email, page string) (int, string) {
 		var out bytes.Buffer
 		code := run(t.Context(), []string{"reset-link", email}, environment(map[string]string{"DATABASE_URL": address, "PUBLIC_URL": page}), &out)
@@ -330,11 +334,14 @@ func TestResetLinkCommand(t *testing.T) {
 		t.Errorf("code=%d out=%q", code, out)
 	}
 	code, out := command("ANA@example.com", "https://chat.example.com")
-	parts := strings.Split(out, "https://chat.example.com/reset-password#")
-	if code != 0 || len(parts) != 2 || !strings.Contains(out, "ana@example.com") {
-		t.Fatalf("code=%d out=%q", code, out)
+	secret, found := strings.CutPrefix(strings.TrimSpace(link.String()), "https://chat.example.com/reset-password#")
+	if code != 0 || !found {
+		t.Fatalf("code=%d link=%q", code, link.String())
 	}
-	secret, _, _ := strings.Cut(parts[1], "\n")
+	// Some people collect the messages in a log.
+	if !strings.Contains(out, "works once") || strings.Contains(out, secret) || strings.Contains(strings.ToLower(out), "ana@") {
+		t.Errorf("messages: %q", out)
+	}
 	if err := people.ResetPassword(t.Context(), secret, "a brand new password"); err != nil {
 		t.Errorf("the link doesn't work: %v", err)
 	}
