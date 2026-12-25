@@ -33,10 +33,14 @@ const RunAsks = "run_asks"
 // The ticket's channels are locked, so nobody can lose sight of it at the same moment and keep the item.
 // Only items may be locked after this.
 func tellAssignees(ctx context.Context, tx pgx.Tx, workspaceID, userID, home string, before, after Ticket) error {
-	if before.AssigneeID == after.AssigneeID {
-		return nil
-	}
 	about := after.ProjectID + "/" + after.ID // what the page needs to open it
+	if before.AssigneeID == after.AssigneeID {
+		// A finished ticket doesn't wait for anyone, whoever finished it. Its line stays among the done ones.
+		if after.AssigneeID == "" || !after.Status.finished() || before.Status.finished() {
+			return nil
+		}
+		return inbox.Settle(ctx, tx, workspaceID, assigned, about, after.AssigneeID)
+	}
 	if before.AssigneeID != "" {
 		if err := inbox.EndAbout(ctx, tx, workspaceID, assigned, about, before.AssigneeID); err != nil {
 			return err

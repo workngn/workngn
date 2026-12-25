@@ -2,18 +2,15 @@
 export type MenuRow = {
   /** Marked as a place with something new, like a channel with unread messages. */
   unread: boolean;
-  /** Shows a number of things that wait for the person, like the inbox. */
-  counted: boolean;
+  /** How many things wait for the person there. Only the inbox shows a number. */
+  waiting: number;
 };
 
 /**
- * How many places of the menu have something new. This is the number beside "Menu" on a
- * phone. The lines marked as unread count. The inbox repeats what is new in them, so it
- * counts only when no line is marked: then it is one place, however much waits in it.
- * That is the case for a mention in a muted channel, which shows only in the inbox.
+ * What stands beside "Menu" on a phone: the same number as beside the inbox, so that it agrees with
+ * the computer. Places with something new have no number, only the word, as in the menu itself.
  */
-export function placesWithNews(rows: MenuRow[]) {
-  const unread = rows.filter((row) => row.unread).length;
-  if (unread > 0) return unread;
-  return rows.some((row) => row.counted) ? 1 : 0;
+export function newsOf(rows: MenuRow[]) {
+  const waiting = rows.reduce((all, row) => all + row.waiting, 0);
+  return { waiting, unread: rows.some((row) => row.unread) };
 }

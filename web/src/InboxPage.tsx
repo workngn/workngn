@@ -26,6 +26,7 @@ import {
   type InboxRow,
   type InboxView,
   keepRows,
+  listDownTo,
   markAllDone,
   markDone,
   mergeInbox,
@@ -40,6 +41,7 @@ import type { Live } from "./live";
 import { speakerOf } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
 import { SideLink } from "./SideLink";
+import { sentWhen } from "./sentWhen";
 import { useAnswer } from "./useAnswer";
 import "./inbox.css";
 
@@ -74,8 +76,15 @@ const useInbox = ({ workspaceId, accountId, onSessionEnded }: Who) =>
 export function InboxPage(props: Props) {
   const { mark, live } = props;
   const api = useInbox(props);
-  const list = useCallback((): Promise<InboxView> => api.list(), [api]);
+  const last = useRef<string>(undefined); // the lowest item on the page
+  const list = useCallback(
+    (): Promise<InboxView> => listDownTo(api.list, last.current),
+    [api],
+  );
   const [view, change, reload] = useAnswer(list, isProblem, mergeInbox);
+  useEffect(() => {
+    last.current = view?.ok ? view.rows.at(-1)?.id : undefined;
+  }, [view]);
   const loaded = useRef(mark);
   useEffect(() => {
     if (loaded.current === mark) return;
@@ -320,7 +329,7 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
         <>
           {group && `${group.count} messages, `}
           <time dateTime={row.createdAt}>
-            {when(new Date(row.createdAt), new Date())}
+            {sentWhen(new Date(row.createdAt))}
           </time>
         </>
       }
@@ -369,16 +378,6 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
     </Row>
   );
 }
-
-const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const day = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-/** Today only the time, otherwise the day too. */
-export const when = (at: Date, now: Date) =>
-  (at.toDateString() === now.toDateString() ? time : day).format(at);
 
 /** Loads the items below. */
 function Earlier({ view, load, onChange }: ItemsProps) {

@@ -79,6 +79,25 @@ export function createInbox(
   };
 }
 
+/**
+ * Loads the open items, at least down to the last one that the page shows. Otherwise the page
+ * wouldn't learn what was done on another device further down.
+ */
+export async function listDownTo(
+  list: Inbox["list"],
+  last: string | undefined,
+): ReturnType<Inbox["list"]> {
+  let page = await list();
+  while (page.ok && page.earlier && last !== undefined) {
+    const lowest = page.rows.at(-1)?.id;
+    if (lowest === undefined || lowest <= last) break;
+    const next = await list(lowest);
+    if (!next.ok) return next;
+    page = { ...next, rows: [...page.rows, ...next.rows] };
+  }
+  return page;
+}
+
 function isItem(value: unknown): value is InboxItem {
   if (!hasTexts(value, ["id", "kind", "createdAt"])) return false;
   const { message, group } = value as InboxItem;

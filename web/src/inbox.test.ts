@@ -9,6 +9,7 @@ import {
   createInbox,
   type InboxItem,
   type InboxView,
+  listDownTo,
   markAllDone,
   markDone,
   mergeInbox,
@@ -162,6 +163,35 @@ test("new items wait until the person wants to see them", () => {
 test("an empty inbox shows the first item at once", () => {
   expect(ids(merged(view(""), view("7")))).toBe("7");
   expect(ids(merged(view("5"), view("7")))).toBe("7");
+});
+
+test("the list goes down to the last item that the page shows", async () => {
+  const pages = [["9", "8"], ["7", "6"], ["5", "4"], ["3"]];
+  const asked: (string | undefined)[] = [];
+  const list = async (before?: string) => {
+    asked.push(before);
+    const at = pages.findIndex(([first = ""]) => !before || first < before);
+    const rows = (pages[at] ?? []).map((id) => ({ ...item(id), done: false }));
+    return { ok: true as const, rows, earlier: at < pages.length - 1 };
+  };
+  const shown = await listDownTo(list, "6");
+  expect(shown.ok && shown.rows.map(({ id }) => id)).toEqual([
+    "9",
+    "8",
+    "7",
+    "6",
+  ]);
+  expect(shown.ok && shown.earlier).toBe(true);
+  expect(asked).toEqual([undefined, "8"]);
+  asked.length = 0;
+  await listDownTo(list, undefined);
+  expect(asked).toEqual([undefined]);
+  // The last one was done elsewhere, and what is above it was too.
+  const less = await listDownTo(
+    async () => ({ ok: true, rows: [], earlier: false }),
+    "6",
+  );
+  expect(less).toEqual({ ok: true, rows: [], earlier: false });
 });
 
 test("done items stay in their place until new ones are shown", () => {
