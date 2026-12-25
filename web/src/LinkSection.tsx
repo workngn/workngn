@@ -146,14 +146,14 @@ function Group(
 ) {
   const { base, ticket, kind, links, unseen, api, projects } = props;
   const [problem, setProblem] = useState("");
-  const busy = useRef(false);
+  const [removing, setRemoving] = useState<string>();
   if (links.length === 0 && !unseen) return null;
   async function remove(otherId: string) {
-    if (busy.current) return;
-    busy.current = true;
+    if (removing) return;
+    setRemoving(otherId);
     setProblem("");
     const result = await api.remove(ticket.id, kind, otherId);
-    busy.current = false;
+    setRemoving(undefined);
     if (result.ok) props.onSaved(result);
     else setProblem(result.message);
   }
@@ -167,7 +167,9 @@ function Group(
               key={other.id}
               number={project ? nameOf(project, other) : `${other.number}`}
               title={titleOf(other)}
-              status={statusWords[other.status]}
+              status={
+                removing === other.id ? "Removing…" : statusWords[other.status]
+              }
               stage={stages[other.status]}
               assignee={
                 other.assignee && {

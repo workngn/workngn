@@ -9,7 +9,7 @@ type Failure = { ok: false; message: string };
  */
 export function useSubmit<Success extends { ok: true }>(
   send: (text: (field: string) => string) => Promise<Success | Failure>,
-  onSuccess: (result: Success) => void,
+  onSuccess: (result: Success) => void | Promise<void>,
 ) {
   const sending = useRef(false); // changes at once, while busy waits for a redraw
   const [busy, setBusy] = useState(false);
@@ -28,10 +28,11 @@ export function useSubmit<Success extends { ok: true }>(
       if (result.ok) markSaved(textsIn(form), fields);
       return;
     }
+    // Creating an account can still be waiting for the invitation.
+    if (result.ok) await onSuccess(result);
+    else setProblem(result.message);
     sending.current = false;
     setBusy(false);
-    if (result.ok) onSuccess(result);
-    else setProblem(result.message);
   }
 
   return { busy, problem, submit, forget: () => setProblem("") };

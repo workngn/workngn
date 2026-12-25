@@ -44,7 +44,9 @@ export function InvitePeople(props: Props) {
     [live, reload],
   );
   const [created, setCreated] = useState<{ id: string; link: string }>();
-  const [cancelProblem, setCancelProblem] = useState("");
+  const [cancellations, setCancellations] = useState<
+    Record<string, { busy: boolean; problem?: string }>
+  >({});
   const list = result?.ok ? result.invitations : [];
 
   const { busy, problem, submit } = useSubmit(
@@ -62,16 +64,23 @@ export function InvitePeople(props: Props) {
   );
 
   async function cancel(id: string) {
-    setCancelProblem("");
+    if (cancellations[id]?.busy) return;
+    setCancellations((old) => ({ ...old, [id]: { busy: true } }));
     const answer = await api.cancel(workspaceId, id);
     if (!answer.ok) {
-      setCancelProblem(
-        answer.message === unreachable
-          ? "No reply from the server. The invite link may still work. Reload the page. If the link is still listed, cancel it again."
-          : answer.message,
-      );
+      setCancellations((old) => ({
+        ...old,
+        [id]: {
+          busy: false,
+          problem:
+            answer.message === unreachable
+              ? "No reply from the server. The invite link may still work. Reload the page. If the link is still listed, cancel it again."
+              : answer.message,
+        },
+      }));
       return;
     }
+    setCancellations(({ [id]: _, ...rest }) => rest);
     setCreated((old) => (old?.id === id ? undefined : old));
     setResult((old) => ({
       ok: true,
@@ -107,15 +116,23 @@ export function InvitePeople(props: Props) {
           <h3>Invite links</h3>
           <ul className="rows">
             {list.map((one) => {
+              const cancelState = cancellations[one.id];
+              const label = cancelState?.busy ? "Cancelling…" : "Cancel link";
               const text = `Created by ${one.createdBy}, expires ${time.format(new Date(one.expiresAt))}`;
               return (
                 <li key={one.id}>
-                  <span>{text}</span>
+                  <div>
+                    {text}
+                    {cancelState?.problem && (
+                      <Note kind="problem">{cancelState.problem}</Note>
+                    )}
+                  </div>
                   <Button
-                    aria-label={`Cancel link: ${text}`}
+                    aria-label={`${label}: ${text}`}
+                    aria-disabled={cancelState?.busy}
                     onClick={() => cancel(one.id)}
                   >
-                    Cancel link
+                    {label}
                   </Button>
                 </li>
               );
@@ -123,7 +140,6 @@ export function InvitePeople(props: Props) {
           </ul>
         </>
       )}
-      {cancelProblem && <Note kind="problem">{cancelProblem}</Note>}
     </section>
   );
 }
