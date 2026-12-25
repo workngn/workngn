@@ -174,3 +174,25 @@ func TestAFileFullOfNotesIsQuick(t *testing.T) {
 		t.Errorf("it took %s", took)
 	}
 }
+
+func TestPhotoKeepsItsTime(t *testing.T) {
+	t.Parallel()
+	const taken = "2025:06:12 14:35:08\x00"
+	note := placed(6)
+	// Replace the orientation entry with a pointer to an Exif list after the GPS values.
+	copy(note[22:], "\x87\x69\x00\x04\x00\x00\x00\x01")
+	binary.BigEndian.PutUint32(note[30:], uint32(len(note)))
+	// One DateTimeOriginal entry, followed by the time itself.
+	exif := len(note)
+	note = append(note, "\x00\x01\x90\x03\x00\x02\x00\x00\x00\x14"...)
+	note = binary.BigEndian.AppendUint32(note, uint32(exif+18))
+	note = append(note, 0, 0, 0, 0)
+	note = append(note, taken...)
+	got := files.ForgetPlace(t, []byte(jpegOf(30, 20, note)))
+	if bytes.Contains(got, []byte(numbers)) {
+		t.Error("the photo still has its place")
+	}
+	if !bytes.Contains(got, note[22:34]) || !bytes.Contains(got, note[exif:]) {
+		t.Error("the photo lost its time")
+	}
+}

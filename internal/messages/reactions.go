@@ -60,6 +60,9 @@ func (s *Service) React(ctx context.Context, workspaceID, channelID, messageID, 
 		if !person.joined {
 			return ErrNotJoined
 		}
+		if message.Notice && message.Answer == nil {
+			return ErrIsNotice
+		}
 		at := slices.IndexFunc(message.Reactions, func(one Reaction) bool { return one.Emoji == emoji })
 		there := at >= 0 && slices.ContainsFunc(message.Reactions[at].People, func(one Person) bool { return one.ID == userID })
 		if there == wanted {

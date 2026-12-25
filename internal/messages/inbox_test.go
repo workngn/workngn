@@ -705,3 +705,20 @@ func TestSomeoneNewTellsWhoIsBeingRemoved(t *testing.T) {
 		})
 	}
 }
+
+func TestDoneItemStaysFor29Days(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	s.send(t, s.ana, 1, at(s.bo))
+	s.clear(t, s.bo)
+	_, err := s.pool.Exec(t.Context(), "UPDATE inbox_items SET created_at = now() - interval '1 year', done_at = done_at - interval '29 days' WHERE user_id = $1", s.bo)
+	must(t, err)
+	must(t, inbox.CleanUp(t.Context(), s.pool))
+	page, err := s.Inbox(t.Context(), s.acme, s.bo, true, "")
+	must(t, err)
+	if len(page.Items) != 1 || page.Items[0].MessageID != id(1) {
+		t.Fatalf("done after 29 days: %+v", page.Items)
+	}
+	must(t, s.SetDone(t.Context(), s.acme, s.bo, page.Items[0].ID, false))
+	s.wantInbox(t, s.bo, "mention 1")
+}

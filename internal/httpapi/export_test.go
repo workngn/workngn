@@ -253,3 +253,34 @@ func TestExportWhileThingsChange(t *testing.T) {
 		t.Errorf("somebody who isn't an owner any more got everything (%v)", err)
 	}
 }
+
+func TestExportLeavesOutPrivateProjectWithPublicThread(t *testing.T) {
+	t.Parallel()
+	ana, _, acme, _ := twoInAcme(t)
+	home := ana.createChannel(acme, "app")
+	public := ana.createChannel(acme, "plans")
+	project := acme + "/projects/" + ana.createProject(acme, "APP", home)
+	plans := acme + "/projects/" + ana.createProject(acme, "PLAN", public)
+	ana.expect("POST", acme+"/channels/"+public+"/messages", newMessage(1, "public discussion"), 201, "")
+	ticket := ana.createTicket(project, `{"id":"`+newID()+`","title":"Login fails","thread":{"channelId":"`+public+`","messageId":"`+messageID(1)+`"}}`)
+	open := ana.createTicket(plans, `{"id":"`+newID()+`","title":"Release"}`)
+	ana.expect("POST", acme+"/tickets/"+open.Id+"/links", `{"kind":"blocks","ticketId":"`+ticket.Id+`"}`, 200, "")
+	before := ana.export(acme)
+	if !strings.Contains(before["tickets/APP.json"], ticket.Id) || !strings.Contains(before["tickets/PLAN.json"], "APP-1") {
+		t.Fatal("the public ticket or its link is missing")
+	}
+
+	ana.expect("PUT", acme+"/channels/"+home+"/private", "", 200, "")
+	after := ana.export(acme)
+	if !strings.Contains(after["channels/plans.json"], "public discussion") || !strings.Contains(after["tickets/PLAN.json"], open.Id) {
+		t.Error("the public thread or ticket is missing")
+	}
+	if strings.Contains(after["tickets/PLAN.json"], "APP-1") {
+		t.Error("the public ticket still links to the private ticket")
+	}
+	for name, content := range after {
+		if name == "tickets/APP.json" || strings.Contains(content, ticket.Id) {
+			t.Errorf("%s includes the private ticket", name)
+		}
+	}
+}

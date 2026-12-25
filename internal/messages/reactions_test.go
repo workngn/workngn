@@ -218,10 +218,10 @@ func TestReactingToNotices(t *testing.T) {
 		t.Fatal(err)
 	}
 	notice := s.list(t, 0).Messages[0]
-	if err := s.React(t.Context(), s.acme, s.general, notice.ID, s.bo, "🎉", true); err != nil {
-		t.Fatal(err)
+	if err := s.React(t.Context(), s.acme, s.general, notice.ID, s.bo, "🎉", true); !errors.Is(err, messages.ErrIsNotice) {
+		t.Errorf("reacting to a notice: %v, want ErrIsNotice", err)
 	}
-	if got := reactions(s.list(t, 0).Messages[0]); got != "🎉 bo" {
+	if got := reactions(s.list(t, 0).Messages[0]); got != "" {
 		t.Errorf("got %q", got)
 	}
 }

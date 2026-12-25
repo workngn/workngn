@@ -213,7 +213,9 @@ test("signing out stops uploads and drops what waits", () => {
   const remove = vi.fn();
   const files = { upload: () => ({ answer: never(), stop }), remove };
   const { uploads } = bo.outbox("acme", never, files);
+  expect(unsaved.isEmpty()).toBe(true);
   uploads?.add(place, [new File(["a"], "a.txt")]);
+  expect(unsaved.isEmpty()).toBe(false);
   unsaved.forget("bo");
   expect(stop).toHaveBeenCalled();
   expect(uploads?.waiting(place)).toEqual([]);
