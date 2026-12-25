@@ -90,13 +90,14 @@ func textFor(ctx context.Context, tx pgx.Tx, workspaceID, ticketID, agentID, per
 	if text.Tools, err = toolsFor(ctx, tx, workspaceID, ticketID, agentID, personID); err != nil {
 		return Text{}, err
 	}
-	return text, nameMentions(ctx, tx, text.Parts)
+	return text, nameMentions(ctx, tx, workspaceID, text.Parts)
 }
 
 var mention = regexp.MustCompile(`<@(?:person|agent):([0-9a-f-]{36})>|<@channel>`)
 
-// nameMentions writes names where the stored text has the IDs of people and agents.
-func nameMentions(ctx context.Context, tx pgx.Tx, parts []Part) error {
+// nameMentions writes names where the stored text has the IDs of people and agents. It
+// knows only those of this workspace, also people who left it.
+func nameMentions(ctx context.Context, tx pgx.Tx, workspaceID string, parts []Part) error {
 	ids := []string{}
 	for _, part := range parts {
 		for _, found := range mention.FindAllStringSubmatch(part.Text, -1) {
@@ -106,7 +107,9 @@ func nameMentions(ctx context.Context, tx pgx.Tx, parts []Part) error {
 		}
 	}
 	names := map[string]string{}
-	rows, _ := tx.Query(ctx, "SELECT id::text, name FROM users WHERE id = ANY ($1::uuid[]) UNION ALL SELECT id::text, name FROM agents WHERE id = ANY ($1::uuid[])", ids) // ForEachRow reports the error
+	rows, _ := tx.Query(ctx, `
+		SELECT u.id::text, u.name FROM users AS u JOIN members AS m ON m.user_id = u.id WHERE m.workspace_id = $1 AND u.id = ANY ($2::uuid[])
+		UNION ALL SELECT id::text, name FROM agents WHERE workspace_id = $1 AND id = ANY ($2::uuid[])`, workspaceID, ids) // ForEachRow reports the error
 	var id, name string
 	if _, err := pgx.ForEachRow(rows, []any{&id, &name}, func() error { names[id] = name; return nil }); err != nil {
 		return err
