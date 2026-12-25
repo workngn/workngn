@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"log/slog"
 	"math"
 	"net/http"
@@ -151,7 +152,7 @@ func readJSON(w http.ResponseWriter, r *http.Request, body any) bool {
 func readJSONUpTo(w http.ResponseWriter, r *http.Request, limit int64, body any) bool {
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(body); err != nil {
+	if err := decoder.Decode(body); err != nil || decoder.Decode(&struct{}{}) != io.EOF {
 		writeProblem(w, accounts.InvalidError{Message: "The request can't be read."})
 		return false
 	}
