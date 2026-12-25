@@ -180,3 +180,59 @@ test("on a phone the filters wait behind a button, and a card shows three labels
   await filters(ana).getByRole("button", { name: "Clear filters" }).click();
   await expect(row(ana, "Login fails")).toBeVisible();
 });
+
+test("a rename and a color both stay, and deleting keeps the draft", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await main(ana).getByText("Project settings").click();
+  await ana.button("New label").click();
+  await ana.page.getByLabel("Name of the new label").fill("Bug");
+  await ana.button("Add label").click();
+  await ana.button("Change the label Bug").click();
+
+  await openProject(bo);
+  await main(bo).getByText("Project settings").click();
+  await bo.button("Change the label Bug").click();
+  await bo.button("Purple").click();
+  const name = bo.page.getByLabel("Name of the label");
+  await ana.page.getByLabel("Name of the label").fill("Defect");
+  await ana.button("Save label").click();
+  await expect(name).toHaveValue("Defect");
+  await bo.button("Save label").click();
+
+  await bo.button("Change the label Defect").click();
+  await expect(bo.button("Purple")).toHaveAttribute("aria-pressed", "true");
+  await name.fill("Needs a fix");
+  await ana.button("Delete the label Defect").click();
+  await ana.button("Delete label").click();
+  await expect(name).toHaveAccessibleDescription(/deleted.*copy/i);
+  await expect(name).toHaveValue("Needs a fix");
+  await expect(bo.button("Save label")).toHaveCount(0);
+});
+
+test("a long label stays whole until shortened to 30 characters", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await main(ana).getByText("Project settings").click();
+  await ana.button("New label").click();
+  const name = ana.page.getByLabel("Name of the new label");
+  const limit = `${"a".repeat(29)}🐛`;
+  const writes: string[] = [];
+  ana.page.on("request", (request) => {
+    if (request.url().endsWith("/labels") && request.method() === "POST")
+      writes.push(request.method());
+  });
+  await name.fill(`${limit}x`);
+  await name.press("Enter");
+  await expect(name).toHaveValue(`${limit}x`);
+  await expect(name).toHaveAccessibleDescription(/31 characters.*30/);
+  expect(writes).toHaveLength(0);
+  await name.fill(limit);
+  await ana.button("Add label").click();
+  await expect(ana.button(`Change the label ${limit}`)).toBeVisible();
+  expect(writes).toHaveLength(1);
+});

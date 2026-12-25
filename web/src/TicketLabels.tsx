@@ -17,11 +17,11 @@ import {
   SendButton,
   Tag,
   TagChoice,
-  type TagColor,
   TagColorChoice,
   Tags,
 } from "./design";
 import { focusOn } from "./focus";
+import { type LabelDraft, labelEdit } from "./labelEdits";
 import type { LabelList, TicketLabel } from "./labels";
 import type { Live } from "./live";
 import { newId } from "./messages";
@@ -192,17 +192,31 @@ function useChoice(ticket: Ticket, send: OfTicketProps["send"]) {
 type FormProps = {
   api: Tickets;
   projectId: string;
-  label?: TicketLabel; // the one to change, or nothing for a new one
+  original?: TicketLabel;
+  label?: TicketLabel; // the latest saved values
   onSaved: (label: TicketLabel) => void;
   onClose: () => void;
 };
 
 /** A new label, or another name and color for one. */
-function LabelForm({ api, projectId, label, onSaved, onClose }: FormProps) {
+function LabelForm({
+  api,
+  projectId,
+  original,
+  label,
+  onSaved,
+  onClose,
+}: FormProps) {
   // The same ID when somebody tries again, so a lost answer never makes two.
-  const [id] = useState(() => label?.id ?? newId());
-  const [name, setName] = useState(label?.name ?? "");
-  const [color, setColor] = useState<TagColor>(label?.color ?? "blue");
+  const [id] = useState(() => original?.id ?? newId());
+  const [draft, setDraft] = useState<LabelDraft>({});
+  const {
+    name,
+    color,
+    changes,
+    problem: warning,
+  } = labelEdit(original, label, draft);
+  const deleted = original && !label;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const form = useRef<HTMLFormElement>(null);
@@ -210,23 +224,17 @@ function LabelForm({ api, projectId, label, onSaved, onClose }: FormProps) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !changes) return;
     setBusy(true);
     setProblem("");
-    // Only what is different, so that two people at once don't undo each other.
-    const change = (old: TicketLabel) =>
-      api.labels.change(projectId, id, {
-        ...(name.trim() !== old.name && { name }),
-        ...(color !== old.color && { color }),
-      });
     let result = label
-      ? await change(label)
+      ? await api.labels.change(projectId, id, changes)
       : await api.labels.create(projectId, { id, name, color });
     // It may be the label from an earlier try, before the person typed something else.
     if (!label && result.ok) {
-      const { label: made } = result;
-      if (made.name !== name.trim() || made.color !== color)
-        result = await change(made);
+      const retry = labelEdit(undefined, result.label, { name, color });
+      if (retry.changes && Object.keys(retry.changes).length)
+        result = await api.labels.change(projectId, id, retry.changes);
     }
     if (!form.current) return; // the person has left
     setBusy(false);
@@ -238,19 +246,36 @@ function LabelForm({ api, projectId, label, onSaved, onClose }: FormProps) {
   return (
     <form ref={form} className="label-form" onSubmit={submit}>
       <Field
-        label={label ? "Name of the label" : "Name of the new label"}
+        label={original ? "Name of the label" : "Name of the new label"}
         value={name}
-        onChange={(event) => setName(event.target.value)}
-        problem={problem}
-        maxLength={30}
+        onChange={(event) => {
+          const text = event.target.value;
+          setDraft({ ...draft, name: text === label?.name ? undefined : text });
+          setProblem("");
+        }}
+        problem={warning ?? problem}
+        readOnly={!!deleted}
         autoComplete="off"
         required
       />
-      <TagColorChoice name="Color" value={color} onChange={setColor} />
+      {!deleted && (
+        <TagColorChoice
+          name="Color"
+          value={color}
+          onChange={(value) =>
+            setDraft({
+              ...draft,
+              color: value === label?.color ? undefined : value,
+            })
+          }
+        />
+      )}
       <Buttons>
-        <Button type="submit" kind="main" aria-disabled={busy}>
-          {label ? "Save label" : "Add label"}
-        </Button>
+        {!deleted && (
+          <Button type="submit" kind="main" aria-disabled={busy || !changes}>
+            {original ? "Save label" : "Add label"}
+          </Button>
+        )}
         <Button onClick={onClose}>Cancel</Button>
       </Buttons>
     </form>
@@ -262,7 +287,11 @@ type OfProjectProps = { api: Tickets; live: Live; projectId: string };
 /** All labels of a project, to add, change and delete them. */
 export function ProjectLabels({ api, live, projectId }: OfProjectProps) {
   const { labels, reload } = useLabels(api, live, projectId);
-  const [open, setOpen] = useState<{ id: string; deleting?: true }>();
+  const [open, setOpen] = useState<{
+    id: string;
+    editing?: TicketLabel;
+    deleting?: true;
+  }>();
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   if (!labels) return null;
@@ -270,10 +299,15 @@ export function ProjectLabels({ api, live, projectId }: OfProjectProps) {
     setOpen(undefined);
     focusOn(heading.current); // what had the focus is gone
   }
+  // Keep the keyed row mounted even if the last label was deleted.
+  const editing = open?.editing;
+  const removed = editing && !labels.some((one) => one.id === editing.id);
+  const rows = removed ? [...labels, editing] : labels;
   const form = (label?: TicketLabel) => (
     <LabelForm
       api={api}
       projectId={projectId}
+      original={editing}
       label={label}
       onSaved={reload}
       onClose={close}
@@ -287,9 +321,9 @@ export function ProjectLabels({ api, live, projectId }: OfProjectProps) {
       {labels.length === 0 && (
         <p>Labels mark tickets that belong together, such as “Bug”.</p>
       )}
-      {labels.length > 0 && (
+      {rows.length > 0 && (
         <ul>
-          {labels.map((one) => (
+          {rows.map((one) => (
             <li key={one.id}>
               {open?.id !== one.id ? (
                 <>
@@ -297,7 +331,7 @@ export function ProjectLabels({ api, live, projectId }: OfProjectProps) {
                   <Buttons>
                     <Button
                       kind="quiet"
-                      onClick={() => setOpen({ id: one.id })}
+                      onClick={() => setOpen({ id: one.id, editing: one })}
                     >
                       Change
                       <span className="w-hidden-text">
@@ -335,7 +369,7 @@ export function ProjectLabels({ api, live, projectId }: OfProjectProps) {
                   </SendButton>
                 </Question>
               ) : (
-                form(one)
+                form(removed ? undefined : one)
               )}
             </li>
           ))}
