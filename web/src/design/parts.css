@@ -333,6 +333,7 @@ a.w-button {
 .w-people-list-above {
   top: auto;
   bottom: 100%;
+  max-height: min(16rem, var(--room-above, 100dvh));
   margin: 0 0 var(--w-gap-tight);
 }
 .w-people-all {
@@ -2184,7 +2185,8 @@ a.w-file-row:hover {
 /* One picture, large, over the page */
 .w-picture-view {
   display: none;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(min(12rem, 50dvh), 1fr) auto;
+  overflow-y: auto;
   gap: var(--w-gap);
   width: min(72rem, 100vw - 2rem);
   max-width: none;

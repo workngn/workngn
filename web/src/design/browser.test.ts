@@ -3,6 +3,7 @@
 import { createElement as make } from "react";
 import { renderToStaticMarkup as draw } from "react-dom/server";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { PictureView } from "./files";
 import { Gallery } from "./look/Gallery";
 import { file } from "./reading";
 
@@ -217,4 +218,43 @@ test("nothing is cut off on a narrow phone", async () => {
   );
   expect(tooWide).toEqual([]);
   await page.setViewportSize({ width: 1280, height: 900 });
+});
+
+test("with large text the picture keeps its height and the buttons are reachable", async () => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  const picture = draw(
+    make(PictureView, {
+      file: {
+        id: "1",
+        name: "sketch.png",
+        type: "image/png",
+        size: 348160,
+        href: "#",
+      },
+      large:
+        "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='800' height='600'/>",
+      place: "2 of 3",
+      onClose: () => {},
+      onNext: () => {},
+      onPrevious: () => {},
+    }),
+  );
+  const seen = await page.evaluate((picture) => {
+    document.documentElement.style.fontSize = "32px";
+    document.body.innerHTML = picture;
+    const view = document.querySelector("dialog");
+    const image = document.querySelector("img");
+    const walk = document.querySelector(".w-picture-view-walk");
+    if (!view || !image || !walk) throw new Error("Missing picture view");
+    view.showModal();
+    view.scrollTop = view.scrollHeight;
+    return {
+      height: image.getBoundingClientRect().height,
+      scrolled: view.scrollTop,
+      bottom: walk.getBoundingClientRect().bottom,
+    };
+  }, picture);
+  expect(seen.height).toBeGreaterThanOrEqual(180);
+  expect(seen.scrolled).toBeGreaterThan(0);
+  expect(seen.bottom).toBeLessThanOrEqual(360);
 });

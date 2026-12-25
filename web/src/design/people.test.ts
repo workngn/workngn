@@ -6,6 +6,7 @@ import { afterAll, beforeAll, expect, test } from "vitest";
 import { file } from "./reading";
 
 type Page = {
+  setViewportSize(size: { width: number; height: number }): Promise<void>;
   setContent(html: string): Promise<void>;
   waitForSelector(find: string): Promise<unknown>;
   evaluate<Result>(run: () => Result): Promise<Result>;
@@ -230,4 +231,29 @@ test("Escape closes only the names, and Enter sends again", async () => {
   expect(seen.sent).toBe(2);
   await press("Escape");
   expect((await now()).closed).toBe(2);
+});
+
+test("with large text the names scroll above the message box", async () => {
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "32px";
+    const box = document.querySelector("textarea");
+    const place = box?.closest<HTMLElement>(".w-people-place");
+    if (!place || !box) throw new Error("Missing message box");
+    place.style.cssText = "position:fixed; top:180px; left:20px; width:600px";
+    box.value = "";
+    box.focus();
+  });
+  await page.keyboard.type("@");
+  await page.waitForSelector(".w-people-list-above");
+  const seen = await page.evaluate(() => {
+    const list = document.querySelector(".w-people-list-above");
+    if (!list) throw new Error("Missing names");
+    const { top, bottom } = list.getBoundingClientRect();
+    list.scrollTop = list.scrollHeight;
+    return { top, bottom, scrolled: list.scrollTop };
+  });
+  expect(seen.top).toBeGreaterThanOrEqual(0);
+  expect(seen.bottom).toBeLessThanOrEqual(180);
+  expect(seen.scrolled).toBeGreaterThan(0);
 });
