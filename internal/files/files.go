@@ -31,15 +31,16 @@ const (
 )
 
 var (
-	ErrNotSetUp   = errors.New("this server has no folder for files")
-	ErrTooLarge   = errors.New("a file can have at most 25 MB")
-	ErrFull       = errors.New("all files together would pass the server's limit")
-	ErrUnsent     = errors.New("this person has too many files that they didn't send yet")
-	ErrBadName    = errors.New("a file name can have at most 255 characters")
-	ErrIncomplete = errors.New("the file didn't arrive as announced")
-	ErrNotFound   = errors.New("no such file, or this person can't see its message")
-	ErrTooMany    = errors.New("a message can have at most 10 files")
-	ErrGone       = errors.New("not all of these are unsent files of this person")
+	ErrNotSetUp     = errors.New("this server has no folder for files")
+	ErrTooLarge     = errors.New("a file can have at most 25 MB")
+	ErrFull         = errors.New("all files together would pass the server's limit")
+	ErrUnsent       = errors.New("this person has too many files that they didn't send yet")
+	ErrBadName      = errors.New("a file name can have at most 255 characters")
+	ErrIncomplete   = errors.New("the file didn't arrive as announced")
+	ErrTooManyNotes = errors.New("a picture holds too many notes to look for its place")
+	ErrNotFound     = errors.New("no such file, or this person can't see its message")
+	ErrTooMany      = errors.New("a message can have at most 10 files")
+	ErrGone         = errors.New("not all of these are unsent files of this person")
 )
 
 // Unknown is the type of everything that isn't a known picture or a PDF. It may only be downloaded.
