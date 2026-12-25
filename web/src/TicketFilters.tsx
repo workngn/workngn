@@ -17,6 +17,8 @@ import { priorityWords, statusWords } from "./ticketWords";
 import { useNarrow } from "./useNarrow";
 import "./labels.css";
 
+export const ticketsAtOnce = 50;
+
 /** The filter in the address of the page, so that people can share what they see. */
 export function useFilter(labels: TicketLabel[] | undefined) {
   const { search, state, key } = useLocation();
@@ -158,8 +160,9 @@ export function TicketFilters(props: Props) {
         </Button>
       )}
       <p className="ticket-filters-count" aria-live="polite">
-        {isFiltered(filter) &&
-          `${shown} of ${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"}`}
+        {isFiltered(filter)
+          ? `${shown} of ${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"}`
+          : withStatus && shown > ticketsAtOnce && `${shown} tickets`}
       </p>
     </section>
   );
