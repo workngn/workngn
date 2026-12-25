@@ -126,8 +126,9 @@ func Unmention(ctx context.Context, tx pgx.Tx, workspaceID, messageID, threadID 
 	return tell(tx, "end mentions", rows)
 }
 
-// EndMessage removes notifications for a deleted message. It takes the workspace's counter,
-// so lock only inbox items afterwards.
+// The next five take the workspace's counter too, so call them after every other lock.
+
+// EndMessage ends what a deleted message told people: mentions, replies and messages. Other kinds stay.
 func EndMessage(ctx context.Context, tx pgx.Tx, workspaceID, messageID string) error {
 	return end(ctx, tx, workspaceID, "message_id = $2 AND kind IN ('mention', 'reply', 'direct', 'message')", messageID)
 }
