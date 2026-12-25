@@ -2,10 +2,10 @@
 
 title: See what goes away before you confirm
 labels: Improved
-summary: Workngn tells you which files or secrets it deletes and which runs stop before you decide.
-
+summary: Before a step that takes something away, Workngn now names what is deleted and which runs stop.
+order: 97
 ---
 
-When you take back approval for a folder, Workngn now asks first. Active runs stop, queued runs wait and the files stay on the computer.
+You see this before you choose a new password, leave a workspace, remove someone, archive an agent, disconnect a computer or delete a message.
 
-You also see what changes before you reset your password, remove someone, leave a workspace, archive an agent, disconnect a computer or delete a message.
+Taking away a folder that you approved for an agent now asks first, too. The files stay on the computer.
