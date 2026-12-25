@@ -34,24 +34,31 @@ Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker comp
 
 They go into the file `.env`, one on each line. Run `docker compose up -d` after a change.
 
-| Setting                      | What it is                                                                                                                                              |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_URL`                 | Where people open the page, such as `https://chat.example.com`. Reset links start with it                                                               |
-| `OPEN_SIGN_UP`               | `true` lets anyone create an account. Otherwise, the first person needs the setup code that the server prints, and later people an invite link          |
-| `MAIL_SERVER`                | The name and port of a mail server, such as `smtp.example.com:587`. Without it, the server sends no email                                               |
-| `MAIL_FROM`                  | The address that emails come from                                                                                                                       |
-| `MAIL_USER`, `MAIL_PASSWORD` | How to sign in to the mail server. Leave both out if it doesn't ask                                                                                     |
-| `AI_LOCAL_SERVICES`          | IP addresses and ports of your AI services, such as `192.168.1.20:11434`, with commas between them. Without it, only public addresses over `https` work |
-| `TOOLS_LOCAL_ADDRESSES`      | The same for tools that owners connect, such as `192.168.1.30:8443`                                                                                     |
-| `FILES_LIMIT_GB`             | How much all uploaded files together may take, in whole gigabytes, from 1 to 1,000,000. Without it, 10                                                  |
-| `TRUSTED_PROXIES`            | Programs in front of the server that say who the visitor is, such as `172.18.0.1`, with commas between them. Without it, the server believes nobody     |
-| `ADDRESS`                    | Where the server listens on this computer. Without it, `127.0.0.1:8080`. Another address can open the server to the network without encryption          |
+Invalid settings stop startup. Empty values use the defaults. `ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup.
+
+| Setting                      | What it is                                                                                                                                                                                                                                                                                                       |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_URL`                 | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. Reset links use this address. It defaults to `http://localhost:8080` even if you change `ADDRESS` |
+| `OPEN_SIGN_UP`               | Only `true` and `false` work. With `true`, anyone can create an account. With the default `false`, the first person needs the setup code and later people need an invite link                                                                                                                                    |
+| `MAIL_SERVER`                | Host and port without spaces, such as `smtp.example.com:587`. The port must be 1 to 65535                                                                                                                                                                                                                        |
+| `MAIL_FROM`                  | One valid sender address, such as `Workngn <workngn@example.com>`                                                                                                                                                                                                                                                |
+| `MAIL_USER`, `MAIL_PASSWORD` | Set both to sign in to the mail server, or leave both empty                                                                                                                                                                                                                                                      |
+| `AI_LOCAL_SERVICES`          | By default, only public addresses over HTTPS work. List exceptions as numeric IP addresses with ports from 1 to 65535, such as `192.168.1.20:11434` or `[::1]:11434`. Names, `0.0.0.0` and `::` are refused                                                                                                      |
+| `TOOLS_LOCAL_ADDRESSES`      | The same for tools that owners connect, such as `192.168.1.30:8443`                                                                                                                                                                                                                                              |
+| `TRUSTED_PROXIES`            | By default, the server ignores `X-Forwarded-For`. List trusted proxy IP addresses or networks, such as `172.18.0.1` or `172.18.0.0/16`. Use the network's first address. No names, ports, `/0` or IPv4-mapped IPv6 networks                                                                                      |
+| `FILES_LIMIT_GB`             | Total space for uploads across all workspaces. Use a whole number from 1 to 1,000,000. The default is 10 GiB. Each GiB is 1,073,741,824 bytes. The server refuses uploads that would exceed the limit                                                                                                            |
+
+Separate entries in `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES` and `TRUSTED_PROXIES` with commas. Spaces around entries are fine. Empty entries and IPv6 zone names are refused. The server treats individual IPv4-mapped IPv6 addresses as IPv4.
+
+Any workspace owner can use the exact addresses and ports in `AI_LOCAL_SERVICES` and `TOOLS_LOCAL_ADDRESSES`, even over unencrypted HTTP. List only AI services in the first, and only tools in the second.
 
 **Put a password in single quotes,** such as `MAIL_PASSWORD='pa$word'`. Otherwise `$` has a meaning of its own.
 
 ## Mail
 
-Port 465 uses encryption from the start. On other ports, Workngn sends mail without encryption to `localhost`, `127.0.0.1` or `::1`. All other servers must offer STARTTLS on those ports. Workngn checks the certificate on encrypted connections. If an email can't be sent in the end, the reason is in the server's log after about two minutes. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container.
+Leave all four `MAIL_` settings empty to turn email off. If you set any of them, you need `MAIL_SERVER`, `MAIL_FROM` and `PUBLIC_URL`. The server checks the connection and sign-in when it sends mail.
+
+Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If an email can't be sent in the end, the reason is in the server's log after about two minutes. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container.
 
 To try it, ask for a link with "Forgot your password?" for your own account.
 

@@ -87,7 +87,7 @@ They go into `.env`, one on each line. Run `docker compose up -d` after a change
 
 - **To try email,** ask for a link with "Forgot your password?" for your own account. If none comes, the reason is in the log after about two minutes. `localhost` as `MAIL_SERVER` doesn't lead to this computer, because the server runs in a container.
 - **Put a password in single quotes,** such as `MAIL_PASSWORD='pa$word'`. Otherwise `$` has a meaning of its own.
-- **`ADDRESS`** is where the server listens on this computer. Without it, `127.0.0.1:8080`. Another address can open the server to the network without encryption. If another program already uses 8080, choose another port in both settings, such as `ADDRESS=127.0.0.1:8090` and, without `https`, `PUBLIC_URL=http://localhost:8090`.
+- `ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup. If another program already uses 8080, set `ADDRESS=127.0.0.1:8090` and point your proxy at that port. For a local trial without a proxy, set `PUBLIC_URL=http://localhost:8090` too.
 
 ## Back up
 

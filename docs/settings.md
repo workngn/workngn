@@ -7,31 +7,41 @@ Everything the server can be told, and the few things that whoever runs it shoul
 
 ## All settings
 
-The server reads its settings from the environment. `make dev` sets the first three, `SECRETS_KEY` and `FILES_FOLDER` for you.
+The server reads the environment before `serve`, `migrate`, `backup`, `restore` and `reset-link`. An empty value counts as missing. A missing required value or invalid format stops the command with an error. The server checks the secrets key separately. Only `serve` checks whether it can listen on `LISTEN_ADDR`. `version` and `new-secrets-key` need no settings.
+
+`ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup. Compose supplies `PUBLIC_URL=http://localhost:8080` unless you set it. Changing `ADDRESS` doesn't change links.
+
+Inside the container, the server listens on `0.0.0.0:8080` and stores uploads in `/data/files`. The `prepare` step creates the database password in `PASSWORD_FOLDER` (`/data/password`) and the secrets key in `SECRETS_FOLDER` (`/data/secrets`). Compose manages these volumes. If either file is missing or empty, the container needs `prepare` before it can run.
+
+`make dev` sets `DATABASE_URL`, `LISTEN_ADDR` and `PUBLIC_URL`. It supplies `SECRETS_KEY` and `FILES_FOLDER` if you leave them empty.
 
 | Setting | What it is |
 |---|---|
-| `DATABASE_URL` | The address of the Postgres database. Always needed |
-| `LISTEN_ADDR` | Where the server listens. Without it `127.0.0.1:8080`, which only this computer can reach |
-| `PUBLIC_URL` | Where people open the page, such as `https://chat.example.com`. Reset links start with it |
-| `OPEN_SIGN_UP` | `true` lets anyone create an account. Otherwise, the first person needs the setup code that the server prints, and later people an invite link |
-| `MAIL_SERVER` | The name and port of a mail server, such as `smtp.example.com:587`. Without it, the server sends no email |
-| `MAIL_FROM` | The address that emails come from, such as `Workngn <workngn@example.com>` |
-| `MAIL_USER`, `MAIL_PASSWORD` | How to sign in to the mail server. Leave both out if it doesn't ask |
-| `SECRETS_KEY` | Encrypts the keys of AI services in the database. Without it, nobody can connect an AI service. Everything else works |
-| `AI_LOCAL_SERVICES` | AI services in your own network that owners may connect, such as `192.168.1.20:11434`, with commas between them. Without it, only public addresses work |
-| `TOOLS_LOCAL_ADDRESSES` | The same for tools that owners connect |
-| `FILES_FOLDER` | Where the server keeps the files that people upload. It creates the folder if it's missing. Without it, nobody can upload files. Everything else works. A backup needs this folder and the database together |
-| `TRUSTED_PROXIES` | Programs in front of the server that say who the visitor is, such as `127.0.0.1` or `172.16.0.0/12`, with commas between them. Without it, the server believes nobody. See [Behind a proxy](#behind-a-proxy) |
-| `FILES_LIMIT_GB` | How much all files together may take, in whole gigabytes. Without it, 10 |
+| `DATABASE_URL` | Required Postgres connection string. If the server can't read it or connect, startup fails |
+| `LISTEN_ADDR` | TCP host and port. An empty host, as in `:8080`, listens on all interfaces. Defaults to `127.0.0.1:8080`, reachable only on this computer. Numeric ports range from 0 to 65535. Port 0 lets the system choose a free port. If the server can't listen there, startup fails |
+| `PUBLIC_URL` | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. Without Compose there is no default. Email and `reset-link` require it |
+| `SECRETS_KEY` | Encrypts AI service keys. If missing or malformed, the server starts, logs the problem and can't connect AI services |
+| `FILES_FOLDER` | The server creates this folder if missing. Without it, uploads and downloads are off. If the server can't create or open it, `serve`, `backup` and `restore` fail |
+| `OPEN_SIGN_UP` | Only `true` and `false` work. With `true`, anyone can create an account. With the default `false`, the first person needs the setup code and later people need an invite link |
+| `MAIL_SERVER` | Host and port without spaces, such as `smtp.example.com:587`. The port must be 1 to 65535 |
+| `MAIL_FROM` | One valid sender address, such as `Workngn <workngn@example.com>` |
+| `MAIL_USER`, `MAIL_PASSWORD` | Set both to sign in to the mail server, or leave both empty |
+| `AI_LOCAL_SERVICES` | By default, only public addresses over HTTPS work. List exceptions as numeric IP addresses with ports from 1 to 65535, such as `192.168.1.20:11434` or `[::1]:11434`. Names, `0.0.0.0` and `::` are refused |
+| `TOOLS_LOCAL_ADDRESSES` | The same for tools that owners connect, such as `192.168.1.30:8443` |
+| `TRUSTED_PROXIES` | By default, the server ignores `X-Forwarded-For`. List trusted proxy IP addresses or networks, such as `172.18.0.1` or `172.18.0.0/16`. Use the network's first address. No names, ports, `/0` or IPv4-mapped IPv6 networks |
+| `FILES_LIMIT_GB` | Total space for uploads across all workspaces. Use a whole number from 1 to 1,000,000. The default is 10 GiB. Each GiB is 1,073,741,824 bytes. The server refuses uploads that would exceed the limit |
+
+Separate entries in `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES` and `TRUSTED_PROXIES` with commas. Spaces around entries are fine. Empty entries and IPv6 zone names are refused. The server treats individual IPv4-mapped IPv6 addresses as IPv4.
 
 ## Email
 
-The connection to the mail server is always encrypted, and its certificate is checked. Port 465 is encrypted from the start, and every other port must offer STARTTLS. Only a mail server on this computer (`localhost`) is used without encryption. With Docker, that doesn't work: `localhost` is then the server's own container. If the mail server is away or busy, the server tries again for a few minutes. If an email can't be sent in the end, the reason is in the server's log.
+Leave all four `MAIL_` settings empty to turn email off. If you set any of them, you need `MAIL_SERVER`, `MAIL_FROM` and `PUBLIC_URL`. The server checks the connection and sign-in when it sends mail.
+
+Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If the mail server is away or busy, the server tries again for a few minutes. If an email can't be sent in the end, the reason is in the server's log. With Docker, `localhost` doesn't lead to this computer: it is the server's own container.
 
 ## The key for secrets
 
-`server new-secrets-key` prints a new `SECRETS_KEY`:
+Use `server new-secrets-key` to generate `SECRETS_KEY`. It encodes 32 bytes as URL-safe Base64 without padding. The server trims surrounding whitespace.
 
 ```bash
 make build
@@ -42,13 +52,15 @@ bin/server new-secrets-key
 - **If you lose it,** make a new one and restart the server. Owners then enter their AI keys again. Nothing else is lost.
 - **If someone stole it,** make a new one too, and replace the AI keys at the AI companies.
 
-`AI_LOCAL_SERVICES` lets the server connect to exactly those addresses and ports. Any owner of a workspace can then use them, so list only AI services.
+Any workspace owner can use the exact addresses and ports in `AI_LOCAL_SERVICES`, even over unencrypted HTTP. List only AI services.
 
 `TOOLS_LOCAL_ADDRESSES` does the same for connected tools. List only tools there.
 
 ## The folder for files
 
-The database knows each file's name and message, and the folder holds the contents. **A backup needs both.** `server backup` copies them together, as they were at one moment, while the server goes on running. It uses Postgres's own `pg_dump`, which must be at least as new as the database:
+If you leave out `FILES_FOLDER`, leave out `FILES_LIMIT_GB` too. Even setting it to `10` without a folder stops the command. Each file also has a 25 MiB limit.
+
+The database knows each file's name and message, and the folder holds the contents. **A backup needs both.** Set `FILES_FOLDER` to back up or restore uploaded files. `server backup` copies them together, as they were at one moment, while the server goes on running. It uses Postgres's own `pg_dump`, which must be at least as new as the database:
 
 ```bash
 (umask 077; set -o noclobber; bin/server backup > workngn-$(date +%F-%H%M).tar)   # with the same settings as "serve"
@@ -76,7 +88,7 @@ The link is shown once, and works once, for 1 hour. Send it only to that person:
 
 If another program passes visitors on to the server, such as nginx or Caddy, the server sees that program's address for everyone. Three limits then count all visitors as one: 20 wrong sign-ins, 20 requests for a reset link, or 20 new codes for connecting a computer, make everybody wait before the next one, for up to 15 minutes. One person can cause that.
 
-`TRUSTED_PROXIES` solves it. List the address of that program, such as `127.0.0.1` if it runs on the same computer. The server then takes the visitor's address from the end of `X-Forwarded-For`, where that program writes it. Caddy does so by itself. nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+`TRUSTED_PROXIES` solves it. List the address of that program, such as `127.0.0.1` if it runs on the same computer. The server then reads `X-Forwarded-For` from right to left while each proxy is trusted. It stops at the first untrusted address. If an entry is invalid, it keeps the last address it could read. Caddy adds the visitor's address automatically. nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
 
 **List only programs that you run yourself,** and never a network that visitors come from. Whoever connects from a listed address can invent visitors, and so get around these three limits. The limits for each account work in any case.
 
