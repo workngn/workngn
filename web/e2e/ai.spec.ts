@@ -649,3 +649,32 @@ test("two owners can't undo each other's limit or price without seeing it", asyn
     bo.page.getByText("$2.00 for what is sent and $7.00 for the answer"),
   ).toBeVisible();
 });
+
+test("both month choices keep focus on returning to this month", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const months = ["2026-12", "2026-11"];
+  await page.route(/\/(ai\/use|agent-use)(\?|$)/, async (route) => {
+    const response = await route.fetch();
+    const month =
+      new URL(route.request().url()).searchParams.get("month") ?? months[0];
+    await route.fulfill({
+      response,
+      json: { ...(await response.json()), months, month },
+    });
+  });
+  await openAIHelp(ana);
+  for (const name of ["Use of AI help", "Use by agents"]) {
+    const menu = page
+      .getByRole("region", { name, exact: true })
+      .getByLabel("Month", { exact: true });
+    await menu.focus();
+    for (const month of ["2026-11", "2026-12"]) {
+      await menu.selectOption(month);
+      await expect(menu).toHaveValue(month);
+      await expect(menu).toBeFocused();
+    }
+  }
+});

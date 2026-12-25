@@ -25,11 +25,12 @@ import {
   SendButton,
 } from "./design";
 import { type Conversation, type Direct, namesOf } from "./direct";
-import { focusOn } from "./focus";
+import { focusOn, neighborOf } from "./focus";
 import { fileNames } from "./inbox";
 import type { Live } from "./live";
 import type { MemberList, Members, Person } from "./members";
 import { CantShow } from "./NotLoaded";
+import { skipToPage } from "./newPage";
 import type { Project } from "./projects";
 import { Sign } from "./QuickSwitcher";
 import { findPlaces, type Jump, placesOf } from "./quickSwitch";
@@ -295,6 +296,7 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
         const everything = news.kind === "reload" || news.kind === "channels";
         if (everything) reload();
         if (everything || news.kind === "tickets") reloadTickets();
+        if (news.kind === "deleted") leaveResult(news.messageId);
         if (news.kind === "changed" || news.kind === "deleted")
           change((old) => old && updateFound(old, news));
       }),
@@ -352,6 +354,19 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
       )}
     </section>
   );
+}
+
+/** The keyboard may be on the link or on the row after "Show earlier". */
+function leaveResult(id: string) {
+  const row = document.activeElement?.closest(".w-inbox-row");
+  const link = row?.querySelector<HTMLAnchorElement>("[data-result-id]");
+  if (!link || link.dataset.resultId !== id) return;
+  const links = row
+    ?.closest("ul")
+    ?.querySelectorAll<HTMLAnchorElement>("[data-result-id]");
+  const next = neighborOf([...(links ?? [])], link);
+  if (next) next.focus({ preventScroll: true });
+  else skipToPage();
 }
 
 /** Such as "3 messages", or nothing if there are none. */
@@ -539,6 +554,7 @@ function Row(props: Props & { found: Found; search: Search }) {
       when={<time dateTime={sentAt}>{sentWhen(new Date(sentAt))}</time>}
       action={
         <Link
+          data-result-id={message.id}
           className="w-button w-button-quiet"
           to={`${props.base}/c/${channelId}/t/${thread}`}
           state={{ goTo: message.id }}

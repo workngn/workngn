@@ -116,7 +116,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
     <div className={open.id ? "board-page board-beside" : "board-page"}>
       <section className="board-main" aria-label="Board">
         {!open.id && <title>{`${project.name}, board – Workngn`}</title>}
-        <h1>{project.name}</h1>
+        <h1 ref={open.heading}>{project.name}</h1>
         <ViewSwitch address={address} />
         {readOnly && (
           <Note>
@@ -171,6 +171,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
         <TicketPanel
           title={shown ? nameOf(project, shown) : "Ticket"}
           opened={open.opened}
+          bodyRef={open.panelBody}
           onClose={open.close}
         >
           <OpenTicket
@@ -192,6 +193,7 @@ function TicketPanel(props: {
   title: string;
   /** Changes whenever somebody opens a card, also if it is open already. */
   opened: string;
+  bodyRef: ReturnType<typeof useOpenCard>["panelBody"];
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -201,6 +203,7 @@ function TicketPanel(props: {
   return (
     <SidePanel
       className="board-ticket"
+      bodyRef={props.bodyRef}
       title={props.title}
       onClose={props.onClose}
       titleRef={heading}
@@ -284,7 +287,8 @@ function Cards(props: CardsProps) {
     else focusOn(page.current);
   });
   const [, redraw] = useState(0);
-  function focus(id: string) {
+  function focus(id: string, destination?: Status) {
+    if (destination) setColumn(destination);
     focusNext.current = id;
     setCurrent(id);
     redraw((n) => n + 1);

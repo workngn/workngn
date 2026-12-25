@@ -463,15 +463,21 @@ function Result({ work, on }: { work: Work; on: string | undefined }) {
 
 /**
  * The log is open while the agent works, because that's when people want to follow it. Afterwards the
- * result counts, so it closes, unless the person has opened or closed it themselves.
+ * result counts, so it closes, unless the keyboard is inside or the person chose otherwise.
  */
 function Log({ run, api }: { run: Run; api: Tickets }) {
   const [chosen, setChosen] = useState<boolean>();
   const works = run.state === "working" || run.state === "paused"; // a question doesn't end it
-  const open = chosen ?? works;
+  const [inside, setInside] = useState(false);
+  const open = chosen ?? (works || inside);
   return (
     <Disclosure
       name="Log"
+      onFocus={(event) => setInside(event.currentTarget.open)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget))
+          setInside(false);
+      }}
       open={open}
       onToggle={(event) => {
         // The browser also reports what the page itself did.

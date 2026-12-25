@@ -294,9 +294,9 @@ test("Ana tries again after a lost answer, and gets the one project", async ({
   ]);
 });
 
-test("typed text stays while the home channel is archived and restored", async ({
-  open,
-}) => {
+test("typed text stays while the home channel is archived and restored", {
+  tag: "@webkit",
+}, async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   await ana.page.getByRole("link", { name: "All channels" }).click();
   await expect(ana.heading("All channels")).toBeVisible();
@@ -312,6 +312,12 @@ test("typed text stays while the home channel is archived and restored", async (
   await ana.page.getByText("Channel settings").click();
   await ana.button("Archive channel").click();
   await expect(bo.button("Save changes")).toHaveCount(0);
+  await expect(bo.heading("Checkout")).toBeFocused();
+  await expect(
+    bo.page
+      .getByRole("status")
+      .filter({ hasText: "The home channel is archived" }),
+  ).toBeVisible();
   await ana.button("Restore channel").click();
   await expect(bo.page.getByLabel("Name")).toHaveValue("Checkout and more");
   await expect(bo.button("Save changes")).toBeVisible(); // the settings are open again

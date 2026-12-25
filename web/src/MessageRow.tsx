@@ -26,7 +26,7 @@ import {
 } from "./design";
 import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
-import { focusOn } from "./focus";
+import { focusOn, messageNeighbor } from "./focus";
 import { Meanwhile } from "./Meanwhile";
 import { MessageActions } from "./MessageActions";
 import { EmojiPicker, Reactions, useReacting } from "./MessageReactions";
@@ -169,10 +169,7 @@ export function MessageRow(props: Props) {
   /** What the keyboard goes on with, if this message goes away. */
   const neighbor = useRef<HTMLElement>(undefined);
   function findNeighbor() {
-    const list = row.current?.closest(".history, .messages");
-    const rows = [...(list?.querySelectorAll<HTMLElement>(".message") ?? [])];
-    const place = row.current ? rows.indexOf(row.current) : -1;
-    neighbor.current = rows[place + 1] ?? rows[place - 1];
+    neighbor.current = row.current ? messageNeighbor(row.current) : undefined;
   }
   function remove() {
     findNeighbor();
@@ -223,6 +220,7 @@ export function MessageRow(props: Props) {
     <li
       className={rowClass(follows)}
       id={thread && rowId(message.id)}
+      data-message-id={message.id}
       ref={row}
     >
       {follows ? (

@@ -1,4 +1,10 @@
-import { type ReactNode, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ChannelName } from "./ChannelName";
 import { CreateHead } from "./CreateHead";
@@ -15,6 +21,7 @@ import {
   Note,
   Scene,
 } from "./design";
+import { focusOn } from "./focus";
 import type { Live } from "./live";
 import { Meanwhile } from "./Meanwhile";
 import { newId } from "./messages";
@@ -235,6 +242,13 @@ function OpenProject(props: OpenProps) {
   const [settings, setSettings] = useState(() =>
     hasTyped(changes.read(project.id)),
   );
+  const heading = useRef<HTMLHeadingElement>(null);
+  const settingsRef = useCallback((details: HTMLDetailsElement | null) => {
+    if (!details) return;
+    return () => {
+      if (details.contains(document.activeElement)) focusOn(heading.current);
+    };
+  }, []);
   const homeLink = home && (
     <Link to={`${base}/c/${home.id}`}>
       <ChannelName channel={home} />
@@ -243,21 +257,27 @@ function OpenProject(props: OpenProps) {
   return (
     <div className="projects">
       <title>{`${project.name} – Workngn`}</title>
-      <h1>{project.name}</h1>
+      <h1 ref={heading}>{project.name}</h1>
       <p className="project-about">
         Tickets start with {project.prefix}.
         {homeLink && <> Talk about them in {homeLink}.</>}
       </p>
-      {home?.archived && (
-        <Note>
-          The home channel is archived, so nobody can change this project or add
-          tickets. Restore {homeLink} to change it.
-        </Note>
-      )}
+      <div
+        role="status"
+        className={home?.archived ? undefined : "w-hidden-text"}
+      >
+        {home?.archived && (
+          <Note>
+            The home channel is archived, so nobody can change this project or
+            add tickets. Restore {homeLink} to change it.
+          </Note>
+        )}
+      </div>
       <div className="project-views">
         <ViewSwitch address={`${base}/p/${project.id}`} />
         {!home?.archived && (
           <Disclosure
+            ref={settingsRef}
             name="Project settings"
             open={settings}
             onToggle={(event) => setSettings(event.currentTarget.open)}

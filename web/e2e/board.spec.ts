@@ -363,3 +363,44 @@ test("Enter keeps focus on the chosen view and the sidebar goes to the title", {
   await expect(list).toHaveAttribute("aria-current", "page");
   await expect(ana.heading("Checkout")).toBeFocused();
 });
+
+test("a phone follows a picked up ticket across columns", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await start(ana, bo);
+  await ana.page.setViewportSize({ width: 320, height: 640 });
+  const ticket = card(ana, "Three");
+  await ticket.focus();
+  await press(ana, "Space", "ArrowRight");
+  await expect(ticket).toBeFocused();
+  await expect(ticket).toContainText("Picked up");
+  await expect(cards(ana, "In progress")).toHaveText([/Three/]);
+  await press(ana, "Escape");
+  await expect(ticket).toBeFocused();
+  await expect(column(ana, "Todo")).toBeVisible();
+  await press(ana, "Space", "ArrowLeft", "Space");
+  await expect(ticket).toBeFocused();
+  await expect(cards(bo, "Backlog")).toHaveText([/Three/]);
+});
+
+test("closing a filtered out ticket returns to the board heading", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await start(ana, bo);
+  const link = card(ana, "Three").getByRole("link");
+  const ticket = `${await link.evaluate((a: HTMLAnchorElement) => a.href)}?priority=urgent`;
+  await ana.page.goto(ticket);
+  await expect(ana.heading("Three")).toBeVisible();
+  await expect(card(ana, "Three")).toHaveCount(0);
+  await ana.button("Close").press("Enter");
+  await expect(ana.heading("Checkout")).toBeFocused();
+
+  await ana.page.goto(ticket);
+  await expect(ana.heading("Three")).toBeVisible();
+  await ana.button("Create ticket").focus();
+  await press(ana, "Escape");
+  await expect(ana.heading("Three")).toHaveCount(0);
+  await expect(ana.button("Create ticket")).toBeFocused();
+});

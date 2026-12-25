@@ -74,10 +74,9 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
   await expect(asks).toHaveCount(0);
 });
 
-test("Ana answers a waiting agent, also with a reply, and decides about a command", async ({
-  open,
-  newRunner,
-}) => {
+test("Ana answers a waiting agent, also with a reply, and decides about a command", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
   const { ana, bo } = await startTeam(open);
   await startClaude(ana, newRunner());
   await expect(main(ana)).toContainText("It works on this ticket now.");
@@ -183,12 +182,14 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
       answeredAt: new Date().toISOString(),
       text: "None",
     };
-  await ana.button("Answer Claude").click();
+  await ana.button("Answer Claude").focus();
+  await ana.page.keyboard.press("Enter");
   await expect(main(ana)).toContainText("Bo has already answered this.");
   await expect(main(ana)).toContainText("“My long answer”");
   await expect(main(ana)).toContainText("It goes on in a moment.");
   await expect(main(ana)).toContainText("Bo answered: None");
   await expect(card(ana)).toHaveCount(0);
+  await expect(main(ana).getByText("Bo answered: None")).toBeFocused();
   refusal = "";
 
   // A command: only for the owner of the computer.
@@ -221,6 +222,27 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
     expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await choice.click();
     await expect.poll(() => sent[before]).toEqual({ question: 1, decision });
+  }
+
+  await ana.page.clock.install();
+  for (const button of ["Allow once", "Refuse", "Stop Claude"]) {
+    const now = await ana.page.evaluate(() => Date.now());
+    await ask({
+      kind: "command",
+      text: "go test ./...",
+      choices: [],
+      until: new Date(now + 60_000).toISOString(),
+    });
+    await expect(ana.button("Allow once")).toBeVisible();
+    await ana.button(button).focus();
+    await ana.page.clock.fastForward(70_000);
+    const refused = main(ana).getByText(
+      /Nobody decided in time, so the command is refused/,
+    );
+    await expect(refused).toBeVisible();
+    await expect(
+      button === "Stop Claude" ? ana.button(button) : refused,
+    ).toBeFocused();
   }
 });
 

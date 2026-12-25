@@ -1,6 +1,7 @@
 import {
   type FormEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -56,18 +57,29 @@ export function RunQuestion(props: Props) {
   const [typed, setTyped] = useState({ for: 0, text: "" });
   const [refused, setRefused] = useState({ for: 0, why: "" });
   const [mine, setMine] = useState(0); // the question that this person just decided
-  const place = useRef<HTMLDivElement>(null);
-  const line = useRef<HTMLParagraphElement>(null);
+  // React detaches the old ref before removing its controls, while focus is still there.
+  const inside = useRef(false);
+  const controls = useCallback((element: HTMLElement | null) => {
+    if (!element) return;
+    return () => {
+      inside.current = element.contains(document.activeElement);
+    };
+  }, []);
+  const outcome = useCallback(
+    (line: HTMLParagraphElement | null) => {
+      if (!line) return;
+      if (inside.current && document.activeElement === document.body)
+        focusOn(line);
+      inside.current = false;
+      // The server's decision can replace the local timeout message.
+      return controls(line);
+    },
+    [controls],
+  );
   const latest = run.question;
   const goesOn = ["paused", "working"].includes(run.state);
   const decided =
     latest && goesOn && decidedWords(latest, mine === latest.number);
-  const showsMine = mine !== 0 && mine === latest?.number && Boolean(decided);
-  useEffect(() => {
-    // Unless the person has gone somewhere else meanwhile.
-    if (showsMine && document.activeElement === place.current)
-      focusOn(line.current);
-  }, [showsMine]);
   if (!latest) return null;
   const agent = agents.find((one) => one.id === run.agent.id);
   const unanswered = run.state !== "paused" && !latest.answer;
@@ -77,7 +89,6 @@ export function RunQuestion(props: Props) {
     setTyped({ for: 0, text: "" });
     setRefused({ for: 0, why: "" });
     setMine(latest?.number ?? 0);
-    focusOn(place.current); // the form goes away
     onChange();
   }
   function refuse(message: string) {
@@ -87,9 +98,16 @@ export function RunQuestion(props: Props) {
   const mayAnswer = usableAgents(agents, accountId).some(
     (one) => one.id === run.agent.id,
   );
-  const shared = { ...props, question: latest, onDone: done, onRefuse: refuse };
+  const shared = {
+    ...props,
+    question: latest,
+    controls,
+    outcome,
+    onDone: done,
+    onRefuse: refuse,
+  };
   return (
-    <div className="run-question" ref={place} tabIndex={-1}>
+    <div className="run-question">
       {why && <Note kind="problem">{why}</Note>}
       {unanswered && !needsYes(latest) && (
         <Card>
@@ -101,7 +119,7 @@ export function RunQuestion(props: Props) {
         </Card>
       )}
       {decided && (
-        <p className="run-question-decided" ref={line}>
+        <p className="run-question-decided" ref={outcome}>
           {decided.who}:{" "}
           {needsYes(latest) ? (
             <Exact text={decided.what} />
@@ -159,6 +177,8 @@ export function QuestionText({ question }: { question: Question }) {
 
 type Shared = Props & {
   question: Question;
+  controls: React.RefCallback<HTMLElement>;
+  outcome: React.RefCallback<HTMLParagraphElement>;
   onDone: () => void;
   onRefuse: (message: string) => void;
 };
@@ -200,7 +220,7 @@ function AnswerForm(
     if (open.current) setBusy(false);
   }
   return (
-    <form onSubmit={submit}>
+    <form ref={props.controls} onSubmit={submit}>
       <NeedsYouCard
         saidAbove
         title={`${run.agent.name} asks`}
@@ -331,7 +351,7 @@ function Approval(props: Shared & { mine: boolean }) {
       <Card>
         <h3 className="run-question-title">{title}</h3>
         {facts}
-        <p className="run-question-hint">
+        <p ref={props.outcome} className="run-question-hint">
           Nobody decided in time, so {call ? "this" : "the command"} is refused.{" "}
           {run.agent.name} goes on without it.
         </p>
@@ -364,30 +384,32 @@ function Approval(props: Shared & { mine: boolean }) {
     </SendButton>
   );
   return (
-    <NeedsYouCard
-      saidAbove
-      title={title}
-      actions={
-        <>
-          {button("once", "Allow once", "main")}
-          {question.forRunAllowed && button("run", "Allow for this run")}
-          {button("refuse", "Refuse")}
-        </>
-      }
-    >
-      {facts}
-      {question.forRunAllowed && (
-        <Fact name="If you allow it for this run">
-          Until the run ends, {run.agent.name} can change the scripts that it
-          starts, and run it again.
-        </Fact>
-      )}
-      {until && (
-        <Fact name="Time to decide">
-          {timeLeft(until, now)}. Without an answer, it's refused.
-        </Fact>
-      )}
-    </NeedsYouCard>
+    <div ref={props.controls}>
+      <NeedsYouCard
+        saidAbove
+        title={title}
+        actions={
+          <>
+            {button("once", "Allow once", "main")}
+            {question.forRunAllowed && button("run", "Allow for this run")}
+            {button("refuse", "Refuse")}
+          </>
+        }
+      >
+        {facts}
+        {question.forRunAllowed && (
+          <Fact name="If you allow it for this run">
+            Until the run ends, {run.agent.name} can change the scripts that it
+            starts, and run it again.
+          </Fact>
+        )}
+        {until && (
+          <Fact name="Time to decide">
+            {timeLeft(until, now)}. Without an answer, it's refused.
+          </Fact>
+        )}
+      </NeedsYouCard>
+    </div>
   );
 }
 

@@ -171,3 +171,49 @@ test("tickets are found by number and words, above the messages", async ({
   await bo.page.goBack();
   await expect(search.tickets).toHaveCount(1);
 });
+
+test("Bo keeps his place when Ana deletes messages in chat and search", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  async function remove(text: string) {
+    const row = ana.message(text);
+    await row.getByRole("button", { name: "Delete" }).press("Enter");
+    await ana.button("Delete message").press("Enter");
+    await expect(row).toHaveCount(0);
+  }
+
+  await ana.sayAll(["First", "Second", "Third", "Fourth"]);
+  await ana.hasSentAll();
+  await bo.sees("Fourth");
+  await bo.writeBox.focus();
+  await remove("Fourth");
+  await expect(bo.message("Fourth")).toHaveCount(0);
+  await expect(bo.writeBox).toBeFocused();
+
+  await bo.message("Second").getByRole("link", { name: "Reply" }).focus();
+  await remove("Second");
+  await expect(bo.message("Third")).toBeFocused();
+  await bo.message("Third").getByRole("button", { name: "React" }).focus();
+  await remove("Third");
+  await expect(bo.message("First")).toBeFocused();
+
+  await ana.sayAll(["Plan one", "Plan two", "Plan three", "Plan four"]);
+  await ana.hasSentAll();
+  const search = searchOf(bo);
+  await search.find("plan");
+  await expect(search.results).toHaveCount(4);
+  await search.words.focus();
+  await remove("Plan four");
+  await expect(search.results).toHaveCount(3);
+  await expect(search.words).toBeFocused();
+
+  const link = (text: string) => search.result(text).getByRole("link");
+  await link("Plan two").focus();
+  await remove("Plan two");
+  await expect(link("Plan one")).toBeFocused();
+  await remove("Plan one");
+  await expect(link("Plan three")).toBeFocused();
+  await remove("Plan three");
+  await expect(bo.heading("Search")).toBeFocused();
+});

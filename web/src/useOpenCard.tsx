@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef } from "react";
 import { Link, useLocation, useMatch, useNavigate } from "react-router";
 import type { RowLinkProps } from "./design";
+import { focusOn } from "./focus";
 
 const inPanel = /\/board\/t\/[^/]+$/;
 
@@ -45,15 +46,31 @@ export function useOpenCard(board: string) {
   }, [fromBoard, navigate, board, search]);
 
   // However it closes, focus returns to the card, unless the person is already elsewhere.
-  const last = useRef(id);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const last = useRef<string>(undefined);
+  const panelBody = useCallback(
+    (body: HTMLDivElement | null) => {
+      if (!body) return;
+      const panel = body.closest(".board-ticket");
+      return () => {
+        last.current = panel?.contains(document.activeElement) ? id : undefined;
+      };
+    },
+    [id],
+  );
   useEffect(() => {
-    if (last.current && !id && document.activeElement === document.body)
-      cardOf(last.current)?.focus();
-    last.current = id;
+    if (last.current && !id && document.activeElement === document.body) {
+      const card = cardOf(last.current);
+      if (card?.checkVisibility()) card.focus();
+      else focusOn(heading.current);
+    }
+    last.current = undefined;
   }, [id]);
 
   return {
     id,
+    heading,
+    panelBody,
     // Another filter is another address, but nobody opened anything then. See useFilter.
     opened: (state?.opened as string | undefined) ?? key,
     close,
