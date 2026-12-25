@@ -41,10 +41,11 @@ same pnpm "$(git show "$commit:web/package.json" | sed -n 's/.*"pnpm@\(.*\)".*/\
 free=$(df -Pk . | awk 'NR == 2 { print int($4 / 1024 / 1024) }')
 [ "$free" -ge 3 ] || fail "only $free GB are free on this disk, and this needs 3"
 
-# The version before, and never a trial. The first one has none, so its upgrade starts from a commit with an older database.
+# The version before, and never a trial. The first one has none, so its upgrade starts from
+# the first commit of this repository, which has an older database.
 previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude "v$version" --exclude 'v*-rc.*' "$commit" 2>/dev/null || true)
-old=$(git rev-parse --verify --quiet "${UPGRADE_FROM:-${previous:-8f529fd2769bb9a270d1779c2ecbc0b1b776f432}}^{commit}") ||
-	fail "there is no commit ${UPGRADE_FROM:-$previous} to upgrade from"
+old=$(git rev-parse --verify --quiet "${UPGRADE_FROM:-${previous:-a0621aa1353a8caefee27b7d0efdc11ab1aade0e}}^{commit}") ||
+	fail "the commit to upgrade from isn't in this copy. It needs the whole history"
 
 # The upgrade creates two databases and removes them. It never touches one that is already there.
 scripts/db.sh start >/dev/null
@@ -128,7 +129,6 @@ build server "$(go env GOOS)" "$(go env GOARCH)" "$work/server-new"
 # Only its requests matter, so it needs no page.
 (cd "$work/old" && nice -n 15 go build -p 4 -trimpath -buildvcs=false -o "$work/server-old" ./cmd/server)
 (cd "$work/new" && UPGRADE_OLD="$work/server-old" UPGRADE_NEW="$work/server-new" UPGRADE_VERSION="$version" \
-	UPGRADE_FIRST="$([ -n "$previous" ] || echo yes)" \
 	UPGRADE_DATABASE="$database" go test -count=1 -v -run '^TestUpgrade$' ./deploy | grep -v '^=== \|^PASS$\|^ok ')
 
 # Only now, so that a folder in bin/release is always complete.

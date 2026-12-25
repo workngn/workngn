@@ -35,15 +35,9 @@ func TestUpgrade(t *testing.T) {
 	was := team.look(ana, bo)
 	before.stop()
 
-	// The guide says to make the backup with the old version. Only the first version has to do it with
-	// the new one, because the commit before it can't.
-	maker := old
-	if os.Getenv("UPGRADE_FIRST") == "yes" {
-		maker = fresh
-		t.Log("The new server made the backup, because the old commit has no command for it.")
-	}
+	// The guide says to make the backup with the old version.
 	backup := filepath.Join(t.TempDir(), "backup.tar")
-	before.backUp(maker, backup)
+	before.backUp(old, backup)
 
 	before.run(fresh, "migrate")
 	before.serveAgain(fresh, ana, bo)
