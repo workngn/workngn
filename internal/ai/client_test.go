@@ -260,6 +260,11 @@ func TestTheLastLookBeforeAQuestion(t *testing.T) {
 		ask := client{local: []netip.AddrPort{netip.MustParseAddrPort(server.Listener.Addr().String())}, limit: 5 * time.Second, pause: time.Hour, roots: roots}
 		ask.last = func(context.Context) error {
 			looked.Add(1)
+			// The client may be done with the encryption a moment before the server is. If it looked too
+			// early, the server would never be, because it waits for this look.
+			for end := time.Now().Add(2 * time.Second); !shaken.Load() && time.Now().Before(end); {
+				time.Sleep(time.Millisecond)
+			}
 			if !shaken.Load() || arrived.Load() != 0 {
 				t.Error("it looked at the wrong moment")
 			}

@@ -170,7 +170,9 @@ func TestAnAgentUsesTheWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	before, _ := filepath.Glob(filepath.Join(os.TempDir(), "workngn-*"))
+	// The program's folders have a number after the name. On Linux, other tests put theirs into the same place.
+	folders := filepath.Join(os.TempDir(), "workngn-[0-9]*")
+	before, _ := filepath.Glob(folders)
 	begin := w.runner.beginner(self, (&Runner{limit: 5 * time.Second}).serverAt(web.URL, key), d)
 	run := aRun
 	run.Workspace = new(true)
@@ -203,7 +205,7 @@ func TestAnAgentUsesTheWorkspace(t *testing.T) {
 	if answers := git("show", "agent/APP-1-1:answers.txt"); !strings.Contains(answers, "Your comment is on the ticket.") {
 		t.Errorf("%s", answers)
 	}
-	if after, _ := filepath.Glob(filepath.Join(os.TempDir(), "workngn-*")); len(after) > len(before) {
+	if after, _ := filepath.Glob(folders); len(after) > len(before) {
 		t.Errorf("left behind: %q", after)
 	}
 
