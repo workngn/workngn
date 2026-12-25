@@ -185,3 +185,22 @@ test("where files are turned off, the place takes no drops", () => {
   const html = draw(make(DropPlace, null, "box"));
   expect(html).toBe('<div class="w-drop">box</div>');
 });
+
+function PictureWithKey({ event }: { event: Event }) {
+  const dialog = PictureView({
+    file: picture,
+    large: "/files/1/large",
+    onClose: () => {},
+  });
+  dialog.props.onKeyDown(event);
+  return dialog;
+}
+
+test("Escape stays in the picture and leaves the browser free to close it", () => {
+  const event = Object.assign(new Event("keydown", { cancelable: true }), {
+    key: "Escape",
+  });
+  draw(make(PictureWithKey, { event }));
+  expect(event.cancelBubble).toBe(true);
+  expect(event.defaultPrevented).toBe(false);
+});

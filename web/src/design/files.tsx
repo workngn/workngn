@@ -316,6 +316,8 @@ export function PictureView(props: {
       }}
       onClick={(event) => event.target === event.currentTarget && onClose()}
       onKeyDown={(event) => {
+        // Let the browser cancel the dialog without also closing the thread.
+        if (event.key === "Escape") event.stopPropagation();
         if (event.key === "ArrowLeft") onPrevious?.();
         if (event.key === "ArrowRight") onNext?.();
       }}

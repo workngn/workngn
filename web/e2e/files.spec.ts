@@ -245,3 +245,35 @@ test("signing out asks first when only a file waits", async ({ open }) => {
   await ana.button("Stay signed in").click();
   await expect(waiting(ana)).toContainText("plan.txt");
 });
+
+test("Escape closes a reply picture first and the thread second", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await page.getByRole("link", { name: /^# general/ }).click();
+  await ana.say("Which sketch?");
+  const question = ana.message("Which sketch?");
+  await question.hover();
+  await question.getByRole("link", { name: "Reply" }).click();
+  const thread = page.getByRole("complementary", {
+    name: "Thread in #general",
+  });
+  const name = "sketch.png";
+  const buffer = await page.screenshot();
+  const chooser = page.waitForEvent("filechooser");
+  await thread.getByRole("button", { name: "Add files" }).click();
+  await (await chooser).setFiles({ name, mimeType: "image/png", buffer });
+  await expect(thread.getByRole("progressbar")).toHaveCount(0);
+  await thread.getByRole("button", { name: "Send" }).click();
+  const picture = thread.getByRole("link", { name });
+  await picture.click();
+  const dialog = page.getByRole("dialog", { name });
+  await expect(dialog).toBeVisible();
+
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(picture).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(thread).toBeHidden();
+});
