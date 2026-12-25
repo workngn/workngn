@@ -70,13 +70,17 @@ func TestTheInboxIsLiveOnEveryDevice(t *testing.T) {
 	if both(1) != mark {
 		t.Error("the same list has another mark")
 	}
-	bo.expect("PUT", acme+"/inbox/done", `{"upTo":"`+item.Id+`"}`, 204, "")
+	cleared := strings.TrimPrefix(bo.read("PUT", acme+"/inbox/done", `{"upTo":"`+item.Id+`"}`), "200 ")
+	bo.expect("PUT", acme+"/inbox/undone", cleared, 204, "")
+	bo.expect("GET", acme+"/inbox", "", 200, item.Id) // the moment is exact, also after its way through the page
+	bo.expect("PUT", acme+"/inbox/done", `{"upTo":"`+item.Id+`"}`, 200, "doneAt")
 	both(0)
 
 	for _, tt := range []struct{ method, path, body, want string }{
 		{"PUT", "/inbox/" + item.Id + "/done", "", "404 "}, // it's Bo's
 		{"PUT", "/inbox/x/done", "", "404 "},
 		{"PUT", "/inbox/done", `{"upTo":"x"}`, "400 "},
+		{"PUT", "/inbox/undone", `{"doneAt":"x"}`, "400 "},
 		{"GET", "/inbox?before=x", "", "400 "},
 	} {
 		if got := ana.read(tt.method, acme+tt.path, tt.body); !strings.HasPrefix(got, tt.want) {

@@ -150,6 +150,7 @@ var changes = map[string]struct {
 	"DELETE /api/v1/workspaces/{workspaceId}/skills/{skillId}/archive":                                    {"", false},
 	"PUT /api/v1/workspaces/{workspaceId}/notifications":                                                  {`{"off":true,"hideText":false}`, false},
 	"PUT /api/v1/workspaces/{workspaceId}/inbox/done":                                                     {`{"upTo":"` + inboxItem + `"}`, false},
+	"PUT /api/v1/workspaces/{workspaceId}/inbox/undone":                                                   {`{"doneAt":"2027-01-02T09:12:00Z"}`, false},
 	"PUT /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done":                                            {"", false},
 	"DELETE /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done":                                         {"", false},
 }
@@ -617,7 +618,7 @@ func TestNothingWaitsForever(t *testing.T) {
 			}
 			newest := inbox.Items[0].Id
 			one, all := ask(bo, []string{"PUT", "DELETE"}[n%2], acme+"/inbox/"+newest+"/done", ""), ask(bo, "PUT", acme+"/inbox/done", `{"upTo":"`+newest+`"}`)
-			if strings.HasPrefix(all, "204 ") {
+			if strings.HasPrefix(all, "200 ") {
 				cleared.Add(1)
 			}
 			return one + all

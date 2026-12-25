@@ -37,7 +37,7 @@ func (s server) ListInbox(w http.ResponseWriter, r *http.Request, _ string, para
 			one.Message = &message
 		}
 		if item.Count > 1 {
-			one.Group = &api.InboxGroup{Count: item.Count, Oldest: item.OldestID}
+			one.Group = &api.InboxGroup{Count: item.Count, Oldest: item.OldestID, Mentions: item.Mentions, First: item.FirstID}
 		}
 		reply.Items = append(reply.Items, one)
 	}
@@ -49,7 +49,20 @@ func (s server) ClearInbox(w http.ResponseWriter, r *http.Request, _ string) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if err := s.messages.ClearInbox(r.Context(), workspaceOf(r).ID, accountOf(r).ID, body.UpTo); err != nil {
+	moment, err := s.messages.ClearInbox(r.Context(), workspaceOf(r).ID, accountOf(r).ID, body.UpTo)
+	if err != nil {
+		writeProblem(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, api.InboxCleared{DoneAt: moment})
+}
+
+func (s server) UnclearInbox(w http.ResponseWriter, r *http.Request, _ string) {
+	var body api.InboxCleared
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if err := s.messages.UnclearInbox(r.Context(), workspaceOf(r).ID, accountOf(r).ID, body.DoneAt); err != nil {
 		writeProblem(w, err)
 		return
 	}

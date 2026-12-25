@@ -51,10 +51,12 @@ type Item struct {
 	ID, Kind, ChannelID, MessageID, About, Text string
 	CreatedAt                                   time.Time
 
-	// The direct messages of a conversation are one item in the list: the newest one stands for all
-	// that are open. Every other item stands for itself.
+	// The direct messages of a conversation are one item in the list, and so are the mentions and replies
+	// of a thread: the newest one stands for all that are open. Every other item stands for itself.
 	Count    int
 	OldestID string
+	Mentions int    // how many of them are mentions
+	FirstID  string // the oldest message among them that the person hasn't read, or the oldest one of all
 }
 
 // Add puts news into the inbox of each of the people, and tells their open pages. It leaves out
@@ -183,15 +185,20 @@ func takeCounter(ctx context.Context, tx pgx.Tx, workspaceID string) error {
 }
 
 // List returns the open items of a person, or the done ones, newest first, or the ones just before an
-// item. The direct messages of a conversation are one item. Done, they are one if they became done at
-// the same moment, because taking it back brings back those.
+// item. The direct messages of a conversation are one item, and so is what belongs to one thread. Done,
+// they are one if they became done at the same moment, because taking it back brings back those.
 func List(ctx context.Context, tx pgx.Tx, workspaceID, personID string, done bool, before string, limit int) ([]Item, error) {
 	rows, _ := tx.Query(ctx, `
-		SELECT id::text, kind, coalesce(channel_id::text, ''), coalesce(message_id::text, ''), about, text, created_at, count, oldest::text
+		SELECT id::text, kind, coalesce(channel_id::text, ''), coalesce(message_id::text, ''), about, text, created_at, count, oldest::text, mentions, coalesce(first::text, '')
 		FROM (
-			SELECT *, count(*) OVER same, first_value(id) OVER (same ORDER BY id) AS oldest, row_number() OVER (same ORDER BY id DESC) AS place
-			FROM inbox_items WHERE `+theirs+` AND (done_at IS NOT NULL) = $5
-			WINDOW same AS (PARTITION BY `+row+`, done_at)
+			SELECT i.*, count(*) OVER same, first_value(i.id) OVER (same ORDER BY i.id) AS oldest, row_number() OVER (same ORDER BY i.id DESC) AS place,
+				count(*) FILTER (WHERE i.kind = 'mention') OVER same AS mentions,
+				first_value(i.message_id) OVER (same ORDER BY m.number <= coalesce(r.read_to, 0), m.number) AS first
+			FROM (SELECT * FROM inbox_items WHERE `+theirs+` AND (done_at IS NOT NULL) = $5) AS i
+			LEFT JOIN messages AS m ON m.workspace_id = i.workspace_id AND m.id = i.message_id
+			LEFT JOIN read_marks AS r ON r.workspace_id = i.workspace_id AND r.user_id = i.user_id
+				AND r.channel_id = m.channel_id AND r.thread_id IS NOT DISTINCT FROM m.thread_id
+			WINDOW same AS (PARTITION BY `+row+`, i.done_at)
 		) AS items
 		WHERE place = 1 AND ($3 = '' OR id < NULLIF($3, '')::uuid)
 		ORDER BY id DESC LIMIT $4`, workspaceID, personID, before, limit, done) // CollectRows reports the error
@@ -202,8 +209,8 @@ func List(ctx context.Context, tx pgx.Tx, workspaceID, personID string, done boo
 	return items, nil
 }
 
-// row is the same for all items that are one row of the list.
-const row = `CASE WHEN kind = 'direct' THEN channel_id ELSE id END`
+// row is the same for all items that are one row of the list. The items are i, and their messages m.
+const row = `CASE WHEN i.kind = 'direct' THEN i.channel_id WHEN i.kind IN ('mention', 'reply') THEN coalesce(m.thread_id, m.id, i.id) ELSE i.id END`
 
 // theirs are the items of a person that they may see. $1 is the workspace and $2 the person.
 const theirs = `workspace_id = $1 AND user_id = $2
@@ -215,8 +222,9 @@ const openItems = theirs + " AND done_at IS NULL"
 // a page knows when to load the list again, also if the number stays the same.
 func Summary(ctx context.Context, db *pgxpool.Pool, workspaceID, personID string) (open int, mark string, err error) {
 	err = db.QueryRow(ctx, `
-		SELECT count(DISTINCT `+row+`), md5(coalesce(string_agg(id::text || kind, ',' ORDER BY id), ''))
-		FROM inbox_items WHERE `+openItems, workspaceID, personID).Scan(&open, &mark)
+		SELECT count(DISTINCT `+row+`), md5(coalesce(string_agg(i.id::text || i.kind, ',' ORDER BY i.id), ''))
+		FROM (SELECT * FROM inbox_items WHERE `+openItems+`) AS i
+		LEFT JOIN messages AS m ON m.workspace_id = i.workspace_id AND m.id = i.message_id`, workspaceID, personID).Scan(&open, &mark)
 	if err != nil {
 		return 0, "", fmt.Errorf("sum up inbox: %w", err)
 	}
@@ -224,8 +232,8 @@ func Summary(ctx context.Context, db *pgxpool.Pool, workspaceID, personID string
 }
 
 // SetDone marks one item of the list as done, or takes that back. It returns false if the person has
-// no such item. For a direct message, the older ones of its conversation become done with it, and
-// newer ones stay open. Taking it back brings back those that became done at the same moment.
+// no such item. For a direct message, the older ones of its conversation become done with it, and for a
+// mention or reply, the older ones of its thread. Newer ones stay open. Taking it back brings back those that became done at the same moment.
 //
 // The person must be locked, see members.Lock. Like Clear, ReadThread and ReadChannel, it
 // must be the last step: nothing may be locked after it, not even the workspace's counter.
@@ -233,11 +241,13 @@ func SetDone(ctx context.Context, tx pgx.Tx, workspaceID, personID, itemID strin
 	var changed int
 	err = tx.QueryRow(ctx, `
 		WITH item AS (
-			SELECT id, kind, channel_id, done_at FROM inbox_items WHERE `+theirs+` AND id = $3
+			SELECT i.id, i.done_at, `+row+` AS row FROM (SELECT * FROM inbox_items WHERE `+theirs+` AND id = $3) AS i
+			LEFT JOIN messages AS m ON m.workspace_id = i.workspace_id AND m.id = i.message_id
 		), changes AS (
-			SELECT i.id FROM inbox_items AS i JOIN item ON i.id = item.id OR (
-				item.kind = 'direct' AND i.kind = 'direct' AND i.channel_id = item.channel_id
-				AND CASE WHEN $4 THEN i.id < item.id ELSE i.done_at = item.done_at END)
+			SELECT i.id FROM inbox_items AS i
+			LEFT JOIN messages AS m ON m.workspace_id = i.workspace_id AND m.id = i.message_id
+			JOIN item ON i.id = item.id OR (
+				`+row+` = item.row AND CASE WHEN $4 THEN i.id < item.id ELSE i.done_at = item.done_at END)
 			WHERE i.workspace_id = $1 AND i.user_id = $2 AND (i.done_at IS NOT NULL) <> $4
 			ORDER BY i.id FOR UPDATE OF i
 		), saved AS (
@@ -257,9 +267,26 @@ func SetDone(ctx context.Context, tx pgx.Tx, workspaceID, personID, itemID strin
 }
 
 // Clear marks a person's items as done, up to and including one. So an item that came after they
-// looked stays. The person must be locked.
-func Clear(ctx context.Context, tx pgx.Tx, workspaceID, personID, upTo string) error {
-	return finish(ctx, tx, "i.id <= $3", workspaceID, personID, upTo)
+// looked stays. It returns the moment for Unclear. The person must be locked.
+func Clear(ctx context.Context, tx pgx.Tx, workspaceID, personID, upTo string) (time.Time, error) {
+	var moment time.Time
+	if err := tx.QueryRow(ctx, "SELECT now()").Scan(&moment); err != nil { // the same during the whole transaction
+		return time.Time{}, fmt.Errorf("clear inbox: %w", err)
+	}
+	return moment, finish(ctx, tx, "i.id <= $3", workspaceID, personID, upTo)
+}
+
+// Unclear brings back what became done at one moment. What was done before or after it stays done. The
+// person must be locked.
+func Unclear(ctx context.Context, tx pgx.Tx, workspaceID, personID string, moment time.Time) error {
+	rows, _ := tx.Query(ctx, `
+		WITH back AS (
+			SELECT id FROM inbox_items WHERE `+theirs+` AND done_at = $3 ORDER BY id FOR UPDATE
+		), saved AS (
+			UPDATE inbox_items AS i SET done_at = NULL FROM back WHERE i.id = back.id RETURNING i.user_id
+		)
+		SELECT DISTINCT user_id::text FROM saved`, workspaceID, personID, moment) // CollectRows reports the error
+	return tell(tx, "bring back inbox", rows)
 }
 
 // ReadThread marks the replies in a thread as done that a person has read there, up to a number.

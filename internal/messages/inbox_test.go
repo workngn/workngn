@@ -23,7 +23,14 @@ func at(person string) string { return "<@person:" + person + ">" }
 
 const atChannel = "<@channel>"
 
-// inbox describes what is in a person's inbox, newest first, such as "reply 2, mention 1".
+// clearTo marks everything in a person's inbox as done, up to an item.
+func (s setup) clearTo(t *testing.T, person, upTo string) error {
+	t.Helper()
+	_, err := s.ClearInbox(t.Context(), s.acme, person, upTo)
+	return err
+}
+
+// inbox describes what is in a person's inbox, newest first, such as "reply 2 x2".
 func (s setup) inbox(t *testing.T, person string) string {
 	t.Helper()
 	page, err := s.Inbox(t.Context(), s.acme, person, false, "")
@@ -33,6 +40,9 @@ func (s setup) inbox(t *testing.T, person string) string {
 	var all []string
 	for _, item := range page.Items {
 		what := item.Kind + " " + strings.TrimLeft(item.MessageID[max(0, len(item.MessageID)-12):], "0")
+		if item.Count > 1 && item.Kind != inbox.Direct {
+			what += fmt.Sprintf(" x%d", item.Count) // all of one thread
+		}
 		if item.Text != "" {
 			what = item.Kind + " " + item.Text
 		}
@@ -124,19 +134,19 @@ func TestRepliesInTheInbox(t *testing.T) {
 	s.wantInbox(t, s.bo, "mention 3")
 	s.reply(t, s.ana, 1, 5, at(s.bo)) // he is told, but it doesn't make him follow again
 	s.reply(t, s.ana, 1, 6, "six")
-	s.wantInbox(t, s.bo, "mention 5, mention 3")
+	s.wantInbox(t, s.bo, "mention 5 x2")
 	if err := s.notice(t, s.ana, s.general, id(1), "Ana created APP-1"); err != nil { // only its team knows whom to tell
 		t.Fatal(err)
 	}
-	s.wantInbox(t, s.bo, "mention 5, mention 3")
+	s.wantInbox(t, s.bo, "mention 5 x2")
 
 	// Whoever reads the thread has seen its replies. A mention stays until they say it's done.
 	s.reply(t, s.bo, 1, 7, "seven")
 	last := s.reply(t, s.bo, 1, 8, "eight "+at(s.ana))
 	nine := s.reply(t, s.bo, 1, 9, "nine")
-	s.wantInbox(t, s.ana, "reply 9, mention 8, reply 7, reply 2")
+	s.wantInbox(t, s.ana, "reply 9 x4")
 	s.read(t, s.ana, s.general, id(1), last.Number)
-	s.wantInbox(t, s.ana, "reply 9, mention 8")
+	s.wantInbox(t, s.ana, "reply 9 x2")
 	s.read(t, s.ana, s.general, id(1), nine.Number) // up to and including it
 	s.wantInbox(t, s.ana, "mention 8")
 }
@@ -153,7 +163,7 @@ func TestMentionsFollow(t *testing.T) {
 	s.reply(t, s.ana, 2, 6, "six "+at(s.bo))
 	s.reply(t, s.ana, 2, 7, "seven")
 	s.reply(t, s.ana, 3, 8, "eight") // for everyone, that would be too much
-	s.wantInbox(t, s.bo, "reply 7, mention 6, reply 4, mention 3, mention 1")
+	s.wantInbox(t, s.bo, "reply 7 x2, reply 4 x2, mention 3")
 	if got := s.news(t, s.bo); !strings.Contains(got, "thread 1 four-four, thread 2 six "+at(s.bo)+"-seven") {
 		t.Errorf("unread: %q", got)
 	}
@@ -233,7 +243,7 @@ func TestDeletingEndsItems(t *testing.T) {
 	if got := s.whoHears(t, func() error { return s.Delete(t.Context(), s.acme, s.general, id(3), s.ana) }); !strings.Contains(got, "bo") {
 		t.Errorf("%q hear it", got)
 	}
-	s.wantInbox(t, s.bo, "reply 2, mention 1")
+	s.wantInbox(t, s.bo, "reply 2 x2")
 	s.remove(t, 1) // its thread stays
 	s.wantInbox(t, s.bo, "reply 2")
 }
@@ -245,7 +255,7 @@ func (s setup) clear(t *testing.T, person string) {
 	if err != nil || len(page.Items) == 0 {
 		t.Fatalf("nothing to clear: %v", err)
 	}
-	if err := s.ClearInbox(t.Context(), s.acme, person, page.Items[0].ID); err != nil {
+	if err := s.clearTo(t, person, page.Items[0].ID); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -273,8 +283,8 @@ func TestDoneItems(t *testing.T) {
 		{"done again", set(s.bo, middle, true), "", "mention 3, mention 1"},
 		{"back", set(s.bo, middle, false), "bo", "mention 3, mention 2, mention 1"},
 		{"back again", set(s.bo, middle, false), "", "mention 3, mention 2, mention 1"},
-		{"clear what was there", func() error { return s.ClearInbox(t.Context(), s.acme, s.bo, middle) }, "bo", "mention 3"},
-		{"clear again", func() error { return s.ClearInbox(t.Context(), s.acme, s.bo, middle) }, "", "mention 3"},
+		{"clear what was there", func() error { return s.clearTo(t, s.bo, middle) }, "bo", "mention 3"},
+		{"clear again", func() error { return s.clearTo(t, s.bo, middle) }, "", "mention 3"},
 	} {
 		if got := s.whoHears(t, tt.change); got != tt.hears {
 			t.Errorf("%s: %q hear it, want %q", tt.name, got, tt.hears)
@@ -289,7 +299,7 @@ func TestDoneItems(t *testing.T) {
 			t.Errorf("item %q: %v", item, err)
 		}
 	}
-	if err := s.ClearInbox(t.Context(), s.acme, s.bo, "x"); !errors.Is(err, messages.ErrInvalidID) {
+	if err := s.clearTo(t, s.bo, "x"); !errors.Is(err, messages.ErrInvalidID) {
 		t.Error(err)
 	}
 	if _, err := s.Inbox(t.Context(), s.acme, s.bo, false, "x"); !errors.Is(err, messages.ErrInvalidID) {
@@ -394,7 +404,7 @@ func TestLosingAChannelEndsItsItems(t *testing.T) {
 			must(t, err)
 			s.send(t, s.ana, 4, at(s.bo))
 			during := lose(t, s, app)
-			s.wantInbox(t, s.bo, "mention 4, mention 3, reply 2, mention 1")
+			s.wantInbox(t, s.bo, "mention 4, mention 3, reply 2 x2")
 			items, err := s.Inbox(t.Context(), s.acme, s.bo, false, "")
 			must(t, err)
 			must(t, s.SetDone(t.Context(), s.acme, s.bo, items.Items[1].ID, true))
@@ -637,7 +647,7 @@ func TestItemsAreLockedInOneOrder(t *testing.T) {
 			page, err := s.Inbox(t.Context(), s.acme, s.bo, false, "")
 			must(t, err)
 			both := []func() error{
-				func() error { return s.ClearInbox(t.Context(), s.acme, s.bo, page.Items[0].ID) },
+				func() error { return s.clearTo(t, s.bo, page.Items[0].ID) },
 				func() error { return s.channels.RemovePerson(t.Context(), s.acme, app.ID, s.ana, s.bo) },
 			}
 			if first == "take out" {

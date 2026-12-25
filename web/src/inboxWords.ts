@@ -10,6 +10,16 @@ export function whatHappened({ kind, message, text }: InboxItem): string {
   return kind === "direct" ? "wrote to you" : (text ?? "wrote");
 }
 
+/** How many messages a row stands for, and how many of them mention the person. */
+export function howMany({ kind, group }: InboxItem): string {
+  if (!group) return "";
+  const { count, mentions } = group;
+  const messages = `${count} messages`;
+  if (kind === "direct" || mentions === 0) return messages;
+  if (mentions === count) return `${messages} that mention you`;
+  return `${messages}, ${mentions} mention${mentions === 1 ? "s" : ""} you`;
+}
+
 /** The name of the place. Who writes to one person alone needs none. */
 export function whereIs(
   { kind, channelId }: InboxItem,

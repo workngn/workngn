@@ -693,7 +693,7 @@ export interface paths {
         };
         /**
          * Your own inbox, newest first
-         * @description At most 50 items. The direct messages of a conversation are one item: the newest one, with a "group" that says how many there are. Your own state says live how many there are, and has a mark that changes with the list, so load it again when the mark does.
+         * @description At most 50 items. The direct messages of a conversation are one item: the newest one, with a "group" that says how many there are. So are the mentions and replies of a thread. Your own state says live how many there are, and has a mark that changes with the list, so load it again when the mark does.
          */
         get: operations["listInbox"];
         put?: never;
@@ -726,6 +726,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/inbox/undone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Bring back what was marked as done together
+         * @description Send the moment that the answer to marking everything as done had. What was done before or after it stays done. Without such items, nothing happens.
+         */
+        put: operations["unclearInbox"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/inbox/{itemId}/done": {
         parameters: {
             query?: never;
@@ -739,7 +761,7 @@ export interface paths {
         get?: never;
         /**
          * Mark an item as done
-         * @description For a direct message, the older ones of its conversation become done with it. Newer ones, which the person may not have seen, stay.
+         * @description For a direct message, the older ones of its conversation become done with it, and for a mention or reply, the older ones of its thread. Newer ones, which the person may not have seen, stay.
          */
         put: operations["markItemDone"];
         post?: never;
@@ -4852,7 +4874,7 @@ export interface components {
             lastAt?: string;
         };
         InboxState: {
-            /** @description How many rows of the list wait. The direct messages of a conversation are one row */
+            /** @description How many rows of the list wait. The direct messages of a conversation are one row, and so is what belongs to one thread */
             open: number;
             /** @description Another one whenever the list of open items is. It means nothing else */
             mark: string;
@@ -4940,11 +4962,22 @@ export interface components {
             about?: string;
             group?: components["schemas"]["InboxGroup"];
         };
-        /** @description The open direct messages for which an item stands. Missing if it's only one */
+        /** @description The direct messages of a conversation, or the mentions and replies of a thread, for which an item stands. Missing if it's only one */
         InboxGroup: {
             count: number;
             /** @description The ID of the oldest item among them */
             oldest: string;
+            /** @description How many of them mention you */
+            mentions: number;
+            /** @description The ID of the oldest message among them that you haven't read, or of the oldest one if you have read all */
+            first: string;
+        };
+        InboxCleared: {
+            /**
+             * Format: date-time
+             * @description The moment at which all of them became done
+             */
+            doneAt: string;
         };
         ClearInbox: {
             /** @description The ID of the newest item that becomes done */
@@ -4969,6 +5002,11 @@ export interface components {
              * @description The number of the newest message that is new
              */
             newest: number;
+            /**
+             * Format: int64
+             * @description The number of the newest one among them that mentions you and still waits in your inbox. Missing if there is none
+             */
+            mention?: number;
         };
         /**
          * @description Who runs a service. "compatible" is any service that speaks OpenAI's format
@@ -7977,14 +8015,67 @@ export interface operations {
             };
         };
         responses: {
-            /** @description They are done */
+            /** @description They are done, and at which moment */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InboxCleared"];
+                };
+            };
+            /** @description The ID isn't one */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The workspace doesn't exist, or you don't belong to it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    unclearInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InboxCleared"];
+            };
+        };
+        responses: {
+            /** @description They wait again */
             204: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content?: never;
             };
-            /** @description The ID isn't one */
+            /** @description The moment isn't one */
             400: {
                 headers: {
                     [name: string]: unknown;

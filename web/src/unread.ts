@@ -134,6 +134,10 @@ const keyOf = ({ channelId, threadId = "" }: Place) =>
 export const findPlace = (places: UnreadPlace[], place: Place) =>
   places.find((one) => keyOf(one) === keyOf(place));
 
+/** Whether something that they haven't read there mentions the person, and still waits in their inbox. */
+export const mentionsYou = ({ mention = 0, readTo }: UnreadPlace) =>
+  mention > readTo;
+
 function readPlaces(state: unknown): UnreadPlace[] | undefined {
   const places = (state as { unread?: unknown } | null | undefined)?.unread;
   return Array.isArray(places) && places.every(isPlace) ? places : undefined;

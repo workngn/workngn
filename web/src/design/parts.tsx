@@ -738,6 +738,8 @@ export function ListRow(props: {
   current?: boolean;
   /** Something here is new for the person. Shows a heavier name, a dot and the word "New". */
   unread?: boolean;
+  /** Among what is new, something mentions the person. The sign stands in place of "New". */
+  mention?: boolean;
   /** Something set aside, like a closed direct message. A word in "end" says what it is. */
   quiet?: boolean;
   end?: ReactNode;
@@ -756,9 +758,10 @@ export function ListRow(props: {
       aria-current={props.current ? "page" : undefined}
     >
       {props.children}
-      {(props.unread || props.end) && (
+      {(props.unread || props.mention || props.end) && (
         <span className="w-row-end">
-          {props.unread && (
+          {props.mention && <MentionSign />}
+          {props.unread && !props.mention && (
             <span className="w-row-new">
               <Icon name="new" size={12} />
               New
@@ -768,6 +771,16 @@ export function ListRow(props: {
         </span>
       )}
     </Link>
+  );
+}
+
+/** Says in a row that something new there mentions the person. */
+export function MentionSign() {
+  return (
+    <span className="w-row-mention" title="Mentions you">
+      <span aria-hidden="true">@</span>
+      <span className="w-hidden-text"> Mentions you</span>
+    </span>
   );
 }
 

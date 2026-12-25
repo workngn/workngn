@@ -860,6 +860,9 @@ export function Parts() {
             <ListRow href="#release2" unread>
               <Icon name="channel" /> release
             </ListRow>
+            <ListRow href="#support2" unread mention>
+              <Icon name="channel" /> support
+            </ListRow>
             <ListRow href="#owners">
               <Icon name="private" />
               <span className="w-hidden-text">Private</span> owners

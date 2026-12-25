@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
-import { AskFirst } from "./AskFirst";
 import type { Channel } from "./channels";
 import {
   AgentSign,
@@ -22,6 +21,7 @@ import {
   addEarlier,
   createInbox,
   fileNames,
+  firstOf,
   type Inbox,
   type InboxRow,
   type InboxView,
@@ -36,7 +36,7 @@ import {
   showNew,
   updateMessage,
 } from "./inbox";
-import { whatHappened, whereIs } from "./inboxWords";
+import { howMany, whatHappened, whereIs } from "./inboxWords";
 import type { Live } from "./live";
 import { speakerOf } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
@@ -110,6 +110,7 @@ export function InboxPage(props: Props) {
       view={view}
       api={api}
       onChange={(make) => change((old) => old && make(old))}
+      onUndone={reload}
     />
   );
 }
@@ -187,18 +188,21 @@ export type ListProps = {
 export function InboxList(
   props: Omit<ListProps, "view"> & {
     view: InboxView | undefined;
+    onUndone: () => void;
   },
 ) {
-  const { base, view, api, onChange } = props;
-  const { rows, earlier } = view?.ok ? view : { rows: [], earlier: false };
+  const { base, view, api, onChange, onUndone } = props;
+  const rows = view?.ok ? view.rows : [];
+  const [cleared, setCleared] = useState<string>(); // the moment, until it's taken back
   const heading = useRef<HTMLHeadingElement>(null);
   const toHeading = useCallback(() => focusOn(heading.current), []);
   const count = view ? newItems(view) : 0;
   const newest = rows[0];
   const clearing = newest && {
     send: () => api.clear(newest.id),
-    onDone: () => {
+    onDone: ({ doneAt }: { doneAt: string }) => {
       onChange((old) => markAllDone(old, rows));
+      setCleared(doneAt);
       toHeading();
     },
   };
@@ -221,19 +225,27 @@ export function InboxList(
             </Button>
           )}
         </div>
-        {clearing &&
-          rows.some((row) => !row.done) &&
-          (earlier ? (
-            <AskFirst
-              button="Mark all as done"
-              text="Mark everything as done? This includes older items that aren't shown yet. You find them under Done for 30 days."
-              yes="Mark all as done"
-              keep="Keep items"
-              {...clearing}
-            />
-          ) : (
-            <SendButton {...clearing}>Mark all as done</SendButton>
-          ))}
+        {clearing && rows.some((row) => !row.done) && (
+          <SendButton {...clearing}>Mark all as done</SendButton>
+        )}
+        {/* It stays until the person leaves, so nobody has to be quick. */}
+        <div className="inbox-cleared" role="status">
+          {cleared && (
+            <>
+              <span>Everything is marked as done.</span>
+              <SendButton
+                send={() => api.unclear(cleared)}
+                onDone={() => {
+                  setCleared(undefined);
+                  onUndone();
+                  toHeading();
+                }}
+              >
+                Undo
+              </SendButton>
+            </>
+          )}
+        </div>
       </header>
       {!view ? (
         <Loading />
@@ -327,7 +339,7 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
       where={message && where}
       when={
         <>
-          {group && `${group.count} messages, `}
+          {group && `${howMany(row)}, `}
           <time dateTime={row.createdAt}>
             {sentWhen(new Date(row.createdAt))}
           </time>
@@ -337,7 +349,11 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
       action={
         <>
           {place && (
-            <Link className="w-button w-button-quiet" to={`${base}/${place}`}>
+            <Link
+              className="w-button w-button-quiet"
+              to={`${base}/${place}`}
+              state={{ goTo: firstOf(row) }}
+            >
               <span>
                 {row.kind === "ticket_assigned"
                   ? "Open ticket"
@@ -345,7 +361,7 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
                     ? "Open run"
                     : row.kind === "run_asks"
                       ? "Open question"
-                      : message?.threadId && !group
+                      : message?.threadId && !(row.kind === "direct" && group)
                         ? "Open thread"
                         : row.kind === "direct"
                           ? "Open conversation"

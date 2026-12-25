@@ -58,7 +58,7 @@ func TestAMutedChannel(t *testing.T) {
 	s.send(t, s.ana, 3, atChannel+at(s.bo))
 	s.wantInbox(t, s.bo, "mention 3")
 	s.reply(t, s.ana, 3, 4, "he follows this thread, because it names him")
-	s.wantInbox(t, s.bo, "reply 4, mention 3")
+	s.wantInbox(t, s.bo, "reply 4 x2")
 }
 
 func TestWhoMayChoose(t *testing.T) {

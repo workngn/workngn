@@ -144,12 +144,15 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Reading on one device marks it as read on all of them.
 - The inbox collects these events. Items can be opened, marked as done or cleared together.
 - The number of open items stands next to "Inbox" in the sidebar, in the color for "needs you". On a phone, the closed menu shows the same number, or "New" if only channels have something new.
+- In the menu, a channel, conversation or thread where something new mentions the person has an "@" in place of "New". It goes once they have read that far or marked the mention as done. A muted channel shows it too, because a mention by name still reaches the inbox.
 - A message from another day says its day beside the time.
 - A mention or a reply opens in the panel for its thread, so an old one is in view at once. A direct message opens its conversation, and an item from "all messages" its channel, because reading there clears them.
 - Reading a thread clears its replies from the inbox. Mentions stay until they're marked as done.
 - What a person decides is done for them at once: when they accept a result or move its ticket to another status, the ends of its runs leave their own inbox. Everyone else keeps theirs.
 - A done item can be put back for 30 days. "Done items" under the inbox leads to all of them.
-- The direct messages of a conversation are one row, with the newest line and their number. "Mark as done" covers the messages up to that line, so one that arrives in the meantime stays. Taking it back brings back the same messages. Mentions and replies in threads keep their own rows. The number beside "Inbox" counts these rows.
+- The direct messages of a conversation are one row, with the newest line and their number. "Mark as done" covers the messages up to that line, so one that arrives in the meantime stays. Taking it back brings back the same messages. The number beside "Inbox" counts these rows.
+- The mentions and replies of one thread are one row too. It says how many messages there are and how many of them mention the person, and opens the first one they haven't read. Opening it counts nothing as read that wasn't in view.
+- "Mark all as done" asks nothing first. "Undo" stands beside it until the person leaves the inbox, so nobody has to be quick. It brings back exactly what was cleared.
 - Whoever loses sight of a channel loses its items too. Whoever leaves a channel that they still can see finds its messages and replies under the done items. Mentions stay, because somebody may wait for an answer.
 
 | Event | Inbox | System notification |

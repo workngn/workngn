@@ -38,7 +38,15 @@ func (s setup) news(t *testing.T, person string) string {
 		if thread != "" {
 			where = "thread " + thread
 		}
-		all = append(all, fmt.Sprintf("%s %s-%s", where, first, newest))
+		line := fmt.Sprintf("%s %s-%s", where, first, newest)
+		if place.Mention != 0 {
+			var text string
+			if err := s.pool.QueryRow(t.Context(), "SELECT text FROM messages WHERE workspace_id = $1 AND number = $2", s.acme, place.Mention).Scan(&text); err != nil {
+				t.Fatal(err)
+			}
+			line += " @" + strings.Fields(text)[0]
+		}
+		all = append(all, line)
 	}
 	return strings.Join(all, ", ")
 }
