@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"workbench/internal/events"
 	"workbench/internal/members"
 )
 
@@ -137,7 +138,7 @@ func (s *Service) DeleteLabel(ctx context.Context, workspaceID, projectID, userI
 			return false, err
 		}
 		// The project's lock keeps every other change to these tickets away.
-		_, err = tx.Exec(ctx, `
+		history, err := tx.Exec(ctx, `
 			WITH had AS (
 				UPDATE tickets AS t SET version = version + 1 FROM ticket_labels AS l
 				WHERE l.workspace_id = $1 AND l.label_id = $2 AND t.workspace_id = l.workspace_id AND t.id = l.ticket_id
@@ -150,6 +151,9 @@ func (s *Service) DeleteLabel(ctx context.Context, workspaceID, projectID, userI
 			return false, fmt.Errorf("write history: %w", err)
 		}
 		_, err = tx.Exec(ctx, "DELETE FROM labels WHERE workspace_id = $1 AND id = $2", workspaceID, label.ID)
+		if err == nil && history.RowsAffected() > 0 {
+			_, err = events.Record(ctx, tx, workspaceID, events.Event{Kind: events.TicketsChanged, ChannelID: project.HomeChannelID})
+		}
 		return true, err
 	})
 	if err != nil {

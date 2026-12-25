@@ -317,12 +317,14 @@ for (const phone of [true, false]) {
     await opener.click();
     const close = panel.getByRole("button", { name: "Close" });
     await expect(close).toBeInViewport({ ratio: 1 });
-    const letters = await close.evaluate((button) => {
-      const range = document.createRange();
-      range.selectNodeContents(button);
-      return range.getClientRects().length;
-    });
-    expect(letters, "lines of the word Close").toBe(1);
+    const lines = () =>
+      close.evaluate((button) => {
+        const range = document.createRange();
+        range.selectNodeContents(button);
+        return range.getClientRects().length;
+      });
+    // The page draws the panel again once it has the people. A button that just went has no lines.
+    await expect.poll(lines, "lines of the word Close").toBe(1);
     const tooWide = await panel.evaluate(
       (place) => place.scrollWidth - place.clientWidth,
     );

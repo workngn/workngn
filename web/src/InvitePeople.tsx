@@ -58,7 +58,13 @@ export function InvitePeople(props: Props) {
       });
       setResult((old) => ({
         ok: true,
-        invitations: [invitation, ...(old?.ok ? old.invitations : [])],
+        // The live update can have brought it already.
+        invitations: [
+          invitation,
+          ...(old?.ok ? old.invitations : []).filter(
+            (one) => one.id !== invitation.id,
+          ),
+        ],
       }));
     },
   );
