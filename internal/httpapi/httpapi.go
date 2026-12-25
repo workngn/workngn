@@ -72,6 +72,11 @@ func New(db Pinger, accounts *accounts.Service, workspaces *workspaces.Service, 
 	}.handler()
 }
 
+// Mark requests that can change data so even a shared error handler can give the right advice.
+type changeWriter struct{ http.ResponseWriter }
+
+func (w changeWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
 func (s server) handler() http.Handler {
 	mux := http.NewServeMux()
 	// Also for a known address with the wrong method. Without this, the answer would be plain text.
@@ -84,6 +89,10 @@ func (s server) handler() http.Handler {
 		// Answers are for one person, so no browser and no proxy may keep them. A request can choose otherwise.
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", "Accept-Encoding")
+		switch r.Method {
+		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			w = changeWriter{w}
+		}
 		checked.ServeHTTP(mayPack(w, r), r)
 	})
 }

@@ -53,6 +53,22 @@ test("someone with one workspace starts in it, and still gets to Home", async ({
   await expect(welcome).toBeVisible();
 });
 
+test("a long password shows the byte limit", async ({ open }) => {
+  const ana = await open("Ana");
+  const { page } = ana;
+  await page.goto("/");
+  await page.getByLabel("Setup code").fill(ana.setupCode() ?? "");
+  await page.getByLabel("Name").fill("Ana");
+  await page.getByLabel("Email").fill("ana@example.com");
+  await page.getByLabel("Password").fill("é".repeat(513));
+  await ana.button("Create account").press("Enter");
+  await expect(
+    page.getByText(
+      "Use a shorter password. The limit is 1,024 bytes. Some characters take more than one byte.",
+    ),
+  ).toBeVisible();
+});
+
 test("an empty server starts with an account, and Bo's arrival shows", async ({
   open,
 }) => {

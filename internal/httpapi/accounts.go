@@ -399,6 +399,10 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusConflict, api.TooManySkills, "An agent can have 10 skills. Take one away first.")
 	default:
 		slog.Error("request failed", "error", err)
-		reply(http.StatusInternalServerError, api.ServerError, "Something went wrong on the server.")
+		message := "The server had a problem. Try again."
+		if _, ok := w.(changeWriter); ok {
+			message = "The server had a problem. Your change may not be saved. Check it, then try again."
+		}
+		reply(http.StatusInternalServerError, api.ServerError, message)
 	}
 }
