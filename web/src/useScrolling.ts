@@ -9,7 +9,7 @@ const page = globalThis.document?.documentElement; // the tests of single parts 
  * at the end. The function it returns keeps the view still while earlier messages are added.
  * "box" is the part that scrolls, if it isn't the whole page. When it gets lower, because
  * something opens above it, whoever is at the end stays there. So do they when what is below the
- * messages grows, such as a question over the box to write in.
+ * messages grows, such as a question over the box to write in, and when somebody turns a phone.
  */
 export function useScrolling(
   newest: string | undefined,
@@ -30,10 +30,22 @@ export function useScrolling(
   }, [box]);
 
   useEffect(() => {
-    if (box === page) return;
-    const watch = new ResizeObserver(() => {
+    const toEnd = () => {
       if (atEnd.current) box.scrollTo(0, box.scrollHeight);
-    });
+    };
+    if (box === page) {
+      // Not innerHeight: the bars of a phone's browser change it while a finger scrolls.
+      const size = () => `${box.clientWidth} ${box.clientHeight}`;
+      let before = size();
+      const turned = () => {
+        if (size() === before) return;
+        before = size();
+        toEnd();
+      };
+      window.addEventListener("resize", turned);
+      return () => window.removeEventListener("resize", turned);
+    }
+    const watch = new ResizeObserver(toEnd);
     watch.observe(box);
     return () => watch.disconnect();
   }, [box]);
