@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { fits, link, openAgents } from "./agentPages";
+import { escapeFromWords, fits, link, openAgents } from "./agentPages";
 import { agentTeam, work } from "./agentRuns";
 import { type FakeTool, goodToolKey, startFakeTool } from "./connectedTool";
 import { startTeam, test as withoutTool } from "./journey";
@@ -36,6 +36,12 @@ test("an owner connects a tool, tries its key, sets levels and removes it", asyn
   const { ana, bo } = await startTeam(open);
   const { page, button } = ana;
   await openTools(ana);
+  await button("Connect a tool").click();
+  await page.getByLabel("Name").fill("Sentry");
+  await escapeFromWords(page.getByLabel("Name"));
+  await expect(page.getByLabel("Name")).toHaveValue("Sentry");
+  await page.getByLabel("Name").press("Escape");
+  await expect(page.getByLabel("Name")).toHaveCount(0);
   await button("Connect a tool").click();
   await page.getByLabel("Name").fill("Sentry");
   const address = page.getByLabel("Address");

@@ -1,5 +1,12 @@
 import { expect, type Route } from "@playwright/test";
-import { connectComputer, createAgent, fits, link, main } from "./agentPages";
+import {
+  connectComputer,
+  createAgent,
+  escapeFromWords,
+  fits,
+  link,
+  main,
+} from "./agentPages";
 import { startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
@@ -62,6 +69,12 @@ test("Bo adds, replaces and deletes a secret, and each question warns him", asyn
   await expect(main(bo)).toContainText("Claude has no secrets.");
   await bo.button("Add a secret").click();
   await expect(page.getByLabel("Name")).toBeFocused();
+  await page.getByLabel("Name").fill("npm");
+  await escapeFromWords(page.getByLabel("Name"));
+  await expect(page.getByLabel("Name")).toHaveValue("npm");
+  await page.getByLabel("Name").press("Escape");
+  await expect(page.getByLabel("Name")).toHaveCount(0);
+  await bo.button("Add a secret").click();
   await page.getByLabel("Name").fill("npm");
   await page.getByLabel("Website").fill("registry.npmjs.org");
   await page.getByLabel("Secret", { exact: true }).fill("a-made-up-value");
