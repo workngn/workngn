@@ -12,8 +12,10 @@ Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space 
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Cmd+K on a Mac, Ctrl+K elsewhere | Open or close "Jump to…" for channels, people, direct messages, projects, tickets and workspaces              |
 | Enter, in a message              | Send it, or pick the highlighted name if the list is open                                                     |
+| Tab, in the list of names        | Pick the highlighted name                                                                                     |
+| Escape, in the list of names     | Close the list                                                                                                |
 | Shift+Enter, in a message        | Start a new line                                                                                              |
-| Escape                           | Close what is open: a window, a list of names, the buttons of a message                                       |
+| Escape                           | Close a window or the buttons of a message                                                                    |
 | Arrow keys, on the board         | Go from card to card                                                                                          |
 | Enter, on a card                 | Open the ticket, or put down a card you picked up                                                             |
 | Space, on a card                 | Pick it up unless the home channel is archived. Move with the arrows. Space or Enter drops it. Escape cancels |
