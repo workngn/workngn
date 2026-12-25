@@ -23,6 +23,7 @@ import { ChannelPeople } from "./ChannelPeople";
 import { CreateHead } from "./CreateHead";
 import type { Channel, ChannelResult, Channels } from "./channels";
 import { Card, Disclosure, LongField, SendButton } from "./design";
+import { focusOn, onFocusLost } from "./focus";
 import type { Live } from "./live";
 import { backToWriter } from "./MessageList";
 import type { Messages, Thread } from "./messages";
@@ -378,6 +379,12 @@ type SettingsProps = Pick<OpenProps, "base" | "channel" | "api" | "onSaved"> & {
   aiSwitch: ReactNode;
 };
 
+/** Whoever had the keyboard on something that goes away goes on from the channel's name. */
+function thenToHeading(element: HTMLElement | null) {
+  const heading = element?.closest("header")?.querySelector("h1");
+  return onFocusLost(element, () => focusOn(heading));
+}
+
 function ChannelSettings(props: SettingsProps) {
   const { base, channel, api, onSaved } = props;
   const { id, name } = channel;
@@ -397,9 +404,13 @@ function ChannelSettings(props: SettingsProps) {
       {!channel.general && (
         <div className="actions">
           {channel.joined && !channel.private && (
-            <ActionButton send={() => api.leave(id)} onDone={save}>
+            <SendButton
+              buttonRef={thenToHeading}
+              send={() => api.leave(id)}
+              onDone={save}
+            >
               Leave channel
-            </ActionButton>
+            </SendButton>
           )}
           {channel.joined && channel.private && (
             <AskFirst
@@ -419,14 +430,16 @@ function ChannelSettings(props: SettingsProps) {
             />
           )}
           {!channel.archived && (
-            <AskFirst
-              button="Archive channel"
-              text={`Archive #${name}? The channel becomes read-only. Any waiting, working or paused runs in its projects will stop.`}
-              yes="Archive channel"
-              keep="Keep channel open"
-              send={() => api.archive(id)}
-              onDone={save}
-            />
+            <div ref={thenToHeading} style={{ display: "contents" }}>
+              <AskFirst
+                button="Archive channel"
+                text={`Archive #${name}? The channel becomes read-only. Any waiting, working or paused runs in its projects will stop.`}
+                yes="Archive channel"
+                keep="Keep channel open"
+                send={() => api.archive(id)}
+                onDone={save}
+              />
+            </div>
           )}
         </div>
       )}

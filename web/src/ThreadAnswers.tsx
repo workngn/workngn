@@ -1,7 +1,8 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { type Agent, usableAgents } from "./agents";
 import { needsYes } from "./asking";
 import { Card, Question, SendButton } from "./design";
+import { focusOn, onFocusLost } from "./focus";
 import type { Message } from "./messages";
 import { toBox } from "./naming";
 import { answeredWords, isAbout, openQuestion } from "./questions";
@@ -102,10 +103,23 @@ export function SendToAgent(props: { message: Message; onOpen: () => void }) {
   );
 }
 
+function backToMessage(group: HTMLFieldSetElement | null) {
+  const row = group?.closest<HTMLElement>(".message");
+  return onFocusLost(group, () => focusOn(row));
+}
+
+// A live update can close the question before the request returns.
+function useCloseWhenGone(open: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!open) onClose();
+  }, [open, onClose]);
+}
+
 /** Shows exactly what the agent would get, before the person sends it. */
 export function SendQuestion(props: { message: Message; onClose: () => void }) {
   const { message, onClose } = props;
   const found = useOpenRun(message);
+  useCloseWhenGone(!!found, onClose);
   const [saw] = useState(message.text); // the server refuses it if it's another text by then
   if (!found) return null;
   const { run, api, onChange } = found;
@@ -119,6 +133,7 @@ export function SendQuestion(props: { message: Message; onClose: () => void }) {
       : "It reads this at its next step.";
   return (
     <Question
+      ref={backToMessage}
       title={
         changed ? "This message has just changed" : `Send this to ${name}?`
       }
@@ -160,6 +175,7 @@ export function SendQuestion(props: { message: Message; onClose: () => void }) {
 export function UseQuestion(props: { message: Message; onClose: () => void }) {
   const { message, onClose } = props;
   const found = useWaitingRun(message);
+  useCloseWhenGone(!!found, onClose);
   const [saw] = useState(message.text); // the server refuses it if it's another text by then
   if (!found) return null;
   const { run, api, onChange } = found;
@@ -167,6 +183,7 @@ export function UseQuestion(props: { message: Message; onClose: () => void }) {
   const changed = saw !== message.text;
   return (
     <Question
+      ref={backToMessage}
       title={
         changed
           ? "This reply has just changed"

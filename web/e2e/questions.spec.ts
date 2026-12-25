@@ -355,3 +355,75 @@ test("Ana allows a command on her computer once, and the agent goes on by itself
   await expect(main(ana)).toContainText("Claude finished PAY-1");
   await expect(asks).toHaveCount(0);
 });
+
+test("a reply keeps its place when Ana closes the question or the run stops", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const { ana } = await startTeam(open);
+  const laptop = newRunner();
+  laptop.letAgentAsk();
+  await startClaude(ana, laptop);
+  await expect(card(ana)).toBeVisible(slowStart);
+  await thread(ana).getByRole("textbox").fill("Use the newest");
+  await ana.page.keyboard.press("Enter");
+  const reply = thread(ana)
+    .getByRole("listitem")
+    .filter({ hasText: "Use the newest" });
+  const action = (name: string) =>
+    reply.getByRole("button", { name, exact: true });
+  for (const name of ["Use as answer", "Send to Claude"]) {
+    await action(name).press("Enter");
+    await expect(reply.getByRole("group")).toBeVisible();
+    await ana.page.keyboard.press("Escape");
+    await expect(reply).toBeFocused();
+  }
+
+  const other = await ana.page.context().newPage();
+  await other.goto(ana.page.url());
+  await other.getByRole("radio", { name: "The older one" }).focus();
+  await action("Use as answer").press("Enter");
+  await expect(action("Don't use it")).toBeFocused();
+  const stop = await ana.page.context().newPage();
+  await stop.goto(ana.page.url());
+  await stop.getByRole("button", { name: "Stop Claude" }).press("Enter");
+  await expect(reply.getByRole("group")).toHaveCount(0);
+  await expect(reply).toBeFocused();
+  await expect(action("Edit")).toBeVisible();
+  await expect(
+    other.getByText("This run is over, so nobody can answer it any more."),
+  ).toBeFocused();
+});
+
+test("confirming a reply returns to it unless Ana moved on", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const { ana } = await startTeam(open);
+  const laptop = newRunner();
+  laptop.letAgentAsk();
+  await startClaude(ana, laptop);
+  await expect(card(ana)).toBeVisible(slowStart);
+  const box = thread(ana).getByRole("textbox");
+  const other = await ana.page.context().newPage();
+  await other.goto(ana.page.url());
+  const draft = other.getByRole("textbox", { name: "Reply", exact: true });
+  for (const name of ["Send to Claude", "Use as answer"]) {
+    const text = name === "Send to Claude" ? "Check both" : "Use the newest";
+    await box.fill(text);
+    await box.press("Enter");
+    const reply = thread(ana).getByRole("listitem").filter({ hasText: text });
+    if (name === "Use as answer") {
+      await other
+        .getByRole("listitem")
+        .filter({ hasText: text })
+        .getByRole("button", { name })
+        .press("Enter");
+      await draft.focus();
+    }
+    const button = reply.getByRole("button", { name, exact: true });
+    await button.press("Enter");
+    await reply.getByRole("group").getByRole("button", { name }).press("Enter");
+    await expect(reply).toBeFocused();
+  }
+  await expect(other.getByText(/Ana answered/).first()).toBeVisible();
+  await expect(draft).toBeFocused();
+});

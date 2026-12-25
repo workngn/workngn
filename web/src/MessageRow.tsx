@@ -180,7 +180,7 @@ export function MessageRow(props: Props) {
   }
   function finishDeletedEdit() {
     findNeighbor();
-    focusOn(neighbor.current ?? row.current?.closest<HTMLElement>(".messages"));
+    focusOn(neighbor.current);
     stop();
   }
   function remove() {
@@ -334,7 +334,10 @@ export function MessageRow(props: Props) {
           me={me}
           canReact={props.canReact}
           onChoose={react}
-          onFocusLost={toReactButton}
+          onFocusLost={() => {
+            if (reactButton.current) toReactButton();
+            else focusOn(row.current);
+          }}
         />
       )}
       {doing === "reacting" && props.canReact && (

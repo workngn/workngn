@@ -14,7 +14,8 @@ export function onFocusLost(element: HTMLElement | null, move: () => void) {
   if (!element) return;
   return () => {
     const page = element.ownerDocument;
-    if (page.activeElement !== element) return;
+    if (page.activeElement !== element && !element.contains(page.activeElement))
+      return;
     queueMicrotask(() => {
       if (!element.isConnected && page.activeElement === page.body) move();
     });
@@ -29,10 +30,16 @@ export function neighborOf<T>(rows: T[], row: T) {
 }
 
 export function messageNeighbor(row: HTMLElement) {
-  const list = row.closest(".history") ?? row.closest(".messages");
-  return neighborOf(
-    [...(list?.querySelectorAll<HTMLElement>(".message") ?? [])],
-    row,
+  const history = row.closest(".history");
+  const list = row.closest<HTMLElement>(".messages");
+  const rows = (history ?? list)?.querySelectorAll<HTMLElement>(".message");
+  return (
+    neighborOf([...(rows ?? [])], row) ??
+    history?.parentElement?.querySelector<HTMLTextAreaElement>(
+      ":scope > .below .write textarea",
+    ) ??
+    list ??
+    undefined
   );
 }
 
