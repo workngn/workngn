@@ -105,11 +105,12 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
   useEffect(() => {
     if (!list) return;
     const open = new Set(list.map(({ id }) => id));
+    unsaved.storeOnly(open);
     remembered.forget(
       ({ accountId, workspaceId }) =>
         accountId === account.id && !open.has(workspaceId),
     );
-  }, [list, account.id]);
+  }, [list, account.id, unsaved]);
 
   // Decided once, with the first list. Later, Home is always Home, also with the back button.
   const location = useLocation();

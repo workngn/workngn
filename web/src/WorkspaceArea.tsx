@@ -350,6 +350,7 @@ export function WorkspaceArea(props: Props) {
   useEffect(() => {
     const unsubscribe = live.subscribe((news) => {
       if (news.kind === "late") setLate(news.late);
+      if (news.kind === "back") outbox.wake();
       if (news.kind === "state") {
         unread.apply(news.state);
         setInbox((old) => readInbox(news.state) ?? old);
@@ -370,15 +371,18 @@ export function WorkspaceArea(props: Props) {
     });
     const stop = live.start();
     window.addEventListener("online", live.check);
+    window.addEventListener("online", outbox.wake);
     window.addEventListener("pagehide", unread.sendWaiting);
     return () => {
       unsubscribe();
       stop();
       window.removeEventListener("online", live.check);
+      window.removeEventListener("online", outbox.wake);
       window.removeEventListener("pagehide", unread.sendWaiting);
     };
-  }, [live, reload, reloadDirect, changeDirect, onStale, unread]);
+  }, [live, reload, reloadDirect, changeDirect, onStale, unread, outbox]);
   useReturn(live.check);
+  useReturn(outbox.wake);
   useMissedDrops();
   useReturn(cards.reload);
 

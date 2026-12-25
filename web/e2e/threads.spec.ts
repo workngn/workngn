@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { numbered, problems } from "./conversation";
 import { startTeam, test } from "./journey";
 import { openMore } from "./more";
+import { refuse } from "./refusal";
 import { threadsOf } from "./thread";
 
 const numberedText = /^(Ana|Bo) \d+$/;
@@ -201,7 +202,7 @@ test("Ana uses threads with the keyboard, and her channel stays still", async ({
   expect(Math.abs((await y()) - start), "pixels it moved").toBeLessThan(3);
 
   // The thread can't be loaded at first. The page tries again by itself.
-  await page.route("**/replies", (request) => request.abort());
+  await page.route("**/replies", refuse);
   await message.getByRole("link", { name: /1 reply/ }).press("Enter");
   await expect(threads.panel.getByRole("alert")).toBeFocused();
   await page.unroute("**/replies");
@@ -209,7 +210,7 @@ test("Ana uses threads with the keyboard, and her channel stays still", async ({
 
   // Text that couldn't be sent stays, and the channel says so.
   await page.route("**/replies", (route) =>
-    route.request().method() === "POST" ? route.abort() : route.continue(),
+    route.request().method() === "POST" ? refuse(route) : route.continue(),
   );
   await threads.reply("Another");
   await expect(ana.button("Try again")).toBeVisible();

@@ -1,6 +1,15 @@
 import { expect, test, vi } from "vitest";
+import { createKeeper } from "./keptUnsent";
 import type { Message, MessageResult, SendResult } from "./messages";
-import { belongsTo, createOutbox, hiddenReplies, type Place } from "./outbox";
+import {
+  belongsTo,
+  createOutbox,
+  hiddenReplies,
+  type Place,
+  waitsForServer,
+} from "./outbox";
+import { memory } from "./pretendStorage";
+import { createRemembered } from "./remembered";
 
 const saved = (id: string, text: string): MessageResult => ({
   ok: true,
@@ -326,4 +335,120 @@ test("if the agent can't answer any more, trying again sends only the message", 
   outbox.retry(outbox.entries()[0]?.id ?? "");
   await vi.waitFor(() => expect(outbox.entries()[0]?.sent).toBeDefined());
   expect(asks).toEqual([ask, undefined]);
+});
+
+const away: SendResult = { ok: false, message: "Away.", unreachable: true };
+const settled = () => new Promise((next) => setTimeout(next));
+
+test("without a connection, messages wait and then go out by themselves, in order", async () => {
+  vi.useFakeTimers();
+  try {
+    let isBack = false;
+    const sent: string[] = [];
+    const outbox = createOutbox(
+      async ({ id, text }) => {
+        if (!isBack) return away;
+        sent.push(`${text} ${id}`);
+        return saved(id, text);
+      },
+      () => true,
+    );
+    const texts = ["one", "two", "three"];
+    for (const text of texts) outbox.add({ channelId: "general" }, text);
+    outbox.add({ channelId: "app" }, "elsewhere");
+    await vi.advanceTimersByTimeAsync(60_000);
+    const waiting = outbox.entries();
+    expect(waiting.map(({ problem }) => problem)).toEqual(
+      Array(4).fill(waitsForServer),
+    );
+    outbox.remove(waiting[1]?.id ?? ""); // changed their mind
+    isBack = true;
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(sent.filter((one) => !one.startsWith("else"))).toEqual([
+      `one ${waiting[0]?.id}`,
+      `three ${waiting[2]?.id}`,
+    ]);
+    expect(outbox.entries().every((one) => one.sent && !one.problem)).toBe(
+      true,
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sent).toHaveLength(3); // and only once
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("what the server refuses waits for its writer, and holds up nothing", async () => {
+  const outbox = createOutbox(
+    async ({ id, text }) =>
+      text === "no" ? { ok: false, message: "Refused." } : saved(id, text),
+    () => true,
+  );
+  outbox.add({ channelId: "general" }, "no");
+  outbox.add({ channelId: "general" }, "yes");
+  await settled();
+  outbox.wake();
+  await settled();
+  expect(outbox.entries()[0]?.problem).toBe("Refused.");
+  expect(outbox.entries()[1]?.sent).toBeDefined();
+});
+
+test("a reload loses nothing that isn't sent, and only its writer gets it", async () => {
+  const storage = memory();
+  const kept = createRemembered(memory, () => storage);
+  let isKept = true;
+  const open = (who: string, send: () => Promise<SendResult>) =>
+    createOutbox(
+      send,
+      () => true,
+      undefined,
+      createKeeper({ accountId: who, workspaceId: "w" }, () => isKept, kept),
+    );
+  const place = { channelId: "general" };
+  const old = open("bo", () => new Promise(() => {})); // no answer ever comes
+  old.add(place, "one");
+  old.add({ ...place, threadId: "t" }, "two");
+  old.keepDraft(place, { text: "half a", alsoInChannel: false });
+  const ids = old.entries().map(({ id }) => id);
+
+  expect(open("ana", async () => away).entries()).toEqual([]);
+  const now = open("bo", async () => saved("x", "x"));
+  expect(now.draft(place)?.text).toBe("half a");
+  expect(now.entries().map(({ id }) => id)).toEqual(ids);
+  now.wake();
+  await settled();
+  expect(now.entries().every(({ sent }) => sent)).toBe(true);
+  now.keepDraft(place, { text: "", alsoInChannel: false });
+  expect(storage.length).toBe(0);
+
+  // After signing out, a late answer doesn't bring anything back.
+  now.keepDraft(place, { text: "secret", alsoInChannel: false });
+  isKept = false;
+  kept.forget(() => true);
+  now.keepDraft(place, { text: "secret 2", alsoInChannel: false });
+  expect(storage.length).toBe(0);
+});
+
+test("a message from long ago doesn't go out by itself", async () => {
+  const storage = memory();
+  const kept = createRemembered(memory, () => storage);
+  const keeper = createKeeper(
+    { accountId: "bo", workspaceId: "w" },
+    () => true,
+    kept,
+  );
+  const general = { channelId: "general" };
+  keeper.write({
+    entries: [{ ...general, id: "1", text: "Lunch?", writtenAt: 1 }],
+    drafts: [],
+  });
+  const send = vi.fn(async () => saved("1", "Lunch?"));
+  const outbox = createOutbox(send, () => true, undefined, keeper);
+  outbox.wake();
+  await settled();
+  expect(send).not.toHaveBeenCalled();
+  expect(outbox.entries()[0]?.problem).toMatch(/12 hours/);
+  outbox.retry("1");
+  await settled();
+  expect(outbox.entries()[0]?.sent).toBeDefined();
 });

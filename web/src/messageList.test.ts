@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import { MessageList } from "./MessageList";
 import type { History, Message } from "./messages";
-import { createOutbox, type Outgoing } from "./outbox";
+import { createOutbox, type Outgoing, waitsForServer } from "./outbox";
 import { unreachable } from "./replies";
 import { WriteBox } from "./WriteBox";
 
@@ -81,6 +81,13 @@ test("a lost answer leaves delivery open and explains how to retry", () => {
     /role="alert".*No reply from the server. Your message may have been sent. Try again/,
   );
   expect(html).toContain("post it twice.");
+  expect(html).not.toContain("Not sent.");
+});
+
+test("a message that waits for the connection doesn't claim that it wasn't sent", () => {
+  const waits = { ...entry, problem: waitsForServer, waits: true as const };
+  const html = list({ waiting: [waits] });
+  expect(html).toContain("goes out by itself");
   expect(html).not.toContain("Not sent.");
 });
 

@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { fits } from "./agentPages";
 import { numbered } from "./conversation";
 import { test } from "./journey";
+import { refuse } from "./refusal";
 
 test("Ana sees the last Try again without scrolling", {
   tag: "@webkit",
@@ -19,7 +20,7 @@ test("Ana sees the last Try again without scrolling", {
   });
   await ana.page.route("**/messages", async (request) => {
     await allWritten;
-    await request.abort();
+    await refuse(request);
   });
   await ana.sayAll(numbered(ana, 13, 15));
   await expect(ana.page.getByText("Sending…")).toHaveCount(3);
@@ -27,7 +28,7 @@ test("Ana sees the last Try again without scrolling", {
   const tryAgain = ana.button("Try again");
   await expect(tryAgain).toHaveCount(3);
   await expect(ana.message("Ana 15")).toContainText(
-    "No reply from the server. Your message may have been sent. Try again. Workngn won't post it twice.",
+    "Not sent. Something went wrong here.",
   );
 
   // Playwright's own click would scroll to the button, so compare the places instead.
@@ -73,7 +74,7 @@ test("the browser asks before Ana leaves with something unsent", async ({
   });
   await page.route("**/messages", async (route) => {
     await held;
-    await route.abort();
+    await refuse(route);
   });
   await ana.writeBox.press("Enter");
   await expect(page.getByText("Sending…")).toBeVisible();
@@ -105,7 +106,7 @@ test("the menu shows where a message wasn't sent, until it is", async ({
   await ana.createWorkspace("Acme");
   const { page } = ana;
   const wide = page.viewportSize() ?? { width: 1280, height: 720 };
-  await page.route("**/messages", (route) => route.abort());
+  await page.route("**/messages", refuse);
   await ana.say("Written on the train");
   await expect(ana.button("Try again")).toBeVisible();
   await page.getByRole("link", { name: "My work" }).click();

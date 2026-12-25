@@ -1,4 +1,5 @@
 import type { Ask } from "./askingAgents";
+import type { Keeper } from "./keptUnsent";
 import {
   type Message,
   type NewMessage,
@@ -18,6 +19,8 @@ export type Outgoing = Omit<NewMessage, "files"> & {
   files?: readonly Upload[];
   mentions?: Somebody[]; // the names of the people in the text
   problem?: string; // why it couldn't be sent
+  waits?: true; // for the connection. Then it goes out by itself
+  writtenAt?: number; // milliseconds
   sent?: Message; // what the server saved
 };
 /** What is typed but not sent. */
@@ -36,6 +39,12 @@ const tooLate: SendResult = {
   ok: false,
   message: "This page closed first.",
 };
+/** It doesn't say "Not sent", because only the answer may have got lost. */
+export const waitsForServer =
+  "The server can't be reached. This goes out by itself once it can, and never twice.";
+const longAgo = "It was written more than 12 hours ago.";
+const tooOld = 12 * 60 * 60 * 1000;
+const longestPause = 15_000; // milliseconds between two attempts
 const askRefused =
   "The agent can't answer here any more. Try again to send only your message.";
 export type Outbox = ReturnType<typeof createOutbox>;
@@ -49,47 +58,116 @@ export const belongsTo = (entry: Place, place: Place) =>
  * Each keeps its ID, so the server recognises a repeated one and never posts it twice.
  * "isOpen" says whether the writer's page is still there. After that nothing leaves any more,
  * because someone else may be signed in by then, and would seem to have written it.
- * Without "fileApi", this server doesn't keep files.
+ * Without "fileApi", this server doesn't keep files. "keeper" has what was left before a reload.
+ *
+ * A message that the server refuses waits for its writer. One that finds no connection goes out by
+ * itself later, and the ones after it in the same channel wait too, so they keep their order.
  */
 export function createOutbox(
   send: (message: NewMessage) => Promise<SendResult>,
   isOpen: () => boolean,
   fileApi?: FileApi,
+  keeper?: Keeper,
 ) {
   const uploads = fileApi && createUploads(fileApi, isOpen);
-  let entries: readonly Outgoing[] = [];
+  const before = keeper?.read();
+  let entries: readonly Outgoing[] = (before?.entries ?? []).map(asLeft);
   const listeners = new Set<() => void>();
-  const queues = new Map<string, Promise<void>>(); // the last send of each channel
+  const busy = new Set<string>(); // the channels where something is on its way
+  let failures = 0; // attempts since the server last answered
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const drafts = new Map<string, Draft & { place: Place }>(); // for each channel or thread
   const keyOf = (place: Place) => place.threadId ?? place.channelId;
+  for (const draft of before?.drafts ?? [])
+    drafts.set(keyOf(draft.place), draft);
+
+  function save() {
+    keeper?.write({
+      entries: entries.filter((one) => !one.sent).map(withoutContents),
+      drafts: [...drafts.values()],
+    });
+  }
 
   function change(next: readonly Outgoing[]) {
     entries = next;
+    save();
     for (const listener of listeners) listener();
   }
 
+  /** Changes what isn't sent yet in a channel, or everywhere. */
+  function changeUnsent(
+    channelId: string | undefined,
+    news: (one: Outgoing) => Partial<Outgoing>,
+  ) {
+    change(
+      entries.map((one) =>
+        !one.sent && (!channelId || one.channelId === channelId)
+          ? { ...one, ...news(one) }
+          : one,
+      ),
+    );
+  }
+
   /**
-   * Sends after the earlier messages of the same channel, so that they keep their order. Its
+   * Sends what waits in a channel, one after the other, so that messages keep their order. Its
    * threads wait in the same queue, because the channel can show their replies too.
    */
-  function post({ problem: _, sent: __, mentions: ___, ...entry }: Outgoing) {
-    const { channelId, id } = entry;
-    const earlier = queues.get(channelId) ?? Promise.resolve();
-    const mine = earlier.then(async () => {
-      const result = isOpen() ? await sendWithFiles(entry) : tooLate;
-      if (result.ok) uploads?.forget(entry.files ?? []);
+  async function sendAll(channelId: string) {
+    if (busy.has(channelId)) return;
+    busy.add(channelId);
+    for (;;) {
+      const next = entries.find(
+        (one) =>
+          one.channelId === channelId &&
+          !one.sent &&
+          (one.waits ? isOpen() : !one.problem),
+      );
+      if (!next) break;
+      const { problem, waits, writtenAt, sent, mentions, ...message } = next;
+      const result = isOpen() ? await sendWithFiles(message) : tooLate;
+      if (!result.ok && result.unreachable) {
+        changeUnsent(channelId, ({ problem, waits }) =>
+          problem && !waits ? {} : { problem: waitsForServer, waits: true },
+        );
+        tryLater();
+        break;
+      }
+      if (result.ok) uploads?.forget(message.files ?? []);
       const news = result.ok
-        ? { sent: result.message }
+        ? { sent: result.message, problem: undefined }
         : result.askRefused
           ? { problem: askRefused, ask: undefined }
           : { problem: result.message };
       change(
-        entries.map((entry) =>
-          entry.id === id ? { ...entry, ...news } : entry,
+        entries.map((one) =>
+          one.id === next.id ? { ...one, ...news, waits: undefined } : one,
         ),
       );
-    });
-    queues.set(channelId, mine);
+      if (result.ok && failures > 0) wake(); // the other channels can go on too
+    }
+    busy.delete(channelId);
+  }
+
+  function tryLater() {
+    if (timer !== undefined) return;
+    timer = setTimeout(
+      sendWaiting,
+      Math.min(2000 * 2 ** failures, longestPause),
+    );
+    failures++;
+  }
+
+  function sendWaiting() {
+    clearTimeout(timer);
+    timer = undefined;
+    const waiting = entries.filter((one) => one.waits && !one.sent);
+    for (const id of new Set(waiting.map((one) => one.channelId))) sendAll(id);
+  }
+
+  /** Sends at once what waits for the connection, because it may be back. */
+  function wake() {
+    failures = 0;
+    sendWaiting();
   }
 
   async function sendWithFiles(entry: Outgoing): Promise<SendResult> {
@@ -131,7 +209,11 @@ export function createOutbox(
       if (draft.text || draft.alsoInChannel)
         drafts.set(keyOf(place), { ...draft, place });
       else drafts.delete(keyOf(place));
+      save();
     },
+    wake,
+    /** Writes it for a reload again, after its writer came back. */
+    save,
     /** Here the listeners do hear about it, because a list of drafts may show it. */
     discardDraft(place: Place) {
       drafts.delete(keyOf(place));
@@ -168,19 +250,21 @@ export function createOutbox(
         mentions,
         ...(files.length > 0 && { files }),
         ...(ask && { ask }),
+        writtenAt: Date.now(),
       };
       change([...entries, entry]);
-      post(entry);
+      sendAll(place.channelId);
     },
     retry(id: string) {
       const entry = entries.find((one) => one.id === id);
       if (!entry?.problem) return;
-      change(
-        entries.map((one) =>
-          one.id === id ? { ...one, problem: undefined } : one,
-        ),
+      // What waits for the connection goes in its order, so all of it starts again.
+      changeUnsent(entry.channelId, (one) =>
+        one.id === id || (entry.waits && one.waits)
+          ? { problem: undefined, waits: undefined }
+          : {},
       );
-      post(entry);
+      sendAll(entry.channelId);
     },
     /** Forgets what is saved already. A list that is about to load has it, or knows better. */
     forgetSent(place: Place) {
@@ -193,6 +277,27 @@ export function createOutbox(
     },
   };
 }
+
+/**
+ * What was left before a reload. If it was on its way or waited, it goes out by itself, unless its
+ * writer has long forgotten it.
+ */
+function asLeft(entry: Outgoing): Outgoing {
+  if (entry.problem && !entry.waits) return entry;
+  const isOld = Date.now() - (entry.writtenAt ?? 0) > tooOld;
+  return isOld
+    ? { ...entry, problem: longAgo, waits: undefined }
+    : { ...entry, problem: waitsForServer, waits: true };
+}
+
+/** The storage takes no files. The server has them already, and the page only needs their names. */
+const withoutContents = (entry: Outgoing): Outgoing =>
+  entry.files
+    ? {
+        ...entry,
+        files: entry.files.map(({ file: _, preview: __, ...one }) => one),
+      }
+    : entry;
 
 /** The channels where a message couldn't be sent. Nobody would look for it there without a mark. */
 export const unsentPlaces = (entries: readonly Outgoing[]) =>
