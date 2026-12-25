@@ -144,7 +144,10 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 	changes := &sender{desk: desk, folder: filepath.Join(r.store.folder, "sent"), home: r.home, done: map[string]bool{}}
 	w.send = func(ctx context.Context) { changes.send(ctx, server) }
 	old := &remover{desk: desk, server: server, stays: map[string]bool{}}
-	w.tidy = old.remove
+	w.tidy = func(ctx context.Context) {
+		old.remove(ctx)
+		desk.tidyCodex()
+	}
 	answers := &answerer{Runner: r, pretend: pretend, key: server.key, copies: desk.copies, spent: w.spent}
 	w.chat = &questions{server: server, projects: r.answerProjects, answer: answers.answer, clear: answers.clearAnswers, say: r.say}
 	ctx, stop := context.WithCancel(ctx)

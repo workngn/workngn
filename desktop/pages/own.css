@@ -91,7 +91,7 @@ bdi {
   gap: 0.5rem;
 }
 /* The rules of a project: each choice, and in the question below it what a yes to it exposes. */
-.tick {
+.tick:not([hidden]) {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   gap: 0.25rem 0.625rem;

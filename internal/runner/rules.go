@@ -32,10 +32,11 @@ type rules struct {
 	// a yes, it's off. No command asks for the yes yet, because the owner of Workngn hasn't decided on it.
 	Answers bool `json:"answers,omitempty"`
 	// OpenCode lets agents that work with OpenCode into this folder. It holds less tightly than Claude Code, so
-	// it needs a yes of its own. No command asks for it yet, because the runner can't start OpenCode.
+	// it needs a yes of its own. Nobody is asked for it yet, because the runner can't start OpenCode. The app has the
+	// question already, see Runner.offers.
 	OpenCode bool `json:"openCode,omitempty"`
-	// Codex is the same for agents that work with Codex. The terminal asks for it once this program may start it,
-	// see tool.CodexIsOn. The app can't ask for it yet.
+	// Codex is the same for agents that work with Codex. The terminal and the app ask for it once this program may
+	// start it, see tool.CodexIsOn.
 	Codex bool `json:"codex,omitempty"`
 }
 

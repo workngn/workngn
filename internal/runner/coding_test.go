@@ -4,6 +4,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -13,6 +14,7 @@ import (
 
 	"workbench/internal/api"
 	"workbench/internal/runner/codex/codextest"
+	"workbench/internal/runner/copies"
 	"workbench/internal/runner/tool"
 )
 
@@ -144,12 +146,53 @@ func TestATicketWithCodex(t *testing.T) {
 		return nil
 	})
 
+	d, err := w.runner.desk(ownFolder(w.runner.home), newKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	memory := filepath.Join(d.codex, localName(first))
+	write(t, filepath.Join(d.codex, thirdRun, "config.toml"), "") // its copy is gone
+	write(t, filepath.Join(d.codex, "mine", "x"), "")
+	d.tidyCodex()
+	if !there(memory) || there(filepath.Join(d.codex, thirdRun)) || !there(filepath.Join(d.codex, "mine")) {
+		t.Error("only what no copy needs may go, and only what is ours")
+	}
+
 	// Another tool can't read this memory. It begins with the summary.
 	third := followUp()
 	third.Id, third.Number = thirdRun, 3
 	end, log, _ = w.whole(third)
 	if end.State != tool.Finished || !strings.Contains(log, "memory of the earlier run is gone") {
 		t.Errorf("%+v %s", end, log)
+	}
+	mine, err := d.copies.List()
+	if err != nil || len(mine) != 1 {
+		t.Fatal(mine, err)
+	}
+	asks, ok := errors.AsType[*copies.ChangedError](d.copies.RemoveAnyway(t.Context(), mine[0].Entry(), "")) // leak.txt is on no branch
+	if !ok {
+		t.Fatal("it doesn't ask")
+	}
+	if err := d.copies.RemoveAnyway(t.Context(), mine[0].Entry(), asks.Seen); err != nil {
+		t.Fatal(err)
+	}
+	if d.tidyCodex(); there(memory) {
+		t.Error("Codex still remembers a run without a copy")
+	}
+}
+
+// If the list of copies can't be read, nobody knows which session is still needed.
+func TestCodexKeepsItsMemoryInDoubt(t *testing.T) {
+	w, _ := codexProject(t)
+	d, err := w.runner.desk(ownFolder(w.runner.home), newKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	memory := filepath.Join(d.codex, aRun.Id)
+	write(t, filepath.Join(memory, "x"), "")
+	write(t, filepath.Join(w.runner.store.folder, "copies", "APP-9-1", "copy.json"), "broken")
+	if d.tidyCodex(); !there(memory) {
+		t.Error("it's gone")
 	}
 }
 

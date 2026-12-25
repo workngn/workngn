@@ -157,16 +157,9 @@ func (d desk) tidyNotes(sent string) {
 	if len(files) == 0 {
 		return
 	}
-	list, err := d.copies.List()
-	kept, err2 := d.copies.ListKept()
-	if err != nil || err2 != nil {
-		return // nobody knows whose copies are missing here
-	}
-	needs := map[string]bool{}
-	for _, one := range slices.Concat(list, kept) {
-		for _, run := range runsIn(one) {
-			needs[run] = true
-		}
+	needs, err := d.runsWithCopy()
+	if err != nil {
+		return
 	}
 	for _, file := range files {
 		waits, err := os.Stat(filepath.Join(sent, file.Name()))
@@ -177,6 +170,40 @@ func (d desk) tidyNotes(sent string) {
 			os.Remove(d.notes.path(file.Name())) // the next time finds it again
 		}
 	}
+}
+
+// tidyCodex removes what Codex remembers of runs that have no copy any more, because everything that was said is
+// in there. Each session has a folder with the name of its first run. While there is a copy, a run can go on with it.
+// As in tidyNotes, the copy comes first, so we look for the copies last.
+func (d desk) tidyCodex() {
+	folders, _ := os.ReadDir(d.codex) // it isn't there before the first run with Codex
+	if len(folders) == 0 {
+		return
+	}
+	needs, err := d.runsWithCopy()
+	if err != nil {
+		return
+	}
+	for _, one := range folders {
+		if _, _, ok := runOf(one.Name()); !ok || !one.IsDir() || needs[one.Name()] {
+			continue
+		}
+		if err := os.RemoveAll(filepath.Join(d.codex, one.Name())); err != nil {
+			d.say("Couldn't remove what Codex remembers of an old run: %s.\n", err)
+		}
+	}
+}
+
+// runsWithCopy are all runs whose files or words can still be needed. After an error, nobody knows whose are missing.
+func (d desk) runsWithCopy() (map[string]bool, error) {
+	list, err := d.allCopies()
+	needs := map[string]bool{}
+	for _, one := range list {
+		for _, run := range runsIn(one) {
+			needs[run] = true
+		}
+	}
+	return needs, err
 }
 
 // runsIn are all runs whose secrets can be in the files of a copy, or in what its agent remembers.

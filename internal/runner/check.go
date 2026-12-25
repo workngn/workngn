@@ -59,8 +59,10 @@ func (r *Runner) lookForCodex(ctx context.Context) api.ToolOnComputer {
 
 // codex keeps its sessions in our own folder, which no agent can open.
 func (r *Runner) codex() tool.Tool {
-	return codex.Tool{Helper: r.Helper, Find: r.find, Home: filepath.Join(r.store.folder, "codex")}
+	return codex.Tool{Helper: r.Helper, Find: r.find, Home: r.codexFolder()}
 }
+
+func (r *Runner) codexFolder() string { return filepath.Join(r.store.folder, "codex") }
 
 func (r *Runner) claude() tool.Tool { return claude.Tool{Helper: r.Helper, Find: r.find} }
 
