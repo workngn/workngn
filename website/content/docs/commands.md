@@ -12,14 +12,30 @@ order: 3
 
 Run them in the project's folder. On Linux, put `sudo` in front.
 
-| What                                   | Command                                                         |
-| -------------------------------------- | --------------------------------------------------------------- |
-| Is it running?                         | `docker compose ps`                                             |
-| What did the server say?               | `docker compose logs server`                                    |
-| Help someone who forgot their password | `docker compose exec server workngn reset-link ana@example.com` |
-| Stop it, and keep everything           | `docker compose down`                                           |
+| What                         | Command                                      |
+| ---------------------------- | -------------------------------------------- |
+| Is it running?               | `docker compose ps`                          |
+| Which version is running?    | `docker compose exec server workngn version` |
+| What did the server say?     | `docker compose logs server`                 |
+| Stop it, and keep everything | `docker compose down`                        |
 
 **Never add `-v` to `docker compose down`.** It deletes every message and file.
+
+## Reset a password
+
+The server needs `PUBLIC_URL`, the address where people open Workngn. Set it in `.env` in the project's folder. If you skipped this file for a local test, create it with the line `PUBLIC_URL=http://localhost:8080`. Run `docker compose up -d --wait` to apply the change.
+
+Replace `ana@example.com` with the person's email address.
+
+```
+docker compose exec server workngn reset-link ana@example.com
+```
+
+Send the link only to that person. It works once and expires after an hour.
+
+## What Docker runs for you
+
+Docker runs `new-secrets-key` on the first start. Each time the server starts, Docker runs `migrate` to update the database, then `serve` to start Workngn.
 
 ## Where things are
 
@@ -36,4 +52,4 @@ The first start creates the database password and keeps it out of the log. Neith
 
 ## Backup and upgrade
 
-A backup is the database and the uploaded files together. [Back up, restore and upgrade](/docs/backup/) has the commands.
+A backup is the database and the uploaded files together. [Back up, restore and upgrade](/docs/backup/) shows how to run `backup`, `check-backup` and `restore`.
