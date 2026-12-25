@@ -52,11 +52,11 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Accounts (F1.1, F1.10)**
 - Sign up with name, email and a password of at least 12 characters.
 - After 5 failed sign-ins, further attempts are slowed down.
-- Reset links work once and expire after 1 hour. Resetting a password signs out every device.
+- Only the newest password reset link works. It works once and expires after 1 hour. Resetting a password signs out every device.
 - Without email set up, the server's administrator can create a reset link by command.
 
 **Workspaces (F1.2, F1.3)**
-- A person can belong to several workspaces and switch between them. Nothing is shared between workspaces.
+- A person can belong to several workspaces and switch between them. Each workspace keeps its content private from the others.
 - A workspace that takes longer than half a second to load says so. If it can't be loaded, the page says why, keeps trying, and has a button to try again.
 
 **Invitations and members (F1.4, F1.9)**
@@ -95,7 +95,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Without a connection, messages say that the server can't be reached, and go out by themselves once it can. They keep their order: later ones in the same channel wait for the earlier ones.
 - Unsent messages and typed drafts survive a reload of the page, because a phone throws a sleeping page away. They stay in that browser tab, only for the person who wrote them, until the tab closes or their session ends. If they didn't sign out in that tab themselves, the open page still has them for their return, but a reload ends that. A message from more than 12 hours ago waits for "Try again" instead of going out by itself. Another workspace doesn't have to be opened for that: what waits there goes out too.
 - Files that aren't in a message yet also survive a reload, once they are uploaded. One whose upload was cut off is still listed by name, says so, and has to be added again. Until then the message can't be sent without removing it.
-- Without a connection, an upload waits and starts again by itself when the server answers, but only once. After that, "Try again" does it.
+- If the page stays open, an interrupted upload starts again once when the server answers. After that, "Try again" does it.
 - After a lost connection, missed messages appear in order without refreshing.
 
 **Threads (F2.1)**
@@ -123,18 +123,19 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Deleting a message deletes its reactions, and nobody can add new ones, also when it stays for its thread.
 
 **Files (F2.9)**
-- Up to 25 MB each and 10 for each message. Images have previews. A PDF shows its name and size, and opens in a tab of its own.
+- Up to 25 MB each and 10 for each message. A PDF shows its name and size, and opens in a tab of its own.
+- All workspaces on a server share its file storage. Each person can have up to 20 unsent files across all those workspaces.
 - Access follows the message. Deleting the message deletes the file.
 - People add files with the button, by dropping them on the box to write in, or by pasting. If a paste also has text, only the text counts.
 - Files go up as soon as they're chosen, and wait with the unsent text. Each shows its progress, "Remove", and "Try again" if it failed.
 - "Send" sends nothing while a file goes up or after one failed. The text stays, and the page says why.
-- If the server cleared a file away because it waited too long, the page uploads it again by itself.
+- If the server cleared a file away because it waited too long, Workngn uploads it again automatically only if the page stays open. After a reload, add the file again.
 - Signing out, or losing the channel, drops the files that wait and stops what is going up.
 - Whoever signs out with something that isn't sent or saved is asked first, because signing out deletes it.
 - "Not sent" stands beside a channel or conversation in the menu while a message there couldn't be sent. On a phone, the button of the menu says it too.
 - A message can have only files. Then the inbox and the notification show their names. Whoever hides the text in notifications hides these names too.
 - The server removes the place where a photo was taken, before anyone else can open it. This covers JPEG, HEIC, AVIF, PNG, WebP and GIF. The picture, its turn, the camera and the time stay. If the notes in a JPEG, PNG or WebP are damaged or written in an unusual way, all of them go, apart from the turn. A picture with more notes than any real one has is refused. It doesn't cover movies, PDFs, TIFF and a camera's raw files, nor the name of a place, such as a city that a photo program or a person wrote in, nor a camera maker's own notes. Pictures that were uploaded before this came keep their place.
-- A click on a picture shows it large, over the page. A PDF only opens in a tab of its own, because it can ask for text, and that must never look like a question from Workngn. Other files are only downloaded.
+- Only PNG, JPEG, GIF and WebP pictures have previews. HEIC and AVIF files can only be downloaded. Click a preview to see the picture large, over the page. A PDF only opens in a tab of its own, because it can ask for text, and that must never look like a question from Workngn. Other files are only downloaded.
 - A search result names the files of its message, and finds a message by the name of a file. All words must be in the text, or all in one name. An agent's search finds only texts.
 - Without a folder for files on the server, the button is missing.
 
@@ -456,7 +457,7 @@ The two never share keys. Everything outside these two uses works with no AI con
 
 ## 11. Running your own server
 
-- **Install (F8.3):** one Docker Compose file. The first person to sign up, using a code printed by the server, becomes the administrator. After that, joining needs an invite.
+- **Install (F8.3):** one Docker Compose file. Unless the server allows open sign-up, the first person needs the setup code printed by the server and everyone after that needs an invite link to sign up. The first account has no special rights. Whoever creates a workspace owns it.
 - **Backup and upgrade (F8.4):** documented commands to back up, restore and upgrade.
 - **Export (F8.7):** an owner can export public channels, their tickets, and members as JSON, plus the files. Private channels and direct messages are left out, and the export says so.
 - **Privacy:** the server sends no usage data to us.

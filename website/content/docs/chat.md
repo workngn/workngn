@@ -25,7 +25,7 @@ Choose the plus sign next to "Direct messages", and pick one person or a small g
 
 - **Formatting.** Messages understand Markdown: `**bold**`, `*italics*`, lists that start with `-` or `1.`, quotes that start with `>`, and code between backticks.
 - **Mentions.** Type `@` and choose a person. If they can see the message, they find it in their inbox.
-- **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB. Only people who can see the message can open its files.
+- **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB, and up to 20 files can wait to be sent, over all your workspaces on the server. Only people who can see the message can open its files.
 - **Reactions.** Answer a message with an emoji.
 - **Edit and delete.** You can change or delete your own messages. An edited message says so. If you changed the same message in another tab, you see both texts and choose one.
 - **Not sent.** If a message couldn't be sent, the menu says "Not sent" beside its channel. Open the channel and choose "Try again".
