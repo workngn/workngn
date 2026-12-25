@@ -2,7 +2,7 @@ import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { Channel, ChannelResult } from "./channels";
 import type { Person } from "./members";
-import { failure, hasTexts, limit } from "./replies";
+import { done, failure, hasTexts, limit } from "./replies";
 
 /** Someone in a channel. */
 export type Somebody = components["schemas"]["Author"];
@@ -84,17 +84,6 @@ async function privateFrom(
   try {
     const { data, error } = await request;
     return isPrivate(data) ? { ok: true, channel: data } : failure(error);
-  } catch {
-    return failure();
-  }
-}
-
-async function done(
-  request: Promise<{ response: Response; error?: unknown }>,
-): Promise<{ ok: true } | Failure> {
-  try {
-    const { response, error } = await request;
-    return response.ok ? { ok: true } : failure(error);
   } catch {
     return failure();
   }

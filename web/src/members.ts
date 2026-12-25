@@ -1,6 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { failure, hasTexts, limit } from "./replies";
+import { done, failure, hasTexts, limit } from "./replies";
 
 export type Person = components["schemas"]["Person"];
 export type Role = components["schemas"]["Role"];
@@ -53,17 +53,6 @@ export function onlyOwner(members: Person[], person: Person): boolean {
     person.role === "owner" &&
     !members.some((other) => other.role === "owner" && other.id !== person.id)
   );
-}
-
-async function done(
-  request: Promise<{ response: Response; error?: unknown }>,
-): Promise<{ ok: true } | Failure> {
-  try {
-    const { response, error } = await request;
-    return response.ok ? { ok: true } : failure(error);
-  } catch {
-    return failure();
-  }
 }
 
 function isPerson(value: unknown): value is Person {

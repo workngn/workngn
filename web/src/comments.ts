@@ -4,7 +4,7 @@
 import type { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { ChangedFile, NumberedLine } from "./changes";
-import { failure, hasTexts, limit } from "./replies";
+import { done, failure, hasTexts, limit } from "./replies";
 import type { Preview } from "./tickets";
 
 export type RunComment = components["schemas"]["RunComment"];
@@ -37,16 +37,6 @@ export function createComments(
   client: ReturnType<typeof connect>,
   workspaceId: string,
 ): Comments {
-  const done = async (
-    request: Promise<{ response: Response; error?: unknown }>,
-  ): Promise<CommentResult> => {
-    try {
-      const { response, error } = await request;
-      return response.ok ? { ok: true } : failure(error);
-    } catch {
-      return failure();
-    }
-  };
   const one = (runId: string, commentId: string) => ({
     params: { path: { workspaceId, runId, commentId } },
     ...limit(),

@@ -1,6 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { failure, hasTexts, isProblem, limit } from "./replies";
+import { done, failure, hasTexts, isProblem, limit } from "./replies";
 import { priorityWords } from "./ticketWords";
 
 export type AIService = components["schemas"]["AIService"];
@@ -44,7 +44,6 @@ export type HereAnswer =
   { ok: true; allowed: boolean; kinds: KindHere[] } | Failure;
 export type SummaryAnswer = { ok: true; summary: AISummary } | Failure;
 export type DraftAnswer = { ok: true; draft: AIDraft } | Failure;
-type Done = { ok: true } | Failure;
 export type AI = ReturnType<typeof createAI>;
 
 /** What an owner enters. The address is only for a compatible service. */
@@ -420,18 +419,6 @@ async function saved(
   try {
     const { data, error } = await request;
     return isService(data) ? { ok: true, service: data } : failure(error);
-  } catch {
-    return failure();
-  }
-}
-
-/** For requests that answer nothing if they worked. */
-async function done(
-  request: Promise<{ response: Response; error?: unknown }>,
-): Promise<Done> {
-  try {
-    const { response, error } = await request;
-    return response.ok ? { ok: true } : failure(error);
   } catch {
     return failure();
   }
