@@ -18,11 +18,11 @@ A backup is the database and the uploaded files together, in one file.
 
 This also works while the server is stopped. The database then keeps running afterwards, and `docker compose down` stops it. If the file already exists, it stops and never writes over an older backup.
 
-People can go on working meanwhile. The backup takes the database and list of uploads from one moment. It copies the files it can still find. At the end it says "The backup is complete". If it says instead how many uploaded files are missing, keep it too: everything else is in it, but the server couldn't find those files any more. Perhaps an older backup has them. If it says neither, delete only the unfinished file.
+People can go on working meanwhile. The backup takes the database and list of uploads from one moment. It copies the files it can still find. At the end it says "The backup is complete". If it says instead how many uploaded files are missing, keep it too: everything else is in it, but the server couldn't find those files any more. Perhaps an older backup has them. If it says neither, the backup is unfinished. Don't use it to restore.
 
 - **Keep it somewhere else,** not only on this computer.
 - **Protect it.** It isn't encrypted, and private conversations are in it too.
-- **The keys of AI services are encrypted.** The key that opens them stays in `workngn_secrets`. If you restore without it, owners enter their AI keys again.
+- **Keep the server's encryption key safe.** It stays in `workngn_secrets`. If you lose it, owners must enter the keys for AI services and connected tools again.
 - **Your settings in `.env` aren't in it.** Keep a copy of that file too.
 - **Try it once.** Restore a backup on another computer before you need one.
 
@@ -41,17 +41,29 @@ docker compose up -d
 
 Write the name of your backup in the first line. If something fails, the server doesn't start. A damaged or cut-off backup is refused. If the server can't tell whether the database was restored, it leaves the files in place.
 
-**On the same computer,** the old data has to go first. Make another backup of it too, even if something is wrong with it, and **keep the older ones.** If it says how many files are missing, look for them in an older backup before you delete anything. If it says neither that nor "The backup is complete", go on only if you have an older one that is complete. This looks first whether the backup that you want to restore is whole. Then it deletes every message and file on this server, and nothing brings them back except a backup:
+**On the same computer,** make another backup of the current data, even if something is wrong with it. Keep the older backups too. If the new backup reports missing uploads, look for them in the older ones before deleting anything. If it fails, don't rely on it.
+
+First check the backup you want to restore. Put its name in the first line and keep using the same terminal.
 
 ```bash
 BACKUP=workngn-2026-12-25-0930.tar
 docker compose build &&
-docker compose run --rm -T --no-deps server check-backup < "$BACKUP" &&
-docker compose down &&
-docker volume rm workngn_database workngn_files
+docker compose run --rm -T --no-deps server check-backup < "$BACKUP"
 ```
 
-Then restore as above. If you use `TRUSTED_PROXIES`, look at Docker's address again, because it may have changed: [Https and settings](/docs/settings/).
+Read the whole result, and go on only if it says "The backup is whole". **Look for a line that starts with "Warning: files that were already missing".** It counts the uploads that this backup doesn't have. Look for them in an older backup before you decide to go on without them.
+
+**The next commands delete every message and uploaded file on this server.** Only what is in the backup comes back. The first line makes sure that this terminal still knows the backup's name. If nothing happens, do the check again:
+
+```bash
+[ -s "$BACKUP" ] &&
+docker compose down &&
+docker volume rm workngn_database workngn_files &&
+docker compose run --rm -T server restore < "$BACKUP" &&
+docker compose up -d
+```
+
+If you use `TRUSTED_PROXIES`, look at Docker's address again, because it may have changed: [Https and settings](/docs/settings/).
 
 ## Upgrade
 
@@ -81,7 +93,7 @@ Upgrade the server first, then the runners. An older server may not understand r
 docker image rm IMAGE_ID
 ```
 
-To go back, get the old files again and run `docker compose build`, because otherwise the new program goes on. Then restore the backup from step 1, as above on the same computer. One that was made after the upgrade doesn't work with the old version. What people wrote since then is lost.
+To go back, get the old files again. Then do everything under "On the same computer" in "Restore" above, with the backup from step 1. A backup that was made after the upgrade doesn't work with the old version. What people wrote since then is lost.
 
 If the new version needs another main version of Postgres, it doesn't start, and your data stays as it is. Then follow "To a new Postgres" below.
 
@@ -107,39 +119,59 @@ People can't use the server meanwhile. Do this **with the old files** of the pro
    echo "Both copies are complete."
    ```
 
-   If it stopped halfway, or says that there is something already, a part of an older try may be left. As long as you haven't done step 5, your data is still in its old place. Then delete the copies with `docker volume rm -f workngn_database_18 workngn_files_18`, and do this step again.
+   If it stopped halfway, or says that there is something already, a part of an older try may be left. As long as you haven't done step 6, your data is still in its old place. Then delete the copies with `docker volume rm -f workngn_database_18 workngn_files_18`, and do this step again.
 
 4. Now get the new version of the project's files. If they come in a new folder, copy your `.env` into it.
-5. Look whether the backup is whole, remove the old data, and restore the backup into the new Postgres. Write the name of your backup in the first line:
+5. Check the backup from step 2 with the new version. Write its name in the first line and stay in this terminal.
 
    ```bash
    BACKUP=workngn-2026-12-25-0930.tar
    docker compose build &&
-   docker compose run --rm -T --no-deps server check-backup < "$BACKUP" &&
+   docker compose run --rm -T --no-deps server check-backup < "$BACKUP"
+   ```
+
+   Read the result as in "Restore" above, and look for the same warning.
+
+6. **This deletes the old database and all uploads.** Continue only after checking the backup and confirming both copies are complete.
+
+   ```bash
+   [ -s "$BACKUP" ] &&
    docker compose down &&
    docker volume rm -f workngn_database workngn_files &&
    docker compose run --rm -T server restore < "$BACKUP" &&
    docker compose up -d
    ```
 
-   If something fails, the server doesn't start, and nothing after it happens. Repair what it says, and run all of it again.
+   If something fails, the server doesn't start, and nothing after it happens. Repair what it says, and do steps 5 and 6 again.
 
-6. Look whether everything is there. If it is, make a new backup. Some days later, remove the copies with `docker volume rm workngn_database_18 workngn_files_18`.
+7. Look whether everything is there. If it is, make a new backup. Some days later, remove the copies with `docker volume rm workngn_database_18 workngn_files_18`.
 
-**The way back,** if something is wrong: get the old files again, and restore the backup from step 2 with them. What people wrote since then is lost:
+**The way back.** Get the old project files again. Check the backup from step 2 with the old version. Enter its name below and stay in this terminal.
 
 ```bash
 BACKUP=workngn-2026-12-25-0930.tar
 docker compose build &&
+docker compose run --rm -T --no-deps server check-backup < "$BACKUP"
+```
+
+Read the result as in "Restore" above, and look for the same warning.
+
+**This deletes the current database and uploads.** What people wrote since the move is lost.
+
+```bash
+[ -s "$BACKUP" ] &&
 docker compose down &&
 docker volume rm -f workngn_database workngn_files &&
 docker compose run --rm -T server restore < "$BACKUP" &&
 docker compose up -d
 ```
 
-If that fails too, the copies from step 3 still have everything. With the old files, run this. Docker then warns that the volumes weren't created by it, and that's fine:
+If that fails too, the copies from step 3 still have everything, if you saw "Both copies are complete" and haven't removed them. This way doesn't need the backup. Use the old files here too.
+
+**This deletes the current database and uploads and replaces them with the copies from step 3.** Docker then warns that the volumes weren't created by it, and that's fine:
 
 ```bash
+docker volume inspect workngn_database_18 workngn_files_18 > /dev/null &&
 docker compose build &&
 docker compose down &&
 docker volume rm -f workngn_database workngn_files &&
@@ -148,4 +180,4 @@ docker run --rm -v workngn_files_18:/from:ro -v workngn_files:/to alpine sh -c '
 docker compose up -d
 ```
 
-**Tried on 2026-12-25** with a small server, on a Mac with Docker Desktop: moving, both ways back, a wrong name of the backup, a damaged backup and a half copy.
+**Tried on 2026-12-25** with a small server, on a Mac with Docker Desktop: moving, both ways back, a wrong name of the backup, a damaged backup and a half copy. Since then, checking and deleting are separate steps.
