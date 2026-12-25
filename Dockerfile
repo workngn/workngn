@@ -20,7 +20,7 @@ COPY --from=page /build/web/dist ./web/dist
 RUN CGO_ENABLED=0 go build -trimpath -tags page \
 	-ldflags "-X workbench/internal/buildinfo.Version=$(cat VERSION 2>/dev/null || echo dev)" -o /server ./cmd/server
 
-FROM alpine:3.24
+FROM alpine:3.25
 # The certificates are for mail servers and AI services. pg_dump and pg_restore make backups, and must
 # be at least as new as the database in compose.yaml.
 RUN apk add --no-cache ca-certificates tzdata postgresql18-client \
