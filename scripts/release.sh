@@ -28,8 +28,8 @@ fi
 desktop=$(git show "$commit:desktop/tauri.conf.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
 [ "$desktop" = "${version%-rc.*}" ] || fail "desktop/tauri.conf.json says version $desktop, not ${version%-rc.*}"
 
-notes=website/content/releases/$version.md
-[[ "$version" == *-rc.* ]] || git cat-file -e "$commit:$notes" 2>/dev/null || fail "$notes is missing. Write the key changes of this version there first, as website/README.md says"
+notes=docs/releases/$version.md
+[[ "$version" == *-rc.* ]] || git cat-file -e "$commit:$notes" 2>/dev/null || fail "$notes is missing. Write the key changes of this version there first, as docs/releases/README.md says"
 
 # Another version of a tool can make other files.
 same() { [ "$2" = "$3" ] || fail "$1 must be version $2, not $3"; }
@@ -118,7 +118,7 @@ if [[ "$version" == *-rc.* ]]; then # the key changes belong to the version itse
 	printf -- '---\nsummary: A trial version.\n---\n\n' >"$work/files/NOTES.md"
 	sed "s/VERSION/$version/g" "$work/new/deploy/notes.md" >>"$work/files/NOTES.md"
 else
-	node "$work/new/website/src/releaseNotes.ts" "$work/new/$notes" "$work/new/deploy/notes.md" >"$work/files/NOTES.md"
+	node "$work/new/scripts/release-notes.mjs" "$work/new/$notes" "$work/new/deploy/notes.md" >"$work/files/NOTES.md"
 fi
 
 (cd "$work/files" && shasum -a 256 -- * >"$work/SHA256SUMS" && mv "$work/SHA256SUMS" .)

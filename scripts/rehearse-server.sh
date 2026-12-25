@@ -68,6 +68,8 @@ block() {
 every_block() {
 	mkdir -p "$2"
 	awk -v folder="$2" '
+		/^ *:::/ { later = $2 == "with"; next } # a guide shows this only once there is a version
+		later { next }
 		/^ *```/ { inside = !inside; if (inside) { file = folder "/" ++n; indent = index($0, "`") - 1 } else close(file); next }
 		inside { print substr($0, indent + 1) > file }' "$1"
 }
@@ -233,10 +235,10 @@ docker compose up -d
 healthy
 here reset
 
-say "The website shows the same commands"
+say "The guides on the website have the same commands"
 every_block docs/own-server.md "$work/here"
-for page in install settings backup; do every_block "website/content/docs/$page.md" "$work/website/$page"; done
-for code in "$work/website"/*/*; do
+for page in install settings backup; do every_block "docs/guides/$page.md" "$work/guides/$page"; done
+for code in "$work/guides"/*/*; do
 	cat "$work/here"/* | tr '\n' '\r' | grep -qF "$(tr '\n' '\r' <"$code")" || fail "docs/own-server.md doesn't have this: $(cat "$code")"
 done
 

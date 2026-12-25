@@ -9,7 +9,7 @@ You can follow the work on GitHub, from the first idea to the version that has i
 | Who | Does |
 |---|---|
 | **The owner**, `workngn-team` | Decides direction, taste, money and releases, and has the last word. Today also the only maintainer |
-| **Building agents** | Take issues, write code and tests, and prepare pull requests. Each works on one area at a time, such as the server or the website. [AGENTS.md](../AGENTS.md) lists the areas |
+| **Building agents** | Take issues, write code and tests, and prepare pull requests. Each works on one area at a time, such as the server or the page. [AGENTS.md](../AGENTS.md) lists the areas |
 | **Reviewing agents** | Try to break finished work, above all where mistakes hurt. They never review their own work |
 | **A coordinating agent** | Plans, sorts issues, and merges normal work for the owner when all checks are green |
 

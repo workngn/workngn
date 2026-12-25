@@ -1,7 +1,7 @@
 # Short names for common commands. Run them from this folder, for example: make test
 
 .PHONY: dev build start stop test e2e desktop-check fmt generate web-libraries \
-	check check-links check-go check-generated check-go-tests check-web check-website check-builds check-browser check-image
+	check check-links check-go check-generated check-go-tests check-web check-builds check-browser check-image
 
 # One after another, also with "make -j", because the parts share a database and folders.
 .NOTPARALLEL:
@@ -29,12 +29,12 @@ stop:
 
 # Run every check, in this order. It stops at the first problem. GitHub calls the same parts, side by side:
 # .github/workflows/check.yml. So put a new check into one of the parts, and both have it.
-check: check-links check-go check-generated check-go-tests check-web check-website check-builds check-browser
+check: check-links check-go check-generated check-go-tests check-web check-builds check-browser
 	@echo "Every check passed."
 
 # Every change can break a link, also one that touches only a page. So GitHub runs this part each time.
 check-links:
-	@echo "== Links between files"
+	@echo "== Links between files, guides and notes of versions"
 	@node scripts/check-links.mjs
 
 check-go:
@@ -76,12 +76,6 @@ check-web: web-libraries
 	@cd web && pnpm playwright install --only-shell chromium && pnpm vitest run # some measure the page in a browser
 	@echo "== Web build"
 	@cd web && pnpm vite build
-
-# The website uses parts of web/, so it needs those libraries too.
-check-website: web-libraries
-	@echo "== Website"
-	@cd website && pnpm install --frozen-lockfile --loglevel=error && pnpm --silent check
-	@node scripts/check-licenses.mjs website
 
 # The finished programs, for every system that they are offered for. scripts/release.sh packs the same ones.
 check-builds: build

@@ -8,22 +8,37 @@ order: 1
 
 How to run Workngn for your team on a computer of your own. Everything is in one file for Docker Compose: the server with the page, and its Postgres database. The server sends no usage data to anyone.
 
+::: without release
 **There is no release yet, so don't use it for important data.** You can build it from the public code and try it.
+::: with release
+**The newest version is [VERSION](/download/).** It's early, so [keep a backup](/docs/backup/) of important data.
+:::
 
 **Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop: installing, `https` with Caddy, email, a backup, restoring it, an upgrade and the way back. The Linux servers ran inside Docker. **Not tried yet:** a real address with a public certificate, and Linux on x86-64.
 
 ## What you need
 
-A computer with [Docker](https://docs.docker.com/engine/install/) and its Compose plugin, in a current version, and [Git](https://git-scm.com/downloads). On Linux, only root may use Docker: put `sudo` in front of every `docker` command here.
+A computer with [Docker](https://docs.docker.com/engine/install/) and its Compose plugin, in a current version. On Linux, only root may use Docker: put `sudo` in front of every `docker` command here.
 
 ## Install
 
-1. Get the code, and go into its folder:
+::: without release
+
+1. Get the code with [Git](https://git-scm.com/downloads), and go into its folder:
 
    ```
    git clone https://github.com/workngn/workngn.git
    cd workngn
    ```
+::: with release
+
+1. [Download](/download/) the server "With Docker". Unpack it, and go into the new folder:
+
+   ```
+   tar -xzf workngn-VERSION.tar.gz
+   cd workngn-VERSION
+   ```
+:::
 
 2. In this folder, create a file named `.env` with the address that people will open:
 

@@ -7,7 +7,7 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
 1. Everything for the version is on `main`, and "All checks" is green on its newest commit.
 2. `version` in `desktop/tauri.conf.json` and `desktop/Cargo.toml` is the new number, such as `0.1.0`.
 3. [deploy/notes.md](../deploy/notes.md) still says what this version can't do.
-4. The file `0.1.0.md` in `website/content/releases` has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. [The website's README](../website/README.md#add-a-release) shows the format. Without this file, the next step stops. Don't publish the website from then on until the release is public.
+4. The file `0.1.0.md` in [docs/releases](releases/README.md) has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. Without this file, the next step stops. The website doesn't show it before the release is public.
 5. `make check` and `scripts/release.sh 0.1.0` passed on that commit, and you like `bin/release/0.1.0/NOTES.md`. It has the key changes, the longer text and `deploy/notes.md`.
 
 ## Release
@@ -22,7 +22,21 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
 3. Open the draft under [Releases](https://github.com/workngn/workngn/releases) and check it, as below.
 4. Compare the files once more, right before the next step: [Nobody changed them](#nobody-changed-them). Then press "Publish release". A second job sends the Docker image to the registry, in a few minutes. Compare the digest that its summary shows, too.
 5. **Only for the first version:** the image starts private. Open the package `workngn` in the organization's packages, choose "Package settings", and make it public. This can't be undone.
-6. Add the links for downloading to `0.1.0.md` in `website/content/releases`, and publish the website, as [its README](../website/README.md#add-a-release) says. For the first version, its pages must stop saying that there is no release.
+6. Publish the website, as the README of its own repository says. It asks GitHub which version is public, and then shows it, with a button for each of its files.
+7. **Only for the first version:** change the [sentences](#sentences-to-change-by-hand) that can't follow by themselves, in one pull request.
+
+### Sentences to change by hand
+
+They say that there is no release or no download. The website and its guides aren't here, because they change by themselves.
+
+| File | What to change |
+| --- | --- |
+| [README.md](../README.md) | The note at the top, "The first release, 0.1" under what comes next, and "There is no release yet" where it says how to start a server |
+| [docs/own-server.md](own-server.md) | The first paragraph |
+| [docs/roadmap.md](roadmap.md) | "Where we are" |
+| [SECURITY.md](../SECURITY.md) | Which versions get repairs |
+
+**Before the tag, not after:** [deploy/notes.md](../deploy/notes.md) says "There is no desktop app to download". Take it out if the version has the app, because the notes on GitHub are made from this file.
 
 ## Check a draft
 
@@ -53,7 +67,7 @@ Whoever may write to the repository can change the files of a draft, also togeth
 
 ## Rehearse it
 
-A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `website/content/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later.
+A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `docs/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later.
 
 - **As a draft,** only people who can change the repository see it. Delete it afterwards, and its tag.
 - **What everyone sees anyway:** the tag, the job with its messages, and the proof of origin, which stays forever.

@@ -42,7 +42,6 @@ jobs:
       go: ${{ steps.affected.outputs.go }}
       generated: ${{ steps.affected.outputs.generated }}
       web: ${{ steps.affected.outputs.web }}
-      website: ${{ steps.affected.outputs.website }}
       browser: ${{ steps.affected.outputs.browser }}
       builds: ${{ steps.affected.outputs.builds }}
       image: ${{ steps.affected.outputs.image }}
@@ -166,21 +165,6 @@ jobs:
             ~/go/pkg/mod
           key: go-tests-${{ matrix.part == 'requests' && 'requests' || 'rest' }}-${{ github.sha }}
 
-  website:
-    name: Website
-    needs: affected
-    if: needs.affected.outputs.website == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/tools
-        with:
-          web: true
-      - run: make check-website
-
   browser:
     name: Browser tests (${{ matrix.half }} of 2)
     needs: affected
@@ -278,7 +262,7 @@ jobs:
   # Green only if nothing failed and nothing was stopped. A job that was skipped, because the change can't affect it, is fine.
   all:
     name: All checks
-    needs: [affected, quick, go-tests, website, browser, builds, mac, linux]
+    needs: [affected, quick, go-tests, browser, builds, mac, linux]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3

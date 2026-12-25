@@ -65,12 +65,11 @@ These are the folders:
 | `cmd/` | Programs you can run |
 | `internal/` | Go code those programs share |
 | `web/` | The page you see in the browser. `web/e2e/` holds the browser tests |
-| `website/` | The public website, with the changelog of releases. Its [README](website/README.md) says how to add a release |
 | `desktop/` | The desktop app |
 | `deploy/` | What installing on a server needs |
 | `api/` | The description of what the page can ask the server |
 | `scripts/` | Helpers behind the `make` commands |
-| `docs/` | Architecture, features, roadmap and decisions |
+| `docs/` | Architecture, features, roadmap and decisions. The website shows the [guides](docs/guides/README.md) and the [notes of the versions](docs/releases/README.md). Its own code isn't public |
 
 When several people or agents build at the same time, they follow the [team rules](docs/team-rules.md).
 
@@ -118,7 +117,7 @@ These are all the commands:
 | `make build` | Builds `bin/server`: one program with the server and the page |
 | `make start` | Builds that program and starts it with the local database, to try what people really get |
 | `make stop` | Stops the database and keeps its data |
-| `make check` | Checks links, Go code, generated files, the page and the website. Stops at the first problem. It downloads Chromium and WebKit the first time and runs some tests in both |
+| `make check` | Checks links, Go code, generated files and the page. Stops at the first problem. It downloads Chromium and WebKit the first time and runs some tests in both |
 | `make check-links` | Finds links to files and headings of this project that don't exist, also in comments. It takes a second |
 | `make check-builds` | Builds the finished server and the runner for every system that they are offered for |
 | `make check-image` | Builds the Docker image, starts it beside anything that runs already, and removes it again. It needs Docker, so `make check` leaves it out |
@@ -126,7 +125,6 @@ These are all the commands:
 | `(cd web && pnpm vitest run)` | Runs the tests of the page |
 | `make e2e` | Tests the whole product in a real browser: two people talk while one loses the connection. It uses the same browsers as `make check` |
 | `make fmt` | Puts Go code and the page in the standard style |
-| `(cd website && pnpm install && pnpm biome check --write .)` | Puts the public website in the standard style. `make fmt` leaves it out |
 | `make desktop-check` | Run this on a Mac with [Rust](docs/desktop.md#build-and-check-it) if you change the desktop app. Neither the pull request checks nor `make check` test it |
 | `make generate` | Updates the code made from the API description |
 | `scripts/db.sh reset` | Deletes the local data and starts again, after asking you |

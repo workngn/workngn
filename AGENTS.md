@@ -20,8 +20,7 @@ Each issue has one team label. Take only issues of the team that you were given.
 | `team-frontend` | The page in the browser | `web` |
 | `team-runner` | The program that connects a computer and starts agents | `cmd/runner`, `internal/runner` |
 | `team-desktop` | The Mac app | `desktop` |
-| `team-website` | The public website | `website` |
-| `team-docs` | Guides, decisions and explanations | `docs`, and the pages at the top of the repository |
+| `team-docs` | Guides, decisions and explanations. The website shows `docs/guides` and `docs/releases` | `docs`, and the pages at the top of the repository |
 | `team-design` | How it looks and reads | `web/src/design`, `docs/brand.md` |
 
 Labels say where an issue stands:
@@ -85,7 +84,7 @@ Work on one issue at a time, and have at most two pull requests open. If you giv
 7. When it's green, mark it as ready, and set `in-review` instead of `in-progress` on the issue.
 8. Answer the review with commits, not with excuses. After two rounds without a yes, stop: somebody else takes over.
 
-You never merge, approve, close other people's issues, publish the website, make a release or change settings.
+You never merge, approve, close other people's issues, make a release or change settings.
 
 ## Say what is true
 
