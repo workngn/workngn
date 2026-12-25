@@ -105,6 +105,14 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   let asked: RunQuestion | undefined;
   const sent: unknown[] = [];
   let refusal = "";
+  let response = Promise.resolve();
+  const holdResponse = () => {
+    let release!: () => void;
+    response = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    return release;
+  };
   for (const { page } of [ana, bo]) {
     await page.route(/\/tickets\/[^/]+\/runs$/, async (route) => {
       const answer = await route.fetch().catch(() => undefined);
@@ -119,8 +127,9 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
         });
       return route.fulfill({ json: { runs } });
     });
-    await page.route(/\/runs\/[^/]+\/(answer|decision)$/, (route) => {
+    await page.route(/\/runs\/[^/]+\/(answer|decision)$/, async (route) => {
       sent.push(route.request().postDataJSON());
+      await response;
       return refusal
         ? route.fulfill({
             status: 409,
@@ -214,6 +223,18 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   await ask({});
   await card(ana).getByRole("radio", { name: "Another answer" }).check();
   await card(ana).getByRole("textbox").fill("My long answer");
+  refusal = "Try again.";
+  const releaseAnswer = holdResponse();
+  await ana.button("Answer Claude").click();
+  await expect(card(ana)).toContainText("Sending…");
+  await expect(card(ana).getByRole("textbox")).not.toBeEditable();
+  // The page then looks at the runs again. That must be over before Bo answers.
+  const looked = ana.page.waitForResponse(/\/tickets\/[^/]+\/runs$/);
+  releaseAnswer();
+  await expect(main(ana)).toContainText("Try again.");
+  await looked;
+  await expect(card(ana).getByRole("textbox")).toBeEditable();
+  await expect(card(ana).getByRole("textbox")).toHaveValue("My long answer");
   refusal = "Bo has already answered this.";
   if (asked)
     asked.answer = {
@@ -257,10 +278,20 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
     ["Refuse", "refuse"],
   ] as const) {
     const before = sent.length;
+    const releaseDecision = holdResponse();
     const choice = ana.button(button);
     expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
     await choice.click();
+    await expect(card(ana)).toContainText("Sending decision…");
+    for (const choice of ["Allow once", "Allow for this run", "Refuse"])
+      await expect(ana.button(choice)).toBeDisabled();
+    await ana
+      .button(button === "Refuse" ? "Allow once" : "Refuse")
+      .press("Enter");
+    releaseDecision();
+    await expect(card(ana)).not.toContainText("Sending decision…");
     await expect.poll(() => sent[before]).toEqual({ question: 1, decision });
+    expect(sent).toHaveLength(before + 1);
   }
 
   await ana.page.clock.install();

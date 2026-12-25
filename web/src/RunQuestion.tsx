@@ -23,7 +23,6 @@ import {
   NeedsYouCard,
   Note,
   OneOf,
-  SendButton,
 } from "./design";
 import { excess } from "./excess";
 import { focusOn, onFocusLost } from "./focus";
@@ -239,7 +238,7 @@ function AnswerForm(
         title={`${run.agent.name} asks`}
         actions={
           <Button type="submit" kind="main" aria-disabled={busy}>
-            Answer {run.agent.name}
+            {busy ? "Sending…" : `Answer ${run.agent.name}`}
           </Button>
         }
       >
@@ -249,6 +248,7 @@ function AnswerForm(
             name="Answer"
             value={chosen}
             onChange={(next) => {
+              if (busy) return;
               setChosen(next);
               setProblem("");
             }}
@@ -267,6 +267,7 @@ function AnswerForm(
               label={choice ? "Add something, if you like" : "Your answer"}
               hint="Everyone who sees this ticket can read it, so don't write passwords. An answer doesn't permit any command."
               value={text}
+              readOnly={busy}
               onChange={(event) => onType(event.target.value)}
               problem={problem}
             />
@@ -352,6 +353,7 @@ function ActionFacts({ run, question }: Shared) {
 function Approval(props: Shared & { mine: boolean }) {
   const { run, question, agents, api, mine, onDone, onRefuse } = props;
   const { until, call } = question;
+  const [busy, setBusy] = useState(false);
   const now = useNow();
   const over = until !== undefined && Date.parse(until) <= now;
   const title = call
@@ -382,18 +384,18 @@ function Approval(props: Shared & { mine: boolean }) {
         </p>
       </Card>
     );
+  async function decide(decision: Decision) {
+    if (busy) return;
+    setBusy(true);
+    const result = await api.decide(run.id, question.number, decision);
+    setBusy(false);
+    if (result.ok) onDone();
+    else onRefuse(result.message);
+  }
   const button = (decision: Decision, words: ReactNode, kind?: "main") => (
-    <SendButton<{ ok: true; why: string }>
-      kind={kind}
-      send={async () => {
-        const result = await api.decide(run.id, question.number, decision);
-        return { ok: true, why: result.ok ? "" : result.message };
-      }}
-      // The reason stands above the card, because the button may go away.
-      onDone={({ why }) => (why ? onRefuse(why) : onDone())}
-    >
+    <Button kind={kind} aria-disabled={busy} onClick={() => decide(decision)}>
       {words}
-    </SendButton>
+    </Button>
   );
   return (
     <div ref={props.controls}>
@@ -405,6 +407,7 @@ function Approval(props: Shared & { mine: boolean }) {
             {button("once", "Allow once", "main")}
             {question.forRunAllowed && button("run", "Allow for this run")}
             {button("refuse", "Refuse")}
+            {busy && <span role="status">Sending decision…</span>}
           </>
         }
       >
