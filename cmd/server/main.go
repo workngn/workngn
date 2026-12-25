@@ -267,7 +267,8 @@ func serve(ctx context.Context, settings config.Config, out io.Writer) error {
 	}
 	fmt.Fprintf(out, "Listening on http://%s\n", listener.Addr())
 	if setupCode != "" {
-		fmt.Fprintln(out, "Nobody has an account yet. Setup code for the first person:", setupCode)
+		fmt.Fprintln(out, "Nobody has an account yet. Open this link to create the first one:", accounts.SetupLink(pageAddress(settings.PublicURL, listener.Addr()), setupCode))
+		fmt.Fprintln(out, "If the page asks for it, this is the code. Setup code for the first person:", setupCode)
 	}
 	if settings.Mail.Server != "" {
 		people.SetUpMail(mail.New(settings.Mail), settings.PublicURL)
@@ -295,6 +296,17 @@ func serve(ctx context.Context, settings config.Config, out io.Writer) error {
 	}
 	// People were told that an email is coming, so send those before the database closes.
 	return serveUntilStopped(ctx, listener, handler, log, people.Wait)
+}
+
+// pageAddress is where people open the page. Without PUBLIC_URL, only this computer is known to reach it.
+func pageAddress(publicURL string, listening net.Addr) string {
+	if publicURL != "" {
+		return publicURL
+	}
+	if address, ok := listening.(*net.TCPAddr); ok && address.IP.IsUnspecified() {
+		return fmt.Sprintf("http://localhost:%d", address.Port)
+	}
+	return "http://" + listening.String()
 }
 
 // checkOften looks after the open runs of agents and the questions to them every few seconds, until ctx ends.

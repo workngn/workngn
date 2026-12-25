@@ -19,6 +19,7 @@ export function createServer(settings: Record<string, string> = {}) {
   };
   let running: ChildProcess | undefined;
   let log = "";
+  let latestStart = 0; // where its part of the log begins
 
   return {
     log: () => log,
@@ -28,6 +29,17 @@ export function createServer(settings: Record<string, string> = {}) {
         .match(/Setup code [^:]*: (\w+)/g)
         ?.at(-1)
         ?.split(": ")[1],
+    /** The link for the first person, from its latest start. It comes just after "Listening on". */
+    async setupLink() {
+      for (const end = Date.now() + 5000; Date.now() < end; ) {
+        // With the line's end, so that it's never half a link.
+        const [, link] =
+          /(http\S+\/sign-up#\w+)\n/.exec(log.slice(latestStart)) ?? [];
+        if (link) return link;
+        await new Promise((wait) => setTimeout(wait, 10));
+      }
+      throw new Error(`The server printed no link:\n${log}`);
+    },
     /** A copy of the finished database that scripts/e2e.sh prepared. It has all tables and nobody in it. */
     emptyDatabase() {
       const sql = [
@@ -45,11 +57,11 @@ export function createServer(settings: Record<string, string> = {}) {
     async start() {
       const started = spawn(program, ["serve"], { env });
       running = started;
-      const before = log.length; // the log goes on after a restart
+      latestStart = log.length; // the log goes on after a restart
       await new Promise<void>((ready, failed) => {
         started.stderr.on("data", (data) => {
           log += String(data);
-          if (log.slice(before).includes("Listening on")) ready();
+          if (log.slice(latestStart).includes("Listening on")) ready();
         });
         started.once("exit", () => {
           // Ctrl+C also reaches the server, so it can be gone before anyone ends it.

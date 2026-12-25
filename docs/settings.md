@@ -22,7 +22,7 @@ Inside the container, the server listens on `0.0.0.0:8080` and stores uploads in
 | `PUBLIC_URL` | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. There is no default. Email and `reset-link` require it |
 | `SECRETS_KEY` | Encrypts AI service keys. Without it, the server starts but can't connect AI services. A malformed key stops the command |
 | `FILES_FOLDER` | The server creates this folder if missing. Without it, uploads and downloads are off. If the server can't create or open it, `serve`, `backup` and `restore` fail. Before listening, `serve` checks that it can write and remove a test file |
-| `OPEN_SIGN_UP` | Only `true` and `false` work. With `true`, anyone can create an account. With the default `false`, the first person needs the setup code and later people need an invite link |
+| `OPEN_SIGN_UP` | Only `true` and `false` work. With `true`, anyone can create an account. With the default `false`, the first person needs the link or the setup code from the server's log, and later people need an invite link |
 | `MAIL_SERVER` | A host name or IP address and a port, like `smtp.example.com:587` or `[::1]:587`. The port must be 1 to 65535 |
 | `MAIL_FROM` | One valid sender address, such as `Workngn <workngn@example.com>` |
 | `MAIL_USER`, `MAIL_PASSWORD` | Set both to sign in to the mail server, or leave both empty |

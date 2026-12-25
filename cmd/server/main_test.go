@@ -184,9 +184,16 @@ func TestServePrintsTheSetupCode(t *testing.T) {
 		return lines.Text()
 	}
 	address := strings.TrimPrefix(next(), "Listening on ")
-	setupCode, found := strings.CutPrefix(next(), "Nobody has an account yet. Setup code for the first person: ")
+	link, found := strings.CutPrefix(next(), "Nobody has an account yet. Open this link to create the first one: ")
+	if !found {
+		t.Fatal("no link")
+	}
+	_, setupCode, found := strings.Cut(next(), "Setup code for the first person: ")
 	if !found {
 		t.Fatal("no setup code")
+	}
+	if want := address + "/sign-up#" + setupCode; link != want {
+		t.Errorf("the link doesn't open the page of this server with its code: it has %d characters, want %d", len(link), len(want))
 	}
 	go io.Copy(io.Discard, output)
 	signUp := func(code string) int {
@@ -213,8 +220,27 @@ func TestServePrintsTheSetupCode(t *testing.T) {
 	ctx, stop = context.WithTimeout(t.Context(), time.Second)
 	defer stop()
 	run(ctx, []string{"serve"}, environment(settings), &again)
-	if strings.Contains(again.String(), "Setup code") {
-		t.Error("it prints a code although someone has an account")
+	if strings.Contains(again.String(), "Setup code") || strings.Contains(again.String(), "sign-up") {
+		t.Error("it prints a link or a code although someone has an account")
+	}
+}
+
+func TestTheFirstLinkStartsWithAnAddressThatOpens(t *testing.T) {
+	inDocker := &net.TCPAddr{IP: net.IPv6unspecified, Port: 8080}
+	here := &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 8081}
+	for _, tt := range []struct {
+		publicURL string
+		listening net.Addr
+		want      string
+	}{
+		{"https://chat.example.com", inDocker, "https://chat.example.com"},
+		{"", inDocker, "http://localhost:8080"}, // no browser opens [::]
+		{"", &net.TCPAddr{IP: net.IPv4zero, Port: 8080}, "http://localhost:8080"},
+		{"", here, "http://127.0.0.1:8081"},
+	} {
+		if got := pageAddress(tt.publicURL, tt.listening); got != tt.want {
+			t.Errorf("%q and %s: %s, want %s", tt.publicURL, tt.listening, got, tt.want)
+		}
 	}
 }
 

@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { BrandSide } from "./BrandSide";
 import { Button, Field, Note } from "./design";
@@ -48,31 +48,36 @@ type SignUpProps = Props & {
   firstAccount?: boolean;
   invitation?: { code: string; workspaceName: string };
   needsCode?: boolean; // for the first account of a server
+  linkCode?: string; // the setup code from the link that the server printed
 };
 
 export function SignUp(props: SignUpProps) {
-  const { session, onDone, invitation, needsCode } = props;
+  const { session, onDone, invitation, needsCode, linkCode } = props;
+  const [oldLink, setOldLink] = useState<string>(); // its code was refused, so another one can be typed
+  const typesCode = needsCode && (!linkCode || linkCode === oldLink);
   const from = invitation && inviteLink("", invitation.code);
   return (
-    <EntranceForm
+    <EntranceForm<{ ok: true; account: Account }>
       title={
         invitation ? `Join ${invitation.workspaceName}` : "Create an account"
       }
       notice={props.notice}
       button={invitation ? "Create account and join" : "Create account"}
       busyButton="Creating account…"
-      send={(text) =>
-        session.signUp(
+      send={async (text) => {
+        const result = await session.signUp(
           text("name"),
           text("email"),
           text("password"),
           invitation
             ? { invitation: invitation.code }
             : needsCode
-              ? { setupCode: text("setup-code") }
+              ? { setupCode: typesCode ? text("setup-code") : linkCode }
               : {},
-        )
-      }
+        );
+        if ("wrongSetupCode" in result) setOldLink(linkCode);
+        return result;
+      }}
       onDone={(result) => onDone(result.account)}
       other={
         <Link to="/sign-in" state={{ from }}>
@@ -86,10 +91,13 @@ export function SignUp(props: SignUpProps) {
           account here if this server lets anyone sign up.
         </p>
       )}
-      {needsCode && (
+      {needsCode && !typesCode && (
+        <p>You're the first person here. This creates the first account.</p>
+      )}
+      {typesCode && (
         <Field
           label="Setup code"
-          hint="You're the first person here. The server wrote this code into its log when it last started."
+          hint="You're the first person here. When it last started, the server wrote this code into its log, and a link that fills it in."
           name="setup-code"
           autoComplete="off"
           required
@@ -105,6 +113,23 @@ export function SignUp(props: SignUpProps) {
       <Email />
       <NewPassword label="Password" />
     </EntranceForm>
+  );
+}
+
+/** What the link for the first account shows once somebody has an account. */
+export function SetupLinkEnded({ onLeave }: { onLeave: () => void }) {
+  return (
+    <Entrance title="This link was already used">
+      <p>
+        It worked once, for the first account on this server. If that was you,
+        sign in. Otherwise ask someone in your team for an invite link.
+      </p>
+      <p>
+        <Link to="/sign-in" onClick={onLeave}>
+          Sign in
+        </Link>
+      </p>
+    </Entrance>
   );
 }
 

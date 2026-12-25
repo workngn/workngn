@@ -289,6 +289,12 @@ func (s *Service) RequireSetupCode(ctx context.Context) (string, error) {
 	return code, nil
 }
 
+// SetupLink opens the page that creates the first account, with the code already in it. Browsers never
+// send the part after the #, so the code stays out of the logs of servers and proxies.
+func SetupLink(pageAddress, code string) string {
+	return pageAddress + "/sign-up#" + code
+}
+
 // CheckAnyAccount returns ErrNoAccountYet or ErrSetupCodeNeeded on a new server. Then the page starts
 // with creating an account.
 func (s *Service) CheckAnyAccount(ctx context.Context) error {

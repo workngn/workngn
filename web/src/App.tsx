@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 import {
   Navigate,
   Route,
@@ -10,14 +10,14 @@ import {
 import { justSignedIn } from "./arrival";
 import { LoadingState } from "./design";
 import { icon } from "./desktopApp";
-import { isInviteLink } from "./invitations";
+import { codeFromHash, isInviteLink } from "./invitations";
 import { JoinAsNewPerson } from "./JoinPages";
 import { TryAgain } from "./NotLoaded";
 import { ChoosePassword, ForgotPassword } from "./ResetPages";
 import { remembered } from "./remembered";
 import { SignedIn } from "./SignedIn";
 import { SignedOutNote } from "./SignedOutNote";
-import { Entrance, SignIn, SignUp } from "./SignInPages";
+import { Entrance, SetupLinkEnded, SignIn, SignUp } from "./SignInPages";
 import {
   type Account,
   createSession,
@@ -60,6 +60,7 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
   const resetting = useMatch("/reset-password");
   const location = useLocation();
   const navigate = useNavigate();
+  const [setupCode, forgetSetupCode] = useSetupLink();
   const onSessionEnded = useCallback(
     (accountId: string) => {
       setState((old) =>
@@ -122,6 +123,7 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
   if (state.kind === "signed-out") {
     const { before, now, asking } = state;
     const onDone = (account: Account, page?: string) => {
+      forgetSetupCode();
       const other = before && before.id !== account.id;
       navigate(page ?? pageAfterSignIn(location.state, other), {
         replace: true,
@@ -158,13 +160,18 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
         <Route
           path="/sign-up"
           element={
-            <SignUp
-              session={session}
-              onDone={onDone}
-              notice={notice}
-              needsCode={state.needsCode}
-              firstAccount={state.empty}
-            />
+            setupCode && !state.empty ? (
+              <SetupLinkEnded onLeave={forgetSetupCode} />
+            ) : (
+              <SignUp
+                session={session}
+                onDone={onDone}
+                notice={notice}
+                needsCode={state.needsCode}
+                linkCode={setupCode}
+                firstAccount={state.empty}
+              />
+            )
           }
         />
         <Route
@@ -195,6 +202,24 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
       onSignedOut={onSignedOut}
     />
   );
+}
+
+/**
+ * The code from the link that a new server prints. It leaves the address at once, so it's neither in
+ * a bookmark nor on a shared screen. A reload forgets it, and the page asks for it again.
+ */
+function useSetupLink(): [code: string | undefined, forget: () => void] {
+  const { pathname, hash, state } = useLocation();
+  const navigate = useNavigate();
+  const [code, setCode] = useState<string>();
+  const arriving = pathname === "/sign-up" ? codeFromHash(hash) : "";
+  useEffect(() => {
+    if (!arriving) return;
+    setCode(arriving);
+    navigate("/sign-up", { replace: true, state });
+  }, [arriving, navigate, state]);
+  const forget = useCallback(() => setCode(undefined), []);
+  return [arriving || code, forget];
 }
 
 /**

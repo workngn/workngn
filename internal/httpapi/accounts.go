@@ -231,7 +231,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, accounts.ErrSetupCodeNeeded):
 		reply(http.StatusUnauthorized, api.SetupCodeNeeded, "Nobody has an account here yet. The first person needs the setup code.")
 	case errors.Is(err, accounts.ErrWrongSetupCode):
-		reply(http.StatusForbidden, api.WrongSetupCode, "That isn't the setup code. The server prints it when it starts, and a new start makes a new one.")
+		reply(http.StatusForbidden, api.WrongSetupCode, "That isn't the setup code. Each start of the server makes a new link and a new code. The last ones in its log count.")
 	case errors.Is(err, workspaces.ErrInvalidName):
 		reply(http.StatusBadRequest, api.InvalidRequest, "The name needs a visible character, and at most 80 in all.")
 	case errors.Is(err, workspaces.ErrNotFound):

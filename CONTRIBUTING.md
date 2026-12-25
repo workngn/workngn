@@ -40,7 +40,7 @@ Then, in the project's folder:
 make dev
 ```
 
-Open <http://127.0.0.1:5173>. The first person needs the setup code that this command prints. Later people need an invite link. Everything runs on your computer. The first start needs the internet to download libraries.
+For the first account, open the link that this command prints. Later, the page is at <http://127.0.0.1:5173>, and other people need an invite link. Everything runs on your computer. The first start needs the internet to download libraries.
 
 Press Ctrl+C to stop the server and the page. The database keeps running until you run `make stop`.
 

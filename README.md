@@ -47,7 +47,7 @@ cd workngn
 make dev
 ```
 
-Open <http://127.0.0.1:5173> and create the first account, with the setup code that the server prints in the terminal. Ctrl+C stops the page and the server. `make stop` stops the database too. If a tool isn't found, [Work on Workngn](CONTRIBUTING.md#1-start-it) helps.
+Open the link that the server prints in the terminal, and create the first account. Ctrl+C stops the page and the server. `make stop` stops the database too. If a tool isn't found, [Work on Workngn](CONTRIBUTING.md#1-start-it) helps.
 
 ## Install it for your team
 
@@ -59,7 +59,7 @@ docker compose up -d --build --wait
 docker compose logs server
 ```
 
-The last command shows the setup code for the first account. Before people outside that computer can use it, it needs `https`. We tried these commands on a Mac with Docker Desktop, and on Linux. There, put `sudo` in front of `docker`.
+The last command shows a link. Open it to create the first account. Before people outside that computer can use it, it needs `https`. We tried these commands on a Mac with Docker Desktop, and on Linux. There, put `sudo` in front of `docker`.
 
 - **[Your own server](docs/own-server.md)** has every step, with `https`, backups and upgrades.
 - **[Settings](docs/settings.md)** explains email, keys, files, proxies, forgotten passwords, and running it without Docker.
