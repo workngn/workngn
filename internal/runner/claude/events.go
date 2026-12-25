@@ -3,7 +3,6 @@ package claude
 import (
 	"encoding/json"
 	"math"
-	"path/filepath"
 	"slices"
 	"strings"
 
@@ -177,14 +176,6 @@ func (t *translator) text(kind tool.Kind, text string) tool.Event {
 	return t.hide.Event(kind, text, t.job.Word)
 }
 
-// file names a file from the copy on, so that no one sees the rest of the computer.
-func (t *translator) file(path string) string {
-	if name, err := filepath.Rel(t.job.Copy, path); err == nil && filepath.IsLocal(name) {
-		path = name
-	}
-	return tool.Short(t.hide.Clean(path))
-}
-
 // fromAgent translates what the agent said and what it wants to do. strange is the name of a tool
 // that it shouldn't have.
 func (t *translator) fromAgent(m message) (events []tool.Event, strange string) {
@@ -229,7 +220,7 @@ func (t *translator) fromTools(m message) (events []tool.Event) {
 		for _, part := range blocks(b.Content) {
 			text.WriteString(part.Text)
 		}
-		file := t.file(asked.Input.FilePath + asked.Input.Path) // no tool has both
+		file := t.hide.File(t.job.Copy, asked.Input.FilePath+asked.Input.Path) // no tool has both
 		switch {
 		case refused(m, b.ToolUseID):
 			delete(t.left, b.ToolUseID)
