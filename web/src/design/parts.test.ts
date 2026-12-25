@@ -124,6 +124,22 @@ test("a person, an agent and the logo differ by shape, not by color", () => {
   expect(smallAgent).not.toContain("<text");
 });
 
+test.each([
+  ["🇦🇪Ana", "🇦🇪", 1],
+  ["👩🏽‍💻Bo", "👩🏽‍💻", 4],
+  ["e\u0301va", "E\u0301", 2],
+  ["sam", "S", 2],
+  ["", "", 1],
+] as const)(
+  "signs keep the first character of '%s' whole",
+  (name, first, color) => {
+    const person = draw(make(PersonSign, { name }));
+    expect(person).toContain(`w-sign-${color}`);
+    expect(person).toContain(`>${first}</span>`);
+    expect(draw(make(AgentSign, { name }))).toContain(`>${first}</text>`);
+  },
+);
+
 test("a person keeps their color", () => {
   expect(personColor("Ana")).toBe(personColor("Ana"));
   for (const name of ["Sam", "Ana", "Bo", "Zoë", ""]) {

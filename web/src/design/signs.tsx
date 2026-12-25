@@ -40,6 +40,12 @@ export function personColor(name: string): 1 | 2 | 3 | 4 {
   return ((sum % 4) + 1) as 1 | 2 | 3 | 4;
 }
 
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
+function initial(name: string) {
+  return graphemes.segment(name).containing(0)?.segment.toUpperCase();
+}
+
 type SignProps = { name: string; small?: boolean };
 
 /** A person: a filled, rounded square with their first letter. The name stands beside it. */
@@ -48,7 +54,7 @@ export function PersonSign({ name, small }: SignProps) {
   const classes = ["w-sign", `w-sign-${color}`, small && "w-sign-small"];
   return (
     <span className={classes.filter(Boolean).join(" ")} aria-hidden="true">
-      {[...name][0]?.toUpperCase()}
+      {initial(name)}
     </span>
   );
 }
@@ -116,7 +122,7 @@ export function AgentSign({ name, small }: SignProps) {
             fontWeight="700"
             fill="currentColor"
           >
-            {[...name][0]?.toUpperCase()}
+            {initial(name)}
           </text>
         )}
       </svg>
