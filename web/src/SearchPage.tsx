@@ -24,7 +24,7 @@ import {
   PersonSign,
   SendButton,
 } from "./design";
-import { type Conversation, type Direct, namesOf } from "./direct";
+import { type Conversation, type Direct, freshState, namesOf } from "./direct";
 import { focusOn, neighborOf } from "./focus";
 import { fileNames } from "./inbox";
 import type { Live } from "./live";
@@ -35,6 +35,7 @@ import type { Project } from "./projects";
 import { Sign } from "./QuickSwitcher";
 import { findPlaces, type Jump, placesOf } from "./quickSwitch";
 import { RowLink } from "./RowLink";
+import { type Owner, remembered } from "./remembered";
 import {
   addFound,
   addTickets,
@@ -63,9 +64,8 @@ import { useAnswer } from "./useAnswer";
 import "./search.css";
 
 /** The field at the top of the menu. It opens the page of the search. */
-export function SearchField({ base }: { base: string }) {
-  const navigate = useNavigate();
-  const search = useSearch();
+export function SearchField(props: Owner & { base: string }) {
+  const [search, open] = useSearch(props);
   const form = useFields(search);
   return (
     <search>
@@ -74,7 +74,7 @@ export function SearchField({ base }: { base: string }) {
         className="side-search"
         onSubmit={(event) => {
           event.preventDefault();
-          navigate(`${base}/search`, { state: { search: readForm(event) } });
+          open(readForm(event));
         }}
       >
         <Field
@@ -92,12 +92,23 @@ export function SearchField({ base }: { base: string }) {
 }
 
 /**
- * The search of the open page. The browser keeps it with the page, so going back brings it back. It
- * isn't in the address, because that stays in the browser's history for others to read.
+ * The search of the open page, and what opens another one. Going back brings it back, and so does a
+ * reload. The address and the state of the page only have an ID, because the browser keeps those in
+ * its history, where the next person could read them.
  */
-function useSearch(): Search {
+function useSearch({ base, accountId, workspaceId }: Owner & { base: string }) {
   const { state } = useLocation();
-  return useMemo(() => readSearch(state?.search), [state]);
+  const navigate = useNavigate();
+  const id = state?.search;
+  const search = useMemo<Search>(
+    () => readSearch(remembered.page({ accountId, workspaceId }, id)),
+    [accountId, workspaceId, id],
+  );
+  const open = (next: Search) =>
+    navigate(`${base}/search`, {
+      state: { search: remembered.savePage({ accountId, workspaceId }, next) },
+    });
+  return [search, open] as const;
 }
 
 /**
@@ -140,11 +151,10 @@ const isMemberProblem = (result: MemberList) => !result.ok;
 
 /** Finds tickets and messages by words, person, channel and date, and places by their names. */
 export function SearchPage(props: Props) {
-  const { base, workspaceId, accountId, channels, conversations } = props;
+  const { workspaceId, accountId, channels, conversations } = props;
   const { onSessionEnded } = props;
-  const search = useSearch();
+  const [search, open] = useSearch(props);
   const form = useFields(search);
-  const navigate = useNavigate();
   const [people, , reloadPeople] = useAnswer<MemberList>(
     props.members.list,
     isMemberProblem,
@@ -180,7 +190,7 @@ export function SearchPage(props: Props) {
         className="search-form"
         onSubmit={(event) => {
           event.preventDefault();
-          navigate(`${base}/search`, { state: { search: readForm(event) } });
+          open(readForm(event));
         }}
       >
         <Field
@@ -392,7 +402,12 @@ function PlaceGroup(props: Props & { places: Jump[] }) {
     setStarting(false);
     if (!result.ok) return setProblem(result.message);
     const { conversation } = result;
-    navigate(`${base}/c/${conversation.id}`, { state: { conversation } });
+    navigate(`${base}/c/${conversation.id}`, {
+      state: freshState(
+        { accountId: props.accountId, workspaceId: props.workspaceId },
+        conversation,
+      ),
+    });
   }
   return (
     <div className="search-group">

@@ -1,0 +1,83 @@
+/**
+ * What this browser remembers about a person: the places they used last, which notifications they
+ * have seen, and what belongs to a page they can go back to. Everything here goes when they sign
+ * out, are signed out, or lose the workspace. So whatever says something about a person is stored
+ * here and nowhere else. An address, its title and its state stay in the history of the browser.
+ */
+export type Owner = { accountId: string; workspaceId: string };
+type Kind = "places" | "told" | "page";
+
+const keyOf = (kind: Kind, { accountId, workspaceId }: Owner, id?: string) =>
+  [kind, accountId, workspaceId, ...(id ? [id] : [])].join(".");
+const pattern = /^(?:places|told|page)\.([^.]*)\.([^.]*)/;
+const before = "workngn-told"; // older versions kept it for everyone together
+
+/** The browser's own stores can be blocked. Then nothing is remembered, except pages in "own". */
+export function createRemembered(
+  lasting = () => window.localStorage,
+  ofTab = () => window.sessionStorage,
+) {
+  const own = new Map<string, string>();
+
+  function read(store: () => Storage, key: string): unknown {
+    try {
+      return JSON.parse(own.get(key) ?? store().getItem(key) ?? "null");
+    } catch {
+      return null;
+    }
+  }
+
+  return {
+    /** A list of IDs that all tabs share. */
+    list(kind: "places" | "told", owner: Owner): string[] {
+      const found = read(lasting, keyOf(kind, owner));
+      return Array.isArray(found)
+        ? found.filter((id) => typeof id === "string")
+        : [];
+    },
+    saveList(kind: "places" | "told", owner: Owner, ids: string[]) {
+      try {
+        lasting().setItem(keyOf(kind, owner), JSON.stringify(ids));
+      } catch {
+        // Some browsers block storage. Everything works without it.
+      }
+    },
+    /** Keeps something for a page of this tab, also after a reload. The page's state gets the ID. */
+    savePage(owner: Owner, value: unknown): string {
+      const id = crypto.getRandomValues(new Uint32Array(3)).join("-");
+      const key = keyOf("page", owner, id);
+      try {
+        ofTab().setItem(key, JSON.stringify(value));
+      } catch {
+        own.set(key, JSON.stringify(value));
+      }
+      return id;
+    },
+    page(owner: Owner, id: unknown): unknown {
+      return typeof id === "string"
+        ? read(ofTab, keyOf("page", owner, id))
+        : null;
+    },
+    /** Deletes what belongs to these owners. */
+    forget(isGone: (owner: Owner) => boolean) {
+      const goes = (key: string) => {
+        const [, accountId, workspaceId] = pattern.exec(key) ?? [];
+        return accountId !== undefined && workspaceId !== undefined
+          ? isGone({ accountId, workspaceId })
+          : key === before;
+      };
+      for (const key of own.keys()) if (goes(key)) own.delete(key);
+      for (const store of [lasting, ofTab])
+        try {
+          const all = store();
+          const keys = Array.from({ length: all.length }, (_, n) => all.key(n));
+          for (const key of keys)
+            if (key !== null && goes(key)) all.removeItem(key);
+        } catch {
+          // The same.
+        }
+    },
+  };
+}
+
+export const remembered = createRemembered();

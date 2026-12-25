@@ -13,8 +13,8 @@ import { icon } from "./desktopApp";
 import { isInviteLink } from "./invitations";
 import { JoinAsNewPerson } from "./JoinPages";
 import { TryAgain } from "./NotLoaded";
-import { lastPlaces } from "./quickSwitch";
 import { ChoosePassword, ForgotPassword } from "./ResetPages";
+import { remembered } from "./remembered";
 import { SignedIn } from "./SignedIn";
 import { SignedOutNote } from "./SignedOutNote";
 import { Entrance, SignIn, SignUp } from "./SignInPages";
@@ -45,6 +45,17 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
   useEffect(() => {
     if (isOut) icon.end();
   }, [isOut]);
+  // Nothing of a person stays in the browser once they are out, however that happened.
+  useEffect(() => {
+    if (!state || state.kind === "problem") return;
+    const { before, now, asking } =
+      state.kind === "signed-in"
+        ? { before: undefined, now: state.account, asking: false }
+        : state;
+    remembered.forget(({ accountId }) =>
+      asking ? accountId === before?.id : accountId !== now?.id,
+    );
+  }, [state]);
   const forgotten = useMatch("/forgot-password");
   const resetting = useMatch("/reset-password");
   const location = useLocation();
@@ -71,7 +82,6 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
   /** Someone chose to sign out. "refused" says that the server had someone else by then, or nobody. */
   const onSignedOut = (accountId: string, refused: boolean) => {
     unsaved.forget(accountId);
-    lastPlaces.forget(accountId);
     redraw();
     if (refused) return onSessionEnded(accountId);
     // The answer can come so late that the page already says who is signed in now, or is theirs.

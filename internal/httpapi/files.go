@@ -93,9 +93,8 @@ func (s server) OpenFile(w http.ResponseWriter, r *http.Request, _, fileID strin
 	header.Set("Content-Type", file.Type)
 	header.Set("X-Content-Type-Options", "nosniff")
 	header.Set("Cross-Origin-Resource-Policy", "same-origin") // other websites can't show it
-	// The browser may keep it, but must ask each time whether the person can still see it.
-	header.Set("Cache-Control", "private, no-cache")
-	header.Set("ETag", `"`+file.ID+`"`) // a content never changes
+	// The browser may not keep a copy, as New says for every answer. Only the server knows who can see it.
+	header.Set("ETag", `"`+file.ID+`"`) // a content never changes, so a broken download can go on
 	how := "inline"
 	switch file.Type {
 	case files.Unknown:

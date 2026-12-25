@@ -48,22 +48,22 @@ test("the choice is found in the state", () => {
 });
 
 test("each item is taken once, and old ones are forgotten", () => {
-  let kept: string | null = null;
+  let kept: string[] = [];
   const store = {
-    getItem: () => kept,
-    setItem: (_: string, value: string) => {
-      kept = value;
+    list: () => kept,
+    saveList: (_: string, __: unknown, ids: string[]) => {
+      kept = ids;
     },
   };
-  expect(claimIn(store, ["1", "2"])).toEqual(["1", "2"]);
-  expect(claimIn(store, ["2", "3"])).toEqual(["3"]);
+  const bo = { accountId: "bo", workspaceId: "1" };
+  expect(claimIn(store, bo, ["1", "2"])).toEqual(["1", "2"]);
+  expect(claimIn(store, bo, ["2", "3"])).toEqual(["3"]);
   claimIn(
     store,
+    bo,
     Array.from({ length: 500 }, (_, n) => `x${n}`),
   );
-  expect(JSON.parse(kept ?? "")).toHaveLength(200);
-  kept = "broken";
-  expect(claimIn(store, ["1"])).toEqual(["1"]);
+  expect(kept).toHaveLength(200);
 });
 
 test("inside the desktop app, the browser is never asked", () => {

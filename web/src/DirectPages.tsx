@@ -11,6 +11,7 @@ import {
   type ConversationList,
   type Direct,
   freshFrom,
+  freshState,
   namesOf,
   whyClosed,
 } from "./direct";
@@ -42,7 +43,7 @@ export function ConversationPage(all: PlaceProps) {
   if (channels.some(({ id }) => id === channelId)) return children;
   const one =
     (list?.ok && list.conversations.find(({ id }) => id === channelId)) ||
-    freshFrom(state, channelId);
+    freshFrom(props, state, channelId);
   if (one) return <OpenConversation key={one.id} {...props} open={one} />;
   if (!list?.ok)
     return (
@@ -84,7 +85,8 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
   return (
     <div className="beside">
       <div className="channel">
-        <title>{`${threadId ? "Thread with " : ""}${names} – Workngn`}</title>
+        {/* Without the names, because the browser's history keeps the titles of pages. */}
+        <title>{`${threadId ? "Thread in a direct" : "Direct"} message – Workngn`}</title>
         <header>
           {/* On a phone the menu is closed, so the way back to the others stands here too. */}
           <Link className="narrow" to={`${base}/direct`}>
@@ -204,7 +206,7 @@ export function DirectPage(props: AllProps) {
                 start={api.start}
                 onDone={({ conversation }) =>
                   navigate(`${base}/c/${conversation.id}`, {
-                    state: { conversation },
+                    state: freshState({ accountId, workspaceId }, conversation),
                   })
                 }
                 onCancel={close}

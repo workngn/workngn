@@ -416,7 +416,11 @@ export function WorkspaceArea(props: Props) {
         live={live}
         onSessionEnded={onSessionEnded}
       />
-      <SearchField base={base} />
+      <SearchField
+        base={base}
+        accountId={accountId}
+        workspaceId={workspace.id}
+      />
       <SideList name="Yours">
         <InboxLink base={base} open={inbox?.open} />
         <SideLink to={`${base}/my-work`}>My work</SideLink>

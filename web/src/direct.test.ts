@@ -8,6 +8,7 @@ import {
   type ConversationList,
   createDirect,
   freshFrom,
+  freshState,
   isKnown,
   namesOf,
   newestFirst,
@@ -16,6 +17,7 @@ import {
 import type { Message } from "./messages";
 import { NewConversation } from "./NewConversation";
 import { createOutbox } from "./outbox";
+import { createRemembered } from "./remembered";
 
 const url = "http://test.local";
 const outbox = createOutbox(
@@ -125,10 +127,19 @@ test("a message in a place that the page doesn't know is a new conversation", ()
 
 test("an empty conversation comes with the address that opened it", () => {
   const empty = { id: "1", people: [bo], closed: false };
-  expect(freshFrom({ conversation: empty }, "1")).toEqual(empty);
-  expect(freshFrom({ conversation: empty }, "2")).toBeUndefined();
-  for (const state of [null, undefined, {}, { conversation: { id: "1" } }])
-    expect(freshFrom(state, "1")).toBeUndefined();
+  const blocked = () => {
+    throw new Error("blocked");
+  };
+  const store = createRemembered(blocked, blocked);
+  const ana = { accountId: "ana", workspaceId: "1" };
+  const state = freshState(ana, empty, store);
+  expect(JSON.stringify(state)).not.toContain("Bo");
+  expect(freshFrom(ana, state, "1", store)).toEqual(empty);
+  expect(freshFrom(ana, state, "2", store)).toBeUndefined();
+  const cy = { ...ana, accountId: "cy" };
+  expect(freshFrom(cy, state, "1", store)).toBeUndefined();
+  for (const odd of [null, undefined, {}, { conversation: empty }])
+    expect(freshFrom(ana, odd, "1", store)).toBeUndefined();
 });
 
 test("the side shows what is new and what is closed", () => {

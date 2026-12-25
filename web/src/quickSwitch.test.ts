@@ -11,6 +11,7 @@ import {
   placesOf,
   ticketPlace,
 } from "./quickSwitch";
+import { createRemembered } from "./remembered";
 import type { Ticket } from "./tickets";
 
 const channel = (id: string, name: string, change: Partial<Channel> = {}) =>
@@ -140,29 +141,21 @@ function memory(): Storage {
   } as Storage;
 }
 
-test("remembers the last places of each person, and forgets them", () => {
+test("remembers the last places of each person", () => {
   const store = memory();
-  const last = createLastPlaces(() => store);
+  const last = createLastPlaces(
+    createRemembered(
+      () => store,
+      () => store,
+    ),
+  );
   for (const key of ["c/1", "p/1", "c/1"]) last.add("ana", "w", key);
   last.add("bo", "w", "c/9");
   expect(last.of("ana", "w")).toEqual(["c/1", "p/1"]);
   expect(last.of("ana", "other")).toEqual([]);
   for (let n = 0; n < 50; n++) last.add("ana", "w", `t/${n}`);
   expect(last.of("ana", "w")).toHaveLength(20);
-  last.forget("ana");
-  expect(last.of("ana", "w")).toEqual([]);
   expect(last.of("bo", "w")).toEqual(["c/9"]);
-  store.setItem("places.bo.w", '{"odd":1}');
-  expect(last.of("bo", "w")).toEqual([]);
-});
-
-test("works without storage", () => {
-  const last = createLastPlaces(() => {
-    throw new Error("blocked");
-  });
-  last.add("ana", "w", "c/1");
-  last.forget("ana");
-  expect(last.of("ana", "w")).toEqual([]);
 });
 
 test("Cmd+K on a Mac, Ctrl+K elsewhere", () => {

@@ -2,6 +2,7 @@ import type { Channel } from "./channels";
 import { type Conversation, namesOf } from "./direct";
 import type { Person } from "./members";
 import type { Project } from "./projects";
+import { remembered } from "./remembered";
 import type { Ticket } from "./tickets";
 import type { Workspace } from "./workspaces";
 
@@ -185,49 +186,23 @@ export function placeAt(pathname: string): string | undefined {
 }
 
 const kept = 20;
-const nameFor = (accountId: string, workspaceId = "") =>
-  `places.${accountId}.${workspaceId}`;
 
 /**
  * The places each person used last, in this browser. It only keeps IDs. Their names always come
  * from the server, so nobody finds one that they can't see any more. Without storage, it's empty.
  */
-export function createLastPlaces(store = () => window.localStorage) {
-  function of(accountId: string, workspaceId: string): string[] {
-    try {
-      const found: unknown = JSON.parse(
-        store().getItem(nameFor(accountId, workspaceId)) ?? "[]",
-      );
-      return Array.isArray(found)
-        ? found.filter((key) => typeof key === "string")
-        : [];
-    } catch {
-      return [];
-    }
-  }
+export function createLastPlaces(store = remembered) {
+  const of = (accountId: string, workspaceId: string) =>
+    store.list("places", { accountId, workspaceId });
   return {
     of,
     add(accountId: string, workspaceId: string, key: string) {
       const others = of(accountId, workspaceId).filter((one) => one !== key);
-      try {
-        store().setItem(
-          nameFor(accountId, workspaceId),
-          JSON.stringify([key, ...others].slice(0, kept)),
-        );
-      } catch {
-        // Some browsers block storage. Typing still finds everything.
-      }
-    },
-    /** For someone who chose to sign out. */
-    forget(accountId: string) {
-      try {
-        const all = store();
-        const keys = Array.from({ length: all.length }, (_, n) => all.key(n));
-        for (const key of keys)
-          if (key?.startsWith(nameFor(accountId))) all.removeItem(key);
-      } catch {
-        // The same.
-      }
+      store.saveList(
+        "places",
+        { accountId, workspaceId },
+        [key, ...others].slice(0, kept),
+      );
     },
   };
 }

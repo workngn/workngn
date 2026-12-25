@@ -205,8 +205,8 @@ func TestFilesOfARemovedPerson(t *testing.T) {
 	}
 }
 
-// The browser may have a copy. It must ask again before it shows it, and then hears that it can't.
-func TestACopyInTheBrowserIsCheckedAgain(t *testing.T) {
+// A copy could be seen by someone who may not see it any more, or by the next person.
+func TestTheBrowserKeepsNoCopyOfAFile(t *testing.T) {
 	t.Parallel()
 	ana, bo, acme, _ := twoInAcme(t)
 	secret, bosID := ana.privateChannel(acme, "secret"), ana.members(acme)["Bo"].Id
@@ -214,11 +214,9 @@ func TestACopyInTheBrowserIsCheckedAgain(t *testing.T) {
 	file := ana.upload(acme, "a.png", pngStart)
 	ana.expect("POST", secret+"/messages", messageWith(1, "", file.Id), 201, "")
 	first := bo.expect("GET", acme+"/files/"+file.Id, "", 200, "")
-	if got := first.Header.Get("Cache-Control"); got != "private, no-cache" {
+	if got := first.Header.Get("Cache-Control"); got != "no-store" {
 		t.Errorf("Cache-Control %q", got)
 	}
-	bo.header.Set("If-None-Match", first.Header.Get("ETag"))
-	bo.expect("GET", acme+"/files/"+file.Id, "", 304, "")
 	ana.expect("DELETE", secret+"/members/"+bosID, "", 204, "")
 	bo.expect("GET", acme+"/files/"+file.Id, "", 404, `"not_found"`)
 }
