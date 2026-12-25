@@ -58,7 +58,7 @@ Read the whole result, and go on only if it says "The backup is whole". **Look f
 ```bash
 [ -s "$BACKUP" ] &&
 docker compose down &&
-docker volume rm workngn_database workngn_files &&
+docker volume rm -f workngn_database workngn_files &&
 docker compose run --rm -T server restore < "$BACKUP" &&
 docker compose up -d
 ```
@@ -146,17 +146,14 @@ People can't use the server meanwhile. Do this **with the old files** of the pro
 
 7. Look whether everything is there. If it is, make a new backup. Some days later, remove the copies with `docker volume rm workngn_database_18 workngn_files_18`.
 
-**The way back.** Get the old project files again. Check the backup from step 2 with the old version. Enter its name below and stay in this terminal.
+**The way back.** Get the old project files again. The old version can't check a backup, so use the one from step 2 only if step 5 said "The backup is whole". Enter its name below and stay in this terminal.
 
 ```bash
 BACKUP=workngn-2026-12-25-0930.tar
-docker compose build &&
-docker compose run --rm -T --no-deps server check-backup < "$BACKUP"
+docker compose build
 ```
 
-Read the result as in "Restore" above, and look for the same warning.
-
-**This deletes the current database and uploads.** What people wrote since the move is lost.
+Go on only if that worked. **This deletes the current database and uploads.** What people wrote since the move is lost.
 
 ```bash
 [ -s "$BACKUP" ] &&
@@ -180,4 +177,4 @@ docker run --rm -v workngn_files_18:/from:ro -v workngn_files:/to alpine sh -c '
 docker compose up -d
 ```
 
-**Tried on 2026-12-25** with a small server, on a Mac with Docker Desktop: moving, both ways back, a wrong name of the backup, a damaged backup and a half copy. Since then, checking and deleting are separate steps.
+**Tried on 2026-12-25** with a small server, on a Mac with Docker Desktop: moving, both ways back, a wrong name of the backup, a damaged backup and a half copy. Moving and both ways back again on 2026-12-26, on Linux (ARM, inside Docker).

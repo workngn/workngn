@@ -70,7 +70,7 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 
 ```
 docker compose down &&
-docker volume rm workngn_database &&
+docker volume rm -f workngn_database &&
 docker compose up -d --wait
 ```
 
