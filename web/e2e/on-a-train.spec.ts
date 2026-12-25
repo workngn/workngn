@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
+import { choose, text } from "./choosing";
 import { startTeam, test } from "./journey";
+import type { Person } from "./person";
 import { threadsOf } from "./thread";
 
 const train = ["In the tunnel", "Still in the tunnel", "Nearly there"];
@@ -49,4 +51,73 @@ test("a phone that threw the page away brings back what wasn't sent", {
   await bo.hasSentAll();
   await threadsOf(ana).open("Lunch?");
   await expect(threadsOf(ana).panel.getByText("At twelve")).toHaveCount(1);
+});
+
+const filesOf = ({ page }: Person) =>
+  page.getByRole("list", { name: "Files of this message" });
+
+test("a file that found no connection goes up by itself", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { cable: true });
+  await bo.say("On my way");
+  await bo.hasSentAll(); // so the channel has loaded
+  await bo.loseConnection("now", false);
+  await choose(bo, [text("plan.txt")]);
+  await expect(filesOf(bo)).toContainText("This goes up by itself");
+  await bo.getConnectionBack();
+  await expect(filesOf(bo)).toContainText("5 bytes"); // without pressing anything
+  await bo.button("Send").click();
+  await expect(ana.page.getByRole("link", { name: /plan/ })).toBeVisible();
+});
+
+test("after a reload, uploaded files are still there, and a lost one says so", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { cable: true });
+  const { page } = bo;
+  page.on("dialog", (dialog) => dialog.accept());
+  await choose(bo, [text("plan.txt")]);
+  await expect(filesOf(bo)).toContainText("5 bytes");
+  await bo.loseConnection("now", false);
+  await choose(bo, [text("sketch.txt")]);
+  await expect(filesOf(bo)).toContainText("This goes up by itself");
+  // The connection is back only for the new page.
+  await page.route("**/files", (route) => route.abort());
+  await bo.getConnectionBack();
+  await page.reload();
+  await page.unroute("**/files");
+  const file = (name: string) =>
+    filesOf(bo).getByRole("listitem").filter({ hasText: name });
+  await expect(file("plan.txt")).toContainText("5 bytes");
+  await expect(file("sketch.txt")).toContainText("Its upload was cut off.");
+  // The page has it no more, so it can't try again.
+  await expect(bo.button("Try again with sketch.txt")).toHaveCount(0);
+
+  await bo.button("Send").click();
+  await expect(
+    page.getByText('Nothing was sent. "sketch.txt" isn\'t uploaded.'),
+  ).toBeVisible();
+  await bo.button("Remove sketch.txt").click();
+  await bo.button("Send").click();
+  await expect(ana.page.getByRole("link", { name: /plan/ })).toBeVisible();
+});
+
+test("what waits in one workspace goes out while another one is open", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  const { id } = await bo.ask("POST", "/workspaces", { name: "Beta" });
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.route("**/messages", (route) =>
+    route.request().method() === "POST" ? route.abort() : route.fallback(),
+  );
+  await bo.say("Lunch?");
+  await expect(page.getByText(/goes out by itself/)).toBeVisible();
+  await page.goto(`/w/${id}`); // a new page, so its memory is empty
+  await expect(bo.heading("# general")).toBeVisible();
+  await page.unroute("**/messages");
+  await expect(ana.message("Lunch?")).toBeVisible({ timeout: 20_000 });
+  await expect(page).toHaveURL(new RegExp(id));
 });

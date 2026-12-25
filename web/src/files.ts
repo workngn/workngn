@@ -2,7 +2,7 @@ import { createContext } from "react";
 import { connect, sendFile } from "./api/client";
 import { fileKind, type ShownFile } from "./design";
 import { isFile, type SavedFile } from "./messages";
-import { failure, limit } from "./replies";
+import { failure, isProblem, limit } from "./replies";
 import type { FileApi } from "./uploads";
 
 /** Where a workspace's files are. The page that shows messages gives it to them. */
@@ -46,7 +46,10 @@ export function createFileApi(
         answer: answer.then((reply) =>
           reply?.status === 201 && isFile(reply.body)
             ? { ok: true, file: reply.body }
-            : failure(reply?.body),
+            : {
+                ...failure(reply?.body),
+                ...(!isProblem(reply?.body) && { unreachable: true }),
+              },
         ),
         stop,
       };
@@ -59,6 +62,14 @@ export function createFileApi(
         });
       } catch {
         // The server deletes it by itself after a day.
+      }
+    },
+    async isThere() {
+      try {
+        const { response } = await client.GET("/api/v1/health", limit());
+        return response.ok;
+      } catch {
+        return false;
       }
     },
   };

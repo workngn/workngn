@@ -91,7 +91,9 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - On a phone, a small button with three dots at the end of a message opens its buttons below it. Only one message is open at a time, and a tap elsewhere or Escape closes it. A computer with a mouse and a touch screen has this too while somebody uses a finger.
 - A message that can't be sent stays visible with a retry button. Retrying never posts it twice.
 - Without a connection, messages say that the server can't be reached, and go out by themselves once it can. They keep their order: later ones in the same channel wait for the earlier ones.
-- Unsent messages and typed drafts survive a reload of the page, because a phone throws a sleeping page away. They stay in that browser tab, only for the person who wrote them, until the tab closes or their session ends. If they didn't sign out in that tab themselves, the open page still has them for their return, but a reload ends that. A message from more than 12 hours ago waits for "Try again" instead of going out by itself. Files that aren't in a message yet have to be chosen again.
+- Unsent messages and typed drafts survive a reload of the page, because a phone throws a sleeping page away. They stay in that browser tab, only for the person who wrote them, until the tab closes or their session ends. If they didn't sign out in that tab themselves, the open page still has them for their return, but a reload ends that. A message from more than 12 hours ago waits for "Try again" instead of going out by itself. Another workspace doesn't have to be opened for that: what waits there goes out too.
+- Files that aren't in a message yet also survive a reload, once they are uploaded. One whose upload was cut off is still listed by name, says so, and has to be added again. Until then the message can't be sent without removing it.
+- Without a connection, an upload waits and starts again by itself when the server answers, but only once. After that, "Try again" does it.
 - After a lost connection, missed messages appear in order without refreshing.
 
 **Threads (F2.1)**

@@ -1,11 +1,13 @@
 import type { Place } from "./messages";
 import type { Draft, Outgoing } from "./outbox";
 import { type Owner, remembered } from "./remembered";
+import type { KeptFiles } from "./uploads";
 
 /** What someone wrote in one workspace and that isn't sent. */
 export type Unsent = {
   entries: Outgoing[];
   drafts: (Draft & { place: Place })[];
+  waiting: KeptFiles[]; // files that aren't in a message yet
 };
 export type Keeper = {
   read: () => Unsent;
@@ -43,11 +45,19 @@ export function createKeeper(
         drafts: listFrom(kept?.drafts).filter(
           (one) => isPlace(one?.place) && typeof one.text === "string",
         ),
+        waiting: listFrom(kept?.waiting).filter(
+          (one) =>
+            isPlace(one?.place) &&
+            Array.isArray(one.files) &&
+            one.files.every((file) => typeof file?.name === "string"),
+        ),
       };
     },
     write(unsent) {
       if (!isKept()) return;
-      const isEmpty = unsent.entries.length + unsent.drafts.length === 0;
+      const isEmpty = [unsent.entries, unsent.drafts, unsent.waiting].every(
+        (list) => list.length === 0,
+      );
       store.saveUnsent(owner, isEmpty ? undefined : unsent);
     },
   };

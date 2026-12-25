@@ -10,7 +10,12 @@ import {
 
 import { type Chosen, toBox } from "./naming";
 import type { Somebody } from "./people";
-import { createUploads, type FileApi, type Upload } from "./uploads";
+import {
+  createUploads,
+  type FileApi,
+  type Upload,
+  withoutContents,
+} from "./uploads";
 
 export type { Place };
 
@@ -69,8 +74,9 @@ export function createOutbox(
   fileApi?: FileApi,
   keeper?: Keeper,
 ) {
-  const uploads = fileApi && createUploads(fileApi, isOpen);
   const before = keeper?.read();
+  const uploads =
+    fileApi && createUploads(fileApi, isOpen, before?.waiting, save);
   let entries: readonly Outgoing[] = (before?.entries ?? []).map(asLeft);
   const listeners = new Set<() => void>();
   const sentListeners = new Set<() => void>();
@@ -84,8 +90,9 @@ export function createOutbox(
 
   function save() {
     keeper?.write({
-      entries: entries.filter((one) => !one.sent).map(withoutContents),
+      entries: entries.filter((one) => !one.sent).map(asKept),
       drafts: [...drafts.values()],
+      waiting: uploads?.kept() ?? [],
     });
   }
 
@@ -174,6 +181,7 @@ export function createOutbox(
   function wake() {
     failures = 0;
     sendWaiting();
+    uploads?.wake();
   }
 
   async function sendWithFiles(entry: Outgoing): Promise<SendResult> {
@@ -308,14 +316,8 @@ function asLeft(entry: Outgoing): Outgoing {
     : { ...entry, problem: waitsForServer, waits: true };
 }
 
-/** The storage takes no files. The server has them already, and the page only needs their names. */
-const withoutContents = (entry: Outgoing): Outgoing =>
-  entry.files
-    ? {
-        ...entry,
-        files: entry.files.map(({ file: _, preview: __, ...one }) => one),
-      }
-    : entry;
+const asKept = (entry: Outgoing): Outgoing =>
+  entry.files ? { ...entry, files: entry.files.map(withoutContents) } : entry;
 
 /** The channels where a message couldn't be sent. Nobody would look for it there without a mark. */
 export const unsentPlaces = (entries: readonly Outgoing[]) =>

@@ -79,8 +79,11 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
     const { text: typed, names } = naming.written();
     const text = toStored(typed, names).trimEnd();
     if (!box.current || (!text && files.length === 0)) return;
-    if (files.some(({ state }) => state === "failed")) {
-      setProblem("Nothing was sent. Try the failed file again, or remove it.");
+    const failed = files.find(({ state }) => state === "failed");
+    if (failed) {
+      setProblem(
+        `Nothing was sent. "${failed.name}" isn't uploaded. ${failed.file ? "Try it again, or remove it." : "Remove it, and add it again."}`,
+      );
       return;
     }
     if (files.some(({ state }) => state === "uploading")) {
@@ -131,11 +134,14 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
                 setProblem("");
                 box.current?.focus();
               }}
-              onRetry={() => {
-                uploads?.retry(key);
-                setProblem("");
-                box.current?.focus();
-              }}
+              onRetry={
+                one.file && // only the server's copy is left after a reload
+                (() => {
+                  uploads?.retry(key);
+                  setProblem("");
+                  box.current?.focus();
+                })
+              }
             />
           ))}
         </WaitingFiles>
