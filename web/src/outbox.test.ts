@@ -452,3 +452,27 @@ test("a message from long ago doesn't go out by itself", async () => {
   await settled();
   expect(outbox.entries()[0]?.sent).toBeDefined();
 });
+
+test("only a successful send is announced, once even if it arrived live first", async () => {
+  const { outbox, sends, started } = setup();
+  const said = vi.fn();
+  const stop = outbox.onSent(said);
+  outbox.add({ channelId: "general", threadId: "t" }, "one");
+  await started();
+  await sends[0]?.finish({ ok: false, message: "No connection." });
+  expect(said).not.toHaveBeenCalled();
+  const id = sends[0]?.id ?? "";
+  outbox.retry(id);
+  await started();
+  outbox.arrived(id);
+  expect(said).toHaveBeenCalledOnce();
+  await sends[1]?.finish(saved(id, "one"));
+  expect(said).toHaveBeenCalledOnce();
+  outbox.add({ channelId: "general" }, "two");
+  await started();
+  const next = sends[2]?.id ?? "";
+  await sends[2]?.finish(saved(next, "two"));
+  outbox.arrived(next);
+  expect(said).toHaveBeenCalledTimes(2);
+  stop();
+});

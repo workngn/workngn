@@ -73,6 +73,7 @@ export function createOutbox(
   const before = keeper?.read();
   let entries: readonly Outgoing[] = (before?.entries ?? []).map(asLeft);
   const listeners = new Set<() => void>();
+  const sentListeners = new Set<() => void>();
   const busy = new Set<string>(); // the channels where something is on its way
   let failures = 0; // attempts since the server last answered
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -132,7 +133,12 @@ export function createOutbox(
         tryLater();
         break;
       }
-      if (result.ok) uploads?.forget(message.files ?? []);
+      if (result.ok) {
+        uploads?.forget(message.files ?? []);
+        // A live update can have confirmed and removed it already.
+        if (entries.some((one) => one.id === next.id))
+          for (const listener of sentListeners) listener();
+      }
       const news = result.ok
         ? { sent: result.message, problem: undefined }
         : result.askRefused
@@ -230,6 +236,18 @@ export function createOutbox(
       });
     },
     entries: () => entries,
+    onSent(listener: () => void) {
+      sentListeners.add(listener);
+      return () => {
+        sentListeners.delete(listener);
+      };
+    },
+    arrived(id: string) {
+      const entry = entries.find((one) => one.id === id);
+      if (!entry) return;
+      if (!entry.sent) for (const listener of sentListeners) listener();
+      this.remove(id);
+    },
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {

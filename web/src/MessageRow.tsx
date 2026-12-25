@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -26,7 +27,7 @@ import {
 } from "./design";
 import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
-import { focusOn, messageNeighbor, onFocusLost } from "./focus";
+import { focusOn, followMessage, messageNeighbor, onFocusLost } from "./focus";
 import { KeptEdit } from "./KeptText";
 import { Meanwhile } from "./Meanwhile";
 import { MessageActions } from "./MessageActions";
@@ -162,6 +163,9 @@ export function MessageRow(props: Props) {
   const toReactButton = () => backTo(reactButton);
 
   const row = useRef<HTMLLIElement>(null);
+  useLayoutEffect(() => {
+    if (row.current) return followMessage(row.current);
+  }, []);
   /** Closes the form or the question. The keyboard goes on where it opened it. */
   function close(button: RefObject<HTMLButtonElement | null>, change = stop) {
     const inside = row.current?.contains(document.activeElement);
@@ -187,7 +191,7 @@ export function MessageRow(props: Props) {
     flushSync(props.onDeleted);
     const { activeElement } = document;
     if (activeElement && activeElement !== document.body) return; // they went on elsewhere
-    focusOn(own?.isConnected ? own : neighbor.current);
+    focusOn(neighbor.current?.isConnected ? neighbor.current : own);
   }
   const { react, wishes, problem, forget } = useReacting(props.onReact);
   const { reactions = [] } = withWishes(message, wishes, me);

@@ -138,7 +138,7 @@ export function DoneInboxPage(props: Omit<Props, "mark" | "live">) {
           message={view.message}
         />
       ) : view.rows.length === 0 ? (
-        <EmptyState align="left" title="Nothing is done yet">
+        <EmptyState level={2} align="left" title="Nothing is done yet">
           What you mark as done stays here for 30 days, so you can take it back.
         </EmptyState>
       ) : (
@@ -255,6 +255,7 @@ export function InboxList(
         <>
           {rows.length === 0 && (
             <EmptyState
+              level={2}
               align="left"
               title="Nothing waits for you"
               picture={<Scene name="empty-shelf" size="small" />}

@@ -153,3 +153,27 @@ test("a screen reader hears when someone else changes the ticket", async ({
   await fieldOf(ana, "Assignee").selectOption("Bo");
   await expect(heard("Assignee is now Bo")).toHaveCount(1);
 });
+
+test("sending a message and adding a reaction each give one quiet confirmation", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const log = ana.page.getByRole("log", { name: "Your actions" });
+  await ana.say("Lunch?");
+  await ana.hasSentAll();
+  await expect(log.locator("p")).toHaveText(["Message sent."]);
+  const row = ana.message("Lunch?");
+  await row.hover();
+  await row.getByRole("button", { name: "React" }).click();
+  await row.getByRole("button", { name: "👍", exact: true }).click();
+  await expect(log.locator("p")).toHaveText([
+    "Message sent.",
+    "Reaction added.",
+  ]);
+  await row.getByRole("button", { name: "👍 You" }).click();
+  await expect(row.getByRole("button", { name: "👍 You" })).toHaveCount(0);
+  await expect(log.locator("p")).toHaveText([
+    "Message sent.",
+    "Reaction added.",
+  ]);
+});

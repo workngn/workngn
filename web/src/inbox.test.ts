@@ -416,6 +416,7 @@ test("an open item can be opened and marked as done, a done one taken back", () 
 test("an empty inbox says so, and what will come here", () => {
   const html = drawList(view(""));
   expect(html).toContain("Nothing waits for you");
+  expect(html).toMatch(/<h1>Inbox<\/h1>.*<h2[^>]*>Nothing waits for you<\/h2>/);
   expect(html).not.toContain("Mark all as done");
   expect(drawList(view("-5"))).not.toContain("Nothing waits for you");
 });

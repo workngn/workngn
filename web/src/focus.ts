@@ -36,6 +36,23 @@ export function messageNeighbor(row: HTMLElement) {
   );
 }
 
+/** A refresh can remove a row without a live deletion event. */
+export function followMessage(row: HTMLElement) {
+  return () => {
+    const page = row.ownerDocument;
+    if (!row.contains(page.activeElement)) return;
+    const next = messageNeighbor(row);
+    queueMicrotask(() => {
+      if (
+        !row.isConnected &&
+        next?.isConnected &&
+        page.activeElement === page.body
+      )
+        focusOn(next);
+    });
+  };
+}
+
 /** Share this ref between controls that replace each other. React detaches the old
  * refs before removing the controls, while we can still tell which had focus. */
 export function followFocus() {
