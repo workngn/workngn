@@ -43,6 +43,7 @@ import type {
 } from "./tickets";
 import { priorityWords, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { useOpen } from "./useOpen";
 
 type Send = (changes: TicketChanges) => Promise<TicketResult>;
 
@@ -311,13 +312,9 @@ function EditTexts(props: TextsProps & { onClose: () => void }) {
   const otherTitle = hasOtherTitle(edit, ticket);
   const form = useRef<HTMLFormElement>(null);
   const text = useRef<HTMLDivElement>(null);
-  const here = useRef(false);
+  const here = useOpen();
   useEffect(() => {
-    here.current = true;
     form.current?.querySelector("input")?.focus();
-    return () => {
-      here.current = false;
-    };
   }, []);
 
   async function submit(event: FormEvent) {

@@ -1,11 +1,4 @@
-import {
-  type ComponentProps,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { ActionButton } from "./ActionButton";
 import { AskFirst } from "./AskFirst";
@@ -43,6 +36,7 @@ import { type TicketHelp, useThreadTicket } from "./ThreadTicket";
 import type { Unread } from "./unread";
 import { useAddress } from "./useAddress";
 import type { GoTo } from "./useGoTo";
+import { useOpen } from "./useOpen";
 import { WriteBox } from "./WriteBox";
 
 type Props = {
@@ -418,13 +412,7 @@ export function BrowseChannels(props: BrowseProps) {
     [workspaceId, accountId, onSessionEnded],
   );
   const navigate = useNavigate();
-  const here = useRef(false); // whether this page is still open
-  useEffect(() => {
-    here.current = true;
-    return () => {
-      here.current = false;
-    };
-  }, []);
+  const here = useOpen();
   const active = channels.filter((channel) => !channel.archived);
   const archived = channels.filter((channel) => channel.archived);
   const save = (result: Saved) => onSaved(result.channel);

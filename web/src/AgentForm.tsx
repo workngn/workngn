@@ -1,7 +1,6 @@
 import {
   type FormEvent,
   type ReactNode,
-  useEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -43,6 +42,7 @@ import { CantShow, Loading } from "./NotLoaded";
 import { NotYet } from "./NotYet";
 import { toolOn } from "./readiness";
 import { goneWords } from "./secrets";
+import { useOpen } from "./useOpen";
 
 export function CreateAgent(props: AgentProps) {
   const { base, workspace, forms } = props;
@@ -136,13 +136,7 @@ function AgentForm(props: FormProps) {
   const form = useSyncExternalStore(forms.subscribe, () => forms.read(key));
   const { typed, busy, problems } = form;
   const button = useRef<HTMLButtonElement>(null); // to go on, once a question is answered
-  const open = useRef(false);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
+  const open = useOpen();
 
   const only = computers.length === 1 ? computers[0]?.id : undefined;
   const picked = typed.computerId?.to ?? agent?.computerId ?? only;

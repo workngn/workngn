@@ -22,7 +22,7 @@ export type SkillProps = {
 const isProblem = (result: SkillList) => !result.ok;
 
 /** Keeps the list of skills up to date. */
-export function useSkills({ api, live }: SkillProps) {
+export function useSkills({ api, live }: Pick<SkillProps, "api" | "live">) {
   const [result, , reload] = useAnswer<SkillList>(api.list, isProblem);
   useEffect(
     () =>

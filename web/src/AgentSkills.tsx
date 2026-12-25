@@ -19,13 +19,13 @@ import {
   Note,
   SendButton,
 } from "./design";
+import { useSkills } from "./SkillsPage";
 import { SkillTexts, useVersion } from "./SkillTexts";
 import {
   changedParts,
   createSkills,
   type GivenList,
   type GivenSkill,
-  type SkillList,
   type Skills,
 } from "./skills";
 import "./skills.css";
@@ -34,7 +34,6 @@ import { useAnswer } from "./useAnswer";
 type Props = AgentProps & { agent: Agent };
 
 const givenProblem = (result: GivenList) => !result.ok;
-const listProblem = (result: SkillList) => !result.ok;
 
 /** A version that the owner is reading. It stays the same, also if somebody saves a newer one. */
 type Reading = { skillId: string; name: string; version: number };
@@ -315,14 +314,7 @@ function Choose(
   },
 ) {
   const { base, given, live, skills } = props;
-  const [result, , reload] = useAnswer<SkillList>(skills.list, listProblem);
-  useEffect(
-    () =>
-      live.subscribe((news) => {
-        if (["skills", "reload", "back"].includes(news.kind)) reload();
-      }),
-    [live, reload],
-  );
+  const { result } = useSkills({ api: skills, live });
   const [picked, setPicked] = useState("");
   if (!result) return null;
   if (!result.ok) return <Note kind="problem">{result.message}</Note>;
