@@ -84,7 +84,7 @@ func (m *Mailer) Send(ctx context.Context, to, subject, text string) error {
 // connect greets the server and makes sure that the connection is encrypted.
 func (m *Mailer) connect(conn net.Conn, host, port string) (*smtp.Client, error) {
 	safe := &tls.Config{ServerName: host, RootCAs: m.roots}
-	if port == encryptedPort {
+	if strings.TrimLeft(port, "0") == encryptedPort {
 		return smtp.NewClient(tls.Client(conn, safe), host)
 	}
 	client, err := smtp.NewClient(conn, host)

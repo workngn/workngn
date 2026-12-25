@@ -7,9 +7,9 @@ Everything the server can be told, and the few things that whoever runs it shoul
 
 ## All settings
 
-The server reads the environment before `serve`, `migrate`, `backup`, `restore` and `reset-link`. An empty value counts as missing. A missing required value or invalid format stops the command with an error. The server checks the secrets key separately. Only `serve` checks whether it can listen on `LISTEN_ADDR`. `version` and `new-secrets-key` need no settings.
+The server reads the environment before `serve`, `migrate`, `backup`, `restore` and `reset-link`. An empty value counts as missing except for `FILES_LIMIT_GB`. A missing required value or invalid format stops the command with an error. Only `serve` checks whether it can listen on `LISTEN_ADDR`. `version` and `new-secrets-key` need no settings.
 
-`ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup. Compose supplies `PUBLIC_URL=http://localhost:8080` unless you set it. Changing `ADDRESS` doesn't change links.
+`ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup. Set `PUBLIC_URL` yourself for email and reset links. Changing `ADDRESS` doesn't change links.
 
 Inside the container, the server listens on `0.0.0.0:8080` and stores uploads in `/data/files`. The `prepare` step creates the database password in `PASSWORD_FOLDER` (`/data/password`) and the secrets key in `SECRETS_FOLDER` (`/data/secrets`). Compose manages these volumes. If either file is missing or empty, the container needs `prepare` before it can run.
 
@@ -19,17 +19,17 @@ Inside the container, the server listens on `0.0.0.0:8080` and stores uploads in
 |---|---|
 | `DATABASE_URL` | Required Postgres connection string. If the server can't read it or connect, startup fails |
 | `LISTEN_ADDR` | TCP host and port. An empty host, as in `:8080`, listens on all interfaces. Defaults to `127.0.0.1:8080`, reachable only on this computer. Numeric ports range from 0 to 65535. Port 0 lets the system choose a free port. If the server can't listen there, startup fails |
-| `PUBLIC_URL` | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. Without Compose there is no default. Email and `reset-link` require it |
-| `SECRETS_KEY` | Encrypts AI service keys. If missing or malformed, the server starts, logs the problem and can't connect AI services |
-| `FILES_FOLDER` | The server creates this folder if missing. Without it, uploads and downloads are off. If the server can't create or open it, `serve`, `backup` and `restore` fail |
+| `PUBLIC_URL` | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. There is no default. Email and `reset-link` require it |
+| `SECRETS_KEY` | Encrypts AI service keys. Without it, the server starts but can't connect AI services. A malformed key stops the command |
+| `FILES_FOLDER` | The server creates this folder if missing. Without it, uploads and downloads are off. If the server can't create or open it, `serve`, `backup` and `restore` fail. Before listening, `serve` checks that it can write and remove a test file |
 | `OPEN_SIGN_UP` | Only `true` and `false` work. With `true`, anyone can create an account. With the default `false`, the first person needs the setup code and later people need an invite link |
-| `MAIL_SERVER` | Host and port without spaces, such as `smtp.example.com:587`. The port must be 1 to 65535 |
+| `MAIL_SERVER` | A host name or IP address and a port, like `smtp.example.com:587` or `[::1]:587`. The port must be 1 to 65535 |
 | `MAIL_FROM` | One valid sender address, such as `Workngn <workngn@example.com>` |
 | `MAIL_USER`, `MAIL_PASSWORD` | Set both to sign in to the mail server, or leave both empty |
 | `AI_LOCAL_SERVICES` | By default, only public addresses over HTTPS work. List exceptions as numeric IP addresses with ports from 1 to 65535, such as `192.168.1.20:11434` or `[::1]:11434`. Names, `0.0.0.0` and `::` are refused |
 | `TOOLS_LOCAL_ADDRESSES` | The same for tools that owners connect, such as `192.168.1.30:8443` |
 | `TRUSTED_PROXIES` | By default, the server ignores `X-Forwarded-For`. List trusted proxy IP addresses or networks, such as `172.18.0.1` or `172.18.0.0/16`. Use the network's first address. No names, ports, `/0` or IPv4-mapped IPv6 networks |
-| `FILES_LIMIT_GB` | Total space for uploads across all workspaces. Use a whole number from 1 to 1,000,000. The default is 10 GiB. Each GiB is 1,073,741,824 bytes. The server refuses uploads that would exceed the limit |
+| `FILES_LIMIT_GB` | Total space for uploads across all workspaces. Use a whole number from 1 to 1,000,000. Omit the setting for the default of 10 GiB. An empty value stops the command, including with Docker. Each GiB is 1,073,741,824 bytes. The server refuses uploads that would exceed the limit |
 | `SOURCE_URL` | Only if you changed the program and others use it: where they find your source, which the [license](../LICENSE) asks for. The page links to it. Without it, the link leads to ours |
 
 Separate entries in `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES` and `TRUSTED_PROXIES` with commas. Spaces around entries are fine. Empty entries and IPv6 zone names are refused. The server treats individual IPv4-mapped IPv6 addresses as IPv4.
@@ -38,7 +38,7 @@ Separate entries in `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES` and `TRUSTED_PR
 
 Leave all four `MAIL_` settings empty to turn email off. If you set any of them, you need `MAIL_SERVER`, `MAIL_FROM` and `PUBLIC_URL`. The server checks the connection and sign-in when it sends mail.
 
-Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If the mail server is away or busy, the server tries again for a few minutes. If an email can't be sent in the end, the reason is in the server's log. With Docker, `localhost` doesn't lead to this computer: it is the server's own container.
+Port `465` (also written `0465`) uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If the mail server is away or busy, the server tries again for a few minutes. If an email can't be sent in the end, the reason is in the server's log. With Docker, `localhost` doesn't lead to this computer: it is the server's own container.
 
 ## The key for secrets
 

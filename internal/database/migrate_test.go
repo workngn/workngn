@@ -285,6 +285,9 @@ func TestErrorsAreQuickAndHideThePassword(t *testing.T) {
 				if err == nil {
 					t.Fatal("expected an error")
 				}
+				if !strings.Contains(err.Error(), "DATABASE_URL") {
+					t.Error("missing DATABASE_URL")
+				}
 				if strings.Contains(err.Error(), "hunter2") {
 					t.Error("the error shows the password")
 				}

@@ -65,11 +65,11 @@ func main() {
 	if len(os.Args) == 2 && (os.Args[1] == newKey || os.Args[1] == "version") {
 		out = os.Stdout // so that a script can store what it prints
 	}
-	os.Exit(run(ctx, os.Args[1:], os.Getenv, out))
+	os.Exit(run(ctx, os.Args[1:], os.LookupEnv, out))
 }
 
 // run does the work and returns the exit code: 0 for success, 1 for a failure, 2 for wrong use.
-func run(ctx context.Context, args []string, getenv func(string) string, out io.Writer) int {
+func run(ctx context.Context, args []string, lookup func(string) (string, bool), out io.Writer) int {
 	if len(args) == 0 || (args[0] == "reset-link" && len(args) != 2) || (args[0] != "reset-link" && len(args) != 1) {
 		fmt.Fprintln(out, usage)
 		return 2
@@ -104,7 +104,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, out io.
 		fmt.Fprintf(out, "unknown command %q\n%s\n", args[0], usage)
 		return 2
 	}
-	settings, err := config.Load(getenv)
+	settings, err := config.Load(lookup)
 	if err == nil {
 		err = command(ctx, settings, out)
 	}
@@ -127,7 +127,7 @@ func migrate(ctx context.Context, settings config.Config, out io.Writer) error {
 // the link once, because the database only holds a hash of its secret code.
 func resetLink(ctx context.Context, settings config.Config, email string, out io.Writer) error {
 	if settings.PublicURL == "" {
-		return errors.New("PUBLIC_URL is not set. It is the address where people open Workngn, and the link starts with it")
+		return errors.New("PUBLIC_URL is not set. It is the address where people open Workngn, like https://chat.example.com, and the link starts with it")
 	}
 	pool, err := database.Open(ctx, settings.DatabaseURL)
 	if err != nil {
@@ -230,12 +230,21 @@ func serve(ctx context.Context, settings config.Config, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	if folder != nil {
+		if err := folder.CheckWritable(); err != nil {
+			return err
+		}
+	}
 	listener, err := net.Listen("tcp", settings.ListenAddr)
-	if errors.Is(err, syscall.EADDRINUSE) {
-		return fmt.Errorf("%s is already in use", settings.ListenAddr)
+	if op, ok := errors.AsType[*net.OpError](err); ok && errors.Is(err, syscall.EADDRINUSE) {
+		return fmt.Errorf("LISTEN_ADDR %s is already in use. Choose another port, like 127.0.0.1:8081", op.Addr)
 	}
 	if err != nil {
-		return err
+		reason := "it isn't an address with a port"
+		if number, ok := errors.AsType[syscall.Errno](err); ok {
+			reason = number.Error()
+		}
+		return fmt.Errorf("can't listen on LISTEN_ADDR: %s. Use an address of this computer, like 127.0.0.1:8080", reason)
 	}
 	defer listener.Close()
 

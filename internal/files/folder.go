@@ -1,11 +1,13 @@
 package files
 
 import (
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
 	"io/fs"
 	"os"
+	"syscall"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
@@ -14,16 +16,39 @@ import (
 // storage can take its place.
 type Folder struct{ root *os.Root } // a Root never leaves its folder, whatever a name says
 
+// noFolder adds the system's reason, such as "permission denied", without the path.
+func noFolder(what string, err error) error {
+	reason := "unknown"
+	if number, ok := errors.AsType[syscall.Errno](err); ok {
+		reason = number.Error()
+	}
+	return fmt.Errorf("can't %s FILES_FOLDER: %s. Choose a folder that the server may write to, like /var/lib/workngn/files", what, reason)
+}
+
 // OpenFolder also creates the folder if it's missing. Only the server's own user can look into it.
 func OpenFolder(path string) (*Folder, error) {
 	if err := os.MkdirAll(path, 0o700); err != nil {
-		return nil, fmt.Errorf("open the folder for files: %w", err)
+		return nil, noFolder("open", err)
 	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
-		return nil, fmt.Errorf("open the folder for files: %w", err)
+		return nil, noFolder("open", err)
 	}
 	return &Folder{root}, nil
+}
+
+// CheckWritable tries a new file without touching any uploads.
+func (f *Folder) CheckWritable() error {
+	name := ".check-" + rand.Text()
+	file, err := f.root.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err == nil {
+		_, err = file.WriteString("test")
+		err = errors.Join(err, file.Close(), f.root.Remove(name))
+	}
+	if err != nil {
+		return noFolder("write to", err)
+	}
+	return nil
 }
 
 // Save stores a new content, and returns when it would also survive a power cut.

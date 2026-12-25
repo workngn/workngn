@@ -638,7 +638,7 @@ An owner connects a service on the page `/w/<workspace>/ai`, which is "AI help" 
 - **Names of models** are shown to owners when they choose a model. A name that shares 6 letters or digits with the key is left out. A bad service can still hide the key in a name, for example backwards. It has the key anyway, and only owners see the names.
 - **A name that leads inside our network** gets the same words as one that doesn't exist, after at least 2 seconds. Two things still show: a lookup that itself takes longer than 2 seconds, and a service that the administrator listed, because it answers.
 
-Without a working `SECRETS_KEY`, the server starts and everything else works. The AI help page says what the administrator has to do.
+Without a `SECRETS_KEY`, the server starts and everything else works. A malformed one stops the start. The AI help page says what the administrator has to do.
 
 ## How a connected tool is asked
 

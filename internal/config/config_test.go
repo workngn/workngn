@@ -12,6 +12,7 @@ import (
 )
 
 func TestLoad(t *testing.T) {
+	key := secrets.NewKey()
 	tests := map[string]struct {
 		environment map[string]string
 		want        Config
@@ -66,10 +67,12 @@ func TestLoad(t *testing.T) {
 		"email with a broken sender":       {environment: withMail(map[string]string{"MAIL_FROM": "workbench"}), wantError: "MAIL_FROM"},
 		"mail user without a password":     {environment: withMail(map[string]string{"MAIL_PASSWORD": ""}), wantError: "MAIL_PASSWORD"},
 		"mail password without a user":     {environment: withMail(map[string]string{"MAIL_USER": ""}), wantError: "MAIL_USER"},
-		// A broken key doesn't stop the server. Only what needs the key says so.
+		"broken key":                       {environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY": "secret-word"}, wantError: "SECRETS_KEY"},
+		"empty limit":                      {environment: map[string]string{"DATABASE_URL": "postgres://x", "FILES_FOLDER": "/files", "FILES_LIMIT_GB": ""}, wantError: "FILES_LIMIT_GB"},
+		"empty limit without folder":       {environment: map[string]string{"DATABASE_URL": "postgres://x", "FILES_LIMIT_GB": ""}, wantError: "FILES_LIMIT_GB"},
 		"a key for secrets": {
-			environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY": "secret-word"},
-			want:        Config{DatabaseURL: "postgres://x", ListenAddr: "127.0.0.1:8080", SecretsKey: secrets.NewText("secret-word")},
+			environment: map[string]string{"DATABASE_URL": "postgres://x", "SECRETS_KEY": key.Reveal()},
+			want:        Config{DatabaseURL: "postgres://x", ListenAddr: "127.0.0.1:8080", SecretsKey: key},
 		},
 		"files": {
 			environment: map[string]string{"DATABASE_URL": "postgres://x", "FILES_FOLDER": "/files"},
@@ -147,7 +150,7 @@ func TestLoad(t *testing.T) {
 	}
 	for name, tt := range tests {
 		t.Run(name, func(t *testing.T) {
-			got, err := Load(func(key string) string { return tt.environment[key] })
+			got, err := Load(func(key string) (string, bool) { value, ok := tt.environment[key]; return value, ok })
 			if tt.wantError != "" {
 				if err == nil || !strings.Contains(err.Error(), tt.wantError) {
 					t.Fatalf("err=%v, want it to mention %s", err, tt.wantError)
@@ -160,7 +163,7 @@ func TestLoad(t *testing.T) {
 			if err != nil || !reflect.DeepEqual(got, tt.want) {
 				t.Fatalf("got=%+v err=%v", got, err)
 			}
-			if strings.Contains(fmt.Sprintf("%+v", got.SecretsKey), "secret-word") {
+			if strings.Contains(fmt.Sprintf("%+v", got.SecretsKey), key.Reveal()) {
 				t.Fatal("the settings show the key")
 			}
 		})
@@ -175,4 +178,19 @@ func withMail(changes map[string]string) map[string]string {
 	}
 	maps.Copy(environment, changes)
 	return environment
+}
+
+func TestMailHosts(t *testing.T) {
+	for _, host := range []string{"secret-word@example.com", "smtp/path", "-smtp", "smtp-", "smtp..example.com", ".", "[bad:ip]", "[::1%bad name]", "999.1.1.1", strings.Repeat("a", 64)} {
+		c := Config{PublicURL: "https://example.com", Mail: Mail{From: "a@example.com", Server: host + ":587"}}
+		if err := c.checkMail(); err == nil || !strings.Contains(err.Error(), "MAIL_SERVER") || strings.Contains(err.Error(), "secret-word") {
+			t.Error("expected a safe MAIL_SERVER error")
+		}
+	}
+	for _, host := range []string{"localhost", "mail-2.example.com", "mail_server", "127.0.0.1", "[::1]", "[fe80::1%en0]"} {
+		c := Config{PublicURL: "https://example.com", Mail: Mail{From: "a@example.com", Server: host + ":0465"}}
+		if err := c.checkMail(); err != nil {
+			t.Error(host, err)
+		}
+	}
 }
