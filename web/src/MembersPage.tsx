@@ -40,7 +40,7 @@ type Props = {
 const isProblem = (result: MemberList) => !result.ok;
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
-/** Shows who is in the workspace. Owners can invite people, change roles and remove people. */
+/** Shows who is in the workspace, and lets everyone leave. Owners can invite people, change roles and remove people. */
 export function MembersPage(props: Props) {
   const { workspace, accountId, live, onSessionEnded, onStale } = props;
   const navigate = useNavigate();
@@ -178,6 +178,7 @@ function PersonRow(props: RowProps) {
     opener.current?.focus();
   }
 
+  const canRemove = (props.canChange || me) && !props.mustStay;
   const other = person.role === "owner" ? "member" : "owner";
   const name = <span className="for-readers"> {person.name}</span>;
   return (
@@ -199,13 +200,14 @@ function PersonRow(props: RowProps) {
           first.
         </p>
       )}
-      {props.canChange && !props.mustStay && !asking && (
+      {canRemove && !asking && (
         <div className="actions">
-          {me ? (
+          {props.canChange && me && (
             <Button ref={stepDown} onClick={() => setAsking("step down")}>
               Step down
             </Button>
-          ) : (
+          )}
+          {props.canChange && !me && (
             <SendButton
               send={() => api.changeRole(person.id, other)}
               onDone={() => props.onRole(other)}
@@ -236,7 +238,7 @@ function PersonRow(props: RowProps) {
           </SendButton>
         </Question>
       )}
-      {props.canChange && !props.mustStay && asking === "remove" && (
+      {canRemove && asking === "remove" && (
         <Question
           text={removeMember(workspaceName, person.name, me)}
           detail={`${me ? "Your" : "Their"} messages stay. Coming back takes a new invite link.${props.secretsGone}`}

@@ -5797,7 +5797,7 @@ type ServerInterface interface {
 	// ListMembers Who is in the workspace, sorted by name
 	// (GET /api/v1/workspaces/{workspaceId}/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, workspaceId string)
-	// RemoveMember End someone's access at once. Only owners can, also to leave themselves
+	// RemoveMember End someone's access at once. Owners can remove anyone, and everyone can leave
 	// (DELETE /api/v1/workspaces/{workspaceId}/members/{personId})
 	RemoveMember(w http.ResponseWriter, r *http.Request, workspaceId string, personId string)
 	// ChangeRole Make someone an owner or a member. Only owners can

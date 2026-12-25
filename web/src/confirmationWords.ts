@@ -9,7 +9,10 @@ export function removeMember(workspace: string, name: string, me: boolean) {
     ? `Leave ${workspace}? You`
     : `Remove ${name} from ${workspace}? They`;
   const whose = me ? "your" : "their";
-  return `${question} lose access at once and all invite links stop working. Workngn deletes ${whose} unsent uploads, disconnects ${whose} computers, archives ${whose} agents and stops ${whose} runs.`;
+  const alone = me
+    ? " If you're the only one in a private channel, nobody can open it any more."
+    : "";
+  return `${question} lose access at once and all invite links stop working. Workngn deletes ${whose} unsent uploads, disconnects ${whose} computers, archives ${whose} agents and stops ${whose} runs.${alone}`;
 }
 
 export function removeFolder(name: string, computer: string) {

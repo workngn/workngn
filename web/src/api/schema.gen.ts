@@ -248,8 +248,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * End someone's access at once. Only owners can, also to leave themselves
-         * @description Their messages stay. It also succeeds if the person was already gone.
+         * End someone's access at once. Owners can remove anyone, and everyone can leave
+         * @description Their messages stay. For an owner, it also succeeds if the person was already gone.
          */
         delete: operations["removeMember"];
         options?: never;
@@ -6252,7 +6252,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description You're a member, not an owner */
+            /** @description You're a member, and this is someone else */
             403: {
                 headers: {
                     [name: string]: unknown;

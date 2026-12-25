@@ -24,7 +24,6 @@ func TestMembersJourney(t *testing.T) {
 	bo.expect("GET", acme+"/members", "", 200, `"name":"Ana","role":"owner"`)
 	bo.expect("PATCH", acme+"/members/"+boID, `{"role":"owner"}`, 403, `"owners_only"`)
 	bo.expect("DELETE", acme+"/members/"+anaID, "", 403, `"owners_only"`)
-	bo.expect("DELETE", acme+"/members/"+boID, "", 403, `"owners_only"`)
 
 	ana.expect("PATCH", acme+"/members/"+boID, `{"role":"admin"}`, 400, `"invalid_request"`)
 	ana.expect("PATCH", acme+"/members/"+boID, `{}`, 400, `"invalid_request"`)
@@ -42,6 +41,32 @@ func TestMembersJourney(t *testing.T) {
 	ana.expect("GET", general+"/messages", "", 200, `"name":"Bo"`) // the message stays, with its name
 	ana.expect("PATCH", acme+"/members/"+boID, `{"role":"owner"}`, 404, `"not_found"`)
 	bo.expect("GET", "/api/v1/workspaces", "", 200, `{"workspaces":[]}`)
+}
+
+// A member leaves, with a page open, a computer and an agent. Nobody has to help.
+func TestAMemberLeaves(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, _ := twoInAcme(t)
+	boID := ana.members(acme)["Bo"].Id
+	agent := bo.newAgent(acme, "Bo's agent", bo.connected(acme).id)
+	page := bo.watch(acme, "")
+	page.next()
+
+	bo.expect("DELETE", acme+"/members/"+boID, "", 204, "")
+	if code, _ := page.untilClosed(); code != closeNoAccess {
+		t.Errorf("the open page closed with %d", code)
+	}
+	bo.expect("GET", acme+"/members", "", 404, `"not_found"`)
+	bo.expect("GET", "/api/v1/workspaces", "", 200, `{"workspaces":[]}`)
+	if _, there := ana.members(acme)["Bo"]; there {
+		t.Error("Bo is still in the list")
+	}
+	var archived, disconnected bool
+	if err := ana.pool.QueryRow(t.Context(), `
+		SELECT a.archived_at IS NOT NULL, c.disconnected_at IS NOT NULL
+		FROM agents AS a JOIN computers AS c ON c.id = a.computer_id WHERE a.id = $1`, agent.Id).Scan(&archived, &disconnected); err != nil || !archived || !disconnected {
+		t.Errorf("the agent is archived: %v, the computer is disconnected: %v (%v)", archived, disconnected, err)
+	}
 }
 
 // Someone who was removed must not even learn that the workspace still exists.

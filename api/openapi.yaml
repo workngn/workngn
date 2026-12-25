@@ -556,8 +556,8 @@ paths:
                 $ref: "#/components/schemas/Problem"
     delete:
       operationId: removeMember
-      summary: End someone's access at once. Only owners can, also to leave themselves
-      description: Their messages stay. It also succeeds if the person was already gone.
+      summary: End someone's access at once. Owners can remove anyone, and everyone can leave
+      description: Their messages stay. For an owner, it also succeeds if the person was already gone.
       responses:
         "204":
           description: The person is no longer a member. Removing a member also ends all invite links for this workspace
@@ -568,7 +568,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "403":
-          description: You're a member, not an owner
+          description: You're a member, and this is someone else
           content:
             application/json:
               schema:
