@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"workbench/internal/api"
+	"workbench/internal/runner/copies"
 	"workbench/internal/runner/tool"
 )
 
@@ -169,5 +170,40 @@ func TestTheListOfCopies(t *testing.T) {
 	before := len(w.text())
 	if err := w.runner.Copies(); err != nil || !strings.Contains(w.text()[before:], "no copies") {
 		t.Errorf("%v %s", err, w.text()[before:])
+	}
+}
+
+func TestCopiesCannotReadList(t *testing.T) {
+	var out strings.Builder
+	r := &Runner{home: t.TempDir(), store: store{t.TempDir()}, out: &out}
+	// A file where the list folder belongs makes ReadDir fail even as root.
+	write(t, filepath.Join(r.store.folder, "copies"), "")
+	if err := r.Copies(); err == nil || !strings.Contains(err.Error(), "copies") {
+		t.Errorf("want the list error, got %v", err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("unexpected output: %s", out.String())
+	}
+}
+
+func TestCopiesShowsReadableCopies(t *testing.T) {
+	var out strings.Builder
+	r := &Runner{home: t.TempDir(), store: store{t.TempDir()}, out: &out}
+	folder := filepath.Join(r.home, "workbench-runs", "APP-1-1")
+	record, err := json.Marshal(copies.Copy{
+		Name: "APP-1-1", Branch: "agent/APP-1-1", Stage: copies.Saved,
+		Folder: folder, Temp: folder + "-temp", Common: r.home, Start: "abc",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := filepath.Join(r.store.folder, "copies")
+	write(t, filepath.Join(list, "APP-1-1", "copy.json"), string(record))
+	write(t, filepath.Join(list, "APP-2-1", "copy.json"), "{")
+	if err := r.Copies(); err == nil || !strings.Contains(err.Error(), "APP-2-1") {
+		t.Errorf("want the damaged copy error, got %v", err)
+	}
+	if !strings.Contains(out.String(), folder) {
+		t.Errorf("missing readable copy: %s", out.String())
 	}
 }

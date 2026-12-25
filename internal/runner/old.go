@@ -88,9 +88,11 @@ func (r *Runner) Copies() error {
 		return err
 	}
 	list, err := d.allCopies()
-	if len(list) == 0 && err == nil {
-		r.say("There are no copies on this computer.\n")
-		return nil
+	if len(list) == 0 {
+		if err == nil {
+			r.say("There are no copies on this computer.\n")
+		}
+		return err
 	}
 	var all int64
 	for _, one := range list {
