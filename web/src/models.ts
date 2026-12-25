@@ -23,6 +23,13 @@ const forCodex = [
   "gpt-6-luna",
 ];
 
+/** For OpenCode, the owner of the computer chooses the model there. */
+const offered: Record<CodingTool, string[]> = {
+  claude: Object.keys(short),
+  codex: forCodex,
+  opencode: [],
+};
+
 const levels: Record<Level, string> = {
   "": toolsDefault,
   low: "Low",
@@ -34,7 +41,12 @@ const levels: Record<Level, string> = {
 
 export const levelChoices = (tool: CodingTool) =>
   (Object.keys(levels) as Level[])
-    .filter((value) => tool !== "codex" || value !== "max")
+    .filter(
+      (value) =>
+        value === "" ||
+        tool === "claude" ||
+        (tool === "codex" && value !== "max"),
+    )
     .map((value) => ({ value, name: levels[value] }));
 
 /** Only Claude Code can have a model that isn't in our list. */
@@ -48,11 +60,9 @@ export const levelName = (level: Level) => levels[level] ?? level;
 
 /** What someone can choose for one run. A full name is only there if it's the agent's own. */
 export const modelChoices = (tool: CodingTool, own: string) =>
-  [
-    "",
-    ...(tool === "codex" ? forCodex : Object.keys(short)),
-    ...(isFullName(tool, own) ? [own] : []),
-  ].map((value) => ({ value, name: modelName(value) }));
+  ["", ...offered[tool], ...(isFullName(tool, own) ? [own] : [])].map(
+    (value) => ({ value, name: modelName(value) }),
+  );
 
 /** Another tool than Claude Code means another company, so people see its name before they say yes. */
 const toolWords = (tool: CodingTool) =>

@@ -31,9 +31,10 @@ func Offered(tool, name string) bool {
 	return name == "" || tool == "claude" && slices.Contains(Short, name) || tool == "codex" && slices.Contains(forCodex, name)
 }
 
-// GoodLevel says if the tool has this thinking level.
+// GoodLevel says if the tool has this thinking level. We can't choose one for OpenCode. Its model is also only the one
+// that the owner of the computer chose there.
 func GoodLevel(tool, level string) bool {
-	return level == "" || slices.Contains(levels, level) && (tool != "codex" || level != "max")
+	return level == "" || slices.Contains(levels, level) && (tool == "claude" || tool == "codex" && level != "max")
 }
 
 var day = regexp.MustCompile(`^-\d{8}$`)

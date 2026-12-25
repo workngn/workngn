@@ -43,6 +43,16 @@ func TestCodex(t *testing.T) {
 	}
 }
 
+func TestOpenCode(t *testing.T) {
+	t.Parallel()
+	if !Good("opencode", "") || !GoodLevel("opencode", "") {
+		t.Error("the computer's own choice")
+	}
+	if Good("opencode", "opus") || Good("opencode", "claude-opus-5-6") || Good("opencode", "gpt-6.2-sol") || GoodLevel("opencode", "low") {
+		t.Error("it has nothing else")
+	}
+}
+
 func TestIs(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {

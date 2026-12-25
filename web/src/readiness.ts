@@ -81,6 +81,8 @@ export const toolOn = (tools: Computer["tools"], name: CodingTool) =>
 export const mustWait = (tools: Computer["tools"], name: CodingTool) =>
   ["found", "unsupported"].includes(toolOn(tools, name)?.state ?? "");
 
+const needsAnother = "needs another program on the computer";
+
 /** Which coding tools are there that agents can't use yet. Undefined if we don't know. */
 export function otherTools(tools: Computer["tools"]): string | undefined {
   const words = (["codex", "opencode"] as const).flatMap((name) => {
@@ -90,11 +92,19 @@ export function otherTools(tools: Computer["tools"]): string | undefined {
       return [`${toolNames[name]} ${one.version} is installed.`];
     if (one.state === "found") return [`We found ${toolNames[name]}.`];
     if (one.state === "missing") return [`We didn't find ${toolNames[name]}.`];
+    if (one.state === "needsPackages")
+      return [`${toolNames[name]} ${needsAnother}.`];
     return [`We couldn't look for ${toolNames[name]}.`];
   });
   if (words.length === 0) return undefined;
-  const codex = toolOn(tools, "codex")?.state === "ready";
-  return `${words.join(" ")} Agents can only use Claude Code${codex ? " and Codex" : ""} so far.`;
+  const ready = (["codex", "opencode"] as const).filter(
+    (name) => toolOn(tools, name)?.state === "ready",
+  );
+  const uses =
+    ready.length === 2
+      ? "use Claude Code, Codex and OpenCode"
+      : `only use ${["claude" as const, ...ready].map((name) => toolNames[name]).join(" and ")} so far`;
+  return `${words.join(" ")} Agents can ${uses}.`;
 }
 
 /** What to do about Git and Claude Code. Empty only if both are there, or if we asked for Git alone. */
@@ -129,6 +139,8 @@ function otherLine(tools: Tools, tool: CodingTool): ReadinessLine | undefined {
       return { text: `We didn't find ${name}.` };
     case "tooOld":
       return { text: `${name} is too old. Update it on the computer.` };
+    case "needsPackages":
+      return { text: `${name} ${needsAnother}.` };
     default:
       return { text: `Agents can't use ${name} on this computer yet.` };
   }
