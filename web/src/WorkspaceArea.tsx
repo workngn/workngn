@@ -39,7 +39,7 @@ import {
   isKnown,
   newestFirst,
 } from "./direct";
-import { createFileApi, FilesContext, filesAt } from "./files";
+import { FilesContext, filesAt } from "./files";
 import { DoneInboxPage, InboxLink, InboxPage } from "./InboxPage";
 import { type InboxState, readInbox } from "./inbox";
 import { createLive, type Live } from "./live";
@@ -50,6 +50,7 @@ import { createMessages } from "./messages";
 import { NoticesPage } from "./NoticesPage";
 import { NotLoaded } from "./NotLoaded";
 import { createNoticeChoice, type NoticeChoice, readChoice } from "./notices";
+import { openOutbox } from "./openOutbox";
 import { AllProjects, homeOf, ProjectPage } from "./ProjectPages";
 import { NotFound } from "./pages";
 import { createChannelPeople } from "./people";
@@ -136,18 +137,7 @@ export function WorkspaceArea(props: Props) {
     [workspace.id, accountId, onSessionEnded],
   );
   const [outbox] = useState(() =>
-    props.unsaved.outbox(
-      workspace.id,
-      messages.send,
-      workspace.files
-        ? createFileApi(
-            window.location.origin,
-            workspace.id,
-            accountId,
-            onSessionEnded,
-          )
-        : undefined,
-    ),
+    openOutbox(props.unsaved, workspace, accountId, onSessionEnded),
   );
   const [result, setResult, reload] = useAnswer<ChannelList>(
     channelApi.list,

@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { SavedFile } from "./messages";
 import { createUploads, type UploadResult } from "./uploads";
 
@@ -16,6 +16,7 @@ function setup() {
   }[] = [];
   const removed: string[] = [];
   let open = true;
+  let there = false;
   let last = 0;
   const uploads = createUploads(
     {
@@ -52,6 +53,7 @@ function setup() {
       remove: async (id) => {
         removed.push(id);
       },
+      isThere: async () => there,
     },
     () => open,
   );
@@ -59,7 +61,10 @@ function setup() {
   const close = () => {
     open = false;
   };
-  return { uploads, started, removed, states, close };
+  const connect = () => {
+    there = true;
+  };
+  return { uploads, started, removed, states, close, connect };
 }
 const failed: UploadResult = { ok: false, message: "No connection." };
 
@@ -173,4 +178,30 @@ test("when the page closes, uploads stop and can be tried again", async () => {
   expect(started[0]?.stopped).toBe(true);
   await started[0]?.finish({ ok: false, message: "Stopped." });
   expect(uploads.waiting(place)).toMatchObject([{ state: "failed" }]);
+});
+
+test("without a connection, a file goes up by itself when the server answers, and only once", async () => {
+  vi.useFakeTimers();
+  const { uploads, started, states, connect } = setup();
+  const lost: UploadResult = { ...failed, unreachable: true };
+  const finish = async (at: number, result?: UploadResult) => {
+    const finished = started[at]?.finish(result);
+    await vi.advanceTimersByTimeAsync(0);
+    await finished;
+  };
+  uploads.add(place, [file("1")]);
+  await finish(0, lost);
+  expect(uploads.waiting(place)[0]?.problem).toMatch(/by itself/);
+  uploads.wake(); // someone looks at the page, but the server is still away
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(started).toHaveLength(1);
+  connect();
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(states()).toEqual(["uploading"]);
+  await finish(1, lost);
+  uploads.wake();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(started).toHaveLength(2);
+  expect(uploads.waiting(place)[0]?.problem).toBe("No connection.");
+  vi.useRealTimers();
 });

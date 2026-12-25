@@ -23,6 +23,7 @@ import { focusOn } from "./focus";
 import { JoinAsMyself } from "./JoinPages";
 import { KeptText } from "./KeptText";
 import { NotLoaded } from "./NotLoaded";
+import { openLeftOutboxes } from "./openOutbox";
 import { Home, NotFound } from "./pages";
 import { HomeSwitcher } from "./QuickSwitcher";
 import { remembered } from "./remembered";
@@ -110,7 +111,8 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
       ({ accountId, workspaceId }) =>
         accountId === account.id && !open.has(workspaceId),
     );
-  }, [list, account.id, unsaved]);
+    openLeftOutboxes(unsaved, list, account.id, onSessionEnded);
+  }, [list, account.id, unsaved, onSessionEnded]);
 
   // Decided once, with the first list. Later, Home is always Home, also with the back button.
   const location = useLocation();

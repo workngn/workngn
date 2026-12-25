@@ -1,21 +1,9 @@
 import { expect } from "@playwright/test";
+import { choose, text } from "./choosing";
 import { startTeam, test } from "./journey";
 import { openAccount } from "./menu";
 import type { Person } from "./person";
-
-const text = (name: string, words = "hello") => ({
-  name,
-  mimeType: "text/plain",
-  buffer: Buffer.from(words),
-});
-
-type Chosen = { name: string; mimeType: string; buffer: Buffer };
-
-async function choose({ page, button }: Person, files: Chosen[]) {
-  const chooser = page.waitForEvent("filechooser");
-  await button("Add files").click();
-  await (await chooser).setFiles(files);
-}
+import { refuse } from "./refusal";
 
 /** Drops or pastes files on the box to write in, as the browser would tell the page. */
 const give = (
@@ -142,19 +130,21 @@ test("what can't be sent says why, and the text stays", {
   const { page, writeBox } = ana;
   await page.getByRole("link", { name: /^# general/ }).click();
   const files = "**/api/v1/workspaces/*/files";
-  await page.route(files, (route) => route.abort());
+  await page.route(files, refuse);
   await writeBox.fill("Look at this");
   await choose(ana, [text("a.txt")]);
-  await expect(page.getByText("The server can't be reached.")).toBeVisible();
+  await expect(page.getByText("Something went wrong here.")).toBeVisible();
   await writeBox.press("Enter");
-  await expect(page.getByText(/Nothing was sent\./)).toBeVisible();
+  await expect(
+    page.getByText('Nothing was sent. "a.txt" isn\'t uploaded.'),
+  ).toBeVisible();
   await expect(writeBox).toHaveValue("Look at this");
 
   await page.unroute(files);
   await ana.button("Try again with a.txt").focus();
   await ana.button("Try again with a.txt").click();
   await expect(writeBox).toBeFocused();
-  await expect(page.getByText("The server can't be reached.")).toBeHidden();
+  await expect(page.getByText("Something went wrong here.")).toBeHidden();
   // A screen reader says it too.
   const spoken = page.getByRole("status");
   await expect(spoken.getByText("a.txt is ready to send.")).toHaveCount(1);

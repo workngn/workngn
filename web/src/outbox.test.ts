@@ -271,6 +271,7 @@ test("files go with their message by their IDs, and go up again if the server cl
         stop: () => {},
       }),
       remove: async (id) => removed.push(id),
+      isThere: async () => true,
     },
   );
   const place = { channelId: "general" };
@@ -441,6 +442,7 @@ test("a message from long ago doesn't go out by itself", async () => {
   keeper.write({
     entries: [{ ...general, id: "1", text: "Lunch?", writtenAt: 1 }],
     drafts: [],
+    waiting: [],
   });
   const send = vi.fn(async () => saved("1", "Lunch?"));
   const outbox = createOutbox(send, () => true, undefined, keeper);
