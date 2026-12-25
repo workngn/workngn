@@ -3,6 +3,7 @@ import { type Computer, toolNames } from "./computers";
 import type { Message } from "./messages";
 import { pausedWords } from "./questions";
 import { mustWait } from "./readiness";
+import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import type { AgentText, Preview, Run } from "./tickets";
 
@@ -215,13 +216,6 @@ const isTooEarly = (run: Run, agent: Agent, computers: Computer[]) =>
     run.tool ?? "claude",
   );
 
-const dayAndTime = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
 function waitingWords(
   run: Run,
   agent: Agent | undefined,
@@ -241,7 +235,7 @@ function waitingWords(
   if (agent?.status === "needs_computer")
     return `It waits until ${agent.ownerName} chooses a computer for it.`;
   if (agent && run.pausedUntil)
-    return `It waits because agents on ${agent.computerName} have reached the cost limit for today. It goes on after ${dayAndTime.format(new Date(run.pausedUntil))}.`;
+    return `It waits because agents on ${agent.computerName} have reached the cost limit for today. It goes on after ${sentWhen(new Date(run.pausedUntil))}.`;
   if (agent) return `It waits for its turn on ${agent.computerName}.`;
   return "It waits for its turn.";
 }

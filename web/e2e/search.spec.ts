@@ -217,3 +217,13 @@ test("Bo keeps his place when Ana deletes messages in chat and search", {
   await remove("Plan three");
   await expect(bo.heading("Search")).toBeFocused();
 });
+
+test("search keeps list numbers and literal code", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("7) Check `<@channel>`\n9) Finish");
+  await ana.hasSentAll();
+  await searchOf(bo).find("Check");
+  await expect(searchOf(bo).results).toContainText(
+    "7) Check <@channel> 9) Finish",
+  );
+});

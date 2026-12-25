@@ -1,3 +1,4 @@
+import { cent } from "./money";
 import type { Run } from "./tickets";
 
 /** How long a run worked and what it cost, such as "after 12 min, about US$1.40". Nothing if it never worked. */
@@ -21,8 +22,14 @@ export function totalWords(runs: Run[]): string | undefined {
   );
   const start = `${worked.length} runs${now ? " before this one" : ""}, ${timeWords(long)}`;
   if (unknown === 0) return `${start}, ${moneyWords(cost)}`;
-  if (cost === 0) return `${start}. Their cost isn't known`;
-  return `${start}, at least ${dollars(cost)}. The cost of ${unknown} ${unknown === 1 ? "run" : "runs"} isn't known`;
+  // Add in billionths of a dollar, as the usage report does. Even 0.29 * 100 falls short of 29.
+  const billionths = known.reduce(
+    (sum, one) => sum + Math.floor(one * 1_000_000_000),
+    0,
+  );
+  const cents = Math.floor(billionths / cent);
+  if (cents === 0) return `${start}. Their cost isn't known`;
+  return `${start}, at least ${dollars(cents / 100)}. The cost of ${unknown} ${unknown === 1 ? "run" : "runs"} isn't known`;
 }
 
 /**

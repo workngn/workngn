@@ -509,3 +509,28 @@ test("a message without text shows the names of its files as they are", () => {
   const page = one({ message: { ...message, text: "", files } });
   expect(page).toContain("the_plan.pdf, *b*.pdf");
 });
+
+test("a preview names people only outside code", () => {
+  const tag = `<@person:${id}>`;
+  const code = `\`${tag}\`\n\`\`\`\n<@channel>\n\`\`\``;
+  expect(preview(mentioning(`${tag} <@channel> ${code}`))).toBe(
+    `@Bo @channel ${code}`,
+  );
+});
+
+test("longer code delimiters also protect mentions in a preview", () => {
+  const code =
+    "``a ` <@channel> ` b`` and ``<@channel>``\n~~~\n<@channel>\n~~~";
+  expect(preview(mentioning(code))).toBe(code);
+});
+
+test("a backtick that starts no code leaves the names in a preview", () => {
+  const tag = `<@person:${id}>`;
+  for (const [typed, shown] of [
+    [`It\`s ${tag}`, "It`s @Bo"],
+    [`\`\`\`make\`\`\` ${tag}`, "```make``` @Bo"],
+    [`one \`\n\ntwo \` ${tag}`, "one `\n\ntwo ` @Bo"],
+    [`\`\`\`\nmake\n\`\`\`\n${tag}`, "```\nmake\n```\n@Bo"],
+  ] as const)
+    expect(preview(mentioning(typed))).toBe(shown);
+});

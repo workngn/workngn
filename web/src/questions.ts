@@ -2,13 +2,10 @@ import { mayDoWords } from "./accept";
 import type { Agent } from "./agents";
 import { needsYes, type RunQuestion } from "./asking";
 import type { Message } from "./messages";
+import { runTime } from "./runTime";
 import type { Run } from "./tickets";
 
-const clock = new Intl.DateTimeFormat(undefined, {
-  hour: "numeric",
-  minute: "2-digit",
-});
-export const timeOf = (time: string) => clock.format(new Date(time));
+export const timeOf = (time: string) => runTime(time);
 
 /** The question that still waits, or nothing. */
 export const openQuestion = (run: Run): RunQuestion | undefined =>

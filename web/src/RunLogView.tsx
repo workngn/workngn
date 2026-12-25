@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { LinesChanged, RunLine, RunLog } from "./design";
 import { joinOutputs, type LogStep } from "./runLog";
+import { runTime } from "./runTime";
 import type { LogLine, Run, Tickets } from "./tickets";
 
 const askEvery = 2000; // milliseconds, while the agent works
@@ -70,10 +71,7 @@ function Line({ step }: { step: LogStep }) {
   return (
     <RunLine
       kind={line.kind}
-      time={new Date(line.happenedAt).toLocaleTimeString([], {
-        hour: "2-digit",
-        minute: "2-digit",
-      })}
+      time={runTime(line.happenedAt, "log")}
       result={
         changed ? (
           <LinesChanged added={line.added} removed={line.removed} />

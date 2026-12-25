@@ -122,3 +122,10 @@ test("the title keeps a mention in the middle", () => {
 test("the title keeps a mention when it is the whole message", () => {
   expect(titleFrom({ text: "<@person:b>", mentions })).toBe("@Bo");
 });
+
+test("a title keeps mentions inside code as typed", () => {
+  expect(titleFrom({ text: "Tell <@person:a> `<@person:a>`", mentions })).toBe(
+    "Tell @Ana <@person:a>",
+  );
+  expect(title("```\n<@channel>\n```")).toBe("<@channel>");
+});

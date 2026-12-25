@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Agent } from "./agents";
 import type { Computer } from "./computers";
 import {
@@ -66,11 +66,6 @@ test("a waiting run says what it waits for", () => {
   expect(canWake({ ...run, textChanged: true }, mine, "me", [])).toBe(false);
   expect(words("needs_computer")).toContain("until Bo chooses");
   expect(words("online")).toContain("turn on Laptop");
-  const paused = { ...run, pausedUntil: "2026-12-25T00:00:00Z" };
-  const online = { ...agent, status: "online" } as Agent;
-  expect(runWords(paused, online, "PAY-1", "me", [])).toMatch(
-    /cost limit for today\. It goes on after .*2[45]/,
-  );
   const blockedBy = { tickets: ["PAY-2", "OPS-7"], unseen: true };
   expect(runWords({ ...run, blockedBy }, mine, "PAY-1", "me", [])).toBe(
     "It waits, because this ticket is blocked by PAY-2, OPS-7 and a ticket that you can't see. It starts by itself when nothing blocks the ticket any more.",
@@ -84,6 +79,24 @@ test("a waiting run says what it waits for", () => {
   ).toBe(
     "No folder is approved for PAY on Laptop yet, so it waits. To approve one, Bo runs this there: workbench-runner allow PAY <folder>",
   );
+});
+
+test("a run over the day's cost limit says when it goes on", () => {
+  const until = new Date(2026, 11, 25);
+  const paused = { ...run, pausedUntil: until.toISOString() };
+  const online = { ...agent, status: "online" } as Agent;
+  vi.useFakeTimers({ now: new Date(2026, 11, 24, 15) });
+  try {
+    expect(runWords(paused, online, "PAY-1", "me", [])).toMatch(
+      /cost limit for today\. It goes on after .*25.*12:00/,
+    );
+    vi.setSystemTime(until); // the day itself is left out
+    expect(runWords(paused, online, "PAY-1", "me", [])).toMatch(
+      /It goes on after 12:00/,
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a run says so when agents can't work on the computer yet", () => {
@@ -333,4 +346,9 @@ test("a stopped run names the person, and nobody if only the computer stopped it
   const words = (one: Run) => runWords(one, agent, "APP-12", "me", []);
   expect(words({ ...stopped, stoppedBy: "Bo" })).toBe("Bo stopped it.");
   expect(words(stopped)).toMatch(/^Its computer stopped it\./);
+});
+
+test("a run that waits until another year shows the year", () => {
+  const paused = { ...run, pausedUntil: "2099-06-01T12:00:00Z" };
+  expect(runWords(paused, agent, "PAY-1", "me", [])).toContain("2099");
 });

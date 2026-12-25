@@ -333,9 +333,8 @@ function readInline(
 export const mentionPattern =
   /<@person:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>|<@agent:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>|<@channel>/g;
 
-/** A person or an agent with this ID in a text. */
-export const mentionOf = (id: string) =>
-  new RegExp(`<@(?:person|agent):${id}>`, "g");
+/** Match names for display, including short IDs. Only mentionPattern decides who is mentioned. */
+export const displayMention = /<@(?:(?:person|agent):([^>\s]+)|channel)>/g;
 
 /** The library can cut text anywhere, so this looks at pieces that follow each other as one. */
 function findMentions(parts: Inline[]): Inline[] {
@@ -484,12 +483,15 @@ function safeAddress(typed: string) {
   return url && schemes.includes(url.protocol) ? url : undefined;
 }
 
-export const textOf = (parts: Inline[]): string =>
+export const textOf = (
+  parts: Inline[],
+  words = (text: string) => text,
+): string =>
   parts
     .map((part) => {
-      if (typeof part === "string") return part;
-      if (part.kind === "mention") return part.typed;
-      return part.kind === "code" ? part.text : textOf(part.parts);
+      if (typeof part === "string") return words(part);
+      if (part.kind === "mention") return words(part.typed);
+      return part.kind === "code" ? part.text : textOf(part.parts, words);
     })
     .join("");
 

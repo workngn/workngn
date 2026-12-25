@@ -1,5 +1,5 @@
 import type { Channel } from "./channels";
-import { type Block, type Inline, readMessage } from "./formatting";
+import { type Block, displayMention, readMessage, textOf } from "./formatting";
 import type { Message } from "./messages";
 import type { Project } from "./projects";
 
@@ -46,50 +46,44 @@ export function titleFrom(message: Pick<Message, "text" | "mentions">): string {
     /^\s*(?:<@(?:(?:person|agent):[^>\s]+|channel)>[\s,:]*)+/,
     "",
   );
-  const text = (subject || message.text)
-    .replaceAll("<@channel>", "@channel")
-    .replace(
-      /<@(?:person|agent):([^>\s]+)>/g,
-      (_, id) => `@${names.get(id) ?? "someone"}`,
+  const named = (text: string) =>
+    text.replace(displayMention, (_, id) =>
+      id ? `@${names.get(id) ?? "someone"}` : "@channel",
     );
-  const line = firstLine(readMessage(text)).replace(/\s+/g, " ").trim();
+  const line = firstLine(readMessage(subject || message.text), named)
+    .replace(/\s+/g, " ")
+    .trim();
   const letters = [...line]; // an emoji counts as one
   if (letters.length <= titleLimit) return line;
   const start = letters.slice(0, titleLimit - 1).join("");
   return `${start.replace(/\s+\S*$/, "")}…`; // no half words, unless it is all one word
 }
 
-function firstLine(blocks: Block[]): string {
+function firstLine(blocks: Block[], named: (text: string) => string): string {
   for (const block of blocks) {
-    const line = lineOf(block);
+    const line = lineOf(block, named);
     if (line) return line;
   }
   return "";
 }
 
-function lineOf(block: Block): string {
+function lineOf(block: Block, named: (text: string) => string): string {
   switch (block.kind) {
     case "text":
-      return firstOf(plain(block.parts));
+      return firstOf(textOf(block.parts, named));
     case "code":
       return firstOf(block.text);
     case "quote":
-      return firstLine(block.blocks);
+      return firstLine(block.blocks, named);
     case "list":
-      return firstLine(block.items.flat());
+      return firstLine(block.items.flat(), named);
     case "numbers":
-      return firstLine(block.items.flatMap((item) => item.blocks));
+      return firstLine(
+        block.items.flatMap((item) => item.blocks),
+        named,
+      );
   }
 }
 
 const firstOf = (text: string) =>
   text.split("\n").find((line) => line.trim() !== "") ?? "";
-
-const plain = (parts: Inline[]): string =>
-  parts
-    .map((part) => {
-      if (typeof part === "string") return part;
-      if (part.kind === "code") return part.text;
-      return part.kind === "mention" ? part.typed : plain(part.parts);
-    })
-    .join("");

@@ -2,6 +2,7 @@ import { useCallback, useEffect } from "react";
 import { Link } from "react-router";
 import { AgentUse, AgentUses, Disclosure } from "./design";
 import { isWriting, lookupLine, lookupsName } from "./lookups";
+import { runTime } from "./runTime";
 import type { Lookup, LookupList, Run, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
 
@@ -59,10 +60,7 @@ function Uses(props: { name: string; list: Lookup[]; base: string }) {
           <AgentUse
             key={one.number}
             kind={kind}
-            time={new Date(one.askedAt).toLocaleTimeString([], {
-              hour: "numeric",
-              minute: "2-digit",
-            })}
+            time={runTime(one.askedAt)}
             result={
               link ? (
                 <Link to={link.to}>
