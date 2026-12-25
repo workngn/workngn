@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -58,15 +59,26 @@ func TestWhatAgentsUsed(t *testing.T) {
 	ticket := func(person *browser) string {
 		return person.createTicket(project, `{"id":"`+newID()+`","title":"Secret plan"}`).Id
 	}
-	now := time.Now().UTC()
-	month := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-	before := month.AddDate(0, -1, 0)
-	name := func(month time.Time) string { return month.Format("2006-01") }
-
-	empty := ana.agentUse(acme, "")
-	if empty.Month != name(month) || len(empty.Months) != 1 || empty.Total.Runs != 0 || empty.People == nil || len(*empty.People) != 0 {
+	const layout = "2006-01"
+	// The default month can change during a request. Check it against both ends.
+	current := func() api.AgentUse {
+		t.Helper()
+		start := time.Now().UTC().Format(layout)
+		use := ana.agentUse(acme, "")
+		if use.Month != start && use.Month != time.Now().UTC().Format(layout) {
+			t.Fatalf("unexpected default month %s", use.Month)
+		}
+		return use
+	}
+	empty := current()
+	if len(empty.Months) != 1 || empty.Months[0] != empty.Month || empty.Total.Runs != 0 || empty.People == nil || len(*empty.People) != 0 {
 		t.Fatalf("at the start: %+v", empty)
 	}
+	month, err := time.Parse(layout, empty.Month)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before := month.AddDate(0, -1, 0).Format(layout)
 	hers, his := ticket(ana), ticket(bo)
 	// It waited for an answer, over the end of a month. Each part counts where it began, also if that is a second before.
 	ana.oldRun(hers, claude.Id, laptop.id, "finished", "opus-5", stretch{month.Add(-time.Second), 10, 0.5}, stretch{month, 20, 1.25})
@@ -75,9 +87,15 @@ func TestWhatAgentsUsed(t *testing.T) {
 	bo.oldRun(ticket(bo), claude.Id, laptop.id, "working", "", stretch{month, 0, nil}) // isn't over
 	bo.waitingRun(ticket(bo), claude.Id)
 
-	all := ana.agentUse(acme, "")
-	if len(all.Months) != 2 || all.Months[0] != name(month) || all.Months[1] != name(before) {
-		t.Errorf("months: %v", all.Months)
+	all := current()
+	months := []string{empty.Month, before}
+	if all.Month != empty.Month {
+		// Midnight passed while the runs were being added. Ask for their month by name.
+		months = append([]string{all.Month}, months...)
+		all = ana.agentUse(acme, "?month="+empty.Month)
+	}
+	if all.Month != empty.Month || !slices.Equal(all.Months, months) {
+		t.Errorf("month %s, months %v", all.Month, all.Months)
 	}
 	if want := (api.AgentUseLine{Runs: 3, UnknownCost: 2, Seconds: 27 * 60, Cost: 1_350_000_000}); all.Total != want {
 		t.Errorf("total: %+v", all.Total)
@@ -96,7 +114,7 @@ func TestWhatAgentsUsed(t *testing.T) {
 			t.Errorf("got  %s\nwant %s", one.got, one.want)
 		}
 	}
-	if old := ana.agentUse(acme, "?month="+name(before)); old.Total != (api.AgentUseLine{Runs: 1, Seconds: 600, Cost: 500_000_000}) {
+	if old := ana.agentUse(acme, "?month="+before); old.Total != (api.AgentUseLine{Runs: 1, Seconds: 600, Cost: 500_000_000}) {
 		t.Errorf("the month before: %+v", old.Total)
 	}
 	ana.expect("GET", acme+"/agent-use?month=12-2026", "", 400, "must look like 2026-12")

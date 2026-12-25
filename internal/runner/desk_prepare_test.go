@@ -376,13 +376,15 @@ func waitForFile(t *testing.T, path string) {
 	}
 }
 
+const prepareSleeper = `sleep 90 & echo $! >"$HOME/process number"; wait`
+
 // A failure and a stop leave neither a program nor a copy behind. Nothing here runs longer than 90 seconds.
 func TestAPrepareCommandThatDoesNotFinish(t *testing.T) {
 	w, project, _ := aProject(t)
 	if err := w.allow("APP", project, "yes"); err != nil {
 		t.Fatal(err)
 	}
-	number := filepath.Join(w.runner.home, "number")
+	number := filepath.Join(w.runner.home, "process number")
 	choose := func(command string) {
 		t.Helper()
 		if _, err := w.rules(true, "main", command, "go test *", "", "", "", "", "yes"); err != nil {
@@ -406,7 +408,7 @@ func TestAPrepareCommandThatDoesNotFinish(t *testing.T) {
 	}
 	leftOver()
 
-	choose("sleep 90 & echo $! >" + number + "; wait")
+	choose(prepareSleeper)
 	second := aRun
 	second.Id, second.Number = secondRun, 2
 	a, _ = w.begin(second)
@@ -445,14 +447,31 @@ func TestKilledWhilePreparing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	number := filepath.Join(home, "number")
-	runner := exec.Command(self, dying, home, w.runner.store.folder, project, "sleep 90 & echo $! >"+number+"; wait")
+	number := filepath.Join(home, "process number")
+	runner := exec.CommandContext(t.Context(), self, dying, home, w.runner.store.folder, project, prepareSleeper)
 	if err := runner.Start(); err != nil {
 		t.Fatal(err)
 	}
+	defer func() {
+		if runner.ProcessState == nil {
+			runner.Process.Kill()
+			runner.Wait()
+		}
+	}()
 	waitForFile(t, number)
-	time.Sleep(1200 * time.Millisecond) // the helper writes the list about once a second
+	pid, _ := alive(t, number)
 	record := d.prepareRecord(oneRun)
+	for start := time.Now(); ; time.Sleep(10 * time.Millisecond) {
+		var list struct{ Family []process.Process }
+		data, err := os.ReadFile(record)
+		if err == nil && json.Unmarshal(data, &list) == nil &&
+			slices.ContainsFunc(list.Family, func(p process.Process) bool { return p.PID == pid }) {
+			break
+		}
+		if time.Since(start) > patient {
+			t.Fatalf("the helper never listed process %d", pid)
+		}
+	}
 	if err := errors.Join(process.SignalHelper(record, syscall.SIGSTOP), runner.Process.Kill(), process.SignalHelper(record, syscall.SIGKILL)); err != nil {
 		t.Fatal(err)
 	}
