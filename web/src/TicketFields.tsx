@@ -53,16 +53,34 @@ type Send = (changes: TicketChanges) => Promise<TicketResult>;
 function Choice(props: {
   label: string;
   value: string;
+  /** What a person reads for this value. */
+  word: string;
   save: (value: string) => Promise<TicketResult>;
   children: ReactNode;
 }) {
   const next = useRef<string>(undefined);
+  const mine = useRef(false); // from the choice of this person until the ticket has it
   const busy = useRef(false);
   const [chosen, setChosen] = useState<string>();
   const [problem, setProblem] = useState("");
+  const [news, setNews] = useState("");
+
+  // The field changes without a sound when someone else, or an agent, changes the ticket.
+  const { label, value, word } = props;
+  const known = useRef(value);
+  useEffect(() => {
+    if (known.current === value) return;
+    known.current = value;
+    if (!mine.current) setNews(`${label} is now ${word}`);
+  }, [label, value, word]);
+  useEffect(() => {
+    if (chosen === undefined) mine.current = false; // the ticket was drawn before or with this
+  }, [chosen]);
 
   async function choose(value: string) {
     next.current = value;
+    mine.current = true;
+    setNews("");
     setChosen(value);
     setProblem("");
     if (busy.current) return;
@@ -79,15 +97,20 @@ function Choice(props: {
   }
 
   return (
-    <ChoiceField
-      label={props.label}
-      value={chosen ?? props.value}
-      onChange={(event) => choose(event.target.value)}
-      problem={problem}
-      aria-busy={chosen !== undefined}
-    >
-      {props.children}
-    </ChoiceField>
+    <>
+      <ChoiceField
+        label={props.label}
+        value={chosen ?? props.value}
+        onChange={(event) => choose(event.target.value)}
+        problem={problem}
+        aria-busy={chosen !== undefined}
+      >
+        {props.children}
+      </ChoiceField>
+      <p className="w-hidden-text" role="status">
+        {news}
+      </p>
+    </>
   );
 }
 
@@ -128,6 +151,7 @@ export function TicketChoices(props: ChoicesProps) {
         <Choice
           label="Status"
           value={ticket.status}
+          word={statusWords[ticket.status]}
           save={(value) => send({ status: value as Status })}
         >
           {options(statusWords)}
@@ -135,6 +159,7 @@ export function TicketChoices(props: ChoicesProps) {
         <Choice
           label="Priority"
           value={ticket.priority}
+          word={priorityWords[ticket.priority]}
           save={(value) => send({ priority: value as Priority })}
         >
           {options(priorityWords)}
@@ -142,6 +167,7 @@ export function TicketChoices(props: ChoicesProps) {
         <Choice
           label="Assignee"
           value={assignee ? choiceOf(assignee) : ""}
+          word={assignee?.name ?? "Nobody"}
           save={(value) => {
             const [kind, id = ""] = value.split(":");
             return send(

@@ -31,6 +31,18 @@ async function startClaude(
   await person.button("Start Claude").click();
 }
 
+/** Runs in the page. Marks it as soon as a line appears in a log that is read out. */
+function listenToLog() {
+  new MutationObserver((changes) => {
+    for (const { target, addedNodes } of changes) {
+      const log =
+        target instanceof Element && target.closest(".w-log:not([aria-live])");
+      if (log && addedNodes.length > 0)
+        document.documentElement.setAttribute("data-heard", "yes");
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+}
+
 test("An agent asks, Ana finds it in her inbox, and it goes on with her answer", async ({
   open,
   newRunner,
@@ -52,10 +64,16 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
 
   const inbox = ana.page.getByRole("link", { name: /^Inbox/ });
   await inbox.click();
+  await ana.page.evaluate(listenToLog);
   const asks = main(ana)
     .getByRole("listitem")
     .filter({ hasText: "Claude needs you on PAY-1" });
   await asks.getByRole("link", { name: "Open question" }).click();
+  // A screen reader doesn't read the whole old log out, only what comes from now on.
+  const log = main(ana).getByRole("log", { name: "Log of run 1" });
+  await expect(log).toContainText("I'm looking at it.");
+  await expect(log).not.toHaveAttribute("aria-live", "off");
+  await expect(ana.page.locator("html")).not.toHaveAttribute("data-heard");
   await card(ana).getByRole("radio", { name: "The older one" }).check();
   await ana.button("Answer Claude").click();
   await expect(card(ana)).toHaveCount(0);
@@ -69,6 +87,8 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
   await expect(main(ana)).toContainText("It says that it has finished.");
   await expect(main(ana)).toContainText("Claude says");
   await expect(line).toHaveCount(0);
+  // The keyboard goes on at the run, not at the top of the page.
+  await expect(main(ana).locator(".ticket-runs > li")).toBeFocused();
   await inbox.click();
   await expect(main(ana)).toContainText("Claude finished PAY-1");
   await expect(asks).toHaveCount(0);

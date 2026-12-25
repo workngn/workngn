@@ -9,17 +9,14 @@ export function focusOn(element: HTMLElement | null | undefined) {
   element.focus({ preventScroll: true });
 }
 
-/** A ref releases the button before React draws its replacement. */
-export function onFocusLost(
-  button: HTMLButtonElement | null,
-  move: () => void,
-) {
-  if (!button) return;
+/** A ref releases the element before React draws its replacement. */
+export function onFocusLost(element: HTMLElement | null, move: () => void) {
+  if (!element) return;
   return () => {
-    const page = button.ownerDocument;
-    if (page.activeElement !== button) return;
+    const page = element.ownerDocument;
+    if (page.activeElement !== element) return;
     queueMicrotask(() => {
-      if (!button.isConnected && page.activeElement === page.body) move();
+      if (!element.isConnected && page.activeElement === page.body) move();
     });
   };
 }
