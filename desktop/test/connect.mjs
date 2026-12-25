@@ -2,7 +2,14 @@
 // and once like a hostile one. Usage: desktop/check.sh
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import {
@@ -10,7 +17,9 @@ import {
   finish,
   folder,
   health,
+  linux,
   locked,
+  name,
   open,
   pause,
   prepare,
@@ -458,4 +467,142 @@ test("limits are saved only from the app's own window", async () => {
     typed.map((line) => JSON.parse(line).limits),
     [{ ...limits, minutes: "30" }],
   );
+});
+
+// Not in one piece, see pretend/main.go.
+const madeUp = ["sk-ant-api03", "made", "up", "0123456789"].join("-");
+/** A connected computer whose person looks at the programs, and then does with the key what the workspace's name says. */
+const key = (person, state, script = "", question = {}) =>
+  begin(
+    {
+      connected: true,
+      workspace: `Key ${person}`,
+      run: [{ kind: "online" }, "stay"],
+      check: [
+        {
+          kind: "tools",
+          git: "ready",
+          claude: "ready",
+          version: "2.1.358",
+          key: state,
+        },
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      key: [
+        {
+          kind: "keyQuestion",
+          saved: state,
+          text: "Every run costs money.",
+          ...question,
+        },
+        "key",
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      "key --delete": [
+        {
+          kind: "ended",
+          reason: "done",
+          text: "Done. It still works at Anthropic.",
+        },
+      ],
+    },
+    `await pause(500); await ask("connect"); ${script}`, // brings up the app's own window
+  );
+const checks = () => log().filter((line) => line === "[check --app]").length;
+const keySteps = () => log().filter((line) => line.includes("key"));
+
+/** Looks into every file that the app and its pages have written. */
+function searchForTheKey() {
+  let files = 0;
+  for (const place of [
+    folder,
+    ...(linux
+      ? [".local/share", ".cache"]
+      : ["WebKit", "Caches", "Logs", "HTTPStorages"].map(
+          (one) => `Library/${one}`,
+        )
+    ).map((one) => join(homedir(), one, name)),
+  ]) {
+    let found = [];
+    try {
+      found = readdirSync(place, { recursive: true, withFileTypes: true });
+    } catch {} // not every place exists
+    for (const file of found.filter((one) => one.isFile())) {
+      const path = join(file.parentPath, file.name);
+      let content = Buffer.alloc(0);
+      try {
+        content = readFileSync(path);
+      } catch {} // the system has just deleted it
+      files++;
+      for (const kind of ["utf8", "utf16le"])
+        assert.ok(!content.includes(Buffer.from(madeUp, kind)), path);
+    }
+  }
+  assert.ok(files > 2, "it found nothing to look into");
+}
+
+test("a key goes to the runner and is shown and written nowhere, also after a wrong one", async () => {
+  for (const state of ["missing", "there"]) {
+    await key("save", state);
+    // The last check comes only if the window shows how it ended, and nothing of the key.
+    await until("the third check", () => checks() === 3);
+    assert.deepEqual(keySteps(), [
+      "[key --app]",
+      "another key",
+      "[key --app]",
+      "the right key",
+    ]);
+    await stop();
+    searchForTheKey();
+  }
+});
+
+test("deleting the key asks first", async () => {
+  await key("delete", "there");
+  await until("the third check", () => checks() === 3);
+  assert.deepEqual(keySteps(), ["[key --app --delete]"]);
+});
+
+test("going back sends no key", async () => {
+  await key("cancel", "missing");
+  await until("the second check", () => checks() === 2);
+  assert.deepEqual(keySteps(), ["[key --app]", "no key"]);
+  await key("leave", "missing");
+  await until("the end", () => log().includes("stopped in order"));
+  assert.deepEqual(keySteps(), ["[key --app]"]);
+});
+
+test("what the person must know is shown in full, or there is no form", async () => {
+  await key("save", "missing", "", { text: "x".repeat(1001) });
+  await until("the end", () => log().includes("stopped in order"));
+  assert.deepEqual(keySteps(), ["[key --app]"]);
+});
+
+test("a runner without a place for a key gets no question", async () => {
+  await key("save", "unsupported");
+  await until("the check", () => checks() === 1);
+  await pause(2000);
+  assert.deepEqual(keySteps(), []);
+});
+
+test("a page can't send, ask for or delete a key, and closing the app sends none", async () => {
+  const page = await key(
+    "nobody",
+    "there",
+    `await pause(4000); const tries = [await ask("own_key"), await ask("own_delete_key")];
+     for (let number = 0; number < 4; number++) tries.push(await ask("own_save_key", { number, key: "made-up" }));
+     tries.push(await ask("connect")); tell("/tries", tries);`,
+  );
+  const tries = await page.told("/tries");
+  for (const result of tries.slice(0, -1))
+    assert.match(result, /^refused: .*not allowed/);
+  assert.match(tries.at(-1), /^refused: /);
+  assert.deepEqual(keySteps(), ["[key --app]"]); // still open
+  assert.ok(!log().includes('{"kind":"stop"}'));
+  for (const id of running()) execFileSync("kill", ["-9", String(id)]);
+  await until(
+    "both ends",
+    () => log().filter((line) => line === "stopped in order").length === 2,
+  );
+  assert.deepEqual(keySteps(), ["[key --app]"]);
 });

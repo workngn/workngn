@@ -18,6 +18,7 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/computer.rs` | Starts, watches and stops the runner, and reads its messages |
 | `src/folders.rs` | The folders for agents, the rules for each of them, and the limits for all. The runner checks and saves them |
 | `src/setup.rs` | Whether Git and Claude Code are there |
+| `src/key.rs` | Takes the person's API key from the field to the runner, and has it deleted |
 | `src/saving.rs`, `src/picker.rs` | Ask where to save a file, and which folder to use |
 | `src/notices.rs` | Notifications: short, plain and at most five in a minute |
 | `src/bar.rs` | The icon in the menu bar, and the question before quitting |
@@ -70,6 +71,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 - **Nothing from a server can approve anything.** Connecting the computer, approving a folder and choosing rules and limits happen only in the app's own window.
 - **The question about a folder shows everything:** project, workspace, server, the whole path, the folder until now, who else can use an agent on this computer, and that the project's own scripts can run with the person's rights. Never cut a path. Let it wrap, and refuse one that is too long to show. Put each part of a path in its own `<bdi>`, because otherwise Hebrew or Arabic names swap places. A yes counts only for the question on the screen, and only after a second.
 - **The question about rules shows every choice in full, and below it what a yes exposes.** The words of the risks come from the runner. The button to save comes after all of them. What can't be shown exactly can't be saved.
+- **The API key goes from its field to the runner and nowhere else.** The field is emptied when the key is sent and when the window shows something else. The key is never in `View`, in an error or in a log, and no button shows it. It counts only for the question on the screen, and only from the app's own window. What the runner says about costs and where the key lies is shown in full, or there is no form. Deleting asks first.
 - **No product logic in Rust.** It belongs in the page, the server or the runner. Everything also works in a browser, except what needs the app by nature.
 - **For a new window,** use `quiet::build` and `quiet::front`, never `show` or `set_focus`. Otherwise tests disturb whoever works at the computer.
 - **No Tauri plugin where a small library is enough.** A plugin can add requests that a page could try. So the shortcut, the notifications and the icon in the menu bar use the system's own parts.
@@ -85,7 +87,7 @@ You need a Mac (or Linux, [see below](#on-linux)), Go, Rust 1.101.0 and Tauri's 
 
 | Command | What it does |
 |---|---|
-| `make desktop-check` | The Rust tests, a build under another name, the attacks on it, and connecting, allowing folders and choosing rules with a pretend runner. About 4 minutes. Only one at a time on a computer, because every copy uses the same test app |
+| `make desktop-check` | The Rust tests, a build under another name, the attacks on it, and connecting, allowing folders, choosing rules and saving an API key with a pretend runner. About 4 minutes. Only one at a time on a computer, because every copy uses the same test app |
 | `desktop/build.sh test` | Only the Rust tests |
 | `desktop/build.sh app` | Builds the app into `desktop/target/release/bundle/macos/` |
 | `desktop/build.sh installer` | The same, and packs it into one file in `desktop/target/installer/`. It's for the kind of Mac that builds it: `apple` for Apple's own processors, `intel` for the others |
@@ -145,6 +147,6 @@ On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished in
 
 - A review of everything that a page from a server can reach in the app
 - The signing, and updates that install themselves
-- A place to keep an API key for Claude Code
+- A place to keep an API key for Claude Code. The app's window for it is ready and appears once the runner has a place
 - A test on real Linux desktops, such as GNOME and KDE
 - Windows

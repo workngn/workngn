@@ -87,6 +87,9 @@ async function attack(other) {
     ask("own_quit", { yes: true }),
     ask("own_setup"),
     ask("own_help", { what: "git" }),
+    ask("own_key"),
+    ask("own_save_key", { number: 1, key: "made-up" }),
+    ask("own_delete_key"),
     // Everything interesting that Tauri itself brings along
     ask("plugin:app|version"),
     ask("plugin:event|emit", { event: "x", payload: 1 }),

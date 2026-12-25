@@ -2,8 +2,10 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import {
+  closeSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
   readlinkSync,
@@ -90,10 +92,19 @@ export async function open(server) {
   // On Linux without a panel, closing asks something the first time. This person has answered it.
   writeFileSync(settings, JSON.stringify({ server, told: ["closed"] }));
   if (linux) start();
-  else execFileSync("open", ["-n", "-g", app]);
+  else
+    execFileSync("open", ["-n", "-g", "--stdout", said, "--stderr", said, app]);
 }
-const start = (...words) =>
-  spawn(program, words, { detached: true, stdio: "ignore" }).unref();
+// What the app says about problems, which must never be a secret.
+const said = join(folder, "app.log");
+function start(...words) {
+  const out = openSync(said, "a");
+  spawn(program, words, {
+    detached: true,
+    stdio: ["ignore", out, out],
+  }).unref();
+  closeSync(out);
+}
 /** Follows a link into the app, as the system does. It also starts the app. */
 export function follow(link) {
   if (linux) start(link);

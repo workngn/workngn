@@ -54,6 +54,61 @@ setInterval(() => {
   button.click(); // somebody clicks twice
 }, 200);
 
+// The same for the API key. This person looks at the programs first.
+let last = "";
+setInterval(() => {
+  const seen = (id) => !document.getElementById(id).hidden;
+  const click = (id) => document.getElementById(id).click();
+  const person = document.getElementById("c-workspace").textContent;
+  if (!person.startsWith("Key ")) return;
+  const field = document.getElementById("y-key");
+  // Not in one piece, see pretend/main.go.
+  const madeUp = ["sk-ant-api03", "made", "up", "0123456789"].join("-");
+  if (seen("computer") && last === "") {
+    last = "looks";
+    return click("c-setup");
+  }
+  if (seen("setup")) {
+    const buttons = [...document.querySelectorAll("#s-lines button")];
+    const wanted = person.endsWith(" delete") ? "Delete" : /^(Add|Replace) key/;
+    const button = buttons.find((b) => b.textContent.match(wanted));
+    if (last === "looks" && button) {
+      last = "opens";
+      return button.click();
+    }
+    const note = document.getElementById("s-note").textContent;
+    const clean =
+      field.value === "" &&
+      !document.documentElement.outerHTML.includes(madeUp);
+    // Looks again as a sign that everything is right.
+    if (last === "sent" && button && clean && note.startsWith("The key is ")) {
+      last = "done";
+      click("s-again");
+    }
+    return;
+  }
+  if (seen("unkey")) {
+    last = "sent";
+    return click("d-yes"); // counts only after a second
+  }
+  if (!seen("key") || person.endsWith(" nobody")) return;
+  if (person.endsWith(" cancel")) {
+    field.value = madeUp;
+    return click("y-back");
+  }
+  if (person.endsWith(" leave")) {
+    field.value = madeUp;
+    return ask("own_folders", { open: false });
+  }
+  // The first try is wrong, and the second one comes only after the window has said so.
+  const said = document.getElementById("y-problem").textContent;
+  if (last === "opens" || (last === "wrong" && said.startsWith("This isn't"))) {
+    field.value = last === "opens" ? "hunter2" : ` ${madeUp}\n`;
+    last = last === "opens" ? "wrong" : "sent";
+    document.getElementById("key").requestSubmit();
+  }
+}, 200);
+
 // The same before quitting: the ticket's name says what this person does.
 setInterval(() => {
   if (document.getElementById("quit").hidden) return;

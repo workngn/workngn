@@ -214,11 +214,37 @@
       </form>
       <section id="setup" hidden>
         <h1 tabindex="-1">Programs for agents</h1>
+        <p id="s-note" role="status"></p>
         <p id="s-text" role="status"></p>
         <div id="s-lines"></div>
         <div class="w-buttons">
           <button class="w-button w-button-main" id="s-again" type="button">Check again</button>
           <button class="w-button" id="s-back" type="button">Back</button>
+        </div>
+      </section>
+      <form id="key" novalidate hidden>
+        <h1 tabindex="-1" id="y-title"></h1>
+        <p id="y-text"></p>
+        <div class="w-field">
+          <label class="w-field-label" for="y-key">API key</label>
+          <input class="w-field-input" id="y-key" type="password" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="y-hint y-problem" />
+          <p class="w-field-hint" id="y-hint">Paste the whole key. The app never shows it.</p>
+          <p class="w-field-problem" id="y-problem" role="alert"></p>
+        </div>
+        <div class="w-buttons">
+          <button class="w-button" id="y-back" type="button">Cancel</button>
+          <button class="w-button w-button-main" type="submit">Save key</button>
+        </div>
+      </form>
+      <section id="working" role="status" hidden>
+        <h1>One moment…</h1>
+      </section>
+      <section id="unkey" hidden>
+        <h1 tabindex="-1">Delete the API key?</h1>
+        <p>Agents can't start new work with Claude Code on this computer without a key. The key still works at Anthropic until you delete it there too.</p>
+        <div class="w-buttons">
+          <button class="w-button" id="d-yes" type="button">Delete key</button>
+          <button class="w-button w-button-main" id="d-no" type="button">Keep key</button>
         </div>
       </section>
       <section id="quit" hidden>
