@@ -291,7 +291,7 @@ func writeTicketProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, runs.ErrNotAllowed):
 		reply(http.StatusForbidden, api.AgentNotAllowed, "You can't start this agent here. It takes someone who may use it, and its owner must see the ticket too.")
 	case errors.Is(err, runs.ErrNeedsYes):
-		reply(http.StatusConflict, api.StartNeedsYes, "This starts an agent, so it needs your yes. Open the ticket and choose it there.")
+		reply(http.StatusConflict, api.StartNeedsYes, "This change would start an agent. Open the ticket to confirm it.")
 	case errors.Is(err, runs.ErrAgentArchived):
 		reply(http.StatusConflict, api.AgentArchived, "This agent is archived, so it can't work.")
 	case errors.Is(err, runs.ErrOpen):
@@ -302,7 +302,7 @@ func writeTicketProblem(w http.ResponseWriter, err error) {
 		// It doesn't say which one, because this person may not be able to see it.
 		reply(http.StatusConflict, api.ThreadHasTicket, "This thread already has a ticket.")
 	case errors.Is(err, tickets.ErrOtherPeople):
-		reply(http.StatusConflict, api.ThreadNotAllowed, "The thread and project have different readers. For a public thread, choose a public project. For a private thread, choose a project whose home is this channel.")
+		reply(http.StatusConflict, api.ThreadNotAllowed, "You can't link this thread to that project. For a public channel, choose a public project. For a private channel, choose a project that uses this channel as its home.")
 	case errors.Is(err, messages.ErrIsReply):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Only the first message of a thread can become a ticket.")
 	case errors.Is(err, tickets.ErrNotFound), errors.Is(err, runs.ErrNotFound):

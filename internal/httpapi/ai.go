@@ -437,7 +437,7 @@ func writeAnswerProblem(w http.ResponseWriter, err error, kind ai.Kind) {
 			"This could cost up to %s, and only %s of this month's limit for AI help is left. So nothing was sent. An owner can raise the limit.",
 			full.Highest.Up(), full.Left.Down()))
 	case errors.Is(err, ai.ErrNoPrice):
-		reply(http.StatusConflict, api.AiNoPrice, "Nobody knows what the chosen model costs, so nothing was sent. Ask an owner to enter its price.")
+		reply(http.StatusConflict, api.AiNoPrice, "We have no price for this model, so nothing was sent. Ask an owner to enter the price.")
 	case errors.Is(err, ai.ErrOff):
 		reply(http.StatusConflict, off, "An owner has turned this off, so nothing was sent.")
 	case errors.Is(err, ai.ErrOtherService):

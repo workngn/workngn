@@ -92,7 +92,7 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   );
   await question.getByText("See the text").click();
   await expect(question.getByText("It started on Monday")).toBeVisible();
-  await ana.button("Cancel").click();
+  await ana.button("Don't start agent").click();
   await expect(question).toBeHidden();
   await expect(status).toHaveValue("backlog");
   await expect(status).toBeFocused();
@@ -290,7 +290,7 @@ test("Ana stops an agent while it waits, and while it works", async ({
   });
   await retry.click();
   await expect(question).toBeVisible();
-  await ana.button("Cancel").click();
+  await ana.button("Don't start agent").click();
   await expect(retry).toBeFocused();
   await expect(ana.page.getByLabel("Status")).toHaveValue("in_progress");
   await retry.click();
@@ -361,7 +361,7 @@ test("Moving a card to Todo on the board starts nothing without a yes", async ({
     ).toBeVisible();
   };
   await move();
-  await ana.button("Cancel").click();
+  await ana.button("Don't start agent").click();
   await expect(cards("Backlog")).toHaveCount(1);
   await expect(cards("Todo")).toHaveCount(0);
   await move();

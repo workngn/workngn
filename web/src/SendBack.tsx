@@ -172,7 +172,7 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
     >
       {!problem && (
         <SendButton kind="main" send={send} onDone={onDone}>
-          {back ? "Send back" : "Continue"}
+          {back ? "Send back" : "Continue run"}
         </SendButton>
       )}
     </Question>

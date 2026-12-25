@@ -387,7 +387,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, skills.ErrGitHubAddress):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Use the address of a folder on GitHub, such as https://github.com/owner/project/tree/main/skills/name.")
 	case errors.Is(err, skills.ErrNoSkillThere):
-		reply(http.StatusBadRequest, api.InvalidRequest, "This folder on GitHub has no file SKILL.md at its top that can be used.")
+		reply(http.StatusBadRequest, api.InvalidRequest, "We couldn't find a usable SKILL.md in this folder on GitHub. Choose the folder that contains the file.")
 	case errors.Is(err, skills.ErrProjectTooLarge):
 		reply(http.StatusBadRequest, api.InvalidRequest, "This project is too large to import from GitHub. Download it, and import the skill from the folder.")
 	case errors.Is(err, skills.ErrGitHubNotFound):

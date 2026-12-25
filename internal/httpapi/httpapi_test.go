@@ -9,7 +9,40 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"workbench/internal/ai"
+	"workbench/internal/runs"
+	"workbench/internal/skills"
+	"workbench/internal/tickets"
 )
+
+func TestProblemsGiveANextStep(t *testing.T) {
+	check := func(reply *httptest.ResponseRecorder, want string) {
+		t.Helper()
+		if !strings.Contains(reply.Body.String(), `"message":"`+want+`"`) {
+			t.Errorf("got %s, want %q", reply.Body, want)
+		}
+	}
+	reply := httptest.NewRecorder()
+	writeRunProblem(reply, runs.ErrOver)
+	check(reply, "This action isn't available for this run. Check the ticket to see what happened.")
+
+	reply = httptest.NewRecorder()
+	writeTicketProblem(reply, tickets.ErrOtherPeople)
+	check(reply, "You can't link this thread to that project. For a public channel, choose a public project. For a private channel, choose a project that uses this channel as its home.")
+
+	reply = httptest.NewRecorder()
+	writeTicketProblem(reply, runs.ErrNeedsYes)
+	check(reply, "This change would start an agent. Open the ticket to confirm it.")
+
+	reply = httptest.NewRecorder()
+	writeProblem(reply, skills.ErrNoSkillThere)
+	check(reply, "We couldn't find a usable SKILL.md in this folder on GitHub. Choose the folder that contains the file.")
+
+	reply = httptest.NewRecorder()
+	writeAnswerProblem(reply, ai.ErrNoPrice, ai.Drafts)
+	check(reply, "We have no price for this model, so nothing was sent. Ask an owner to enter the price.")
+}
 
 // fakeDB lets each test decide how the database behaves.
 type fakeDB struct{ ping func(context.Context) error }
