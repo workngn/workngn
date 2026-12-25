@@ -68,6 +68,10 @@ export function DirectLinks({ base, conversations, places, outbox }: Props) {
                   {threads.length === 1
                     ? "New replies in a thread"
                     : `New replies in ${threads.length} threads`}
+                  <span className="w-hidden-text">
+                    {" "}
+                    with {namesOf(conversation)}
+                  </span>
                 </span>
               </Link>
             )}

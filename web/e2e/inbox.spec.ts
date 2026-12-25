@@ -79,6 +79,24 @@ test("a mention arrives live, is opened, done and taken back", async ({
   await expect(inbox.empty).toBeVisible();
 });
 
+test("each item marked as done updates the same live region", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "First", "Second");
+  await inbox.open();
+  const status = bo.page.locator('.inbox > [role="status"]');
+  await inbox.press("First", "Mark as done");
+  await expect(status).toHaveText("Marked as done.");
+  const first = await status.evaluateHandle((node) => node.firstChild);
+  await inbox.press("Second", "Mark as done");
+  await expect(inbox.done("Second")).toBeVisible();
+  await expect(status).toHaveText("Marked as done.");
+  expect(
+    await status.evaluate((node, old) => node.firstChild !== old, first),
+  ).toBe(true);
+});
+
 test("a reply opens its thread, and reading it there is enough", async ({
   open,
 }) => {

@@ -123,6 +123,9 @@ test("by person, place and day, and nothing hidden", async ({ open }) => {
   await bos.lastDay.fill("2020-01-01");
   await bos.go.click();
   await expect(bos.nothing).toBeVisible();
+  await expect(
+    bo.page.getByRole("region", { name: "Results" }).getByRole("status"),
+  ).toHaveText("Nothing fits");
 });
 
 test("searching fits on a phone", async ({ open }) => {
