@@ -7,6 +7,7 @@ import { InboxLink, InboxList, type ListProps } from "./InboxPage";
 import {
   addEarlier,
   createInbox,
+  firstOf,
   type InboxItem,
   type InboxView,
   listDownTo,
@@ -37,7 +38,7 @@ const item = (id: string, change: Partial<InboxItem> = {}): InboxItem => ({
   kind: "mention",
   createdAt: "2027-01-02T09:12:00Z",
   channelId: "5",
-  message,
+  message: { ...message, id: `m${id}` },
   ...change,
 });
 
@@ -90,9 +91,13 @@ test("items are marked as done, taken back, and cleared up to one", async () => 
   const back = setup(204);
   expect(await back.api.setDone("9", false)).toEqual({ ok: true });
   expect(await back.sent()).toBe(`DELETE ${inbox}/9/done `);
-  const all = setup(204);
-  expect(await all.api.clear("9")).toEqual({ ok: true });
+  const doneAt = "2027-01-02T09:12:00.123456Z"; // more exact than a Date
+  const all = setup(200, { doneAt });
+  expect(await all.api.clear("9")).toEqual({ ok: true, doneAt });
   expect(await all.sent()).toBe(`PUT ${inbox}/done {"upTo":"9"}`);
+  const undo = setup(204);
+  expect(await undo.api.unclear(doneAt)).toEqual({ ok: true });
+  expect(await undo.sent()).toBe(`PUT ${inbox}/undone {"doneAt":"${doneAt}"}`);
 });
 
 test("a refusal or wrong data never looks like success", async () => {
@@ -239,7 +244,7 @@ test("marking one or all as done, and taking one back", () => {
 });
 
 test("an edited message changes where it is shown", () => {
-  const edited = { ...message, text: "Can you look today?" };
+  const edited = { ...message, id: "m5", text: "Can you look today?" };
   const now = updateMessage(view("5"), edited) as Good;
   expect(now.rows[0]?.message?.text).toBe("Can you look today?");
   const other = updateMessage(view("5"), { ...edited, id: "m2" }) as Good;
@@ -339,6 +344,7 @@ const drawList = (now: Good, more: Partial<ListProps> = {}) =>
         view: now,
         api: setup(204).api,
         onChange: () => {},
+        onUndone: () => {},
         ...more,
       }),
     ),
@@ -387,7 +393,7 @@ test("every item says who did what, and where", () => {
 
 test("an open item can be opened and marked as done, a done one taken back", () => {
   const html = drawList(view("5 -4"));
-  expect(html.match(/href="\/w\/1\/c\/5\/t\/m1"/g)).toHaveLength(2);
+  expect(html.match(/href="\/w\/1\/c\/5\/t\/m[45]"/g)).toHaveLength(2);
   expect(html.match(/Mark as done/g)).toHaveLength(1);
   expect(html.match(/Take back/g)).toHaveLength(1);
   expect(html.match(/>Done</g)).toHaveLength(1);
@@ -421,7 +427,10 @@ test("new and earlier items are one press away", () => {
 });
 
 test("a conversation is one row with its number of messages", () => {
-  const three = { kind: "direct", group: { count: 3, oldest: "1" } };
+  const three = {
+    kind: "direct",
+    group: { count: 3, oldest: "1", mentions: 0, first: "m0" },
+  };
   expect(one(three, [])).toMatch(/3 messages.*Open conversation/);
   expect(one({ kind: "direct" }, [])).not.toContain("messages");
   // The whole conversation opens, also if the newest line is in a thread too.
@@ -431,7 +440,10 @@ test("a conversation is one row with its number of messages", () => {
 
 test("a row stays under the person's hand while its conversation goes on", () => {
   const talk = (id: string, count: number, oldest: string) =>
-    item(id, { kind: "direct", group: { count, oldest } });
+    item(id, {
+      kind: "direct",
+      group: { count, oldest, mentions: 0, first: "m0" },
+    });
   const page = (...items: InboxItem[]): Good => ({
     ok: true,
     rows: items.map((one) => ({ ...one, done: false })),
@@ -452,6 +464,31 @@ test("a row stays under the person's hand while its conversation goes on", () =>
   // All of them were, and only the new one is open.
   const gone = page(item("6", { kind: "direct" }), item("5"));
   expect(ids(mergeInbox(old, gone))).toEqual(["5 x1"]);
+});
+
+test("a thread is one row that says how many, and opens the first unread one", () => {
+  const thread = (id: string, count: number, mentions: number): InboxItem =>
+    item(id, {
+      kind: mentions === count ? "mention" : "reply",
+      message: { ...message, id: `m${id}`, threadId: "m1" },
+      group: { count, oldest: "2", mentions, first: "m3" },
+    });
+  expect(one(thread("9", 4, 0), [])).toMatch(/4 messages, .*Open thread/);
+  expect(one(thread("9", 4, 1), [])).toContain("4 messages, 1 mentions you,");
+  expect(one(thread("9", 4, 4), [])).toContain("4 messages that mention you,");
+  expect(placeOf(thread("9", 4, 1))).toBe("c/5/t/m1");
+  expect(firstOf(thread("9", 4, 1))).toBe("m3");
+  expect(firstOf(item("9"))).toBe(undefined); // it opens as the first message of its thread
+
+  // It stays under the person's hand while the thread goes on.
+  const page = (row: InboxItem): Good => ({
+    ok: true,
+    rows: [{ ...row, done: false }],
+    earlier: false,
+  });
+  const more = mergeInbox(page(thread("5", 3, 1)), page(thread("6", 4, 1)));
+  expect(more.ok && more.rows.map(({ id }) => id)).toEqual(["5"]);
+  expect(more.ok && more.rows[0]?.group?.count).toBe(3);
 });
 
 test("a message without text shows the names of its files as they are", () => {

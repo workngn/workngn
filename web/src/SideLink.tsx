@@ -16,6 +16,8 @@ export function SideLink(props: {
   end?: boolean;
   /** Something behind this link is new for the person. */
   unread?: boolean;
+  /** Something new there mentions them. */
+  mention?: boolean;
   /** Something set aside. "count" then has a word that says what it is. */
   quiet?: boolean;
   /** How many things wait behind this link. */
@@ -27,6 +29,7 @@ export function SideLink(props: {
       href={props.to}
       link={props.end ? exactLink : link}
       unread={props.unread}
+      mention={props.mention}
       quiet={props.quiet}
       end={props.count}
     >

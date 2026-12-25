@@ -74,6 +74,7 @@ var notAboutAChannel = map[string]bool{
 	"DELETE /api/v1/workspaces/{workspaceId}/ai/summaries":                             true,
 	"DELETE /api/v1/workspaces/{workspaceId}/ai/drafts":                                true,
 	"PUT /api/v1/workspaces/{workspaceId}/inbox/done":                                  true, // only their own, and losing a channel ends its items
+	"PUT /api/v1/workspaces/{workspaceId}/inbox/undone":                                true, // only their own, and losing a channel ends its items
 	"PUT /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done":                         true,
 	"DELETE /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done":                      true,
 }

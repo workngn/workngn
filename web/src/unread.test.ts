@@ -5,6 +5,7 @@ import {
   createUnread,
   findPlace,
   firstNew,
+  mentionsYou,
   readUpTo,
   type UnreadPlace,
 } from "./unread";
@@ -330,4 +331,10 @@ test("an answer to the person's own question is new for them", () => {
     messages: [message(5, mine), message(6, { ...mine, answer })],
   };
   expect(firstNew(history, place({ newest: 6 }), "me").number).toBe(6);
+});
+
+test("a mention counts until the person has read that far", () => {
+  expect(mentionsYou(place())).toBe(false);
+  expect(mentionsYou(place({ readTo: 5, mention: 6 }))).toBe(true);
+  expect(mentionsYou(place({ readTo: 6, mention: 6 }))).toBe(false);
 });

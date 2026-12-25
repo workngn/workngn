@@ -177,6 +177,12 @@ test("an unread row says so with a heavier name, a sign and a word", () => {
   expect(html).toMatch(/<span class="w-row-new"><svg[^>]*aria-hidden="true"/);
   expect(html.replace(/<[^>]+>/g, "")).toBe("# appNew"); // the word is real text
   expect(draw(make(Row, { href: "/a" }, "# app"))).not.toContain("New");
+  const mention = draw(
+    make(Row, { href: "/a", unread: true, mention: true }, "# app"),
+  );
+  expect(mention).toContain('class="w-row w-row-unread"');
+  const words = [...mention.matchAll(/>([^<]+)/g)].map(([, text]) => text);
+  expect(words.join("")).toBe("# app@ Mentions you"); // in place of "New"
 });
 
 test("the line before new messages has a sign and a name for screen readers", () => {

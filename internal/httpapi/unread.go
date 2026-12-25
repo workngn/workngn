@@ -34,6 +34,9 @@ func LoadOwnState(log *events.Log, db *pgxpool.Pool) {
 			if place.ThreadID != "" {
 				one.ThreadId = &place.ThreadID
 			}
+			if place.Mention != 0 {
+				one.Mention = &place.Mention
+			}
 			state.Unread = append(state.Unread, one)
 		}
 		return state, nil

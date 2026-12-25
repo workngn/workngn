@@ -2785,9 +2785,21 @@ type HealthResponse struct {
 // HealthResponseDatabase defines model for HealthResponse.Database.
 type HealthResponseDatabase string
 
-// InboxGroup The open direct messages for which an item stands. Missing if it's only one
+// InboxCleared defines model for InboxCleared.
+type InboxCleared struct {
+	// DoneAt The moment at which all of them became done
+	DoneAt time.Time `json:"doneAt"`
+}
+
+// InboxGroup The direct messages of a conversation, or the mentions and replies of a thread, for which an item stands. Missing if it's only one
 type InboxGroup struct {
 	Count int `json:"count"`
+
+	// First The ID of the oldest message among them that you haven't read, or of the oldest one if you have read all
+	First string `json:"first"`
+
+	// Mentions How many of them mention you
+	Mentions int `json:"mentions"`
 
 	// Oldest The ID of the oldest item among them
 	Oldest string `json:"oldest"`
@@ -2800,7 +2812,7 @@ type InboxItem struct {
 	ChannelId *string   `json:"channelId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Group The open direct messages for which an item stands. Missing if it's only one
+	// Group The direct messages of a conversation, or the mentions and replies of a thread, for which an item stands. Missing if it's only one
 	Group *InboxGroup `json:"group,omitempty"`
 	Id    string      `json:"id"`
 
@@ -2826,7 +2838,7 @@ type InboxState struct {
 	// Mark Another one whenever the list of open items is. It means nothing else
 	Mark string `json:"mark"`
 
-	// Open How many rows of the list wait. The direct messages of a conversation are one row
+	// Open How many rows of the list wait. The direct messages of a conversation are one row, and so is what belongs to one thread
 	Open int `json:"open"`
 }
 
@@ -4940,6 +4952,9 @@ type UnreadPlace struct {
 	// First The number of the oldest message that is new
 	First int64 `json:"first"`
 
+	// Mention The number of the newest one among them that mentions you and still waits in your inbox. Missing if there is none
+	Mention *int64 `json:"mention,omitempty"`
+
 	// Newest The number of the newest message that is new
 	Newest int64 `json:"newest"`
 
@@ -5290,6 +5305,9 @@ type StartConversationJSONRequestBody = NewConversation
 
 // ClearInboxJSONRequestBody defines body for ClearInbox for application/json ContentType.
 type ClearInboxJSONRequestBody = ClearInbox
+
+// UnclearInboxJSONRequestBody defines body for UnclearInbox for application/json ContentType.
+type UnclearInboxJSONRequestBody = InboxCleared
 
 // ChangeRoleJSONRequestBody defines body for ChangeRole for application/json ContentType.
 type ChangeRoleJSONRequestBody = NewRole
@@ -5755,6 +5773,9 @@ type ServerInterface interface {
 	// ClearInbox Mark everything as done, up to an item
 	// (PUT /api/v1/workspaces/{workspaceId}/inbox/done)
 	ClearInbox(w http.ResponseWriter, r *http.Request, workspaceId string)
+	// UnclearInbox Bring back what was marked as done together
+	// (PUT /api/v1/workspaces/{workspaceId}/inbox/undone)
+	UnclearInbox(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// MarkItemOpen Put an item back into the inbox
 	// (DELETE /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done)
 	MarkItemOpen(w http.ResponseWriter, r *http.Request, workspaceId string, itemId string)
@@ -9140,6 +9161,28 @@ func (siw *ServerInterfaceWrapper) ClearInbox(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// UnclearInbox operation middleware
+func (siw *ServerInterfaceWrapper) UnclearInbox(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnclearInbox(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MarkItemOpen operation middleware
 func (siw *ServerInterfaceWrapper) MarkItemOpen(w http.ResponseWriter, r *http.Request) {
 
@@ -11026,6 +11069,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/search/tickets", wrapper.SearchTickets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/inbox", wrapper.ListInbox)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/inbox/done", wrapper.ClearInbox)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/inbox/undone", wrapper.UnclearInbox)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/inbox/{itemId}/done", wrapper.MarkItemOpen)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/inbox/{itemId}/done", wrapper.MarkItemDone)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/notifications", wrapper.ChooseNotifications)

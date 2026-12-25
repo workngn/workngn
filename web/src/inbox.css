@@ -17,6 +17,13 @@
 .inbox > header > [aria-live] {
   margin-right: auto; /* beside the title */
 }
+.inbox-cleared:not(:empty) {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  align-items: center;
+}
 .inbox .message p {
   margin: 0;
 }

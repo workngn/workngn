@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -80,13 +81,23 @@ func (s *Service) SetDone(ctx context.Context, workspaceID, userID, itemID strin
 	})
 }
 
-// ClearInbox marks everything in the person's own inbox as done, up to and including one item.
-func (s *Service) ClearInbox(ctx context.Context, workspaceID, userID, upTo string) error {
-	return s.changeInbox(ctx, workspaceID, userID, func(tx pgx.Tx) error {
+// ClearInbox marks everything in the person's own inbox as done, up to and including one item. It returns
+// the moment, with which UnclearInbox takes it back.
+func (s *Service) ClearInbox(ctx context.Context, workspaceID, userID, upTo string) (moment time.Time, err error) {
+	err = s.changeInbox(ctx, workspaceID, userID, func(tx pgx.Tx) (err error) {
 		if !isID(upTo) {
 			return ErrInvalidID
 		}
-		return inbox.Clear(ctx, tx, workspaceID, userID, upTo)
+		moment, err = inbox.Clear(ctx, tx, workspaceID, userID, upTo)
+		return err
+	})
+	return moment, err
+}
+
+// UnclearInbox brings back what ClearInbox marked as done at that moment, and nothing else.
+func (s *Service) UnclearInbox(ctx context.Context, workspaceID, userID string, moment time.Time) error {
+	return s.changeInbox(ctx, workspaceID, userID, func(tx pgx.Tx) error {
+		return inbox.Unclear(ctx, tx, workspaceID, userID, moment)
 	})
 }
 

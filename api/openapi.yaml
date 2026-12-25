@@ -1899,7 +1899,7 @@ paths:
       summary: Your own inbox, newest first
       description: >
         At most 50 items. The direct messages of a conversation are one item: the newest one, with a
-        "group" that says how many there are. Your own state says live how many there are, and has a mark that changes
+        "group" that says how many there are. So are the mentions and replies of a thread. Your own state says live how many there are, and has a mark that changes
         with the list, so load it again when the mark does.
       parameters:
         - name: before
@@ -1964,10 +1964,57 @@ paths:
             schema:
               $ref: "#/components/schemas/ClearInbox"
       responses:
-        "204":
-          description: They are done
+        "200":
+          description: They are done, and at which moment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InboxCleared"
         "400":
           description: The ID isn't one
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: The workspace doesn't exist, or you don't belong to it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/workspaces/{workspaceId}/inbox/undone:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    put:
+      operationId: unclearInbox
+      summary: Bring back what was marked as done together
+      description: >
+        Send the moment that the answer to marking everything as done had. What was done before or after it
+        stays done. Without such items, nothing happens.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InboxCleared"
+      responses:
+        "204":
+          description: They wait again
+        "400":
+          description: The moment isn't one
           content:
             application/json:
               schema:
@@ -2005,7 +2052,8 @@ paths:
       operationId: markItemDone
       summary: Mark an item as done
       description: >
-        For a direct message, the older ones of its conversation become done with it. Newer ones,
+        For a direct message, the older ones of its conversation become done with it, and for a mention or
+        reply, the older ones of its thread. Newer ones,
         which the person may not have seen, stay.
       responses:
         "204":
@@ -11976,7 +12024,7 @@ components:
       required: [open, mark]
       properties:
         open:
-          description: How many rows of the list wait. The direct messages of a conversation are one row
+          description: How many rows of the list wait. The direct messages of a conversation are one row, and so is what belongs to one thread
           type: integer
         mark:
           description: Another one whenever the list of open items is. It means nothing else
@@ -12123,15 +12171,32 @@ components:
           $ref: "#/components/schemas/InboxGroup"
 
     InboxGroup:
-      description: The open direct messages for which an item stands. Missing if it's only one
+      description: >
+        The direct messages of a conversation, or the mentions and replies of a thread, for which an item
+        stands. Missing if it's only one
       type: object
-      required: [count, oldest]
+      required: [count, oldest, mentions, first]
       properties:
         count:
           type: integer
         oldest:
           description: The ID of the oldest item among them
           type: string
+        mentions:
+          description: How many of them mention you
+          type: integer
+        first:
+          description: The ID of the oldest message among them that you haven't read, or of the oldest one if you have read all
+          type: string
+
+    InboxCleared:
+      type: object
+      required: [doneAt]
+      properties:
+        doneAt:
+          description: The moment at which all of them became done
+          type: string
+          format: date-time
 
     ClearInbox:
       type: object
@@ -12160,6 +12225,12 @@ components:
           format: int64
         newest:
           description: The number of the newest message that is new
+          type: integer
+          format: int64
+        mention:
+          description: >
+            The number of the newest one among them that mentions you and still waits in your inbox. Missing if
+            there is none
           type: integer
           format: int64
     AICompany:

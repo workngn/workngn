@@ -395,8 +395,8 @@ func TestSomeoneInAConversationGoesAndReturns(t *testing.T) {
 
 	s.comeBack(t, s.bo)
 	s.wantTalks(t, s.bo, "ana sam")
-	d.wantInbox(t, s.bo, "") // as for everyone who returns
-	d.wantNews(t, s.bo, before)
+	d.wantInbox(t, s.bo, "")                                       // as for everyone who returns
+	d.wantNews(t, s.bo, strings.TrimSuffix(before, " @"+at(s.bo))) // it doesn't wait in the inbox any more
 	if s.direct(t, s.bo, s.ana, sam).general != d.general {
 		t.Error("he got another conversation")
 	}

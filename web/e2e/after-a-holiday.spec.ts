@@ -32,7 +32,7 @@ test("the phone first, and then the computer that slept", async ({ open }) => {
   await expect(phone.button("Go to new messages")).toBeVisible();
   await openMenu(phone.page);
   await expect(
-    phone.page.getByRole("link", { name: /^# general.*New/ }),
+    phone.page.getByRole("link", { name: /^# general.*Mentions you$/ }),
   ).toBeVisible();
 
   // The computer wakes up, and shows the whole list.
@@ -42,7 +42,7 @@ test("the phone first, and then the computer that slept", async ({ open }) => {
   await bo.button("Show earlier").click();
   await expect(items(bo)).toHaveCount(60);
   await expect(
-    bo.page.getByRole("link", { name: /^# general.*New/ }),
+    bo.page.getByRole("link", { name: /^# general.*Mentions you$/ }),
   ).toBeVisible();
 
   // Something far down is done on the phone. The computer follows, though it's not on the first page.

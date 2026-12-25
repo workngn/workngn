@@ -759,6 +759,18 @@ a.w-mention:hover {
   line-height: var(--w-line-small);
   font-weight: var(--w-weight-strong);
 }
+/* Something new that mentions the person: a framed @ in place of the dot and "New". */
+.w-row-mention {
+  display: inline-block;
+  flex: none;
+  min-width: 1.5rem;
+  border: 1.5px solid currentcolor;
+  border-radius: var(--w-corner-round);
+  font-size: var(--w-size-small);
+  line-height: 1.25rem;
+  font-weight: var(--w-weight-heading);
+  text-align: center;
+}
 /* Something set aside, like a closed direct message. A word at its end says what it is. */
 .w-row-quiet {
   color: var(--w-quiet);

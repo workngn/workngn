@@ -19,6 +19,7 @@ type Place struct {
 	ReadTo    int64  // the person has read everything up to this number
 	First     int64  // the oldest message that is new
 	Newest    int64
+	Mention   int64 // the newest one among them that mentions the person and isn't done in their inbox, or 0
 }
 
 // Move moves a person's mark forward to a number, and tells their open pages. A lower number
@@ -152,8 +153,14 @@ func Load(ctx context.Context, db *pgxpool.Pool, workspaceID, userID string) ([]
 			WHERE c.workspace_id = $1 AND c.archived_at IS NULL AND c.id IN (SELECT channel_id FROM visible_channels($1, $2))
 		), marks AS MATERIALIZED (
 			SELECT channel_id, thread_id, read_to FROM read_marks WHERE workspace_id = $1 AND user_id = $2
+		), mentions AS MATERIALIZED (
+			SELECT m.channel_id, m.thread_id, m.also_in_channel, m.number FROM inbox_items AS i
+			JOIN messages AS m ON m.workspace_id = i.workspace_id AND m.id = i.message_id
+			WHERE i.workspace_id = $1 AND i.user_id = $2 AND i.kind = 'mention' AND i.done_at IS NULL AND m.deleted_at IS NULL
 		)
-		SELECT m.channel_id::text, '', coalesce(marks.read_to, 0), first.number, newest.number
+		SELECT m.channel_id::text, '', coalesce(marks.read_to, 0), first.number, newest.number, coalesce((
+			SELECT max(number) FROM mentions
+			WHERE channel_id = m.channel_id AND (thread_id IS NULL OR also_in_channel) AND number > coalesce(marks.read_to, 0)), 0)
 		FROM channel_members AS m JOIN visible ON visible.id = m.channel_id
 		LEFT JOIN marks ON marks.channel_id = m.channel_id AND marks.thread_id IS NULL
 		CROSS JOIN LATERAL (
@@ -170,7 +177,8 @@ func Load(ctx context.Context, db *pgxpool.Pool, workspaceID, userID string) ([]
 		) AS first
 		WHERE m.workspace_id = $1 AND m.user_id = $2
 		UNION ALL
-		SELECT start.channel_id::text, f.thread_id::text, coalesce(marks.read_to, 0), first.number, newest.number
+		SELECT start.channel_id::text, f.thread_id::text, coalesce(marks.read_to, 0), first.number, newest.number, coalesce((
+			SELECT max(number) FROM mentions WHERE thread_id = f.thread_id AND number > coalesce(marks.read_to, 0)), 0)
 		FROM thread_followers AS f
 		JOIN messages AS start ON start.workspace_id = f.workspace_id AND start.id = f.thread_id
 		JOIN visible ON visible.id = start.channel_id

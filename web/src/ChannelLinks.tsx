@@ -1,12 +1,11 @@
 import { Fragment } from "react";
-import { Link } from "react-router";
 import { ChannelName } from "./ChannelName";
 import type { Channel } from "./channels";
-import { Icon } from "./design";
+import { NewReplies } from "./NewReplies";
 import { NotSent, useUnsentPlaces } from "./NotSent";
 import type { Outbox } from "./outbox";
 import { SideLink } from "./SideLink";
-import type { UnreadPlace } from "./unread";
+import { mentionsYou, type UnreadPlace } from "./unread";
 
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
@@ -25,40 +24,27 @@ export function ChannelLinks({ base, channels, places, outbox }: Props) {
       const { id, name, joined } = channel;
       const muted = channel.notify === "muted";
       const here = places.filter((place) => place.channelId === id);
-      const isNew = here.some((place) => !place.threadId);
-      const threads = here
-        .filter((place) => place.threadId)
-        .sort((a, b) => a.first - b.first);
+      const inChannel = here.find((place) => !place.threadId);
       return (
         <Fragment key={id}>
           {joined && (
             <SideLink
               to={`${base}/c/${id}`}
-              unread={isNew && !muted}
+              unread={inChannel !== undefined && !muted}
+              // Also in a muted channel, because it reaches the inbox from there too.
+              mention={inChannel && mentionsYou(inChannel)}
               quiet={muted}
               count={unsent.has(id) ? <NotSent /> : muted && "Muted"}
             >
               <ChannelName channel={channel} />
             </SideLink>
           )}
-          {threads[0] && (
-            <Link
-              className="w-row new-replies"
-              to={`${base}/c/${id}/t/${threads[0].threadId}`}
-            >
-              <Icon name="reply" />
-              <span>
-                {threads.length === 1
-                  ? "New replies in a thread"
-                  : `New replies in ${threads.length} threads`}
-                {joined ? (
-                  <span className="w-hidden-text"> in #{name}</span>
-                ) : (
-                  ` in #${name}`
-                )}
-              </span>
-            </Link>
-          )}
+          <NewReplies
+            address={`${base}/c/${id}`}
+            here={here}
+            where={`in #${name}`}
+            shown={!joined}
+          />
         </Fragment>
       );
     });

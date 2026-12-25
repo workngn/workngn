@@ -120,6 +120,41 @@ test("a reply opens its thread, and reading it there is enough", async ({
   await inbox.counts(0);
 });
 
+test("a thread is one row, and opens the first reply that Bo hasn't read", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await bo.say("Lunch?");
+  await bo.hasSentAll();
+  await ana.sees("Lunch?");
+  await threadsOf(ana).open("Lunch?");
+  const reply = (n: number) => `${n === 3 ? "<@channel> " : ""}Reply ${n}.`;
+  await ana.saveAll(Array.from({ length: 70 }, (_, n) => reply(n + 1)));
+  await inbox.counts(1);
+  const threads = bo.page.getByRole("link", {
+    name: /^New replies in a thread/,
+  });
+  await expect(threads).toHaveAccessibleName(/Mentions you$/);
+  await expect(
+    bo.page.getByRole("link", { name: /^# general/ }),
+  ).not.toHaveAccessibleName(/Mentions you/);
+
+  await inbox.open();
+  await expect(inbox.items).toHaveCount(1);
+  await expect(inbox.items).toContainText("70 messages, 1 mentions you");
+  await inbox.items.getByRole("link", { name: "Open thread" }).click();
+  const { panel } = threadsOf(bo);
+  await expect(panel.getByText("Reply 1.", { exact: true })).toBeInViewport();
+  await expect(panel.getByText("Reply 70.")).not.toBeInViewport();
+  // Only what he saw is read. The rest and the mention still wait.
+  await inbox.open();
+  await expect(inbox.items).toContainText(/\b[4-6]\d messages, 1 mentions you/);
+  await inbox.items.getByRole("link", { name: "Open thread" }).click();
+  await expect(
+    panel.getByText("Reply 1.", { exact: true }),
+  ).not.toBeInViewport();
+});
+
 test("nothing moves when something new comes, and clearing leaves it alone", async ({
   open,
 }) => {
@@ -164,25 +199,33 @@ test("an edited message changes, and a deleted one goes", async ({ open }) => {
   await inbox.counts(1);
 });
 
-test("something new while the question to clear everything is open", async ({
-  open,
-}) => {
+test("clearing everything is undone with one press", async ({ open }) => {
   const { ana, bo, inbox } = await startInbox(open);
   const texts = Array.from({ length: 55 }, (_, n) => `Item ${n + 1}.`);
   await mention(ana, ...texts);
   await inbox.counts(55);
   await inbox.open();
-  await expect(inbox.items).toHaveCount(50);
+  await inbox.press("Item 54.", "Mark as done"); // on purpose, so it stays done
+  await inbox.counts(54);
   await inbox.all.click();
-  await expect(bo.page.getByText("older items")).toBeVisible();
-  // Something new while the question is open isn't part of the answer.
+  await inbox.counts(0);
+  await expect(
+    bo.page.getByText("Everything is marked as done."),
+  ).toBeVisible();
+  await expect(bo.heading("Inbox")).toBeFocused();
+  // Something new in the meantime has nothing to do with it.
   await mention(ana, "Meanwhile");
-  await expect(bo.button("Show 1 new")).toBeVisible();
-  await inbox.all.click();
   await inbox.counts(1);
-  await bo.button("Show 1 new").click();
-  await expect(inbox.item("Meanwhile")).toBeVisible();
-  await expect(inbox.done("Meanwhile")).toHaveCount(0);
+  await bo.button("Undo").click();
+  await inbox.counts(55);
+  await expect(bo.button("Undo")).toHaveCount(0);
+  await expect(inbox.done("Item 55.")).toHaveCount(0);
+  await expect(inbox.done("Item 54.")).toBeVisible();
+  // Also what was too old to be on the page comes back, down to the oldest one.
+  await expect(
+    inbox.items.filter({ hasText: /Item 1\.$|Item 1\.\D/ }),
+  ).toHaveCount(1);
+  await expect(inbox.all).toBeVisible();
 });
 
 test("earlier items, and clearing them all", async ({ open }) => {
@@ -191,8 +234,6 @@ test("earlier items, and clearing them all", async ({ open }) => {
   await mention(ana, ...texts);
   await inbox.counts(55);
   await inbox.open();
-  await inbox.all.click();
-  await bo.button("Keep items").click();
   // On a slow computer, the next frame can come before the new items are there.
   await bo.page.evaluate(() => {
     window.requestAnimationFrame = (then) => {

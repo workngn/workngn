@@ -2,10 +2,11 @@ import { Fragment } from "react";
 import { Link } from "react-router";
 import { GroupSign, Icon, PersonSign, SideHeading, SideList } from "./design";
 import { type Conversation, namesOf } from "./direct";
+import { NewReplies } from "./NewReplies";
 import { NotSent, useUnsentPlaces } from "./NotSent";
 import type { Outbox } from "./outbox";
 import { SideLink } from "./SideLink";
-import type { UnreadPlace } from "./unread";
+import { mentionsYou, type UnreadPlace } from "./unread";
 
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
@@ -44,37 +45,24 @@ export function DirectLinks({ base, conversations, places, outbox }: Props) {
       {shown.map((conversation) => {
         const { id, closed } = conversation;
         const here = newIn(id);
-        const threads = here
-          .filter((place) => place.threadId)
-          .sort((a, b) => a.first - b.first);
+        const inside = here.find((place) => !place.threadId);
         return (
           <Fragment key={id}>
             <SideLink
               to={`${base}/c/${id}`}
-              unread={here.some((place) => !place.threadId)}
+              unread={inside !== undefined}
+              mention={inside && mentionsYou(inside)}
               quiet={closed}
               count={unsent.has(id) ? <NotSent /> : closed && "Closed"}
             >
               <ConversationSign conversation={conversation} small />
               <span className="direct-names">{namesOf(conversation)}</span>
             </SideLink>
-            {threads[0] && (
-              <Link
-                className="w-row new-replies"
-                to={`${base}/c/${id}/t/${threads[0].threadId}`}
-              >
-                <Icon name="reply" />
-                <span>
-                  {threads.length === 1
-                    ? "New replies in a thread"
-                    : `New replies in ${threads.length} threads`}
-                  <span className="w-hidden-text">
-                    {" "}
-                    with {namesOf(conversation)}
-                  </span>
-                </span>
-              </Link>
-            )}
+            <NewReplies
+              address={`${base}/c/${id}`}
+              here={here}
+              where={`with ${namesOf(conversation)}`}
+            />
           </Fragment>
         );
       })}

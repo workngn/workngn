@@ -67,12 +67,28 @@ export function createInbox(
           ? client.PUT(`${all}/{itemId}/done`, one(itemId))
           : client.DELETE(`${all}/{itemId}/done`, one(itemId)),
       ),
-    /** Marks everything as done, up to an item. What came after it stays. */
-    clear: (upTo: string) =>
-      succeeded(
-        client.PUT(`${all}/done`, {
+    /** Marks everything as done, up to an item. What came after it stays. "doneAt" takes it back. */
+    async clear(upTo: string): Promise<{ ok: true; doneAt: string } | Failure> {
+      try {
+        const { data, error } = await client.PUT(`${all}/done`, {
           params: { path: { workspaceId } },
           body: { upTo },
+          ...limit(),
+        });
+        const doneAt: unknown = data?.doneAt;
+        return typeof doneAt === "string"
+          ? { ok: true, doneAt }
+          : failure(error);
+      } catch {
+        return failure();
+      }
+    },
+    /** Brings back what was marked as done at that moment. */
+    unclear: (doneAt: string) =>
+      succeeded(
+        client.PUT(`${all}/undone`, {
+          params: { path: { workspaceId } },
+          body: { doneAt },
           ...limit(),
         }),
       ),
@@ -104,7 +120,9 @@ function isItem(value: unknown): value is InboxItem {
   return (
     (message === undefined || isMessage(message)) &&
     (group === undefined ||
-      (typeof group.count === "number" && hasTexts(group, ["oldest"])))
+      (typeof group.count === "number" &&
+        typeof group.mentions === "number" &&
+        hasTexts(group, ["oldest", "first"])))
   );
 }
 
@@ -120,12 +138,16 @@ export function readInbox(state: unknown): InboxState | undefined {
 const newestFirst = (a: InboxRow, b: InboxRow) => (a.id < b.id ? 1 : -1);
 const has = (rows: InboxRow[], id: string) => rows.some((row) => row.id === id);
 
-/** Whether an item stands for the same conversation as a row, with newer messages. */
+/** The conversation or thread for which an item stands. The server puts them into rows the same way. */
+function talkOf({ kind, channelId, message }: InboxRow) {
+  if (kind === "direct") return channelId;
+  if (kind !== "mention" && kind !== "reply") return undefined;
+  return message?.threadId ?? message?.id;
+}
+
+/** Whether an item stands for the same conversation or thread as a row, with newer messages. */
 const goesOnFrom = (item: InboxRow, row: InboxRow) =>
-  item.kind === "direct" &&
-  row.kind === "direct" &&
-  item.channelId === row.channelId &&
-  item.id > row.id;
+  item.id > row.id && talkOf(row) !== undefined && talkOf(item) === talkOf(row);
 
 /**
  * Brings the list up to date without moving what the person is reading. New items wait in
@@ -149,6 +171,8 @@ export function mergeInbox(old: InboxView, next: InboxView): InboxView {
     const group = row.group && {
       ...row.group,
       count: Math.min(row.group.count, count),
+      mentions: Math.min(row.group.mentions, newer.group?.mentions ?? 1),
+      first: newer.group?.first ?? row.group.first,
     };
     return { ...row, group };
   });
@@ -236,8 +260,17 @@ export function placeOf(item: InboxItem) {
   if (!channelId || !message) return undefined;
   if ((kind === "direct" || kind === "message") && !message.threadId)
     return `c/${channelId}`;
-  if (group) return `c/${channelId}`; // several messages of a conversation
+  if (kind === "direct" && group) return `c/${channelId}`; // several messages of a conversation
   return `c/${channelId}/t/${message.threadId ?? message.id}`;
+}
+
+/**
+ * The message to start with in a thread. In a row for several, it's the first one that the person hasn't
+ * read, so that they don't miss what is above the newest.
+ */
+export function firstOf({ kind, message, group }: InboxItem) {
+  if (kind !== "mention" && kind !== "reply") return undefined;
+  return group?.first || (message?.threadId && message.id) || undefined;
 }
 
 const longest = 400; // signs of a preview
