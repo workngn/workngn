@@ -274,6 +274,7 @@ export function TicketTexts(props: TextsProps) {
         <section>
           <h2>Description</h2>
           <Description ticket={ticket} />
+          {open && readOnly && <ArchivedEdits edits={edits} id={ticket.id} />}
           {!readOnly && (
             <Buttons>
               <Button ref={opener} onClick={() => setOpen(true)}>
@@ -284,6 +285,29 @@ export function TicketTexts(props: TextsProps) {
         </section>
       )}
     </>
+  );
+}
+
+function ArchivedEdits({ edits, id }: { edits: TicketEdits; id: string }) {
+  const read = () => edits.read(id);
+  const { title, description } = useSyncExternalStore(
+    edits.subscribe,
+    read,
+    read,
+  );
+  return (
+    <div className="ticket-form">
+      <Note kind="problem">
+        The home channel is archived, so you can't save changes to this ticket.
+        {(title || description) && " You can still copy your text."}
+      </Note>
+      {title !== undefined && (
+        <Field label="Your title" readOnly value={title} />
+      )}
+      {description !== undefined && (
+        <LongField label="Your description" readOnly value={description} />
+      )}
+    </div>
   );
 }
 
