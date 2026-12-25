@@ -63,11 +63,17 @@ Upgrade the server first, then the runners. An older server may not understand r
 4. Build and start the server. The start updates the database by itself. People can't use the server for a moment, and their pages connect again:
 
    ```bash
-   docker compose up -d --build
+   docker compose build --pull --no-cache &&
+   docker compose pull database &&
+   docker compose up -d
    ```
+
+   The first two commands also fetch the newest repairs of the system inside the containers. Without `--no-cache`, Docker reuses what it built before.
 
 5. Check that `docker compose ps` shows the server as "healthy".
 6. Update the runner on each computer to the same version and check that it reconnects.
+
+**Do step 4 once a month, also without a new version.** Make a backup first. The system inside the containers gets repairs of security holes more often than Workngn gets a new version.
 
 **Free disk space only after the new version works.** Each build can leave an old image of about 70 MB. Run `docker image ls workngn` again. If the ID for `latest` has changed, replace `IMAGE_ID` below with the old ID from step 3. Docker removes only that image. Your data stays in the volumes. If it says "No such image", Docker has already removed it by itself.
 

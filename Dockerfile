@@ -24,8 +24,9 @@ RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -trimpath -tags page \
 
 FROM alpine:3.25
 # The certificates are for mail servers and AI services. pg_dump and pg_restore make backups, and must
-# be at least as new as the database in compose.yaml.
-RUN apk add --no-cache ca-certificates tzdata postgresql19-client \
+# be at least as new as the database in compose.yaml. The upgrade brings repairs that are newer than Alpine's image.
+RUN apk upgrade --no-cache \
+	&& apk add --no-cache ca-certificates tzdata postgresql19-client \
 	&& adduser -D -H -u 10001 workngn \
 	&& install -d -o workngn -g workngn -m 755 /data/password \
 	&& install -d -o workngn -g workngn -m 700 /data/secrets /data/files
