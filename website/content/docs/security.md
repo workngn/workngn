@@ -46,9 +46,11 @@ Three things are out of our hands:
 
 ## What goes to an AI company
 
-Nothing, until an owner of the workspace connects an AI service and turns on a kind of AI help. There are two kinds, summaries and ticket drafts. Each has its own switch and may use another company. "AI help" in the menu shows everyone which ones are on and which company gets the text, and a message in #general tells everyone when an owner turns one on.
+Even before an owner turns on AI help, choosing and testing a model contacts the AI company. The "Test" button asks the company for a list of models. "Ask this model" asks the model to reply with "OK". These requests send no conversations.
 
-Even then, text is only sent when a person asks for it:
+An owner can turn on summaries and ticket drafts separately. Each may use another company. "AI help" in the menu shows everyone which ones are on and which company gets the text, and a message in #general tells everyone when an owner turns one on.
+
+Only then can someone ask to send conversation text:
 
 | When someone asks for     | What goes to the company                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -71,7 +73,7 @@ Removing someone from a workspace ends their access at once. It also disconnects
 - Your password is never saved. The database only holds a hash of it, made with Argon2id and a random salt of its own, so whoever steals the database can't read it and guessing is slow.
 - After several wrong passwords, the next tries are slowed down.
 - A reset link works once and for 1 hour. A new password signs out every device and disconnects the person's computers.
-- A new person needs an invite link from an owner, or the setup code for the very first account.
+- With open sign-up (`OPEN_SIGN_UP=true`), anyone can create an account without an invitation or a setup code. Otherwise, the first person needs the setup code and everyone after that needs an invite link from an owner.
 
 ## Uploaded files
 

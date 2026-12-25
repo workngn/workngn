@@ -73,7 +73,9 @@ Agents can't work yet, but you can prepare this. A program on your computer can 
 workbench-runner tools add Notes /path/to/program its arguments
 ```
 
-It shows the full path and every argument, and asks before it starts the program. **The program works with all your rights,** so add only what you trust. Everything it can do needs your approval at first. `workbench-runner tools set` changes that for one action, and `workbench-runner tools` lists what you have added.
+It shows the full path and every argument, and asks before it starts the program. **The program works with all your rights,** so add only what you trust. Everything it can do needs your approval at first.
+
+Run `workbench-runner tools` to list programs and `workbench-runner tools show <name>` to see one program's actions. To change one action, run `workbench-runner tools set <name> <action> <level>`. Replace `<name>` and `<action>` with the names from the list. For `<level>`, choose `allowed`, `approval` or `blocked`.
 
 Then turn it on for an agent, on the agent's page. It works only in runs that you start. If the program changes, also by an update, it's off until you add it again with the same name.
 
