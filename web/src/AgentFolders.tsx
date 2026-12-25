@@ -60,10 +60,14 @@ export function AgentFolders(props: AgentProps & { agent: Agent }) {
         Approved folders
       </h2>
       <p className="quiet">
-        Agents on {agent.computerName} may work only in copies of these folders.
+        {agent.status === "needs_computer"
+          ? `${agent.computerName} was disconnected, so none of its folders count any more.`
+          : `Agents on ${agent.computerName} may work only in copies of these folders.`}
       </p>
       {result && !result.ok && <Note kind="problem">{result.message}</Note>}
-      {result?.ok && result.folders.length === 0 && <p>None yet.</p>}
+      {result?.ok &&
+        result.folders.length === 0 &&
+        agent.status !== "needs_computer" && <p>None yet.</p>}
       {result?.ok && result.folders.length > 0 && (
         <Card>
           <ul className="rows members">

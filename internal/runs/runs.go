@@ -177,6 +177,7 @@ type Shown struct {
 	Continues              int        // the number of the run that it goes on from, or 0
 	CommentsGone           bool       // it waits, because all comments that it was to get were deleted
 	Tools                  bool       // its agent had connected tools
+	StoppedBy              string     // the name of the person who stopped it, or empty
 	Sent                   []Sending  `db:"-"` // what people sent to its agent while it was open
 }
 
@@ -194,7 +195,8 @@ var selectShown = strings.Replace(selectRuns, "FROM runs", `, (SELECT name FROM 
 		(SELECT coalesce(sum(greatest(0, extract(epoch FROM least(s.ended_at, runs.ended_at) - s.taken_at))), 0)::integer FROM run_stretches AS s WHERE s.run_id = runs.id),
 		CASE WHEN state = 'working' THEN (SELECT s.taken_at FROM run_stretches AS s WHERE s.run_id = runs.id AND s.number = runs.stretch) END,
 		coalesce((SELECT e.number FROM runs AS e WHERE e.id = runs.continues_id), 0), state = 'waiting' AND `+commentsGone+`,
-		EXISTS (SELECT 1 FROM run_tools AS k WHERE k.run_id = runs.id)
+		EXISTS (SELECT 1 FROM run_tools AS k WHERE k.run_id = runs.id),
+		coalesce((SELECT name FROM users WHERE id = runs.stop_asked_by), '')
 	FROM runs`, 1)
 
 // OfTicket returns all runs of a ticket, newest first, for someone who can see it.

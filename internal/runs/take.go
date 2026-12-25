@@ -442,6 +442,27 @@ type Command struct {
 	Failed bool
 }
 
+// after adds what the run did before the agent's last question, because the computer only counts since then.
+// Otherwise people could read that nothing was tested, although tests failed before. changed says whether files
+// changed since. The agent's words stay the newest ones.
+func (s Summary) after(before *Summary, changed bool) Summary {
+	if before == nil {
+		return s
+	}
+	if s.Ran == 0 {
+		s.ChangedAfter = before.ChangedAfter || changed && before.Ran > 0
+	}
+	s.Ran = min(s.Ran+before.Ran, 1e6)
+	earlier := slices.DeleteFunc(slices.Clone(before.Commands), func(old Command) bool {
+		return slices.ContainsFunc(s.Commands, func(one Command) bool { return one.Text == old.Text })
+	})
+	s.Commands = append(earlier, s.Commands...)
+	s.Commands = s.Commands[max(0, len(s.Commands)-mostCommands):]
+	return s
+}
+
+const mostCommands = 5 // of the last ones, in a summary
+
 // clean makes the texts safe to show. What is too much is cut, because a summary must never keep a run
 // from ending.
 func (s *Summary) clean() error {
@@ -456,7 +477,7 @@ func (s *Summary) clean() error {
 	}
 	said := most(plain(strings.ToValidUTF8(s.Said, "")), 8000)
 	s.Cut, s.Said = s.Cut || utf8.RuneCountInString(s.Said) > 8000, said
-	s.Commands = slices.Clone(s.Commands[max(0, len(s.Commands)-5):])
+	s.Commands = slices.Clone(s.Commands[max(0, len(s.Commands)-mostCommands):])
 	for i := range s.Commands {
 		s.Commands[i].Text = most(visible.Text(strings.ToValidUTF8(s.Commands[i].Text, "")), 400)
 	}

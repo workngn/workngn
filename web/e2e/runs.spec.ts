@@ -249,7 +249,7 @@ test("Ana stops an agent while it waits, and while it works", async ({
   await stop.click();
   for (const person of [ana, bo]) {
     await expect(person.page.getByLabel("Status")).toHaveValue("backlog");
-    await expect(work(person)).toContainText("Somebody stopped it.");
+    await expect(work(person)).toContainText("Ana stopped it.");
   }
   await expect(stop).toBeHidden();
 
@@ -272,7 +272,7 @@ test("Ana stops an agent while it waits, and while it works", async ({
   await expect(retry).toHaveCount(1); // only the newest run has it
   await expect(bo.button("Retry with Claude")).toHaveCount(0);
   // The newest run is open. The one before it is one line that opens.
-  const ended = work(bo).getByText("Somebody stopped it.");
+  const ended = work(bo).getByText("Ana stopped it.");
   await expect(ended).toHaveCount(2);
   await expect(ended.first()).toBeVisible();
   await expect(ended.last()).toBeHidden();

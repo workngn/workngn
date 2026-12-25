@@ -319,3 +319,10 @@ test("a program on the computer isn't called a connected tool", () => {
     "allow it. It can use the program Notes",
   );
 });
+
+test("a stopped run names the person, and nobody if only the computer stopped it", () => {
+  const stopped = { ...run, state: "stopped", reason: "person" } as Run;
+  const words = (one: Run) => runWords(one, agent, "APP-12", "me", []);
+  expect(words({ ...stopped, stoppedBy: "Bo" })).toBe("Bo stopped it.");
+  expect(words(stopped)).toMatch(/^Its computer stopped it\./);
+});

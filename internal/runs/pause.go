@@ -207,6 +207,10 @@ func (s *Service) report(ctx context.Context, computer computers.Known, runID st
 		if state == Paused && now.State == Working {
 			result.Reason, result.Detail = "", ""
 		}
+		if result.Summary != nil {
+			all := result.Summary.after(now.Summary, result.Commit != "" && result.Commit != now.Commit)
+			result.Summary = &all
+		}
 		// If a person or the server asked for the stop, their reason stays. An agent that never started, or
 		// changed nothing, takes nothing away from what the run did before.
 		_, err = tx.Exec(ctx, `

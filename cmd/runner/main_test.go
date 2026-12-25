@@ -35,6 +35,15 @@ func TestUnknownCommand(t *testing.T) {
 	}
 }
 
+func TestHelp(t *testing.T) {
+	for _, word := range []string{"help", "--help", "-h"} {
+		var out, errOut bytes.Buffer
+		if code := run(t.Context(), []string{word}, nil, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "usage: workbench-runner") || errOut.Len() > 0 {
+			t.Errorf("%s: code=%d out=%q err=%q", word, code, out.String(), errOut.String())
+		}
+	}
+}
+
 func TestNoCommand(t *testing.T) {
 	var errOut bytes.Buffer
 	code := run(t.Context(), nil, nil, io.Discard, &errOut)

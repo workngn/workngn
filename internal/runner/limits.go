@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // limits say how much agents may use on this computer. Only its owner chooses them, here in a terminal or in
@@ -80,6 +81,34 @@ func (s *spending) setLimits(now limits) error {
 		return err
 	}
 	return replaceFile(s.limitsPath(), text)
+}
+
+// watch says when the limits have changed. Another window, or the app, can change them while the computer is
+// online, and it couldn't tell us otherwise.
+func (s *spending) watch(ctx context.Context, every time.Duration) <-chan struct{} {
+	changed := make(chan struct{}, 1)
+	before, _ := os.ReadFile(s.limitsPath())
+	go func() {
+		look := time.NewTicker(every)
+		defer look.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-look.C:
+			}
+			now, _ := os.ReadFile(s.limitsPath())
+			if string(now) == string(before) {
+				continue
+			}
+			before = now
+			select {
+			case changed <- struct{}{}:
+			default: // it will look anyway
+			}
+		}
+	}()
+	return changed
 }
 
 // Limits shows how much agents may use on this computer. With change, it asks for new limits, and saves them
