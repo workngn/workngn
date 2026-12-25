@@ -18,6 +18,15 @@ import { useNaming } from "./useNaming";
 const noFiles: readonly Upload[] = [];
 const never = () => () => {};
 
+const stackControls = "(max-width: 18rem)";
+const stacked = () => globalThis.matchMedia?.(stackControls).matches ?? false;
+
+function watchWidth(listener: () => void) {
+  const screen = window.matchMedia(stackControls);
+  screen.addEventListener("change", listener);
+  return () => screen.removeEventListener("change", listener);
+}
+
 /** What a screen reader says once all chosen files are uploaded. One that failed says so itself. */
 export function readyWords(files: readonly Pick<Upload, "name" | "state">[]) {
   if (files.some(({ state }) => state === "uploading")) return "";
@@ -119,8 +128,10 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
     setProblem("");
   }
 
+  const below = useSyncExternalStore(watchWidth, stacked, stacked);
+  const clip = uploads && <AddFiles onFiles={addFiles} />;
   const form = (
-    <form className="write" onSubmit={submit}>
+    <form className={below ? "write write-stacked" : "write"} onSubmit={submit}>
       {files.length > 0 && (
         <WaitingFiles>
           {files.map(({ key, ...one }) => (
@@ -150,7 +161,7 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
           {readyWords(files)}
         </p>
       )}
-      {uploads && <AddFiles onFiles={addFiles} />}
+      {!below && clip}
       <div className="w-people-place">
         {naming.list}
         <textarea
@@ -173,6 +184,7 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
           }}
         />
       </div>
+      {below && clip}
       <Button type="submit" kind="main">
         Send
       </Button>
