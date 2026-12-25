@@ -133,12 +133,18 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 	job := l.job
 	t := translator{job: job, hide: to.Hide, names: map[string]string{}, begun: map[string]string{}, inputs: map[string]map[string]any{}}
 	lines := bufio.NewReaderSize(from, 64<<10)
-	begun, skipped := false, 0
-	over := make(chan struct{})
+	begun, skipped, good := false, 0, false
+	over, ended := make(chan struct{}), make(chan struct{})
 	go func() {
 		select {
 		case <-l.relay.full:
 			to.TooMuch()
+		case <-l.relay.broken:
+			select {
+			case <-ended: // it has said how it went, and needs no more requests
+			default:
+				to.Wrong() // without the AI service, it could only try again until its time is over
+			}
 		case <-over:
 		}
 	}()
@@ -147,6 +153,9 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		wait := time.Duration(0)
 		if seen.Ended {
 			wait = lastRequest
+		}
+		if l.relay.isBroken() && seen.Wrong == "" && !good {
+			seen.Ended, seen.Why, seen.Result = true, tool.WithError, "The runner's connection between OpenCode and the AI service broke."
 		}
 		l.relay.close(wait)
 		cost, known, answered := l.relay.sum()
@@ -272,7 +281,9 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			case got.Why == "refusal":
 				seen.Result = "The model refused to answer."
 			}
-			to.Result(m.Error == nil && got.Why == "end_turn")
+			good = m.Error == nil && got.Why == "end_turn"
+			close(ended)
+			to.Result(good)
 		}
 	}
 	for {

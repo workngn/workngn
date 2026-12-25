@@ -16,6 +16,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/runner/copies"
 	"workbench/internal/runner/tool"
+	"workbench/internal/visible"
 )
 
 // An agent's secrets come from its owner, through our server, right before each start. Their values are only
@@ -174,23 +175,40 @@ func (d desk) tidyNotes(sent string) {
 
 // tidyCodex removes what Codex remembers of runs that have no copy any more, because everything that was said is
 // in there. Each session has a folder with the name of its first run. While there is a copy, a run can go on with it.
-// As in tidyNotes, the copy comes first, so we look for the copies last.
-func (d desk) tidyCodex() {
-	folders, _ := os.ReadDir(d.codex) // it isn't there before the first run with Codex
-	if len(folders) == 0 {
-		return
+// As in tidyNotes, the copy comes first, so we look for the copies last. After an error, something may be left.
+func (d desk) tidyCodex() error {
+	folders, err := os.ReadDir(d.codex)
+	if errors.Is(err, fs.ErrNotExist) { // there was no run with Codex yet
+		return nil
+	}
+	if err != nil || len(folders) == 0 {
+		return err
 	}
 	needs, err := d.runsWithCopy()
 	if err != nil {
-		return
+		return err
 	}
 	for _, one := range folders {
 		if _, _, ok := runOf(one.Name()); !ok || !one.IsDir() || needs[one.Name()] {
 			continue
 		}
-		if err := os.RemoveAll(filepath.Join(d.codex, one.Name())); err != nil {
-			d.say("Couldn't remove what Codex remembers of an old run: %s.\n", err)
+		err = errors.Join(err, os.RemoveAll(filepath.Join(d.codex, one.Name())))
+	}
+	return err
+}
+
+// codexTidier is tidyCodex for somebody who calls it again and again. It says the same problem only once.
+func (d desk) codexTidier() func() {
+	said := ""
+	return func() {
+		problem := ""
+		if err := d.tidyCodex(); err != nil {
+			problem = visible.Text(err.Error())
 		}
+		if problem != "" && problem != said {
+			d.say("Couldn't remove what Codex remembers of old runs: %s.\n", problem)
+		}
+		said = problem
 	}
 }
 

@@ -169,6 +169,10 @@ func write(o table) {
 func (p *pretend) asked() (method string, id any, params table) {
 	line, err := p.in.ReadBytes('\n')
 	if err != nil {
+		lingers := filepath.Join(os.Getenv("HOME"), "..", "..", "lingers")
+		if os.Rename(lingers, lingers+"-now") == nil {
+			time.Sleep(time.Second)
+		}
 		os.Exit(0)
 	}
 	var m struct {

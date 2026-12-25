@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sync"
@@ -211,9 +212,12 @@ func (r *answerer) answerFolder(id string) string {
 }
 
 // clearAnswers removes what earlier answers left behind. No answer may be in work. The error means that a
-// program of one may still work.
+// program of one may still work, also because nobody can see which answers there were.
 func (r *answerer) clearAnswers() (err error) {
-	entries, _ := os.ReadDir(filepath.Join(r.store.folder, "answers")) // without the folder, there is nothing
+	entries, err := os.ReadDir(filepath.Join(r.store.folder, "answers"))
+	if errors.Is(err, fs.ErrNotExist) { // there was no answer yet
+		return nil
+	}
 	for _, entry := range entries {
 		if uuidText.MatchString(entry.Name()) {
 			err = errors.Join(err, r.clearAnswer(entry.Name()))

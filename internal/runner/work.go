@@ -145,9 +145,10 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 	changes := &sender{desk: desk, folder: filepath.Join(r.store.folder, "sent"), home: r.home, done: map[string]bool{}}
 	w.send = func(ctx context.Context) { changes.send(ctx, server) }
 	old := &remover{desk: desk, server: server, stays: map[string]bool{}}
+	tidyCodex := desk.codexTidier()
 	w.tidy = func(ctx context.Context) {
 		old.remove(ctx)
-		desk.tidyCodex()
+		tidyCodex()
 	}
 	answers := &answerer{Runner: r, pretend: pretend, key: server.key, copies: desk.copies, spent: w.spent}
 	w.chat = &questions{server: server, projects: r.answerProjects, answer: answers.answer, clear: answers.clearAnswers, say: r.say}
@@ -708,7 +709,9 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 				ask = from.lookUp(run)
 			}
 			if ask != nil || others.Any() {
-				tools, err := workspace.Open(ask, others, hider.Clean)
+				tools, err := workspace.Open(ask, others, hider.Clean, func(err error) {
+					r.say("The agent can't reach its tools for the workspace at the moment: %s. The runner tries again.\n", visible.Text(err.Error()))
+				})
 				if err != nil {
 					tell(tool.Event{Kind: tool.Note, Text: "The tools for the workspace and the connected ones didn't start. The agent works without them."})
 				} else {

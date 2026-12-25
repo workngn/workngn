@@ -276,6 +276,26 @@ func TestAnAnswerThatCannotBeCleared(t *testing.T) {
 	a.clean()
 }
 
+// If nobody can see which answers there were, one of them may still work.
+func TestAnswersThatCannotBeListed(t *testing.T) {
+	a, _, _ := canAnswer(t)
+	if err := a.clearAnswers(); err != nil {
+		t.Errorf("there was no answer yet: %v", err)
+	}
+	all := filepath.Join(a.store.folder, "answers")
+	write(t, all, "not a folder")
+	if err := a.clearAnswers(); err == nil {
+		t.Error("it says that nothing is left")
+	}
+	if got, err := a.ask(t.Context(), answerID(1), question); err == nil || got.Text != "" || a.counted() != 0 {
+		t.Errorf("an answer started: %+v", got)
+	}
+	os.Remove(all)
+	if got, err := a.ask(t.Context(), answerID(1), question); err != nil || got.Text == "" {
+		t.Errorf("%+v %v", got, err)
+	}
+}
+
 // A runner that was killed leaves files of the project. The next look removes them.
 func TestClearAnswers(t *testing.T) {
 	a, project, _ := canAnswer(t)

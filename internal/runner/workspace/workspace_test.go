@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"os"
 	"slices"
 	"strings"
@@ -40,7 +41,7 @@ func (a *asked) ask(ctx context.Context, request api.NewWorkspaceRequest) (api.W
 
 func open(t *testing.T, a *asked) *Desk {
 	t.Helper()
-	d, err := Open(a.ask, nil, tool.NewHider("/home/ana", key).Clean)
+	d, err := Open(a.ask, nil, tool.NewHider("/home/ana", key).Clean, func(err error) { t.Error(err) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,5 +245,39 @@ func TestTwoRuns(t *testing.T) {
 	}
 	if code := Pass(d.Server("x").Command[2], strings.NewReader(""), io.Discard); code != 1 {
 		t.Errorf("code %d without a runner", code)
+	}
+}
+
+// failing is a listener that can't take the first connections, as when too many files are open.
+type failing struct {
+	net.Listener
+	left int
+}
+
+func (f *failing) Accept() (net.Conn, error) {
+	if f.left > 0 {
+		f.left--
+		return nil, errors.New("too many open files")
+	}
+	return f.Listener.Accept()
+}
+
+func TestTheDeskGoesOnAfterAFailure(t *testing.T) {
+	d := open(t, &asked{})
+	path := d.Folder() + "/2"
+	listen, err := net.Listen("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := make(chan error, 9)
+	again := &Desk{folder: t.TempDir(), listen: &failing{listen, 3}, ask: d.ask, clean: d.clean, fails: func(err error) { said <- err }}
+	again.start()
+	defer again.Close()
+	a := connect(t, again)
+	if text, failed := a.uses("read_messages", object{}); text == "" {
+		t.Errorf("%q %v", text, failed)
+	}
+	if len(said) != 1 {
+		t.Errorf("it spoke %d times", len(said))
 	}
 }
