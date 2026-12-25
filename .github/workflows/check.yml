@@ -46,6 +46,8 @@ jobs:
       browser: ${{ steps.affected.outputs.browser }}
       builds: ${{ steps.affected.outputs.builds }}
       image: ${{ steps.affected.outputs.image }}
+      app: ${{ steps.affected.outputs.app }}
+      trial: ${{ steps.affected.outputs.trial }}
     # The long codes are exact copies of each step. A version name could be moved to other code.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -56,6 +58,7 @@ jobs:
         run: |
           files=$(git rev-parse 'HEAD^{tree}') # one code for the content of all files
           echo "files=$files" >>"$GITHUB_OUTPUT"
+          echo "trial=$(jq -er .version desktop/tauri.conf.json)-rc.1" >>"$GITHUB_OUTPUT" # the apps are built as a trial of the next version
           .github/changed.sh | tee /dev/stderr | .github/affected.sh | tee -a "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -249,10 +252,33 @@ jobs:
             ~/go/pkg/mod
           key: go-builds-${{ github.sha }}
 
+  # The desktop app has the runner inside. One kind of processor is enough for a change, and each night builds all.
+  mac:
+    name: Mac app
+    needs: affected
+    if: needs.affected.outputs.app == 'true'
+    uses: ./.github/workflows/desktop-mac.yml
+    with:
+      version: ${{ needs.affected.outputs.trial }}
+      kinds: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '["apple"]' || '["apple","intel"]' }}
+      check: true
+      cache: true
+
+  linux:
+    name: Linux app
+    needs: affected
+    if: needs.affected.outputs.app == 'true'
+    uses: ./.github/workflows/desktop-linux.yml
+    with:
+      version: ${{ needs.affected.outputs.trial }}
+      kinds: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '["x64"]' || '["x64","ARM64"]' }}
+      check: ${{ github.event_name != 'pull_request' && github.event_name != 'push' }} # the attacks take longer
+      cache: true
+
   # Green only if nothing failed and nothing was stopped. A job that was skipped, because the change can't affect it, is fine.
   all:
     name: All checks
-    needs: [affected, quick, go-tests, website, browser, builds]
+    needs: [affected, quick, go-tests, website, browser, builds, mac, linux]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3

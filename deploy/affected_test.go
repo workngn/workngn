@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const everyJob = "go generated web website browser builds image"
+const everyJob = "go generated web website browser builds image app"
 
 // affected says which jobs on GitHub a change of these files starts.
 func affected(t *testing.T, files ...string) string {
@@ -37,7 +37,7 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"api/openapi.yaml":            everyJob,
 		"cmd/server/main.go":          "go browser builds image",
 		"deploy/notes.md":             "go",
-		"desktop/src/main.rs":         "",
+		"desktop/src/main.rs":         "app",
 		"docs/roadmap.md":             "",
 		"internal/tickets/tickets.go": "go browser builds image",
 		"scripts/db.sh":               everyJob,
@@ -65,7 +65,7 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 
 	for file, jobs := range map[string]string{
 		"README.md":                         "",
-		"LICENSE":                           "image",
+		"LICENSE":                           "image app",
 		"Dockerfile":                        everyJob,
 		"compose.yaml":                      everyJob,
 		"go.mod":                            everyJob,
@@ -77,8 +77,8 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"web/src/App.test.ts":               "web",
 		"web/src/design/Button.tsx":         "web website browser builds image",
 		"web/e2e/files.spec.ts":             "web website browser",
-		"desktop/test/pretend/main.go":      "go",
-		"cmd/licenses/main.go":              "go generated web website builds image",
+		"desktop/test/pretend/main.go":      "go app",
+		"cmd/licenses/main.go":              "go generated web website builds image app",
 		"SECURITY.md\nwebsite/package.json": "website",
 	} {
 		if got := affected(t, file); got != jobs {
@@ -100,7 +100,7 @@ func TestNoBuildIsLeftOut(t *testing.T) {
 	}
 	for program, jobs := range map[string][]string{
 		"./cmd/server": {"builds", "image"},
-		"./cmd/runner": {"builds"},
+		"./cmd/runner": {"builds", "app"},
 	} {
 		// For each system, because some folders are only for one.
 		for _, system := range []string{"linux", "darwin"} {
@@ -145,6 +145,14 @@ func TestNoBuildIsLeftOut(t *testing.T) {
 			}
 			needs(name, "image")
 		}
+	}
+
+	design := regexp.MustCompile(`(?s)\(design, &\[(.*?)\]`).FindStringSubmatch(read("desktop/build.rs"))
+	if design == nil {
+		t.Fatal("desktop/build.rs takes nothing from web/src/design any more")
+	}
+	for _, name := range regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(design[1], -1) {
+		needs("web/src/design/"+name[1], "app")
 	}
 }
 

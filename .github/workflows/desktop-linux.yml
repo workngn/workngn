@@ -55,6 +55,14 @@ jobs:
           build-essential libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev patchelf file
           xdg-utils xvfb xauth dbus dbus-x11 openbox wmctrl
       - run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
+      # The libraries of others, already built. Our own code is always built again.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.cache
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+          key: rust-linux-${{ matrix.kind }}-${{ hashFiles('desktop/Cargo.lock') }}
       - run: pnpm install --frozen-lockfile --ignore-workspace
         working-directory: desktop/tool
       - if: inputs.check
@@ -68,3 +76,12 @@ jobs:
           path: desktop/target/release/bundle/deb/*.deb
           if-no-files-found: error
           retention-days: 14
+      - if: inputs.cache && github.ref == 'refs/heads/main'
+        run: rm -rf desktop/target/installer desktop/target/release/bundle
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: inputs.cache && github.ref == 'refs/heads/main'
+        with:
+          path: |
+            ~/.cargo/registry
+            desktop/target
+          key: rust-linux-${{ matrix.kind }}-${{ hashFiles('desktop/Cargo.lock') }}
