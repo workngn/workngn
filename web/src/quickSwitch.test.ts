@@ -1,8 +1,9 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Channel } from "./channels";
 import type { Conversation } from "./direct";
 import type { Person } from "./members";
 import type { Project } from "./projects";
+import { sayAfterPause } from "./QuickSwitcher";
 import {
   createLastPlaces,
   findPlaces,
@@ -193,4 +194,21 @@ test("a group is found by the beginning of its Arabic or Hebrew names", () => {
     findPlaces(places, typed, []).map(({ key }) => key);
   expect(found("نور")).toEqual(["c/d9", "c/d8"]);
   expect(found("نور, טל")).toEqual(["c/d9"]);
+});
+
+test("only the last result count is spoken after typing stops", () => {
+  vi.useFakeTimers();
+  try {
+    const say = vi.fn();
+    const cancel = sayAfterPause(12, say);
+    vi.advanceTimersByTime(100);
+    cancel();
+    sayAfterPause(3, say);
+    vi.advanceTimersByTime(100);
+    expect(say).not.toHaveBeenCalled();
+    vi.runAllTimers();
+    expect(say).toHaveBeenCalledExactlyOnceWith("3 to choose from.");
+  } finally {
+    vi.useRealTimers();
+  }
 });

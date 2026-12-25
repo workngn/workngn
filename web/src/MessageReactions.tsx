@@ -1,12 +1,14 @@
 import {
   type ComponentProps,
   type KeyboardEvent,
+  useContext,
   useId,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { Button, Buttons, Field } from "./design";
+import { Say } from "./JustArrived";
 import { commonEmoji, type Reaction, whoReacted } from "./reactions";
 import "./reactions.css";
 
@@ -160,6 +162,7 @@ export function useReacting(
     wanted: boolean,
   ) => Promise<{ ok: true } | { ok: false; message: string }>,
 ) {
+  const say = useContext(Say);
   const sending = useRef(new Map<string, Sending>());
   const [wishes, setWishes] = useState<[emoji: string, wanted: boolean][]>([]);
   const [problem, setProblem] = useState("");
@@ -174,6 +177,7 @@ export function useReacting(
       sending.current.delete(emoji);
       show();
       if (!result.ok) setProblem(result.message);
+      else if (wanted) say("Reaction added.");
       return result.ok;
     }
   }

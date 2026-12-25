@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { followFocus, neighborOf, onFocusLost } from "./focus";
+import { followFocus, followMessage, neighborOf, onFocusLost } from "./focus";
 
 test("only replace focus when the focused button disappears", async () => {
   const body = {};
@@ -58,5 +58,23 @@ test("only a focused control passes focus to its replacement", () => {
   leave?.();
   page.activeElement = body;
   follow(next);
+  expect(next.focus).toHaveBeenCalledOnce();
+});
+
+test("a disappearing row passes focus from its controls to the next message", async () => {
+  const body = {};
+  const page = { body, activeElement: {} };
+  const next = { focus: vi.fn(), hasAttribute: () => true, isConnected: true };
+  const row = {
+    ownerDocument: page,
+    contains: () => true,
+    closest: () => ({ querySelectorAll: () => [row, next] }),
+    isConnected: true,
+  };
+  const detach = followMessage(row as unknown as HTMLElement);
+  detach();
+  row.isConnected = false;
+  page.activeElement = body;
+  await Promise.resolve();
   expect(next.focus).toHaveBeenCalledOnce();
 });

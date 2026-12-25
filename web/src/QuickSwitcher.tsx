@@ -374,6 +374,11 @@ function WorkspaceWindow(
   );
 }
 
+export function sayAfterPause(count: number, say: (words: string) => void) {
+  const timer = setTimeout(() => say(`${count} to choose from.`), pause);
+  return () => clearTimeout(timer);
+}
+
 /** Draws the window: one field, and the places below it. The focus stays in the field. */
 function JumpWindow(props: {
   label: string;
@@ -441,9 +446,16 @@ function JumpWindow(props: {
     event.preventDefault();
   }
 
+  const [count, setCount] = useState("");
+  // biome-ignore lint/correctness/useExhaustiveDependencies: each letter restarts the pause even if the count stays the same
+  useEffect(() => {
+    setCount("");
+    if (!looking && places.length)
+      return sayAfterPause(places.length, setCount);
+  }, [typed, looking, places.length]);
+
   let said = looking && !props.problem ? "Looking…" : "";
-  if (active)
-    said = `${places.length} to choose from. Enter opens ${active.name}.`;
+  if (active) said = count;
   else if (!looking && !props.problem)
     said = typed.trim()
       ? "Nothing fits. You only find what you can see."

@@ -112,7 +112,7 @@ export function useMessages<H extends History>(
       const arrived = history.messages.some((message) => message.id === id);
       if (!sent && !arrived) continue;
       if (sent) update((old) => addSent(old, sent));
-      outbox.remove(id);
+      outbox.arrived(id);
     }
   }, [entries, history, place, outbox, update, addSent]);
 

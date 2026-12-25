@@ -43,6 +43,7 @@ import {
 import { createFileApi, FilesContext, filesAt } from "./files";
 import { DoneInboxPage, InboxLink, InboxPage } from "./InboxPage";
 import { type InboxState, readInbox } from "./inbox";
+import { Confirmations } from "./JustArrived";
 import { createLive, type Live } from "./live";
 import { MembersPage } from "./MembersPage";
 import { MyWorkPage } from "./MyWorkPage";
@@ -817,7 +818,7 @@ export function WorkspaceArea(props: Props) {
                 props.unsaved.commentDrafts(workspace.id, runId)
               }
             >
-              {pages}
+              <Confirmations outbox={outbox}>{pages}</Confirmations>
             </CommentDraftsContext>
           </TicketCardsContext>
         </WhoToNameContext>
