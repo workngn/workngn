@@ -21,10 +21,14 @@ type typedRules struct {
 // offers names the coding tools that need a yes of their own and that this program may start. The app asks only for
 // these. It uses the names of typedRules.
 func (r *Runner) offers() []string {
+	all := []string{}
 	if r.codexOn {
-		return []string{"codex"}
+		all = append(all, "codex")
 	}
-	return []string{}
+	if r.openCodeOn {
+		all = append(all, "openCode")
+	}
+	return all
 }
 
 // rulesForApp sends the rules to the app, or a suggestion. The person changes them there as often as they like.

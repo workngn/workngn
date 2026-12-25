@@ -43,6 +43,9 @@ type Runner struct {
 	usedKeys *usedKeys
 	codexOn  bool // see tool.CodexIsOn
 
+	openCodeOn bool      // see tool.OpenCodeIsOn
+	openCodeAI aiService // who answers OpenCode. Nobody can enter it yet
+
 	Timing    Timing            // a test shortens it
 	transport http.RoundTripper // nil is the normal one. A test uses its own
 }
@@ -58,7 +61,7 @@ func New(in io.Reader, out io.Writer) (*Runner, error) {
 		return nil, fmt.Errorf("find the home folder: %w", err)
 	}
 	return &Runner{
-		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(),
+		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), openCodeOn: tool.OpenCodeIsOn(),
 		store: store{filepath.Join(folder, "workbench-runner")}, home: home, in: in, out: out,
 		every: 2 * time.Second, tries: 15, limit: 10 * time.Second, find: exec.LookPath, wake: make(chan struct{}, 1), Timing: normal,
 	}, nil

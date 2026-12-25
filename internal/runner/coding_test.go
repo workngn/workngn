@@ -153,7 +153,7 @@ func TestATicketWithCodex(t *testing.T) {
 	memory := filepath.Join(d.codex, localName(first))
 	write(t, filepath.Join(d.codex, thirdRun, "config.toml"), "") // its copy is gone
 	write(t, filepath.Join(d.codex, "mine", "x"), "")
-	d.tidyCodex()
+	d.tidyMemory(d.codex)
 	if !there(memory) || there(filepath.Join(d.codex, thirdRun)) || !there(filepath.Join(d.codex, "mine")) {
 		t.Error("only what no copy needs may go, and only what is ours")
 	}
@@ -176,7 +176,7 @@ func TestATicketWithCodex(t *testing.T) {
 	if err := d.copies.RemoveAnyway(t.Context(), mine[0].Entry(), asks.Seen); err != nil {
 		t.Fatal(err)
 	}
-	if d.tidyCodex(); there(memory) {
+	if d.tidyMemory(d.codex); there(memory) {
 		t.Error("Codex still remembers a run without a copy")
 	}
 }
@@ -191,7 +191,7 @@ func TestCodexKeepsItsMemoryInDoubt(t *testing.T) {
 	memory := filepath.Join(d.codex, aRun.Id)
 	write(t, filepath.Join(memory, "x"), "")
 	write(t, filepath.Join(w.runner.store.folder, "copies", "APP-9-1", "copy.json"), "broken")
-	if d.tidyCodex(); !there(memory) {
+	if d.tidyMemory(d.codex); !there(memory) {
 		t.Error("it's gone")
 	}
 }
@@ -205,7 +205,7 @@ func TestCodexSaysWhatItCouldNotRemove(t *testing.T) {
 	}
 	said := 0
 	d.say = func(format string, args ...any) { said++; t.Logf(format, args...) }
-	tidy := d.codexTidier()
+	tidy := d.memoryTidier()
 	expect := func(what string, times int) {
 		t.Helper()
 		tidy()

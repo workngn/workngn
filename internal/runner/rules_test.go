@@ -349,7 +349,7 @@ func TestTheRulesWarnOfStartSettings(t *testing.T) {
 	}
 }
 
-// Nobody can say yes to OpenCode yet. Once somebody can, its weak points must stand in the question.
+// OpenCode's weak points stand in the question, see also TestAllowingOpenCode.
 func TestTheRulesWarnOfOpenCode(t *testing.T) {
 	text := rules{OpenCode: true}.risks()
 	for _, needed := range []string{"every program that listens on this computer", "change what OpenCode remembers", "less tightly than Claude Code"} {

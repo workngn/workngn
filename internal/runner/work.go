@@ -145,10 +145,10 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 	changes := &sender{desk: desk, folder: filepath.Join(r.store.folder, "sent"), home: r.home, done: map[string]bool{}}
 	w.send = func(ctx context.Context) { changes.send(ctx, server) }
 	old := &remover{desk: desk, server: server, stays: map[string]bool{}}
-	tidyCodex := desk.codexTidier()
+	tidyMemory := desk.memoryTidier()
 	w.tidy = func(ctx context.Context) {
 		old.remove(ctx)
-		tidyCodex()
+		tidyMemory()
 	}
 	answers := &answerer{Runner: r, pretend: pretend, key: server.key, copies: desk.copies, spent: w.spent}
 	w.chat = &questions{server: server, projects: r.answerProjects, answer: answers.answer, clear: answers.clearAnswers, say: r.say}
@@ -735,7 +735,7 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 				return nil, err
 			}
 			working = true
-			return remembering{waiting{started, others}, func(end tool.End) { // Codex has chosen the number of the session itself
+			return remembering{waiting{started, others}, func(end tool.End) { // Codex and OpenCode choose the number of the session themselves
 				mine.close() // first, because a call can hold up the rest
 				done()
 				if err := desk.copies.Remember(context.WithoutCancel(ctx), copy.Name, copies.Session{ID: end.Session, Spent: end.Spent, Tool: string(coding.Name())}); err != nil {
