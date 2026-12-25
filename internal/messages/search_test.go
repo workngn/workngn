@@ -256,3 +256,14 @@ func TestSearchShowsOnlyWhatThePersonMaySee(t *testing.T) {
 	s.comeBack(t, s.bo)
 	want(s.bo, "treasure in the conversation|treasure for all") // not in the channel any more
 }
+
+func TestSearchFindsArchivedMessages(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	channel := s.channel(t, "plans")
+	_, err := s.Send(t.Context(), s.acme, channel, s.ana, id(1), "summer plans")
+	must(t, err)
+	_, err = s.channels.Archive(t.Context(), s.acme, channel, s.ana)
+	must(t, err)
+	s.wantFound(t, s.bo, "summer", "summer plans")
+}

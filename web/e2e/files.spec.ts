@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { openAccount } from "./menu";
 import type { Person } from "./person";
 
 const text = (name: string, words = "hello") => ({
@@ -199,4 +200,56 @@ test("a picture stays large when its message is sent meanwhile", async ({
   await page.keyboard.press("Escape");
   await expect(large).toBeHidden();
   await expect(link).toBeFocused();
+});
+
+test("Send waits for an upload and keeps the text", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page, writeBox } = ana;
+  await page.getByRole("link", { name: /^# general/ }).click();
+  let release = () => {};
+  const held = new Promise<void>((go) => {
+    release = go;
+  });
+  await page.route("**/api/v1/workspaces/*/files", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const posts: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/messages"))
+      posts.push(request.url());
+  });
+  await writeBox.fill("Look at this");
+  await choose(ana, [text("plan.txt")]);
+  const progress = waiting(ana).getByRole("progressbar");
+  try {
+    await expect(progress).toBeVisible();
+    await ana.button("Send").click();
+    await expect(
+      page.getByText(/Your files are still uploading/),
+    ).toBeVisible();
+    await expect(writeBox).toHaveValue("Look at this");
+    expect(posts).toHaveLength(0);
+  } finally {
+    release();
+  }
+  await expect(progress).toBeHidden();
+  await expect(writeBox).toHaveValue("Look at this");
+  await ana.button("Send").click();
+  await expect.poll(() => posts.length).toBe(1);
+});
+
+test("signing out asks first when only a file waits", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page, writeBox } = ana;
+  await page.getByRole("link", { name: /^# general/ }).click();
+  await choose(ana, [text("plan.txt")]);
+  await expect(waiting(ana)).toContainText("plan.txt");
+  await expect(waiting(ana).getByRole("progressbar")).toHaveCount(0);
+  await expect(writeBox).toHaveValue("");
+  await openAccount(page);
+  await ana.button("Sign out").click();
+  await expect(ana.button("Sign out anyway")).toBeVisible();
+  await ana.button("Stay signed in").click();
+  await expect(waiting(ana)).toContainText("plan.txt");
 });

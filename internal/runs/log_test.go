@@ -63,3 +63,33 @@ func TestTheLogOfARun(t *testing.T) {
 		t.Errorf("%v", got)
 	}
 }
+
+func TestRunSummaryOutlivesTheLog(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	run := w.working()
+	line := LogLine{Number: 1, HappenedAt: time.Now(), Kind: "said", Text: "starting"}
+	if err := w.runs.AddLog(t.Context(), w.laptop, run.ID, []LogLine{line}); err != nil {
+		t.Fatal(err)
+	}
+	result := good
+	result.Summary = &Summary{Said: "Fixed the login"}
+	if _, err := w.runs.End(t.Context(), w.laptop, run.ID, result); err != nil {
+		t.Fatal(err)
+	}
+	for _, age := range []struct {
+		days  int
+		lines string
+	}{{89, "1"}, {90, "0"}} {
+		w.exec("UPDATE runs SET ended_at = now() - make_interval(days => $2) WHERE id = $1", run.ID, age.days)
+		if err := w.runs.CleanUp(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if got := w.text("SELECT count(*)::text FROM run_log WHERE run_id = $1", run.ID); got != age.lines {
+			t.Errorf("after %d days: %s log lines, want %s", age.days, got, age.lines)
+		}
+		if summary := w.now(run).Summary; summary == nil || summary.Said != result.Summary.Said {
+			t.Errorf("summary after %d days: %+v", age.days, summary)
+		}
+	}
+}
