@@ -3,7 +3,6 @@ package httpapi
 import (
 	"errors"
 	"fmt"
-	"log/slog"
 	"net/http"
 
 	"workbench/internal/ai"
@@ -457,7 +456,7 @@ func writeAnswerProblem(w http.ResponseWriter, err error, kind ai.Kind) {
 	case errors.Is(err, ai.ErrStopping):
 		reply(http.StatusServiceUnavailable, api.ServerStopping, "The server is restarting, so there is no "+thing+"."+cost+" Try again in a moment.")
 	case errors.Is(err, ai.ErrCostNotSaved):
-		slog.Error("request failed", "error", err)
+		logRequestFailure(w, err)
 		reply(http.StatusInternalServerError, api.ServerError, "Something went wrong on the server, so there is no "+thing+"."+cost+" Try again later.")
 	case errors.Is(err, ai.ErrAnswerRunning):
 		reply(http.StatusTooManyRequests, api.AiBusy, "You already wait for an answer from the AI. Try again when it's there.")

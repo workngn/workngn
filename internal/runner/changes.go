@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"time"
 
 	"workbench/internal/api"
@@ -80,11 +81,18 @@ func (s *sender) note(list []copies.Copy) {
 			continue
 		}
 		text, err := json.Marshal(one)
-		if err := errors.Join(err, os.MkdirAll(s.folder, 0o700)); err == nil {
+		if err == nil {
+			err = os.MkdirAll(s.folder, 0o700)
+		}
+		if err == nil {
 			err = replaceFile(s.path(one.RunID), text)
 		}
 		if err != nil {
-			s.desk.say("Couldn't note what changed in %s: %s.\n", quoted(one.Name), visible.Text(err.Error()))
+			reason := "unknown reason" // without the path, which can hold a person's name
+			if system := syscall.Errno(0); errors.As(err, &system) {
+				reason = system.Error()
+			}
+			s.desk.say("Couldn't note what changed in %s: %s.\n", quoted(one.Name), reason)
 		}
 	}
 }

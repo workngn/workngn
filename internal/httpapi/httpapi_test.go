@@ -4,12 +4,19 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http/httptest"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"workbench/internal/accounts"
 	"workbench/internal/ai"
 	"workbench/internal/runs"
 	"workbench/internal/skills"
@@ -108,4 +115,41 @@ func captureLog(t *testing.T) *bytes.Buffer {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
 	t.Cleanup(func() { slog.SetDefault(before) })
 	return &log
+}
+
+func TestRequestFailureLog(t *testing.T) {
+	pool, err := pgxpool.New(t.Context(), "postgres://localhost/test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool.Close() // Fail the session check before the final route runs.
+	people := accounts.New(pool, false)
+	defer people.StopMail()
+	log := captureLog(t)
+	r := httptest.NewRequest("GET", "/api/v1/workspaces/private-name/members?q=private-message", nil)
+	r.Header.Set("Accept-Encoding", "gzip")
+	reply := httptest.NewRecorder()
+	server{accounts: people}.handler().ServeHTTP(reply, r)
+	got := log.String()
+	if reply.Code != 500 || !strings.Contains(got, "request failed") || !strings.Contains(got, "method=GET") ||
+		!strings.Contains(got, "pattern=/api/v1/workspaces/{workspaceId}/members") ||
+		strings.Contains(got, "private") {
+		t.Fatalf("status %d, log %q", reply.Code, got)
+	}
+}
+
+// Whoever runs the server learns the reason, but nothing that people wrote, and no path.
+func TestRequestFailureSaysWhy(t *testing.T) {
+	for want, err := range map[string]error{
+		"database error 23514 messages_text_check": &pgconn.PgError{Code: "23514", ConstraintName: "messages_text_check", Message: "private message", Detail: "private detail"},
+		"no space left on device":                  &fs.PathError{Op: "write", Path: "/home/private/file", Err: syscall.ENOSPC},
+		"it took too long":                         context.DeadlineExceeded,
+		"unexpected *errors.errorString":           errors.New("private text"),
+	} {
+		log := captureLog(t)
+		writeProblem(httptest.NewRecorder(), fmt.Errorf("send message: %w", err))
+		if !strings.Contains(log.String(), want) || strings.Contains(log.String(), "private") {
+			t.Errorf("log %q, want %q", log.String(), want)
+		}
+	}
 }

@@ -5,6 +5,7 @@ package runner
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -329,5 +330,24 @@ func TestOnlyTheNewestStretchIsSent(t *testing.T) {
 	}
 	if left, err := os.ReadDir(c.sender.folder); err != nil || len(left) != 1 {
 		t.Errorf("old files stay: %v, %v", left, err)
+	}
+}
+
+func TestNoteFailureLog(t *testing.T) {
+	for _, stage := range []string{"directory", "file"} {
+		t.Run(stage, func(t *testing.T) {
+			var log strings.Builder
+			s := sender{folder: filepath.Join(t.TempDir(), "private-folder")}
+			s.desk.say = func(format string, args ...any) { fmt.Fprintf(&log, format, args...) }
+			if stage == "directory" {
+				write(t, s.folder, "block the directory")
+			} else {
+				write(t, filepath.Join(s.path(oneRun)+".tmp", "keep"), "block the temporary file")
+			}
+			s.note([]copies.Copy{{RunID: oneRun, Stage: copies.Saved, Name: "APP-1-1"}})
+			if !strings.Contains(log.String(), "Couldn't note what changed in \"APP-1-1\"") || strings.Contains(log.String(), "unknown reason") || strings.Contains(log.String(), "private") {
+				t.Fatalf("log %q", log.String())
+			}
+		})
 	}
 }

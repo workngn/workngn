@@ -148,7 +148,7 @@ func TestTheKeyAndTheCodeStaySecret(t *testing.T) {
 	if code := connect("no", pool.Close); code != 1 {
 		t.Errorf("a broken server: exit code %d", code)
 	}
-	if !strings.Contains(log.String(), "closed pool") {
+	if !strings.Contains(log.String(), "request failed") {
 		t.Error("the server never failed, so the log was hardly tested")
 	}
 	if strings.Contains(log.String(), "http: panic serving") {

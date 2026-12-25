@@ -141,12 +141,12 @@ func TestKeysAndCodesStayOutOfTheLog(t *testing.T) {
 	}
 	another := ana.newComputer()
 	another.expectAny("POST", "/api/v1/runner/pairing", laptop, &replies)
-	if !strings.Contains(log.String(), "check constraint") {
+	if !strings.Contains(log.String(), "database error 23514 broken") {
 		t.Fatalf("the test no longer reaches the database's own error: %s", log)
 	}
 	ana.pool.Close()
 	tryAll()
-	if !strings.Contains(log.String(), "closed pool") {
+	if !strings.Contains(log.String(), "unexpected *errors.errorString") {
 		t.Fatal("the test no longer reaches a broken database")
 	}
 	for name, secret := range map[string]string{"key": computer.key, "other key": another.key, "code": code, "code without its dash": strings.ReplaceAll(code, "-", "")} {
