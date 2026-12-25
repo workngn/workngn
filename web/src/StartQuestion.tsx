@@ -95,7 +95,7 @@ export function StartQuestion({ asked, name }: Props) {
           </Disclosure>
         </>
       }
-      keep="Cancel"
+      keep="Don't start agent"
       onKeep={() => answer()}
     >
       <Button kind="main" onClick={() => answer(start)}>

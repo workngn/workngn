@@ -180,7 +180,7 @@ test("Ana lets a stopped agent go on with its earlier work", async ({
   await ana.button("Cancel").click();
   await expect(goOn).toBeFocused();
   await goOn.click();
-  await ana.button("Continue").click();
+  await ana.button("Continue run").click();
   await expect(work(bo)).toContainText("Run 2");
   await expect(work(bo)).toContainText("It goes on from run 1");
   laptop.letAgentFinish();
