@@ -115,7 +115,10 @@ function folderWords(computer: string, owner: string, ticket: string): string {
   return `No folder is approved for ${prefix} on ${computer} yet, so it waits. To approve one, ${owner} runs this there: workbench-runner allow ${prefix} <folder>`;
 }
 
-/** Says in one sentence what a run waits for, does, or why it ended. */
+const restart =
+  "Stop this run. The ticket goes back to Backlog. Move it to Todo to start again.";
+
+/** Says what a run waits for, does, or why it ended. */
 export function runWords(
   run: Run,
   agent: Agent | undefined,
@@ -126,11 +129,11 @@ export function runWords(
   switch (run.state) {
     case "waiting":
       if (run.computerChanged)
-        return `${run.agent.name} moved to another computer since ${run.starter.name} said yes. Stop this run and start again.`;
+        return `${run.agent.name} moved to another computer since ${run.starter.name} said yes. ${restart}`;
       if (run.commentsGone)
-        return "It waits, because the comments that it was to get were changed or deleted. Stop this run and start again.";
+        return `It waits, because the comments that it was to get were changed or deleted. ${restart}`;
       if (run.textChanged)
-        return `The ticket changed since ${run.starter.name} said yes. Stop this run and start again.`;
+        return `The ticket changed since ${run.starter.name} said yes. ${restart}`;
       if (run.blockedBy)
         return `It waits, because this ticket is blocked by ${blockers(run.blockedBy)}. ${goesOn}`;
       return run.needsFolder && agent

@@ -52,6 +52,7 @@ type Send = (changes: TicketChanges) => Promise<TicketResult>;
  */
 function Choice(props: {
   label: string;
+  hint?: string;
   value: string;
   /** What a person reads for this value. */
   word: string;
@@ -100,6 +101,7 @@ function Choice(props: {
     <>
       <ChoiceField
         label={props.label}
+        hint={props.hint}
         value={chosen ?? props.value}
         onChange={(event) => choose(event.target.value)}
         problem={problem}
@@ -126,6 +128,8 @@ type ChoicesProps = {
   send: Send;
   /** Those that this person may use. */
   agents: Agent[];
+  /** Whether the workspace has others too. */
+  hasOtherAgents: boolean;
   members: Members;
   live: Live;
   /** What the page asks before it saves one of them. */
@@ -166,6 +170,16 @@ export function TicketChoices(props: ChoicesProps) {
         </Choice>
         <Choice
           label="Assignee"
+          hint={
+            [
+              agents.length > 0 &&
+                "An agent starts in Todo. Backlog keeps the ticket for later.",
+              props.hasOtherAgents &&
+                "Missing an agent? Ask its owner to share it. Agents in the menu shows who that is.",
+            ]
+              .filter(Boolean)
+              .join(" ") || undefined
+          }
           value={assignee ? choiceOf(assignee) : ""}
           word={assignee?.name ?? "Nobody"}
           save={(value) => {
