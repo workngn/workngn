@@ -1,5 +1,11 @@
-import { type ComponentProps, type ReactNode, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { ActionButton } from "./ActionButton";
 import { AskFirst } from "./AskFirst";
 import type { AI } from "./ai";
@@ -16,7 +22,7 @@ import { ChannelNotify } from "./ChannelNotify";
 import { ChannelPeople } from "./ChannelPeople";
 import { CreateHead } from "./CreateHead";
 import type { Channel, ChannelResult, Channels } from "./channels";
-import { Card, Disclosure, SendButton } from "./design";
+import { Card, Disclosure, LongField, SendButton } from "./design";
 import type { Live } from "./live";
 import { backToWriter } from "./MessageList";
 import type { Messages, Thread } from "./messages";
@@ -73,11 +79,32 @@ export function ChannelPage(props: Props & ChannelChat) {
   const { base, channels, api, onSaved, ...chat } = props;
   const { channelId } = useParams();
   const channel = channels.find((one) => one.id === channelId);
+  // Only this visit can tell a lost channel from an unknown address.
+  const { key } = useLocation();
+  const [opened, setOpened] = useState<string>();
+  useEffect(() => {
+    setOpened((last) => (channel || last === key ? key : undefined));
+  }, [channel, key]);
   if (!channel) {
+    const lost = channelId && opened === key;
     return (
       <>
-        <title>Channel not found – Workngn</title>
-        <h1>This channel doesn't exist</h1>
+        <title>
+          {lost
+            ? "Channel unavailable – Workngn"
+            : "Channel not found – Workngn"}
+        </title>
+        <h1>
+          {lost
+            ? "You can't see this channel any more"
+            : "This channel doesn't exist"}
+        </h1>
+        {lost && (
+          <UnfinishedMessage
+            text={chat.outbox.draft({ channelId })?.text}
+            leaving
+          />
+        )}
         <p>
           <Link to={`${base}/channels`}>See all channels</Link>
         </p>
@@ -93,6 +120,26 @@ export function ChannelPage(props: Props & ChannelChat) {
       api={api}
       onSaved={onSaved}
       {...chat}
+    />
+  );
+}
+
+function UnfinishedMessage({
+  text,
+  leaving,
+}: {
+  text?: string;
+  leaving?: boolean;
+}) {
+  if (!text?.trim()) return null;
+  return (
+    <LongField
+      label="Your unfinished message"
+      hint={
+        leaving ? "Copy your message before you leave this page." : undefined
+      }
+      readOnly
+      value={text}
     />
   );
 }
@@ -185,6 +232,9 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
             <ActionButton primary send={() => api.restore(id)} onDone={save}>
               Restore channel
             </ActionButton>
+            <UnfinishedMessage
+              text={chat.outbox.draft({ channelId: id })?.text}
+            />
           </div>
         ) : channel.joined ? (
           <WriteBox

@@ -33,7 +33,9 @@ const sideLink = ({ page }: Person, channel: string) =>
   page
     .getByRole("navigation")
     .getByRole("link", { name: new RegExp(`^# ${channel}\\b`) });
-const isGone = ({ heading }: Person) => heading("This channel doesn't exist");
+const unknown = ({ heading }: Person) => heading("This channel doesn't exist");
+const isGone = ({ heading }: Person) =>
+  heading("You can't see this channel any more");
 
 async function createChannel(person: Person, name: string, hidden: boolean) {
   const { page, button } = person;
@@ -86,7 +88,8 @@ test("only the people in a private channel see it", async ({ open }) => {
 
   const address = new URL(ana.page.url()).pathname;
   await bo.page.goto(address);
-  await expect(isGone(bo)).toBeVisible();
+  await expect(unknown(bo)).toBeVisible();
+  await expect(isGone(bo)).toHaveCount(0);
   await expect(sideLink(bo, "plans")).toHaveCount(0);
 
   const people = peopleOf(ana, "plans");
@@ -110,6 +113,46 @@ test("only the people in a private channel see it", async ({ open }) => {
   await expect(sideLink(bo, "plans")).toHaveCount(0);
   await expect(bo.page.getByText("One", { exact: true })).toHaveCount(0);
 });
+
+for (const change of ["archive", "remove"]) {
+  test(`Bo can copy an unfinished message after a channel change (${change})`, async ({
+    open,
+  }) => {
+    const { ana, bo, people } = await startPlans(open);
+    const text = "First line\nStill writing";
+    await ana.page.getByLabel("Message #plans").fill("Private news");
+    await ana.page.getByLabel("Message #plans").press("Enter");
+    await bo.sees("Private news");
+    const box = bo.page.getByRole("textbox", { name: "Message #plans" });
+    await box.fill(text);
+    if (change === "archive") {
+      await ana.page.getByText("Channel settings").click();
+      await ana.button("Archive channel").click();
+      await ana.button("Archive channel").click();
+      await expect(bo.button("Restore channel")).toBeVisible();
+    } else {
+      await people.remove("Bo");
+      await expect(isGone(bo)).toBeVisible();
+      await expect(bo.page.getByText("Private news")).toHaveCount(0);
+      await expect(bo.page.getByText("plans", { exact: true })).toHaveCount(0);
+      await expect(bo.page).not.toHaveTitle(/plans/);
+    }
+    await expect(box).toHaveCount(0);
+    const draft = bo.page.getByRole("textbox", {
+      name: "Your unfinished message",
+    });
+    await expect(draft).toBeVisible();
+    await expect(draft).toHaveValue(text);
+    await expect(draft).toHaveAttribute("readonly", "");
+    if (change === "remove") {
+      await bo.page.getByRole("link", { name: "# general" }).click();
+      await expect(bo.heading("# general")).toBeVisible();
+      await bo.page.goBack();
+      await expect(unknown(bo)).toBeVisible();
+      await expect(draft).toHaveCount(0);
+    }
+  });
+}
 
 test("a private channel that someone loses leaves nothing unread", async ({
   open,
