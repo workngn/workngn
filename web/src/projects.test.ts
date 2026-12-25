@@ -75,20 +75,42 @@ test.each<
   expect(signedOut.onSignedOut).toHaveBeenCalledOnce();
 });
 
+/** A server whose first answer gets lost. */
+function lostAnswer(...answers: Project[]) {
+  const fetchFn = vi.fn(async (_request: Request) => {
+    const next = answers.shift();
+    if (!next) throw new Error("Unexpected request");
+    if (fetchFn.mock.calls.length === 1) throw new TypeError("Lost");
+    return Response.json(next);
+  });
+  const api = createProjects(url, "1", "a", vi.fn(), fetchFn as typeof fetch);
+  return { api, request: (n: number) => fetchFn.mock.calls[n]?.[0] };
+}
+
 test("a project that was already created gets what the person wants now", async () => {
   // The first answer got lost, and then they changed the name.
   const now = { ...web, name: "Website" };
-  const replies = [web, now];
-  const fetchFn = vi.fn(async (_request: Request) =>
-    Response.json(replies.shift()),
-  );
-  const api = createProjects(url, "1", "a", vi.fn(), fetchFn as typeof fetch);
+  const { api, request } = lostAnswer(web, web, now);
+  expect(await api.create(web)).toMatchObject({ ok: false });
   const wanted = { ...now, name: " Website ", prefix: "app" };
   expect(await api.create(wanted)).toEqual({ ok: true, project: now });
-  const second = fetchFn.mock.calls[1]?.[0] as Request;
+  const second = request(2) as Request;
   expect(second.method).toBe("PATCH");
   expect(second.url).toMatch(/\/projects\/7$/);
-  expect(await second.json()).toEqual({ name: " Website ", prefix: "app" });
+  expect(await second.json()).toEqual({
+    name: " Website ",
+    prefix: "app",
+    nameFrom: "Web app",
+    prefixFrom: "APP",
+  });
+});
+
+test("a repeat doesn't undo what someone else changed since the first try", async () => {
+  const theirs = { ...web, name: "Shop" };
+  const { api } = lostAnswer(web, theirs);
+  await api.create(web);
+  // No third request: it would throw.
+  expect(await api.create(web)).toEqual({ ok: true, project: theirs });
 });
 
 test("a broken list is not an empty one", async () => {

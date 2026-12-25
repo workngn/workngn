@@ -22,6 +22,8 @@ export function createProjects(
 ) {
   const client = connect(baseUrl, accountId, onSignedOut, fetchFn);
 
+  const tries = new Map<string, NewProject[]>(); // to create a project, by its ID
+
   /** Changes only the fields that are given. */
   const change = (projectId: string, changes: ProjectChanges) =>
     projectFrom(
@@ -57,13 +59,19 @@ export function createProjects(
           ...limit(),
         }),
       );
+      const earlier = tries.get(project.id) ?? [];
+      tries.set(project.id, [...earlier, project]);
       if (!result.ok) return result;
-      // It may be the project from an earlier try, before the person typed something else.
+      const saved = result.project;
+      const isSaved = ({ name, prefix }: NewProject) =>
+        saved.name === name.trim() &&
+        saved.prefix === prefix.trim().toUpperCase();
+      // It may be the project from an earlier try, before the person typed something else. If it's
+      // none of the tries, someone else has changed it since, and that stays.
+      if (isSaved(project) || !earlier.some(isSaved)) return result;
       const { name, prefix } = project;
-      return result.project.name === name.trim() &&
-        result.project.prefix === prefix.trim().toUpperCase()
-        ? result
-        : change(result.project.id, { name, prefix });
+      const from = { nameFrom: saved.name, prefixFrom: saved.prefix };
+      return change(saved.id, { name, prefix, ...from });
     },
     change,
   };

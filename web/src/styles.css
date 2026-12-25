@@ -499,6 +499,10 @@ h3 {
   flex: 1 0 100%;
 }
 /* The frame of the box is clear of the name above it. */
+.meanwhile {
+  display: grid;
+  gap: var(--w-gap);
+}
 .edit {
   display: grid;
   gap: 0.5rem;

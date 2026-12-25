@@ -16,6 +16,7 @@ import {
   Scene,
 } from "./design";
 import type { Live } from "./live";
+import { Meanwhile } from "./Meanwhile";
 import { newId } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
 import type { NewTickets } from "./newTickets";
@@ -289,6 +290,31 @@ function OpenProject(props: OpenProps) {
 const hasTyped = ({ name, prefix }: Typed) =>
   name !== undefined || prefix !== undefined;
 
+/** What is left of a field after a save: only what they typed in the meantime. */
+function left(
+  field: "name" | "prefix",
+  now: Typed,
+  sent: Typed,
+  saved: Project,
+): Typed {
+  const same = now[field] === sent[field];
+  return {
+    [field]: same ? undefined : now[field],
+    [`${field}From`]: same ? undefined : saved[field],
+  };
+}
+
+/** Whether someone else saved another text in this field after the person started theirs. */
+function isOutdated(field: "name" | "prefix", typed: Typed, project: Project) {
+  const text = typed[field]?.trim();
+  const saved = project[field];
+  return (
+    text !== undefined &&
+    typed[`${field}From`] !== saved &&
+    (field === "prefix" ? text.toUpperCase() : text) !== saved
+  );
+}
+
 type ChangeProps = Pick<PageProps, "api" | "onSaved" | "changes"> & {
   project: Project;
 };
@@ -298,7 +324,8 @@ function ChangeProject(props: ChangeProps) {
   const read = () => changes.read(project.id);
   const typed = useSyncExternalStore(changes.subscribe, read);
   const [saved, setSaved] = useState(false);
-  const { busy, problem, submit } = useSubmit(
+  const form = useRef<HTMLFormElement>(null);
+  const { busy, problem, submit, forget } = useSubmit(
     async () => {
       setSaved(false);
       const result = await api.change(project.id, typed);
@@ -306,8 +333,8 @@ function ChangeProject(props: ChangeProps) {
       if (result.ok) {
         const now = read();
         changes.edit(project.id, {
-          name: now.name === typed.name ? undefined : now.name,
-          prefix: now.prefix === typed.prefix ? undefined : now.prefix,
+          ...left("name", now, typed, result.project),
+          ...left("prefix", now, typed, result.project),
         });
       }
       return result;
@@ -322,13 +349,48 @@ function ChangeProject(props: ChangeProps) {
     setSaved(false);
     // The old text is nothing to save, unless a save is about to replace it.
     const same = text === project[field] && !busy;
-    changes.edit(project.id, { [field]: same ? undefined : text });
+    changes.edit(project.id, {
+      [field]: same ? undefined : text,
+      [`${field}From`]: same
+        ? undefined
+        : (typed[`${field}From`] ?? project[field]),
+    });
+  };
+  const conflict = (field: "name" | "prefix") =>
+    !busy && isOutdated(field, typed, project);
+  const inConflict = conflict("name") || conflict("prefix");
+  /** Shows what someone else saved in this field, above what the person typed. */
+  const meanwhile = (field: "name" | "prefix") => {
+    if (!conflict(field)) return null;
+    const decide = (change: Typed) => {
+      changes.edit(project.id, change);
+      forget();
+      // The buttons are gone.
+      form.current?.querySelector<HTMLElement>(`[name=${field}]`)?.focus();
+    };
+    return (
+      <Meanwhile
+        says={`Someone else changed the ${field} while you were typing.`}
+        onMine={() => decide({ [`${field}From`]: project[field] })}
+        onTheirs={() =>
+          decide({ [field]: undefined, [`${field}From`]: undefined })
+        }
+      >
+        <p className="text">{project[field]}</p>
+      </Meanwhile>
+    );
   };
   return (
-    <form onSubmit={submit}>
+    <form
+      ref={form}
+      onSubmit={(event) =>
+        inConflict ? event.preventDefault() : submit(event)
+      }
+    >
       <h2>Change this project</h2>
+      {meanwhile("name")}
       <Field
-        label="Name"
+        label={conflict("name") ? "Your name for it" : "Name"}
         name="name"
         value={typed.name ?? project.name}
         onChange={(event) => type("name", event.target.value)}
@@ -336,8 +398,9 @@ function ChangeProject(props: ChangeProps) {
         autoComplete="off"
         required
       />
+      {meanwhile("prefix")}
       <Field
-        label="Prefix"
+        label={conflict("prefix") ? "Your prefix" : "Prefix"}
         name="prefix"
         hint={`${prefixHint} It can't change once the project has a ticket.`}
         value={typed.prefix ?? project.prefix}
@@ -346,8 +409,8 @@ function ChangeProject(props: ChangeProps) {
         autoComplete="off"
         required
       />
-      {problem && <Note kind="problem">{problem}</Note>}
-      <Button type="submit" kind="main" aria-disabled={busy}>
+      {problem && !inConflict && <Note kind="problem">{problem}</Note>}
+      <Button type="submit" kind="main" aria-disabled={busy || inConflict}>
         Save changes
       </Button>
       <div aria-live="polite">

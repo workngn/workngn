@@ -31,6 +31,7 @@ const row = (change: Partial<Message> = {}, more: Row = {}) =>
         canReact: false,
         onReact: nothing,
         onEdit: nothing,
+        onHold: () => {},
         onEdited: () => {},
         onDelete: nothing,
         onDeleted: () => {},

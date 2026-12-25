@@ -4,7 +4,7 @@ import { SendButton } from "./design";
 import type { Live } from "./live";
 import { MessageList } from "./MessageList";
 import { focusAtEnd, MessageRow } from "./MessageRow";
-import type { Message, Messages, Thread } from "./messages";
+import { type Message, type Messages, type Thread, withHeld } from "./messages";
 import { type Outbox, wordsOf } from "./outbox";
 import { useTicketCards } from "./TicketText";
 import {
@@ -18,6 +18,7 @@ import {
 } from "./threads";
 import type { Unread } from "./unread";
 import { type GoTo, useGoTo } from "./useGoTo";
+import { useHeld } from "./useHeld";
 import { type Source, useMessages } from "./useMessages";
 import { useReading } from "./useReading";
 import { StillView, useScrolling } from "./useScrolling";
@@ -111,6 +112,7 @@ export function ThreadMessages(props: Props) {
     failed.current = failure !== undefined;
   }, [failure]);
 
+  const { held, hold } = useHeld();
   const row = (message: Message, follows = false) => (
     <MessageRow
       message={message}
@@ -118,7 +120,8 @@ export function ThreadMessages(props: Props) {
       mine={message.author.id === accountId}
       owner={props.owner}
       readOnly={props.readOnly}
-      onEdit={(text) => api.edit(channelId, message.id, text)}
+      onEdit={(text, from) => api.edit(channelId, message.id, text, from)}
+      onHold={hold}
       onEdited={(edited) => update((old) => editInThread(old, edited))}
       onDelete={() => api.remove(channelId, message.id)}
       onDeleted={() => update((old) => deleteInThread(old, message.id))}
@@ -141,7 +144,8 @@ export function ThreadMessages(props: Props) {
   const written = waiting.length > 0 || hasDraft();
   // A thread that can't be loaded has no box to write in, unless there is something in it.
   const [hadDraft] = useState(hasDraft);
-  const gone = thread && isGone(thread) && !written;
+  const heldReplies = held.filter(({ id }) => id !== threadId);
+  const gone = thread && isGone(thread) && !written && held.length === 0;
   const silent =
     thread && !thread.earlier && thread.messages.length + waiting.length === 0;
   const { followPlace } = props;
@@ -178,7 +182,7 @@ export function ThreadMessages(props: Props) {
         )}
         {!gone && (
           <MessageList
-            history={thread}
+            history={thread && withHeld(thread, heldReplies)}
             waiting={waiting}
             outbox={outbox}
             me={accountId}

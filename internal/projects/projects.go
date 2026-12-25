@@ -27,8 +27,10 @@ var (
 	ErrIDTaken       = errors.New("another project has this ID")
 	ErrInvalidName   = errors.New("a project name must have 1 to 80 characters, and one that can be seen")
 	ErrInvalidPrefix = errors.New("a prefix must have 2 to 6 letters from A to Z")
-	ErrPrefixTaken   = errors.New("another project in the workspace has this prefix")
-	ErrPrefixFixed   = errors.New("the prefix can't change once the project has a ticket")
+	// ErrChangedMeanwhile protects a name or prefix that the person hasn't seen yet.
+	ErrChangedMeanwhile = errors.New("someone else changed the project in the meantime")
+	ErrPrefixTaken      = errors.New("another project in the workspace has this prefix")
+	ErrPrefixFixed      = errors.New("the prefix can't change once the project has a ticket")
 	// ErrNotFound also covers projects whose home channel the person can't see, so nobody can find out which exist.
 	ErrNotFound = errors.New("no such project for this person")
 )
@@ -40,7 +42,8 @@ type Project struct {
 
 // Changes says what to change. A field that is nil stays as it is.
 type Changes struct {
-	Name, Prefix *string
+	Name, Prefix         *string
+	NameFrom, PrefixFrom *string // what the new ones started from
 }
 
 // Service does the work. Create it with New.
@@ -150,6 +153,9 @@ func (s *Service) Change(ctx context.Context, workspaceID, projectID, userID str
 		if project == before {
 			return nil
 		}
+		if unseen(changes.NameFrom, before.Name, project.Name) || unseen(changes.PrefixFrom, before.Prefix, project.Prefix) {
+			return ErrChangedMeanwhile
+		}
 		if project.Prefix != before.Prefix && hasTickets {
 			return ErrPrefixFixed
 		}
@@ -162,6 +168,11 @@ func (s *Service) Change(ctx context.Context, workspaceID, projectID, userID str
 		return Project{}, fmt.Errorf("change project: %w", err)
 	}
 	return project, nil
+}
+
+// unseen says whether a change would replace something else than what the person started from.
+func unseen(from *string, now, wanted string) bool {
+	return from != nil && *from != now && wanted != now
 }
 
 // lock finds a project and locks it, after its home channel and before the workspace's counter.

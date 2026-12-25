@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { createTicketEdits, inConflict } from "./ticketEdits";
+import { createTicketEdits, hasOtherTitle, inConflict } from "./ticketEdits";
 import type { Ticket, TicketChanges, TicketResult } from "./tickets";
 import { createUnsaved } from "./unsaved";
 
@@ -48,7 +48,7 @@ test("only the changed text is sent, and then nothing is unsaved", async () => {
   const done = edits.save("t");
   expect(edit().busy).toBe(true);
   expect(await edits.save("t")).toBeUndefined(); // too fast
-  expect(sent).toEqual([{ title: "Login is slow" }]);
+  expect(sent).toEqual([{ title: "Login is slow", titleFrom: "Login fails" }]);
   const saved = { ...ticket, title: "Login is slow", version: 6 };
   answers[0]?.({ ok: true, ticket: saved });
   expect(await done).toEqual(saved);
@@ -98,6 +98,7 @@ test("Bo decides what happens to two versions", async () => {
   edits.save("t");
   expect(sent[1]).toEqual({
     title: "Title",
+    titleFrom: "Login fails",
     description: "Bo's",
     descriptionVersion: 3,
   });
@@ -184,4 +185,32 @@ test("a changed ticket waits for its writer", () => {
   expect(own.typed()).toEqual([]); // it's kept once
   own.ticketEdits("w", change).discard("t");
   expect(own.isEmpty()).toBe(true);
+});
+
+test("Bo decides between two titles", async () => {
+  const { edits, sent, answers, edit } = setup();
+  const renamed = { ...ticket, title: "Login is slow", version: 6 };
+  edits.type(ticket, "title", "Login is broken");
+  expect(hasOtherTitle(edit(), ticket)).toBe(false);
+  expect(hasOtherTitle(edit(), renamed)).toBe(true);
+  edits.type(renamed, "title", "Login is broken!"); // typing on isn't deciding
+  expect(hasOtherTitle(edit(), renamed)).toBe(true);
+  edits.keepMyTitle(renamed);
+  expect(hasOtherTitle(edit(), renamed)).toBe(false);
+  const done = edits.save("t");
+  expect(sent).toEqual([
+    { title: "Login is broken!", titleFrom: "Login is slow" },
+  ]);
+  edits.type(ticket, "title", "Login is broken!!"); // during the save
+  answers[0]?.({
+    ok: true,
+    ticket: { ...ticket, title: "Login is broken!", version: 7 },
+  });
+  await done;
+  expect(edit()).toMatchObject({
+    title: "Login is broken!!",
+    titleFrom: "Login is broken!",
+  });
+  edits.takeTheirTitle("t");
+  expect(edits.isEmpty()).toBe(true);
 });

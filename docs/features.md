@@ -85,6 +85,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Up to 10,000 characters, with bold, italics, lists, links, quotes and code blocks.
 - Enter sends, and Shift+Enter adds a line.
 - People edit and delete their own messages. A workspace owner can also delete those of others, where they can see them.
+- Someone who edits a message in two tabs is shown both versions, and chooses. If the message is deleted meanwhile, what they wrote stays until they discard it.
 - Edited messages are marked. Deleted messages disappear, but leave "Message deleted" if they had replies.
 - Several messages of one person within five minutes stand together, with the name and picture once. A new day, the line for new messages, a line by the product, a deleted message and a reply end such a group. The time of each later one shows with the mouse or the keyboard, and always on a phone, and screen readers always hear who wrote it.
 - On a phone, a small button with three dots at the end of a message opens its buttons below it. Only one message is open at a time, and a tap elsewhere or Escape closes it. A computer with a mouse and a touch screen has this too while somebody uses a finger.
@@ -195,7 +196,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 - A ticket can move from any status to any other.
 - Tickets are cancelled, not deleted.
-- If two people edit the same description, the second is warned and shown both versions.
+- If two people edit the same title or description, the second is warned and shown both versions. The same goes for the name and prefix of a project, and the name of a channel.
 
 **The ticket's thread (F3.3, F3.4)**
 - **Create ticket** on a thread in a channel suggests the first message as the title and links both ways. A thread in a public channel can join any public project. A thread in a private channel can join only a project whose home is that channel, so a private title never shows up in public. If the channel is home to one project, that project is preselected.

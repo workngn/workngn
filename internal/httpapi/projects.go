@@ -37,7 +37,9 @@ func (s server) ChangeProject(w http.ResponseWriter, r *http.Request, _, project
 	if !readJSON(w, r, &body) {
 		return
 	}
-	changed, err := s.projects.Change(r.Context(), workspaceOf(r).ID, projectID, accountOf(r).ID, projects.Changes{Name: body.Name, Prefix: body.Prefix})
+	changed, err := s.projects.Change(r.Context(), workspaceOf(r).ID, projectID, accountOf(r).ID, projects.Changes{
+		Name: body.Name, Prefix: body.Prefix, NameFrom: body.NameFrom, PrefixFrom: body.PrefixFrom,
+	})
 	writeProject(w, http.StatusOK, changed, err)
 }
 
@@ -76,6 +78,8 @@ func writeProjectProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusConflict, api.LabelTaken, "The project already has a label with this name.")
 	case errors.Is(err, projects.ErrNoLabel):
 		reply(http.StatusNotFound, api.NotFound, "This label doesn't exist any more.")
+	case errors.Is(err, projects.ErrChangedMeanwhile):
+		reply(http.StatusConflict, api.ChangedMeanwhile, "Someone else changed the project in the meantime.")
 	case errors.Is(err, projects.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This project doesn't exist.")
 	default:

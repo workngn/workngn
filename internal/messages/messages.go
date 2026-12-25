@@ -35,10 +35,12 @@ var (
 	ErrInvalidID   = errors.New("the message ID is not a UUID")
 	ErrNotFound    = errors.New("no such message in this channel")
 	ErrNotJoined   = errors.New("only people in the channel can write in it")
-	ErrNotYours    = errors.New("someone else wrote this message")
-	ErrIDTaken     = errors.New("another message has this ID")
-	ErrIsReply     = errors.New("a reply can't have a thread of its own")
-	ErrIsNotice    = errors.New("nobody can change a notice")
+	// ErrChangedMeanwhile protects a text that the author changed elsewhere and doesn't see here.
+	ErrChangedMeanwhile = errors.New("the text was changed in the meantime")
+	ErrNotYours         = errors.New("someone else wrote this message")
+	ErrIDTaken          = errors.New("another message has this ID")
+	ErrIsReply          = errors.New("a reply can't have a thread of its own")
+	ErrIsNotice         = errors.New("nobody can change a notice")
 )
 
 // Message is one message, with the name of the person who wrote it.
@@ -326,8 +328,14 @@ func insert(ctx context.Context, tx pgx.Tx, workspaceID string, message newMessa
 	return recordCount(ctx, tx, workspaceID, message.channelID, message.firstID)
 }
 
-// Edit changes the text of the person's own message. Its files stay.
+// Edit changes the text of the person's own message, whatever text it has now. Its files stay.
 func (s *Service) Edit(ctx context.Context, workspaceID, channelID, messageID, userID, text string) (Message, error) {
+	return s.EditFrom(ctx, workspaceID, channelID, messageID, userID, text, nil)
+}
+
+// EditFrom is Edit for someone who saw the text "from". They may have changed the message in another tab
+// since then, and wouldn't know what they replace. Then it returns ErrChangedMeanwhile.
+func (s *Service) EditFrom(ctx context.Context, workspaceID, channelID, messageID, userID, text string, from *string) (Message, error) {
 	text, err := cleanText(text, true) // whether it has files is only known below
 	if err != nil {
 		return Message{}, err
@@ -341,6 +349,9 @@ func (s *Service) Edit(ctx context.Context, workspaceID, channelID, messageID, u
 		}
 		if message.Text == text {
 			return findUnreached(ctx, tx, workspaceID, channelID, message)
+		}
+		if from != nil && *from != message.Text {
+			return ErrChangedMeanwhile
 		}
 		before, now := readMentions(message.Text), readMentions(text)
 		in := calling{workspaceID, channelID, message.ID, message.ThreadID, userID, message.ThreadID == "" || message.AlsoInChannel, person.direct}

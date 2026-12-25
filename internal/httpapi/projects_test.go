@@ -38,6 +38,8 @@ func TestProjectJourney(t *testing.T) {
 	project := acme + "/projects/" + list.Projects[0].Id
 	ana.expect("PATCH", project, `{"name":"Website"}`, 200, `"name":"Website","prefix":"APP"`)
 	ana.expect("PATCH", project, `{"prefix":"WEB"}`, 200, `"name":"Website","prefix":"WEB"`)
+	ana.expect("PATCH", project, `{"name":"Shop","nameFrom":"Web app"}`, 409, `"changed_meanwhile"`)
+	ana.expect("PATCH", project, `{"prefix":"SHOP","prefixFrom":"APP"}`, 409, `"changed_meanwhile"`)
 	ana.expect("PATCH", acme+"/projects/"+unknownID, `{"name":"x"}`, 404, `"not_found"`)
 	if _, err := ana.pool.Exec(t.Context(), "UPDATE projects SET last_ticket = 1"); err != nil {
 		t.Fatal(err)

@@ -31,7 +31,9 @@ var (
 	ErrInvalidID   = errors.New("the ID of a request must be a UUID")
 	ErrNotFound    = errors.New("no such channel in this workspace")
 	ErrArchived    = errors.New("the channel is archived")
-	ErrGeneral     = errors.New("#general can't be renamed, left, archived or made private")
+	// ErrChangedMeanwhile protects a name that the person hasn't seen yet.
+	ErrChangedMeanwhile = errors.New("someone else renamed the channel in the meantime")
+	ErrGeneral          = errors.New("#general can't be renamed, left, archived or made private")
 
 	ErrNotJoined    = errors.New("only people in the channel can do this")
 	ErrLastPerson   = errors.New("the last person can't leave a private channel")
@@ -263,8 +265,14 @@ func idFor(workspaceID, userID, requestID string) (id pgtype.UUID, err error) {
 	return id, nil
 }
 
-// Rename gives a channel another name.
+// Rename gives a channel another name, whatever name it has now.
 func (s *Service) Rename(ctx context.Context, workspaceID, channelID, userID, name string) (Channel, error) {
+	return s.RenameFrom(ctx, workspaceID, channelID, userID, name, nil)
+}
+
+// RenameFrom is Rename for someone who saw the name "from". If the channel has another one by now, it
+// returns ErrChangedMeanwhile.
+func (s *Service) RenameFrom(ctx context.Context, workspaceID, channelID, userID, name string, from *string) (Channel, error) {
 	name, err := cleanName(name)
 	if err != nil {
 		return Channel{}, err
@@ -275,6 +283,9 @@ func (s *Service) Rename(ctx context.Context, workspaceID, channelID, userID, na
 		}
 		if channel.Archived {
 			return ErrArchived
+		}
+		if from != nil && *from != channel.Name && name != channel.Name {
+			return ErrChangedMeanwhile
 		}
 		channel.Name = name
 		_, err := tx.Exec(ctx, "UPDATE channels SET name = $1 WHERE id = $2", name, channel.ID)

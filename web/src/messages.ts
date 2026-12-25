@@ -145,11 +145,12 @@ export function createMessages(
       channelId: string,
       messageId: string,
       text: string,
+      textFrom: string, // what the new one started from
     ): Promise<MessageResult> =>
       messageFrom(
         client.PATCH(one, {
           params: { path: { workspaceId, channelId, messageId } },
-          body: { text },
+          body: { text, textFrom },
           ...limit(),
         }),
       ),
@@ -278,9 +279,14 @@ export function editMessage<H extends History>(old: H, edited: Message): H {
   return now ? changeMessage(old, withText(now, edited)) : old;
 }
 
+/** The answer to a save can be late. A newer text stays, and so does "Message deleted". */
 export function withText(message: Message, edited: Message): Message {
-  return { ...message, text: edited.text, editedAt: edited.editedAt };
+  const { text, editedAt } = edited;
+  const older = timeOf(message.editedAt) > timeOf(editedAt);
+  return message.deleted || older ? message : { ...message, text, editedAt };
 }
+
+const timeOf = (editedAt?: string) => (editedAt ? Date.parse(editedAt) : 0);
 
 /** Shows that the person just deleted a message. One with replies keeps its place. */
 export function deleteMessage<H extends History>(old: H, id: string): H {
@@ -293,6 +299,23 @@ export function deleteMessage<H extends History>(old: H, id: string): H {
 export function asDeleted(message: Message): Message {
   const { reactions: _, files: __, asked: ___, ...rest } = message;
   return { ...rest, text: "", deleted: true };
+}
+
+/**
+ * Puts the messages back that the person is changing and that aren't in the list any more. They were
+ * deleted, unless they are older than what is loaded.
+ */
+export function withHeld<H extends History>(
+  old: H,
+  held: readonly Message[],
+): H {
+  const start = old.earlier ? (old.messages[0]?.number ?? 0) : 0;
+  const missing = held
+    .filter(({ id }) => !old.messages.some((message) => message.id === id))
+    .map((one) => (one.number < start ? one : asDeleted(one)));
+  if (missing.length === 0) return old;
+  const messages = [...old.messages, ...missing];
+  return { ...old, messages: messages.sort((a, b) => a.number - b.number) };
 }
 
 /** A channel doesn't show the replies in its threads, unless they were sent to it too. */

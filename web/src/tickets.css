@@ -83,10 +83,6 @@
 .projects .ticket-form > div {
   width: 100%;
 }
-.ticket-conflict {
-  display: grid;
-  gap: var(--w-gap);
-}
 .projects .ticket-history {
   display: grid;
   gap: var(--w-gap);

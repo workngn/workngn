@@ -22,9 +22,15 @@ import {
 } from "./design";
 import { FormattedText } from "./FormattedText";
 import type { Live } from "./live";
+import { Meanwhile } from "./Meanwhile";
 import type { MemberList, Members } from "./members";
 import { showHidden } from "./showHidden";
-import { inConflict, isTyped, type TicketEdits } from "./ticketEdits";
+import {
+  hasOtherTitle,
+  inConflict,
+  isTyped,
+  type TicketEdits,
+} from "./ticketEdits";
 import { describeChange, joinHistory } from "./ticketHistory";
 import type {
   Priority,
@@ -262,6 +268,7 @@ function EditTexts(props: TextsProps & { onClose: () => void }) {
   const edit = useSyncExternalStore(edits.subscribe, read);
   const { busy, problems } = edit;
   const conflict = inConflict(edit, ticket);
+  const otherTitle = hasOtherTitle(edit, ticket);
   const form = useRef<HTMLFormElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const here = useRef(false);
@@ -275,7 +282,7 @@ function EditTexts(props: TextsProps & { onClose: () => void }) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy || conflict) return;
+    if (busy || conflict || otherTitle) return;
     if (!isTyped(edit)) return onClose();
     const saved = await edits.save(ticket.id);
     if (!here.current) return; // someone else may be using the page by now
@@ -288,11 +295,25 @@ function EditTexts(props: TextsProps & { onClose: () => void }) {
     text.current?.querySelector("textarea")?.focus(); // the buttons are gone
   }
 
+  function decideTitle(choice: () => void) {
+    choice();
+    form.current?.querySelector("input")?.focus();
+  }
+
   return (
     <form ref={form} className="ticket-form" onSubmit={submit}>
       <h2>Edit title and description</h2>
+      {otherTitle && (
+        <Meanwhile
+          says="Someone else changed the title while you were writing."
+          onMine={() => decideTitle(() => edits.keepMyTitle(ticket))}
+          onTheirs={() => decideTitle(() => edits.takeTheirTitle(ticket.id))}
+        >
+          <p className="text">{ticket.title}</p>
+        </Meanwhile>
+      )}
       <Field
-        label="Title"
+        label={otherTitle ? "Your title" : "Title"}
         value={edit.title ?? ticket.title}
         onChange={(event) => edits.type(ticket, "title", event.target.value)}
         problem={problems.title}
@@ -301,7 +322,7 @@ function EditTexts(props: TextsProps & { onClose: () => void }) {
       />
       {conflict && (
         <Card>
-          <div className="ticket-conflict">
+          <div className="meanwhile">
             <Note kind="problem">
               Someone else changed the description while you were writing.
               Nothing is lost: this is the new one, and yours is below. To
@@ -331,11 +352,15 @@ function EditTexts(props: TextsProps & { onClose: () => void }) {
           problem={problems.description}
         />
       </div>
-      {problems.other && !conflict && (
+      {problems.other && !conflict && !otherTitle && (
         <Note kind="problem">{problems.other}</Note>
       )}
       <Buttons>
-        <Button type="submit" kind="main" aria-disabled={busy || conflict}>
+        <Button
+          type="submit"
+          kind="main"
+          aria-disabled={busy || conflict || otherTitle}
+        >
           {busy ? "Saving…" : "Save changes"}
         </Button>
         <Button

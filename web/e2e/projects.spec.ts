@@ -203,7 +203,8 @@ test("what Ana types during a slow save stays, and only changes are sent", async
   const { bodies, letGo } = await holdAnswers(ana, "PATCH");
   await name.fill("Website");
   await ana.button("Save changes").click();
-  await expect.poll(() => bodies).toEqual([{ name: "Website" }]);
+  const first = { name: "Website", nameFrom: "Web app" };
+  await expect.poll(() => bodies).toEqual([first]);
   await ana.button("Save changes").click({ force: true }); // too fast
   await name.fill("Website and shop");
   await prefix.fill("web");
@@ -219,8 +220,13 @@ test("what Ana types during a slow save stays, and only changes are sent", async
   await ana.button("Save changes").click();
   await expect(page.getByText("The changes are saved.")).toBeVisible();
   expect(bodies).toEqual([
-    { name: "Website" },
-    { name: "Website and shop", prefix: "web" },
+    first,
+    {
+      name: "Website and shop",
+      nameFrom: "Website",
+      prefix: "web",
+      prefixFrom: "APP",
+    },
   ]);
 
   // After a save the fields follow what others change.

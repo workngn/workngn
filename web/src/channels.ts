@@ -50,8 +50,9 @@ export function createChannels(
           ...all(),
         }),
       ),
-    rename: (id: string, name: string) =>
-      channelFrom(client.PATCH(one, { body: { name }, ...only(id) })),
+    /** "nameFrom" is the name that the person saw. */
+    rename: (id: string, name: string, nameFrom?: string) =>
+      channelFrom(client.PATCH(one, { body: { name, nameFrom }, ...only(id) })),
     join: (id: string) =>
       channelFrom(client.PUT(`${one}/membership`, only(id))),
     leave: (id: string) =>

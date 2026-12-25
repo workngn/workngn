@@ -26,6 +26,7 @@ import {
 import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
 import { focusOn } from "./focus";
+import { Meanwhile } from "./Meanwhile";
 import { MessageActions } from "./MessageActions";
 import { EmojiPicker, Reactions, useReacting } from "./MessageReactions";
 import { type Message, type MessageResult, speakerOf } from "./messages";
@@ -43,6 +44,7 @@ import {
 } from "./ThreadAnswers";
 import { TicketText } from "./TicketText";
 import { replySummary } from "./threads";
+import { sameText } from "./tickets";
 import { useMore } from "./useMore";
 import { useNaming } from "./useNaming";
 import { useSubmit } from "./useSubmit";
@@ -66,7 +68,10 @@ type Props = {
   thread?: ThreadLink; // not inside a thread
   /** Whether it stands below another one of the same person, without the name. */
   follows?: boolean;
-  onEdit: (text: string) => Promise<MessageResult>;
+  /** "from" is the text that the new one started from. */
+  onEdit: (text: string, from: string) => Promise<MessageResult>;
+  /** Asks to keep this row while the person changes the message, also if it's deleted meanwhile. */
+  onHold: (message: Message, on: boolean) => void;
   onEdited: (message: Message) => void;
   onDelete: () => Promise<{ ok: true } | { ok: false; message: string }>;
   onDeleted: () => void;
@@ -98,7 +103,19 @@ export function MessageRow(props: Props) {
   const [chosen, setDoing] = useState<
     "editing" | "deleting" | "reacting" | "using" | "sending"
   >();
-  const doing = message.deleted ? undefined : chosen;
+  // What they wrote stays, also if the message is deleted meanwhile.
+  const doing = message.deleted && chosen !== "editing" ? undefined : chosen;
+  const { onHold } = props;
+  const latest = useRef(message);
+  useEffect(() => {
+    latest.current = message;
+  }, [message]);
+  useEffect(() => {
+    if (doing !== "editing") return;
+    const held = latest.current;
+    onHold(held, true);
+    return () => onHold(held, false);
+  }, [doing, onHold]);
   const stop = () => setDoing(undefined);
   const starts = useRef(0);
   function start(next?: typeof chosen) {
@@ -149,11 +166,14 @@ export function MessageRow(props: Props) {
   }
   /** What the keyboard goes on with, if this message goes away. */
   const neighbor = useRef<HTMLElement>(undefined);
-  function remove() {
+  function findNeighbor() {
     const list = row.current?.closest(".history, .messages");
     const rows = [...(list?.querySelectorAll<HTMLElement>(".message") ?? [])];
     const place = row.current ? rows.indexOf(row.current) : -1;
     neighbor.current = rows[place + 1] ?? rows[place - 1];
+  }
+  function remove() {
+    findNeighbor();
     return props.onDelete();
   }
   function removed() {
@@ -232,7 +252,7 @@ export function MessageRow(props: Props) {
           {message.editedAt && <span className="quiet"> (edited)</span>}
         </Byline>
       )}
-      {notice ? null : message.deleted ? (
+      {notice ? null : message.deleted && doing !== "editing" ? (
         <p className="quiet">Message deleted</p>
       ) : doing === "editing" ? (
         <EditForm
@@ -246,6 +266,12 @@ export function MessageRow(props: Props) {
             })
           }
           onCancel={() => close(editButton)}
+          onDiscard={() => {
+            findNeighbor(); // this row goes away now
+            flushSync(stop);
+            focusOn(neighbor.current);
+          }}
+          onNothingLeft={stop}
         />
       ) : byAgent ? (
         // We don't trust what an agent writes, so nothing in it can be clicked.
@@ -485,14 +511,51 @@ function ThreadLinks({ message, thread }: LinksProps) {
 type EditProps = {
   message: Message;
   channelId: string;
-  send: (text: string) => Promise<MessageResult>;
+  send: (text: string, from: string) => Promise<MessageResult>;
   onDone: (message: Message) => void;
   onCancel: () => void;
+  /** The message was deleted, and the person gives up what they wrote. */
+  onDiscard: () => void;
+  /** The message was deleted before the person changed anything. */
+  onNothingLeft: () => void;
 };
 
-function EditForm({ message, channelId, ...props }: EditProps) {
-  const { onDone, onCancel } = props;
-  const [start] = useState(() => toBox(message.text, message.mentions));
+function EditForm(props: EditProps) {
+  const [start, setStart] = useState({
+    round: 0,
+    message: props.message,
+    focus: true,
+  });
+  return (
+    <EditBox
+      key={start.round}
+      {...props}
+      start={start.message}
+      focus={start.focus}
+      onRestart={(focus) =>
+        setStart(({ round }) => ({
+          round: round + 1,
+          message: props.message,
+          focus,
+        }))
+      }
+    />
+  );
+}
+
+type BoxProps = EditProps & {
+  start: Message; // as it was when the person began
+  focus: boolean;
+  /** Begins again with the message as it is now. */
+  onRestart: (focus: boolean) => void;
+};
+
+function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
+  const { onDone, onCancel, onRestart, onNothingLeft } = props;
+  const [start] = useState(() => toBox(began.text, began.mentions));
+  const [seen, setSeen] = useState(began.text); // what they know that they replace
+  const [sent, setSent] = useState<string>();
+  const [changed, setChanged] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const asked = useRef(false); // whether to tell everyone
@@ -502,21 +565,58 @@ function EditForm({ message, channelId, ...props }: EditProps) {
     start,
     known: start.names,
   });
-  const { busy, problem, submit } = useSubmit(
+  // A save can work although its answer got lost. Then the new text is their own.
+  const own = sent !== undefined && sameText(sent, message.text);
+  const from = own ? message.text : seen;
+  const { busy, problem, submit, forget } = useSubmit(
     () => {
       const { text, names } = naming.written();
-      return props.send(toStored(text, names));
+      const stored = toStored(text, names);
+      setSent(stored);
+      return props.send(stored, from);
     },
     (result) => onDone(result.message),
   );
+  const gone = message.deleted === true;
+  const conflict = !busy && !gone && from !== message.text;
   function save(event: FormEvent<HTMLFormElement>) {
+    if (gone || conflict) return event.preventDefault();
     if (!asked.current && naming.mustAsk()) return event.preventDefault();
     asked.current = false;
     submit(event);
   }
-  useEffect(() => focusAtEnd(box.current), []);
+  const { focus } = props;
+  useEffect(() => {
+    if (focus) focusAtEnd(box.current);
+  }, [focus]);
+  // Without a change of their own, there is nothing to choose.
+  const follows = !changed && !busy;
+  useEffect(() => {
+    if (follows && gone) onNothingLeft();
+    else if (follows && conflict)
+      onRestart(form.current?.contains(document.activeElement) ?? false);
+  }, [follows, gone, conflict, onNothingLeft, onRestart]);
   return (
     <form className="edit" ref={form} onSubmit={save}>
+      {gone && (
+        <Note kind="problem">
+          This message was deleted while you were changing it. Your text is
+          still here, so you can copy it.
+        </Note>
+      )}
+      {conflict && changed && (
+        <Meanwhile
+          says="You changed this message in another tab while you were writing."
+          onMine={() => {
+            setSeen(message.text);
+            forget();
+            focusAtEnd(box.current); // the buttons are gone
+          }}
+          onTheirs={() => onRestart(true)}
+        >
+          <FormattedText text={message.text} mentions={message.mentions} />
+        </Meanwhile>
+      )}
       <div className="w-people-place">
         {naming.list}
         <textarea
@@ -528,13 +628,16 @@ function EditForm({ message, channelId, ...props }: EditProps) {
           aria-describedby={naming.describedBy}
           defaultValue={start.text}
           rows={2}
-          onChange={naming.changed}
+          onChange={(event) => {
+            setChanged(event.currentTarget.value !== start.text);
+            naming.changed();
+          }}
           onKeyDown={(event) => {
             if (naming.onKeyDown(event)) return;
             if (event.key === "Escape") {
               event.preventDefault(); // so that it doesn't close a thread too
-              onCancel();
-            } else sendOnEnter(event);
+              if (!gone) onCancel(); // their text is nowhere else
+            } else if (!gone) sendOnEnter(event);
           }}
         />
       </div>
@@ -543,12 +646,18 @@ function EditForm({ message, channelId, ...props }: EditProps) {
         asked.current = true;
         form.current?.requestSubmit();
       })}
-      {problem && <Note kind="problem">{problem}</Note>}
+      {problem && !conflict && !gone && <Note kind="problem">{problem}</Note>}
       <Buttons>
-        <Button type="submit" aria-disabled={busy}>
-          Save changes
-        </Button>
-        <Button onClick={onCancel}>Cancel</Button>
+        {gone ? (
+          <Button onClick={props.onDiscard}>Discard my text</Button>
+        ) : (
+          <>
+            <Button type="submit" aria-disabled={busy || conflict}>
+              Save changes
+            </Button>
+            <Button onClick={onCancel}>Cancel</Button>
+          </>
+        )}
       </Buttons>
     </form>
   );

@@ -10,12 +10,14 @@ import {
   editMessage,
   type History,
   type Messages,
+  withHeld,
 } from "./messages";
 import { type HiddenReply, hiddenReplies, type Outbox } from "./outbox";
 import { reactInHistory } from "./reactions";
 import { useTicketCards } from "./TicketText";
 import type { Unread } from "./unread";
 import { type GoTo, useGoTo } from "./useGoTo";
+import { useHeld } from "./useHeld";
 import { type Source, useMessages } from "./useMessages";
 import { useReading } from "./useReading";
 import { StillView, useScrolling } from "./useScrolling";
@@ -88,6 +90,7 @@ export function ChannelMessages(props: Props) {
     () => onNew?.(history && newFrom ? { from: newFrom, history } : undefined),
     [onNew, history, newFrom],
   );
+  const { held, hold } = useHeld();
   const area = useRef<HTMLDivElement>(null);
   useGoTo({
     goTo: props.goTo,
@@ -120,7 +123,7 @@ export function ChannelMessages(props: Props) {
           </p>
         )}
         <MessageList
-          history={history}
+          history={history && withHeld(history, held)}
           waiting={waiting}
           outbox={outbox}
           me={accountId}
@@ -150,7 +153,10 @@ export function ChannelMessages(props: Props) {
                 unread: newInThreads.has(message.id),
                 linkTo: props.linkToThread,
               }}
-              onEdit={(text) => api.edit(channelId, message.id, text)}
+              onEdit={(text, from) =>
+                api.edit(channelId, message.id, text, from)
+              }
+              onHold={hold}
               onEdited={(edited) => update((old) => editMessage(old, edited))}
               onDelete={() => api.remove(channelId, message.id)}
               onDeleted={() => update((old) => deleteMessage(old, message.id))}
