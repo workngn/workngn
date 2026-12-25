@@ -8,14 +8,13 @@ import {
   WaitingFile,
   WaitingFiles,
 } from "./design";
-import { excess } from "./excess";
+import { checkMessage } from "./excess";
 import { sendOnEnter } from "./MessageRow";
 import { toldBy, toStored } from "./naming";
 import type { Outbox, Place } from "./outbox";
 import type { Upload } from "./uploads";
 import { useNaming } from "./useNaming";
 
-const limit = 10_000; // characters, as on the server
 const noFiles: readonly Upload[] = [];
 const never = () => () => {};
 
@@ -77,7 +76,7 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
   }
   function send(asked: boolean) {
     const { text: typed, names } = naming.written();
-    const text = toStored(typed, names).trimEnd();
+    const { text, tooLong } = checkMessage(toStored(typed, names));
     if (!box.current || (!text && files.length === 0)) return;
     if (files.some(({ state }) => state === "failed")) {
       setProblem("Nothing was sent. Try the failed file again, or remove it.");
@@ -87,7 +86,6 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
       setProblem("Your files are still uploading. Send again in a moment.");
       return;
     }
-    const tooLong = excess(text, "A message", limit, []);
     if (tooLong) {
       setProblem(tooLong);
       return;
