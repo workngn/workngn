@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { type Content, makeSite, readContent } from "../src/makeSite.ts";
+import { searchFeatures } from "../src/pages/features.ts";
 import { site } from "../src/site.ts";
 
 const now = readContent();
@@ -25,6 +26,18 @@ test("the real site has all its pages", () => {
     "robots.txt",
   ])
     expect(files.has(name), name).toBe(true);
+});
+
+test("both pages list search and the quick switcher as working today", () => {
+  const files = makeSite(now);
+  for (const name of ["index.html", "features/index.html"]) {
+    const today = page(files, name)
+      .split('class="w-card now">')[1]
+      ?.split("</dl>")[0];
+    for (const [title, description] of searchFeatures) {
+      expect(today, name).toContain(`${title}</dt><dd>${description}</dd>`);
+    }
+  }
 });
 
 test("the guides are in their groups, and each leads to the next", () => {
