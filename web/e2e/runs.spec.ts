@@ -276,6 +276,14 @@ test("Ana stops an agent while it waits, and while it works", async ({
   await expect(ended).toHaveCount(2);
   await expect(ended.first()).toBeVisible();
   await expect(ended.last()).toBeHidden();
+  const time = work(bo).locator("summary time");
+  await expect(time).toBeVisible();
+  const clock = await time.evaluate((element: HTMLTimeElement) =>
+    new Date(element.dateTime).toLocaleTimeString(undefined, {
+      timeStyle: "short",
+    }),
+  );
+  await expect(time).toHaveText(clock);
   await work(bo).getByText("Run 1").click();
   await expect(ended.last()).toBeVisible();
 

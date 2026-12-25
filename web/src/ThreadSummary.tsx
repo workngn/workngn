@@ -12,6 +12,7 @@ import type { Fresh } from "./ChannelMessages";
 import type { Channel } from "./channels";
 import { Button, Buttons, Note, Question } from "./design";
 import type { Thread } from "./messages";
+import { sentWhen } from "./sentWhen";
 import {
   type Asked,
   countOf,
@@ -305,19 +306,6 @@ function sentWords(summary: AISummary, things: string): string {
   return `${partOf(summary, things)} ${sent}`.trim();
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const dayFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
-/** The time of a message, with the day if that wasn't today. */
-function when(sentAt: string): string {
-  const time = new Date(sentAt);
-  const today = time.toDateString() === new Date().toDateString();
-  return (today ? timeFormat : dayFormat).format(time);
-}
-
 type PointsProps = {
   title: string;
   points: AIPoint[];
@@ -344,7 +332,10 @@ function Points({ title, points, onJump }: PointsProps) {
                 >
                   <span>
                     <span className="for-readers">Go to the message of </span>
-                    <bdi>{source.author}</bdi> {when(source.sentAt)}
+                    <bdi>{source.author}</bdi>{" "}
+                    <time dateTime={source.sentAt}>
+                      {sentWhen(new Date(source.sentAt))}
+                    </time>
                   </span>
                 </Button>
               ))}
