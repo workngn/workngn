@@ -1,6 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { type Block, mentionOf, readMessage, textOf } from "./formatting";
+import { type Block, displayMention, readMessage, textOf } from "./formatting";
 import { isMessage, type Message, type MessageNews } from "./messages";
 import { failure, hasTexts, limit } from "./replies";
 import { showHidden } from "./showHidden";
@@ -59,8 +59,10 @@ function startOf(day: string, later = 0): Date | undefined {
   if (!year) return undefined;
   const start = new Date(Number(year), Number(month) - 1, Number(date));
   if (start.getDate() !== Number(date)) return undefined; // there is no such day
-  start.setDate(start.getDate() + later);
-  return start;
+  // Midnight can be skipped. Don't carry that day's first hour into the next day.
+  return later
+    ? new Date(Number(year), Number(month) - 1, Number(date) + later)
+    : start;
 }
 
 /** Everything the page can ask about searching. Nothing here throws. */
@@ -222,15 +224,21 @@ export function aroundMatch(description: string, words: string): Piece[] {
 
 /** The words around the first match in a message, in one line and without its formatting. */
 export function excerpt(message: Message, words: string): Piece[] {
-  let text = plain(readMessage(message.text));
-  for (const { id, name } of message.mentions ?? [])
-    text = text.replace(mentionOf(id), () => `@${name}`);
-  text = text.replaceAll("<@channel>", "@channel");
+  const names = new Map(message.mentions?.map(({ id, name }) => [id, name]));
+  const text = plain(readMessage(message.text), (words) =>
+    words.replace(displayMention, (typed, id) => {
+      if (!id) return "@channel";
+      const name = names.get(id);
+      return name ? `@${name}` : typed;
+    }),
+  );
   return around(apart(inOneLine(text)), matcher(words));
 }
 
 const inOneLine = (text: string) =>
   showHidden(text).replace(/\s+/g, " ").trim();
+
+const graphemes = new Intl.Segmenter();
 
 function around(text: string, match: RegExp | undefined): Piece[] {
   const first = match ? Math.max(text.search(match), 0) : 0;
@@ -243,6 +251,11 @@ function around(text: string, match: RegExp | undefined): Piece[] {
   if (end > start + longest) {
     const space = text.lastIndexOf(" ", start + longest);
     end = space > first ? space : start + longest;
+  }
+  if (start > 0 || end < text.length) {
+    const signs = graphemes.segment(text);
+    start = signs.containing(start)?.index ?? start;
+    end = signs.containing(end)?.index ?? end;
   }
   return cut(text, match, start, end);
 }
@@ -270,14 +283,17 @@ function cut(
 }
 
 /** The text of a message without its formatting. */
-function plain(blocks: Block[]): string {
+function plain(blocks: Block[], named?: (text: string) => string): string {
   return blocks
     .map((block) => {
-      if (block.kind === "text") return textOf(block.parts);
+      if (block.kind === "text") return textOf(block.parts, named);
       if (block.kind === "code") return block.text;
-      if (block.kind === "quote") return plain(block.blocks);
-      if (block.kind === "list") return block.items.map(plain).join("\n");
-      return block.items.map((item) => plain(item.blocks)).join("\n");
+      if (block.kind === "quote") return plain(block.blocks, named);
+      if (block.kind === "list")
+        return block.items.map((item) => plain(item, named)).join("\n");
+      return block.items
+        .map((item) => `${item.number} ${plain(item.blocks, named)}`)
+        .join("\n");
     })
     .join("\n");
 }

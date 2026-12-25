@@ -32,6 +32,7 @@ import { excess } from "./excess";
 import { focusOn } from "./focus";
 import type { Live } from "./live";
 import { newId } from "./messages";
+import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import { useTicketNews } from "./TicketPages";
 import type { Run } from "./tickets";
@@ -350,7 +351,7 @@ function Head(props: { comment: RunComment; more?: ReactNode }) {
       <PersonSign name={author.name} small />
       <span className="talk-author">{author.name}</span>
       <span className="talk-quiet">
-        {timeFormat.format(new Date(createdAt))}
+        <time dateTime={createdAt}>{sentWhen(new Date(createdAt))}</time>
         {changed && " (edited)"}
         {props.more}
       </span>
@@ -418,10 +419,3 @@ function Plain({ text }: { text: string }) {
     .map((part) => part.text)
     .join("");
 }
-
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});

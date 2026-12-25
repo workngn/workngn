@@ -121,3 +121,9 @@ test("an answer is the choice, the text, or both", () => {
     "The older one\nBut ask Bo",
   );
 });
+
+test("a question from another year shows the year", () => {
+  expect(
+    pausedWords(run({ askedAt: "2001-06-01T12:00:00Z" }), undefined),
+  ).toContain("2001");
+});

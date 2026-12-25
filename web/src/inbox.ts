@@ -1,6 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { mentionOf } from "./formatting";
+import { displayMention } from "./formatting";
 import { isMessage, type Message } from "./messages";
 import { failure, hasTexts, limit, done as succeeded } from "./replies";
 import { placeOfRun } from "./runWords";
@@ -275,6 +275,20 @@ export function firstOf({ kind, message, group }: InboxItem) {
 
 const longest = 400; // signs of a preview
 const mostLines = 6;
+// Blocks of code, a backtick that starts nothing, code inside a line, and mentions. Code without an
+// end counts as code only if it's a block, as in FormattedText.
+const previewParts = new RegExp(
+  [
+    /^ {0,3}(?<ticks>`{3,})[^`\n]*$[\s\S]*?(?:^ {0,3}\k<ticks>`*[ \t]*$|(?![\s\S]))/,
+    /^ {0,3}(?<waves>~{3,}).*$[\s\S]*?(?:^ {0,3}\k<waves>~*[ \t]*$|(?![\s\S]))/,
+    /\\`/,
+    /(?<!`)(?<line>`+)(?!`)(?:(?!\n[ \t]*\n)[\s\S])*?(?<!`)\k<line>(?!`)/,
+    displayMention,
+  ]
+    .map((part) => part.source)
+    .join("|"),
+  "gm",
+);
 
 /** The names of a message's files, for a message that has no text. They aren't formatted. */
 export const fileNames = ({ files = [] }: Message) =>
@@ -282,11 +296,17 @@ export const fileNames = ({ files = [] }: Message) =>
 
 /** The start of a message, with names instead of the IDs in its mentions. */
 export function preview({ text, mentions = [] }: Message): string {
-  let named = text.replaceAll("<@channel>", "@channel");
-  for (const { id, name } of mentions) {
-    const plain = name.replace(/[\\`*_~[\]<>]/g, "\\$&"); // a name isn't formatting
-    named = named.replace(mentionOf(id), () => `@${plain}`);
-  }
+  const names = new Map(mentions.map(({ id, name }) => [id, name]));
+  // Code and formatting stay as typed, because FormattedText reads them.
+  const named = text.replace(
+    previewParts,
+    (typed, _block, _other, _code, id) => {
+      if (!typed.startsWith("<@")) return typed;
+      if (!id) return "@channel";
+      const name = names.get(id);
+      return name ? `@${name.replace(/[\\`*_~[\]<>]/g, "\\$&")}` : typed;
+    },
+  );
   const signs = [...named.split("\n").slice(0, mostLines).join("\n")];
   const start = signs.slice(0, longest).join("");
   if (start === named) return named;

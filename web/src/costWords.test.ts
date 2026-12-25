@@ -67,3 +67,12 @@ test("a cost that nobody knows isn't invented", () => {
     "2 runs, 2 min. Their cost isn't known",
   );
 });
+
+test("a partial total never rounds up to the next cent", () => {
+  expect(totalWords([ended(1, 1.239), ended(1)])).toContain("at least US$1.23");
+  expect(totalWords([ended(1, 0.009), ended(1)])).not.toContain("at least");
+});
+
+test("whole cents stay whole in a partial total", () => {
+  expect(totalWords([ended(1, 0.29), ended(1)])).toContain("at least US$0.29");
+});

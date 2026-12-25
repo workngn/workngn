@@ -239,3 +239,45 @@ test("results show signs that nobody could see, and joined letters stay whole", 
     "می\u200cخواهم pay[U+200B]",
   );
 });
+
+test("a day that starts at 1 am still ends at midnight", async () => {
+  vi.stubEnv("TZ", "America/Sao_Paulo");
+  try {
+    const fetchFn = vi.fn(async (_request: Request) =>
+      Response.json({ results: [], earlier: false }),
+    );
+    const api = createSearch(url, "1", "a", vi.fn(), fetchFn as typeof fetch);
+    await api.find({ ...nothing, until: "2018-11-04" });
+    expect(await fetchFn.mock.calls[0]?.[0].json()).toEqual({
+      until: "2018-11-05T02:00:00.000Z",
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+const shown = (text: string, words = "") =>
+  excerpt(message(1, { text }), words)
+    .map((piece) => piece.text)
+    .join("");
+
+test("search keeps mentions in code literal", () => {
+  expect(shown("<@channel> `<@channel>`\n```\n<@channel>\n```")).toBe(
+    "@channel <@channel> <@channel>",
+  );
+});
+
+test("search keeps list numbers as typed", () => {
+  expect(shown("3) first\n8) next")).toBe("3) first 8) next");
+});
+
+test("both ends of a search result keep whole emoji", () => {
+  const emoji = "👩🏽‍💻";
+  const end = shown(`${"x".repeat(299)}${emoji}more`);
+  expect(end).toMatch(/^x+(👩🏽‍💻)?…$/u);
+  const start = shown(
+    `${"x".repeat(100)}${emoji}${".".repeat(79)}match`,
+    "match",
+  );
+  expect(start).toMatch(/^…(👩🏽‍💻)?\.+match$/u);
+});

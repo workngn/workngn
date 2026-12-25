@@ -1,13 +1,13 @@
 import type { AgentUseLine } from "./ai";
 import { timeWords } from "./costWords";
-import { about, dollars } from "./money";
+import { about, cent, dollars } from "./money";
 
 /** The estimated cost of some runs. What nobody knows is never shown as nothing. */
 export function sumWords({ cost, unknownCost }: AgentUseLine): string {
   if (unknownCost === 0) return about(cost);
-  return dollars(cost) === "$0.00"
+  return cost < cent
     ? "cost unknown"
-    : `at least ${dollars(cost)}`;
+    : `at least ${dollars(cost - (cost % cent))}`;
 }
 
 /** Such as "3 runs, 41 min". */

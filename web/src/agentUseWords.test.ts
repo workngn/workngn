@@ -23,3 +23,9 @@ test("runs and their time", () => {
     "1 run, less than 1 min",
   );
 });
+
+test("a partial cost counts only whole cents", () => {
+  const partial = { ...line, unknownCost: 1 };
+  expect(sumWords({ ...partial, cost: 19_999_999 })).toBe("at least $0.01");
+  expect(sumWords({ ...partial, cost: 9_999_999 })).toBe("cost unknown");
+});

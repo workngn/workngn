@@ -13,7 +13,7 @@ export function toUnits(text: string, decimals: number): number | undefined {
 export const tooFine = (text: string, decimals: number): boolean =>
   toUnits(text, decimals) === undefined && toUnits(text, 100) !== undefined;
 
-const cent = 10_000_000; // in billionths of a dollar
+export const cent = 10_000_000; // in billionths of a dollar
 
 /** $1,234.50 */
 export function dollars(billionths: number): string {
