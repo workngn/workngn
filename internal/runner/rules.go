@@ -32,8 +32,8 @@ type rules struct {
 	// needs a yes of its own. No command asks for it yet.
 	Answers bool `json:"answers,omitempty"`
 	// OpenCode lets agents that work with OpenCode into this folder. It holds less tightly than Claude Code, so
-	// it needs a yes of its own. Nobody is asked for it yet, because the runner can't start OpenCode. The app has the
-	// question already, see Runner.offers.
+	// it needs a yes of its own. The terminal and the app ask for it once this program may start it, see
+	// tool.OpenCodeIsOn.
 	OpenCode bool `json:"openCode,omitempty"`
 	// Codex is the same for agents that work with Codex. The terminal and the app ask for it once this program may
 	// start it, see tool.CodexIsOn.
@@ -288,6 +288,9 @@ func (r *Runner) chooseRules(ctx context.Context, w *window, project string, now
 	}
 	if r.codexOn {
 		choices = append(choices, choice{"May agents work here with Codex? It sends what they read to OpenAI, and it holds less tightly than Claude Code. Before you save, you see how. Type yes or no.", &now.Codex})
+	}
+	if r.openCodeOn {
+		choices = append(choices, choice{"May agents work here with OpenCode? It holds less tightly than Claude Code. Before you save, you see how. Type yes or no.", &now.OpenCode})
 	}
 	for _, one := range choices {
 		if err := r.chooseYes(ctx, w, one.question, one.is); err != nil {

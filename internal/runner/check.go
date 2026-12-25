@@ -11,6 +11,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/runner/claude"
 	"workbench/internal/runner/codex"
+	"workbench/internal/runner/opencode"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/programs"
 	"workbench/internal/runner/tool"
@@ -38,7 +39,7 @@ func (r *Runner) lookForTools(ctx context.Context) api.RunnerTools {
 	case errors.Is(err, exec.ErrNotFound):
 		found.Git = api.GitMissing
 	}
-	found.Tools = []api.ToolOnComputer{r.lookForClaude(ctx), r.lookForCodex(ctx), r.onlyFind(api.ToolOpenCode)}
+	found.Tools = []api.ToolOnComputer{r.lookForClaude(ctx), r.lookForCodex(ctx), r.lookForOpenCode(ctx)}
 	return found
 }
 
@@ -56,6 +57,26 @@ func (r *Runner) lookForCodex(ctx context.Context) api.ToolOnComputer {
 	looked := r.codex().Look(ctx)
 	return api.ToolOnComputer{Tool: api.ToolCodex, State: api.ToolState(looked.State), Version: looked.Version, Key: api.KeyUnsupported}
 }
+
+// lookForOpenCode says that it's ready only if there is also somebody who answers it.
+func (r *Runner) lookForOpenCode(ctx context.Context) api.ToolOnComputer {
+	if !r.openCodeOn || r.openCodeAI == (aiService{}) {
+		return r.onlyFind(api.ToolOpenCode)
+	}
+	looked := r.openCode().Look(ctx)
+	found := api.ToolOnComputer{Tool: api.ToolOpenCode, State: api.ToolState(looked.State), Key: api.KeyUnsupported}
+	if looked.State == tool.Ready || looked.State == tool.TooOld { // the server takes no version with another state
+		found.Version = looked.Version
+	}
+	return found
+}
+
+// openCode keeps its sessions in our own folder too.
+func (r *Runner) openCode() tool.Tool {
+	return opencode.Tool{Helper: r.Helper, Find: r.find, Home: r.openCodeFolder(), Address: r.openCodeAI.Address, Model: r.openCodeAI.Model}
+}
+
+func (r *Runner) openCodeFolder() string { return filepath.Join(r.store.folder, "opencode") }
 
 // codex keeps its sessions in our own folder, which no agent can open.
 func (r *Runner) codex() tool.Tool {

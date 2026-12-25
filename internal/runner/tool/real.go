@@ -25,6 +25,14 @@ var codex string
 // CodexIsOn says whether this program may work with Codex.
 func CodexIsOn() bool { return codex == "on" }
 
+// openCode is the same switch for OpenCode, and no release has it either:
+//
+//	go build -ldflags "-X workbench/internal/runner/tool.openCode=on" ./cmd/runner
+var openCode string
+
+// OpenCodeIsOn says whether this program may work with OpenCode.
+func OpenCodeIsOn() bool { return openCode == "on" }
+
 // Pretend returns the pretend tool that this program was built for, or nothing.
 func Pretend() string {
 	if may == anything {

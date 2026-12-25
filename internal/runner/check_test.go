@@ -17,6 +17,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/runner/claude"
 	"workbench/internal/runner/codex/codextest"
+	"workbench/internal/runner/opencode/opencodetest"
 )
 
 // The test program also plays the helper, Git and Claude Code. The name says which, and how it behaves.
@@ -27,6 +28,9 @@ func TestMain(m *testing.M) {
 	if codextest.Is(os.Args) {
 		codextest.Main(pretendCodex)
 		os.Exit(0)
+	}
+	if opencodetest.Is(os.Args) {
+		os.Exit(opencodetest.Main(pretendOpenCode))
 	}
 	switch filepath.Base(os.Args[0]) {
 	case "git":

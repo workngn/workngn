@@ -144,30 +144,30 @@ func TestTheAppChangesNoRules(t *testing.T) {
 }
 
 // The app asks only for a tool that this program may start. A yes that nobody was asked for doesn't count.
-func TestTheAppAsksForCodex(t *testing.T) {
+func TestTheAppAsksForOtherTools(t *testing.T) {
 	t.Parallel()
-	for _, on := range []bool{true, false} {
+	for _, on := range []struct{ codex, openCode bool }{{true, false}, {false, true}, {true, true}, {false, false}} {
 		w, _ := withRules(t)
-		w.runner.codexOn = on
+		w.runner.codexOn, w.runner.openCodeOn = on.codex, on.openCode
 		write(t, filepath.Join(w.runner.home, "handbook", "x"), "")
 		w.shown.Reset()
 		w.startApp(t, "rules", "APP")
 		w.waitFor(isForm)
-		if form, _ := w.last("rules"); strings.Contains(fmt.Sprint(form["offers"]), "codex") != on || strings.Contains(fmt.Sprint(form["offers"]), "openCode") {
-			t.Errorf("on %v: %v", on, form)
+		if form, _ := w.last("rules"); strings.Contains(fmt.Sprint(form["offers"]), "codex") != on.codex || strings.Contains(fmt.Sprint(form["offers"]), "openCode") != on.openCode {
+			t.Errorf("%+v: %v", on, form)
 		}
 		w.typeLine(strings.Replace(good, `"show":true`, `"codex":true,"openCode":true`, 1))
 		w.waitFor(isRulesQuestion)
 		question, _ := w.last("rulesQuestion")
-		if strings.Contains(fmt.Sprint(question), "sends what an agent reads to OpenAI") != on || strings.Contains(fmt.Sprint(question), "Sandbox Runtime") {
-			t.Errorf("on %v: %v", on, question)
+		if strings.Contains(fmt.Sprint(question), "sends what an agent reads to OpenAI") != on.codex || strings.Contains(fmt.Sprint(question), "Sandbox Runtime") != on.openCode {
+			t.Errorf("%+v: %v", on, question)
 		}
 		w.typeLine(saysYes)
 		if reason, text := w.ending(); reason != "done" {
 			t.Error(reason, text)
 		}
-		if got := w.saved(); got == nil || got.Codex != on || got.OpenCode {
-			t.Errorf("on %v: %+v", on, got)
+		if got := w.saved(); got == nil || got.Codex != on.codex || got.OpenCode != on.openCode {
+			t.Errorf("%+v: %+v", on, got)
 		}
 	}
 }

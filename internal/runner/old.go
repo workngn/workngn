@@ -164,7 +164,7 @@ func (r *Runner) RemoveCopy(ctx context.Context, name string) error {
 		d.clear(one.RunID)
 	}
 	d.tidyNotes(filepath.Join(r.store.folder, "sent"))
-	d.codexTidier()()
+	d.memoryTidier()()
 	r.say("Removed the copy %s. The branch %s stays.\n", quoted(name), one.Branch)
 	return nil
 }
