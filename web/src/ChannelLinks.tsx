@@ -18,12 +18,19 @@ type Props = {
 /** The channels of the person, and what is new in them. */
 export function ChannelLinks({ base, channels, places, outbox }: Props) {
   const unsent = useUnsentPlaces(outbox);
+  const byChannel = new Map<string, UnreadPlace[]>();
+  for (const place of places) {
+    const { channelId } = place;
+    const group = byChannel.get(channelId);
+    if (group) group.push(place);
+    else byChannel.set(channelId, [place]);
+  }
   return channels
     .filter((channel) => !channel.archived)
     .map((channel) => {
       const { id, name, joined } = channel;
       const muted = channel.notify === "muted";
-      const here = places.filter((place) => place.channelId === id);
+      const here = byChannel.get(id) ?? [];
       const inChannel = here.find((place) => !place.threadId);
       return (
         <Fragment key={id}>

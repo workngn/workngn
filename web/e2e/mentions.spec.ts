@@ -106,3 +106,44 @@ test("a separate accent after @ still finds Bo", async ({ open }) => {
   await expect(ana.writeBox).toHaveValue("Cafe\u0301 @Bo ");
   await expect(told(ana, "This tells Bo.")).toBeVisible();
 });
+
+test("Bo stays easy to find with 300 channels and 200 members", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page, writeBox } = ana;
+  const options = list(ana).getByRole("option");
+  await writeBox.pressSequentially("@bo");
+  await expect(options).toHaveText([/Bo$/]);
+  const small = await options.allTextContents();
+  await writeBox.fill("");
+
+  await page.route("**/members", async (route) => {
+    const response = await route.fetch();
+    const { members } = await response.json();
+    for (let i = members.length; i < 200; i++) {
+      members.push({ ...members[0], id: `p${i}`, name: `Person ${i}` });
+    }
+    await route.fulfill({ response, json: { members } });
+  });
+  await page.route("**/channels", async (route) => {
+    const response = await route.fetch();
+    const { channels } = await response.json();
+    for (let i = channels.length; i < 300; i++) {
+      channels.push({
+        ...channels[0],
+        id: `c${i}`,
+        name: `room-${i}`,
+        general: false,
+      });
+    }
+    await route.fulfill({ response, json: { channels } });
+  });
+  await page.reload();
+  await expect(page.getByRole("link", { name: "room-299" })).toBeVisible();
+  await writeBox.pressSequentially("@bo");
+  await expect(options).toHaveText(small);
+  await writeBox.press("Enter");
+  await expect(writeBox).toHaveValue("@Bo ");
+  await page.unrouteAll({ behavior: "ignoreErrors" }); // one may still be on its way
+});

@@ -121,3 +121,26 @@ test("both spellings of the same name show when each person joined", async () =>
   expect(names?.[0]).toMatch(/^José, joined /);
   expect(names?.[1]).toMatch(/^JOSE\u0301, joined /);
 });
+
+test("with 200 members, each name is read a bounded number of times", async () => {
+  const few = [ana, bo, cy, otherBo];
+  let reads = 0;
+  const extra = Array.from({ length: 196 }, (_, i) => ({
+    ...person(`p${i}`, `Person ${i}`),
+    get name() {
+      reads++;
+      return `Person ${i}`;
+    },
+  }));
+  const many = [...few, ...extra];
+  const large = await nameable("app", many);
+  expect(reads).toBeLessThanOrEqual(3 * many.length);
+  expect(large?.offered.filter(({ id }) => !id.startsWith("p"))).toEqual(
+    (await nameable("app", few))?.offered,
+  );
+  const board = await nameable("board", many);
+  expect(board?.offered).toEqual((await nameable("board", few))?.offered);
+  expect(board?.outside).toEqual(
+    [cy, ...extra].map(({ id, name }) => ({ id, name })),
+  );
+});
