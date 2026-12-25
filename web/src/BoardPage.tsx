@@ -44,7 +44,7 @@ import { FindProject } from "./ProjectPages";
 import type { Project } from "./projects";
 import { SafetyNet } from "./SafetyNet";
 import { TicketQuestion, useTicketQuestion } from "./StartQuestion";
-import { TicketFilters, useFilter } from "./TicketFilters";
+import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
 import { LabelTags, useLabels } from "./TicketLabels";
 import {
   nameOf,
@@ -110,10 +110,10 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   // The columns say the status already. It stays in the address, for the list.
   const filter = { ...chosen, status: "" as const };
   // Whoever adds a ticket sees it, also if it doesn't fit the filter.
-  const [added, setAdded] = useState<string[]>([]);
-  const fitting = tickets.filter((one) => matches(one, filter));
+  const [added, setAdded] = useState(() => new Set<string>());
+  const fitting = new Set(tickets.filter((one) => matches(one, filter)));
   const visible = tickets.filter(
-    (one) => fitting.includes(one) || added.includes(one.id),
+    (one) => fitting.has(one) || added.has(one.id),
   );
   const readOnly = home?.archived === true;
   return (
@@ -141,7 +141,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
                 <TicketFilters
                   filter={filter}
                   onChange={(next) => {
-                    setAdded([]);
+                    setAdded(new Set());
                     setFilter(
                       isFiltered(next)
                         ? { ...next, status: chosen.status }
@@ -149,7 +149,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
                     );
                   }}
                   tickets={tickets}
-                  shown={fitting.length}
+                  shown={fitting.size}
                   labels={labels}
                 />
               )
@@ -162,7 +162,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
             forms={forms}
             change={change}
             show={(ticket, add) => {
-              if (add) setAdded((old) => [...old, ticket.id]);
+              if (add) setAdded((old) => new Set(old).add(ticket.id));
               show(ticket, add);
             }}
             reload={reload}
@@ -235,8 +235,6 @@ type CardsProps = {
   readOnly: boolean;
 };
 
-const atOnce = 50; // cards in a column before "Show more"
-
 /** Such as "Todo, 2 of 5". */
 function whereIs(columns: Columns, id: string) {
   const at = findCard(columns, id);
@@ -244,6 +242,8 @@ function whereIs(columns: Columns, id: string) {
   const { status, index } = at;
   return `${statusWords[status]}, ${index + 1} of ${columns[status].length}`;
 }
+
+type CardPosition = { status: Status; index: number };
 
 function Cards(props: CardsProps) {
   const { tickets, project, forms, open, readOnly } = props;
@@ -260,6 +260,13 @@ function Cards(props: CardsProps) {
     props.reload,
   );
   const columns = inColumns(tickets, moves.spots);
+  // Menus use the full columns, before a keyboard move previews a different order.
+  const positions = new Map<string, CardPosition>();
+  for (const status of statuses) {
+    columns[status].forEach(({ id }, index) => {
+      positions.set(id, { status, index });
+    });
+  }
   const [column, setColumn] = useState(() => firstFilled(columns)); // the one on a narrow screen
   const [limits, setLimits] = useState<Partial<Record<Status, number>>>({});
   const formOf = (status: Status) => forms.read(columnForm(project.id, status));
@@ -316,7 +323,7 @@ function Cards(props: CardsProps) {
     const kept = keep ? findCard(all, keep) : undefined;
     return Object.fromEntries(
       statuses.map((status) => {
-        const limit = limits[status] ?? atOnce;
+        const limit = limits[status] ?? ticketsAtOnce;
         const least = kept?.status === status ? kept.index + 1 : 0;
         return [status, all[status].slice(0, Math.max(limit, least))];
       }),
@@ -353,6 +360,7 @@ function Cards(props: CardsProps) {
     const { id, assignee } = ticket;
     const title = titleOf(ticket);
     const name = nameOf(project, ticket);
+    const at = positions.get(id);
     const problem = moves.problem(ticket);
     const state: CardState | undefined =
       drag?.id === id
@@ -384,11 +392,12 @@ function Cards(props: CardsProps) {
           )
         }
         menu={
-          !readOnly && (
+          !readOnly &&
+          at && (
             <MoveMenu
               card={name}
-              groups={choices(columns, id)}
-              onMove={(choice) => drop(id, spotOf(columns, id, choice))}
+              groups={choices(columns, at)}
+              onMove={(choice) => drop(id, spotOf(columns, id, at, choice))}
             />
           )
         }
@@ -495,7 +504,7 @@ function Cards(props: CardsProps) {
                       onClick={() => {
                         setLimits({
                           ...limits,
-                          [status]: cards.length + atOnce,
+                          [status]: cards.length + ticketsAtOnce,
                         });
                         focus(all[status][cards.length]?.id ?? "");
                       }}
@@ -564,9 +573,7 @@ function Cards(props: CardsProps) {
 }
 
 /** What the Move menu of a card offers. */
-function choices(columns: Columns, id: string) {
-  const at = findCard(columns, id);
-  if (!at) return [];
+function choices(columns: Columns, at: CardPosition) {
   const isFirst = at.index === 0;
   const isLast = at.index === columns[at.status].length - 1;
   return [
@@ -588,11 +595,14 @@ function choices(columns: Columns, id: string) {
   ];
 }
 
-function spotOf(columns: Columns, id: string, choice: string): Spot {
-  const at = findCard(columns, id);
+function spotOf(
+  columns: Columns,
+  id: string,
+  at: CardPosition,
+  choice: string,
+): Spot {
   const index = { top: 0, up: -1, down: 1, bottom: Infinity }[choice];
-  if (!at || index === undefined)
-    return { status: choice as Status, place: {} }; // a new column starts at its top
+  if (index === undefined) return { status: choice as Status, place: {} }; // a new column starts at its top
   const isStep = choice === "up" || choice === "down";
   return spotAt(columns, id, at.status, isStep ? at.index + index : index);
 }

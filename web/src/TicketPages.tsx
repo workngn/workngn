@@ -7,7 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { type Agents, usableAgents } from "./agents";
 import { CannotReply } from "./CannotReply";
 import type { Channel, ChannelResult, Channels } from "./channels";
@@ -53,7 +53,7 @@ import {
   TicketHistorySection,
   TicketTexts,
 } from "./TicketFields";
-import { TicketFilters, useFilter } from "./TicketFilters";
+import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
 import { LabelTags, TicketLabels, useLabels } from "./TicketLabels";
 import { TicketRuns, useAgents, useComputers } from "./TicketRuns";
 import { TicketSuggestions } from "./TicketSuggestions";
@@ -170,6 +170,18 @@ export function ProjectTickets(props: InProject & { forms?: NewTickets }) {
   const { labels } = useLabels(api, live, id);
   const [filter, setFilter] = useFilter(labels);
   const heading = useRef<HTMLHeadingElement>(null);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // Back restores the expanded list. Changing filters starts a fresh list.
+  const limit: number = location.state?.ticketLimit ?? ticketsAtOnce;
+  const list = useRef<HTMLUListElement>(null);
+  const focusNext = useRef<number>(undefined);
+  useEffect(() => {
+    const index = focusNext.current;
+    if (index === undefined || index >= limit) return;
+    focusNext.current = undefined;
+    list.current?.children[index]?.querySelector("a")?.focus();
+  }, [limit]);
   const tickets = result?.ok ? result.tickets : [];
   const shown = sorted(
     tickets.filter((one) => matches(one, filter)),
@@ -216,8 +228,8 @@ export function ProjectTickets(props: InProject & { forms?: NewTickets }) {
       )}
       {shown.length > 0 && (
         <Card>
-          <ul>
-            {shown.map((ticket) => (
+          <ul ref={list}>
+            {shown.slice(0, limit).map((ticket) => (
               <li key={ticket.id}>
                 <ListRow
                   href={addressOf(base, ticket)}
@@ -260,11 +272,25 @@ export function ProjectTickets(props: InProject & { forms?: NewTickets }) {
           </ul>
         </Card>
       )}
-      {!!more && (
-        <OlderTickets
-          more={moreTickets}
-          onShow={() => focusOn(heading.current)}
-        />
+      {shown.length > limit ? (
+        <Button
+          onClick={() => {
+            focusNext.current = limit;
+            navigate(location, {
+              replace: true,
+              state: { ...location.state, ticketLimit: limit + ticketsAtOnce },
+            });
+          }}
+        >
+          Show more
+        </Button>
+      ) : (
+        !!more && (
+          <OlderTickets
+            more={moreTickets}
+            onShow={() => focusOn(heading.current)}
+          />
+        )
       )}
     </section>
   );

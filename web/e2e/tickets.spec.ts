@@ -718,3 +718,30 @@ test("the ticket list names the assignee even on a phone", async ({
   await row.press("Enter");
   await expect(ana.heading("Send a receipt after payment")).toBeVisible();
 });
+
+test("Show more focuses the next ticket and Back keeps the list open", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await createMany(
+    ana,
+    Array.from({ length: 51 }, (_, n) => `Receipt ${n + 1}`),
+  );
+  const rows = main(ana).getByRole("listitem");
+  await expect(rows).toHaveCount(50);
+  await ana.page.getByLabel("Status", { exact: true }).selectOption("todo");
+  await expect(main(ana)).toContainText("51 of 51 tickets");
+  await ana.page.setViewportSize({ width: 390, height: 800 });
+  const more = ana.button("Show more");
+  await more.press("Enter");
+  await expect(rows).toHaveCount(51);
+  await expect(more).toHaveCount(0);
+  const next = rows.nth(50).getByRole("link");
+  await expect(next).toBeFocused();
+  await ana.page.keyboard.press("Enter");
+  await expect(ana.heading("Receipt 1")).toBeVisible();
+  await ana.page.goBack();
+  await expect(main(ana)).toContainText("51 of 51 tickets");
+  await expect(next).toContainText("PAY-1");
+});
