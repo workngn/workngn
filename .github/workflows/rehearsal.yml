@@ -1,0 +1,31 @@
+# Follows the guide "Your own server" on a clean x86-64 Linux computer: installing, https, email, a backup, restoring it
+# and an upgrade. scripts/rehearse-server.sh has the steps. It starts by hand, and once a week, because Docker, Alpine
+# and Postgres change without us. It takes too long for every pull request.
+name: Rehearsal of the server
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1" # Mondays
+
+# It can read the code and change nothing. It has no secrets: every password in it is made in the run.
+permissions:
+  contents: read
+
+concurrency:
+  group: rehearsal
+  cancel-in-progress: false
+
+jobs:
+  rehearsal:
+    name: The guide on Linux
+    if: github.repository == 'workngn/workngn' # never in a private copy, where minutes cost
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    # The long code is an exact copy of the step. A version name could be moved to other code.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # the upgrade starts from an older version
+      - run: scripts/rehearse-server.sh
