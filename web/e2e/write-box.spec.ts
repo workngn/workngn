@@ -67,6 +67,7 @@ test("an empty channel says how to start, or that nothing is there", async ({
   // Nobody can write in an archived channel, so it doesn't ask for a first message.
   await page.getByText("Channel settings").click();
   await ana.button("Archive channel").click();
+  await ana.button("Archive channel").click();
   await expect(ana.button("Restore channel")).toBeVisible();
   await expect(page.getByText("There is nothing to read here.")).toBeVisible();
   await expect(page.getByText("The first one can be")).toHaveCount(0);

@@ -100,6 +100,7 @@ for (const end of ["archived", "left"] as const) {
     await actor
       .button(end === "archived" ? "Archive channel" : "Leave channel")
       .click();
+    if (end === "archived") await actor.button("Archive channel").click();
     const notice = bo.page.getByRole("link", {
       name: "You didn't finish a reply",
     });

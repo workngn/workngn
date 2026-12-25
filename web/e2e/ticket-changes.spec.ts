@@ -243,6 +243,7 @@ test("nobody can change a ticket while the home channel is archived", async ({
   await ways(ana, "Channels").getByRole("link", { name: "# shop" }).click();
   await ana.page.getByText("Channel settings").click();
   await ana.button("Archive channel").click();
+  await ana.button("Archive channel").click();
   await expect(main(bo)).toContainText("AssigneeBo");
   await expect(main(bo)).toContainText("StatusTodo");
   await expect(main(bo)).toContainText("Only with old cards");

@@ -91,6 +91,7 @@ test("a project in an archived channel can be read, but not changed", async ({
   await main(ana).getByRole("link", { name: "# shop" }).click();
   await page.getByText("Channel settings").click();
   await ana.button("Archive channel").click();
+  await ana.button("Archive channel").click();
 
   await expect(
     bo.page.getByLabel("Home channel").locator("option:checked"),
@@ -310,6 +311,7 @@ test("typed text stays while the home channel is archived and restored", {
   await bo.page.getByLabel("Name").fill("Checkout and more");
 
   await ana.page.getByText("Channel settings").click();
+  await ana.button("Archive channel").click();
   await ana.button("Archive channel").click();
   await expect(bo.button("Save changes")).toHaveCount(0);
   await expect(bo.heading("Checkout")).toBeFocused();

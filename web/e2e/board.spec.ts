@@ -1,7 +1,8 @@
 import { expect, type Locator, type Route } from "@playwright/test";
+import { agentTeam, work } from "./agentRuns";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
-import { main, openProject, startProject, ways } from "./ticketing";
+import { main, openProject, startProject, title, ways } from "./ticketing";
 
 const column = (person: Person, name: string) =>
   person.page.getByRole("region", { name, exact: true });
@@ -309,6 +310,7 @@ test("the board of an archived home channel can only be read", async ({
   await bo.page.getByRole("link", { name: "# shop" }).first().click();
   await bo.page.getByText("Channel settings").click();
   await bo.button("Archive channel").click();
+  await bo.button("Archive channel").click();
   await expect(main(ana)).toContainText("nobody can change these tickets");
   await expect(ana.button("Move PAY-1")).toHaveCount(0);
   await expect(ana.button("Add a ticket to Todo")).toHaveCount(0);
@@ -403,4 +405,34 @@ test("closing a filtered out ticket returns to the board heading", {
   await press(ana, "Escape");
   await expect(ana.heading("Three")).toHaveCount(0);
   await expect(ana.button("Create ticket")).toBeFocused();
+});
+
+test("dragging a waiting agent's ticket to Done asks before saving", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana, bo } = await agentTeam(open, newRunner());
+  await ana.page.setViewportSize({ width: 1900, height: 900 });
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await expect(work(ana)).toContainText("Waiting");
+  await openBoard(ana);
+  await openBoard(bo);
+  const question = ana.page.getByRole("group", {
+    name: "Stop Claude on PAY-1?",
+  });
+  const move = async () => {
+    await drag(ana, card(ana, "Paying fails"), column(ana, "Done"));
+    await expect(question).toContainText("stop Claude's work");
+    await expect(cards(bo, "Todo")).toHaveCount(1);
+  };
+  await move();
+  await ana.button("Don't stop Claude").click();
+  await expect(cards(ana, "Todo")).toHaveCount(1);
+  await expect(cards(ana, "Done")).toHaveCount(0);
+  await move();
+  await ana.button("Stop Claude").click();
+  await expect(cards(bo, "Done")).toHaveCount(1);
 });

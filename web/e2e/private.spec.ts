@@ -216,6 +216,7 @@ test("late answers don't change who sees a channel", async ({ open }) => {
   answer = await holdAnswer(bo, "**/archive");
   await bo.page.getByText("Channel settings").click();
   await bo.button("Archive channel").click();
+  await bo.button("Archive channel").click();
   await expect(people.panel).toContainText("This channel is archived");
   await people.remove("Bo");
   await expect(isGone(bo)).toBeVisible();
