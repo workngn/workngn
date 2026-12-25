@@ -10,3 +10,6 @@ export function useUnsentPlaces(outbox: Outbox) {
   );
   return useMemo(() => unsentPlaces(entries), [entries]);
 }
+
+/** Stands beside such a place in the menu. The bar on a phone looks for it there, see Frame.tsx. */
+export const NotSent = () => <span className="not-sent">Not sent</span>;

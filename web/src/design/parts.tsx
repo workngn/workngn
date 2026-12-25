@@ -846,6 +846,8 @@ export function PhoneBar(props: {
   place: string;
   /** How many places in the menu have something new. */
   waiting?: number;
+  /** A message couldn't be sent. The menu says where. */
+  unsent?: boolean;
   open: boolean;
   /** The id of the menu that the button opens. */
   menuId: string;
@@ -865,6 +867,7 @@ export function PhoneBar(props: {
         onClick={props.onMenu}
       >
         Menu
+        {props.unsent && <span className="w-phone-unsent">Not sent</span>}
         {waiting > 0 && (
           <span className="w-needs-count">
             {waiting}

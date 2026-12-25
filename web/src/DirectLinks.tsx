@@ -2,10 +2,10 @@ import { Fragment } from "react";
 import { Link } from "react-router";
 import { GroupSign, Icon, PersonSign, SideHeading, SideList } from "./design";
 import { type Conversation, namesOf } from "./direct";
+import { NotSent, useUnsentPlaces } from "./NotSent";
 import type { Outbox } from "./outbox";
 import { SideLink } from "./SideLink";
 import type { UnreadPlace } from "./unread";
-import { useUnsentPlaces } from "./useUnsentPlaces";
 
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
@@ -53,7 +53,7 @@ export function DirectLinks({ base, conversations, places, outbox }: Props) {
               to={`${base}/c/${id}`}
               unread={here.some((place) => !place.threadId)}
               quiet={closed}
-              count={unsent.has(id) ? "Not sent" : closed && "Closed"}
+              count={unsent.has(id) ? <NotSent /> : closed && "Closed"}
             >
               <ConversationSign conversation={conversation} small />
               <span className="direct-names">{namesOf(conversation)}</span>
