@@ -46,13 +46,12 @@ export function titleFrom(message: Pick<Message, "text" | "mentions">): string {
     /^\s*(?:<@(?:(?:person|agent):[^>\s]+|channel)>[\s,:]*)+/,
     "",
   );
+  // Tidy the message before putting in names, so their spaces stay as written.
   const named = (text: string) =>
-    text.replace(displayMention, (_, id) =>
+    tidy(text).replace(displayMention, (_, id) =>
       id ? `@${names.get(id) ?? "someone"}` : "@channel",
     );
-  const line = firstLine(readMessage(subject || message.text), named)
-    .replace(/\s+/g, " ")
-    .trim();
+  const line = firstLine(readMessage(subject || message.text), named).trim();
   const letters = [...line]; // an emoji counts as one
   if (letters.length <= titleLimit) return line;
   const start = letters.slice(0, titleLimit - 1).join("");
@@ -70,9 +69,9 @@ function firstLine(blocks: Block[], named: (text: string) => string): string {
 function lineOf(block: Block, named: (text: string) => string): string {
   switch (block.kind) {
     case "text":
-      return firstOf(textOf(block.parts, named));
+      return firstOf(textOf(block.parts, named, tidy));
     case "code":
-      return firstOf(block.text);
+      return tidy(firstOf(block.text));
     case "quote":
       return firstLine(block.blocks, named);
     case "list":
@@ -84,6 +83,8 @@ function lineOf(block: Block, named: (text: string) => string): string {
       );
   }
 }
+
+const tidy = (text: string) => text.replace(/[^\S\n]+/g, " ");
 
 const firstOf = (text: string) =>
   text.split("\n").find((line) => line.trim() !== "") ?? "";

@@ -183,3 +183,14 @@ test("Cmd+K on a Mac, Ctrl+K elsewhere", () => {
   expect(isShortcut({ ...cmd, key: "л" }, true)).toBe(true); // a Russian keyboard
   expect(isShortcut({ ...cmd, key: "t" }, true)).toBe(false); // the key is elsewhere, as on Dvorak
 });
+
+test("a group is found by the beginning of its Arabic or Hebrew names", () => {
+  const places = placesOf({
+    ...here,
+    conversations: [talk("d8", "Bo", "نور"), talk("d9", "نور", "טל")],
+  });
+  const found = (typed: string) =>
+    findPlaces(places, typed, []).map(({ key }) => key);
+  expect(found("نور")).toEqual(["c/d9", "c/d8"]);
+  expect(found("نور, טל")).toEqual(["c/d9"]);
+});

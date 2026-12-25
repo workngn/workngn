@@ -17,7 +17,7 @@ import {
   typedOutsiders,
   type Written,
 } from "./naming";
-import type { Somebody } from "./people";
+import { nameInList, type Somebody } from "./people";
 import { type Nameable, WhoToNameContext } from "./whoToName";
 
 type Options = {
@@ -225,11 +225,11 @@ function focusOnce(button: HTMLButtonElement | null) {
 const words = new Intl.ListFormat("en");
 const nobody: Nameable = { offered: [], outside: [] };
 const namesOf = (people: Somebody[]) =>
-  words.format(people.map(({ name }) => name));
+  words.format(people.map(({ name }) => nameInList(name)));
 
 function whoIsTold(everyone: boolean, people: Omit<Chosen, "start">[]) {
   const each = people.map(({ name, note }) =>
-    note ? `${name} (${note})` : name,
+    note ? `${nameInList(name)} (${note})` : nameInList(name),
   );
   return `This tells ${words.format(everyone ? ["everyone in this channel", ...each] : each)}.`;
 }

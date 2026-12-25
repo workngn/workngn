@@ -1,5 +1,6 @@
 import type { components } from "./api/schema.gen";
 import { changeMessage, type History, type Message } from "./messages";
+import { nameInList } from "./people";
 
 export type Reaction = components["schemas"]["Reaction"];
 
@@ -72,7 +73,9 @@ const longest = 20; // names
 
 /** Such as "You, Bo and Sam", or "You, Bo and 181 others" after many more names. */
 export function whoReacted(people: Reaction["people"], me: string): string {
-  const others = people.filter(({ id }) => id !== me).map(({ name }) => name);
+  const others = people
+    .filter(({ id }) => id !== me)
+    .map(({ name }) => nameInList(name));
   const names = others.length < people.length ? ["You", ...others] : others;
   const left = names.length - longest;
   return list.format(

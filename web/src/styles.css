@@ -740,7 +740,7 @@ textarea {
   background: var(--w-side-current);
   color: var(--w-on-side-current);
 }
-/* The foot is one line, so that it hides little of the list. What it opens stands above it. */
+/* The account menu opens above the name and address. */
 .person {
   display: flex;
   flex-direction: column;
@@ -778,14 +778,10 @@ textarea {
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* A long address ends in "…" and keeps the foot low. The name above it may still break. */
 .account-name span {
   display: block;
-  overflow: hidden;
   color: var(--w-on-side-quiet);
   font-size: var(--w-size-small);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .account-more {
   display: grid;

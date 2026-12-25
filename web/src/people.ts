@@ -4,6 +4,12 @@ import type { Channel, ChannelResult } from "./channels";
 import type { Person } from "./members";
 import { done, failure, hasTexts, limit } from "./replies";
 
+/** Keep a right-to-left name separate from its neighbours in a plain text list. */
+export const nameInList = (name: string) =>
+  /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(name)
+    ? `\u2068${name}\u2069`
+    : name;
+
 /** Someone in a channel. */
 export type Somebody = components["schemas"]["Author"];
 type Failure = { ok: false; message: string };

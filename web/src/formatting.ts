@@ -486,12 +486,15 @@ function safeAddress(typed: string) {
 export const textOf = (
   parts: Inline[],
   words = (text: string) => text,
+  code = (text: string) => text,
 ): string =>
   parts
     .map((part) => {
       if (typeof part === "string") return words(part);
       if (part.kind === "mention") return words(part.typed);
-      return part.kind === "code" ? part.text : textOf(part.parts, words);
+      return part.kind === "code"
+        ? code(part.text)
+        : textOf(part.parts, words, code);
     })
     .join("");
 

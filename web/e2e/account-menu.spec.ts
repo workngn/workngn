@@ -82,3 +82,29 @@ test("a lost reply leaves sign-out in doubt", { tag: "@webkit" }, async ({
     "No reply from the server. You may still be signed in. Reload the page. If you're still signed in, sign out again.",
   );
 });
+
+test("the account menu shows the whole email address", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const name = "averylongaddresswithoutbreaksfortesting";
+  const person = await open(name);
+  await person.signUp();
+  await person.createWorkspace("Acme");
+  const { page } = person;
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 });
+    await openMenu(page);
+    const account = accountButton(page);
+    await account.press("Enter");
+    const email = account.getByText(`${name}@example.com`, { exact: true });
+    await expect(email).toBeInViewport({ ratio: 1 });
+    expect(
+      await email.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth &&
+          el.scrollHeight <= el.clientHeight,
+      ),
+    ).toBe(true);
+    await page.keyboard.press("Escape");
+  }
+});

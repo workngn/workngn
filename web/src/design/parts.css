@@ -383,6 +383,7 @@ a.w-button {
 
 /* A name after "@" in a message. "me" and "everyone" reach the reader, so they stand out. */
 .w-mention {
+  unicode-bidi: isolate;
   padding: 0.0625rem 0.1875rem;
   border-radius: var(--w-corner-small);
   background: var(--w-action-soft);
