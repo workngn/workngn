@@ -1,0 +1,129 @@
+import { expect } from "@playwright/test";
+import { request, test, turnOn } from "./aiHelp";
+import { startTeam } from "./journey";
+import { threadsOf } from "./thread";
+import { main, startProject, ways } from "./ticketing";
+
+const answer = JSON.stringify({
+  title: "Old cards fail",
+  description: "Paying fails since this morning.\n\n- Only old cards",
+  priority: "high",
+  labels: [1],
+});
+
+test("Bo changes a draft and creates the ticket", async ({ open, fake }) => {
+  fake.say(answer);
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  const { projects } = await request(ana.page, "GET", "projects");
+  for (const [name, color] of [
+    ["Bug", "teal"],
+    ["Payments", "blue"],
+  ])
+    await request(ana.page, "POST", `projects/${projects[0].id}/labels`, {
+      id: crypto.randomUUID(),
+      name,
+      color,
+    });
+  await bo.say("Paying fails");
+  const { open: openThread, reply, panel, box } = threadsOf(bo);
+  await openThread("Paying fails");
+  const button = (name: string) => panel.getByRole("button", { name });
+  const offer = button("Draft with AI");
+  await expect(button("Create ticket")).toBeVisible();
+  await expect(offer).toHaveCount(0); // drafts are off
+  await turnOn(ana, fake, "drafts");
+  await reply("Only old cards");
+
+  // The question starts on the safe answer. Escape closes it, and not the thread.
+  await offer.click();
+  await expect(panel.getByRole("group")).toContainText(
+    "It gets the text of 2 messages, the names of their writers and of attached files, and the names of the project's labels.",
+  );
+  await expect(button("Cancel")).toBeFocused();
+  await bo.page.keyboard.press("Escape");
+  await expect(offer).toBeFocused();
+  expect(fake.asked).toHaveLength(0);
+
+  // Bo closes the thread while the AI writes. The draft is paid, so it's there afterwards.
+  const goOn = fake.hold();
+  await offer.click();
+  await button("Send thread").click();
+  await expect(panel.getByText("is reading 2 messages.")).toBeVisible();
+  await expect(button("Drafting…")).toBeFocused();
+  await bo.page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  goOn();
+  await openThread("Paying fails");
+  const title = panel.getByLabel("Title");
+  await expect(title).toHaveValue("Old cards fail");
+  await expect(box).toBeFocused(); // it takes the focus from nobody
+  await expect(panel).toContainText("It can be wrong, so check it first.");
+  await expect(panel.getByLabel("Description")).toHaveValue(/- Only old cards/);
+  await expect(panel.getByLabel("Priority")).toHaveValue("high");
+  await expect(button("Remove the label Bug")).toBeVisible();
+  await expect(button("Create ticket")).toBeInViewport(); // without scrolling
+  await expect(panel).not.toContainText("Bo created");
+
+  // What Bo changes stays when somebody changes the thread, and when the form is closed.
+  await title.fill("Old cards fail at the checkout");
+  await expect(panel).not.toContainText("The thread has changed");
+  await ana.page.getByRole("link", { name: "# general" }).first().click();
+  const thread = threadsOf(ana);
+  await thread.open("Paying fails");
+  await thread.reply("New cards too");
+  await expect(
+    panel.getByText(
+      "The thread has changed since this draft. Check it before you create the ticket.",
+    ),
+  ).toBeVisible();
+  await expect(title).toHaveValue("Old cards fail at the checkout");
+  await panel.locator("summary", { hasText: "Labels" }).click();
+  await panel.getByLabel("Payments").check();
+  await bo.page.keyboard.press("Escape"); // closes only the list
+  await panel.getByLabel("Priority").selectOption("urgent");
+  await title.press("Escape");
+  await expect(offer).toHaveCount(0);
+  await button("Open ticket draft").click();
+  await expect(title).toHaveValue("Old cards fail at the checkout");
+  await button("Create ticket").click();
+  await panel
+    .getByRole("link", { name: "PAY-1 Old cards fail at the checkout" })
+    .click();
+  await expect(bo.heading("Old cards fail at the checkout")).toBeVisible();
+  await expect(main(bo).getByLabel("Priority")).toHaveValue("urgent");
+  await expect(main(bo)).toContainText("Bug");
+  await expect(main(bo)).toContainText("Payments");
+  await expect(main(bo)).toContainText("Paying fails since this morning.");
+  expect(fake.asked).toHaveLength(1);
+});
+
+test("a draft that fails says why, and one that nobody wants goes away", async ({
+  open,
+  fake,
+}) => {
+  fake.say(answer);
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await turnOn(ana, fake, "drafts");
+  await ways(ana, "Channels").getByRole("link", { name: "# general" }).click();
+  await ana.say("Paying fails");
+  const { open: openThread, panel } = threadsOf(ana);
+  await openThread("Paying fails");
+  const button = (name: string) => panel.getByRole("button", { name });
+  fake.refuse(429);
+  await button("Draft with AI").click();
+  await button("Send thread").click();
+  await expect(panel.getByRole("alert")).toContainText(
+    "is overloaded. There is no draft.",
+  );
+  fake.refuse(0);
+  await button("Draft with AI").click(); // the yes still counts
+  await expect(panel.getByLabel("Title")).toHaveValue("Old cards fail");
+  await button("Discard draft").click();
+  await expect(panel.getByLabel("Title")).toHaveCount(0);
+  await expect(button("Draft with AI")).toBeVisible();
+  await button("Create ticket").click();
+  await expect(panel.getByLabel("Title")).toHaveValue("Paying fails");
+  await expect(panel.getByLabel("Description")).toHaveCount(0);
+});

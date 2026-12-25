@@ -1,0 +1,125 @@
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { useLocation } from "react-router";
+import { Button, Icon, PersonSign, Question } from "./design";
+import { UnsentContext } from "./SafetyNet";
+import type { Account } from "./session";
+import { ThemePicker } from "./ThemePicker";
+
+/** The foot of the menu: one line with the person, which opens the colors and "Sign out". */
+export function AccountMenu(props: {
+  account: Account;
+  onSignOut: () => void;
+  /** Such as why signing out failed. */
+  children: ReactNode;
+}) {
+  const { account } = props;
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  const whole = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  // Whoever goes to another place is done here.
+  const { key: visit } = useLocation();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every visit closes it
+  useEffect(() => setOpen(false), [visit]);
+  useEffect(() => {
+    if (!open) return;
+    whole.current?.scrollIntoView({ block: "nearest" }); // on a low screen the foot scrolls away
+    const onClick = ({ target }: MouseEvent) => {
+      // What was pressed can be gone already, because the question took its place.
+      if (!(target instanceof Node && target.isConnected)) return;
+      if (!whole.current?.contains(target)) setOpen(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      if (event.target instanceof Element && event.target.closest("dialog"))
+        return; // a window above closes first
+      // Only this closes, not the menu or a thread.
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      setOpen(false);
+      button.current?.focus();
+    };
+    // The window hears a key before everything inside it, but the menu of a phone listens there
+    // too, and first. It leaves the key alone while this is open, see Frame.tsx.
+    document.addEventListener("click", onClick);
+    window.addEventListener("keydown", onKey, true);
+    return () => {
+      document.removeEventListener("click", onClick);
+      window.removeEventListener("keydown", onKey, true);
+    };
+  }, [open]);
+
+  return (
+    <div className="person" ref={whole}>
+      <button
+        type="button"
+        className="account"
+        ref={button}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => {
+          setOpen(!open);
+          button.current?.focus(); // Safari doesn't do it by itself
+        }}
+      >
+        <PersonSign name={account.name} />
+        <span className="account-name">
+          <strong>{account.name}</strong>
+          <span>{account.email}</span>
+        </span>
+        <span className="w-hidden-text">, your account</span>
+        <Icon name="opens" size={12} />
+      </button>
+      {/* It stands above the name, so that the name stays where it was pressed. */}
+      <div className="account-more" id={id} hidden={!open}>
+        {open && (
+          <>
+            <ThemePicker />
+            <SignOut
+              onSignOut={props.onSignOut}
+              onStay={() => {
+                setOpen(false);
+                button.current?.focus();
+              }}
+            />
+          </>
+        )}
+      </div>
+      {props.children}
+    </div>
+  );
+}
+
+/** Signing out ends everything that isn't sent, so whoever has something like that is asked first. */
+function SignOut(props: { onSignOut: () => void; onStay: () => void }) {
+  const unsent = useContext(UnsentContext);
+  const [asking, setAsking] = useState(false);
+  if (!asking)
+    return (
+      <Button
+        onClick={() => (unsent.isEmpty() ? props.onSignOut() : setAsking(true))}
+      >
+        Sign out
+      </Button>
+    );
+  return (
+    <Question
+      text="Sign out and lose what you wrote?"
+      detail="Something isn't sent or saved yet. Signing out deletes it."
+      keep="Stay signed in"
+      onKeep={props.onStay}
+    >
+      <Button kind="danger" onClick={props.onSignOut}>
+        Sign out anyway
+      </Button>
+    </Question>
+  );
+}

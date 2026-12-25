@@ -1,0 +1,171 @@
+package runner
+
+import (
+	"context"
+	"errors"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"workbench/internal/api"
+	"workbench/internal/runner/claude"
+	"workbench/internal/runner/codex"
+	"workbench/internal/runner/process"
+	"workbench/internal/runner/programs"
+	"workbench/internal/runner/tool"
+)
+
+// Agents need Git and a coding tool on this computer, for now Claude Code. The runner looks when it
+// goes online and when the owner asks for it on the page. The server gets a few fixed words and a version,
+// nothing else. A run never relies on this answer, and checks everything itself.
+
+// HelperCommand makes our own program the helper that looks after another one. People never type it.
+const HelperCommand = "run-helper"
+
+// Helper is what our own program does after HelperCommand.
+func Helper() int { return process.Helper() }
+
+// The shortest time between two checks. Whoever asks earlier waits for the rest of it.
+const checkPause = 5 * time.Second
+
+// lookForTools finds out which programs are there. What doesn't work is unknown, and never ready.
+func (r *Runner) lookForTools(ctx context.Context) api.RunnerTools {
+	found := api.RunnerTools{Git: api.GitUnknown}
+	switch err := programs.Git(ctx, r.Helper, r.find); {
+	case err == nil:
+		found.Git = api.GitReady
+	case errors.Is(err, exec.ErrNotFound):
+		found.Git = api.GitMissing
+	}
+	found.Tools = []api.ToolOnComputer{r.lookForClaude(ctx), r.lookForCodex(ctx), r.onlyFind(api.ToolOpenCode)}
+	return found
+}
+
+func (r *Runner) lookForClaude(ctx context.Context) api.ToolOnComputer {
+	found := api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolUnknown, Key: r.hasKey(ctx)}
+	looked := r.claude().Look(ctx)
+	found.State, found.Version = api.ToolState(looked.State), looked.Version // the same words
+	return found
+}
+
+func (r *Runner) lookForCodex(ctx context.Context) api.ToolOnComputer {
+	if !r.codexOn {
+		return r.onlyFind(api.ToolCodex)
+	}
+	looked := r.codex().Look(ctx)
+	return api.ToolOnComputer{Tool: api.ToolCodex, State: api.ToolState(looked.State), Version: looked.Version, Key: api.KeyUnsupported}
+}
+
+// codex keeps its sessions in our own folder, which no agent can open.
+func (r *Runner) codex() tool.Tool {
+	return codex.Tool{Helper: r.Helper, Find: r.find, Home: filepath.Join(r.store.folder, "codex")}
+}
+
+func (r *Runner) claude() tool.Tool { return claude.Tool{Helper: r.Helper, Find: r.find} }
+
+// onlyFind says if a tool is there that we can't work with yet. We don't start it, not even for its version.
+func (r *Runner) onlyFind(name api.CodingTool) api.ToolOnComputer {
+	found := api.ToolOnComputer{Tool: name, State: api.ToolFound, Key: api.KeyUnsupported}
+	if _, err := r.find(string(name)); errors.Is(err, exec.ErrNotFound) {
+		found.State = api.ToolMissing
+	} else if err != nil {
+		found.State = api.ToolUnknown
+	}
+	return found
+}
+
+// claudeIn is what was found out about Claude Code.
+func claudeIn(found api.RunnerTools) api.ToolOnComputer {
+	for _, one := range found.Tools {
+		if one.Tool == api.ToolClaude {
+			return one
+		}
+	}
+	return api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolUnknown, Key: api.KeyUnknown}
+}
+
+// whatToDo says what is wrong and what helps. It's empty if both programs are there.
+func whatToDo(found api.RunnerTools) (all []string) {
+	switch found.Git {
+	case api.GitReady:
+	case api.GitMissing:
+		all = append(all, "Git isn't installed. Install it from https://git-scm.com, then check again.")
+	default:
+		all = append(all, "Git couldn't be checked, so we don't know whether it works. Check again.")
+	}
+	switch one := claudeIn(found); one.State {
+	case api.ToolReady:
+	case api.ToolMissing:
+		all = append(all, "Claude Code wasn't found. Install it from https://code.claude.com/docs/en/setup, then check again.")
+	case api.ToolTooOld:
+		all = append(all, "Claude Code "+one.Version+" is too old. Update it to "+claude.OldestVersion+" or newer, then check again.")
+	case api.ToolNeedsPackages:
+		all = append(all, "Agents need the system packages bubblewrap and socat. Install them, then check again.")
+	case api.ToolFound: // checking again never helps
+		all = append(all, "This version can't use Claude Code yet.")
+	case api.ToolUnsupported:
+		return []string{"Agents can't work on this system yet, only on macOS and Linux."}
+	default:
+		all = append(all, "Claude Code couldn't be checked, so we don't know whether it works. Check again, or start it once in a terminal.")
+	}
+	return all
+}
+
+// Check says whether the programs for agents are there. It works without a connection too, and tells
+// the server nothing.
+func (r *Runner) Check(ctx context.Context) error {
+	found := r.lookForTools(ctx)
+	if ctx.Err() != nil {
+		return ending{"stopped", "the check was stopped"}
+	}
+	advice, one := whatToDo(found), claudeIn(found)
+	for _, line := range advice {
+		r.say("%s\n", line)
+	}
+	if len(advice) == 0 {
+		r.say("Git and Claude Code %s are installed.\n", one.Version)
+	}
+	switch one.Key { // the app has its own window for it
+	case api.KeyMissing:
+		r.say("There is no API key for Claude Code yet. To save one, run: workbench-runner key\n")
+	case api.KeyUnknown:
+		r.say("We couldn't check whether there is an API key for Claude Code. Check again.\n")
+	}
+	r.tell("tools", fields{"git": found.Git, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " ")})
+	return nil
+}
+
+// keepTools looks for the programs whenever it is asked, and sends the answer. It is apart from the signs
+// of life, as keepFolders is. If the server can't take the answer, only the sending is repeated.
+func (r *Runner) keepTools(ctx context.Context, computer saved, ask <-chan struct{}) {
+	server := r.serverAt(computer.Server, computer.Key)
+	var again <-chan time.Time
+	var found api.RunnerTools
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ask:
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(time.Until(r.checked.Add(checkPause))):
+			}
+			found = r.lookForTools(ctx)
+			r.checked = time.Now()
+			if ctx.Err() != nil {
+				return // it was cut off, so it says nothing
+			}
+		case <-again:
+		}
+		again = nil
+		if server.saveTools(ctx, found) != nil {
+			again = time.After(r.Timing.Silence)
+		}
+	}
+}
+
+func (s server) saveTools(ctx context.Context, found api.RunnerTools) error {
+	return s.ask(ctx, "PUT", "/api/v1/runner/tools", found, 204, nil)
+}

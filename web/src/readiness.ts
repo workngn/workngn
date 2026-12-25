@@ -1,0 +1,192 @@
+import {
+  type CodingTool,
+  type Computer,
+  type ToolOnComputer,
+  timeOf,
+  toolNames,
+} from "./computers";
+import { hasTexts } from "./replies";
+
+export type ReadinessLine = {
+  text: string;
+  /** What to type on the computer. */
+  command?: string;
+  link?: { text: string; address: string };
+};
+type Readiness = {
+  good: boolean;
+  lines: ReadinessLine[];
+  /** Such as "Checked 14:02". Empty if the computer never looked. */
+  checked: string;
+};
+
+/** Says whether the programs that agents need are on a computer, and what to do if not. */
+export function readiness(
+  computer: Pick<Computer, "status" | "tools">,
+  now: Date,
+  locale?: string,
+): Readiness {
+  const { tools } = computer;
+  const missing = programLines(tools);
+  if (!isKnown(tools)) return { good: false, lines: missing, checked: "" };
+  const online = computer.status === "online";
+  const time = timeOf(tools.checkedAt, now, locale);
+  const checked = `${online ? "Checked" : "Last checked"} ${time}`;
+  const claude = toolOn(tools, "claude");
+  const key = keyLine(claude?.key);
+  if (missing.length === 0) {
+    const programs = `Git and Claude Code ${claude?.version}`;
+    const text = online
+      ? `${programs} are installed.`
+      : `${programs} were installed at the last check.`;
+    return {
+      good: !key,
+      lines: key ? [{ text }, key] : [{ text }],
+      checked,
+    };
+  }
+  const last = key && claude?.state !== "unsupported" ? [key] : [];
+  return { good: false, lines: [...missing, ...last], checked };
+}
+
+type Tools = NonNullable<Computer["tools"]>;
+
+const isKnown = (tools: Computer["tools"]): tools is Tools =>
+  hasTexts(tools, ["git", "checkedAt"]) &&
+  Array.isArray((tools as Tools).tools) &&
+  (tools as Tools).tools.every((one) =>
+    hasTexts(one, ["tool", "state", "version"]),
+  );
+
+/** What a computer found out about one coding tool. Undefined if its runner doesn't know the tool. */
+export const toolOn = (tools: Computer["tools"], name: CodingTool) =>
+  isKnown(tools) ? tools.tools.find((one) => one.tool === name) : undefined;
+
+/** Agents can't use the tool there yet, in this version or on this system. Nobody can do anything about it. */
+export const mustWait = (tools: Computer["tools"], name: CodingTool) =>
+  ["found", "unsupported"].includes(toolOn(tools, name)?.state ?? "");
+
+/** Which coding tools are there that agents can't use yet. Undefined if we don't know. */
+export function otherTools(tools: Computer["tools"]): string | undefined {
+  const words = (["codex", "opencode"] as const).flatMap((name) => {
+    const one = toolOn(tools, name);
+    if (!one) return [];
+    if (one.state === "ready")
+      return [`${toolNames[name]} ${one.version} is installed.`];
+    if (one.state === "found") return [`We found ${toolNames[name]}.`];
+    if (one.state === "missing") return [`We didn't find ${toolNames[name]}.`];
+    return [`We couldn't look for ${toolNames[name]}.`];
+  });
+  if (words.length === 0) return undefined;
+  const codex = toolOn(tools, "codex")?.state === "ready";
+  return `${words.join(" ")} Agents can only use Claude Code${codex ? " and Codex" : ""} so far.`;
+}
+
+/** What to do about Git and Claude Code. Empty only if both are there, or if we asked for Git alone. */
+export function programLines(
+  tools: Computer["tools"],
+  onlyGit = false,
+  tool: CodingTool = "claude",
+): ReadinessLine[] {
+  if (!isKnown(tools)) {
+    const text =
+      "We don't know yet whether Git and Claude Code are on this computer.";
+    return [{ text }];
+  }
+  if (tool !== "claude") {
+    const lines = [gitLine(tools.git), otherLine(tools, tool)];
+    return lines.filter((line) => line !== undefined);
+  }
+  const claude = toolOn(tools, "claude");
+  const lines =
+    claude?.state === "unsupported"
+      ? [claudeLine(claude)] // then nothing else matters
+      : [gitLine(tools.git), onlyGit ? undefined : claudeLine(claude)];
+  return lines.filter((line) => line !== undefined);
+}
+
+function otherLine(tools: Tools, tool: CodingTool): ReadinessLine | undefined {
+  const name = toolNames[tool];
+  switch (toolOn(tools, tool)?.state) {
+    case "ready":
+      return undefined;
+    case "missing":
+      return { text: `We didn't find ${name}.` };
+    case "tooOld":
+      return { text: `${name} is too old. Update it on the computer.` };
+    default:
+      return { text: `Agents can't use ${name} on this computer yet.` };
+  }
+}
+
+function gitLine(state: Tools["git"]): ReadinessLine | undefined {
+  switch (state) {
+    case "ready":
+      return undefined;
+    case "missing":
+      return {
+        text: "Git isn't installed.",
+        link: { text: "Install Git", address: "https://git-scm.com/downloads" },
+      };
+    default:
+      return {
+        text: "We couldn't check Git. Check again, or start it once in a terminal on the computer.",
+      };
+  }
+}
+
+/** Says nothing about an older runner, or one that can't keep a key. */
+export function keyLine(
+  state: ToolOnComputer["key"] | undefined,
+): ReadinessLine | undefined {
+  switch (state) {
+    case "missing":
+      return {
+        text: "There's no API key for Claude Code yet. To save one, type this on the computer:",
+        command: "workbench-runner key",
+      };
+    case "there":
+    case "unsupported":
+    case undefined:
+      return undefined;
+    default:
+      return {
+        text: "We couldn't check whether there's an API key. Check again.",
+      };
+  }
+}
+
+function claudeLine(
+  claude: ToolOnComputer | undefined,
+): ReadinessLine | undefined {
+  switch (claude?.state) {
+    case "ready":
+      return undefined;
+    case "missing":
+      return {
+        text: "We didn't find Claude Code.",
+        link: {
+          text: "Install Claude Code",
+          address: "https://code.claude.com/docs/en/setup",
+        },
+      };
+    case "tooOld":
+      return {
+        text: `Claude Code ${claude.version} is too old. Update it on the computer.`,
+      };
+    case "needsPackages":
+      return {
+        text: "Agents need two more system packages: bubblewrap and socat. Install them on the computer.",
+      };
+    case "unsupported":
+      return {
+        text: "Agents can't work on this system yet, only on macOS and Linux.",
+      };
+    case "found":
+      return { text: "This version can't use Claude Code yet." };
+    default:
+      return {
+        text: "We couldn't check Claude Code. Check again, or start it once in a terminal on the computer.",
+      };
+  }
+}

@@ -1,0 +1,144 @@
+import { newId } from "./messages";
+import type { Skill, SkillContent, Skills } from "./skills";
+
+/** The key of the form for a new skill. All others have the ID of their skill. */
+export const newSkill = "new";
+
+export type SkillDraft = {
+  id: string; // a new skill gets it, so sending it twice makes only one
+  from: number; // the version that the person saw when they began. 0 for a new skill
+  name: string;
+  content: SkillContent;
+  saved: SkillContent; // what the form began with
+  busy: boolean;
+  problem?: string;
+};
+export type SkillForms = ReturnType<typeof createSkillForms>;
+
+export const emptyContent: SkillContent = {
+  description: "",
+  instructions: "",
+  files: [],
+};
+const notAllSaved =
+  "Some of your changes aren't saved yet. They were made after sending.";
+
+/**
+ * Keeps what someone typed in the forms about skills, also while they look at another page. A save
+ * goes on meanwhile, and a refusal waits here beside the text. "onSaved" hears about each success.
+ */
+export function createSkillForms(
+  api: Pick<Skills, "create" | "edit">,
+  onSaved: () => void,
+) {
+  const drafts = new Map<string, SkillDraft>();
+  const listeners = new Set<() => void>();
+
+  function put(key: string, draft: SkillDraft | undefined) {
+    if (draft) drafts.set(key, draft);
+    else drafts.delete(key);
+    for (const listener of listeners) listener();
+  }
+
+  return {
+    /** Nothing if the person typed nothing. Always the same object until something changes. */
+    read: (key: string) => drafts.get(key),
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    /** All that was typed and isn't saved. */
+    texts: () => [...drafts.values()].flatMap(typedIn),
+    /** "now" is the newest version, for a form that nobody typed in yet. */
+    edit(
+      key: string,
+      part: { name?: string; content?: Partial<SkillContent> },
+      now: { from: number; name: string; content: SkillContent } = {
+        from: 0,
+        name: "",
+        content: emptyContent,
+      },
+    ) {
+      const old = drafts.get(key) ?? {
+        id: newId(),
+        ...now,
+        saved: now.content,
+        busy: false,
+      };
+      const next = {
+        ...old,
+        name: part.name ?? old.name,
+        content: { ...old.content, ...part.content },
+        problem: undefined,
+      };
+      const untouched = key !== newSkill && same(next.content, next.saved);
+      put(key, untouched && !old.busy ? undefined : next);
+    },
+    /** The person has seen the newer version, and wants their own text instead. */
+    keepMine(key: string, from: number, saved: SkillContent) {
+      const draft = drafts.get(key);
+      if (draft) put(key, { ...draft, from, saved, problem: undefined });
+    },
+    discard: (key: string) => put(key, undefined),
+
+    /** Returns the skill, and whether everything typed is in it. */
+    async save(
+      key: string,
+    ): Promise<{ skill: Skill; complete: boolean } | undefined> {
+      const sent = drafts.get(key);
+      if (!sent || sent.busy) return undefined;
+      const { id, name, content, from } = sent;
+      put(key, { ...sent, busy: true, problem: undefined });
+      const result = await (from === 0
+        ? api.create({ id, name, content })
+        : api.edit(key, { from, content }));
+      const now = drafts.get(key);
+      const mine = now?.id === id ? now : undefined; // they may have discarded it
+      if (!result.ok) {
+        if (mine) put(key, { ...mine, busy: false, problem: result.message });
+        return undefined;
+      }
+      const { skill } = result;
+      const complete = !mine || same(mine.content, content);
+      if (mine) put(key, undefined);
+      if (mine && !complete)
+        put(skill.id, {
+          ...mine,
+          name: skill.name,
+          from: skill.version,
+          saved: content,
+          busy: false,
+          problem: notAllSaved,
+        });
+      onSaved();
+      return { skill, complete };
+    },
+  };
+}
+
+const same = (a: SkillContent, b: SkillContent) =>
+  a.description === b.description &&
+  a.instructions === b.instructions &&
+  a.files.length === b.files.length &&
+  a.files.every(
+    ({ path, text }, i) =>
+      path === b.files[i]?.path && text === b.files[i]?.text,
+  );
+
+function typedIn({ from, name, content, saved }: SkillDraft): string[] {
+  const texts = [
+    from === 0 ? name : "",
+    content.description === saved.description ? "" : content.description,
+    content.instructions === saved.instructions ? "" : content.instructions,
+    ...content.files.flatMap((file) =>
+      saved.files.some(
+        (old) => old.path === file.path && old.text === file.text,
+      )
+        ? []
+        : [file.path, file.text],
+    ),
+  ];
+  return texts.filter((text) => text.trim() !== "");
+}

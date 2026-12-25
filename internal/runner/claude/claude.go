@@ -1,0 +1,171 @@
+// Package claude is Claude Code as one of the coding tools, see the package tool. It is the only place that
+// knows how Claude Code is started and what it writes. What every tool needs, such as limits, stopping and
+// hiding secrets, is in the package tool.
+package claude
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"slices"
+
+	"workbench/internal/runner/process"
+	"workbench/internal/runner/programs"
+	"workbench/internal/runner/tool"
+)
+
+// OldestVersion is the version whose messages we know. Older ones are refused.
+const OldestVersion = "2.1.358"
+
+// Tool is Claude Code on this computer. Only Look needs the fields.
+type Tool struct {
+	Helper []string                          // as in tool.Job
+	Find   func(name string) (string, error) // finds a program, and returns exec.ErrNotFound if it isn't there
+}
+
+func (Tool) Name() tool.Name { return tool.Claude }
+
+// ProjectFiles has the general name too, for projects that only have that one.
+func (Tool) ProjectFiles() []string { return []string{"CLAUDE.md", "AGENTS.md"} }
+
+func (Tool) Can() tool.Can {
+	return tool.Can{Messages: true, CommandList: true, OneCommand: true, OnlyReads: true, Workspace: true, Skills: true, Cost: tool.Reported}
+}
+
+func (Tool) Remembers(session string) bool { return remembers(session) }
+
+// Look asks only for the version, so it can't know if the person is signed in.
+func (t Tool) Look(ctx context.Context) tool.Found {
+	if errors.Is(System(), process.ErrNotHere) {
+		return tool.Found{State: tool.Unsupported}
+	}
+	path, err := t.Find("claude")
+	if errors.Is(err, exec.ErrNotFound) {
+		return tool.Found{State: tool.Missing}
+	}
+	if err != nil {
+		return tool.Found{State: tool.Unclear}
+	}
+	version, err := ready(ctx, t.Helper, path)
+	switch {
+	case err == nil:
+		return tool.Found{State: tool.Ready, Version: version}
+	case errors.Is(err, errTooOld):
+		return tool.Found{State: tool.TooOld, Version: version}
+	case errors.Is(err, errNeedsPackages):
+		return tool.Found{State: tool.NeedsPackages}
+	case errors.Is(err, tool.ErrNotTheRealOne):
+		return tool.Found{State: tool.OnlyFound}
+	}
+	return tool.Found{State: tool.Unclear}
+}
+
+var versionText = regexp.MustCompile(`^(\d+\.\d+\.\d+) \(Claude Code\)\s*$`)
+
+// What is wrong, if ready can tell. The third one is process.ErrNotHere.
+var (
+	errTooOld        = errors.New("too old")
+	errNeedsPackages = errors.New("agents need the system packages bubblewrap and socat. Install them and try again")
+)
+
+// ready says if Claude Code can work here, and which version it is. The helper is as in tool.Job.
+func ready(ctx context.Context, helper []string, path string) (version string, err error) {
+	if err := System(); err != nil {
+		return "", err
+	}
+	if err := tool.OnlyPretend(path); err != nil {
+		return "", err
+	}
+	out, err := programs.Ask(ctx, helper, environment(os.Getenv, os.TempDir()), path, "--version")
+	if err != nil {
+		return "", fmt.Errorf("Claude Code doesn't start: %w", err)
+	}
+	found := versionText.FindStringSubmatch(out)
+	if found == nil {
+		return "", errors.New("this program doesn't look like Claude Code")
+	}
+	version = found[1]
+	if tool.Older(version, OldestVersion) {
+		return version, fmt.Errorf("Claude Code %s is %w. Update it to %s or newer", version, errTooOld, OldestVersion)
+	}
+	return version, nil
+}
+
+var sessionID = regexp.MustCompile(`^[0-9a-f-]{36}$`)
+
+// remembers says if Claude Code still has a session on this computer. It deletes them after a while. We
+// only look if the file is there, and never into it.
+func remembers(session string) bool {
+	if !sessionID.MatchString(session) {
+		return false
+	}
+	folder := os.Getenv("CLAUDE_CONFIG_DIR")
+	if folder == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return false
+		}
+		folder = filepath.Join(home, ".claude")
+	}
+	projects, _ := os.ReadDir(filepath.Join(folder, "projects"))
+	return slices.ContainsFunc(projects, func(project os.DirEntry) bool {
+		info, err := os.Stat(filepath.Join(folder, "projects", project.Name(), session+".jsonl"))
+		return err == nil && info.Mode().IsRegular() && info.Size() > 0
+	})
+}
+
+// System says what is missing on this computer besides Claude Code, for example process.ErrNotHere.
+func System() error { return system(runtime.GOOS, exec.LookPath) }
+
+// system says what is missing for the sandbox. Without it, no agent runs.
+func system(goos string, look func(string) (string, error)) error {
+	switch goos {
+	case "darwin":
+		return nil
+	case "linux":
+		for _, name := range []string{"bwrap", "socat"} {
+			if _, err := look(name); err != nil {
+				return errNeedsPackages
+			}
+		}
+		return nil
+	}
+	return process.ErrNotHere
+}
+
+// Start is called by tool.Start.
+func (t Tool) Start(asked tool.Job) (tool.Run, error) {
+	if err := System(); err != nil {
+		return nil, err
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	if home, err = filepath.EvalSymlinks(home); err != nil {
+		return nil, err
+	}
+	job := work{asked}
+	if err := job.check(home); err != nil {
+		return nil, err
+	}
+	job, home = work{job.Spelled()}, tool.Spelled(home)
+	arguments, err := job.write(home)
+	if err != nil {
+		return nil, err
+	}
+	// The copy has no .git. Without the ceiling, Git would look for a project further up.
+	env := append(environment(os.Getenv, job.Temp), "GIT_CEILING_DIRECTORIES="+filepath.Dir(job.Copy))
+	if job.Workspace != nil {
+		env = append(env, "ENABLE_TOOL_SEARCH=false") // otherwise our tools could be missing from its first message
+	}
+	if job.APIKey != nil {
+		env = append(env, "ANTHROPIC_API_KEY="+job.APIKey())
+	}
+	return tool.Launch(t, job.Job, home, arguments, env, language{job})
+}

@@ -1,0 +1,22 @@
+{
+  "name": "workngn-website",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "scripts": {
+    "start": "node --watch src/serve.ts",
+    "build": "node src/build.ts",
+    "check": "biome ci . && tsc && tsc -p pictures && vitest run && node src/build.ts",
+    "drawings": "node src/drawings.ts",
+    "host": "node src/host.ts",
+    "online": "node src/publish.ts",
+    "pictures": "../scripts/e2e.sh --config ../website/pictures/config.ts"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "marked": "18.4.4",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

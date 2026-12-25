@@ -1,0 +1,334 @@
+import { expect, type Route } from "@playwright/test";
+import { startTeam, test } from "./journey";
+import type { Person } from "./person";
+import { signIn, signOut } from "./signing";
+import {
+  description,
+  main,
+  openProject,
+  startProject,
+  title,
+  ways,
+} from "./ticketing";
+
+const status = (person: Person) => person.page.getByLabel("Status");
+const priority = (person: Person) => person.page.getByLabel("Priority");
+const assignee = (person: Person) => person.page.getByLabel("Assignee");
+const edit = (person: Person) => person.button("Edit title and description");
+const lines = (person: Person) =>
+  person.page.locator("details", { hasText: "History" }).getByRole("listitem");
+const conflict = (person: Person) =>
+  person.page.getByText("Someone else changed the description");
+
+/** Ana and Bo both look at the ticket PAY-1. */
+async function openTicket(ana: Person, bo: Person) {
+  await startProject(ana);
+  await title(ana).fill("Paying fails");
+  await description(ana).fill("Only with old cards");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await openProject(bo);
+  await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+  await expect(bo.heading("Paying fails")).toBeVisible();
+}
+
+test("Ana and Bo change every field, and both see it and who did it", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await bo.page.getByText("History").click();
+  await expect(main(bo)).toContainText("Nobody has changed this ticket.");
+
+  await status(bo).selectOption("In progress");
+  await expect(status(ana)).toHaveValue("in_progress");
+  await priority(ana).selectOption("Urgent");
+  await expect(priority(bo)).toHaveValue("urgent");
+  await expect(status(bo)).toHaveValue("in_progress");
+  await assignee(ana).selectOption("Bo");
+  await expect(assignee(bo).locator("option:checked")).toHaveText("Bo");
+  await assignee(bo).selectOption("Nobody");
+  await expect(assignee(ana)).toHaveValue("");
+
+  // Each one changes another text at the same time, and both are kept.
+  await edit(ana).click();
+  await edit(bo).click();
+  await title(ana).fill("Paying is slow");
+  await description(bo).fill("Only with **blue** cards");
+  await ana.button("Save changes").click();
+  await expect(ana.heading("Paying is slow")).toBeVisible();
+  await expect(title(bo)).toHaveValue("Paying is slow");
+  await bo.button("Save changes").click();
+  await expect(main(ana).locator("strong", { hasText: "blue" })).toBeVisible();
+  await expect(ana.heading("Paying is slow")).toBeVisible();
+
+  await expect(lines(bo)).toHaveText([
+    /^Bo changed the description /,
+    /^Ana changed the title from “Paying fails” to “Paying is slow” /,
+    /^Bo changed the assignee from Bo to Nobody /,
+    /^Ana changed the assignee from Nobody to Bo /,
+    /^Ana changed the priority from None to Urgent /,
+    /^Bo changed the status from Todo to In progress /,
+  ]);
+  await openProject(ana);
+  await expect(main(ana).getByRole("listitem")).toHaveText([
+    /PAY-1 Paying is slow.*In progress/,
+  ]);
+});
+
+test("two people write a description, and nobody's text is lost", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await edit(bo).click();
+  await description(bo).fill("Bo's text");
+  const change = async (text: string) => {
+    await edit(ana).click();
+    await description(ana).fill(text);
+    await ana.button("Save changes").click();
+    await expect(edit(ana)).toBeVisible();
+  };
+  await change("Ana's text");
+
+  // Bo hears it while writing, and sees both.
+  await expect(conflict(bo)).toBeVisible();
+  await expect(main(bo)).toContainText("Ana's text");
+  const mine = bo.page.getByLabel("Your description");
+  await expect(mine).toHaveValue("Bo's text");
+  await mine.fill("Bo's text, and Ana's");
+  await expect(conflict(bo)).toBeVisible();
+  await bo.button("Keep mine").click();
+  await expect(conflict(bo)).toHaveCount(0);
+  await expect(description(bo)).toBeFocused();
+  await bo.button("Save changes").click();
+  await expect(main(ana)).toContainText("Bo's text, and Ana's");
+
+  // The next time Bo takes the other one.
+  await edit(bo).click();
+  await description(bo).fill("Something else");
+  await change("Ana's last word");
+  await bo.button("Use the new one").click();
+  await expect(description(bo)).toHaveValue("Ana's last word");
+  await bo.button("Cancel").click();
+  await expect(edit(bo)).toBeFocused();
+});
+
+test("the server refuses a description over one that Bo hasn't seen", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  // Bo's page doesn't hear any news.
+  await bo.page.routeWebSocket(/\/live/, (page) => {
+    page.connectToServer().onMessage(() => {});
+  });
+  await bo.page.reload();
+  await edit(bo).click();
+  await description(bo).fill("Bo's text");
+  await edit(ana).click();
+  await description(ana).fill("Ana's text");
+  await ana.button("Save changes").click();
+  await expect(edit(ana)).toBeVisible();
+  await expect(conflict(bo)).toHaveCount(0);
+  await bo.button("Save changes").click();
+  await expect(conflict(bo)).toBeVisible();
+  await expect(main(bo)).toContainText("Ana's text");
+  await expect(bo.page.getByLabel("Your description")).toHaveValue("Bo's text");
+  await expect(main(ana)).toContainText("Ana's text");
+});
+
+const onlyChanges = (person: Person, answer: (route: Route) => unknown) =>
+  person.page.route(/\/tickets\/[^/]+$/, async (route: Route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    await answer(route);
+  });
+
+test("the last of two quick choices wins, and a failed one goes back", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  let running = 0;
+  let most = 0;
+  const sent: unknown[] = [];
+  await onlyChanges(ana, async (route) => {
+    most = Math.max(most, ++running);
+    sent.push(route.request().postDataJSON());
+    const response = await route.fetch();
+    await new Promise((done) => setTimeout(done, 400));
+    running--;
+    await route.fulfill({ response });
+  });
+  await status(ana).selectOption("Done");
+  await status(ana).selectOption("In review");
+  await status(ana).selectOption("Backlog");
+  await expect(status(ana)).toHaveValue("backlog");
+  await expect(status(bo)).toHaveValue("backlog");
+  await expect.poll(() => running).toBe(0);
+  await expect(status(ana)).toHaveValue("backlog");
+  expect(sent).toEqual([{ status: "done" }, { status: "backlog" }]);
+  expect(most).toBe(1);
+
+  await ana.page.unrouteAll({ behavior: "wait" });
+  await onlyChanges(ana, (route) => route.abort());
+  await priority(ana).selectOption("High");
+  await expect(ana.page.getByRole("alert")).toContainText("can't be reached");
+  await expect(priority(ana)).toHaveValue("none");
+});
+
+test("an unsaved description waits for Bo, also while Ana uses the browser", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await edit(bo).click();
+  await description(bo).fill("Bo's text");
+  await ways(bo, "Channels").getByRole("link", { name: "# general" }).click();
+  await expect(bo.heading("# general")).toBeVisible();
+  const back = async () => {
+    await openProject(bo);
+    await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+    await expect(thread(bo)).toBeVisible();
+  };
+  await back();
+  await expect(description(bo)).toHaveValue("Bo's text");
+
+  const look = () =>
+    bo.page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  const other = await bo.page.context().newPage();
+  await other.goto(new URL("/", bo.page.url()).href);
+  await signOut(other);
+  await signIn(other, "ana");
+  await look();
+  await expect(bo.page.getByText("Bo has unsent text here.")).toBeVisible();
+  await bo.button("Continue as Ana").click();
+  await back();
+  await expect(edit(bo)).toBeVisible(); // Ana sees no form with Bo's text
+  await expect(main(bo)).not.toContainText("Bo's text");
+
+  await signOut(other);
+  await signIn(other, "bo");
+  await look();
+  await bo.button("Continue as Bo").click();
+  await back();
+  await expect(description(bo)).toHaveValue("Bo's text");
+  await bo.button("Discard changes").click();
+  await expect(main(bo)).toContainText("Only with old cards");
+});
+
+const thread = (person: Person) =>
+  person.page.getByRole("region", { name: /^Thread of / });
+
+test("nobody can change a ticket while the home channel is archived", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await assignee(ana).selectOption("Bo");
+  await expect(assignee(bo).locator("option:checked")).toHaveText("Bo");
+  await edit(bo).click();
+  await description(bo).fill("Bo's text");
+  await ways(ana, "Channels").getByRole("link", { name: "# shop" }).click();
+  await ana.page.getByText("Channel settings").click();
+  await ana.button("Archive channel").click();
+  await expect(main(bo)).toContainText("AssigneeBo");
+  await expect(main(bo)).toContainText("StatusTodo");
+  await expect(main(bo)).toContainText("Only with old cards");
+  await expect(main(bo).getByRole("combobox")).toHaveCount(0);
+  await expect(edit(bo)).toHaveCount(0);
+  await ana.button("Restore channel").click();
+  await expect(description(bo)).toHaveValue("Bo's text");
+});
+
+test("someone who left the workspace stays assigned until it's changed", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await assignee(ana).selectOption("Bo");
+  await expect(assignee(bo).locator("option:checked")).toHaveText("Bo");
+  const address = ana.page.url();
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await ana.button("Remove Bo").click();
+  await ana.button("Remove Bo").last().click();
+  await expect(main(ana)).toContainText("You removed Bo.");
+  await ana.page.goto(address);
+  await expect(assignee(ana).locator("option:checked")).toHaveText("Bo");
+  await status(ana).selectOption("Done"); // the rest can still change
+  await assignee(ana).selectOption("Nobody");
+  await expect(assignee(ana).locator("option")).toHaveText(["Nobody", "Ana"]);
+});
+
+test("Ana edits a ticket with only the keyboard", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  const { keyboard } = ana.page;
+  await edit(ana).focus();
+  await keyboard.press("Enter");
+  await expect(title(ana)).toBeFocused();
+  await keyboard.press("ControlOrMeta+a");
+  await keyboard.type("Paying is slow");
+  await keyboard.press("Enter");
+  await expect(ana.heading("Paying is slow")).toBeVisible();
+  await expect(edit(ana)).toBeFocused();
+});
+
+test("a long history shows its newest part first", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await ana.page.evaluate(async () => {
+    const [, , workspace, , , , ticket] = location.pathname.split("/");
+    const { id } = await (await fetch("/api/v1/me")).json();
+    for (let n = 1; n <= 60; n++) {
+      const reply = await fetch(
+        `/api/v1/workspaces/${workspace}/tickets/${ticket}`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            "Workbench-Account": id,
+          },
+          body: JSON.stringify({ title: `Title ${n}` }),
+        },
+      );
+      if (!reply.ok) throw new Error(await reply.text());
+    }
+  });
+  await expect(bo.heading("Title 60")).toBeVisible();
+  await bo.page.getByText("History").click();
+  await expect(lines(bo)).toHaveCount(50);
+  await expect(lines(bo).first()).toContainText("to “Title 60”");
+  await bo.button("Show earlier changes").click();
+  await expect(lines(bo)).toHaveCount(60);
+  await expect(lines(bo).last()).toContainText("from “Paying fails”");
+  await expect(bo.button("Show earlier changes")).toHaveCount(0);
+  await status(ana).selectOption("Done");
+  await expect(lines(bo)).toHaveCount(61); // the earlier ones stay
+});
+
+test("changing a ticket fits on a phone", async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  await openTicket(ana, bo);
+  await bo.page.setViewportSize({ width: 320, height: 640 });
+  const fits = async () => {
+    const tooWide = await bo.page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    );
+    expect(tooWide, "pixels that stick out at the side").toBeLessThanOrEqual(0);
+  };
+  const long = "Verylongword".repeat(8);
+  await edit(bo).click();
+  await description(bo).fill(long);
+  await edit(ana).click();
+  await title(ana).fill(long);
+  await description(ana).fill(`${long} from Ana`);
+  await ana.button("Save changes").click();
+  await expect(conflict(bo)).toBeVisible();
+  await fits();
+  await bo.button("Use the new one").tap();
+  await bo.button("Cancel").tap();
+  await bo.page.getByText("History").tap();
+  await expect(lines(bo)).toHaveCount(2);
+  await fits();
+});

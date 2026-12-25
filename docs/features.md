@@ -1,0 +1,471 @@
+# Product features
+
+This document says exactly how the product should behave. [Architecture](architecture.md) says how the code does it, and the [roadmap](roadmap.md) says when. If they disagree about behaviour, this document wins.
+
+**Not everything here works yet.** The [README](../README.md#what-works-today) and the [changelog](https://workngn.ai/changelog/) say what does. Above all, agents can't work with a real coding tool yet.
+
+- Sections 1 to 11 are the first version. Section 12 lists what comes later.
+- IDs such as F3.4 match the roadmap.
+
+## 1. Words we use
+
+| Word | Meaning |
+|---|---|
+| **Workspace** | One team's private space |
+| **Channel** | A named conversation, public to the workspace or private |
+| **Thread** | A message and its replies |
+| **Project** | A set of tickets with a prefix, such as `APP`, and a home channel |
+| **Ticket** | A piece of work, such as `APP-12`, with exactly one thread |
+| **Agent** | An AI teammate that can be assigned tickets. It works through a coding tool |
+| **Computer** | A machine connected to the workspace that agents run on. The program on it is the runner |
+| **Coding tool** | The program that does an agent's work: Claude Code, Codex or OpenCode |
+| **AI service** | An AI company's service, connected with a key, that powers built-in help such as summaries |
+| **Run** | One attempt by an agent at a ticket |
+
+## 2. Who can do what
+
+There are two roles. The person who creates a workspace is its first **owner**, and everyone else joins as a **member**.
+
+| Action | Member | Owner |
+|---|---|---|
+| Read and post in public channels | Yes | Yes |
+| Create channels, projects and tickets | Yes | Yes |
+| Edit any ticket they can see | Yes | Yes |
+| Edit their own messages | Yes | Yes |
+| Delete messages | Their own | Any they can see |
+| Read private channels and direct messages | Only if they're in them | Only if they're in them |
+| Connect their own computer and create agents on it | Yes | Yes |
+| Use an agent | If its computer's owner allows it | If its computer's owner allows it |
+| Disconnect a computer | Their own | Any |
+| Invite and remove people, and change roles | No | Yes |
+| Connect AI services and shared tools, and see all AI usage | No | Yes |
+| Create and edit skills | Yes | Yes |
+| Change workspace settings and export data | No | Yes |
+
+- A workspace always has at least one owner. The last owner can't leave or be demoted.
+- Workspace owners get no automatic right to use someone else's computer.
+- A private item someone can't access looks the same as one that doesn't exist.
+
+## 3. Accounts and workspaces
+
+**Accounts (F1.1, F1.10)**
+- Sign up with name, email and a password of at least 12 characters.
+- After 5 failed sign-ins, further attempts are slowed down.
+- Reset links work once and expire after 1 hour. Resetting a password signs out every device.
+- Without email set up, the server's administrator can create a reset link by command.
+
+**Workspaces (F1.2, F1.3)**
+- A person can belong to several workspaces and switch between them. Nothing is shared between workspaces.
+- A workspace that takes longer than half a second to load says so. If it can't be loaded, the page says why, keeps trying, and has a button to try again.
+
+**Invitations and members (F1.4, F1.9)**
+- An invite link expires after 7 days and can be cancelled at any time. Removing someone ends all links of the workspace, because that person may still have one.
+- Removing someone ends their access immediately, disconnects their computers and stops their agents' runs. Their messages and tickets stay under their name.
+
+**App frame (F1.5)**
+- Sidebar: inbox, my work, channels, direct messages, projects and agents. The main area shows the current page, and a side panel shows threads and tickets.
+- Light and dark follow the system unless changed. The choice and "Sign out" are behind the person's name at the foot of the menu.
+
+## 4. Conversation
+
+**Channels (F1.6, F2.7)**
+- Every workspace starts with `#general`, which can't be left or archived.
+- Channel names are unique, lowercase and up to 80 characters.
+- Archived channels are read-only, stay searchable and can be restored.
+- A public channel can become private. A private one can't become public, so past messages are never exposed.
+- New members of a private channel can read its earlier messages, and are told so when they join.
+- Only the people in a private channel can see it, workspace owners included. For everyone else it doesn't exist.
+- Private channels may share a name with each other and with a public one.
+- Only a workspace owner who is in the channel can make it private, because it can't be undone and takes the earlier messages away from everyone else. An archived channel must be restored first, as for renaming.
+- Everyone in a channel can add people from the workspace and remove others, except from `#general`. A line in the channel says who added whom.
+- The last person can't leave a private channel, but can archive it.
+- If the last person is removed from the workspace, nobody can open the channel any more.
+
+**Messages (F1.7, F1.8, F2.2)**
+- Up to 10,000 characters, with bold, italics, lists, links, quotes and code blocks.
+- Enter sends, and Shift+Enter adds a line.
+- People edit and delete their own messages. A workspace owner can also delete those of others, where they can see them.
+- Edited messages are marked. Deleted messages disappear, but leave "Message deleted" if they had replies.
+- Several messages of one person within five minutes stand together, with the name and picture once. A new day, the line for new messages, a line by the product, a deleted message and a reply end such a group. The time of each later one shows with the mouse or the keyboard, and screen readers always hear who wrote it.
+- On a phone, a small button with three dots at the end of a message opens its buttons below it. Only one message is open at a time, and a tap elsewhere or Escape closes it. A computer with a mouse and a touch screen has this too while somebody uses a finger.
+- A message that can't be sent stays visible with a retry button. Retrying never posts it twice.
+- After a lost connection, missed messages appear in order without refreshing.
+
+**Threads (F2.1)**
+- Replies open in the side panel. The channel shows the number of replies and the latest reply time.
+- You follow a thread when you start it, reply to it or are mentioned in it by name, and you can stop following it. After that, a mention doesn't start it again, but a reply of your own does.
+- A reply can also be sent to the channel.
+- With the keyboard, the buttons of one message are one stop for Tab, and the arrow keys move between them. Screen readers hear what others write in the open channel or thread. More than three messages at once are only counted.
+
+**Mentions (F2.3)**
+- `@name` notifies one person, and `@channel` notifies everyone in the channel after a confirmation.
+- Mentioning someone who isn't in a private channel or conversation doesn't notify them. The sender is told, also while they type the name by hand.
+- Adding a mention to a sent message notifies that person, and taking it out takes it from their inbox.
+
+**Direct messages (F2.6)**
+- Between 2 and 8 people. Nobody can be added later. Whoever wants one more person in it starts a new conversation with all of them, so earlier messages stay private.
+- The same people always have the same conversation. It has no name, and can't be left or archived.
+- The others see it after its first message, not when somebody opens it.
+- When someone is removed from the workspace, the others can still read the conversation, but nobody can write in it. It opens again when that person returns.
+- Reading a conversation clears its messages from the inbox, except mentions.
+
+**Reactions (F2.8)**
+- Any standard emoji. The names show on hover, and with "Show names" on a touch screen: 20 of them, then "and 181 others". Reactions don't send notifications.
+- Who can write in the channel can react there, but not to a line from the product, such as "Bo joined". A message can have 20 different emoji.
+- Deleting a message deletes its reactions, and nobody can add new ones, also when it stays for its thread.
+
+**Files (F2.9)**
+- Up to 25 MB each and 10 for each message. Images have previews. A PDF shows its name and size, and opens in a tab of its own.
+- Access follows the message. Deleting the message deletes the file.
+- People add files with the button, by dropping them on the box to write in, or by pasting. If a paste also has text, only the text counts.
+- Files go up as soon as they're chosen, and wait with the unsent text. Each shows its progress, "Remove", and "Try again" if it failed.
+- "Send" sends nothing while a file goes up or after one failed. The text stays, and the page says why.
+- If the server cleared a file away because it waited too long, the page uploads it again by itself.
+- Signing out, or losing the channel, drops the files that wait and stops what is going up.
+- Whoever signs out with something that isn't sent or saved is asked first, because signing out deletes it.
+- "Not sent" stands beside a channel or conversation in the menu while a message there couldn't be sent.
+- A message can have only files. Then the inbox and the notification show their names. Whoever hides the text in notifications hides these names too.
+- The server removes the place where a photo was taken, before anyone else can open it. This covers JPEG, HEIC, AVIF, PNG, WebP and GIF. The picture, its turn, the camera and the time stay. It doesn't cover movies, PDFs, TIFF and a camera's raw files, nor the name of a place, such as a city that a photo program or a person wrote in, nor a camera maker's own notes. Pictures that were uploaded before this came keep their place.
+- A click on a picture shows it large, over the page. A PDF only opens in a tab of its own, because it can ask for text, and that must never look like a question from Workngn. Other files are only downloaded.
+- A search result names the files of its message, and finds a message by the name of a file. All words must be in the text, or all in one name. An agent's search finds only texts.
+- Without a folder for files on the server, the button is missing.
+
+**Search (F2.10)**
+- Search by words, person, channel and date, across messages the person can access, and by the names of their files. File contents aren't searched.
+- The newest messages come first. A result opens in the panel for its thread, at that message.
+
+## 5. Notifications
+
+**Unread and inbox (F2.4, F2.5)**
+- Reading on one device marks it as read on all of them.
+- The inbox collects these events. Items can be opened, marked as done or cleared together.
+- The number of open items stands next to "Inbox" in the sidebar, in the color for "needs you".
+- A mention or a reply opens in the panel for its thread, so an old one is in view at once. A direct message opens its conversation, and an item from "all messages" its channel, because reading there clears them.
+- Reading a thread clears its replies from the inbox. Mentions stay until they're marked as done.
+- What a person decides is done for them at once: when they accept a result or move its ticket to another status, the ends of its runs leave their own inbox. Everyone else keeps theirs.
+- A done item can be put back for 30 days. "Done items" under the inbox leads to all of them.
+- The direct messages of a conversation are one row, with the newest line and their number. "Mark as done" covers the messages up to that line, so one that arrives in the meantime stays. Taking it back brings back the same messages. Mentions and replies in threads keep their own rows. The number beside "Inbox" counts these rows.
+- Whoever loses sight of a channel loses its items too. Whoever leaves a channel that they still can see finds its messages and replies under the done items. Mentions stay, because somebody may wait for an answer.
+
+| Event | Inbox | System notification |
+|---|---|---|
+| You're mentioned | Yes | Yes |
+| You get a direct message | Yes | Yes |
+| Reply in a thread you follow | Yes | No |
+| A ticket is assigned to you | Yes | Yes |
+| An agent you started needs you | Yes | Yes |
+| An agent on your computer wants to run a command that needs your yes | Yes | Yes |
+| An agent you started finishes, fails or is interrupted | Yes | Yes |
+| A limit or someone else stops an agent you started, while it works | Yes | Yes |
+| Someone accepts the work of an agent on your computer | Yes | No |
+| Other messages in a channel | Only with "all messages" | No |
+
+**Choices (F2.11)**
+- Each channel can be set to all messages, mentions only (the default) or muted. An archived one can't, because nothing new comes there.
+- Everyone chooses for themselves, and nobody else sees it. Leaving a channel forgets the choice.
+- "All messages": every message that the channel shows reaches the inbox, and reading the channel clears it. Lines that the product writes itself don't count, and neither do replies that are only in a thread.
+- "Muted": the channel stays in the menu, more quietly and without a mark for new messages. A mention by name still reaches the inbox, and @channel doesn't. Replies in a thread that the person follows still do, because they can stop following it.
+- A quieter choice leaves what is already in the inbox, until it's read or done.
+- Whoever reads a public channel without joining has the default. Direct messages have no choice, because all of them reach the inbox.
+- System notifications can be paused for a time or turned off. "An agent needs you" still reaches the inbox.
+- Each person chooses that for a workspace, and it counts on all their devices. "Until tomorrow, 8:00" follows the clock of their own device.
+- The browser asks for permission only after a click on "Allow notifications". Over plain HTTP, browsers don't show any, and the page says so.
+- One event gives one notification, also with several tabs open, and none for what the person is looking at. More than three at once become one with the number.
+- Right before showing one, the page asks the server again. So nothing appears from a channel the person has lost, or after they signed out. In a browser, a notification goes when its item is read or done. The desktop app takes them all away together, once nothing is unread or the person loses a channel.
+- "Show the message in notifications" can be switched off. Then they say only "New message in Workngn", or how many new things there are.
+
+## 6. Tickets
+
+**Projects (F3.1)**
+- A project has a name, a unique prefix of 2 to 6 letters and a home channel. The prefix can't change once a ticket exists.
+
+**Tickets (F3.2)**
+
+| Field | Rule |
+|---|---|
+| Number | Given in order within the project and never reused |
+| Title | Required, up to 200 characters |
+| Description | Optional, same formatting as messages |
+| Status | Backlog, Todo, In progress, In review, Done or Cancelled |
+| Priority | None, Low, Medium, High or Urgent |
+| Assignee | One person or one agent, or nobody |
+| Labels | Any number |
+
+- A ticket can move from any status to any other.
+- Tickets are cancelled, not deleted.
+- If two people edit the same description, the second is warned and shown both versions.
+
+**The ticket's thread (F3.3, F3.4)**
+- **Create ticket** on a thread in a channel suggests the first message as the title and links both ways. A thread in a public channel can join any public project. A thread in a private channel can join only a project whose home is that channel, so a private title never shows up in public. If the channel is home to one project, that project is preselected.
+- The thread stays where it is and becomes the ticket's thread. New tickets start in **Todo**.
+- A ticket created from the board gets a new thread in the project's home channel, and starts in the column where it was created.
+- A thread can have only one ticket. Direct messages can't become tickets, because that could expose private messages.
+- Anyone who can see the thread's channel can see the ticket, unless the project's home channel has become private and they aren't in it. Everyone else can't see it on the board, in search or as a link.
+
+**Board and list (F3.5, F3.6, F3.7)**
+- The board has one column for each status. Cards move by dragging or by keyboard, and the order is shared by everyone.
+- "Create ticket" above the board starts a ticket in Todo, and "Add" does so in any column. On a phone, which shows one column, the board opens on one with tickets in it, work before what is over.
+- The board and list share filters for status, assignee, priority and label. Filters are part of the page address, so they can be shared. On the board, the columns take the place of the filter for the status.
+- The list starts with the newest ticket. It can also start with the oldest, or with the highest priority. The address keeps that too.
+- Done and Cancelled show the last 14 days unless expanded.
+- A label has a name and a color, and belongs to one project. Everyone who can see the project can add, change and delete its labels. The history of a ticket keeps the name that a label had at the time. Deleting a label leaves a line on every ticket that had it.
+
+**History and links (F3.8, F3.9, F3.10)**
+- Every change to a ticket records who, what and when, and can't be edited. For a description, the history says only that it changed. The old text isn't kept, so a password pasted by mistake can be removed.
+- A ticket can have sub-tickets one level deep, and can block, be blocked by or relate to others. Links that would form a loop are refused.
+- Two tickets can be linked if the same people see both. Everyone who sees both can add and remove links. A sub-ticket belongs to the same project as its parent.
+- If one of them becomes private later, people who can't see it don't find it on the other one or in its history. If it blocks theirs, it says "Blocked by: A ticket you can't see", without a number or a title, and that someone in the project can help. Otherwise nobody would understand why nothing moves.
+- A link can be refused because of a ticket that the person can't see, for example if it would close a loop. The answer never names one.
+- Blocked tickets are marked on the board, in the list and on their own page, until every ticket that blocks them is done or cancelled. An agent won't start one until it's unblocked.
+- Writing `APP-12` in a message shows a live card to people with access, and plain text to others.
+
+**Finding work (F3.11, F3.12)**
+- **My work** lists the open tickets assigned to you, and the agent runs waiting for you. What waits for you stands above your tickets, and only for runs that you started: first the questions of agents, and then finished results, until someone accepts them, moves the ticket or takes it over. A command that needs a yes waits for the owner of the computer instead, whoever started the run. Tickets in progress or in review stand first, then Todo, then Backlog, each by priority.
+- Search covers ticket numbers, titles and descriptions. Tickets stand above messages, and someone who types exactly `APP-12` gets that ticket first. "Written by" is who created the ticket.
+- Whoever is given a ticket finds that in their inbox, unless they took it themselves. If it's taken back or given to someone else, the item goes.
+
+## 7. Agents
+
+**Connecting a computer (F4.1, F4.2)**
+- Install the runner, then enter the short code it shows. The code works once and expires after 10 minutes.
+- Before connecting, the person is told that run logs, which can include source code, are sent to the server.
+- The computer shows as online, offline or disconnected.
+- Resetting a password also disconnects all of the person's computers. Each needs a new code afterwards.
+- The coding tool's sign-in stays on the computer and is never sent to the server. The accepted sign-in methods depend on each AI company's terms.
+
+**Creating an agent (F4.3)**
+- An agent has a name, computer, coding tool, model and standing instructions. Its sign shows its first letter, and it always carries an **Agent** label. It has no picture.
+- It belongs to the person who created it, who can move it to another of their own computers.
+- Everyone in the workspace can read its instructions and see who may use it.
+- An agent handles one run at a time, and further runs wait in order. While a run needs someone, the agent can do another one.
+- An archived agent takes no new work, and its history stays.
+
+**Who may use it (F4.4)**
+- At first, only the computer's owner. They can add named people, and remove them at any time.
+- Someone who is added can use the agent in every folder approved on its computer, for projects that both people can see.
+- Only people who may use an agent can assign it to a ticket, also in Backlog.
+- "Using" means starting, stopping, steering and answering runs. Approving risky actions stays with the computer's owner.
+- An agent can work on a ticket only if both the person starting it and the computer's owner can see that ticket.
+
+**Approved folders (F4.5)**
+- The computer's owner links a project to a Git folder and approves it with a command on the computer itself. Without this, runs for that project won't start. The page can only take an approval away.
+- Approval warns that the project's own scripts and settings may run on the computer.
+
+**Starting a run (F4.6)**
+- A run starts when a ticket is in **Todo** and assigned to an agent, whichever happens last.
+- The person whose action starts it must be allowed to use the agent. Otherwise the change is refused with an explanation.
+- Assigning an agent to a **Backlog** ticket only prepares it. Nothing runs.
+- **Stop** ends a waiting run at once, and its ticket goes to Backlog. A working run ends as soon as its computer has stopped the agent. Everyone who may use the agent can press it.
+- Before a run starts, the person is asked once: which agent, on whose computer, and for how long and how much money at most. Without a yes to exactly that, nothing starts and the ticket stays as it was. If something of it changes before the yes arrives, they are asked again.
+- If the ticket is blocked, the question says by which tickets. After the yes, the run waits, and the ticket says why. It starts by itself once nothing open blocks the ticket any more. A run that already works goes on if somebody blocks its ticket.
+
+**States of a run**
+
+| State | Meaning | Ticket status |
+|---|---|---|
+| Waiting | The agent is busy, the computer is offline or the ticket is blocked | Todo |
+| Working | The agent is running | In progress |
+| Needs you | It has a question or needs an approval | In progress |
+| Finished | A result is ready to review | In review |
+| Failed | It couldn't finish, and the reason is shown | In progress, marked "Needs attention" |
+| Stopped | A person or a limit stopped it | In progress, marked "Needs attention" |
+| Interrupted | The connection was lost for over 5 minutes, or the runner crashed | In progress, marked "Needs attention" |
+
+- Failed, stopped and interrupted runs never restart by themselves. **Retry** moves the ticket back to Todo, which starts a new run with a new copy. **Continue**, with the earlier work, comes with follow-up runs (F5.5).
+- When a project is archived, its waiting runs end, and working ones are asked to stop. Their work is saved first.
+- A waiting run ends as soon as its ticket leaves Todo. If someone stops it while it waits, the ticket goes to Backlog.
+- Moving the ticket to Done or Cancelled, or changing its assignee, stops its run after a confirmation.
+
+**Working copy (F4.7)**
+- Each run uses its own Git branch and folder. The person's own files are never touched.
+- The agent never pushes or merges.
+- The folder is removed 7 days after the ticket is Done or Cancelled. The branch is kept. A folder with work that is on no branch, or with files that a person changed there, stays. `workbench-runner copies` lists all folders and how much room they use, and with `--remove` it removes one. It asks before work goes that is on no branch.
+- The ticket names the branch. It warns about changed files that Git would start by itself, and says which files aren't on the branch. If the work couldn't be saved, it says on which computer it still is.
+
+**What the agent receives (F4.8, F4.10)**
+- Its standing instructions, the ticket, the thread, and linked tickets that everyone who can see this ticket can see too. Files in the thread aren't sent yet.
+- The project's own rules: the file `CLAUDE.md` in the project's top folder, or `AGENTS.md` if there is none. The computer reads it as people committed it before the first run of the ticket, never from the open folder, and follows no link. At most 40,000 characters are sent, and known kinds of secrets are hidden. Like the ticket, it can't change our rules, permissions or limits.
+- Of linked tickets, it gets the title and the description. Descriptions stop after 20,000 characters together, and at most 50 tickets are sent. If a linked ticket changes, or not everyone here can see it any more, its text goes away here too.
+- The ticket shows exactly what was sent.
+- What is written or edited after the person was asked to start isn't sent, unless someone steers the agent. If the title or description changed while the run waits, it doesn't start. To use the new text, stop the run and move the ticket to Todo again. The same is true if the agent moved to another computer.
+- If the original of a text is changed or deleted later, it isn't shown in "What the agent received" any more, because it could be a password. The page says that something was there, and whether it was changed or deleted.
+
+**Limits (F4.9, F4.13)**
+- By default, an agent can read and change files in its working copy and run the commands the owner has allowed. Anything else needs approval or is refused.
+- A run stops after 60 minutes of work or an estimated US$10, whichever comes first. All runs on a computer together stop at an estimated US$50 a day. The computer's owner can change all three on the computer, up to 240 minutes, US$50 for a run and US$200 a day. The question before a start names the limits of that computer.
+- Stopping keeps the work done so far.
+
+**Following along (F4.11, F4.12, F4.14)**
+- The ticket shows each step live: messages, files changed, commands and their output. Known secret formats are hidden, but this can't catch everything.
+- In the thread, the agent posts only when it starts, needs someone, finishes, fails, or is stopped or interrupted.
+- A short connection loss doesn't affect the run, and missing log entries are filled in afterwards.
+- The log and the text that was sent are deleted 90 days after the run. Its summary, state, time, cost and branch stay.
+
+## 8. Reviewing and steering
+
+**The result (F5.1, F5.2, F5.10)**
+- A summary of what changed, what was tested and its outcome, and anything uncertain. The agent's own words stand apart from what the log shows, such as its last commands and whether they failed. If it ran no command, the page says that nothing was tested.
+- Changed files can be viewed side by side or inline, by everyone who can see the ticket. This is off until the computer's owner switches on **Show changes** for the project, on the computer itself. Until then, people see only the names of the files and the number of lines.
+- Known kinds of keys are hidden, and each hidden place is marked. Files that usually hold keys show only their names. This can't catch everything, and the page says so.
+- The changed lines are on the server for 90 days after the run, at most 5 MB for a run and 200 KB for a file. The computer's owner and workspace owners can delete them earlier. The branch stays on the computer.
+- Time and estimated cost appear on each run and are totalled on the ticket. If nobody knows what a run cost, the page says so and doesn't invent a number.
+
+**Deciding (F5.3, F5.4, F5.5)**
+- The way to the changed lines stands first, above the summary. The log is open while the agent works and closes when it ends, unless the person has opened or closed it themselves.
+- Anyone who can see the ticket can read the result and comment. Accepting or sending back needs permission to use the agent.
+- **Accept** moves the ticket to **Done** and shows the branch name and how to merge it. It doesn't merge anything, and says so. If the computer belongs to someone else, its owner is told, because only they can merge.
+- **Send back** needs at least one comment. All comments, including those on lines, go to the agent together. It continues on the same branch and remembers its earlier work. If the memory is gone, it starts a new one with its earlier summary. If the branch is gone or the agent moved to another computer, only **Retry** is possible.
+- After a failed, stopped or interrupted run, **Continue** does the same without a comment.
+
+**Questions (F5.6)**
+- The agent can ask a question in the thread. A reply from someone allowed to use the agent, chosen as the answer, continues the run. An ordinary reply never does. Someone who may use the agent can also choose the reply of a person who may not.
+- While it waits, nothing runs on the computer, so it can also be switched off. The answer continues the same run, on the same branch, once the computer is online.
+- Waiting for an answer doesn't count towards the time limit. After 24 hours, the run stops and can be continued later.
+- An answer never permits anything. The page says so, and warns against writing passwords.
+- An agent can ask at most 10 times in a run.
+
+**Approvals (F5.7)**
+- An approval request shows the exact action. The computer's owner can allow it once, allow it for this run, or refuse it. Nobody else can, also no workspace owner. The agent's reason is marked as its own words.
+- **Allow once** is a step of its own: the agent runs that command one time, can't change files itself meanwhile, and then goes on with its work. **Allow for this run** ends with the run and doesn't count for a follow-up.
+- The owner finds the request in their inbox, and so does whoever started the run. It leaves there after a decision or when the time is over. With no answer after 30 minutes, it's refused and the agent is told. If a yes reaches the computer more than 24 hours after the request, it counts as a no.
+- This is off until the computer's owner switches on **Approve on the page** for the project, on the computer itself. Until then, a command that isn't permitted is simply refused. Switching it off also ends what was allowed for a run.
+- People must see all that would run. So a request is one line of up to 200 characters, without signs that join commands or stand for others. If it doesn't fit, nobody is asked, and the agent is told why.
+- A yes is always a button. Text in a ticket, a thread or an answer never counts as one.
+- A yes opens one command, inside the same protections. It never opens a folder, keys, pushing or a higher limit. Whether it may open a website isn't decided yet, so it doesn't.
+
+**Steering (F5.8)**
+- **Send to agent** on a thread message adds it to the current run. Ordinary messages never reach a working agent.
+- The message shows whether the agent has it. If the agent had already finished, it can be sent back with the result.
+
+**Asking an agent in chat (F5.9)**
+- Not decided yet: whether an answer may quote code, because it stays in the channel. Until then, this is off.
+- Mentioning an agent in a channel gets an answer in a thread, if the person may use it.
+- It can read the approved folder of the channel's project, but can't change files or run commands. To make changes, create a ticket.
+- It gets the thread and the files that Git knows in that project, and nothing else: no other channel, no ticket and no memory. So it never knows more than the person who asked, or the channel, may see. The computer's owner must be able to see the channel too.
+- The computer's owner switches this on for each project, on the computer itself. An answer takes at most 5 minutes and US$1, and all answers of a day at most US$10.
+
+## 9. AI integrations
+
+AI is used in two separate ways:
+
+| | Coding agents | Built-in AI help |
+|---|---|---|
+| **What it does** | Works on tickets | Drafts tickets and writes summaries |
+| **Runs on** | A connected computer | The server |
+| **Uses** | A coding tool and its own sign-in | An AI service and a workspace key |
+| **Who pays** | The computer's owner, through their own account | The workspace, through its key |
+
+The two never share keys. Everything outside these two uses works with no AI connected.
+
+**Coding tools (F6.1, F6.2, F6.3, F6.4)**
+- Claude Code, OpenAI Codex and OpenCode. OpenCode can use models from many companies, or models running on the computer itself.
+- Each computer shows which tools it has, their versions, and whether each one is ready, signed out or too old.
+- All three support the full ticket journey: run, log, stop, follow-up, questions and review.
+- If a tool can't do something, such as receive messages while working, that control is hidden and the agent's page says so.
+- An agent's coding tool can be changed. Its next run then starts a new session with the ticket's history, not the old tool's memory.
+
+**Model and effort (F6.5)**
+- The model list comes from the coding tool on that computer. "Tool's default" is the initial choice. Claude Code has no such list, so its short names are there, and a field for a full name.
+- A thinking level can be chosen where the model supports it.
+- Both can be changed for a single run. Each run records the model it used.
+- If a model is no longer available, the run fails with a clear reason. It never switches silently.
+
+**Agent secrets (F6.6)**
+- The computer's owner can give an agent named secrets, such as `NPM_TOKEN`.
+- Secrets are encrypted, can be replaced but never viewed again, and are sent only to that agent's computer during a run.
+- Their exact values are hidden in logs and messages. The person adding one is warned that the agent itself can read it.
+
+**Connected tools, or MCP (F6.7)**
+- MCP is a common standard for giving AI agents access to other software, such as Figma, Sentry or a database.
+- A workspace owner adds a shared tool once. Its keys are stored like agent secrets.
+- A new tool is assigned to no agent. The computer's owner chooses which of their agents get it.
+- Each tool action can be allowed, need approval or be blocked. Actions start as needing approval.
+- Tools already set up on the computer aren't used unless its owner turns them on.
+- Every tool action appears in the run log. Removing a tool takes effect from the next run.
+
+**Skills (F6.8)**
+- A skill is a reusable set of instructions, with optional files, such as "how we write database changes".
+- Skills can be written here or imported from a folder or a GitHub address. Imported scripts are shown for review before the skill can be used.
+- One skill can be given to many agents. The computer's owner decides which skills their agents use.
+- Each edit makes a new version. Runs record the version they used, and earlier versions can be restored.
+- If a skill changes, agents keep the old version until the computer's owner accepts the new one.
+- Skills already in a project's own folder still work.
+
+**Workspace tools for agents (F6.9)**
+- An agent can search messages and tickets, read threads, comment on its ticket, create tickets and suggest changes to other tickets.
+- It can reach only what both the person who started the run and everyone who can see the ticket can access. This stops private information leaking into a public thread.
+- Tickets it creates start in Backlog, are marked as created by an agent, and are limited to 10 for each run.
+- It can't invite people, change permissions, start other agents, or accept its own work.
+
+**AI services (F6.10)**
+- Anthropic, OpenAI, Google, or any service that accepts the OpenAI format, including one running on your own server. An address on the private network works only if the server's administrator has listed it.
+- An owner adds a key, tests it, and chooses a service and model for drafts and another for summaries.
+- Keys are encrypted, can be replaced but never viewed again, and are never sent to browsers or connected computers.
+- If a service fails, the person sees the reason and can retry. It never switches to another company without being told to.
+
+**Draft a ticket (F6.11)**
+- **Draft with AI**, next to **Create ticket**, suggests a title, description, priority and labels from the thread.
+- Nothing is created until a person confirms.
+
+**Summaries (F6.12)**
+- Available for any thread, and for a channel's unread messages. Only the person who asked sees the result.
+- Each point links to the message it came from. Summaries are labelled as AI-written and may be wrong.
+
+**Usage and limits (F6.13)**
+- Owners see runs, time, tokens and estimated cost by agent, person, coding tool, model and service. Members see their own.
+- Built-in help has a monthly limit, at first an estimated US$50. Owners are told at 80%, and it stops at 100%.
+- Costs are estimates. The AI company's bill is the real figure.
+
+**Data settings (F6.14)**
+- All built-in help is off until an owner connects a service and turns it on. Each kind can be turned off separately.
+- Only the text needed for the request is sent, and the settings page names the company that receives it.
+- Direct messages are never sent. Private channels are left out unless an owner allows them for the workspace and someone in the channel then turns AI help on there. Everyone in that channel is told.
+
+## 10. Desktop app
+
+- **Systems (F7.1, F7.2, F7.9):** macOS, Windows and Linux, with everything the web version has.
+- **Server (F7.3):** on first opening, the person enters their server's address. The app remembers it.
+- **Built-in runner (F7.4):** connecting this computer takes one click, with the same warning as above.
+- **Folders (F7.11):** the owner approves a folder in the app's own window, with the same rules as above. They also choose there what agents may do in each project, with the same choices and warnings as in the terminal, and the limits of time and money for this computer.
+- **Setup check (F7.5):** shows whether Git and at least one coding tool are installed and signed in, with a fix for each problem.
+- **Notifications (F7.6):** follow section 5. Clicking one opens the exact message, ticket or question. The app shows them itself, so the browser is never asked. The number on its icon is the one of the inbox. Whoever loses a channel or signs out loses all notifications on the screen at once.
+- **Background (F7.7):** closing the window keeps runs going, and an icon shows their status. Quitting during a run asks first.
+- **Shortcuts (F7.8):** Cmd/Ctrl+K jumps to any channel, person, project or ticket. Links to the workspace can open in the app.
+  - It works on every page, in the browser and in the app. "Jump to…" at the top of the menu opens the same window, also on a phone. On a Mac it is only Cmd+K, because Ctrl+K deletes the rest of a line there.
+  - Before anyone types, it shows up to 8 places used last, without the open one. The browser keeps only their IDs, and signing out forgets them.
+  - It finds names by any part of a word, without accents, and tickets like the search does. A ticket's number, such as APP-12, comes first. It only finds what the person can see.
+  - Choosing a person opens the conversation with them. The others see it after its first message, as always.
+  - It also leads to the person's other workspaces.
+  - Escape closes it. The text and the cursor are where they were.
+- **Updates (F7.10):** downloaded in the background and installed on restart, never during a run.
+
+## 11. Running your own server
+
+- **Install (F8.3):** one Docker Compose file. The first person to sign up, using a code printed by the server, becomes the administrator. After that, joining needs an invite.
+- **Backup and upgrade (F8.4):** documented commands to back up, restore and upgrade.
+- **Export (F8.7):** an owner can export public channels, their tickets, and members as JSON, plus the files. Private channels and direct messages are left out, and the export says so.
+- **Privacy:** the server sends no usage data to us.
+- **Accessibility and speed (F8.6):** all main tasks work by keyboard and screen reader. Pages stay quick with 100,000 messages and 10,000 tickets.
+
+Phase 0 and features F8.1, F8.2, F8.5 and F8.8 to F8.10 are project work rather than product behaviour, so they appear only in the roadmap.
+
+## 12. Later features
+
+These are named, not yet specified. Each gets exact behaviour here before we build it.
+
+| Area | Features | Phase |
+|---|---|---|
+| Code hosting | GitHub, pull requests from accepted work, test results on tickets, GitLab | 9 |
+| More AI connections | More coding tools such as Cursor and GitHub Copilot, runners on Linux servers, and access to the workspace from outside AI apps | 9 |
+| Planning | Custom fields and workflows, estimates, sprints, epics, timeline, saved views, reports | 10 |
+| Automation | Schedules, rules, agents reviewing agents, agent teams, agent budgets, ticket suggestions, search by meaning | 11 |
+| Moving in | Public API, Jira, Linear and Slack imports, Slack connection, guests, mobile-friendly web | 12 |
+| Paid extras | Company sign-in, audit log, retention rules, organization-wide agent rules | 13 |
+
+## 13. Not planned
+
+- Voice and video calls
+- Documents or a wiki
+- Our own AI model or code editor
+- Agents that merge or publish code without a person's agreement
+- Tracking how individual people work, beyond the ticket reports in phase 10 and AI usage

@@ -1,0 +1,18 @@
+/* The layout of direct messages. Every look comes from the design system. */
+.direct-title {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* In the side, many names stay on one line. The page itself shows them all. */
+.direct-names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stack .w-people {
+  width: 100%;
+  max-width: 34rem;
+}

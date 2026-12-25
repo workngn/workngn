@@ -1,0 +1,40 @@
+---
+
+title: Inbox and notifications
+summary: See what waits for you, mark it as done, and choose how much each channel tells you.
+group: workspace
+order: 3
+---
+
+## What reaches your inbox
+
+- A message that mentions you.
+- A direct message.
+- A reply in a thread that you follow.
+- A ticket someone else assigned to you.
+- Questions from a run you started. You also hear how it ended unless you stopped it yourself.
+- Requests to run commands on your computer. You also hear when work someone else accepted is ready to merge there.
+
+The number beside "Inbox" in the menu says how many wait.
+
+## Deal with an item
+
+Open it with its link, such as "Open thread" or "Open ticket". Choose "Mark as done" when you have dealt with it, or "Mark all as done" for everything. "Take back" brings a done item back, for 30 days.
+
+Reading a thread, channel or conversation marks the messages you read as done. Reading a mention leaves it in your inbox.
+
+## Choose for each channel
+
+In a channel you've joined, open "Channel settings". "Notifications" has three choices. Only you see yours.
+
+- **All messages.** You get every message others post in the channel. For replies sent only to a thread, you need to follow it or be mentioned.
+- **Mentions only.** Messages that mention you or @channel, and replies in threads you follow. This is the start.
+- **Muted.** The menu doesn't mark new messages, and @channel doesn't reach you. Mentions by name and replies in threads you follow still reach your inbox.
+
+## Notifications of your computer
+
+"Notification settings" at the end of the inbox has them. In a browser, choose "Allow notifications" and give permission when asked. Notifications work only while the workspace is open in a tab or the app. Even in another window, you can hear about mentions, direct messages and ticket assignments. You also hear when a run needs an answer or ends.
+
+- "Pause for a time" keeps them quiet, for example until tomorrow at 8:00. Your inbox still fills.
+- You can hide the message's text, so a notification says only that there is a new message.
+- On an insecure connection, the page tells you that browser notifications need HTTPS. They don't work in Android browsers yet.

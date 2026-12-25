@@ -1,0 +1,198 @@
+import { useCallback, useEffect, useReducer } from "react";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useMatch,
+  useNavigate,
+} from "react-router";
+import { justSignedIn } from "./arrival";
+import { LoadingState } from "./design";
+import { icon } from "./desktopApp";
+import { isInviteLink } from "./invitations";
+import { JoinAsNewPerson } from "./JoinPages";
+import { TryAgain } from "./NotLoaded";
+import { lastPlaces } from "./quickSwitch";
+import { ChoosePassword, ForgotPassword } from "./ResetPages";
+import { SignedIn } from "./SignedIn";
+import { SignedOutNote } from "./SignedOutNote";
+import { Entrance, SignIn, SignUp } from "./SignInPages";
+import {
+  type Account,
+  createSession,
+  nextState,
+  type SessionState,
+} from "./session";
+import { onLateSave, type Unsaved } from "./unsaved";
+import { useAnswer } from "./useAnswer";
+
+const session = createSession(window.location.origin);
+const signedOut: SessionState = { kind: "signed-out" };
+const isProblem = (state: SessionState) => state.kind === "problem";
+
+/** Finds out who is signed in, then shows the pages that person may see. */
+export function App({ unsaved }: { unsaved: Unsaved }) {
+  const [state, setState, reload] = useAnswer<SessionState>(
+    session.load,
+    isProblem,
+    nextState,
+  );
+  const [, redraw] = useReducer((n: number) => n + 1, 0); // after a change in "unsaved"
+  useEffect(() => onLateSave(redraw), []);
+  // Also after a reload: the desktop app may still show something of the person before.
+  const isOut = state?.kind === "signed-out";
+  useEffect(() => {
+    if (isOut) icon.end();
+  }, [isOut]);
+  const forgotten = useMatch("/forgot-password");
+  const resetting = useMatch("/reset-password");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const onSessionEnded = useCallback(
+    (accountId: string) => {
+      setState((old) =>
+        old?.kind === "signed-in" && old.account.id === accountId
+          ? { kind: "signed-out", before: old.account, asking: true }
+          : old,
+      );
+      // Perhaps someone else is signed in now. The page only explains itself once it knows.
+      session.load().then((next) =>
+        setState((old) => {
+          if (old?.kind !== "signed-out" || !old.asking) return old;
+          const known = next.kind === "problem" ? signedOut : next;
+          return nextState(old, known);
+        }),
+      );
+    },
+    [setState],
+  );
+
+  /** Someone chose to sign out. "refused" says that the server had someone else by then, or nobody. */
+  const onSignedOut = (accountId: string, refused: boolean) => {
+    unsaved.forget(accountId);
+    lastPlaces.forget(accountId);
+    redraw();
+    if (refused) return onSessionEnded(accountId);
+    // The answer can come so late that the page already says who is signed in now, or is theirs.
+    setState((old) => {
+      const person =
+        old?.kind === "signed-in"
+          ? old.account
+          : old?.kind === "signed-out" && !old.now
+            ? old.before
+            : undefined;
+      return person?.id === accountId
+        ? { kind: "signed-out", byChoice: true }
+        : old;
+    });
+  };
+
+  // These work for everyone, also in a browser where someone is signed in.
+  if (forgotten) return <ForgotPassword session={session} />;
+  if (resetting) return <ChoosePassword session={session} onDone={reload} />;
+  if (!state)
+    return (
+      <main className="notice">
+        <title>Workngn</title>
+        <LoadingState>Loading…</LoadingState>
+      </main>
+    );
+  if (state.kind === "problem") {
+    return (
+      <Entrance title="The server can't be reached">
+        <p role="alert">
+          This page keeps trying, and opens as soon as the server answers.
+        </p>
+        <TryAgain problem={state} onTry={reload} />
+      </Entrance>
+    );
+  }
+
+  if (state.kind === "signed-out") {
+    const { before, now, asking } = state;
+    const onDone = (account: Account, page?: string) => {
+      const other = before && before.id !== account.id;
+      navigate(page ?? pageAfterSignIn(location.state, other), {
+        replace: true,
+        state: justSignedIn,
+      });
+      setState(() => ({ kind: "signed-in", account }));
+    };
+    // An invite link stays open, because it works for everyone.
+    const onContinue = (account: Account) =>
+      onDone(
+        account,
+        isInviteLink(location.pathname + location.hash)
+          ? location.pathname + location.hash
+          : undefined,
+      );
+    const notice = before && !asking && (
+      <SignedOutNote
+        before={before}
+        now={now}
+        kept={!unsaved.of(before.id).isEmpty()}
+        onContinue={onContinue}
+      />
+    );
+    // Someone who chose to leave starts at Home, and so does the next person.
+    const from = state.byChoice ? "/" : location.pathname;
+    // On a new server there is nothing to sign in to.
+    const entrance = state.empty ? "/sign-up" : "/sign-in";
+    return (
+      <Routes>
+        <Route
+          path="/sign-in"
+          element={<SignIn session={session} onDone={onDone} notice={notice} />}
+        />
+        <Route
+          path="/sign-up"
+          element={
+            <SignUp
+              session={session}
+              onDone={onDone}
+              notice={notice}
+              needsCode={state.needsCode}
+            />
+          }
+        />
+        <Route
+          path="/join"
+          element={
+            <JoinAsNewPerson
+              session={session}
+              onDone={onDone}
+              notice={notice}
+            />
+          }
+        />
+        <Route
+          path="*"
+          element={<Navigate to={entrance} state={{ from }} replace />}
+        />
+      </Routes>
+    );
+  }
+
+  return (
+    <SignedIn
+      key={state.account.id} // another person starts with a clean page
+      account={state.account}
+      session={session}
+      unsaved={unsaved.of(state.account.id)}
+      onSessionEnded={onSessionEnded}
+      onSignedOut={onSignedOut}
+    />
+  );
+}
+
+/**
+ * The page someone wanted before signing in. Only our own pages, never another site. "other"
+ * says that someone else had it open. An invite link works for everyone.
+ */
+function pageAfterSignIn(state: unknown, other = false): string {
+  const from = (state as { from?: unknown } | null)?.from;
+  if (isInviteLink(from)) return from;
+  if (other) return "/";
+  return typeof from === "string" && from.startsWith("/w/") ? from : "/";
+}

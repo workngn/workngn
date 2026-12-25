@@ -1,0 +1,324 @@
+// Command server is the backend: it updates the database and answers requests.
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"workbench/internal/accounts"
+	"workbench/internal/agents"
+	"workbench/internal/ai"
+	"workbench/internal/answers"
+	"workbench/internal/backup"
+	"workbench/internal/buildinfo"
+	"workbench/internal/channels"
+	"workbench/internal/computers"
+	"workbench/internal/config"
+	"workbench/internal/connected"
+	"workbench/internal/database"
+	"workbench/internal/events"
+	"workbench/internal/export"
+	"workbench/internal/files"
+	"workbench/internal/httpapi"
+	"workbench/internal/inbox"
+	"workbench/internal/mail"
+	"workbench/internal/messages"
+	"workbench/internal/page"
+	"workbench/internal/projects"
+	"workbench/internal/runs"
+	"workbench/internal/secrets"
+	"workbench/internal/skills"
+	"workbench/internal/tickets"
+	"workbench/internal/workspaces"
+	"workbench/web"
+)
+
+const (
+	usage       = "usage: server migrate|serve|reset-link EMAIL|backup|restore|version|new-secrets-key"
+	newKey      = "new-secrets-key"
+	headerLimit = 10 * time.Second // for a visitor to send the start of a request
+	bodyLimit   = 30 * time.Second // to send all of it. Nobody can hold a request open for ever
+)
+
+var stopLimit = 10 * time.Second // to finish everything when stopping. A test shortens it
+
+func main() {
+	// Ctrl+C or a stop request from the system ends ctx, which tells run to stop.
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	context.AfterFunc(ctx, stop) // a second Ctrl+C ends the program at once
+	out := os.Stderr
+	if len(os.Args) == 2 && (os.Args[1] == newKey || os.Args[1] == "version") {
+		out = os.Stdout // so that a script can store what it prints
+	}
+	os.Exit(run(ctx, os.Args[1:], os.Getenv, out))
+}
+
+// run does the work and returns the exit code: 0 for success, 1 for a failure, 2 for wrong use.
+func run(ctx context.Context, args []string, getenv func(string) string, out io.Writer) int {
+	if len(args) == 0 || (args[0] == "reset-link" && len(args) != 2) || (args[0] != "reset-link" && len(args) != 1) {
+		fmt.Fprintln(out, usage)
+		return 2
+	}
+	var command func(context.Context, config.Config, io.Writer) error
+	switch args[0] {
+	case "migrate":
+		command = migrate
+	case "serve":
+		command = serve
+	case "backup":
+		command = backUp
+	case "restore":
+		command = restore
+	case newKey:
+		fmt.Fprintln(out, secrets.NewKey().Reveal()) // it needs no settings
+		return 0
+	case "version":
+		fmt.Fprintln(out, buildinfo.Version)
+		return 0
+	case "reset-link":
+		command = func(ctx context.Context, settings config.Config, out io.Writer) error {
+			return resetLink(ctx, settings, args[1], out)
+		}
+	default:
+		fmt.Fprintf(out, "unknown command %q\n%s\n", args[0], usage)
+		return 2
+	}
+	settings, err := config.Load(getenv)
+	if err == nil {
+		err = command(ctx, settings, out)
+	}
+	if err != nil {
+		fmt.Fprintln(out, "error:", err)
+		return 1
+	}
+	return 0
+}
+
+func migrate(ctx context.Context, settings config.Config, out io.Writer) error {
+	if err := database.Migrate(ctx, settings.DatabaseURL); err != nil {
+		return err
+	}
+	fmt.Fprintln(out, "Database is up to date.")
+	return nil
+}
+
+// resetLink lets the server's administrator help someone who forgot their password. It prints
+// the link once, because the database only holds a hash of its secret code.
+func resetLink(ctx context.Context, settings config.Config, email string, out io.Writer) error {
+	if settings.PublicURL == "" {
+		return errors.New("PUBLIC_URL is not set. It is the address where people open Workngn, and the link starts with it")
+	}
+	pool, err := database.Open(ctx, settings.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	account, code, err := accounts.New(pool, settings.OpenSignUp).CreateReset(ctx, email)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "A new password for %s. Send this link only to them. It works once, for 1 hour:\n%s\n",
+		account.Email, accounts.ResetLink(settings.PublicURL, code))
+	return nil
+}
+
+// backUp writes to the standard output, so that the backup can go anywhere, also out of a container.
+func backUp(ctx context.Context, settings config.Config, out io.Writer) error {
+	if isTerminal(os.Stdout) {
+		return errors.New("say where the backup belongs, for example: server backup > backup.tar")
+	}
+	folder, err := openFolder(settings)
+	if err != nil {
+		return err
+	}
+	report, err := backup.Write(ctx, settings.DatabaseURL, folder, os.Stdout)
+	if err != nil {
+		return fmt.Errorf("the backup isn't complete, so delete it: %w", err)
+	}
+	fmt.Fprintf(out, "The backup is complete. It holds the database and %s.\n", uploaded(report.Files))
+	if report.Missing > 0 {
+		fmt.Fprintf(out, "Warning: files that are missing in the folder %[2]s, so they aren't in the backup: %[1]d.\n", report.Missing, settings.Files.Folder)
+	}
+	return nil
+}
+
+func restore(ctx context.Context, settings config.Config, out io.Writer) error {
+	if isTerminal(os.Stdin) {
+		return errors.New("say which backup, for example: server restore < backup.tar")
+	}
+	folder, err := openFolder(settings)
+	if err != nil {
+		return err
+	}
+	report, err := backup.Restore(ctx, settings.DatabaseURL, folder, os.Stdin)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Restored the database and %s. You can start the server now.\n", uploaded(report.Files))
+	if report.Missing > 0 {
+		fmt.Fprintf(out, "Warning: files that were already missing when the backup was made: %d.\n", report.Missing)
+	}
+	return nil
+}
+
+func uploaded(files int) string {
+	if files == 1 {
+		return "1 uploaded file"
+	}
+	return fmt.Sprintf("%d uploaded files", files)
+}
+
+func isTerminal(file *os.File) bool {
+	info, err := file.Stat()
+	return err == nil && info.Mode()&os.ModeCharDevice != 0
+}
+
+// openFolder returns nil if there is no folder for files.
+func openFolder(settings config.Config) (*files.Folder, error) {
+	if settings.Files.Folder == "" {
+		return nil, nil
+	}
+	return files.OpenFolder(settings.Files.Folder)
+}
+
+func serve(ctx context.Context, settings config.Config, out io.Writer) error {
+	folder, err := openFolder(settings)
+	if err != nil {
+		return err
+	}
+	listener, err := net.Listen("tcp", settings.ListenAddr)
+	if errors.Is(err, syscall.EADDRINUSE) {
+		return fmt.Errorf("%s is already in use", settings.ListenAddr)
+	}
+	if err != nil {
+		return err
+	}
+	defer listener.Close()
+
+	pool, err := database.Open(ctx, settings.DatabaseURL)
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	if err := database.CheckVersion(ctx, pool); err != nil {
+		return err
+	}
+
+	log := events.New(pool)
+	httpapi.LoadOwnState(log, pool)
+	people, places := accounts.New(pool, settings.OpenSignUp), workspaces.New(pool, log)
+	defer people.StopMail() // before the database closes, which waits for everyone who uses it
+	setupCode, err := people.RequireSetupCode(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Listening on http://%s\n", listener.Addr())
+	if setupCode != "" {
+		fmt.Fprintln(out, "Nobody has an account yet. Setup code for the first person:", setupCode)
+	}
+	if settings.Mail.Server != "" {
+		people.SetUpMail(mail.New(settings.Mail), settings.PublicURL)
+	}
+	machines := computers.New(pool, log, people)
+	services := ai.New(pool, log, ai.Settings{Secrets: secrets.NewBox(settings.SecretsKey), Local: settings.AILocalServices})
+	context.AfterFunc(ctx, services.Stop) // an answer can take 2 minutes, and stopping only 10 seconds
+	if err := services.SecretsProblem(); err != nil {
+		slog.Info("nobody can connect an AI service", "reason", err)
+	}
+	connections := connected.New(pool, log, secrets.NewBox(settings.SecretsKey), settings.ToolsLocalAddresses)
+	context.AfterFunc(ctx, connections.Stop)
+	uploads := files.New(pool, folder, settings.Files.Limit)
+	if folder == nil {
+		slog.Info("nobody can upload files", "reason", "FILES_FOLDER is not set")
+	}
+	queue := runs.New(pool, log, tickets.Rights{})
+	questions := answers.New(pool, log)
+	go checkOften(ctx, queue.Check, questions.Check, connections.Sweep)
+	go cleanUpHourly(ctx, people.CleanUp, places.CleanUp, machines.CleanUp, log.CleanUp, uploads.CleanUp, queue.CleanUp, func(ctx context.Context) error { return inbox.CleanUp(ctx, pool) })
+	requests := httpapi.New(pool, people, places, channels.New(pool, log), messages.New(pool, log), uploads, export.New(pool, uploads), projects.New(pool, log), tickets.New(pool, log, queue), queue, questions, machines, agents.New(pool, log, machines), skills.New(pool, log), services, connections, log, buildinfo.Version, settings.TrustedProxies)
+	handler, err := page.Handler(web.Built(), requests)
+	if err != nil {
+		return err
+	}
+	// People were told that an email is coming, so send those before the database closes.
+	return serveUntilStopped(ctx, listener, handler, log, people.Wait)
+}
+
+// checkOften looks after the open runs of agents and the questions to them every few seconds, until ctx ends.
+func checkOften(ctx context.Context, checks ...func(context.Context) error) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(5 * time.Second):
+		}
+		for _, check := range checks {
+			if err := check(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("look after agents", "error", err)
+			}
+		}
+	}
+}
+
+// cleanUpHourly deletes old sessions, sign-in attempts, reset links, invite links, computer codes, events, unsent files and done inbox items until ctx ends.
+func cleanUpHourly(ctx context.Context, cleanUps ...func(context.Context) error) {
+	for {
+		for _, cleanUp := range cleanUps {
+			if err := cleanUp(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("clean up", "error", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(time.Hour):
+		}
+	}
+}
+
+// serveUntilStopped answers requests until ctx ends, then finishes the ones already open.
+// Live connections would never finish by themselves, so they are told to end. Then it waits for
+// each finish. All of this together may take as long as stopLimit.
+func serveUntilStopped(ctx context.Context, listener net.Listener, handler http.Handler, live *events.Log, finish ...func(context.Context) error) error {
+	server := newServer(handler)
+	server.RegisterOnShutdown(live.Stop)
+	failed := make(chan error, 1)
+	go func() { failed <- server.Serve(listener) }()
+
+	select {
+	case err := <-failed:
+		return err
+	case <-ctx.Done():
+	}
+	// ctx has ended, so this limit needs a fresh one.
+	limit, cancel := context.WithTimeout(context.Background(), stopLimit)
+	defer cancel()
+	if err := server.Shutdown(limit); err != nil {
+		server.Close()
+		return fmt.Errorf("stopped before every request was finished: %w", err)
+	}
+	// Shutdown doesn't wait for live connections, and they still need the database.
+	if err := live.Wait(limit); err != nil {
+		return fmt.Errorf("stopped before every live connection was finished: %w", err)
+	}
+	for _, wait := range finish {
+		if err := wait(limit); err != nil {
+			return fmt.Errorf("stopped before everything was finished: %w", err)
+		}
+	}
+	return nil
+}
+
+// The limits don't end live connections. Those stop being requests once they are open.
+func newServer(handler http.Handler) *http.Server {
+	return &http.Server{Handler: handler, ReadHeaderTimeout: headerLimit, ReadTimeout: bodyLimit}
+}

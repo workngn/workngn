@@ -1,0 +1,399 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Link } from "react-router";
+import { AskFirst } from "./AskFirst";
+import type { Channel } from "./channels";
+import {
+  AgentSign,
+  Button,
+  EmptyState,
+  Icon,
+  NeedsYouCount,
+  PersonSign,
+  InboxRow as Row,
+  InboxList as Rows,
+  Scene,
+  SendButton,
+} from "./design";
+import type { Conversation } from "./direct";
+import { FormattedText } from "./FormattedText";
+import { focusOn } from "./focus";
+import {
+  addEarlier,
+  createInbox,
+  fileNames,
+  type Inbox,
+  type InboxRow,
+  type InboxView,
+  keepRows,
+  markAllDone,
+  markDone,
+  mergeInbox,
+  newItems,
+  placeOf,
+  preview,
+  showNew,
+  updateMessage,
+} from "./inbox";
+import { whatHappened, whereIs } from "./inboxWords";
+import type { Live } from "./live";
+import { speakerOf } from "./messages";
+import { CantShow, Loading } from "./NotLoaded";
+import { SideLink } from "./SideLink";
+import { useAnswer } from "./useAnswer";
+import "./inbox.css";
+
+type Props = {
+  base: string; // the workspace's address, such as "/w/123"
+  workspaceId: string;
+  accountId: string;
+  channels: Channel[];
+  conversations: Conversation[];
+  /** Changes whenever the list of open items does. */
+  mark: string | undefined;
+  live: Live;
+  onSessionEnded: () => void;
+};
+
+const isProblem = (view: InboxView) => !view.ok;
+
+type Who = Pick<Props, "workspaceId" | "accountId" | "onSessionEnded">;
+const useInbox = ({ workspaceId, accountId, onSessionEnded }: Who) =>
+  useMemo(
+    () =>
+      createInbox(
+        window.location.origin,
+        workspaceId,
+        accountId,
+        onSessionEnded,
+      ),
+    [workspaceId, accountId, onSessionEnded],
+  );
+
+/** What waits for the person: mentions, replies, direct messages and tickets. */
+export function InboxPage(props: Props) {
+  const { mark, live } = props;
+  const api = useInbox(props);
+  const list = useCallback((): Promise<InboxView> => api.list(), [api]);
+  const [view, change, reload] = useAnswer(list, isProblem, mergeInbox);
+  const loaded = useRef(mark);
+  useEffect(() => {
+    if (loaded.current === mark) return;
+    loaded.current = mark;
+    reload();
+  }, [mark, reload]);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        // A ticket's line has its title.
+        if (news.kind === "reload" || news.kind === "tickets") reload();
+        if (news.kind === "changed")
+          change((old) => old && updateMessage(old, news.message));
+      }),
+    [live, reload, change],
+  );
+
+  if (!view?.ok)
+    return (
+      <div className="inbox">
+        <title>Inbox – Workngn</title>
+        <h1>Inbox</h1>
+        {view ? (
+          <CantShow title="Your inbox can't be shown" message={view.message} />
+        ) : (
+          <Loading />
+        )}
+      </div>
+    );
+  return (
+    <InboxList
+      base={props.base}
+      channels={props.channels}
+      conversations={props.conversations}
+      view={view}
+      api={api}
+      onChange={(make) => change((old) => old && make(old))}
+    />
+  );
+}
+
+const allDone = (api: Inbox, before?: string) => api.list(before, true);
+
+/** What the person finished in the last 30 days. They can take it back here. */
+export function DoneInboxPage(props: Omit<Props, "mark" | "live">) {
+  const api = useInbox(props);
+  const list = useCallback((): Promise<InboxView> => allDone(api), [api]);
+  // What was taken back stays in its place, so a mistake is one press away.
+  const [view, change] = useAnswer(list, isProblem, keepRows);
+  return (
+    <div className="inbox">
+      <title>Done – Workngn</title>
+      <header>
+        <h1>Done</h1>
+        <Link to={`${props.base}/inbox`}>Back to the inbox</Link>
+      </header>
+      {!view ? (
+        <Loading />
+      ) : !view.ok ? (
+        <CantShow
+          title="Your done items can't be shown"
+          message={view.message}
+        />
+      ) : view.rows.length === 0 ? (
+        <EmptyState align="left" title="Nothing is done yet">
+          What you mark as done stays here for 30 days, so you can take it back.
+        </EmptyState>
+      ) : (
+        <>
+          <p className="quiet">
+            Items stay here for 30 days. Take one back to see it in your inbox
+            again.
+          </p>
+          <Items
+            name="Done"
+            base={props.base}
+            channels={props.channels}
+            conversations={props.conversations}
+            view={view}
+            api={api}
+            load={(before) => allDone(api, before)}
+            onChange={(make) => change((old) => old && make(old))}
+          />
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Leads to the inbox, with the number of open items. */
+export function InboxLink(props: { base: string; open: number | undefined }) {
+  return (
+    <SideLink
+      to={`${props.base}/inbox`}
+      count={<NeedsYouCount count={props.open ?? 0} />}
+    >
+      Inbox
+    </SideLink>
+  );
+}
+
+export type ListProps = {
+  base: string;
+  channels: Channel[];
+  conversations: Conversation[];
+  view: Extract<InboxView, { ok: true }>;
+  api: Inbox;
+  onChange: (make: (old: InboxView) => InboxView) => void;
+};
+
+/** Draws the items, with what the person can do about them. */
+export function InboxList(props: ListProps) {
+  const { base, view, api, onChange } = props;
+  const { rows, earlier } = view;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const toHeading = useCallback(() => focusOn(heading.current), []);
+  const count = newItems(view);
+  const newest = rows[0];
+  const clearing = newest && {
+    send: () => api.clear(newest.id),
+    onDone: () => {
+      onChange((old) => markAllDone(old, rows));
+      toHeading();
+    },
+  };
+  return (
+    <div className="inbox">
+      <title>Inbox – Workngn</title>
+      <header>
+        <h1 ref={heading}>Inbox</h1>
+        <div aria-live="polite">
+          {count > 0 && (
+            <Button
+              onClick={() => {
+                onChange(showNew);
+                toHeading();
+                window.scrollTo({ top: 0 });
+              }}
+            >
+              <Icon name="new" size={12} />
+              {`Show ${count} new`}
+            </Button>
+          )}
+        </div>
+        {clearing &&
+          rows.some((row) => !row.done) &&
+          (earlier ? (
+            <AskFirst
+              button="Mark all as done"
+              text="Mark everything as done? This includes older items that aren't shown yet. You find them under Done for 30 days."
+              yes="Mark all as done"
+              keep="Keep items"
+              {...clearing}
+            />
+          ) : (
+            <SendButton {...clearing}>Mark all as done</SendButton>
+          ))}
+      </header>
+      {rows.length === 0 && (
+        <EmptyState
+          align="left"
+          title="Nothing waits for you"
+          picture={<Scene name="empty-shelf" size="small" />}
+        >
+          When someone mentions you, replies in a thread you follow, writes to
+          you directly or gives you a ticket, you find it here.
+        </EmptyState>
+      )}
+      <Items {...props} name="Your inbox" load={(before) => api.list(before)} />
+      <p className="inbox-more">
+        <Link to={`${base}/inbox/done`}>Done items</Link>
+        <Link to={`${base}/notifications`}>Notification settings</Link>
+      </p>
+    </div>
+  );
+}
+
+type ItemsProps = ListProps & {
+  name: string;
+  /** Gets the items below the last one. */
+  load: (before?: string) => ReturnType<Inbox["list"]>;
+};
+
+/** The rows, and the button for the ones below. */
+function Items(props: ItemsProps) {
+  const { base, view, api, onChange } = props;
+  const [said, setSaid] = useState("");
+  return (
+    <>
+      <Rows name={props.name}>
+        {view.rows.map((row) => (
+          <Item
+            key={row.id}
+            row={row}
+            base={base}
+            where={whereIs(row, props.channels, props.conversations)}
+            send={() => api.setDone(row.id, !row.done)}
+            onDone={() => {
+              onChange((old) => markDone(old, row, !row.done));
+              setSaid(row.done ? "Taken back." : "Marked as done.");
+            }}
+          />
+        ))}
+      </Rows>
+      <p className="w-hidden-text" role="status">
+        {said}
+      </p>
+      {view.earlier && <Earlier {...props} />}
+    </>
+  );
+}
+
+type ItemProps = {
+  row: InboxRow;
+  base: string;
+  where: string | undefined;
+  send: () => ReturnType<Inbox["setDone"]>;
+  onDone: () => void;
+};
+
+function Item({ row, base, where, send, onDone }: ItemProps) {
+  const { message, done, group } = row;
+  const place = placeOf(row);
+  const who = message && speakerOf(message).name;
+  const Sign = message?.answer ? AgentSign : PersonSign;
+  return (
+    <Row
+      sign={who ? <Sign name={who} /> : <Icon name="about" size={20} />}
+      who={who ?? ""}
+      what={whatHappened(row)}
+      where={message && where}
+      when={
+        <>
+          {group && `${group.count} messages, `}
+          <time dateTime={row.createdAt}>
+            {when(new Date(row.createdAt), new Date())}
+          </time>
+        </>
+      }
+      done={done}
+      action={
+        <>
+          {place && (
+            <Link className="w-button w-button-quiet" to={`${base}/${place}`}>
+              <span>
+                {row.kind === "ticket_assigned"
+                  ? "Open ticket"
+                  : row.kind === "run_ended" || row.kind === "run_accepted"
+                    ? "Open run"
+                    : row.kind === "run_asks"
+                      ? "Open question"
+                      : message?.threadId && !group
+                        ? "Open thread"
+                        : row.kind === "direct"
+                          ? "Open conversation"
+                          : row.kind === "message"
+                            ? "Open channel"
+                            : "Open message"}
+                {who && <span className="w-hidden-text"> from {who}</span>}
+              </span>
+            </Link>
+          )}
+          {/* The same button, so the keyboard keeps its place. */}
+          <SendButton kind="quiet" send={send} onDone={onDone}>
+            {done ? "Take back" : "Mark as done"}
+          </SendButton>
+        </>
+      }
+    >
+      {message && (
+        <div className="message">
+          {message.text ? (
+            <FormattedText
+              text={preview(message)}
+              plainLinks={message.answer !== undefined}
+            />
+          ) : (
+            <p>{fileNames(message)}</p>
+          )}
+        </div>
+      )}
+    </Row>
+  );
+}
+
+const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const day = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});
+
+/** Today only the time, otherwise the day too. */
+export const when = (at: Date, now: Date) =>
+  (at.toDateString() === now.toDateString() ? time : day).format(at);
+
+/** Loads the items below. */
+function Earlier({ view, load, onChange }: ItemsProps) {
+  const [last] = view.rows.slice(-1);
+  const place = useRef<HTMLDivElement>(null);
+  return (
+    <div ref={place}>
+      <SendButton
+        send={async () => {
+          const page = await load(last?.id);
+          return page.ok ? { ok: true as const, page } : page;
+        }}
+        onDone={({ page }) => {
+          // The keyboard goes on with the first item that was added, because this may go away.
+          const above = place.current?.parentElement?.querySelector(
+            ".w-inbox > :last-child",
+          );
+          flushSync(() => onChange((old) => addEarlier(old, page)));
+          const next = above?.nextElementSibling;
+          if (next instanceof HTMLElement) focusOn(next);
+        }}
+      >
+        Show earlier
+      </SendButton>
+    </div>
+  );
+}

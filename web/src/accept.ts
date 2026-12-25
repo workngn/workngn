@@ -1,0 +1,105 @@
+import { type Agent, usableAgents } from "./agents";
+import type { Run, Ticket, Work } from "./tickets";
+
+export type AcceptResult = { ok: true } | { ok: false; message: string };
+
+/** Whether the result of this run waits for someone's decision. The server checks it too. */
+export const waitsForDecision = (
+  run: Run,
+  status: Ticket["status"],
+): run is Run & { work: Work } =>
+  run.state === "finished" &&
+  status === "in_review" &&
+  !run.accepted &&
+  run.work?.saved === true;
+
+/** It ended before any computer took it. So it changed nothing, and the run before it still counts. */
+const neverBegan = (run: Run) =>
+  run.endedAt !== undefined && run.takenAt === undefined;
+
+/** The run whose result people can decide about, from the newest first. */
+export const newestOf = (runs: Run[]): Run | undefined =>
+  runs.find((run) => !neverBegan(run)) ?? runs[0];
+
+/** The newest finished run, if every run after it has ended without a result. People can still accept it. */
+export function resultOf(runs: Run[]): Run | undefined {
+  const last = runs.find((run) => !run.endedAt || run.state === "finished");
+  return last?.state === "finished" ? last : undefined;
+}
+
+/** The run that went on from this one. */
+export const nextOf = (run: Run, runs: Run[]): Run | undefined =>
+  runs.find((one) => one.continues === run.number && !neverBegan(one));
+
+/** Whether this person can say now that the result is good. "latest" is about the results of the ticket. */
+export const mayAccept = (
+  run: Run,
+  latest: boolean,
+  status: Ticket["status"],
+  agents: Agent[],
+  me: string,
+) =>
+  latest &&
+  waitsForDecision(run, status) &&
+  usableAgents(agents, me).some((one) => one.id === run.agent.id);
+
+/**
+ * Whether this person can let the agent go on after a run that didn't finish. If the run never got to
+ * work, it takes up the work that it was to go on with itself. The server checks it too.
+ */
+export const mayContinue = (
+  run: Run,
+  newest: boolean,
+  status: Ticket["status"],
+  agents: Agent[],
+  me: string,
+) =>
+  newest &&
+  ["failed", "stopped", "interrupted"].includes(run.state) &&
+  !["todo", "done", "cancelled"].includes(status) &&
+  (run.work ? run.work.saved : run.continues !== undefined) &&
+  usableAgents(agents, me).some((one) => one.id === run.agent.id);
+
+/** Tells someone who can't use the agent who can, such as "Sam and Ana can answer." */
+export function mayDoWords(agent: Agent | undefined, what: string): string {
+  const names =
+    agent && !agent.archived
+      ? [
+          ...new Set([agent.ownerName, ...agent.users.map((one) => one.name)]),
+        ].filter(Boolean)
+      : [];
+  if (names.length === 0)
+    return `Only people who may use this agent can ${what}.`;
+  const last = names.pop();
+  return `${names.length > 0 ? `${names.join(", ")} and ${last}` : last} can ${what}.`;
+}
+export const decidersWords = (agent: Agent | undefined) =>
+  mayDoWords(agent, "accept this result or send it back");
+
+/**
+ * What Git needs to bring in the accepted work. If the agent went on afterwards, the branch has more than
+ * people accepted, so then it's the commit.
+ */
+export function mergeWords(run: Run, wentOn: boolean) {
+  const { branch = "", commit = "" } = run.work ?? {};
+  const accepted = run.accepted?.commit || commit;
+  return wentOn
+    ? {
+        merge: `git merge ${accepted}`,
+        push: `git push origin ${accepted}:refs/heads/${branch}-accepted`,
+      }
+    : { merge: `git merge ${branch}`, push: `git push origin ${branch}` };
+}
+
+/** Where the accepted work is, and who can bring it into the project. */
+export function whereWords(run: Run, me: string): string {
+  const { work, computerOwner } = run;
+  const on = run.computerName ?? "its computer";
+  const commit = run.accepted?.commit.slice(0, 7);
+  const place = `The work is on ${on}, on the branch ${work?.branch}${commit ? `, commit ${commit}` : ""}.`;
+  const who =
+    computerOwner && computerOwner.id !== me
+      ? `Only ${computerOwner.name} can merge it, in the project's folder there:`
+      : "To merge it, do this in the project's folder there:";
+  return `${place} ${who}`;
+}

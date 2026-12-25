@@ -1,0 +1,451 @@
+import {
+  type FormEvent,
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { Agent } from "./agents";
+import {
+  Button,
+  Buttons,
+  Card,
+  ChoiceField,
+  Disclosure,
+  Fact,
+  Field,
+  LongField,
+  Note,
+  SendButton,
+} from "./design";
+import { FormattedText } from "./FormattedText";
+import type { Live } from "./live";
+import type { MemberList, Members } from "./members";
+import { showHidden } from "./showHidden";
+import { inConflict, isTyped, type TicketEdits } from "./ticketEdits";
+import { describeChange, joinHistory } from "./ticketHistory";
+import type {
+  Priority,
+  Status,
+  Ticket,
+  TicketChanges,
+  TicketHistory,
+  TicketResult,
+  Tickets,
+} from "./tickets";
+import { priorityWords, statusWords, titleOf } from "./ticketWords";
+import { useAnswer } from "./useAnswer";
+
+type Send = (changes: TicketChanges) => Promise<TicketResult>;
+
+/**
+ * A short field that is saved as soon as something is chosen. Whoever chooses again during a
+ * save gets the last choice, because the next save waits for the one before.
+ */
+function Choice(props: {
+  label: string;
+  value: string;
+  save: (value: string) => Promise<TicketResult>;
+  children: ReactNode;
+}) {
+  const next = useRef<string>(undefined);
+  const busy = useRef(false);
+  const [chosen, setChosen] = useState<string>();
+  const [problem, setProblem] = useState("");
+
+  async function choose(value: string) {
+    next.current = value;
+    setChosen(value);
+    setProblem("");
+    if (busy.current) return;
+    busy.current = true;
+    let result: TicketResult | undefined;
+    while (next.current !== undefined) {
+      const wanted: string = next.current;
+      next.current = undefined;
+      result = await props.save(wanted);
+    }
+    busy.current = false;
+    setChosen(undefined);
+    if (result && !result.ok) setProblem(result.message);
+  }
+
+  return (
+    <ChoiceField
+      label={props.label}
+      value={chosen ?? props.value}
+      onChange={(event) => choose(event.target.value)}
+      problem={problem}
+      aria-busy={chosen !== undefined}
+    >
+      {props.children}
+    </ChoiceField>
+  );
+}
+
+const options = (words: Record<string, string>) =>
+  Object.entries(words).map(([value, word]) => (
+    <option key={value} value={value}>
+      {word}
+    </option>
+  ));
+
+type ChoicesProps = {
+  ticket: Ticket;
+  send: Send;
+  /** Those that this person may use. */
+  agents: Agent[];
+  members: Members;
+  live: Live;
+  /** What the page asks before it saves one of them. */
+  question: ReactNode;
+};
+
+/** Status, priority and assignee. */
+export function TicketChoices(props: ChoicesProps) {
+  const { ticket, send, agents, members, live } = props;
+  const [result, , reload] = useAnswer<MemberList>(members.list, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (news.kind === "members" || news.kind === "reload") reload();
+      }),
+    [live, reload],
+  );
+  const people = result?.ok ? result.members : [];
+  const { assignee } = ticket;
+  return (
+    <>
+      <div className="ticket-choices">
+        <Choice
+          label="Status"
+          value={ticket.status}
+          save={(value) => send({ status: value as Status })}
+        >
+          {options(statusWords)}
+        </Choice>
+        <Choice
+          label="Priority"
+          value={ticket.priority}
+          save={(value) => send({ priority: value as Priority })}
+        >
+          {options(priorityWords)}
+        </Choice>
+        <Choice
+          label="Assignee"
+          value={assignee ? choiceOf(assignee) : ""}
+          save={(value) => {
+            const [kind, id = ""] = value.split(":");
+            return send(
+              kind === "agent" ? { agentId: id } : { assigneeId: id },
+            );
+          }}
+        >
+          <option value="">Nobody</option>
+          {/* Someone who left stays assigned until somebody changes it. An agent may be someone else's. */}
+          {assignee &&
+            ![...people, ...agents].some((one) => one.id === assignee.id) && (
+              <option value={choiceOf(assignee)}>{assignee.name}</option>
+            )}
+          {people.map((one) => (
+            <option
+              key={one.id}
+              value={choiceOf({ kind: "person", id: one.id })}
+            >
+              {one.name}
+            </option>
+          ))}
+          {agents.length > 0 && (
+            <optgroup label="Agents">
+              {agents.map((one) => (
+                <option
+                  key={one.id}
+                  value={choiceOf({ kind: "agent", id: one.id })}
+                >
+                  {one.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </Choice>
+      </div>
+      {props.question}
+    </>
+  );
+}
+
+/** Says in the list of assignees who it is, and whether it's a person or an agent. */
+const choiceOf = ({ kind, id }: { kind: string; id: string }) =>
+  `${kind}:${id}`;
+
+const isProblem = (result: { ok: boolean }) => !result.ok;
+
+type TextsProps = {
+  ticket: Ticket;
+  edits: TicketEdits;
+  readOnly: boolean;
+  onSaved: (ticket: Ticket) => void;
+  /** After a refused save, the page may not know the newest ticket yet. */
+  onRefused: () => void;
+  /** The line above the title. */
+  children: ReactNode;
+  /** What stands between the title and the description. */
+  middle: ReactNode;
+};
+
+/** The title and the description, or the form to change them. */
+export function TicketTexts(props: TextsProps) {
+  const { ticket, edits, readOnly, children, middle } = props;
+  // Open from the start if something in there isn't saved.
+  const [open, setOpen] = useState(() => isTyped(edits.read(ticket.id)));
+  const opener = useRef<HTMLButtonElement>(null);
+  const closed = useRef(false);
+  const editing = open && !readOnly;
+  useEffect(() => {
+    if (editing || !closed.current) return;
+    closed.current = false;
+    opener.current?.focus(); // the button that had the focus is gone
+  }, [editing]);
+  function close() {
+    closed.current = true;
+    setOpen(false);
+  }
+  return (
+    <>
+      <header>
+        {children}
+        <h1 tabIndex={-1} ref={startHere}>
+          {titleOf(ticket)}
+        </h1>
+      </header>
+      {middle}
+      {editing ? (
+        <EditTexts {...props} onClose={close} />
+      ) : (
+        <section>
+          <h2>Description</h2>
+          <Description ticket={ticket} />
+          {!readOnly && (
+            <Buttons>
+              <Button ref={opener} onClick={() => setOpen(true)}>
+                Edit title and description
+              </Button>
+            </Buttons>
+          )}
+        </section>
+      )}
+    </>
+  );
+}
+
+function Description({ ticket }: { ticket: Ticket }) {
+  const { description: text, madeBy, descriptionVersion } = ticket;
+  if (!text)
+    return <p className="ticket-number">This ticket has no description.</p>;
+  return (
+    <div className="ticket-text">
+      {madeBy && descriptionVersion === 1 ? (
+        // An agent wrote it and no person has changed it. Nothing in it can be clicked.
+        <p className="text">{showHidden(text)}</p>
+      ) : (
+        <FormattedText text={text} tickets />
+      )}
+    </div>
+  );
+}
+
+function EditTexts(props: TextsProps & { onClose: () => void }) {
+  const { ticket, edits, onSaved, onRefused, onClose } = props;
+  const read = () => edits.read(ticket.id);
+  const edit = useSyncExternalStore(edits.subscribe, read);
+  const { busy, problems } = edit;
+  const conflict = inConflict(edit, ticket);
+  const form = useRef<HTMLFormElement>(null);
+  const text = useRef<HTMLDivElement>(null);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    form.current?.querySelector("input")?.focus();
+    return () => {
+      here.current = false;
+    };
+  }, []);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy || conflict) return;
+    if (!isTyped(edit)) return onClose();
+    const saved = await edits.save(ticket.id);
+    if (!here.current) return; // someone else may be using the page by now
+    if (saved) onSaved(saved);
+    else if (read().problems.other) onRefused();
+    if (saved && !isTyped(read())) onClose();
+  }
+  function decide(choice: () => void) {
+    choice();
+    text.current?.querySelector("textarea")?.focus(); // the buttons are gone
+  }
+
+  return (
+    <form ref={form} className="ticket-form" onSubmit={submit}>
+      <h2>Edit title and description</h2>
+      <Field
+        label="Title"
+        value={edit.title ?? ticket.title}
+        onChange={(event) => edits.type(ticket, "title", event.target.value)}
+        problem={problems.title}
+        autoComplete="off"
+        required
+      />
+      {conflict && (
+        <Card>
+          <div className="ticket-conflict">
+            <Note kind="problem">
+              Someone else changed the description while you were writing.
+              Nothing is lost: this is the new one, and yours is below. To
+              combine them, copy what you need into yours, and keep yours.
+            </Note>
+            <Description ticket={ticket} />
+            <Buttons>
+              <Button onClick={() => decide(() => edits.keepMine(ticket))}>
+                Keep mine
+              </Button>
+              <Button onClick={() => decide(() => edits.takeTheirs(ticket.id))}>
+                Use the new one
+              </Button>
+            </Buttons>
+          </div>
+        </Card>
+      )}
+      <div ref={text}>
+        <LongField
+          label={conflict ? "Your description" : "Description"}
+          hint="The same formatting works as in messages."
+          rows={8}
+          value={edit.description ?? ticket.description ?? ""}
+          onChange={(event) =>
+            edits.type(ticket, "description", event.target.value)
+          }
+          problem={problems.description}
+        />
+      </div>
+      {problems.other && !conflict && (
+        <Note kind="problem">{problems.other}</Note>
+      )}
+      <Buttons>
+        <Button type="submit" kind="main" aria-disabled={busy || conflict}>
+          {busy ? "Saving…" : "Save changes"}
+        </Button>
+        <Button
+          aria-disabled={busy}
+          onClick={() => {
+            if (busy) return;
+            edits.discard(ticket.id);
+            onClose();
+          }}
+        >
+          {isTyped(edit) ? "Discard changes" : "Cancel"}
+        </Button>
+      </Buttons>
+    </form>
+  );
+}
+
+/**
+ * What opened the ticket is gone, so focus starts at the title. That also brings it into view,
+ * because the page is still scrolled to where the ticket was in the list.
+ */
+function startHere(title: HTMLElement | null) {
+  if (document.activeElement === document.body) title?.focus();
+}
+
+/** The same facts as in TicketChoices, for a ticket that nobody can change. */
+export function TicketFacts({ ticket }: { ticket: Ticket }) {
+  return (
+    <>
+      <Fact name="Priority">{priorityWords[ticket.priority]}</Fact>
+      <Fact name="Assignee">{ticket.assignee?.name ?? "Nobody"}</Fact>
+    </>
+  );
+}
+
+type Loaded = Extract<TicketHistory, { ok: true }>;
+type HistoryProps = { ticket: Ticket; api: Tickets };
+
+/** Who changed what. It's loaded when somebody opens it. */
+export function TicketHistorySection(props: HistoryProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Disclosure
+      name="History"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      {open && <HistoryLines {...props} />}
+    </Disclosure>
+  );
+}
+
+function HistoryLines({ ticket, api }: HistoryProps) {
+  const { id, version } = ticket;
+  const ask = useCallback(() => api.history(id), [api, id]);
+  const [result, setResult, reload] = useAnswer<TicketHistory>(
+    ask,
+    isProblem,
+    joinHistory,
+  );
+  const loaded = useRef(version);
+  useEffect(() => {
+    if (loaded.current === version) return;
+    loaded.current = version;
+    reload();
+  }, [version, reload]);
+  if (!result) return null;
+  if (!result.ok) return <Note kind="problem">{result.message}</Note>;
+  const { changes, earlier } = result;
+  if (changes.length === 0)
+    return <p className="ticket-history">Nobody has changed this ticket.</p>;
+  return (
+    <div className="ticket-history">
+      <ol>
+        {changes.map((one) => (
+          <li key={one.number}>
+            {(one.person ?? one.agent)?.name} {describeChange(one)}{" "}
+            <time dateTime={one.changedAt}>
+              {timeFormat.format(new Date(one.changedAt))}
+            </time>
+          </li>
+        ))}
+      </ol>
+      {earlier && (
+        <SendButton<Loaded>
+          send={() => api.history(id, changes.at(-1)?.number)}
+          onDone={(more) =>
+            setResult((old) => (old ? addEarlier(old, more) : more))
+          }
+        >
+          Show earlier changes
+        </SendButton>
+      )}
+    </div>
+  );
+}
+
+/** Adds lines below. The same lines twice change nothing, as useAnswer needs it. */
+function addEarlier(old: TicketHistory, more: TicketHistory): TicketHistory {
+  if (!old.ok || !more.ok) return old;
+  const lowest = old.changes.at(-1)?.number ?? 0;
+  const below = more.changes.filter((one) => one.number < lowest);
+  if (below[0]?.number !== lowest - 1) return old;
+  return {
+    ok: true,
+    changes: [...old.changes, ...below],
+    earlier: more.earlier,
+  };
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "medium",
+  timeStyle: "short",
+});

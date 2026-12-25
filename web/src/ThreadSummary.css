@@ -1,0 +1,66 @@
+/* The summary at the top of a thread or a channel. Every color, size and distance is a value of the design system. */
+.thread-summary,
+.thread-summary-text,
+.thread-summary-old {
+  display: grid;
+  gap: var(--w-gap);
+  min-width: 0;
+}
+.thread-summary {
+  width: 100%;
+  overflow-wrap: anywhere; /* a long address breaks instead of pushing the panel wider */
+}
+.thread-summary-old {
+  justify-items: start;
+}
+.thread-summary :is(p, h3, ul) {
+  margin: 0;
+}
+.thread-summary h3 {
+  font-size: var(--w-size-text);
+  font-weight: var(--w-weight-strong);
+}
+.thread-summary ul {
+  display: grid;
+  gap: var(--w-gap-small);
+  padding-left: 1.25rem;
+}
+.thread-summary-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--w-gap-small);
+  margin-left: calc(
+    -1 *
+    var(--w-gap-tight)
+  ); /* the words line up, not the edge of the button */
+  font-size: var(--w-size-small);
+}
+.thread-summary-sources .w-button {
+  font-size: inherit;
+  text-align: start;
+}
+/* The message that a point leads to. Without this, only people with a keyboard would see which one. */
+:is(.thread, .channel) .message:focus {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+
+/* In a channel, the button stands beside "Show people", and what it opens is a row of its own below the
+   whole line. The channel's name stays on top while people scroll, so a long summary scrolls by itself. */
+.channel-top,
+.channel-top > .thread-summary {
+  display: contents;
+}
+.channel > header:has(.thread-summary) > h1 {
+  flex: 1 1 auto; /* the buttons go to the next line before the name breaks */
+}
+.channel-top > .thread-summary > :not(.w-buttons, .for-readers) {
+  flex: 0 0 100%;
+  order: 1;
+  min-width: 0;
+  margin-top: var(--w-gap-small);
+}
+.channel-top .thread-summary-text {
+  max-height: 40vh;
+  overflow-y: auto;
+}

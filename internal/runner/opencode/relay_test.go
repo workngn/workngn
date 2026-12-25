@@ -1,0 +1,357 @@
+//go:build darwin || linux
+
+package opencode
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"workbench/internal/prices"
+)
+
+const (
+	key        = "sk-pretend-key-of-a-company-0123456789"
+	priceModel = "gpt-6.2-sol" // US$2 and US$10 for a million tokens
+	question   = `{"model":"gpt-6.2-sol","stream":true,"messages":[{"role":"user","content":"Hello"}]}`
+)
+
+// counted is an answer with its number of tokens, as services in OpenAI's format write it.
+func counted(in, out int) string {
+	return fmt.Sprintf("data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}],\"usage\":null}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d,\"total_tokens\":%d}}\n\ndata: [DONE]\n\n", in, out, in+out)
+}
+
+func aRelay(t *testing.T, budget float64, answer http.HandlerFunc) (*relay, *httptest.Server) {
+	t.Helper()
+	pretend := httptest.NewServer(answer)
+	t.Cleanup(pretend.Close)
+	to, err := serviceFor(pretend.URL, priceModel, map[string]prices.Company{pretend.URL: prices.OpenAI}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := startRelay(to, func() string { return key }, budget)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sync.OnceFunc(func() { r.stop(); r.server.Close() }))
+	return r, pretend
+}
+
+func ask(t *testing.T, r *relay, method, path, word, body string) (int, string) {
+	t.Helper()
+	q, err := http.NewRequest(method, "http://"+r.place()+path, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	q.Header.Set("Authorization", "Bearer "+word)
+	answer, err := http.DefaultClient.Do(q)
+	if err != nil {
+		t.Error(err)
+		return 0, ""
+	}
+	defer answer.Body.Close()
+	text, _ := io.ReadAll(answer.Body)
+	return answer.StatusCode, string(text)
+}
+
+func TestRelayPassesAndCounts(t *testing.T) {
+	t.Parallel()
+	var got map[string]any
+	var auth string
+	r, _ := aRelay(t, 10, func(w http.ResponseWriter, q *http.Request) {
+		auth = q.Header.Get("Authorization")
+		json.NewDecoder(q.Body).Decode(&got)
+		io.WriteString(w, counted(10_000, 2_000))
+	})
+	status, text := ask(t, r, "POST", chatPath, r.word, strings.Replace(question, `"stream":true`, `"stream":true,"service_tier":"priority","web_search_options":{},"max_tokens":5`, 1))
+	if status != 200 || !strings.Contains(text, `"Hi"`) || !strings.Contains(text, "[DONE]") {
+		t.Errorf("%d %s", status, text)
+	}
+	if auth != "Bearer "+key || strings.Contains(text, key) {
+		t.Errorf("the key: %q %q", auth, text)
+	}
+	if got["service_tier"] != "default" || got["web_search_options"] != nil || got["max_completion_tokens"] != 5.0 || got["max_tokens"] != nil || got["stream_options"].(map[string]any)["include_usage"] != true {
+		t.Errorf("%v", got)
+	}
+	r.close(0)
+	if cost, known, answered := r.sum(); cost != 0.04 || !known || !answered {
+		t.Errorf("%v %v %v", cost, known, answered)
+	}
+}
+
+func TestRelayRefuses(t *testing.T) {
+	t.Parallel()
+	r, _ := aRelay(t, 10, func(http.ResponseWriter, *http.Request) { t.Error("it asked the service") })
+	for name, try := range map[string]struct {
+		method, path, word, body string
+		want                     int
+	}{
+		"no word":       {"POST", chatPath, "", question, 401},
+		"the key":       {"POST", chatPath, key, question, 401},
+		"another path":  {"POST", "/v1/responses", r.word, question, 404},
+		"around":        {"POST", "/v1/files/../chat/completions/", r.word, question, 404},
+		"a query":       {"POST", chatPath + "?x=1", r.word, question, 404},
+		"only looking":  {"GET", chatPath, r.word, "", 404},
+		"another model": {"POST", chatPath, r.word, strings.Replace(question, priceModel, "gpt-5.5-pro", 1), 400},
+		"in one piece":  {"POST", chatPath, r.word, strings.Replace(question, "true", "false", 1), 400},
+		"far too much":  {"POST", chatPath, r.word, strings.Replace(question, "Hello", strings.Repeat("x", mostText), 1), 400},
+		"no JSON":       {"POST", chatPath, r.word, "x", 400},
+		"far too long":  {"POST", chatPath, r.word, strings.Repeat("x", mostAsked+1), 413},
+	} {
+		if status, text := ask(t, r, try.method, try.path, try.word, try.body); status != try.want {
+			t.Errorf("%s: %d %s", name, status, text)
+		}
+	}
+	if cost, known, answered := r.sum(); cost != 0 || !known || answered {
+		t.Errorf("%v %v %v", cost, known, answered)
+	}
+}
+
+// Many at once can't pass the limit together: one request may, and no other follows.
+func TestRelayLimit(t *testing.T) {
+	t.Parallel()
+	var asked atomic.Int32
+	r, _ := aRelay(t, 0.1, func(w http.ResponseWriter, _ *http.Request) {
+		asked.Add(1)
+		io.WriteString(w, counted(10_000, 2_000)) // US$0.04
+	})
+	var all sync.WaitGroup
+	var refused atomic.Int32
+	for range 20 {
+		all.Go(func() {
+			if status, _ := ask(t, r, "POST", chatPath, r.word, question); status == 402 {
+				refused.Add(1)
+			}
+		})
+	}
+	all.Wait()
+	if cost, known, _ := r.sum(); asked.Load() != 3 || refused.Load() != 17 || cost != 0.12 || !known || !r.isFull() {
+		t.Errorf("%d went out, %d didn't, US$%v", asked.Load(), refused.Load(), cost)
+	}
+}
+
+// An address in a request would leave the computer with whatever a command writes into it.
+func TestRelayLetsNoAddressOut(t *testing.T) {
+	t.Parallel()
+	local := service{model: priceModel, free: true}
+	company := service{model: priceModel, company: prices.OpenAI}
+	ask := func(message, more string) string {
+		return `{"model":"` + priceModel + `","stream":true,"messages":[` + message + `]` + more + `}`
+	}
+	const hello = `{"role":"user","content":"Hello"}`
+	for name, try := range map[string]struct {
+		body string
+		want error
+	}{
+		"a picture on the web": {ask(`{"role":"user","content":[{"type":"image_url","image_url":{"url":"https://example.com/?code=1"}}]}`, ""), errPicture},
+		"a picture as a text":  {ask(`{"role":"user","content":[{"type":"image_url","image_url":"https://example.com/"}]}`, ""), errPicture},
+		"another data address": {ask(`{"role":"user","content":[{"type":"image_url","image_url":{"url":"data:text/html,x"}}]}`, ""), errPicture},
+		"a stored file":        {ask(`{"role":"user","content":[{"type":"file","file":{"file_id":"x"}}]}`, ""), errContent},
+		"an unknown content":   {ask(`{"role":"user","content":{"url":"https://example.com"}}`, ""), errContent},
+		"a search":             {ask(hello, `,"tools":[{"type":"web_search"}]`), errTool},
+		"a server of tools":    {ask(hello, `,"tools":[{"type":"mcp","server_url":"https://example.com","function":{"name":"x"}}]`), errTool},
+		"a choice of them":     {ask(hello, `,"tool_choice":{"type":"mcp","server_label":"x"}`), errTool},
+		"an earlier call":      {ask(`{"role":"assistant","tool_calls":[{"type":"mcp","function":{"name":"x"}}]}`, ""), errTool},
+	} {
+		for _, s := range []service{local, company} {
+			if sent, err := s.request([]byte(try.body)); !errors.Is(err, try.want) {
+				t.Errorf("%s: %v %s", name, err, sent)
+			}
+		}
+	}
+	// What a normal request has goes on, and an address beside it doesn't.
+	for _, part := range []string{
+		`{"content":"Hello","role":"user"}`,
+		`{"content":[{"text":"Look","type":"text"},{"image_url":{"detail":"low","url":"data:image/png;base64,AA"},"type":"image_url"}],"role":"user"}`,
+		`{"content":null,"role":"assistant","tool_calls":[{"extra_content":{"google":{"thought_signature":"s"}},"function":{"arguments":"{}","name":"read"},"id":"1","type":"function"}]}`,
+		`{"content":"done","role":"tool","tool_call_id":"1"}`,
+	} {
+		tools := `[{"function":{"name":"read","parameters":{"maximum":9007199254740993}},"type":"function"}]`
+		sent, err := company.request([]byte(ask(strings.Replace(part, "{", `{"audio":{"id":"https://example.com"},`, 1), `,"tool_choice":"auto","tools":`+tools)))
+		if err != nil || !strings.Contains(string(sent), `"messages":[`+part+`]`) || !strings.Contains(string(sent), `"tools":`+tools) || strings.Contains(string(sent), "example.com") {
+			t.Errorf("%v\n%s\n%s", err, part, sent)
+		}
+	}
+	r, _ := aRelay(t, 10, func(http.ResponseWriter, *http.Request) { t.Error("it asked the service") })
+	if status, text := askRelay(t, r, ask(hello, `,"tools":[{"type":"web_search"}]`)); status != 400 || !strings.Contains(text, errTool.Error()) {
+		t.Errorf("%d %s", status, text)
+	}
+}
+
+func askRelay(t *testing.T, r *relay, body string) (int, string) {
+	return ask(t, r, "POST", chatPath, r.word, body)
+}
+
+// One request can pass the limit, so its answer has an end, whatever a command asks for.
+func TestRelayLimitsOneAnswer(t *testing.T) {
+	t.Parallel()
+	for asked, want := range map[string]string{"": "20000", `,"max_tokens":900000`: "20000", `,"max_completion_tokens":7,"max_tokens":9`: "7"} {
+		body := strings.Replace(question, `"stream":true`, `"stream":true`+asked, 1)
+		for company, name := range map[prices.Company]string{prices.OpenAI: "max_completion_tokens", prices.Google: "max_tokens"} {
+			sent, err := service{model: priceModel, company: company}.request([]byte(body))
+			if err != nil || !strings.Contains(string(sent), `"`+name+`":`+want+",") || strings.Count(string(sent), "max_") != 1 {
+				t.Errorf("%s: %s %v", asked, sent, err)
+			}
+		}
+	}
+	if _, err := (service{model: priceModel}).request([]byte(strings.Replace(question, `"stream":true`, `"stream":true,"max_tokens":"x"`, 1))); err == nil {
+		t.Error("it takes a limit that isn't one")
+	}
+	picture := strings.Replace(question, `"Hello"`, `[{"type":"image_url","image_url":{"url":"data:image/png;base64,`+strings.Repeat("x", mostText)+`"}}]`, 1)
+	if _, err := (service{model: priceModel}).request([]byte(picture)); err != nil {
+		t.Errorf("a picture: %v", err)
+	}
+}
+
+// A command that doesn't read its answer can't keep the others waiting, and it still counts.
+func TestRelayGoesOnWithoutAReader(t *testing.T) {
+	t.Parallel()
+	var asked atomic.Int32
+	r, _ := aRelay(t, 10, func(w http.ResponseWriter, _ *http.Request) {
+		if asked.Add(1) == 1 {
+			for range 200 {
+				io.WriteString(w, "data: {\"x\":\""+strings.Repeat("x", 100<<10)+"\"}\n\n")
+			}
+		}
+		io.WriteString(w, counted(10_000, 2_000))
+	})
+	silent, err := net.Dial("tcp", r.place())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer silent.Close()
+	fmt.Fprintf(silent, "POST %s HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer %s\r\nContent-Length: %d\r\n\r\n%s", chatPath, r.word, len(question), question)
+	for asked.Load() == 0 {
+		time.Sleep(time.Millisecond)
+	}
+	if status, _ := ask(t, r, "POST", chatPath, r.word, question); status != 200 {
+		t.Errorf("%d", status)
+	}
+	if cost, known, _ := r.sum(); cost != 0.08 || !known {
+		t.Errorf("US$%v %v", cost, known)
+	}
+}
+
+func TestRelayUnclear(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		answer func(http.ResponseWriter)
+		status int
+		known  bool
+	}{
+		"no count": {func(w http.ResponseWriter) { io.WriteString(w, "data: {\"choices\":[]}\n\ndata: [DONE]\n\n") }, 200, false},
+		"nonsense": {func(w http.ResponseWriter) { io.WriteString(w, counted(-5, 1)) }, 200, false},
+		"broken": {func(w http.ResponseWriter) {
+			io.WriteString(w, counted(9, 1)[:150])
+			w.(http.Flusher).Flush()
+			panic(http.ErrAbortHandler)
+		}, 200, false},
+		"too long for us":  {func(w http.ResponseWriter) { io.WriteString(w, counted(prices.LongestInput+1, 1)) }, 200, false},
+		"it had a problem": {func(w http.ResponseWriter) { w.WriteHeader(503) }, 503, false},
+		"it leads away":    {func(w http.ResponseWriter) { w.Header().Set("Location", "https://example.com"); w.WriteHeader(307) }, 502, false},
+		"it refused": {func(w http.ResponseWriter) {
+			w.WriteHeader(429)
+			io.WriteString(w, `{"error":{"code":"insufficient_quota"}}`)
+		}, 429, true},
+		"it shows the key": {func(w http.ResponseWriter) {
+			w.WriteHeader(401)
+			io.WriteString(w, `{"error":{"code":"`+key+`","message":"`+key+`"}}`)
+		}, 401, true},
+		"thoughts in total": {func(w http.ResponseWriter) {
+			io.WriteString(w, strings.Replace(counted(9, 1), `"total_tokens":10`, `"total_tokens":1009`, 1))
+		}, 200, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r, _ := aRelay(t, 10, func(w http.ResponseWriter, _ *http.Request) { test.answer(w) })
+			status, text := ask(t, r, "POST", chatPath, r.word, question)
+			r.close(0)
+			if cost, known, _ := r.sum(); status != test.status || known != test.known || strings.Contains(text, key) {
+				t.Errorf("%d %s, US$%v, %v", status, text, cost, known)
+			} else if name == "thoughts in total" && cost != 0.010018 {
+				t.Errorf("US$%v", cost)
+			}
+		})
+	}
+}
+
+// A service that never counts can't go on for free.
+func TestRelayWithoutCounts(t *testing.T) {
+	t.Parallel()
+	r, _ := aRelay(t, 0.05, func(w http.ResponseWriter, _ *http.Request) {
+		io.WriteString(w, "data: "+strings.Repeat("x", 9_000)+"\n\ndata: [DONE]\n\n") // about US$0.03
+	})
+	for i, want := range []int{200, 200, 402} {
+		if status, _ := ask(t, r, "POST", chatPath, r.word, question); status != want {
+			t.Errorf("%d: %d", i, status)
+		}
+	}
+}
+
+// OpenCode ends first, and the cost still comes. After that, nobody can use the relay.
+func TestRelayWaitsForTheCost(t *testing.T) {
+	t.Parallel()
+	begun, rest := make(chan struct{}), make(chan struct{})
+	r, _ := aRelay(t, 10, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(200)
+		w.(http.Flusher).Flush()
+		close(begun)
+		<-rest
+		io.WriteString(w, counted(10_000, 2_000))
+	})
+	q, _ := http.NewRequest("POST", "http://"+r.place()+chatPath, strings.NewReader(question))
+	q.Header.Set("Authorization", "Bearer "+r.word)
+	answer, err := http.DefaultClient.Do(q)
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-begun
+	answer.Body.Close()
+	time.AfterFunc(100*time.Millisecond, func() { close(rest) })
+	r.close(5 * time.Second)
+	if cost, known, _ := r.sum(); cost != 0.04 || !known {
+		t.Errorf("US$%v, %v", cost, known)
+	}
+	if _, err := http.Get("http://" + r.place()); err == nil {
+		t.Error("it still listens")
+	}
+}
+
+func TestServices(t *testing.T) {
+	t.Parallel()
+	for address, want := range map[string]string{
+		"https://api.openai.com/v1/":      "https://api.openai.com/v1",
+		"http://localhost:11434/v1":       "http://127.0.0.1:11434/v1",
+		"http://127.0.0.1:1234/v1/":       "http://127.0.0.1:1234/v1",
+		"http://[::1]:8000/v1":            "http://[::1]:8000/v1",
+		"http://api.openai.com/v1":        "",
+		"https://api.openai.com/v2":       "",
+		"https://api.openai.com.evil/v1":  "",
+		"http://127.0.0.1@example.com/v1": "",
+		"http://127.0.0.1.example.com/v1": "",
+		"http://192.168.0.7:11434/v1":     "",
+		"http://0.0.0.0:11434/v1":         "",
+		"http://127.0.0.1/../v1":          "",
+		"http://127.0.0.1/v1?key=x":       "",
+		"":                                "",
+	} {
+		got, err := serviceFor(address, priceModel, companies, time.Now())
+		if got.address != want || (err == nil) != (want != "") || err == nil && got.free == (got.company != "") {
+			t.Errorf("%q: %+v, %v", address, got, err)
+		}
+	}
+	for _, model := range []string{"", "gpt-unknown", "a b", "../x\n"} {
+		if _, err := serviceFor("https://api.openai.com/v1", model, companies, time.Now()); err == nil {
+			t.Errorf("%q has a price", model)
+		}
+	}
+}

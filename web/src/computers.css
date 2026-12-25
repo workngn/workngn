@@ -1,0 +1,67 @@
+/* The layout of the pages about computers. Every look comes from the design system. */
+.computers-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small) var(--w-gap-large);
+  align-items: center;
+  justify-content: space-between;
+}
+.computers-about {
+  display: grid;
+  flex: 1 1 12rem;
+  gap: var(--w-gap-tight);
+}
+.computers-about .quiet {
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+}
+.computers-owner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight) var(--w-gap-small);
+  align-items: center;
+}
+.computers-tools {
+  display: flex;
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small) var(--w-gap-large);
+  align-items: center;
+  justify-content: space-between;
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+}
+.computers-tools > :first-child {
+  flex: 1 1 12rem;
+}
+
+/* One step of connecting. */
+.computers-step {
+  justify-items: start;
+}
+.computers-step .w-card {
+  width: 100%;
+}
+.computers-code {
+  display: grid;
+  gap: var(--w-gap-large);
+  justify-items: start;
+  max-width: 24rem;
+}
+.computers-command {
+  width: 100%;
+  margin: 0;
+  padding: var(--w-gap) var(--w-gap-large);
+  border-radius: var(--w-corner);
+  background: var(--w-code);
+  line-height: var(--w-line-text);
+  white-space: pre-wrap;
+}
+/* In a line of what to do, with its button. It has a line of its own, so no part of it gets lost. */
+p > .computers-command {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--w-gap);
+  align-items: baseline;
+  margin-top: var(--w-gap-tight);
+}

@@ -1,0 +1,273 @@
+import { expect, test, vi } from "vitest";
+import type { Channel } from "./channels";
+import type { InboxItem, InboxRow } from "./inbox";
+import type { Message } from "./messages";
+import {
+  createTeller,
+  isAt,
+  type Notice,
+  noticeFor,
+  withoutText,
+} from "./teller";
+
+const message = (change: Partial<Message> = {}): Message => ({
+  id: "m1",
+  number: 3,
+  author: { id: "8", name: "Bo" },
+  text: "Can you look?",
+  sentAt: "2027-01-02T09:12:00Z",
+  ...change,
+});
+const item = (id: string, change: Partial<InboxItem> = {}): InboxRow => ({
+  id,
+  kind: "mention",
+  createdAt: "2027-01-02T09:12:00Z",
+  channelId: "5",
+  message: message(),
+  done: false,
+  ...change,
+});
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+/** One tab. "taken" is what the tabs of a browser share. The pretend notifications land in "shown". */
+function tab(taken: Set<string>, start: InboxRow[] = [item("1")]) {
+  const now = {
+    rows: start,
+    ok: true,
+    wanted: true,
+    lookingAt: "",
+    away: () => {},
+  };
+  const shown: string[] = [];
+  const gone: string[] = []; // taken off the screen again
+  const list = vi.fn(async () =>
+    now.ok
+      ? { ok: true as const, rows: now.rows, earlier: false }
+      : { ok: false as const, message: "No." },
+  );
+  const teller = createTeller({
+    list,
+    isWanted: () => now.wanted,
+    isLookedAt: ({ id }) => id === now.lookingAt,
+    noticeFor: ({ id }) => ({ id, title: id, text: "", page: "" }),
+    manyNotice: (count) => ({ id: "", title: `${count}`, text: "", page: "" }),
+    claim: async (ids) => {
+      const free = ids.filter((id) => !taken.has(id));
+      for (const id of free) taken.add(id);
+      return free;
+    },
+    show: ({ title }: Notice) => {
+      shown.push(title);
+      return () => gone.push(title);
+    },
+    wait: async () => now.away(),
+  });
+  let mark = 0;
+  const get = async (...rows: InboxRow[]) => {
+    now.rows = rows;
+    teller.changed(`${++mark}`);
+    await settled();
+  };
+  return { now, shown, gone, list, teller, get };
+}
+
+test("accepted work reaches the inbox only", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  await one.get(item("2", { kind: "run_accepted" }), item("1"));
+  await one.get(item("3", { kind: "run_ended" }), item("1"));
+  expect(one.shown).toEqual(["3"]);
+});
+
+test("only what is new is told, once, and no replies or other messages", async () => {
+  const one = tab(new Set());
+  await one.get(item("1")); // was there before the page
+  await one.get(item("2"), item("1"));
+  await one.get(item("3", { kind: "reply" }), item("2"), item("1"));
+  await one.get(item("2")); // something was done
+  expect(one.shown).toEqual(["2"]);
+  one.teller.changed("4"); // the same list, after the connection came back
+  await settled();
+  await one.get(item("4", { kind: "direct" }), item("2"));
+  await one.get(item("5", { kind: "message" })); // "all messages" is for the inbox only
+  await one.get(item("6", { kind: "ticket_assigned", message: undefined }));
+  expect(one.shown).toEqual(["2", "4", "6"]);
+});
+
+test("an empty inbox at the start also counts", async () => {
+  const one = tab(new Set(), []);
+  await one.get();
+  await one.get(item("1"));
+  expect(one.shown).toEqual(["1"]);
+});
+
+test("many at once become one", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  await one.get(...["6", "5", "4", "3", "2", "1"].map((id) => item(id)));
+  expect(one.shown).toEqual(["5"]);
+});
+
+test("many at once stay one with several tabs", async () => {
+  const taken = new Set<string>();
+  const tabs = [tab(taken), tab(taken)];
+  for (const one of tabs) await one.get(item("1"));
+  const rows = ["6", "5", "4", "3", "2", "1"].map((id) => item(id));
+  await Promise.all(tabs.map((one) => one.get(...rows)));
+  expect(tabs.flatMap(({ shown }) => shown)).toEqual(["5"]);
+});
+
+test("nothing while they are off, and nothing later about that time", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  one.now.wanted = false;
+  await one.get(item("2"), item("1"));
+  one.now.wanted = true;
+  await one.get(item("3"), item("2"), item("1"));
+  expect(one.shown).toEqual(["3"]);
+});
+
+test("one of several tabs tells, and none if the person looks at it in one", async () => {
+  const taken = new Set<string>();
+  const [front, back] = [tab(taken), tab(taken)];
+  for (const one of [front, back]) await one.get(item("1"));
+  await Promise.all([front, back].map((one) => one.get(item("2"), item("1"))));
+  expect([...front.shown, ...back.shown]).toEqual(["2"]);
+  front.now.lookingAt = "3";
+  // The tab behind hears of it first, but waits a moment.
+  await Promise.all(
+    [back, front].map((one) => one.get(item("3"), item("2"), item("1"))),
+  );
+  expect([...front.shown, ...back.shown]).toEqual(["2"]);
+});
+
+test("a page that closes while it waits says nothing", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  one.now.away = () => one.teller.stop();
+  await one.get(item("2"), item("1"));
+  expect(one.shown).toEqual([]);
+});
+
+test("what the person can't see any more isn't told, also in the last moment", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  one.now.away = () => {
+    one.now.rows = [item("3"), item("1")]; // they lost the channel of the second one
+  };
+  await one.get(item("3"), item("2"), item("1"));
+  expect(one.shown).toEqual(["3"]);
+  one.now.away = () => {
+    one.now.ok = false; // signed out
+  };
+  await one.get(item("4"), item("3"), item("1"));
+  expect(one.shown).toEqual(["3"]);
+});
+
+test("the text is the one of that moment", async () => {
+  const words: string[] = [];
+  let text = "old";
+  const row = () => item("2", { message: message({ text }) });
+  const teller = createTeller({
+    list: async () => ({
+      ok: true,
+      rows: text === "none" ? [] : [row()],
+      earlier: false,
+    }),
+    isWanted: () => true,
+    isLookedAt: () => false,
+    noticeFor: ({ id, message }) => {
+      words.push(message?.text ?? "");
+      return { id, title: "", text: "", page: "" };
+    },
+    manyNotice: () => ({ id: "", title: "", text: "", page: "" }),
+    claim: async (ids) => ids,
+    show: () => () => {},
+    wait: async () => {
+      text = "edited";
+    },
+  });
+  text = "none";
+  teller.changed("a");
+  await settled();
+  text = "old";
+  teller.changed("b");
+  await settled();
+  expect(words).toEqual(["edited"]);
+});
+
+test("a notification goes when its item does, and all go with the page", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  await one.get(item("2"), item("1"));
+  await one.get(item("3"), item("2"), item("1"));
+  await one.get(item("3"), item("1"));
+  expect(one.gone).toEqual(["2"]);
+  one.teller.stop();
+  expect(one.gone).toEqual(["2", "3"]);
+});
+
+test("a problem with the list is tried again", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  one.now.ok = false;
+  one.now.away = () => {
+    one.now.ok = true;
+  };
+  await one.get(item("2"), item("1"));
+  expect(one.shown).toEqual(["2"]);
+});
+
+const app = { id: "5", name: "app" } as Channel;
+
+test("the words are plain, and lead to the place", () => {
+  const words = (change: Partial<InboxItem>, channels = [app]) =>
+    noticeFor(item("9", change), "/w/1", channels, []);
+  const text = `**Hi** <@person:7>, see [the plan](https://example.com)
+- one
+- \`two\``;
+  const mentions = [{ id: "7", name: "Ana *B*" }];
+  expect(words({ message: message({ text, mentions }) })).toEqual({
+    id: "9",
+    title: "Bo mentioned you in #app",
+    text: "Hi @Ana *B*, see the plan one two",
+    page: "/w/1/c/5/t/m1",
+  });
+  expect(words({ kind: "direct" }, [])).toMatchObject({
+    title: "Bo wrote to you",
+    page: "/w/1/c/5",
+  });
+  const long = words({ message: message({ text: "word ".repeat(100) }) });
+  expect(long.text.length).toBeLessThanOrEqual(200);
+  expect(long.text).toMatch(/word…$/);
+  const files = [{ id: "f", name: "the_plan.pdf", size: 1, type: "x" }];
+  const sent = words({ message: message({ text: "", files }) });
+  expect(sent.text).toBe("the_plan.pdf");
+  expect(withoutText(sent).text).toBe("");
+  // Other parts of the page bring a line of their own.
+  const line = { kind: "x", text: "Sam gave you APP-12", message: undefined };
+  expect(words(line)).toMatchObject({
+    title: "Sam gave you APP-12",
+    text: "",
+    page: "/w/1/inbox",
+  });
+});
+
+test("without the text, nothing says what it is", () => {
+  expect(withoutText({ id: "9", title: "a", text: "b", page: "/w/1" })).toEqual(
+    { id: "9", title: "New message in Workngn", text: "", page: "/w/1" },
+  );
+});
+
+test("what the person is looking at", () => {
+  const at = (path: string, change: Partial<InboxItem> = {}) =>
+    isAt(`/w/1/${path}`, "/w/1", item("9", change));
+  expect(at("c/5")).toBe(true);
+  expect(at("c/5/t/m1")).toBe(true);
+  expect(at("inbox")).toBe(true);
+  expect(at("c/55")).toBe(false);
+  expect(at("c/6")).toBe(false);
+  const reply = { message: message({ threadId: "m0" }) };
+  expect(at("c/5", reply)).toBe(false); // the thread isn't open
+  expect(at("c/5/t/m0", reply)).toBe(true);
+});

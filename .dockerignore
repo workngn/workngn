@@ -1,0 +1,17 @@
+# Only what the Dockerfile needs, so that no secret or local data gets into a build.
+*
+!go.mod
+!go.sum
+!VERSION
+!cmd
+!internal
+!web
+!deploy/workngn.sh
+web/node_modules
+web/dist
+web/test-results
+web/e2e
+**/.env*
+**/*_test.go
+**/testdata
+**/.DS_Store

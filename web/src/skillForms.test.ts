@@ -1,0 +1,107 @@
+import { expect, test, vi } from "vitest";
+import { createSkillForms, newSkill } from "./skillForms";
+import type { Skill, SkillResult } from "./skills";
+import { createUnsaved } from "./unsaved";
+
+const skill: Skill = {
+  id: "7",
+  name: "tests",
+  archived: false,
+  description: "One",
+  version: 1,
+  authorId: "bo",
+  authorName: "Bo",
+  changedAt: "2027-01-02T14:02:00Z",
+};
+const content = { description: "One", instructions: "Two", files: [] };
+const now = { from: 1, name: "tests", content };
+
+/** Pretends to be the server, whose answers come when the test says so. */
+function setup() {
+  const answers: ((result: SkillResult) => void)[] = [];
+  const reply = () =>
+    new Promise<SkillResult>((resolve) => {
+      answers.push(resolve);
+    });
+  const api = { create: vi.fn(reply), edit: vi.fn(reply) };
+  const forms = createSkillForms(api, () => {});
+  const answer = (result: SkillResult) => answers.shift()?.(result);
+  return { api, forms, answer };
+}
+
+test("a new skill is sent once, and again with the same ID", async () => {
+  const { api, forms, answer } = setup();
+  forms.edit(newSkill, { name: "tests" });
+  forms.edit(newSkill, { content: { description: "One" } });
+  const first = forms.save(newSkill);
+  expect(await forms.save(newSkill)).toBeUndefined(); // a second click
+  answer({ ok: false, message: "No." });
+  expect(await first).toBeUndefined();
+  expect(forms.read(newSkill)).toMatchObject({ busy: false, problem: "No." });
+  expect(forms.texts()).toEqual(["tests", "One"]);
+  const second = forms.save(newSkill);
+  answer({ ok: true, skill });
+  expect(await second).toEqual({ skill, complete: true });
+  expect(api.create.mock.calls[1]).toEqual(api.create.mock.calls[0]);
+  expect(api.create).toHaveBeenCalledTimes(2);
+  expect(forms.read(newSkill)).toBeUndefined();
+});
+
+test("an edit names the version that the person saw", async () => {
+  const { api, forms, answer } = setup();
+  forms.edit("7", { content: { instructions: "Mine" } }, now);
+  // Somebody saved version 2 meanwhile. The form still goes out from version 1.
+  const newer = {
+    ...now,
+    from: 2,
+    content: { ...content, instructions: "Ana's" },
+  };
+  forms.edit("7", { content: { description: "New" } }, newer);
+  const first = forms.save("7");
+  const mine = { ...content, description: "New", instructions: "Mine" };
+  expect(api.edit).toHaveBeenLastCalledWith("7", { from: 1, content: mine });
+  answer({ ok: false, message: "Newer." });
+  await first;
+  forms.keepMine("7", 2, newer.content);
+  const second = forms.save("7");
+  expect(api.edit).toHaveBeenLastCalledWith("7", { from: 2, content: mine });
+  answer({ ok: true, skill: { ...skill, version: 3 } });
+  expect(await second).toMatchObject({ complete: true });
+  expect(forms.texts()).toEqual([]);
+});
+
+test("what is typed during a save stays, as an edit of the new version", async () => {
+  const { forms, answer } = setup();
+  forms.edit(newSkill, { name: "tests", content });
+  const save = forms.save(newSkill);
+  forms.edit(newSkill, { content: { instructions: "Two and a half" } });
+  answer({ ok: true, skill });
+  expect(await save).toMatchObject({ complete: false });
+  expect(forms.read(newSkill)).toBeUndefined();
+  expect(forms.read("7")).toMatchObject({
+    from: 1,
+    content: { instructions: "Two and a half" },
+    busy: false,
+  });
+  expect(forms.texts()).toEqual(["Two and a half"]);
+});
+
+test("typing something and taking it back leaves nothing to save", () => {
+  const { forms } = setup();
+  const files = [{ path: "a.md", text: "" }];
+  forms.edit("7", { content: { files } }, now);
+  expect(forms.texts()).toEqual(["a.md"]);
+  forms.edit("7", { content: { files: [] } }, now);
+  expect(forms.read("7")).toBeUndefined();
+});
+
+test("closing the tab asks first while a skill isn't saved, and only its writer gets it", () => {
+  const { api } = setup();
+  const unsaved = createUnsaved();
+  const forms = unsaved.of("ana").skillForms("1", api);
+  expect(unsaved.isEmpty()).toBe(true);
+  forms.edit(newSkill, { name: "tests" });
+  expect(unsaved.isEmpty()).toBe(false);
+  expect(unsaved.of("ana").skillForms("1", api)).toBe(forms);
+  expect(unsaved.of("bo").skillForms("1", api).texts()).toEqual([]);
+});

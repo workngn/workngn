@@ -1,0 +1,9 @@
+# What people see before they open an issue: our two templates, and these two other ways.
+blank_issues_enabled: false
+contact_links:
+  - name: A question
+    url: https://github.com/workngn/workngn/discussions
+    about: Ask how something works, or talk about an idea that isn't clear yet.
+  - name: A security hole
+    url: https://github.com/workngn/workngn/security/advisories/new
+    about: Report it privately. Please don't write about it in an issue.

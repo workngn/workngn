@@ -1,0 +1,286 @@
+package runner
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"math/rand/v2"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"workbench/internal/api"
+	"workbench/internal/buildinfo"
+)
+
+const protocol = 1 // of the messages on the connection
+
+// Timing says how the runner stays online.
+type Timing struct {
+	Beat         time.Duration // between our signs of life
+	Silence      time.Duration // without one from the server, the connection is lost
+	Pause        time.Duration // before connecting again. It doubles each time
+	LongestPause time.Duration
+}
+
+var normal = Timing{Beat: 25 * time.Second, Silence: time.Minute, Pause: time.Second, LongestPause: 10 * time.Second}
+
+// The server's reasons for ending the connection for good.
+const (
+	closeTakenOver    websocket.StatusCode = 4409
+	closeDisconnected websocket.StatusCode = 4410
+	closeWrongVersion websocket.StatusCode = 4426
+)
+
+// Run goes online again, for example after a restart.
+func (r *Runner) Run(ctx context.Context) error {
+	unlock, err := r.store.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	computer, err := r.store.load()
+	switch {
+	case err != nil:
+		return err
+	case computer == nil:
+		return errNotConnected
+	case computer.Unfinished:
+		return ending{"unfinished", "the last try to connect isn't finished. Run: workbench-runner connect " + computer.Server}
+	}
+	return r.stay(ctx, *computer)
+}
+
+// stay keeps this computer online until Ctrl+C or until the server ends it for good. After every
+// other loss, it connects again. The caller holds the lock.
+func (r *Runner) stay(ctx context.Context, computer saved) error {
+	server := r.serverAt(computer.Server, computer.Key)
+	wait := r.startWork(ctx, server)
+	defer wait()
+	online := "Online. Keep this window open. Ctrl+C goes offline.\n"
+	told := false // that the connection is gone
+	for failures := 0; ; failures++ {
+		// disconnect works in another window, even without the server. Then this one must stop too.
+		if r.goneFromFile(computer) {
+			return errOtherWindow
+		}
+		err := r.once(ctx, server, computer, func() {
+			r.say("%s", online)
+			r.tell("online", nil)
+			online, told, failures = "Online again.\n", false, 0
+		})
+		if ctx.Err() != nil {
+			r.say("\nOffline. To go online again, run: workbench-runner run\n")
+			return nil
+		}
+		switch code := websocket.CloseStatus(err); {
+		case errors.Is(err, errOtherWindow):
+			return err
+		case code == closeDisconnected || refusedWith(err, api.ComputerDisconnected):
+			if err := r.store.forget(computer.Key); err != nil {
+				return err
+			}
+			return ending{"disconnected", "this computer was disconnected. To connect it again, run connect"}
+		case code == closeTakenOver:
+			return ending{"takenOver", "this computer went online somewhere else, so this window stops. Was its key copied? If you don't know why, run: workbench-runner disconnect"}
+		case code == closeWrongVersion:
+			return ending{"wrongVersion", "this runner and the server don't understand each other. Update the older one"}
+		case refusedWith(err, api.UnknownKey):
+			return errors.New("the server doesn't know this computer. If that is no mistake of the server, run disconnect and then connect")
+		}
+		if !told {
+			r.say("No connection to the server. Trying again until it answers.\n")
+			r.tell("offline", nil)
+			told = true
+		}
+		// Half of the pause is random, so that not every computer comes back at the same moment.
+		pause := min(r.Timing.Pause<<min(failures, 10), r.Timing.LongestPause)
+		select {
+		case <-ctx.Done():
+		case <-time.After(pause/2 + rand.N(pause/2)):
+		}
+	}
+}
+
+var (
+	errNotConnected = ending{"notConnected", "this computer isn't connected to a workspace. Run: workbench-runner connect <address>"}
+	errOtherWindow  = ending{"disconnected", "this computer was disconnected in another window"}
+)
+
+func (r *Runner) goneFromFile(computer saved) bool {
+	now, err := r.store.load()
+	return err == nil && (now == nil || now.Key.reveal() != computer.Key.reveal())
+}
+
+// once is online for as long as one connection lasts, and returns why it ended.
+func (r *Runner) once(ctx context.Context, server server, computer saved, welcomed func()) error {
+	conn, err := server.connect(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.CloseNow()
+	version := protocol
+	today := api.NewPairing{Name: computerName(), System: system(), Version: buildinfo.Version}
+	if err := send(ctx, conn, r.limit, api.RunnerMessage{Kind: api.Hello, Protocol: &version, Computer: &today}); err != nil {
+		return err
+	}
+	if message, err := receive(ctx, conn, r.limit); err != nil {
+		return err
+	} else if message.Kind != api.Welcome {
+		return errNotWorkbench
+	}
+	welcomed()
+	r.wakeUp()
+
+	reading, stop := context.WithCancel(context.WithoutCancel(ctx)) // so that we can still say goodbye
+	defer stop()
+	lost := make(chan error, 1)
+	look := make(chan struct{}, 1)
+	look <- struct{}{} // the server may have an old list of the folders
+	check := make(chan struct{}, 1)
+	check <- struct{}{} // something may have been installed since
+	go func() {
+		for {
+			message, err := receive(reading, conn, r.Timing.Silence)
+			if err != nil {
+				lost <- err
+				return
+			}
+			switch message.Kind {
+			case api.Work:
+				r.wakeUp()
+			case api.Folders:
+				select {
+				case look <- struct{}{}:
+				default: // it is about to look anyway
+				}
+			case api.Check:
+				select {
+				case check <- struct{}{}:
+				default: // it is about to check anyway
+				}
+			}
+		}
+	}()
+	var beside sync.WaitGroup
+	defer beside.Wait()
+	defer stop() // before waiting
+	beside.Go(func() { r.keepFolders(reading, computer, look) })
+	beside.Go(func() { r.keepTools(reading, computer, check) })
+	ticker := time.NewTicker(r.Timing.Beat)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			conn.Close(websocket.StatusNormalClosure, "")
+			return ctx.Err()
+		case err := <-lost:
+			return err
+		case <-ticker.C:
+			// If disconnect couldn't reach the server, nobody else tells this window.
+			if r.goneFromFile(computer) {
+				conn.Close(websocket.StatusNormalClosure, "")
+				return errOtherWindow
+			}
+			if err := send(ctx, conn, r.limit, api.RunnerMessage{Kind: api.Beat}); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+// wakeUp makes the worker ask at once. If it will do so anyway, or doesn't exist, nothing happens.
+func (r *Runner) wakeUp() {
+	select {
+	case r.wake <- struct{}{}:
+	default:
+	}
+}
+
+// keepFolders sends the list of approved folders whenever the server asks, and removes what was taken
+// back on the page. It is apart from the signs of life, so a slow answer can't end the connection.
+func (r *Runner) keepFolders(ctx context.Context, computer saved, look <-chan struct{}) {
+	var again <-chan time.Time
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-look:
+		case <-again:
+		}
+		again = nil
+		if errors.Join(r.syncFolders(ctx, computer), r.syncPrograms(ctx, computer)) != nil {
+			again = time.After(r.Timing.Silence)
+		}
+	}
+}
+
+// Disconnect ends the connection for good. It works while another window is online, and also if
+// the server doesn't answer. Then only the key is deleted.
+func (r *Runner) Disconnect(ctx context.Context) error {
+	if err := r.store.cleanUp(); err != nil {
+		return err
+	}
+	computer, err := r.store.load()
+	if err != nil {
+		return err
+	}
+	if computer == nil {
+		r.say("This computer isn't connected to a workspace.\n")
+		return nil
+	}
+	defer r.mentionKey(ctx)
+	server := r.serverAt(computer.Server, computer.Key)
+	if computer.Unfinished { // perhaps another window waits for the answer right now
+		unlock, err := r.store.lock()
+		if err != nil {
+			return err
+		}
+		defer unlock()
+		r.refuse(ctx, server)
+	}
+	err = server.disconnect(ctx)
+	if err := r.store.forget(computer.Key); err != nil {
+		return err
+	}
+	if websocket.CloseStatus(err) == closeDisconnected || refusedWith(err, api.ComputerDisconnected) || refusedWith(err, api.UnknownKey) {
+		r.say("Disconnected from %s.\n", computer.Server)
+		return nil
+	}
+	r.say("The key is deleted from this computer, but %s didn't answer.\nThe workspace %s still lists this computer. Disconnect it there too.\n", computer.Server, quoted(computer.Workspace))
+	return nil
+}
+
+func (s server) disconnect(ctx context.Context) error {
+	conn, err := s.connect(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.CloseNow()
+	if err := send(ctx, conn, s.client.Timeout, api.RunnerMessage{Kind: api.Disconnect}); err != nil {
+		return err
+	}
+	_, err = receive(ctx, conn, s.client.Timeout)
+	return err
+}
+
+func send(ctx context.Context, conn *websocket.Conn, limit time.Duration, message api.RunnerMessage) error {
+	data, err := json.Marshal(message)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	return conn.Write(ctx, websocket.MessageText, data)
+}
+
+func receive(ctx context.Context, conn *websocket.Conn, limit time.Duration) (message api.RunnerMessage, err error) {
+	ctx, cancel := context.WithTimeout(ctx, limit)
+	defer cancel()
+	_, data, err := conn.Read(ctx)
+	if err == nil && json.Unmarshal(data, &message) != nil {
+		err = errNotWorkbench
+	}
+	return message, err
+}

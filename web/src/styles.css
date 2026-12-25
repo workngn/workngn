@@ -1,0 +1,916 @@
+/* The look comes from the design system: its fonts, its values, its basics and its parts.
+   web/src/design/README.md says what each value is for. */
+@import "./design/fonts.css";
+@import "./design/tokens.css";
+@import "./design/base.css";
+@import "./design/parts.css";
+
+/* The eight old names point to the new values, until every page uses the parts. */
+:root {
+  --page: var(--w-page);
+  --bench: var(--w-soft);
+  --text: var(--w-text);
+  --quiet: var(--w-quiet);
+  --line: var(--w-control-border);
+  --accent: var(--w-action);
+  --on-accent: var(--w-on-action);
+  --problem: var(--w-problem);
+
+  background: var(--page);
+}
+
+h1 {
+  margin: 0 0 1rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+label :is(input, select, textarea) {
+  font-size: var(--w-size-field);
+  font-weight: var(--w-weight-text);
+}
+input,
+select,
+textarea,
+button {
+  padding: 0.375rem 0.75rem; /* as high as a .w-button and a .w-field-input */
+  border: 1px solid var(--line);
+  border-radius: var(--w-corner);
+  background: var(--page);
+  color: inherit;
+  font: inherit;
+}
+input,
+select,
+textarea {
+  font-size: var(--w-size-field);
+}
+button {
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+button[aria-disabled="true"] {
+  border-color: var(--w-border);
+  background: var(--bench);
+  color: var(--quiet);
+  cursor: progress;
+}
+.problem {
+  margin: 0;
+  color: var(--problem);
+  font-weight: 600;
+}
+.wordmark {
+  margin: 0;
+  font-size: 1.25rem;
+}
+.notice {
+  max-width: 34rem;
+  margin: 20vh auto 0;
+  padding: 1.5rem;
+}
+
+/* Signing in: the brand on the left, the form on the right. */
+.entrance {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100vh;
+}
+.entrance main {
+  display: grid;
+  gap: var(--w-gap-large);
+  width: min(100%, 27rem);
+  margin: auto;
+  padding: 2rem 1.5rem;
+}
+.entrance h1 {
+  margin: 0;
+}
+.entrance form {
+  display: grid;
+  gap: var(--w-gap-large);
+}
+.hint {
+  margin: -0.75rem 0 0;
+  color: var(--quiet);
+  font-size: var(--w-size-small);
+}
+.brand-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: 2rem;
+  background: var(--w-soft);
+}
+.brand-side svg[role="img"] {
+  width: min(100%, 30rem);
+  height: auto;
+  margin: auto;
+}
+.brand-side .w-display {
+  max-width: 28rem;
+  font-size: 2rem;
+  line-height: 2.5rem;
+}
+
+/* Signed in: the sidebar on the left, the current page on the right. */
+.frame {
+  display: grid;
+  grid-template-columns: 16rem 1fr;
+  min-height: 100vh;
+}
+/* The first stop of the Tab key. It shows only then. */
+.skip-link {
+  position: fixed;
+  top: 0.5rem;
+  left: 0.5rem;
+  z-index: 10;
+}
+.skip-link:not(:focus) {
+  clip-path: inset(50%);
+  pointer-events: none;
+}
+.frame main {
+  min-width: 0;
+  padding: 2rem;
+  overflow-wrap: anywhere;
+}
+.write > .w-note {
+  grid-column: 1 / -1;
+}
+/* Fills the empty strip above the page. It stays in view, and nothing moves when it appears. */
+.frame > main > [role="status"] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 2rem;
+  margin-top: -2rem;
+}
+.frame > main > [role="status"] .problem {
+  background: var(--page);
+  font-size: 0.875rem;
+  line-height: 2rem;
+}
+.name-form {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  max-width: 24rem;
+  margin-top: 2.5rem;
+}
+.name-form .w-field {
+  width: 100%;
+}
+h3 {
+  font-size: 1rem;
+}
+/* A page of cards, notes and forms under each other. */
+.stack {
+  display: grid;
+  gap: var(--w-gap-large);
+  max-width: 48rem;
+}
+.stack h1,
+.stack .name-form {
+  margin: 0;
+}
+.stack > form {
+  display: grid;
+  gap: var(--w-gap-large);
+  justify-items: start;
+}
+/* Texts that come back after signing in again. They stay in view, because a channel opens at its end. */
+.kept-text {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  max-width: none;
+  max-height: 50vh;
+  margin-bottom: 2rem;
+  padding-block: var(--w-gap-large);
+  overflow-y: auto;
+  border-bottom: 1px solid var(--w-border);
+  background: var(--page);
+}
+.signed-out {
+  display: grid;
+  gap: var(--w-gap-large);
+}
+.invite {
+  display: grid;
+  gap: var(--w-gap-large);
+}
+.invite p {
+  margin: 0;
+}
+.new-link {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--w-gap-small);
+  align-items: end;
+}
+.new-link p {
+  grid-column: 1 / -1;
+}
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--w-border);
+}
+/* Every link here is a name, so names look the same in all lists, as in ListRow. */
+.rows :is(li > a, .agents-name > a) {
+  color: var(--w-text);
+  text-decoration: none;
+}
+.rows :is(li > a, .agents-name > a):hover {
+  text-decoration: underline;
+}
+.workspaces {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.workspaces a {
+  display: inline-block;
+  padding: 0.25rem 0;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.rows {
+  max-width: 48rem;
+}
+.later {
+  margin: 2.5rem 0 0.5rem;
+}
+.quiet {
+  color: var(--quiet);
+}
+.for-readers {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* A channel: its name on top, the messages, and the box to write in at the bottom. */
+.channel {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 4rem);
+  overflow-anchor: none; /* ChannelMessages.tsx keeps the view still */
+}
+.channel > header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--w-gap-small);
+  align-items: center;
+  margin-top: -2rem;
+  padding: 2rem 0 1rem;
+  border-bottom: 1px solid var(--w-border);
+  background: var(--page);
+}
+.narrow {
+  display: none;
+}
+.channel h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.channel > header > details[open] {
+  flex-basis: 100%;
+}
+/* The title of a page, with the one button that opens its form. */
+.create-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap);
+  align-items: center;
+  justify-content: space-between;
+  max-width: 48rem; /* as wide as the lists below */
+}
+.stack:has(> .create-head) {
+  margin-bottom: var(--w-gap-large);
+}
+.create-head h1 {
+  margin: 0;
+}
+/* It only shows where the button of the thread goes. */
+.follow-place {
+  display: contents;
+}
+.channel summary {
+  width: fit-content;
+  color: var(--quiet);
+  cursor: pointer;
+}
+.channel details .actions {
+  margin-top: 1rem;
+}
+.channel-notify {
+  max-width: 30rem;
+}
+.channel .name-form {
+  margin-top: 1.5rem;
+}
+.history {
+  display: grid;
+  grid-template-columns: minmax(
+      0,
+      1fr
+    ); /* a ticket in a message gets shorter, not the page wider */
+  gap: 1rem;
+  justify-items: start;
+  margin-top: auto;
+  padding: 1rem 0;
+}
+.messages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.messages p {
+  margin: 0;
+}
+.day {
+  margin-top: 0.5rem;
+  color: var(--quiet);
+  font-weight: 600;
+}
+/* Where the new messages start. */
+.new-line {
+  max-width: 48rem;
+  scroll-margin-top: 8rem; /* in a thread. For a channel, useReading.tsx measures its name */
+}
+.new-bar {
+  padding-top: var(--w-gap-small);
+  background: var(--page);
+}
+.message {
+  position: relative;
+  max-width: 48rem;
+}
+.message .text {
+  white-space: pre-wrap;
+}
+/* The lock is as big as the text, and stays beside the first line of a long name. */
+.private-name {
+  display: inline-flex;
+  gap: 0.25em;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.private-name svg {
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  transform: translateY(0.1em);
+}
+/* A line that the product wrote, not a person. */
+.message .from-product {
+  display: flex;
+  gap: var(--w-gap-small);
+  font-size: var(--w-size-small);
+}
+
+/* On a phone, a long line would break the time or the link in two. */
+.from-product :is(time, a) {
+  white-space: nowrap;
+}
+.message .from-product svg {
+  flex: none;
+  margin-top: 0.1875rem;
+}
+/* What an agent's answer is based on, or how far it is. */
+.answer-basis {
+  font-size: var(--w-size-small);
+}
+/* Formatted text, see FormattedText.tsx. */
+.message :is(ul, ol, blockquote, pre),
+.message .code-label {
+  margin: 0.5rem 0 0;
+}
+.message li :is(ul, ol) {
+  margin-top: 0;
+}
+.message ul {
+  list-style: disc; /* always, although the messages are a list themselves */
+}
+.message :is(ul, ol, blockquote, .code) + .text {
+  margin-top: 0.5rem;
+}
+.message :is(ul, ol) {
+  padding-left: 1.75rem;
+}
+/* The files of a message are a list too, but not one that somebody wrote. */
+.message .w-files ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.message a {
+  unicode-bidi: isolate; /* text around a link can't turn its name around */
+}
+.message blockquote {
+  padding-left: 0.75rem;
+  border-left: 3px solid var(--w-border);
+}
+.message blockquote > :first-child {
+  margin-top: 0;
+}
+.message code {
+  padding: 0.1rem 0.25rem;
+  border-radius: var(--w-corner-small);
+  background: var(--w-code);
+  font: 0.9em / 1.5 var(--w-font-code);
+}
+.message .code {
+  overflow-x: auto;
+  contain: inline-size; /* long lines scroll here, and don't make the page wider */
+  padding: 0.6rem 0.75rem;
+  border-radius: var(--w-corner);
+  background: var(--w-code);
+  tab-size: 4;
+}
+.message .code code {
+  padding: 0;
+}
+.message .code-label {
+  color: var(--quiet);
+  font-size: var(--w-size-small);
+}
+.message .code-label + .code {
+  margin-top: 0;
+}
+.message-actions {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: flex;
+  gap: 0.25rem;
+}
+.message-actions :is(a, button) {
+  padding: 0.1rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: var(--w-corner-small);
+  background: var(--page);
+  color: inherit;
+  font-size: var(--w-size-small);
+  font-weight: 600;
+  text-decoration: none;
+}
+@media (hover: hover) {
+  .message:not(:hover, :focus-within) .message-actions {
+    opacity: 0;
+  }
+}
+.unsent,
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+}
+.message .w-question {
+  margin-top: var(--w-gap-small);
+}
+/* The reason has a line of its own, above the buttons. */
+.unsent .w-note {
+  flex: 1 0 100%;
+}
+/* The frame of the box is clear of the name above it. */
+.edit {
+  display: grid;
+  gap: 0.5rem;
+  margin-top: var(--w-gap-small);
+}
+textarea {
+  width: 100%;
+  max-height: 40vh;
+  resize: vertical;
+  field-sizing: content; /* grows with the text, in browsers that can */
+}
+/* These stay in place while the list scrolls. They cover a little more than their own width,
+   so that no button or keyboard ring in the list sticks out beside them. */
+.channel > header,
+.below {
+  box-shadow:
+    calc(-1 * var(--w-gap-small)) 0 var(--w-page),
+    var(--w-gap-small) 0 var(--w-page);
+}
+/* It stays in view at the bottom, down to the edge of the screen. */
+.below {
+  position: sticky;
+  bottom: 0;
+}
+.channel .below {
+  margin-bottom: -2rem;
+}
+.write {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--w-gap-small);
+  align-items: end;
+  padding: var(--w-gap-large) 0 var(--w-gap-section);
+  background: var(--w-page);
+}
+.write p {
+  align-self: center;
+  margin: 0;
+}
+/* With files, there is a button in front of the box, and the files stand above both. */
+.write:has(> .w-add-files) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.write > :is(.w-waiting, .w-note) {
+  grid-column: 1 / -1;
+}
+/* Ten files would cover a phone, so they scroll. */
+.write > .w-waiting {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+/* Without this, there is a gap under the box, and Send stands lower. */
+.w-people-place > textarea {
+  display: block;
+}
+/* Who will be told, and the question before everyone is. */
+.write > :is(.told, .confirm, .w-field) {
+  grid-column: 1 / -1;
+}
+.told {
+  margin: 0;
+  font-size: var(--w-size-small);
+}
+
+/* Without this, there is a gap under the box, and Send stands lower. */
+.w-people-place > textarea {
+  display: block;
+}
+/* Who will be told, and the question before everyone is. */
+.write > :is(.told, .confirm) {
+  grid-column: 1 / -1;
+}
+.told {
+  margin: 0;
+  font-size: var(--w-size-small);
+}
+
+/* A thread beside its channel. It has its own height, and scrolls by itself. */
+.beside:has(> .thread) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(20rem, 26rem);
+  gap: 2rem;
+}
+.thread {
+  position: sticky;
+  top: 0;
+  width: auto;
+  height: 100vh;
+  margin: -2rem -2rem -2rem 0;
+}
+/* The line under the thread's name is as low as the one under the channel's. */
+.thread > .w-panel-head {
+  align-items: end;
+  min-height: 5rem;
+  padding-bottom: 1rem;
+}
+/* Notices of the page stand in the upper 2rem. They would cover "Close", so nothing else goes there. */
+.thread > .w-panel-head:has(.w-panel-actions .w-button) {
+  align-items: center;
+  padding-top: 2rem;
+}
+/* The box to write in stays at the lower edge, so the body has no space of its own there. */
+.thread > .w-panel-body {
+  gap: 0;
+  padding-block: 0;
+  overflow-anchor: none;
+  overscroll-behavior: contain;
+}
+.thread .history {
+  margin-top: 0;
+}
+.thread .below {
+  margin-top: auto;
+}
+.write .also {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  width: fit-content;
+  font-weight: var(--w-weight-text);
+}
+/* For a finger, things to press are larger. */
+@media (hover: none) {
+  .write :is(.w-button, .w-field-input),
+  .unsent .w-button {
+    min-height: var(--w-target);
+  }
+}
+.thread-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  font-size: var(--w-size-small);
+}
+.hidden-replies {
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--w-size-small);
+}
+.hidden-replies li {
+  display: flex;
+  gap: 0.25rem 1rem;
+}
+.hidden-replies a {
+  flex: none;
+}
+.hidden-replies span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The side list: dark in both themes, with the ways to go. Its rows are parts. */
+.sidebar nav a {
+  padding-block: 0.375rem;
+  overflow-wrap: anywhere;
+}
+.sidebar :is(select, input) {
+  width: 100%;
+  border-color: var(--w-on-side-quiet);
+  background: var(--w-side);
+  color: var(--w-on-side);
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  height: 100vh;
+  padding: 1rem 0.75rem;
+  overflow-y: auto;
+  border-right: 1px solid var(--w-side-border);
+  background: var(--w-side);
+  color: var(--w-on-side);
+}
+.sidebar .w-side-list {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.sidebar .w-side-heading {
+  margin-top: 0;
+}
+.sidebar .new-replies {
+  padding-left: var(--w-gap-section);
+}
+.sidebar .wordmark,
+.sidebar > .w-field {
+  padding: 0 0.625rem;
+}
+.sidebar .wordmark {
+  color: var(--w-on-side-current);
+}
+.sidebar label {
+  color: var(--w-on-side-quiet);
+}
+.sidebar :focus-visible {
+  outline-color: var(--w-focus-on-side);
+}
+.sidebar .w-button {
+  border-color: var(--w-on-side-quiet);
+  background: none;
+  color: var(--w-on-side);
+}
+.sidebar .w-button:hover {
+  background: var(--w-side-current);
+  color: var(--w-on-side-current);
+}
+/* The foot is one line, so that it hides little of the list. What it opens stands above it. */
+.person {
+  display: flex;
+  flex-direction: column;
+  gap: var(--w-gap-small);
+  margin-top: auto;
+}
+.account {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.625rem;
+  border: 0;
+  border-radius: var(--w-corner);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.account:hover,
+.account[aria-expanded="true"] {
+  background: var(--w-side-current);
+}
+.account > svg:last-child {
+  flex: none;
+  transform: rotate(-90deg);
+}
+.account[aria-expanded="true"] > svg:last-child {
+  transform: rotate(90deg);
+}
+.account-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A long address ends in "…" and keeps the foot low. The name above it may still break. */
+.account-name span {
+  display: block;
+  overflow: hidden;
+  color: var(--w-on-side-quiet);
+  font-size: var(--w-size-small);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.account-more {
+  display: grid;
+  gap: var(--w-gap);
+  order: -1;
+  padding: var(--w-gap-small) 0.625rem;
+}
+.account-more[hidden] {
+  display: none;
+}
+/* With a mouse the lines stand closer, so that a laptop shows the whole menu. Fingers keep 44 px. */
+@media (min-width: 48.01rem) and (pointer: fine) {
+  .sidebar {
+    gap: var(--w-gap-small);
+    padding-top: 0.75rem;
+  }
+  .sidebar nav a {
+    min-height: 1.75rem;
+    padding-block: 0.125rem;
+  }
+}
+/* On a screen that is high enough, the foot stays in view and only the list above it scrolls. */
+@media (min-height: 40rem) {
+  .sidebar > .person {
+    position: sticky;
+    bottom: -1rem;
+    margin-bottom: -1rem;
+    padding-block: 0.375rem;
+    border-top: 1px solid var(--w-side-border);
+    background: var(--w-side);
+  }
+  /* A soft edge above the foot, only while there is more of the list below. */
+  .sidebar[data-more] > .person::before {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    left: 0;
+    height: 2rem;
+    margin-bottom: 1px;
+    background: linear-gradient(to top, var(--w-side), transparent);
+    content: "";
+    pointer-events: none;
+  }
+}
+
+/* Who is in the workspace. Under a name, a question takes the whole width. */
+.members {
+  margin-bottom: 1rem;
+}
+.members p {
+  margin: 0;
+}
+.member {
+  display: flex;
+  gap: var(--w-gap);
+  align-items: center;
+}
+.members .only-owner {
+  flex-basis: 100%;
+}
+.w-card .rows {
+  max-width: none;
+  margin: 0;
+}
+.w-card .rows li:last-child {
+  border-bottom: 0;
+}
+.members .w-question {
+  flex-basis: 100%;
+}
+
+/* Too narrow for both. The channel keeps its place underneath, but nobody can reach it. */
+@media (max-width: 64rem) {
+  .beside:has(> .thread) {
+    display: block;
+  }
+  .thread {
+    position: fixed;
+    inset: 0;
+    z-index: 1;
+    height: auto;
+    margin: 0;
+    border: 0;
+  }
+  .beside:has(> .thread) > .channel,
+  .frame:has(.thread) > .sidebar {
+    visibility: hidden;
+  }
+  .frame:has(.thread) > main > [role="status"] {
+    position: fixed;
+    inset: 0 0 auto;
+    margin: 0;
+    padding: 0 1.25rem;
+  }
+}
+
+@media (max-width: 48rem) {
+  .entrance,
+  .frame {
+    grid-template-columns: 1fr;
+    align-content: start;
+  }
+  .brand-side {
+    padding: 1.25rem 1.5rem;
+  }
+  .brand-side svg[role="img"],
+  .brand-side .w-display {
+    display: none;
+  }
+  .sidebar {
+    position: static;
+    height: auto;
+  }
+  .frame main {
+    padding: 1.5rem 1.25rem;
+  }
+  .frame > main > [role="status"] {
+    height: 1.5rem;
+    margin-top: -1.5rem;
+  }
+  .frame > main > [role="status"] .problem {
+    line-height: 1.5rem;
+  }
+  .narrow {
+    display: inline-block;
+  }
+  /* As high as the screen without the bar on top. If it were higher, even a single message would
+     scroll, and hide behind what stands below. */
+  .channel {
+    min-height: calc(100vh - 3.25rem - 3rem);
+  }
+  /* It stays on top, so it takes as little of a phone as it can. */
+  .channel > header {
+    margin-top: -1.5rem;
+    padding: 1.5rem 0 var(--w-gap-small); /* notices of the page stand in the empty strip */
+  }
+  .channel > header > :is(.narrow, h1) {
+    flex-basis: 100%;
+  }
+  .channel .below {
+    margin-bottom: -1.5rem;
+  }
+}

@@ -1,0 +1,115 @@
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import type { AgentProps } from "./AgentsPage";
+import type { Agent } from "./agents";
+import { folderLines } from "./beforeWork";
+import { WhatToDo } from "./ComputerReadiness";
+import { createComputers, type Folder, type FolderList } from "./computers";
+import { Card, Note, SendButton } from "./design";
+import { useAnswer } from "./useAnswer";
+
+const isProblem = (result: FolderList) => !result.ok;
+
+/**
+ * The folders that agents on this agent's computer may work in. Here the owner can only take one
+ * back. Approving needs a command on the computer itself.
+ */
+export function AgentFolders(props: AgentProps & { agent: Agent }) {
+  const { agent, workspace, accountId, live, onSessionEnded } = props;
+  const { computerId } = agent;
+  const mine = agent.ownerId === accountId;
+  const id = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [message, setMessage] = useState("");
+  const api = useMemo(
+    () =>
+      createComputers(
+        window.location.origin,
+        workspace.id,
+        accountId,
+        onSessionEnded,
+      ),
+    [workspace.id, accountId, onSessionEnded],
+  );
+  const load = useCallback(() => api.folders(computerId), [api, computerId]);
+  const [result, , reload] = useAnswer<FolderList>(load, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (["computers", "projects", "reload", "back"].includes(news.kind))
+          reload();
+      }),
+    [live, reload],
+  );
+
+  function removed(folder: Folder) {
+    setMessage(`No new work starts in ${folder.name}.`);
+    reload();
+    heading.current?.focus(); // the button is gone
+  }
+
+  return (
+    <section className="agents-users" aria-labelledby={id}>
+      <h2 id={id} ref={heading} tabIndex={-1}>
+        Approved folders
+      </h2>
+      <p className="quiet">
+        Agents on {agent.computerName} may work only in copies of these folders.
+      </p>
+      {result && !result.ok && <Note kind="problem">{result.message}</Note>}
+      {result?.ok && result.folders.length === 0 && <p>None yet.</p>}
+      {result?.ok && result.folders.length > 0 && (
+        <Card>
+          <ul className="rows members">
+            {result.folders.map((folder) => (
+              <li key={folder.projectId}>
+                <div className="agents-folder">
+                  <span>
+                    <strong>{folder.prefix}</strong> {folder.projectName}
+                  </span>
+                  <span className="quiet">
+                    {folder.name}
+                    {folder.removed &&
+                      ". Removed. The computer confirms it when it's online."}
+                  </span>
+                </div>
+                {mine && !folder.removed && (
+                  <SendButton
+                    send={() => api.removeFolder(computerId, folder.projectId)}
+                    onDone={() => removed(folder)}
+                  >
+                    <span>
+                      Remove
+                      <span className="w-hidden-text">
+                        {" "}
+                        the folder for {folder.prefix}
+                      </span>
+                    </span>
+                  </SendButton>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      {mine && agent.status !== "needs_computer" && (
+        <div>
+          {folderLines(props.projects, result?.ok ? result.folders : []).map(
+            (line) => (
+              <WhatToDo key={line.text} line={line} />
+            ),
+          )}
+        </div>
+      )}
+      <div aria-live="polite">
+        {message && <Note kind="good">{message}</Note>}
+      </div>
+    </section>
+  );
+}

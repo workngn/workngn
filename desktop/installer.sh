@@ -1,0 +1,55 @@
+#!/bin/bash
+# Packs the built app into the file that people download: a disk image with the app and a link to the
+# Applications folder. build.sh calls it. Not Tauri's own packer, because that one moves windows in the Finder.
+set -euo pipefail
+target=$1 name=$2
+here=$(cd "$(dirname "$0")" && pwd)
+app=$target/release/bundle/macos/Workngn.app
+info() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
+[ "$(info CFBundleIdentifier)" = ai.workngn.desktop ] || { echo "This isn't the real app."; exit 1; }
+codesign --verify --deep --strict "$app"
+kind=$(lipo -archs "$app/Contents/MacOS/workngn")
+[ "$kind" = "$(lipo -archs "$app/Contents/MacOS/workbench-runner")" ] || { echo "The app and its runner are for different Macs."; exit 1; }
+case $kind in arm64) kind=apple ;; x86_64) kind=intel ;; *) kind=mac ;; esac
+[ "$name" = - ] && end=-unsigned || end=
+mkdir -p "$target/installer"
+file=$target/installer/Workngn-$(info CFBundleShortVersionString)-$kind$end.dmg
+
+work=$(mktemp -d) open=
+finish() {
+  [ ! -d "$work/look/Workngn.app" ] || hdiutil detach -quiet "$work/look"
+  [ -z "$open" ] || hdiutil detach -quiet "$open"
+  rm -rf "$work"
+}
+trap finish EXIT
+mkdir "$work/inside" "$work/look"
+ditto "$app" "$work/inside/Workngn.app"
+ln -s /Applications "$work/inside/Applications"
+mkdir "$work/inside/.background"
+cp "$here/installer-background/background.tiff" "$work/inside/.background/"
+
+# The look of the window has to be written into the image while it's open under its real name.
+[ ! -e /Volumes/Workngn ] || { echo "Another Workngn installer is open. Eject it first."; exit 1; }
+hdiutil create -quiet -fs HFS+ -format UDRW -volname Workngn -srcfolder "$work/inside" "$work/draft.dmg"
+hdiutil attach -quiet -nobrowse -noautoopen "$work/draft.dmg"
+open=/Volumes/Workngn
+node "$here/installer-background/window.mjs" "$open"
+hdiutil detach -quiet "$open"
+open=
+hdiutil convert -quiet -ov -format UDZO -o "$file" "$work/draft.dmg"
+
+if [ "$name" != - ]; then
+  codesign --sign "$name" --timestamp "$file"
+  # Apple looks at it. WORKNGN_NOTARY is the name under which the keychain keeps the sign-in for that.
+  xcrun notarytool submit "$file" --keychain-profile "$WORKNGN_NOTARY" --wait
+  xcrun stapler staple "$file"
+  spctl --assess --type open --context context:primary-signature "$file"
+fi
+
+# Looks inside, like a person who opens it, but without a window.
+hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/look" "$file"
+codesign --verify --deep --strict "$work/look/Workngn.app"
+[ "$(readlink "$work/look/Applications")" = /Applications ]
+[ -s "$work/look/.DS_Store" ] && [ -s "$work/look/.background/background.tiff" ]
+echo "$file ($(du -h "$file" | cut -f1 | tr -d ' '))"
+[ "$name" != - ] || echo "It isn't signed, so the Mac blocks it until the person allows it in the system settings."

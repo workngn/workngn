@@ -1,0 +1,129 @@
+import { type Problems, tooLong } from "./newTickets";
+import { sameText, type Ticket, type Tickets } from "./tickets";
+
+/** The new texts for a ticket. A missing one follows other people's changes. */
+export type Edit = {
+  title?: string;
+  description?: string;
+  version?: number; // of the description that the new one started from
+  busy: boolean;
+  problems: Problems;
+};
+export type TicketEdits = ReturnType<typeof createTicketEdits>;
+
+const nothing: Edit = { busy: false, problems: {} };
+
+/**
+ * Keeps the unsaved texts of tickets, also while the person looks at another page. A save goes on
+ * meanwhile, and its answer changes the text that is here, not a form that is no longer shown.
+ */
+export function createTicketEdits(change: Tickets["change"]) {
+  const edits = new Map<string, Edit>();
+  const listeners = new Set<() => void>();
+
+  /** Always the same object until something changes. */
+  const read = (ticketId: string) => edits.get(ticketId) ?? nothing;
+
+  function put(ticketId: string, part: Partial<Edit>) {
+    const edit = { ...read(ticketId), ...part };
+    if (edit.busy || isTyped(edit)) edits.set(ticketId, edit);
+    else edits.delete(ticketId);
+    for (const listener of listeners) listener();
+  }
+
+  return {
+    read,
+    /** All that was typed and isn't saved yet. */
+    drafts: () =>
+      [...edits.values()]
+        .flatMap(({ title, description }) => [title ?? "", description ?? ""])
+        .filter((text) => text.trim() !== ""),
+    isEmpty: () => ![...edits.values()].some(isTyped),
+    subscribe(listener: () => void) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    type(ticket: Ticket, field: "title" | "description", text: string) {
+      const old = read(ticket.id);
+      // The saved text is nothing to save, unless a save is about to replace it.
+      const same = text === (ticket[field] ?? "") && !old.busy;
+      const version = old.version ?? ticket.descriptionVersion;
+      put(ticket.id, {
+        [field]: same ? undefined : text,
+        problems: { ...old.problems, [field]: undefined },
+        ...(field === "description" && {
+          version: same ? undefined : version,
+        }),
+      });
+    },
+    /** The person has seen the other description, and wants their own. They still have to save it. */
+    keepMine: (ticket: Ticket) =>
+      put(ticket.id, { version: ticket.descriptionVersion, problems: {} }),
+    takeTheirs: (ticketId: string) =>
+      put(ticketId, { description: undefined, version: undefined }),
+    discard: (ticketId: string) => {
+      put(ticketId, {
+        title: undefined,
+        description: undefined,
+        version: undefined,
+        problems: {},
+      });
+    },
+    /** Saves what is different, once at a time. Returns the ticket as it is now. */
+    async save(ticketId: string): Promise<Ticket | undefined> {
+      const sent = read(ticketId);
+      if (sent.busy || !isTyped(sent)) return undefined;
+      const { title, description, version } = sent;
+      const problems = tooLong(title ?? "", description ?? "");
+      if (problems) {
+        put(ticketId, { problems });
+        return undefined;
+      }
+      put(ticketId, { busy: true, problems: {} });
+      const result = await change(ticketId, {
+        ...(title !== undefined && { title }),
+        ...(description !== undefined && {
+          description,
+          descriptionVersion: version,
+        }),
+      });
+      const now = read(ticketId);
+      if (!result.ok) {
+        const other = result.message;
+        put(ticketId, { busy: false, problems: { ...now.problems, other } });
+        return undefined;
+      }
+      // What they typed in the meantime stays.
+      const kept =
+        now.description === description ? undefined : now.description;
+      // After a new title alone, the answer can hold a description that they haven't seen.
+      const startedFrom =
+        description === undefined
+          ? now.version
+          : result.ticket.descriptionVersion;
+      put(ticketId, {
+        busy: false,
+        title: now.title === title ? undefined : now.title,
+        description: kept,
+        version: kept === undefined ? undefined : startedFrom,
+      });
+      return result.ticket;
+    },
+  };
+}
+
+export const isTyped = ({ title, description }: Edit) =>
+  title !== undefined || description !== undefined;
+
+/** Whether someone else saved another description after the person started theirs. */
+export function inConflict(edit: Edit, ticket: Ticket): boolean {
+  const { description, version, busy } = edit;
+  return (
+    !busy && // the new version may be their own
+    description !== undefined &&
+    version !== ticket.descriptionVersion &&
+    !sameText(description, ticket.description ?? "")
+  );
+}

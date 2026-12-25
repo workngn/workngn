@@ -1,0 +1,155 @@
+import { type BrowserContext, expect, type Page } from "@playwright/test";
+import { startTeam, test } from "./journey";
+
+type Shown = { title: string; body: string; onclick?: () => void };
+type Pretending = Window & { shown: Shown[]; asked: number };
+
+/**
+ * Replaces the browser's notifications with pretend ones, in every tab, so that no test can bring
+ * up a real question or a real notification. The tabs share the answer, as real ones do.
+ */
+async function pretend(context: BrowserContext, answer: "granted" | "denied") {
+  await context.addInitScript((answer) => {
+    const page = window as unknown as Pretending;
+    page.shown = [];
+    page.asked = 0;
+    class Pretend {
+      static get permission() {
+        return localStorage.getItem("pretend") ?? "default";
+      }
+      static async requestPermission() {
+        page.asked++;
+        localStorage.setItem("pretend", answer);
+        return answer;
+      }
+      onclick?: () => void;
+      body: string;
+      constructor(
+        public title: string,
+        options: { body: string },
+      ) {
+        this.body = options.body;
+        page.shown.push(this);
+      }
+      close() {}
+    }
+    Object.defineProperty(window, "Notification", { value: Pretend });
+  }, answer);
+}
+
+const shownIn = async (...pages: Page[]) => {
+  const lists = await Promise.all(
+    pages.map((page) =>
+      page.evaluate(() =>
+        (window as unknown as Pretending).shown.map(
+          ({ title, body }) => `${title}: ${body}`,
+        ),
+      ),
+    ),
+  );
+  return lists.flat();
+};
+
+/** How many events the tabs have dealt with, shown or not. */
+const dealtWith = (page: Page) =>
+  page.evaluate(
+    () => JSON.parse(localStorage.getItem("workngn-told") ?? "[]").length,
+  );
+
+test("Bo allows notifications, gets each one once, and pauses them", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await pretend(page.context(), "granted");
+  await page.reload();
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  await page.getByRole("link", { name: "Notification settings" }).click();
+  await expect(bo.heading("Notifications")).toBeVisible();
+  const asked = () =>
+    page.evaluate(() => (window as unknown as Pretending).asked);
+  expect(await asked()).toBe(0); // only the button asks
+  await bo.button("Allow notifications").click();
+  await expect(
+    page.getByText("This browser may show notifications."),
+  ).toBeVisible();
+  expect(await asked()).toBe(1);
+
+  // Two tabs, and Bo looks at neither the channel nor the inbox.
+  const second = await page.context().newPage();
+  await second.goto(page.url());
+  await expect(
+    second.getByText("This browser may show notifications."),
+  ).toBeVisible();
+  await expect(second.getByRole("link", { name: /^# general/ })).toBeVisible();
+  await expect(
+    second.getByRole("heading", { name: "On all your devices" }),
+  ).toBeVisible();
+  await ana.say("<@channel> **One** thing");
+  await expect.poll(() => shownIn(page, second)).toHaveLength(1);
+  const first = "Ana mentioned you in #general: @channel One thing";
+  expect(await shownIn(page, second)).toEqual([first]);
+
+  // Now he looks at the channel in one of them.
+  await second.getByRole("link", { name: /^# general/ }).click();
+  await ana.say("<@channel> Two");
+  await expect.poll(() => dealtWith(page)).toBe(2);
+  await second.getByRole("link", { name: "Members" }).click();
+  await ana.say("<@channel> Three");
+  await expect.poll(() => dealtWith(page)).toBe(3);
+  await expect
+    .poll(() => shownIn(page, second).then((all) => all.sort()))
+    .toEqual([first, first.replace("One thing", "Three")]);
+  await second.close();
+
+  // A pause ends them, and the inbox goes on.
+  await bo.button("1 hour").click();
+  await expect(page.getByText(/^Paused until /)).toBeVisible();
+  const before = await shownIn(page);
+  await ana.say("<@channel> Four");
+  const inbox = page.getByRole("link", { name: /^Inbox/ });
+  await expect(inbox).toHaveAccessibleName("Inbox 4 waiting for you");
+  await bo.button("Turn on again").click();
+  await expect(
+    page.getByText("Notifications from this workspace are on."),
+  ).toBeVisible();
+  await ana.say("<@channel> Five");
+  const last = first.replace("One thing", "Five");
+  await expect.poll(() => shownIn(page)).toEqual([...before, last]);
+
+  // Without the text, nobody can read along.
+  await page.getByLabel(/^Show the message in notifications/).uncheck();
+  await expect(page.getByLabel(/^Show the message/)).not.toBeChecked();
+  await ana.say("<@channel> Six");
+  const silent = "New message in Workngn: ";
+  await expect.poll(() => shownIn(page)).toEqual([...before, last, silent]);
+
+  // A click leads to the message.
+  await page.evaluate(() =>
+    (window as unknown as Pretending).shown.at(-1)?.onclick?.(),
+  );
+  await expect(page).toHaveURL(/\/c\/[^/]+\/t\/[^/]+$/);
+
+  // Turned off stays off.
+  await inbox.click();
+  await page.getByRole("link", { name: "Notification settings" }).click();
+  await bo.button("Turn off").click();
+  const off = page.getByText("Notifications from this workspace are off.");
+  await expect(off).toBeVisible();
+  await page.reload();
+  await expect(off).toBeVisible();
+});
+
+test("a browser that blocks them says how to change that", async ({ open }) => {
+  const ana = await open("Ana");
+  await pretend(ana.page.context(), "denied");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await ana.page.getByRole("link", { name: /^Inbox/ }).click();
+  await ana.page.getByRole("link", { name: "Notification settings" }).click();
+  await ana.button("Allow notifications").click();
+  await expect(
+    ana.page.getByText("This browser blocks notifications from Workngn."),
+  ).toBeVisible();
+  await expect(ana.button("Allow notifications")).toBeHidden();
+});

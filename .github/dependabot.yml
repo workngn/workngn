@@ -1,0 +1,57 @@
+# New versions of what we use: once a month, and one pull request for each kind. Security fixes can come in between.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      actions: { patterns: ["*"] }
+
+  - package-ecosystem: gomod
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      go: { patterns: ["*"] }
+
+  # It covers pnpm too. Together, because the page and the website use the same versions of the same tools.
+  - package-ecosystem: npm
+    directories: ["/web", "/website", "/desktop/tool"]
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      pnpm: { patterns: ["*"] }
+
+  # The generator of the page's types doesn't work with TypeScript 7 yet: docs/decisions/0006-openapi.md
+  - package-ecosystem: npm
+    directory: /api/types
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    ignore:
+      - { dependency-name: typescript, update-types: ["version-update:semver-major"] }
+    groups:
+      generator: { patterns: ["*"] }
+
+  # The images for people's own servers. A new main version of Node or Postgres has to follow in other files too, and
+  # scripts/check-versions.sh fails until it does. A new Postgres also needs a way for existing data, so don't just merge it.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      images: { patterns: ["*"] }
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      images: { patterns: ["*"] }
+
+  - package-ecosystem: cargo
+    directory: /desktop
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 1
+    groups:
+      cargo: { patterns: ["*"] }

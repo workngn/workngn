@@ -1,0 +1,496 @@
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
+import { Link, useLocation } from "react-router";
+import { AgentTextView } from "./AgentText";
+import { newestOf, nextOf, resultOf } from "./accept";
+import {
+  type Agent,
+  type AgentList,
+  type Agents,
+  usableAgents,
+} from "./agents";
+import type { Computer, ComputerList, Computers } from "./computers";
+import { costWords, totalWords } from "./costWords";
+import {
+  Card,
+  Disclosure,
+  type RunFact,
+  RunFold,
+  RunHead,
+  RunResult,
+  RunSummary,
+  SendButton,
+} from "./design";
+import type { Live } from "./live";
+import { runModelWords } from "./models";
+import { lookOf } from "./questions";
+import { ReadChanges } from "./ReadChanges";
+import { RunCalls } from "./RunCalls";
+import { canTalk, DecisionOnTicket } from "./RunDecision";
+import { RunLogView } from "./RunLogView";
+import { RunQuestion } from "./RunQuestion";
+import { RunRequests } from "./RunRequests";
+import {
+  canWake,
+  runAnchor,
+  runWords,
+  sentWords,
+  stateWords,
+} from "./runWords";
+import { saidBy, seenWords } from "./summaryWords";
+import type {
+  Run,
+  RunList,
+  SentResult,
+  Ticket,
+  TicketResult,
+  Tickets,
+  Work,
+} from "./tickets";
+import { useAnswer } from "./useAnswer";
+import { workWords } from "./workWords";
+
+const isProblem = (result: { ok: boolean }) => !result.ok;
+
+/** The agents of the workspace, kept up to date. Their state says why a run waits. */
+export function useAgents(api: Agents, live: Live): Agent[] {
+  const [result, , reload] = useAnswer<AgentList>(api.list, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (["agents", "computers", "members", "reload"].includes(news.kind))
+          reload();
+      }),
+    [live, reload],
+  );
+  return result?.ok ? result.agents : [];
+}
+
+/** The computers of the workspace, kept up to date. They say whether agents can work there yet. */
+export function useComputers(api: Pick<Computers, "list">, live: Live) {
+  const [result, , reload] = useAnswer<ComputerList>(api.list, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (["computers", "reload"].includes(news.kind)) reload();
+      }),
+    [live, reload],
+  );
+  return result?.ok ? result.computers : [];
+}
+
+type Props = {
+  ticketId: string;
+  address: string; // of the ticket's page
+  status: Ticket["status"];
+  name: string; // such as APP-12
+  base: string; // the workspace's address, such as "/w/123"
+  home: string; // the project's home channel, which the news about its runs belong to
+  agents: Agent[];
+  computers: Computer[];
+  accountId: string;
+  api: Tickets;
+  live: Live;
+  /** Gets the runs whenever they change, and a way to load them again. */
+  onRuns?: (runs: Run[], reload: () => void) => void;
+  /** Moves the ticket back to Todo, which asks before the agent starts. Only if the newest run needs it. */
+  retry?: () => Promise<TicketResult>;
+};
+
+/** What agents did for a ticket, the newest run first. Without any run, nothing is shown. */
+export function TicketRuns(props: Props) {
+  const { ticketId, name, base, home, agents, accountId, api, live } = props;
+  const { retry, computers } = props;
+  const ask = useCallback(() => api.runs(ticketId), [api, ticketId]);
+  const [result, , reload] = useAnswer<RunList>(ask, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (news.kind === "tickets" && news.home !== home) return;
+        if (["tickets", "channels", "computers", "reload"].includes(news.kind))
+          reload();
+      }),
+    [live, home, reload],
+  );
+  const { onRuns } = props;
+  useEffect(() => {
+    if (result?.ok) onRuns?.(result.runs, reload);
+  }, [result, reload, onRuns]);
+  const { hash, key: visit } = useLocation();
+  const linked = useRef<HTMLLIElement>(null); // the run that a link leads to, such as #run-2
+  const loaded = result !== undefined;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a second click on the same link leads there again
+  useEffect(() => {
+    if (loaded) linked.current?.focus();
+  }, [loaded, visit]);
+  const list = useRef<HTMLOListElement>(null);
+  const news = useStateNews(result?.ok ? stateNews(result.runs[0]) : undefined);
+  const works =
+    result?.ok && result.runs.some((run) => run.state === "working");
+  const now = useNow(works === true);
+  // It must be there before the first run starts. Otherwise a screen reader doesn't say it.
+  const spoken = (
+    <p className="w-hidden-text" role="status">
+      {news}
+    </p>
+  );
+  if (!result?.ok || result.runs.length === 0) return spoken;
+  const total = totalWords(result.runs);
+  return (
+    <section aria-labelledby="ticket-runs">
+      {spoken}
+      <h2 id="ticket-runs">Work by agents</h2>
+      {(total || result.runs.some((run) => run.cost)) && (
+        <p className="w-run-more">
+          {total && `${total}. `}These costs are estimates. The bill can be
+          different.
+        </p>
+      )}
+      <Card>
+        <ol className="ticket-runs" ref={list}>
+          {result.runs.map((run, index) => {
+            const agent = agents.find((one) => one.id === run.agent.id);
+            const isLinked = hash === `#${runAnchor(run.number)}`;
+            return (
+              <li
+                key={run.id}
+                ref={isLinked ? linked : undefined}
+                tabIndex={-1}
+              >
+                <OneRun
+                  run={run}
+                  now={now}
+                  open={
+                    index === 0 ||
+                    isActive(run) ||
+                    isLinked ||
+                    // People can still accept it, so they must see it.
+                    (run === resultOf(result.runs) && !run.accepted)
+                  }
+                  reason={
+                    <>
+                      {runWords(run, agent, name, accountId, computers)}
+                      {canWake(run, agent, accountId, computers) && (
+                        <>
+                          {" "}
+                          <code>workbench-runner run</code>{" "}
+                          <Link to={`${base}/computers`}>See Computers</Link>
+                        </>
+                      )}
+                    </>
+                  }
+                  action={
+                    canStop(run, agents, accountId) ? (
+                      <SendButton
+                        send={() => api.stop(run.id)}
+                        onDone={() => {
+                          // The button goes away now, and the keyboard would have to start again at the top.
+                          const row = list.current?.children[index];
+                          if (
+                            row instanceof HTMLElement &&
+                            row.contains(document.activeElement)
+                          )
+                            row.focus();
+                          reload();
+                        }}
+                      >
+                        Stop
+                        <span className="w-hidden-text"> {run.agent.name}</span>
+                      </SendButton>
+                    ) : (
+                      retry &&
+                      index === 0 &&
+                      !isActive(run) &&
+                      mayUse(run, agents, accountId) && (
+                        <SendButton send={retry} onDone={reload}>
+                          Retry
+                          <span className="w-hidden-text">
+                            {" "}
+                            with {run.agent.name}
+                          </span>
+                        </SendButton>
+                      )
+                    )
+                  }
+                >
+                  <RunQuestion {...props} run={run} onChange={reload} />
+                  {run.messages && (
+                    <Messages
+                      run={run}
+                      sent={run.messages}
+                      api={api}
+                      address={props.address}
+                      open={canTalk(run, run === newestOf(result.runs))}
+                    />
+                  )}
+                  <ReadChanges run={run} address={props.address} />
+                  {/* Before an answer, its words belong to the question. After it, they are old. */}
+                  {run.summary && !goesOnAfterAnswer(run) && (
+                    <Summary run={run} summary={run.summary} />
+                  )}
+                  {run.work && <Result work={run.work} on={run.computerName} />}
+                  <DecisionOnTicket
+                    run={run}
+                    newest={run === newestOf(result.runs)}
+                    latest={run === resultOf(result.runs)}
+                    status={props.status}
+                    name={name}
+                    agents={agents}
+                    accountId={accountId}
+                    api={api}
+                    live={live}
+                    home={home}
+                    ticketId={ticketId}
+                    address={props.address}
+                    next={nextOf(run, result.runs)}
+                    know={[]}
+                    onChange={reload}
+                  />
+                  {run.takenAt && (
+                    <>
+                      {run.workspace && (
+                        <RunRequests run={run} api={api} base={base} />
+                      )}
+                      {run.connectedTools && <RunCalls run={run} api={api} />}
+                      <Log run={run} api={api} />
+                      <Sent run={run} api={api} />
+                    </>
+                  )}
+                </OneRun>
+              </li>
+            );
+          })}
+        </ol>
+      </Card>
+    </section>
+  );
+}
+
+/** What a screen reader says when the newest run changes. It says nothing about how it was at the start. */
+function useStateNews(now: string | undefined): string {
+  const known = useRef<string>(undefined);
+  const [news, setNews] = useState("");
+  useEffect(() => {
+    if (now === undefined || known.current === now) return;
+    if (known.current !== undefined) setNews(now);
+    known.current = now;
+  }, [now]);
+  return news;
+}
+
+const stateNews = (run: Run | undefined) =>
+  run ? `Run ${run.number} by ${run.agent.name}: ${stateWords[run.state]}` : "";
+
+/** What people sent to the agent while it worked, and whether it has it. */
+function Messages(props: {
+  run: Run;
+  sent: NonNullable<Run["messages"]>;
+  api: Tickets;
+  address: string; // of the ticket's page
+  open: boolean; // whether people can still comment on the result
+}) {
+  const { run, sent, open } = props;
+  return (
+    <ul
+      className="w-run-more run-messages"
+      aria-label={`Sent to ${run.agent.name}`}
+    >
+      {sent.map((one) => (
+        <li key={one.number}>
+          {sentWords(one, run.agent.name)}
+          {open && one.state === "late" && !one.gone && (
+            <LateMessage {...props} message={one} />
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The agent had ended before it got this. As a comment, it goes along when someone sends the result back. */
+function LateMessage(props: {
+  run: Run;
+  message: NonNullable<Run["messages"]>[number];
+  api: Tickets;
+  address: string;
+}) {
+  const { run, message, api, address } = props;
+  const [added, setAdded] = useState(false);
+  const place = useRef<HTMLDivElement>(null);
+  const hasPage = run.work?.saved === true && run.work.files > 0;
+  return (
+    <div ref={place} tabIndex={-1}>
+      {added ? (
+        <>
+          It's a comment on the result now.{" "}
+          {hasPage && (
+            <Link to={`${address}/changes/${run.number}`}>
+              See the comments
+            </Link>
+          )}
+        </>
+      ) : (
+        <SendButton
+          // The message's own ID, so the same message never becomes two comments.
+          send={() =>
+            api.comments.add(
+              run.id,
+              message.messageId,
+              `${message.author} wrote: ${message.text}`,
+            )
+          }
+          onDone={() => {
+            flushSync(() => setAdded(true));
+            place.current?.focus(); // the button is gone
+          }}
+        >
+          Add as a comment
+        </SendButton>
+      )}
+    </div>
+  );
+}
+
+const isActive = (run: Run) =>
+  ["waiting", "working", "paused"].includes(run.state);
+
+const goesOnAfterAnswer = (run: Run) =>
+  isActive(run) && run.question?.answer !== undefined;
+
+/** The time, again every half a minute while something works, so "for 4 min" stays true. */
+function useNow(works: boolean): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!works) return;
+    setNow(new Date());
+    const timer = setInterval(() => setNow(new Date()), 30_000);
+    return () => clearInterval(timer);
+  }, [works]);
+  return now;
+}
+
+type OneRunProps = {
+  run: Run;
+  now: Date;
+  open: boolean; // the newest one, and each that still waits or works
+  reason: ReactNode;
+  action: ReactNode;
+  children: ReactNode;
+};
+
+/** A run, whole or closed to one line. The result names the computer too, so it's named only once. */
+function OneRun({ run, now, open, reason, action, children }: OneRunProps) {
+  const took = costWords(run, now);
+  const head = {
+    agent: run.agent.name,
+    number: run.number,
+    state: lookOf(run),
+  };
+  const model = runModelWords(run);
+  const started = `Started by ${run.starter.name}${run.computerName && !run.work ? ` on ${run.computerName}` : ""}${run.continues ? `. It goes on from run ${run.continues}` : ""}${model && `. ${model}`}`;
+  if (open)
+    return (
+      <>
+        <RunHead {...head} detail={took} reason={reason} actions={action}>
+          {started}
+        </RunHead>
+        {children}
+      </>
+    );
+  return (
+    <RunFold
+      {...head}
+      detail={timeFormat.format(new Date(run.endedAt ?? run.createdAt))}
+      reason={reason}
+      more={took ? `${started}. It ended ${took}.` : started}
+    >
+      {children}
+    </RunFold>
+  );
+}
+
+const timeFormat = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  hour: "numeric",
+  minute: "2-digit",
+});
+
+function Summary(props: { run: Run; summary: NonNullable<Run["summary"]> }) {
+  const { run, summary } = props;
+  return (
+    <RunSummary
+      name={saidBy(run.agent.name, run.state)}
+      said={summary.said}
+      more={summary.cut && "This message was longer. The log has more of it."}
+      seen={seenWords(run.agent.name, summary)}
+      commands={summary.commands}
+    />
+  );
+}
+
+function Result({ work, on }: { work: Work; on: string | undefined }) {
+  const { line, careful, notes } = workWords(work);
+  const facts: RunFact[] = [];
+  if (work.saved && work.files > 0)
+    facts.push({ name: "Branch", value: work.branch, copy: true });
+  if (work.folder) facts.push({ name: "Folder", value: work.folder });
+  if (on) facts.push({ name: "Computer", value: on });
+  return (
+    <RunResult facts={facts} note={notes.join(" ")} warning={careful.join(" ")}>
+      {line}
+    </RunResult>
+  );
+}
+
+/**
+ * The log is open while the agent works, because that's when people want to follow it. Afterwards the
+ * result counts, so it closes, unless the person has opened or closed it themselves.
+ */
+function Log({ run, api }: { run: Run; api: Tickets }) {
+  const [chosen, setChosen] = useState<boolean>();
+  const works = run.state === "working" || run.state === "paused"; // a question doesn't end it
+  const open = chosen ?? works;
+  return (
+    <Disclosure
+      name="Log"
+      open={open}
+      onToggle={(event) => {
+        // The browser also reports what the page itself did.
+        const now = event.currentTarget.open;
+        if (now !== open) setChosen(now);
+      }}
+    >
+      {open && <RunLogView run={run} api={api} />}
+    </Disclosure>
+  );
+}
+
+/** What the agent got to read. It's asked for each time someone opens it, because texts can go away. */
+function Sent({ run, api }: { run: Run; api: Tickets }) {
+  const [result, setResult] = useState<SentResult>();
+  return (
+    <Disclosure
+      name={`What ${run.agent.name} received`}
+      onToggle={async (event) => {
+        if (event.currentTarget.open) setResult(await api.sent(run.id));
+      }}
+    >
+      {result?.ok && <AgentTextView text={result.text} tool={run.tool} />}
+      {result && !result.ok && <p role="alert">{result.message}</p>}
+    </Disclosure>
+  );
+}
+
+/** The server checks it too. */
+const canStop = (run: Run, agents: Agent[], accountId: string) =>
+  isActive(run) && !run.stopping && mayUse(run, agents, accountId);
+
+const mayUse = (run: Run, agents: Agent[], accountId: string) =>
+  usableAgents(agents, accountId).some((one) => one.id === run.agent.id);

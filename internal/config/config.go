@@ -1,0 +1,191 @@
+// Package config reads the server's settings from the environment.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net"
+	"net/mail"
+	"net/netip"
+	"net/url"
+	"strconv"
+	"strings"
+	"unicode"
+
+	"workbench/internal/secrets"
+)
+
+// Config holds the server's settings.
+type Config struct {
+	DatabaseURL string
+	ListenAddr  string
+	OpenSignUp  bool   // anyone may create an account, not only the first person
+	PublicURL   string // where people open the page, without a slash at the end
+	Mail        Mail
+	// SecretsKey encrypts secrets in the database. It isn't checked here, because the server also
+	// works without it, or with a broken one. Only what needs it says so.
+	SecretsKey secrets.Text
+	// AILocalServices are the addresses in a private network that AI services may have.
+	AILocalServices []netip.AddrPort
+	// ToolsLocalAddresses are the same for connected tools.
+	ToolsLocalAddresses []netip.AddrPort
+	Files               Files
+	// TrustedProxies are the programs in front of the server that say truthfully who the visitor is.
+	TrustedProxies []netip.Prefix
+}
+
+// Files says where uploaded files are. Without a Folder, nobody can upload any.
+type Files struct {
+	Folder string
+	Limit  int64 // bytes that all of them together may have
+}
+
+// Mail says how to send email. Without a Server, there is no email.
+type Mail struct {
+	Server         string // name and port
+	User, Password string // may both be empty
+	From           string // the sender's address
+}
+
+// Load reads the settings through getenv, which is os.Getenv in the real program.
+func Load(getenv func(string) string) (Config, error) {
+	config := Config{
+		DatabaseURL: getenv("DATABASE_URL"),
+		ListenAddr:  getenv("LISTEN_ADDR"),
+	}
+	if config.DatabaseURL == "" {
+		return Config{}, errors.New("DATABASE_URL is not set. It is the address of the Postgres database")
+	}
+	if config.ListenAddr == "" {
+		config.ListenAddr = "127.0.0.1:8080" // only this computer can connect
+	}
+	switch value := getenv("OPEN_SIGN_UP"); value {
+	case "", "false":
+	case "true":
+		config.OpenSignUp = true
+	default:
+		return Config{}, fmt.Errorf("OPEN_SIGN_UP must be true or false, not %q", value)
+	}
+	var err error
+	if config.PublicURL, err = publicURL(getenv("PUBLIC_URL")); err != nil {
+		return Config{}, err
+	}
+	config.Mail = Mail{
+		Server: getenv("MAIL_SERVER"), User: getenv("MAIL_USER"), Password: getenv("MAIL_PASSWORD"), From: getenv("MAIL_FROM"),
+	}
+	if err := config.checkMail(); err != nil {
+		return Config{}, err
+	}
+	if key := getenv("SECRETS_KEY"); key != "" {
+		config.SecretsKey = secrets.NewText(key)
+	}
+	if config.AILocalServices, err = localAddresses(getenv, "AI_LOCAL_SERVICES"); err != nil {
+		return Config{}, err
+	}
+	if config.ToolsLocalAddresses, err = localAddresses(getenv, "TOOLS_LOCAL_ADDRESSES"); err != nil {
+		return Config{}, err
+	}
+	if config.TrustedProxies, err = trustedProxies(getenv("TRUSTED_PROXIES")); err != nil {
+		return Config{}, err
+	}
+	if config.Files, err = filesFrom(getenv("FILES_FOLDER"), getenv("FILES_LIMIT_GB")); err != nil {
+		return Config{}, err
+	}
+	return config, nil
+}
+
+func filesFrom(folder, limit string) (Files, error) {
+	if folder == "" {
+		if limit != "" {
+			return Files{}, errors.New("FILES_FOLDER is not set, but FILES_LIMIT_GB is. Set the folder too")
+		}
+		return Files{}, nil
+	}
+	if limit == "" {
+		limit = "10"
+	}
+	number, err := strconv.ParseInt(limit, 10, 64)
+	if err != nil || number < 1 || number > 1_000_000 {
+		return Files{}, errors.New("FILES_LIMIT_GB must be a whole number from 1 to 1000000")
+	}
+	return Files{Folder: folder, Limit: number << 30}, nil
+}
+
+// localAddresses reads addresses like 192.168.1.20:11434, with commas between them. Names aren't
+// allowed, because a name can point somewhere else tomorrow.
+func localAddresses(getenv func(string) string, name string) (list []netip.AddrPort, err error) {
+	value := getenv(name)
+	if value == "" {
+		return nil, nil
+	}
+	for text := range strings.SplitSeq(value, ",") {
+		address, err := netip.ParseAddrPort(strings.TrimSpace(text))
+		if err != nil || address.Port() == 0 || address.Addr().Zone() != "" || address.Addr().Unmap().IsUnspecified() {
+			return nil, errors.New(name + " must be numeric addresses with a port, like 192.168.1.20:11434, with commas between them")
+		}
+		list = append(list, netip.AddrPortFrom(address.Addr().Unmap(), address.Port()))
+	}
+	return list, nil
+}
+
+// trustedProxies reads addresses and networks like 127.0.0.1 and 172.16.0.0/12, with commas between them.
+// Trusting everyone is refused, because then every visitor could invent an address.
+func trustedProxies(value string) (list []netip.Prefix, err error) {
+	if value == "" {
+		return nil, nil
+	}
+	for text := range strings.SplitSeq(value, ",") {
+		text = strings.TrimSpace(text)
+		network, err := netip.ParsePrefix(text)
+		if address, single := netip.ParseAddr(text); single == nil && address.Zone() == "" {
+			address = address.Unmap()
+			network, err = netip.PrefixFrom(address, address.BitLen()), nil
+		}
+		if err != nil || network.Bits() == 0 || network != network.Masked() || network.Addr().Is4In6() {
+			return nil, errors.New("TRUSTED_PROXIES must be numeric addresses or networks, like 127.0.0.1 or 172.16.0.0/12, with commas between them")
+		}
+		list = append(list, network)
+	}
+	return list, nil
+}
+
+// publicURL checks the address and removes a slash at the end. The error doesn't repeat the
+// address, because someone may have put a password in it.
+func publicURL(value string) (string, error) {
+	if value == "" {
+		return "", nil
+	}
+	address, err := url.Parse(strings.TrimSuffix(value, "/"))
+	if err != nil || address.Hostname() == "" || (address.Port() == "" && strings.HasSuffix(address.Host, ":")) ||
+		(address.Port() != "" && !validPort(address.Port())) || (address.Scheme != "https" && address.Scheme != "http") ||
+		address.String() != address.Scheme+"://"+address.Host {
+		return "", errors.New("PUBLIC_URL must look like https://chat.example.com, with nothing after the name and port")
+	}
+	return address.String(), nil
+}
+
+func validPort(port string) bool {
+	number, err := strconv.ParseUint(port, 10, 16) // 16 bits end at 65535, the highest port
+	return err == nil && number > 0
+}
+
+// checkMail finds half-finished mail settings. The errors never repeat a value.
+func (c Config) checkMail() error {
+	if c.Mail == (Mail{}) {
+		return nil
+	}
+	name, port, err := net.SplitHostPort(c.Mail.Server)
+	if err != nil || name == "" || strings.ContainsFunc(name, unicode.IsSpace) || !validPort(port) {
+		return errors.New("MAIL_SERVER must be a name and a port from 1 to 65535, like smtp.example.com:587, without spaces")
+	}
+	if _, err := mail.ParseAddress(c.Mail.From); err != nil {
+		return errors.New("MAIL_FROM must be an email address. Emails are sent from it")
+	}
+	if (c.Mail.User == "") != (c.Mail.Password == "") {
+		return errors.New("MAIL_USER and MAIL_PASSWORD belong together. Set both or neither")
+	}
+	if c.PublicURL == "" {
+		return errors.New("PUBLIC_URL is not set. Links in emails start with it")
+	}
+	return nil
+}

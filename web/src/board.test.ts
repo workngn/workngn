@@ -1,0 +1,151 @@
+import { expect, test } from "vitest";
+import {
+  type Columns,
+  findCard,
+  firstFilled,
+  inColumns,
+  neighbour,
+  putTicket,
+  spotAt,
+  step,
+  withMove,
+} from "./board";
+import type { Status, Ticket } from "./tickets";
+
+const ticket = (id: string, status: Status, place: string): Ticket => ({
+  id,
+  projectId: "p",
+  number: 1,
+  title: id,
+  status,
+  priority: "none",
+  creator: { id: "a", name: "Ana" },
+  createdAt: "2026-12-24T10:00:00Z",
+  channelId: "c",
+  threadId: "m",
+  version: 1,
+  descriptionVersion: 1,
+  place,
+});
+
+const tickets = [
+  ticket("c", "todo", "o"),
+  ticket("a", "todo", "n"),
+  ticket("x", "done", "n"),
+  ticket("b", "todo", "nn"),
+];
+const columns = inColumns(tickets, []);
+
+/** The board in one line, without empty columns. */
+const read = (all: Columns) =>
+  Object.entries(all)
+    .filter(([, cards]) => cards.length > 0)
+    .map(([status, cards]) => `${status} ${cards.map((one) => one.id)}`)
+    .join(" | ");
+
+test("each column has its tickets in the order of their places", () => {
+  expect(read(columns)).toBe("todo a,b,c | done x");
+  expect(findCard(columns, "b")).toEqual({ status: "todo", index: 1 });
+  expect(findCard(columns, "nobody")).toBeUndefined();
+});
+
+test("a phone opens on a column with something in it, work before what is over", () => {
+  const only = (...some: Status[]) =>
+    inColumns(
+      some.map((status) => ticket(status, status, "a")),
+      [],
+    );
+  expect(firstFilled(only("cancelled", "done", "in_review"))).toBe("in_review");
+  expect(firstFilled(only("backlog", "todo"))).toBe("todo");
+  expect(firstFilled(only("done"))).toBe("done");
+  expect(firstFilled(only())).toBe("todo");
+});
+
+test("a card goes below one ticket, else above the other, else to the top", () => {
+  const move = (below?: string, above?: string) =>
+    read(
+      withMove(columns, "x", {
+        status: "todo",
+        place: { ...(below && { below }), ...(above && { above }) },
+      }),
+    );
+  expect(move("a", "b")).toBe("todo a,x,b,c");
+  expect(move("gone", "c")).toBe("todo a,b,x,c");
+  expect(move("gone", "gone")).toBe("todo x,a,b,c");
+  expect(move()).toBe("todo x,a,b,c");
+  // A ticket that is gone changes nothing, and the card itself is no neighbour.
+  const spot = { status: "todo", place: {} } as const;
+  expect(withMove(columns, "gone", spot)).toBe(columns);
+  const own = { status: "todo", place: { below: "b", above: "c" } } as const;
+  expect(read(withMove(columns, "b", own))).toBe("todo a,b,c | done x");
+});
+
+test("a spot names both neighbours, and leaves out the card itself", () => {
+  expect(spotAt(columns, "x", "todo", 1)).toEqual({
+    status: "todo",
+    place: { below: "a", above: "b" },
+  });
+  expect(spotAt(columns, "a", "todo", 1)).toEqual({
+    status: "todo",
+    place: { below: "b", above: "c" },
+  });
+  expect(spotAt(columns, "a", "todo", 9).place).toEqual({ below: "c" });
+  expect(spotAt(columns, "a", "todo", -1).place).toEqual({ above: "b" });
+  expect(spotAt(columns, "a", "backlog", 3)).toEqual({
+    status: "backlog",
+    place: {},
+  });
+});
+
+test("every spot puts the card exactly there", () => {
+  for (const id of ["a", "b", "c", "x"])
+    for (const status of ["todo", "done", "backlog"] as const) {
+      const others = columns[status].filter((one) => one.id !== id).length;
+      for (let index = 0; index <= others; index++)
+        expect(
+          findCard(
+            withMove(columns, id, spotAt(columns, id, status, index)),
+            id,
+          ),
+        ).toEqual({ status, index });
+    }
+});
+
+test("waiting moves are made one after the other", () => {
+  const moves: [string, ReturnType<typeof spotAt>][] = [
+    ["x", { status: "todo", place: { below: "a" } }],
+    ["c", { status: "todo", place: { below: "x" } }],
+  ];
+  expect(read(inColumns(tickets, moves))).toBe("todo a,x,c,b");
+});
+
+test("the arrows move a picked card, also into an empty column", () => {
+  const go = (id: string, key: string) => {
+    const spot = step(columns, id, key);
+    return spot && read(withMove(columns, id, spot));
+  };
+  expect(go("b", "ArrowUp")).toBe("todo b,a,c | done x");
+  expect(go("b", "ArrowDown")).toBe("todo a,c,b | done x");
+  expect(go("a", "ArrowUp")).toBe("todo a,b,c | done x");
+  expect(go("c", "ArrowRight")).toBe("todo a,b | in_progress c | done x");
+  expect(go("x", "ArrowLeft")).toBe("todo a,b,c | in_review x");
+  expect(go("x", "Enter")).toBeUndefined();
+});
+
+test("the arrows go from card to card, and past empty columns", () => {
+  expect(neighbour(columns, "a", "ArrowDown")).toBe("b");
+  expect(neighbour(columns, "a", "ArrowUp")).toBeUndefined();
+  expect(neighbour(columns, "c", "ArrowRight")).toBe("x");
+  expect(neighbour(columns, "x", "ArrowLeft")).toBe("a");
+  expect(neighbour(columns, "x", "ArrowRight")).toBeUndefined();
+});
+
+test("an older answer about a ticket doesn't replace a newer one", () => {
+  const next = { ...ticket("a", "done", "n"), version: 2 };
+  const changed = putTicket(tickets, next);
+  expect(changed.find((one) => one.id === "a")).toBe(next);
+  expect(putTicket(changed, ticket("a", "todo", "n"))).toBe(changed);
+  const fresh = ticket("new", "todo", "a");
+  expect(putTicket(tickets, fresh)).toBe(tickets);
+  expect(putTicket(tickets, fresh, true)).toEqual([fresh, ...tickets]);
+});

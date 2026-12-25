@@ -1,0 +1,2627 @@
+/* The basic parts, as plain classes. Needs tokens.css. The React parts in parts.tsx
+   only put these classes on the right elements, so a plain page can use them too. */
+
+/* Button */
+.w-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--w-gap-small);
+  min-height: var(--w-control);
+  padding: 0.375rem 0.875rem; /* text of several lines keeps space above and below */
+  border: var(--w-border-width) solid var(--w-control-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  color: var(--w-text);
+  font: var(--w-weight-strong) 0.875rem / var(--w-line-text) var(--w-font-text);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--w-quick);
+}
+.w-button:hover {
+  background: var(--w-soft);
+}
+.w-button-main {
+  border-color: var(--w-action);
+  background: var(--w-action);
+  color: var(--w-on-action);
+}
+.w-button-main:hover {
+  border-color: var(--w-action-hover);
+  background: var(--w-action-hover);
+}
+.w-button-quiet {
+  padding-inline: var(--w-gap-tight);
+  border-color: transparent;
+  background: transparent;
+  color: var(--w-link);
+}
+.w-button-danger {
+  border-color: var(--w-problem);
+  color: var(--w-problem);
+}
+.w-button-danger:hover {
+  background: var(--w-problem-soft);
+}
+.w-button-large {
+  min-height: var(--w-target);
+  padding-inline: 1.25rem;
+  font-size: 1rem;
+}
+.w-button[aria-disabled="true"] {
+  border-color: var(--w-border);
+  background: var(--w-soft);
+  color: var(--w-quiet);
+  cursor: not-allowed;
+}
+.w-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+}
+
+/* A line that opens what is rarely needed */
+.w-details {
+  min-width: 0;
+}
+.w-details[open] {
+  flex: 1 1 100%;
+}
+.w-details > .w-details-name {
+  display: inline-flex;
+  gap: var(--w-gap-tight);
+  align-items: center;
+  width: fit-content;
+  min-height: var(--w-control);
+  padding: 0 var(--w-gap-tight);
+  border-radius: var(--w-corner);
+  color: var(--w-link);
+  font-size: 0.875rem;
+  font-weight: var(--w-weight-strong);
+  cursor: pointer;
+  list-style: none;
+}
+.w-details > .w-details-name::-webkit-details-marker {
+  display: none;
+}
+.w-details > .w-details-name:hover {
+  background: var(--w-soft);
+}
+.w-details > .w-details-name:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-details-sign {
+  display: inline-flex;
+}
+.w-details[open] > .w-details-name > .w-details-sign {
+  transform: rotate(90deg);
+}
+.w-details-body {
+  padding-top: var(--w-gap);
+}
+/* A link that stands among buttons */
+a.w-button {
+  text-decoration: none;
+}
+
+/* Field */
+.w-field {
+  display: grid;
+  gap: var(--w-gap-tight);
+}
+.w-field-label {
+  font-size: 0.875rem;
+  font-weight: var(--w-weight-strong);
+}
+.w-field-input {
+  width: 100%;
+  min-height: var(--w-control);
+  padding: 0.375rem 0.75rem;
+  border: var(--w-border-width) solid var(--w-control-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  color: var(--w-text);
+  font:
+    var(--w-weight-text) var(--w-size-field) / var(--w-line-text)
+    var(--w-font-text);
+}
+.w-field-input[aria-invalid="true"] {
+  border-color: var(--w-problem);
+  box-shadow: inset 0 0 0 1px var(--w-problem);
+}
+.w-field-hint,
+.w-field-problem {
+  margin: 0;
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+  color: var(--w-quiet);
+}
+.w-field-problem {
+  display: flex;
+  align-items: start;
+  gap: var(--w-gap-tight);
+  color: var(--w-problem);
+  font-weight: var(--w-weight-strong);
+}
+.w-field-problem svg {
+  flex: none; /* keeps its size beside text of two lines */
+  margin-top: 0.1875rem;
+}
+
+/* Label: a short word about a state, always with a sign in front */
+.w-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.625rem;
+  border-radius: var(--w-corner-round);
+  background: var(--w-soft);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  line-height: 1.25rem;
+  font-weight: var(--w-weight-strong);
+  white-space: nowrap;
+}
+.w-label-active {
+  background: var(--w-action-soft);
+  color: var(--w-link);
+}
+.w-label-good {
+  background: var(--w-good-soft);
+  color: var(--w-good);
+}
+.w-label-problem {
+  background: var(--w-problem-soft);
+  color: var(--w-problem);
+}
+.w-label-needs-you {
+  background: var(--w-needs-you);
+  color: var(--w-on-needs-you);
+}
+
+/* The word "Agent" next to an agent's name */
+.w-agent-word {
+  display: inline-block;
+  padding: 0 0.375rem;
+  border: var(--w-border-width) solid var(--w-control-border);
+  border-radius: var(--w-corner-small);
+  color: var(--w-quiet);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  font-weight: var(--w-weight-strong);
+}
+
+/* One of a few answers */
+.w-one-of {
+  display: grid;
+  justify-items: start;
+  margin: var(--w-gap-small) 0;
+  padding: 0;
+  border: 0;
+}
+.w-one-of-choice {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: baseline;
+  padding: 0.375rem 0;
+  font-weight: var(--w-weight-text);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.w-one-of-choice input {
+  flex: none;
+  margin: 0;
+  accent-color: var(--w-action);
+}
+/* For a finger, each answer is 44 px high, and as wide as the group. */
+@media (pointer: coarse) {
+  .w-one-of {
+    justify-items: stretch;
+  }
+  .w-one-of-choice {
+    padding-block: calc((var(--w-target) - var(--w-line-text)) / 2);
+  }
+}
+
+/* Choice of people: the chosen ones and the field share one box, the list opens below it. */
+.w-people-place {
+  position: relative;
+}
+.w-people-box {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight);
+  align-items: center;
+  min-height: var(--w-control);
+  padding: 0.1875rem 0.375rem;
+  border: var(--w-border-width) solid var(--w-control-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+}
+/* With a button beside the field. On a narrow screen the button stands below, and the open
+   list takes its own room between the two. */
+.w-people-beside {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--w-gap-small);
+  align-items: start;
+}
+@media (max-width: 30rem) {
+  .w-people-beside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .w-people-beside > .w-people-list {
+    position: static;
+    order: 1;
+    margin: 0;
+  }
+  .w-people-beside > .w-button {
+    order: 2;
+  }
+}
+.w-people-wrong {
+  border-color: var(--w-problem);
+  box-shadow: inset 0 0 0 1px var(--w-problem);
+}
+.w-people-chosen {
+  display: contents;
+  list-style: none;
+}
+.w-people-one {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 100%;
+  padding: 0.125rem 0.125rem 0.125rem 0.25rem;
+  border-radius: var(--w-corner-small);
+  background: var(--w-soft);
+  font-size: 0.875rem;
+  line-height: var(--w-line-text);
+  overflow-wrap: anywhere;
+}
+.w-people-remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-corner-small);
+  background: none;
+  color: var(--w-quiet);
+  cursor: pointer;
+}
+.w-people-remove:hover {
+  background: var(--w-border);
+  color: var(--w-text);
+}
+.w-people-input {
+  flex: 1 1 4rem;
+  min-width: 0;
+  min-height: 1.75rem;
+  padding: 0 0.375rem;
+  border: 0;
+  border-radius: var(--w-corner-small);
+  background: none;
+  color: var(--w-text);
+  font:
+    var(--w-weight-text) var(--w-size-field) / var(--w-line-text)
+    var(--w-font-text);
+}
+/* The list lies right under the box, above a hint and whatever follows. */
+.w-people-list {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  left: 0;
+  max-height: 16rem;
+  margin: var(--w-gap-tight) 0 0;
+  padding: var(--w-gap-tight);
+  overflow-y: auto;
+  list-style: none;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  box-shadow: var(--w-shadow-above);
+}
+/* Above a box to write in, while somebody types "@". */
+.w-people-list-above {
+  top: auto;
+  bottom: 100%;
+  margin: 0 0 var(--w-gap-tight);
+}
+.w-people-all {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+}
+.w-people-option {
+  display: flex;
+  align-items: center;
+  gap: var(--w-gap-small);
+  min-height: var(--w-control);
+  padding: 0 var(--w-gap-small);
+  border-radius: var(--w-corner-small);
+  cursor: pointer;
+}
+.w-people-option:hover {
+  background: var(--w-soft);
+}
+/* Where the arrow keys are: a soft ground and a bar, so it never rests on color alone. */
+.w-people-option[aria-selected="true"] {
+  background: var(--w-action-soft);
+  box-shadow: inset 3px 0 0 var(--w-action);
+  font-weight: var(--w-weight-strong);
+}
+.w-people-note,
+.w-people-nobody {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-text);
+}
+.w-people-nobody {
+  padding: var(--w-gap-small) var(--w-gap);
+}
+@media (hover: none) {
+  .w-people-remove {
+    width: var(--w-target);
+    height: var(--w-target);
+  }
+  .w-people-option,
+  .w-people-input {
+    min-height: var(--w-target);
+  }
+}
+
+/* A name after "@" in a message. "me" and "everyone" reach the reader, so they stand out. */
+.w-mention {
+  padding: 0.0625rem 0.1875rem;
+  border-radius: var(--w-corner-small);
+  background: var(--w-action-soft);
+  color: var(--w-link);
+  font-weight: var(--w-weight-strong);
+  text-decoration: none;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+a.w-mention:hover {
+  text-decoration: underline;
+}
+.w-mention-me,
+.w-mention-everyone {
+  background: var(--w-needs-you-soft);
+  box-shadow: inset 0 0 0 1px var(--w-needs-you-border);
+  color: var(--w-on-needs-you-soft);
+  font-weight: var(--w-weight-heading);
+}
+.w-mention-agent {
+  background: none;
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+.w-mention-gone {
+  padding: 0;
+  background: none;
+  color: var(--w-quiet);
+  font-weight: var(--w-weight-text);
+}
+
+/* Inbox: what waits for a person. A row that is done is quieter and says "Done". */
+.w-inbox {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w-inbox-row {
+  display: flex;
+  gap: var(--w-gap);
+  align-items: start;
+  padding: var(--w-gap) var(--w-gap-small);
+  border-bottom: var(--w-border-width) solid var(--w-border);
+}
+/* The button goes under the text when there is no room beside it. */
+.w-inbox-rest {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small) var(--w-gap);
+  align-items: start;
+  min-width: 0;
+}
+.w-inbox-main {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+/* The time stands at the end of the first line, apart from the names. */
+.w-inbox-head {
+  display: flex;
+  gap: var(--w-gap);
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0;
+  color: var(--w-quiet);
+  font-size: 0.875rem;
+}
+.w-inbox-who {
+  color: var(--w-text);
+  font-weight: var(--w-weight-heading);
+}
+.w-inbox-when {
+  font-size: var(--w-size-small);
+  white-space: nowrap;
+}
+.w-inbox-text {
+  margin-top: 0.125rem;
+  overflow-wrap: anywhere;
+}
+.w-inbox-action {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  align-items: center;
+  margin-left: auto;
+}
+.w-inbox-done {
+  background: var(--w-soft);
+}
+.w-inbox-done :is(.w-inbox-who, .w-inbox-text) {
+  color: var(--w-quiet);
+  font-weight: var(--w-weight-text);
+}
+
+/* Signs of a person and of an agent */
+.w-sign {
+  --w-sign-size: 2.25rem;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--w-sign-size);
+  height: var(--w-sign-size);
+  border-radius: 28%;
+  background: var(--w-person-1);
+  color: var(--w-on-person);
+  font-size: calc(var(--w-sign-size) * 0.42);
+  line-height: 1;
+  font-weight: var(--w-weight-heading);
+}
+.w-sign-small {
+  --w-sign-size: 1.375rem;
+}
+/* A group: outlined, in the color of the text around it, so it holds on every surface. */
+.w-sign-group {
+  border: 2px solid currentColor;
+  background: none;
+  color: inherit;
+}
+.w-sign-group.w-sign-small {
+  border-width: 1.5px;
+  font-size: calc(var(--w-sign-size) * 0.5);
+}
+.w-sign-2 {
+  background: var(--w-person-2);
+}
+.w-sign-3 {
+  background: var(--w-person-3);
+}
+.w-sign-4 {
+  background: var(--w-person-4);
+}
+.w-sign-agent {
+  border-radius: 0;
+  background: transparent;
+  color: var(--w-text);
+}
+
+/* A channel's name: the sign is as big as the text, and stays beside the first line. */
+.w-channel-name {
+  display: inline-flex;
+  gap: 0.25em;
+  align-items: baseline;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.w-channel-name svg {
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+  transform: translateY(0.1em);
+}
+
+/* In a heading the name is bold, so the sign's lines are as heavy as the letters. */
+:is(h1, h2) .w-channel-name svg path {
+  stroke-width: 2.25;
+}
+
+/* A message with its author's sign in front. A row without a sign keeps the same edge. */
+.w-message-row {
+  --w-sign-size: 2.25rem;
+  position: relative;
+  padding-left: calc(var(--w-sign-size) + var(--w-gap));
+}
+.w-message-row > .w-sign {
+  position: absolute;
+  top: 0.125rem;
+  left: 0;
+}
+/* The sign's own rule would set the size again, so the row's size is said once more. */
+.w-message-row > .w-sign:not(.w-sign-small) {
+  --w-sign-size: inherit;
+}
+@media (max-width: 48rem) {
+  .w-message-row {
+    --w-sign-size: 1.75rem;
+    padding-left: calc(var(--w-sign-size) + var(--w-gap-small));
+  }
+}
+
+/* Several messages of one person in a short time: the first has the sign and the name, each
+   later one is a row with this class and neither. It moves up close to the one before: the
+   list's own gap is --w-gap-large, and 4 px of it stay. */
+.w-message-row-follows {
+  margin-top: calc(var(--w-gap-tight) - var(--w-gap-large));
+}
+/* When a later message was sent. Screen readers always hear it. With a mouse or the keyboard
+   it shows in front of the row, where the sign would stand. A narrow screen has no room there
+   and no pointer above the row, so the group's first time speaks for all. */
+.w-message-time {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--w-sign-size) + var(--w-gap-tight));
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--w-line-text);
+  text-align: right;
+  white-space: nowrap;
+  opacity: 0;
+}
+@media (hover: hover) and (min-width: 48.0625rem) {
+  .w-message-row:is(:hover, :focus-within) > .w-message-time {
+    opacity: 1;
+  }
+}
+/* "(edited)" on a message without a name above it: quiet, right after its text. */
+.w-message-edited {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+
+/* For a finger, which can't hover, the buttons of a message wait behind one small button at
+   the end of its first line, so a group of five doesn't show them five times. It is 44 px, and
+   the text keeps clear of it. The page sets data-touch while somebody uses a finger, because a
+   computer can have a mouse and a touch screen. Its text keeps clear all the time, so that no
+   line changes with the first touch. A pointer never sees the button. */
+.w-message-more {
+  display: none;
+}
+@media (hover: none), (any-pointer: coarse), (max-width: 30rem) {
+  .w-message-row:has(> .w-message-more) {
+    padding-right: var(--w-target);
+  }
+}
+[data-touch] .w-message-more {
+  -webkit-tap-highlight-color: transparent; /* it shows by itself that it's open */
+  position: absolute;
+  top: calc((var(--w-line-text) - var(--w-target)) / 2);
+  right: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--w-target);
+  height: var(--w-target);
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-corner);
+  background: none;
+  color: var(--w-quiet);
+  cursor: pointer;
+}
+/* The lines of a group are closer together than 44 px. So the button of a later message starts
+   halfway to the line before it, and a tap beside the dots never opens another message. */
+[data-touch] .w-message-row-follows > .w-message-more {
+  top: calc(var(--w-gap-tight) / -2);
+  padding-bottom: calc(
+    var(--w-target) -
+    var(--w-line-text) -
+    var(--w-gap-tight)
+  );
+}
+[data-touch] .w-message-more[aria-expanded="true"] {
+  background: var(--w-soft);
+  color: var(--w-text);
+}
+[data-touch] .w-message-more:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: -3px;
+}
+
+/* In a narrow window the buttons of a message have their own line. With a mouse they were
+   hidden there until the pointer came, which left an empty line under every message. */
+@media (hover: hover) and (max-width: 30rem) {
+  .w-message-row.w-message-row:not(:hover, :focus-within) > .message-actions {
+    opacity: 1;
+  }
+}
+
+/* Needs you: the count and the card */
+.w-needs-count {
+  display: inline-block;
+  min-width: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: var(--w-corner-round);
+  background: var(--w-needs-you);
+  color: var(--w-on-needs-you);
+  font-size: var(--w-size-small);
+  line-height: 1.25rem;
+  font-weight: var(--w-weight-heading);
+  text-align: center;
+}
+.w-needs-card {
+  padding: 0.875rem 1rem 1rem;
+  border: var(--w-border-width) solid var(--w-needs-you-border);
+  border-radius: var(--w-corner-large);
+  background: var(--w-needs-you-soft);
+}
+.w-needs-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--w-gap-small);
+}
+.w-needs-card-title {
+  margin: 0;
+  font-size: 1rem;
+  line-height: var(--w-line-heading);
+  font-weight: var(--w-weight-heading);
+}
+.w-fact {
+  margin: 0;
+  padding-top: 0.625rem;
+  overflow-wrap: anywhere; /* a long command breaks instead of pushing the card wider */
+}
+.w-fact-name {
+  display: block;
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+  font-weight: var(--w-weight-strong);
+}
+.w-needs-card .w-fact-name {
+  color: var(--w-on-needs-you-soft);
+}
+.w-needs-card .w-buttons {
+  margin-top: 0.875rem;
+}
+
+/* Card */
+.w-card {
+  padding: var(--w-gap) 0.875rem;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner-large);
+  background: var(--w-page);
+}
+.w-card-soft {
+  background: var(--w-soft);
+}
+
+/* List row: one line to choose in a list. The second kind lies on the dark side. */
+.w-row {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: var(--w-control);
+  padding: 0 0.625rem;
+  border-radius: var(--w-corner);
+  color: var(--w-text);
+  text-decoration: none;
+  transition: background-color var(--w-quick);
+}
+.w-row:hover {
+  background: var(--w-soft);
+}
+.w-row[aria-current] {
+  background: var(--w-action-soft);
+  font-weight: var(--w-weight-strong);
+}
+.w-row-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--w-gap-small);
+  margin-left: auto;
+}
+/* Something new in a row: a heavier name, a dot and the word "New". Never color alone. */
+.w-row-unread {
+  font-weight: var(--w-weight-heading);
+}
+.w-row-new {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-gap-tight);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+  font-weight: var(--w-weight-strong);
+}
+/* Something set aside, like a closed direct message. A word at its end says what it is. */
+.w-row-quiet {
+  color: var(--w-quiet);
+}
+/* The same ring shows where the keyboard is, on every part. */
+.w-button:focus-visible,
+.w-field-input:focus-visible,
+.w-people-input:focus-visible,
+.w-mention:focus-visible,
+.w-people-remove:focus-visible,
+.w-row:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-side-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.875rem 0.625rem;
+  border-right: var(--w-border-width) solid var(--w-side-border);
+  background: var(--w-side);
+  color: var(--w-on-side);
+}
+.w-side-list .w-row {
+  color: var(--w-on-side);
+}
+.w-side-list .w-row:hover,
+.w-side-list .w-row[aria-current] {
+  background: var(--w-side-current);
+  color: var(--w-on-side-current);
+}
+.w-side-list .w-row-quiet {
+  color: var(--w-on-side-quiet);
+}
+.w-side-list .w-row-quiet:hover {
+  color: var(--w-on-side-current);
+}
+.w-side-list .w-sign-agent {
+  color: var(--w-on-side);
+}
+.w-side-heading {
+  margin: var(--w-gap-large) 0.625rem var(--w-gap-tight);
+  color: var(--w-on-side-quiet);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+  font-weight: var(--w-weight-strong);
+}
+
+.w-side-heading-with-end {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  justify-content: space-between;
+  margin-right: 0.25rem;
+}
+.w-side-heading-with-end > h2 {
+  margin: 0;
+  font: inherit;
+}
+/* A small sign in a heading of the side list, such as the plus for a new message. */
+.w-side-add {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-block: -0.25rem;
+  border-radius: var(--w-corner-small);
+  color: var(--w-on-side-quiet);
+}
+.w-side-add:hover {
+  background: var(--w-side-current);
+  color: var(--w-on-side-current);
+}
+.w-side-add:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+/* Big enough for a finger. */
+@media (max-width: 48rem) {
+  .w-side-add {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.75rem -0.5rem -0.75rem 0;
+  }
+}
+
+/* Side panel: what opens beside the page, like a thread */
+.w-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(30rem, 100%);
+  min-height: 0;
+  border-left: var(--w-border-width) solid var(--w-border);
+  background: var(--w-page);
+  animation: w-panel-in 160ms ease-out;
+}
+.w-panel-above {
+  box-shadow: var(--w-shadow-above);
+}
+.w-panel-head {
+  display: flex;
+  align-items: center;
+  gap: var(--w-gap);
+  min-height: 3.75rem;
+  padding: 0 1.25rem;
+  border-bottom: var(--w-border-width) solid var(--w-border);
+}
+.w-panel-title {
+  margin: 0;
+  font-size: var(--w-size-heading);
+  line-height: var(--w-line-heading);
+  font-weight: var(--w-weight-heading);
+}
+.w-panel-title:focus-visible {
+  outline-offset: 4px;
+}
+.w-panel-head > .w-button {
+  flex: none;
+  margin-left: auto;
+}
+/* A panel is narrow, so its buttons take a line of their own under the title and "Close". */
+.w-panel-head:has(> .w-panel-actions .w-button) {
+  flex-wrap: wrap;
+  row-gap: var(--w-gap-small);
+  padding-block: var(--w-gap);
+}
+.w-panel-head:has(> .w-panel-actions) > .w-panel-title {
+  flex: 1;
+  min-width: 0;
+}
+.w-panel-actions {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  order: 1;
+}
+.w-panel-actions:not(:has(.w-button)) {
+  display: none;
+}
+.w-panel-top {
+  display: grid;
+  gap: var(--w-gap-small);
+  justify-items: start;
+  max-height: 40%;
+  padding: var(--w-gap) 1.25rem;
+  overflow-y: auto;
+  border-bottom: var(--w-border-width) solid var(--w-border);
+}
+.w-panel-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--w-gap-large);
+  padding: var(--w-gap-large) 1.25rem;
+  overflow-y: auto;
+}
+.w-panel-foot {
+  padding: 0 1.25rem 1.25rem;
+}
+@keyframes w-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(0.75rem);
+  }
+}
+
+/* The line in a list of messages where the new ones start */
+.w-new-line {
+  display: flex;
+  align-items: center;
+  gap: var(--w-gap-small);
+  color: var(--w-link);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+  font-weight: var(--w-weight-strong);
+}
+.w-new-line::after {
+  flex: 1;
+  border-top: var(--w-border-width) solid;
+  content: "";
+}
+
+/* Question: asks before something that can't simply be undone */
+.w-question {
+  display: grid;
+  gap: var(--w-gap-small);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Send button: a form with one button, and the reason below it when it failed */
+.w-send {
+  display: grid;
+  justify-items: start;
+  gap: var(--w-gap-small);
+}
+
+/* Note: one or two sentences beside the work */
+.w-note {
+  display: flex;
+  gap: var(--w-gap-small);
+  margin: 0;
+  padding: 0.625rem 0.875rem;
+  border-radius: var(--w-corner);
+  background: var(--w-soft);
+  color: var(--w-text);
+}
+.w-note svg {
+  flex: none;
+  margin-top: 0.1875rem;
+}
+.w-note-good {
+  background: var(--w-good-soft);
+}
+.w-note-good svg {
+  color: var(--w-good);
+}
+.w-note-problem {
+  background: var(--w-problem-soft);
+}
+.w-note-problem svg {
+  color: var(--w-problem);
+}
+/* To read before you go on. It waits for you, so it has the frame of what needs you. */
+.w-note-warning {
+  border: var(--w-border-width) solid var(--w-needs-you-border);
+  background: var(--w-needs-you-soft);
+  font-weight: var(--w-weight-strong);
+}
+.w-note-warning svg {
+  color: var(--w-on-needs-you-soft);
+}
+
+/* Empty and error states: a whole area with nothing in it, or with a problem */
+.w-state {
+  display: grid;
+  justify-items: center;
+  gap: var(--w-gap-small);
+  max-width: 26rem;
+  margin: 0 auto;
+  padding: var(--w-gap-section);
+  text-align: center;
+}
+.w-state-left {
+  justify-items: start;
+  margin: 0;
+  padding-inline: 0;
+  text-align: left;
+}
+.w-state-title {
+  margin: 0;
+  font-size: var(--w-size-heading);
+  line-height: var(--w-line-heading);
+  font-weight: var(--w-weight-heading);
+}
+.w-state-text {
+  margin: 0;
+  color: var(--w-quiet);
+}
+.w-state .w-buttons {
+  margin-top: var(--w-gap-small);
+}
+/* Still on its way. The lines stand where the menu will be, on its dark ground. */
+.w-loading {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+}
+.w-loading-lines {
+  display: grid;
+  gap: var(--w-gap-large);
+  padding: var(--w-gap-small) 0.625rem;
+}
+.w-loading-lines > span {
+  height: 0.75rem;
+  border-radius: var(--w-corner-small);
+  background: var(--w-side-current);
+}
+
+/* A painted scene. Its paper stays light in dark colors, so the frame holds it. */
+.w-scene {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner-large);
+}
+.w-scene-tall {
+  width: auto;
+  max-height: min(64vh, 40rem);
+  margin: auto;
+}
+.w-scene-small {
+  width: 15rem;
+  margin-bottom: var(--w-gap-small);
+}
+.w-scene-wide {
+  width: min(100%, 35rem);
+  margin-bottom: var(--w-gap-large);
+}
+@media (max-width: 48rem) {
+  .w-scene-wide-only {
+    display: none;
+  }
+}
+
+.w-side-list .w-row:focus-visible {
+  outline-color: var(--w-focus-on-side);
+}
+
+/* A run of an agent: its head */
+.w-run-head {
+  display: grid;
+  gap: var(--w-gap-tight);
+  padding-bottom: var(--w-gap);
+  border-bottom: var(--w-border-width) solid var(--w-border);
+}
+.w-run-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small) var(--w-gap);
+  align-items: center;
+}
+.w-run-who,
+.w-run-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-gap-small);
+}
+.w-run-agent {
+  font-weight: var(--w-weight-heading);
+}
+.w-run-number,
+.w-run-detail,
+.w-run-more {
+  color: var(--w-quiet);
+  font-size: 0.875rem;
+}
+.w-run-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  margin-left: auto;
+}
+/* On a phone, what to do stays beside the name, and the state gets the next line. */
+@media (max-width: 30rem) {
+  .w-run-line > .w-run-state {
+    order: 1;
+    flex-basis: 100%;
+  }
+}
+.w-run-reason {
+  margin: 0;
+}
+.w-run-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small) var(--w-gap);
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* An older run, closed to one line */
+.w-run-fold {
+  min-width: 0;
+}
+.w-run-fold-line {
+  min-height: var(--w-control);
+  padding: var(--w-gap-tight) var(--w-gap-small);
+  border-radius: var(--w-corner);
+  cursor: pointer;
+  list-style: none;
+}
+.w-run-fold-line::-webkit-details-marker {
+  display: none;
+}
+.w-run-fold-line:hover {
+  background: var(--w-soft);
+}
+.w-run-fold-line:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-run-fold-sign {
+  display: inline-flex;
+  color: var(--w-quiet);
+}
+.w-run-fold[open] > .w-run-fold-line > .w-run-fold-sign {
+  transform: rotate(90deg);
+}
+/* A run that works or waits: the same line, always open, nothing to close. */
+.w-run-fold-fixed > .w-run-fold-line {
+  cursor: auto;
+}
+.w-run-fold-fixed > .w-run-fold-line:hover {
+  background: none;
+}
+.w-run-fold-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-small);
+  padding: var(--w-gap-tight) 0 var(--w-gap) var(--w-gap-small);
+}
+
+/* What the agent says about its work, and what the computer saw */
+.w-run-changes {
+  margin: var(--w-gap-small) 0;
+}
+.w-run-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap);
+  margin-bottom: var(--w-gap);
+}
+.w-run-summary > .w-run-part {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-tight);
+}
+.w-run-summary p,
+.w-run-summary ul {
+  margin: 0;
+}
+.w-run-summary ul {
+  padding: 0;
+  list-style: none;
+}
+.w-run-summary .w-run-summary-name {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-strong);
+}
+.w-run-said {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.w-run-summary code {
+  overflow-wrap: anywhere;
+  font-size: var(--w-size-small);
+}
+
+/* What a run left behind */
+.w-run-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap);
+}
+.w-run-result-line {
+  margin: 0;
+  font-weight: var(--w-weight-strong);
+}
+.w-run-facts {
+  display: grid;
+  gap: var(--w-gap-small);
+  margin: 0;
+}
+.w-run-facts > div {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: var(--w-gap-small);
+  align-items: baseline;
+}
+.w-run-facts dt {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-strong);
+}
+.w-run-facts dd {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight) var(--w-gap-small);
+  align-items: baseline;
+  min-width: 0;
+  margin: 0;
+}
+.w-run-facts code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--w-size-small);
+}
+.w-run-copy {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w-link);
+  font:
+    var(--w-weight-strong) var(--w-size-small) / var(--w-line-small)
+    var(--w-font-text);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.w-run-copy:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-run-copied {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+.w-run-copied:empty {
+  display: none;
+}
+@media (max-width: 30rem) {
+  .w-run-facts > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+}
+
+/* How much of a limit is used. The words say it, the bar shows it. */
+.w-limit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--w-gap-tight) var(--w-gap);
+  align-items: baseline;
+  margin: 0;
+  font-size: 0.875rem;
+}
+.w-limit-name {
+  color: var(--w-quiet);
+}
+.w-limit-text {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.w-limit-bar {
+  grid-column: 1 / -1;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: var(--w-corner-small);
+  background: var(--w-border);
+}
+.w-limit-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--w-action);
+}
+.w-limit-near > span {
+  background: var(--w-needs-you-border);
+}
+
+/* The log of a run: the time, the kind of line, and what happened */
+.w-log-lines {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w-log-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--w-gap);
+  align-items: baseline;
+  padding: 0.3125rem 0;
+}
+.w-log-time,
+.w-log-kind {
+  flex: none;
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-text);
+}
+.w-log-time {
+  color: var(--w-quiet);
+  font-variant-numeric: tabular-nums;
+}
+.w-log-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-gap-tight);
+  width: 4.5rem;
+  font-weight: var(--w-weight-strong);
+}
+.w-log-what {
+  flex: 1 1 12rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.w-log-result {
+  display: inline-flex;
+  margin-left: var(--w-gap-small);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  vertical-align: baseline;
+}
+/* A refused line has its own sign and word, and the color of a problem. */
+.w-log-refused .w-log-kind {
+  color: var(--w-problem);
+}
+/* What an agent did in the workspace: longer words than in the log */
+.w-uses .w-log-kind {
+  width: 5.5rem;
+}
+/* A line from us, not from the agent */
+.w-log-note .w-log-what {
+  color: var(--w-quiet);
+}
+.w-log-more {
+  margin-top: var(--w-gap-tight);
+}
+.w-log-more > summary {
+  width: fit-content;
+  border-radius: var(--w-corner-small);
+  color: var(--w-link);
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-strong);
+  cursor: pointer;
+}
+.w-log-more > summary:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-log-output,
+.w-sent-text {
+  max-height: 20rem;
+  margin: var(--w-gap-tight) 0 0;
+  padding: var(--w-gap-small) var(--w-gap);
+  overflow: auto;
+  border-radius: var(--w-corner);
+  background: var(--w-code);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.w-lines {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--w-weight-strong);
+}
+.w-lines-added {
+  color: var(--w-good);
+}
+.w-lines-removed {
+  color: var(--w-problem);
+}
+
+/* One piece of the text that an agent received */
+.w-sent {
+  display: grid;
+  gap: var(--w-gap-tight);
+}
+.w-sent-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight) var(--w-gap);
+  align-items: baseline;
+}
+.w-sent-title {
+  margin: 0;
+  font-size: var(--w-size-text);
+  line-height: var(--w-line-text);
+  font-weight: var(--w-weight-heading);
+}
+.w-sent-by {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+.w-sent-action {
+  margin-left: auto;
+}
+.w-sent-text {
+  margin: 0;
+  font-family: var(--w-font-text);
+}
+.w-sent-removed {
+  margin: 0;
+  padding: var(--w-gap-small) var(--w-gap);
+  border: var(--w-border-width) dashed var(--w-control-border);
+  border-radius: var(--w-corner);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+
+/* What a person should know before answering a question */
+.w-question-text {
+  font-weight: var(--w-weight-heading);
+}
+.w-question-detail {
+  display: grid;
+  gap: var(--w-gap-tight);
+  justify-items: start;
+}
+/* A quiet button among lines of text starts where the text starts. */
+.w-question-detail > .w-button-quiet,
+.w-panel-top > .w-button-quiet {
+  margin-left: calc(-1 * var(--w-gap-tight) - var(--w-border-width));
+}
+
+/* The board of a project: columns of cards */
+.w-board {
+  position: relative; /* so that text for screen readers scrolls with it */
+  display: grid;
+  grid-auto-columns: minmax(
+    10.5rem,
+    1fr
+  ); /* at 1280 pixels, all but Cancelled fit beside the menu */
+  grid-auto-flow: column;
+  gap: var(--w-gap);
+  align-items: start;
+  padding-bottom: var(--w-gap-small);
+  overflow-x: auto;
+}
+.w-column {
+  display: grid;
+  gap: var(--w-gap-small);
+  min-width: 0;
+  padding: var(--w-gap-small);
+  border: var(--w-border-width) solid transparent;
+  border-radius: var(--w-corner-large);
+  background: var(--w-soft);
+}
+/* A card is held over this column. */
+.w-column-target {
+  border-color: var(--w-action);
+  background: var(--w-action-soft);
+}
+.w-column-head {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  min-height: var(--w-control);
+  padding-left: var(--w-gap-tight);
+}
+.w-column-name {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: var(--w-line-text);
+  font-weight: var(--w-weight-heading);
+}
+.w-column-count {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-variant-numeric: tabular-nums;
+}
+.w-column-action {
+  margin-left: auto;
+}
+.w-column-cards {
+  display: grid;
+  gap: var(--w-gap-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w-column-empty {
+  margin: 0;
+  padding: var(--w-gap-large) var(--w-gap-small);
+  border: var(--w-border-width) dashed var(--w-control-border);
+  border-radius: var(--w-corner);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  text-align: center;
+}
+.w-column-older {
+  display: flex;
+  justify-content: center;
+}
+
+/* A ticket on the board */
+.w-ticket {
+  position: relative;
+  display: grid;
+  gap: var(--w-gap-tight);
+  min-width: 0;
+  padding: var(--w-gap-small) var(--w-gap);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  transition:
+    border-color var(--w-quick),
+    box-shadow var(--w-quick);
+}
+.w-ticket[draggable="true"] {
+  cursor: grab;
+}
+.w-ticket:hover {
+  border-color: var(--w-control-border);
+}
+.w-ticket-top {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  min-height: 1.75rem;
+}
+.w-ticket-number {
+  min-width: 0;
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.w-ticket-menu {
+  flex: none;
+  margin: 0 calc(-1 * var(--w-gap-small)) 0 auto;
+}
+.w-ticket-title {
+  display: -webkit-box;
+  overflow: hidden;
+  border-radius: var(--w-corner-small);
+  color: var(--w-text);
+  font-weight: var(--w-weight-strong);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+}
+.w-ticket-title:hover {
+  text-decoration: underline;
+}
+.w-ticket-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight);
+}
+.w-ticket-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight) var(--w-gap);
+  align-items: center;
+  justify-content: space-between;
+  margin-top: var(--w-gap-tight);
+  font-size: var(--w-size-small);
+}
+.w-ticket-who {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  min-width: 0;
+  margin-left: auto;
+  overflow-wrap: anywhere;
+}
+.w-ticket-nobody {
+  color: var(--w-quiet);
+}
+.w-ticket-state {
+  display: flex;
+  margin: 0;
+  gap: var(--w-gap-tight);
+  align-items: center;
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-strong);
+}
+/* Picked up with the keyboard: lifted, with a line around it and the words "Picked up". */
+.w-ticket-picked {
+  border-color: var(--w-action);
+  box-shadow:
+    0 0 0 1px var(--w-action),
+    var(--w-shadow-above);
+  cursor: grabbing;
+}
+.w-ticket-picked .w-ticket-state {
+  color: var(--w-link);
+}
+/* The place that a dragged card leaves: only its outline stays. */
+.w-ticket-moving {
+  border-style: dashed;
+  border-color: var(--w-control-border);
+  background: none;
+}
+.w-ticket-moving > * {
+  visibility: hidden;
+}
+.w-ticket-saving .w-ticket-state {
+  color: var(--w-quiet);
+}
+/* The server sent it back. */
+.w-ticket-back {
+  border-color: var(--w-problem);
+}
+.w-ticket-back .w-ticket-state,
+.w-ticket-problem {
+  color: var(--w-problem);
+}
+.w-ticket-problem {
+  margin: 0;
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-strong);
+}
+/* Where a moved card will land */
+.w-drop-line {
+  height: 0.25rem;
+  margin: -0.125rem 0;
+  border-radius: var(--w-corner-small);
+  background: var(--w-action);
+}
+
+.w-priority {
+  display: inline-flex;
+  gap: var(--w-gap-tight);
+  align-items: center;
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+}
+.w-priority-none {
+  color: var(--w-quiet);
+}
+.w-priority-urgent {
+  color: var(--w-problem);
+  font-weight: var(--w-weight-heading);
+}
+
+/* The Move menu of a card */
+.w-move {
+  position: relative;
+  display: inline-flex;
+}
+.w-move-button {
+  gap: var(--w-gap-tight);
+  min-height: 1.75rem;
+  padding-block: 0;
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+.w-move-list {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  right: 0;
+  display: grid;
+  gap: var(--w-gap-tight);
+  width: max-content;
+  max-width: min(16rem, 80vw);
+  margin-top: var(--w-gap-tight);
+  overflow-y: auto;
+  padding: var(--w-gap-tight);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  box-shadow: var(--w-shadow-above);
+}
+.w-move-list > div {
+  display: grid;
+}
+.w-move-group {
+  margin: 0;
+  padding: var(--w-gap-tight) var(--w-gap-small);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-strong);
+}
+.w-move-choice {
+  min-height: var(--w-control);
+  padding: 0 var(--w-gap-small);
+  border: 0;
+  border-radius: var(--w-corner-small);
+  background: none;
+  color: var(--w-text);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+.w-move-choice:hover {
+  background: var(--w-soft);
+}
+.w-move-choice[aria-disabled="true"] {
+  color: var(--w-quiet);
+  cursor: default;
+}
+.w-move-choice[aria-disabled="true"]:hover {
+  background: none;
+}
+.w-ticket:focus-visible,
+.w-ticket-title:focus-visible,
+.w-move-choice:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+/* With a mouse on a wide screen the word waits until the pointer or the keyboard is on the card. */
+@media (hover: hover) and (min-width: 48.0625rem) {
+  .w-move-word {
+    opacity: 0;
+    transition: opacity var(--w-quick);
+  }
+  .w-ticket:hover .w-move-word,
+  .w-ticket:focus-visible .w-move-word,
+  .w-ticket:focus-within .w-move-word,
+  .w-move:hover .w-move-word,
+  .w-move-button[aria-expanded="true"] .w-move-word {
+    opacity: 1;
+  }
+}
+@media (hover: none) {
+  .w-move-button,
+  .w-move-choice {
+    min-height: var(--w-target);
+  }
+}
+/* A narrow screen shows one column, and cards move with the menu only. */
+@media (max-width: 48rem) {
+  .w-board {
+    grid-auto-flow: row;
+    grid-auto-columns: auto;
+    overflow-x: visible;
+  }
+  .w-board > .w-column:not(.w-column-shown) {
+    display: none;
+  }
+}
+
+/* On a narrow screen: a slim bar on top, and the menu opens over the page. */
+.w-phone-bar {
+  display: flex;
+  gap: var(--w-gap);
+  align-items: center;
+  min-width: 0; /* a long name is cut, and the button stays on the screen */
+  min-height: 3.25rem;
+  padding: 0.25rem 0.75rem;
+  background: var(--w-side);
+  color: var(--w-on-side);
+}
+.w-phone-place {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--w-on-side-current);
+  font-weight: var(--w-weight-heading);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.w-phone-bar .w-button {
+  gap: var(--w-gap-small);
+  min-height: var(--w-target);
+  border-color: var(--w-on-side-quiet);
+  background: none;
+  color: var(--w-on-side);
+}
+.w-phone-bar .w-button:hover,
+.w-phone-bar .w-button[aria-expanded="true"] {
+  background: var(--w-side-current);
+  color: var(--w-on-side-current);
+}
+.w-phone-bar .w-button:focus-visible {
+  outline-color: var(--w-focus-on-side);
+}
+.w-phone-shade {
+  display: none;
+}
+@media (min-width: 48.0625rem) {
+  .w-phone-only {
+    display: none;
+  }
+}
+@media (max-width: 48rem) {
+  /* The menu waits beside the screen, out of reach of the keyboard, until it is opened. */
+  .w-phone-frame > .w-phone-menu {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 4;
+    width: min(20rem, 86vw);
+    height: auto;
+    visibility: hidden;
+    box-shadow: var(--w-shadow-above);
+    transform: translateX(-100%);
+    transition:
+      transform var(--w-quick),
+      visibility var(--w-quick);
+  }
+  .w-phone-frame > .w-phone-menu-open {
+    visibility: visible;
+    transform: none;
+  }
+  /* The menu itself only takes the focus so that Tab starts inside it. */
+  .w-phone-frame > .w-phone-menu:focus {
+    outline: none;
+  }
+  /* What lies behind the open menu. A tap on it closes the menu. */
+  .w-phone-menu-open + .w-phone-shade {
+    position: fixed;
+    inset: 0;
+    z-index: 3;
+    display: block;
+    background: color-mix(in srgb, var(--w-side) 60%, transparent);
+  }
+}
+
+/* People who asked for less movement get none. */
+@media (prefers-reduced-motion: reduce) {
+  .w-button,
+  .w-row {
+    transition: none;
+  }
+  .w-panel {
+    animation: none;
+  }
+  .w-phone-frame > .w-phone-menu {
+    transition: none;
+  }
+  .w-ticket,
+  .w-move-word {
+    transition: none;
+  }
+}
+
+/* The name next to the logo sign */
+.w-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.w-wordmark svg {
+  width: 1.55em;
+  height: 1.55em;
+}
+
+/* Text that only a screen reader reads */
+.w-hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Files in a message */
+.w-files {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-small);
+  justify-items: start;
+  margin-top: var(--w-gap-tight);
+}
+.w-file-picture,
+.w-file-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-tight);
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.w-file-picture > a,
+.w-file-tile > a {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-soft); /* seen while the picture loads */
+}
+.w-file-tile {
+  width: 100%;
+}
+.w-file-tile > a {
+  aspect-ratio: 1;
+}
+.w-file-picture img,
+.w-file-tile img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+/* Of a very long or very wide picture, the start is shown. */
+.w-file-picture img {
+  object-position: left top;
+}
+.w-file-picture figcaption,
+.w-file-tile figcaption {
+  display: flex;
+  gap: var(--w-gap-small);
+  min-width: 0;
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+}
+.w-file-tiles,
+.w-file-rows {
+  display: grid;
+  gap: var(--w-gap-small);
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w-file-tiles {
+  grid-template-columns: repeat(auto-fill, minmax(7.5rem, 1fr));
+  max-width: 34rem;
+}
+.w-file-tiles > li {
+  min-width: 0;
+}
+.w-file-rows {
+  max-width: 24rem;
+}
+.w-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.w-file-size {
+  flex: none;
+  color: var(--w-quiet);
+}
+.w-file-row {
+  display: flex;
+  gap: var(--w-gap);
+  align-items: center;
+  margin: 0;
+  padding: var(--w-gap-small) var(--w-gap);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  color: var(--w-text);
+  text-decoration: none;
+}
+a.w-file-row:hover {
+  background: var(--w-soft);
+}
+.w-file-picture > a:focus-visible,
+.w-file-tile > a:focus-visible,
+.w-file-row:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-file-sign {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--w-control);
+  height: var(--w-control);
+  overflow: hidden;
+  border-radius: var(--w-corner-small);
+  background: var(--w-action-soft);
+  color: var(--w-action);
+}
+.w-file-sign img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.w-file-facts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+}
+.w-file-facts .w-file-name {
+  font-weight: var(--w-weight-strong);
+}
+.w-file-facts .w-file-size {
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+}
+.w-file-does {
+  display: inline-flex;
+  flex: none;
+  gap: var(--w-gap-tight);
+  align-items: center;
+  color: var(--w-link);
+  font-size: 0.875rem;
+  font-weight: var(--w-weight-strong);
+}
+.w-file-gone {
+  border-style: dashed;
+  color: var(--w-quiet);
+}
+.w-file-gone .w-file-sign {
+  background: var(--w-soft);
+  color: var(--w-quiet);
+}
+.w-file-gone .w-file-name {
+  text-decoration: line-through;
+}
+
+/* Files in the box to write in */
+.w-add-files {
+  width: var(--w-control);
+  padding: 0;
+  color: var(--w-quiet);
+}
+.w-add-files:hover {
+  background: var(--w-soft);
+  color: var(--w-text);
+}
+.w-drop {
+  position: relative;
+}
+.w-drop-here {
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  border: 2px dashed var(--w-action);
+  border-radius: var(--w-corner);
+  background: var(--w-action-soft);
+  color: var(--w-action);
+  font-weight: var(--w-weight-strong);
+  pointer-events: none;
+}
+.w-waiting {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.w-waiting-file {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  width: 14rem;
+  max-width: 100%;
+  padding: 0.375rem;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+}
+.w-waiting-failed {
+  border-color: var(--w-problem);
+}
+.w-waiting-failed .w-file-sign {
+  background: var(--w-problem-soft);
+  color: var(--w-problem);
+}
+.w-waiting-progress {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+}
+.w-waiting-progress progress {
+  flex: 1;
+  min-width: 0;
+  height: 0.375rem;
+  overflow: hidden;
+  appearance: none;
+  border: 0;
+  border-radius: var(--w-corner-round);
+  background: var(--w-border);
+}
+.w-waiting-progress progress::-webkit-progress-bar {
+  background: var(--w-border);
+}
+.w-waiting-progress progress::-webkit-progress-value {
+  background: var(--w-action);
+}
+.w-waiting-progress progress::-moz-progress-bar {
+  background: var(--w-action);
+}
+.w-waiting-problem {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--w-gap-small);
+  color: var(--w-problem);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+}
+.w-waiting-retry {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--w-link);
+  font: inherit;
+  font-weight: var(--w-weight-strong);
+  text-decoration: underline;
+  cursor: pointer;
+}
+.w-waiting-remove {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-corner-small);
+  background: none;
+  color: var(--w-quiet);
+  cursor: pointer;
+}
+.w-waiting-remove:hover {
+  background: var(--w-soft);
+  color: var(--w-text);
+}
+.w-waiting-remove:focus-visible,
+.w-waiting-retry:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+@media (max-width: 30rem) {
+  .w-waiting-file {
+    width: 100%;
+  }
+  .w-waiting-remove {
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: -0.375rem;
+  }
+}
+
+/* One picture, large, over the page */
+.w-picture-view {
+  display: none;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--w-gap);
+  width: min(72rem, 100vw - 2rem);
+  max-width: none;
+  height: min(54rem, 100dvh - 2rem);
+  max-height: none;
+  padding: var(--w-gap-large);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner-large);
+  background: var(--w-page);
+  color: var(--w-text);
+  box-shadow: var(--w-shadow-above);
+}
+.w-picture-view[open] {
+  display: grid;
+}
+.w-picture-view::backdrop {
+  background: color-mix(in srgb, var(--w-side) 60%, transparent);
+}
+.w-picture-view-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  align-items: center;
+}
+.w-picture-view-place {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--w-corner);
+  background: var(--w-soft);
+}
+.w-picture-view-place img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.w-picture-view-walk {
+  display: flex;
+  gap: var(--w-gap-small);
+  justify-content: center;
+}
+@media (max-width: 30rem) {
+  .w-picture-view {
+    width: 100vw;
+    height: 100dvh;
+    padding: var(--w-gap);
+    border: 0;
+    border-radius: 0;
+  }
+  .w-picture-view-head .w-file-facts {
+    flex-basis: 100%;
+  }
+}
+
+/* Steps that somebody does one after the other */
+.w-steps {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: w-step;
+}
+.w-steps-place {
+  counter-increment: w-step;
+}
+.w-step {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: flex-start;
+}
+.w-step-sign {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: var(--w-border-width) solid var(--w-control-border);
+  border-radius: var(--w-corner-round);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-strong);
+  line-height: 1;
+}
+.w-step-later .w-step-sign::before,
+.w-step-next .w-step-sign::before {
+  content: counter(w-step);
+}
+.w-step-next .w-step-sign {
+  border-color: var(--w-action);
+  background: var(--w-action);
+  color: var(--w-on-action);
+}
+.w-step-done .w-step-sign {
+  border-color: var(--w-border);
+  background: var(--w-soft);
+}
+.w-step-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-tight);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.w-step-body > * {
+  margin: 0;
+}
+.w-step-name {
+  color: var(--w-quiet);
+  line-height: 1.5rem;
+}
+.w-step-next .w-step-name {
+  color: var(--w-text);
+  font-weight: var(--w-weight-strong);
+}
+
+/* A ticket inside a sentence of a message: no higher than the line */
+.w-ticket-link {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  max-width: 100%;
+  height: 1.25rem;
+  padding: 0 0.375rem;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner-small);
+  background: var(--w-page);
+  color: var(--w-text);
+  font-size: var(--w-size-small);
+  font-style: normal;
+  font-weight: var(--w-weight-text);
+  line-height: 1.125rem;
+  text-decoration: none;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.w-ticket-link:hover {
+  background: var(--w-soft);
+}
+.w-ticket-link:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-ticket-link-number {
+  flex: none;
+  color: var(--w-quiet);
+  font-weight: var(--w-weight-strong);
+}
+.w-ticket-link-title {
+  min-width: 0;
+  max-width: 16rem;
+  overflow: hidden;
+  font-weight: var(--w-weight-strong);
+  text-overflow: ellipsis;
+}
+.w-ticket-link-status {
+  display: inline-flex;
+  flex: none;
+  gap: 0.25rem;
+  align-items: center;
+  color: var(--w-quiet);
+}
+.w-ticket-link-sign {
+  flex: none;
+}
+.w-ticket-link-done .w-ticket-link-title,
+.w-ticket-link-cancelled .w-ticket-link-title {
+  color: var(--w-quiet);
+  font-weight: var(--w-weight-text);
+}
+.w-ticket-link-cancelled .w-ticket-link-title {
+  text-decoration: line-through;
+}
+.w-ticket-link-who {
+  display: inline-flex;
+  flex: none;
+}
+.w-ticket-link-who > * {
+  --w-sign-size: 1rem;
+}
+
+/* Labels of tickets: a dot of color and a name, in a thin frame with square corners */
+.w-tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight);
+  min-width: 0;
+}
+.w-tag {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  max-width: 100%;
+  padding: 0 0.375rem;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner-small);
+  background: var(--w-page);
+  color: var(--w-text);
+  font-size: var(--w-size-small);
+  line-height: 1.25rem;
+}
+.w-tag-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.w-tag-dot {
+  flex: none;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--w-corner-round);
+  background: var(--w-tag-gray);
+}
+.w-tag-blue {
+  background: var(--w-tag-blue);
+}
+.w-tag-teal {
+  background: var(--w-tag-teal);
+}
+.w-tag-olive {
+  background: var(--w-tag-olive);
+}
+.w-tag-brown {
+  background: var(--w-tag-brown);
+}
+.w-tag-pink {
+  background: var(--w-tag-pink);
+}
+.w-tag-purple {
+  background: var(--w-tag-purple);
+}
+.w-tag-choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  align-items: center;
+  min-width: 0;
+}
+.w-tag-menu {
+  position: relative;
+}
+.w-tag-menu-name {
+  gap: var(--w-gap-small);
+  list-style: none;
+}
+.w-tag-menu-name::-webkit-details-marker {
+  display: none;
+}
+.w-tag-menu-sign {
+  display: inline-flex;
+  transform: rotate(90deg);
+}
+.w-tag-menu[open] .w-tag-menu-sign {
+  transform: rotate(-90deg);
+}
+.w-tag-count {
+  min-width: 1.25rem;
+  padding: 0 0.25rem;
+  border-radius: var(--w-corner-round);
+  background: var(--w-soft);
+  color: var(--w-text);
+  font-size: var(--w-size-small);
+  line-height: 1.25rem;
+  text-align: center;
+}
+.w-tag-list {
+  position: absolute;
+  z-index: 2;
+  top: 100%;
+  left: 0;
+  display: grid;
+  width: max-content;
+  min-width: 12rem;
+  max-width: min(18rem, 80vw);
+  max-height: 18rem;
+  margin-top: var(--w-gap-tight);
+  overflow-y: auto;
+  padding: var(--w-gap-tight);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  box-shadow: var(--w-shadow-above);
+}
+.w-tag-option {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  min-height: var(--w-control);
+  padding: 0 var(--w-gap-small);
+  border-radius: var(--w-corner-small);
+  cursor: pointer;
+}
+.w-tag-option:hover {
+  background: var(--w-soft);
+}
+.w-tag-option input {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin: 0;
+  accent-color: var(--w-action);
+}
+.w-tag-option input:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-tag-option .w-tag {
+  border-color: transparent;
+  background: none;
+}
+.w-tag-empty {
+  margin: 0;
+  padding: var(--w-gap-small);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+.w-tag-chosen {
+  padding-right: 0;
+}
+.w-tag-remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-corner-small);
+  background: none;
+  color: var(--w-quiet);
+  cursor: pointer;
+}
+.w-tag-remove:hover {
+  background: var(--w-soft);
+  color: var(--w-text);
+}
+.w-tag-remove:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-tag-colors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.w-tag-colors > legend {
+  padding: 0;
+}
+.w-tag-color {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--w-control);
+  padding: 0 var(--w-gap-small);
+  border: var(--w-border-width) solid var(--w-control-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  cursor: pointer;
+}
+.w-tag-color .w-tag {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.w-tag-color:hover {
+  background: var(--w-soft);
+}
+.w-tag-color[aria-pressed="true"] {
+  border-color: var(--w-action);
+  background: var(--w-action-soft);
+  box-shadow: inset 0 0 0 1px var(--w-action);
+}
+.w-tag-color[aria-pressed="true"] .w-tag-name {
+  font-weight: var(--w-weight-strong);
+}
+.w-tag-color:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+/* A finger needs more room to take a label away. */
+@media (pointer: coarse) {
+  .w-tag-chosen {
+    line-height: 1.75rem;
+  }
+  .w-tag-remove {
+    width: 2rem;
+    height: 2rem;
+  }
+  .w-tag-option {
+    min-height: var(--w-target);
+  }
+}
+
+/* Linked tickets on a ticket's page: one list for each kind of link */
+.w-linked {
+  min-width: 0;
+}
+.w-linked-name {
+  margin: 0 0 var(--w-gap-tight);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  font-weight: var(--w-weight-strong);
+}
+.w-linked-list {
+  margin: 0;
+  padding: 0;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  list-style: none;
+}
+.w-linked-row {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: center;
+  min-height: var(--w-control);
+  padding: 0 var(--w-gap-small);
+  font-size: 0.875rem;
+}
+.w-linked-row + .w-linked-row {
+  border-top: var(--w-border-width) solid var(--w-border);
+}
+.w-linked-link {
+  display: flex;
+  flex: 1;
+  gap: var(--w-gap-small);
+  align-items: center;
+  min-width: 0;
+  color: var(--w-text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.w-linked-link > svg {
+  color: var(--w-quiet);
+}
+.w-linked-link .w-ticket-link-title {
+  max-width: none;
+}
+.w-linked-link:hover .w-ticket-link-title {
+  text-decoration: underline;
+}
+.w-linked-link:focus-visible {
+  border-radius: var(--w-corner-small);
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: 2px;
+}
+.w-linked-status {
+  flex: none;
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  white-space: nowrap;
+}
+.w-linked-hidden {
+  color: var(--w-quiet);
+}
+.w-linked-hidden > svg {
+  flex: none;
+}

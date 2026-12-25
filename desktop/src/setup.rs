@@ -1,0 +1,142 @@
+//! Whether agents have what they need on this computer: Git and Claude Code. The runner looks, also before the
+//! computer is connected. The app only says it, with what to do about each problem.
+use crate::{
+    computer::{self, End, Message, plain},
+    shell,
+};
+use serde::Serialize;
+use std::{process::ChildStdin, sync::Mutex, thread};
+use tauri::{AppHandle, Manager};
+
+/// What the app's own window shows.
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+pub struct Shown {
+    /// "looking", "done" or "failed"
+    state: &'static str,
+    good: bool,
+    text: String,
+    lines: Vec<Line>,
+}
+
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+pub struct Line {
+    name: &'static str,
+    good: bool,
+    text: String,
+    /// Which address helps, see `help`.
+    help: &'static str,
+}
+
+#[derive(Default)]
+struct Inside {
+    shown: Shown,
+    /// Open until the runner has ended, because a closed one means stop.
+    input: Option<ChildStdin>,
+    busy: bool,
+}
+
+#[derive(Default)]
+pub struct Setup(Mutex<Inside>);
+
+impl Setup {
+    fn with<T>(&self, change: impl FnOnce(&mut Inside) -> T) -> T {
+        change(&mut self.0.lock().unwrap_or_else(|broken| broken.into_inner()))
+    }
+
+    pub fn shown(&self) -> Shown {
+        self.with(|i| i.shown.clone())
+    }
+}
+
+/// The addresses are fixed here, so nobody else can choose what opens.
+pub fn help(what: &str) -> Option<&'static str> {
+    match what {
+        "git" => Some("https://git-scm.com/downloads"),
+        "claude" => Some("https://code.claude.com/docs/en/setup"),
+        _ => None,
+    }
+}
+
+fn read(found: &Message) -> Shown {
+    const AGAIN: &str = "This couldn't be checked. Check again, or start it once in a terminal.";
+    let line = |name, good, text: &str, help| Line { name, good, text: text.into(), help };
+    let version = plain(&found.version);
+    let git = match found.git.as_str() {
+        "ready" => line("Git", true, "Installed", ""),
+        "missing" => line("Git", false, "Git isn't installed. Install it, then check again.", "git"),
+        _ => line("Git", false, AGAIN, ""),
+    };
+    let claude = match found.claude.as_str() {
+        "ready" => line("Claude Code", true, &format!("Version {version} is installed"), ""),
+        "missing" => line("Claude Code", false, "Claude Code wasn't found. Install it, then check again.", "claude"),
+        "tooOld" => line("Claude Code", false, &format!("Version {version} is too old. Update it, then check again."), "claude"),
+        "needsPackages" => line("Claude Code", false, "Agents need two more system packages: bubblewrap and socat. Install them, then check again.", ""),
+        "found" => line("Claude Code", false, "This version can't use Claude Code yet.", ""),
+        "unsupported" => line("Claude Code", false, "Agents can't work on this system yet, only on macOS and Linux.", ""),
+        _ => line("Claude Code", false, AGAIN, ""),
+    };
+    let key = match found.key.as_str() {
+        "there" => Some(line("API key", true, "Saved on this computer", "")),
+        "missing" => Some(line("API key", false, "There is no API key for Claude Code yet. This version of the app can't save one.", "")),
+        "unknown" => Some(line("API key", false, "This couldn't be checked. Check again.", "")),
+        _ => None, // this runner can't keep one, so there is nothing to do about it
+    };
+    let lines = if found.claude == "unsupported" { vec![claude] } else { [Some(git), Some(claude), key].into_iter().flatten().collect() };
+    Shown { state: "done", good: lines.iter().all(|line| line.good), text: String::new(), lines }
+}
+
+/// Looks again, in the background. There is never a second look at the same time.
+pub fn look(app: &AppHandle) {
+    let busy = app.state::<Setup>().with(|i| {
+        i.shown = Shown { state: "looking", ..Default::default() };
+        std::mem::replace(&mut i.busy, true)
+    });
+    shell::setup_changed(app);
+    if busy {
+        return;
+    }
+    let app = app.clone();
+    thread::spawn(move || {
+        let mut found = None;
+        let end = computer::run(&["check", "--app"], |input| app.state::<Setup>().with(|i| i.input = input), |message| {
+            if message.kind == "tools" {
+                found = Some(read(&message));
+            }
+        });
+        let shown = found.unwrap_or_else(|| Shown {
+            state: "failed",
+            text: match end {
+                End::Said { text, .. } => text,
+                End::Unsupported => "This version of the app can't check this yet.".into(),
+                End::Crash => "The check didn't work. Try it again.".into(),
+            },
+            ..Default::default()
+        });
+        app.state::<Setup>().with(|i| (i.shown, i.busy) = (shown, false));
+        shell::setup_changed(&app);
+    });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn found(git: &str, claude: &str, key: &str) -> Shown {
+        read(&Message { git: git.into(), claude: claude.into(), key: key.into(), version: "2.1.358".into(), ..Default::default() })
+    }
+
+    #[test]
+    fn says_what_is_missing_and_what_helps() {
+        assert!(found("ready", "ready", "unsupported").good);
+        assert!(found("ready", "ready", "there").good);
+        for (git, claude, key) in [("missing", "ready", "there"), ("ready", "tooOld", "there"), ("ready", "ready", "missing"), ("", "ready", "there"), ("ready", "new word", "there")] {
+            let shown = found(git, claude, key);
+            assert!(!shown.good && shown.lines.iter().filter(|line| !line.good).count() == 1, "{git} {claude} {key}");
+        }
+        let missing = found("missing", "missing", "unsupported");
+        assert_eq!(missing.lines.iter().map(|line| help(line.help).is_some()).collect::<Vec<_>>(), [true, true]);
+        assert_eq!(found("ready", "unsupported", "missing").lines.len(), 1);
+        assert_eq!(found("ready", "found", "unsupported").lines[1].text, "This version can't use Claude Code yet.");
+        assert_eq!(help("https://evil.example"), None);
+    }
+}

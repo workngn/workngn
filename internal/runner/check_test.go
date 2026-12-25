@@ -1,0 +1,226 @@
+//go:build darwin || linux
+
+package runner
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+
+	"workbench/internal/api"
+	"workbench/internal/runner/claude"
+	"workbench/internal/runner/codex/codextest"
+)
+
+// The test program also plays the helper, Git and Claude Code. The name says which, and how it behaves.
+func TestMain(m *testing.M) {
+	if len(os.Args) == 2 && os.Args[1] == HelperCommand {
+		os.Exit(Helper())
+	}
+	if codextest.Is(os.Args) {
+		codextest.Main(pretendCodex)
+		os.Exit(0)
+	}
+	switch filepath.Base(os.Args[0]) {
+	case "git":
+		fmt.Println("git version 2.50.1")
+	case "claude":
+		fmt.Println("2.1.400 (Claude Code)")
+	case "old-claude":
+		fmt.Println("2.1.99 (Claude Code)")
+	case "talking-git", "talking-claude":
+		fmt.Println("signed in as ana@example.com in /Users/ana")
+		fmt.Fprintln(os.Stderr, "sk-ant-secret")
+		os.Exit(1)
+	default:
+		os.Exit(m.Run())
+	}
+	os.Exit(0)
+}
+
+// install gives this runner pretend programs, by the names above. An empty name means that it's missing.
+func (w *session) install(t *testing.T, git, claude string) {
+	t.Helper()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder := t.TempDir()
+	paths := map[string]string{}
+	for name, plays := range map[string]string{"git": git, "claude": claude} {
+		if plays == "" {
+			continue
+		}
+		paths[name] = filepath.Join(folder, plays)
+		if err := os.Symlink(self, paths[name]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.runner.Helper = []string{self, HelperCommand}
+	w.runner.find = func(name string) (string, error) {
+		if paths[name] == "" {
+			return "", exec.ErrNotFound
+		}
+		return paths[name], nil
+	}
+}
+
+func (s *fakeServer) answers() (all []api.RunnerTools) {
+	s.set(func(s *fakeServer) { all = append(all, s.tools...) })
+	return all
+}
+
+// needSystem skips a test where agents can't work, for example on Linux without the two packages.
+func needSystem(t *testing.T) {
+	if err := claude.System(); err != nil {
+		t.Skip(err)
+	}
+}
+
+func TestCheck(t *testing.T) {
+	t.Parallel()
+	needSystem(t)
+	for name, test := range map[string]struct {
+		git, claude string
+		wantGit     api.GitState
+		want        api.ToolOnComputer
+		text        string
+	}{
+		"ready":   {"git", "claude", api.GitReady, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolReady, Version: "2.1.400", Key: api.KeyUnsupported}, "Git and Claude Code 2.1.400 are installed."},
+		"missing": {"", "", api.GitMissing, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolMissing, Key: api.KeyUnsupported}, "https://git-scm.com"},
+		"too old": {"git", "old-claude", api.GitReady, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolTooOld, Version: "2.1.99", Key: api.KeyUnsupported}, "2.1.99 is too old. Update it to " + claude.OldestVersion},
+		"unknown": {"talking-git", "talking-claude", api.GitUnknown, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolUnknown, Key: api.KeyUnsupported}, "don't know whether it works"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			w := connected(t)
+			w.install(t, test.git, test.claude)
+			if found := w.runner.lookForTools(t.Context()); found.Git != test.wantGit || len(found.Tools) != 3 || found.Tools[0] != test.want {
+				t.Errorf("%+v", found)
+			}
+			if err := w.runner.Check(t.Context()); err != nil || !strings.Contains(w.text(), test.text) {
+				t.Errorf("%v: %s", err, w.text())
+			}
+			for _, private := range []string{"ana@", "/Users/ana", "sk-ant"} {
+				if strings.Contains(w.text(), private) {
+					t.Errorf("it shows %q: %s", private, w.text())
+				}
+			}
+			if strings.Contains(w.text(), "are installed") != (name == "ready") {
+				t.Errorf("%s", w.text())
+			}
+		})
+	}
+}
+
+// Codex and OpenCode are only looked for. Nothing starts them, so they also have no version.
+func TestOtherToolsAreOnlyFound(t *testing.T) {
+	t.Parallel()
+	w := connected(t)
+	w.install(t, "git", "claude")
+	started := filepath.Join(t.TempDir(), "started")
+	codex := filepath.Join(t.TempDir(), "codex")
+	if err := os.WriteFile(codex, []byte("#!/bin/sh\ntouch "+started+"\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	others := w.runner.find
+	w.runner.find = func(name string) (string, error) {
+		if name == "codex" {
+			return codex, nil
+		}
+		return others(name)
+	}
+	found := w.runner.lookForTools(t.Context()).Tools
+	want := []api.ToolOnComputer{{Tool: api.ToolCodex, State: api.ToolFound, Key: api.KeyUnsupported}, {Tool: api.ToolOpenCode, State: api.ToolMissing, Key: api.KeyUnsupported}}
+	if !slices.Equal(found[1:], want) {
+		t.Errorf("%+v", found)
+	}
+	if _, err := os.Stat(started); err == nil {
+		t.Error("it started Codex")
+	}
+}
+
+// The app gets the same answer in one message, also before the computer is connected.
+func TestTheAppChecks(t *testing.T) {
+	t.Parallel()
+	needSystem(t)
+	w := forApp(t)
+	if err := w.runner.store.remove(); err != nil {
+		t.Fatal(err)
+	}
+	w.install(t, "", "claude")
+	w.startApp(t, "check")
+	if err := <-w.done; err != nil {
+		t.Fatal(err)
+	}
+	all := w.lines()
+	if len(all) != 2 || all[0]["kind"] != "tools" || all[0]["git"] != "missing" || all[0]["claude"] != "ready" || all[0]["version"] != "2.1.400" ||
+		!strings.Contains(fmt.Sprint(all[0]["text"]), "Git isn't installed") || all[1]["reason"] != "done" {
+		t.Errorf("%v", all)
+	}
+	if len(w.server.answers()) != 0 {
+		t.Error("the server heard of it")
+	}
+}
+
+// The server gets the answer when the computer goes online, and again when the owner asks. If it can't
+// take one, only the sending is repeated.
+func TestTheServerHearsWhatWasFound(t *testing.T) {
+	t.Parallel()
+	needSystem(t)
+	w := connected(t)
+	w.install(t, "git", "")
+	ask := make(chan struct{})
+	w.runner.Timing.Silence = 800 * time.Millisecond // with a beat every 50, also on a busy computer
+	w.server.set(func(s *fakeServer) {
+		s.refuseTools = true
+		s.live = welcome(func(conn *websocket.Conn) {
+			go func() {
+				<-ask
+				conn.Write(t.Context(), websocket.MessageText, []byte(`{"kind":"check"}`))
+			}()
+			go func() {
+				for conn.Write(t.Context(), websocket.MessageText, []byte(`{"kind":"beat"}`)) == nil {
+					time.Sleep(50 * time.Millisecond)
+				}
+			}()
+			for {
+				if _, _, err := conn.Read(t.Context()); err != nil {
+					return
+				}
+			}
+		})
+	})
+	wait := func(count int) api.RunnerTools {
+		t.Helper()
+		for start := time.Now(); len(w.server.answers()) < count; time.Sleep(10 * time.Millisecond) {
+			if time.Since(start) > patient {
+				t.Fatalf("only %v", w.server.answers())
+			}
+		}
+		all := w.server.answers()
+		return all[len(all)-1]
+	}
+	w.run(t)
+	if found := wait(2); found.Git != api.GitReady || claudeIn(found).State != api.ToolMissing {
+		t.Errorf("%+v", found)
+	}
+	w.server.set(func(s *fakeServer) { s.refuseTools = false })
+	wait(len(w.server.answers()) + 1)
+	time.Sleep(w.runner.Timing.Silence + 200*time.Millisecond)
+	before := len(w.server.answers())
+	close(ask)
+	wait(before + 1)
+	time.Sleep(w.runner.Timing.Silence + 200*time.Millisecond)
+	if after := len(w.server.answers()); after != before+1 {
+		t.Errorf("one question, %d answers", after-before)
+	}
+	w.goOffline()
+}

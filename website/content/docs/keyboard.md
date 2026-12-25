@@ -1,0 +1,21 @@
+---
+
+title: Keyboard
+summary: The keys that save the most time.
+group: workspace
+order: 5
+---
+
+Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space presses a button. The buttons on a message are one stop for Tab. Use Left and Right to move between them.
+
+| Keys                             | What they do                                                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Cmd+K on a Mac, Ctrl+K elsewhere | Open or close "Jump to…" for channels, people, direct messages, projects, tickets and workspaces              |
+| Enter, in a message              | Send it, or pick the highlighted name if the list is open                                                     |
+| Shift+Enter, in a message        | Start a new line                                                                                              |
+| Escape                           | Close what is open: a window, a list of names, the buttons of a message                                       |
+| Arrow keys, on the board         | Go from card to card                                                                                          |
+| Enter, on a card                 | Open the ticket, or put down a card you picked up                                                             |
+| Space, on a card                 | Pick it up unless the home channel is archived. Move with the arrows. Space or Enter drops it. Escape cancels |
+
+There are no single-letter shortcuts.

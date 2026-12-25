@@ -1,0 +1,63 @@
+//! The tests must never disturb whoever works at this computer. Their build has windows that are open but can't
+//! be seen or clicked, no sign in the menu bar, and it never comes to the front. It is decided when the app is
+//! built, so nobody can switch it on in the real one. test/app.mjs watches that it is true.
+use std::{fs, thread, time::Duration};
+use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, Wry, utils::config::BackgroundThrottlingPolicy};
+
+pub const QUIET: bool = option_env!("WORKNGN_TEST_QUIET").is_some();
+
+/// Makes a window. Every window of the app that a person could see comes from here.
+pub fn build(builder: WebviewWindowBuilder<'_, Wry, AppHandle>, visible: bool) -> tauri::Result<WebviewWindow> {
+    if !QUIET {
+        return builder.visible(visible).build();
+    }
+    // The Mac slows down a page that nobody sees, and then the tests' clicks would come late.
+    let window = builder.visible(false).focused(false).background_throttling(BackgroundThrottlingPolicy::Disabled).build()?;
+    if visible {
+        front(&window)?;
+    }
+    Ok(window)
+}
+
+/// Shows a window and brings it to the front.
+pub fn front(window: &WebviewWindow) -> tauri::Result<()> {
+    if !QUIET {
+        return window.show().and_then(|()| window.set_focus());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let own = window.clone();
+        window.run_on_main_thread(move || clear(&own))?; // comes before the next line, also from another thread
+    }
+    window.show()
+}
+
+/// A test can't click on the red button of a window that nobody sees. It writes the file "close" instead.
+pub fn listen(app: &AppHandle) {
+    let Ok(folder) = app.path().app_config_dir() else { return };
+    if !QUIET {
+        return;
+    }
+    let app = app.clone();
+    thread::spawn(move || loop {
+        thread::sleep(Duration::from_millis(100));
+        if fs::remove_file(folder.join("close")).is_ok() {
+            for (name, window) in app.webview_windows() {
+                if name.starts_with("workspace-") {
+                    let _ = window.close(); // takes the same way as the button
+                }
+            }
+        }
+    });
+}
+
+/// The window stays open for the app and for the system, so the rules about visible windows are tested for real.
+#[cfg(target_os = "macos")]
+fn clear(window: &WebviewWindow) {
+    if let Ok(window) = window.ns_window() {
+        // Safe, because Tauri's window is an NSWindow and lives until this function returns.
+        let window = unsafe { &*window.cast::<objc2_app_kit::NSWindow>() };
+        window.setAlphaValue(0.0);
+        window.setIgnoresMouseEvents(true);
+    }
+}

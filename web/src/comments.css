@@ -1,0 +1,144 @@
+/* Comments on the result of a run. Colors, type and spacing come from the design system. */
+.talk {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap);
+}
+.talk h2 {
+  margin: 0;
+}
+.talk-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.talk-one {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-tight);
+  padding: var(--w-gap-small) var(--w-gap);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+}
+.talk-one:focus {
+  outline: none; /* it only marks where reading goes on */
+}
+.talk-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight) var(--w-gap-small);
+  align-items: center;
+}
+.talk-author {
+  font-weight: var(--w-weight-strong);
+}
+.talk-quiet {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+.talk-place {
+  display: grid;
+  gap: var(--w-gap-tight);
+  justify-items: start;
+  overflow-wrap: anywhere;
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+.talk-place code {
+  max-width: 100%;
+  white-space: pre-wrap;
+}
+.talk-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.talk .talk-form,
+.changes-talk .talk-form {
+  justify-items: stretch;
+  max-width: 40rem;
+}
+.talk-form .w-buttons {
+  margin-top: var(--w-gap-small);
+}
+.talk-form textarea {
+  height: 5.5rem; /* three lines */
+  min-height: 0;
+}
+
+/* Below the line that they are about */
+.changes-scroll {
+  container-type: inline-size;
+}
+.changes-lines .changes-talk > td {
+  padding: 0;
+  background: var(--w-soft);
+  font-family: var(--w-font-text);
+}
+.changes-talk-in {
+  position: sticky;
+  left: 0; /* the lines may scroll sideways, but what people say stays */
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-small);
+  width: 100cqw;
+  padding: var(--w-gap-small) var(--w-gap);
+  font-size: var(--w-size-text);
+  line-height: var(--w-line-text);
+}
+/* The number of a line is the button for a comment on it. */
+.changes-lines .changes-number button {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--w-corner-small);
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: right;
+}
+.changes-lines .changes-number button:hover {
+  color: var(--w-text);
+  text-decoration: underline;
+}
+.changes-lines .changes-number button:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+}
+
+/* Which comments go back */
+.talk-choice {
+  display: grid;
+  gap: var(--w-gap-small);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.talk-choice legend {
+  margin-bottom: var(--w-gap-tight);
+  font-weight: var(--w-weight-strong);
+}
+.talk-choice label {
+  display: flex;
+  gap: var(--w-gap-small);
+  align-items: baseline;
+  font-weight: inherit;
+}
+.talk-choice label > span {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.talk-short {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3; /* the whole text stands under "See the text" */
+  white-space: pre-wrap;
+}

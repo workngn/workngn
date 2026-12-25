@@ -1,0 +1,62 @@
+import { Link } from "react-router";
+import { Card } from "./design";
+import { ExportWorkspace } from "./ExportWorkspace";
+import { NameForm } from "./NameForm";
+import { useHealth } from "./useHealth";
+import type { Workspace, Workspaces } from "./workspaces";
+
+type Props = {
+  workspace: Workspace;
+  api: Workspaces;
+  onSaved: (workspace: Workspace) => void;
+};
+
+/** What only owners can change. The server checks that too. */
+export function WorkspaceSettings(props: Props) {
+  const { workspace, api } = props;
+  return (
+    <div className="stack">
+      <title>Workspace settings – Workngn</title>
+      <h1>Workspace settings</h1>
+      <Card>
+        <section className="invite">
+          <h2>Invite people</h2>
+          <p>
+            Create and cancel invite links on the page{" "}
+            <Link to={`/w/${workspace.id}/members`}>Members</Link>.
+          </p>
+        </section>
+      </Card>
+      <Card>
+        <section className="invite">
+          <h2>Connected tools</h2>
+          <p>
+            Connect other software that agents can use, and choose what they may
+            do with it, on the page{" "}
+            <Link to={`/w/${workspace.id}/tools`}>Connected tools</Link>.
+          </p>
+        </section>
+      </Card>
+      <Card>
+        <NameForm
+          title="Rename this workspace"
+          button="Rename workspace"
+          startName={workspace.name}
+          send={(name) => api.rename(workspace.id, name)}
+          onDone={(result) => props.onSaved(result.workspace)}
+        />
+      </Card>
+      <Card>
+        <ExportWorkspace workspaceId={workspace.id} />
+      </Card>
+      <Version />
+    </div>
+  );
+}
+
+/** The version of the server, which also delivers this page. */
+function Version() {
+  const health = useHealth();
+  if (health?.kind !== "ok") return null;
+  return <p className="w-quiet w-small">Workngn {health.version}</p>;
+}

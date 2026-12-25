@@ -1,0 +1,240 @@
+import { expect, test, vi } from "vitest";
+import { createTickets, holds, newer, type Ticket } from "./tickets";
+
+const url = "http://test.local";
+const ticket: Ticket = {
+  id: "t",
+  projectId: "p",
+  number: 12,
+  title: "Login fails",
+  description: "Only in Safari",
+  status: "todo",
+  priority: "none",
+  creator: { id: "b", name: "Bo" },
+  createdAt: "2026-12-24T10:00:00Z",
+  channelId: "c",
+  threadId: "m",
+  version: 1,
+  descriptionVersion: 1,
+  place: "nnnnnnnn",
+};
+const draft = { id: "t", title: "Login fails", description: "Only in Safari" };
+const unreachable = "The server can't be reached. Try again in a moment.";
+
+/** Pretends to be the server: always gives the same reply, and remembers the request. */
+function setup(status: number, body: unknown) {
+  const fetchFn = vi.fn(async (_request: Request) =>
+    Response.json(body, { status }),
+  );
+  const onSignedOut = vi.fn();
+  const api = createTickets(
+    url,
+    "1",
+    "a",
+    onSignedOut,
+    fetchFn as typeof fetch,
+  );
+  const sent = async () => {
+    const request = fetchFn.mock.calls[0]?.[0] as Request;
+    const path = request.url.replace(`${url}/api/v1/workspaces/1`, "");
+    return `${request.method} ${path} ${await request.text()}`.trim();
+  };
+  const address = (n: number) => fetchFn.mock.calls[n]?.[0].url ?? "";
+  return { api, sent, address, onSignedOut };
+}
+
+test("the list, in the server's order", async () => {
+  const { description: _, ...short } = ticket;
+  const tickets = [{ ...short, id: "2" }, short];
+  const { api, sent } = setup(200, { tickets });
+  expect(await api.list("p")).toEqual({ ok: true, tickets });
+  expect(await sent()).toBe("GET /projects/p/tickets");
+
+  const own = setup(200, { tickets });
+  expect(await own.api.mine()).toEqual({ ok: true, tickets });
+  expect(await own.sent()).toBe("GET /my-tickets");
+  const runs = [
+    { ticket: short, number: 2, since: ticket.createdAt, question: "Which?" },
+    { ticket: short, number: 1, since: ticket.createdAt },
+  ];
+  const waiting = setup(200, { runs });
+  expect(await waiting.api.myRuns()).toEqual({ ok: true, runs });
+  expect(await waiting.sent()).toBe("GET /my-runs");
+  const broken = setup(200, { runs: [{ ticket: short }] });
+  expect((await broken.api.myRuns()).ok).toBe(false);
+  const named = setup(200, { tickets });
+  expect(await named.api.named(["APP-12"])).toEqual({ ok: true, tickets });
+  expect(await named.sent()).toBe('POST /tickets/named {"names":["APP-12"]}');
+});
+
+test("one ticket, and a new one", async () => {
+  const one = setup(200, ticket);
+  expect(await one.api.get("t")).toEqual({ ok: true, ticket });
+  expect(await one.sent()).toBe("GET /tickets/t");
+  const added = setup(201, ticket);
+  expect(await added.api.create("p", draft)).toEqual({ ok: true, ticket });
+  expect(await added.sent()).toBe(
+    'POST /projects/p/tickets {"id":"t","title":"Login fails","description":"Only in Safari"}',
+  );
+});
+
+test("a change that starts an agent needs a yes", async () => {
+  const one = setup(409, { code: "start_needs_yes", message: "No." });
+  expect(await one.api.change("t", { status: "todo" })).toEqual({
+    ok: false,
+    message: "No.",
+    needsYes: true,
+  });
+  const start = {
+    agentId: "a",
+    computerId: "",
+    text: "t",
+    minutes: 60,
+    cost: 10,
+    model: "",
+    level: "",
+  };
+  const names = {
+    agentName: "Claude",
+    ownerName: "Bo",
+    computerName: "",
+    needsFolder: false,
+    text: { parts: [], leftOut: 0 },
+  };
+  const preview = setup(200, { ...names, start });
+  expect(await preview.api.preview("t", "a")).toEqual({
+    ok: true,
+    preview: { ...names, start },
+  });
+  expect(await preview.sent()).toBe("GET /tickets/t/run-preview?agentId=a");
+  const strange = setup(200, { ...names, start: {} });
+  expect(await strange.api.preview("t")).toMatchObject({ ok: false });
+});
+
+test("a change, and the history", async () => {
+  const assignee = { kind: "person" as const, id: "b", name: "Bo" };
+  const changed = { ...ticket, assignee, version: 2 };
+  const one = setup(200, changed);
+  expect(await one.api.change("t", { assigneeId: "b" })).toEqual({
+    ok: true,
+    ticket: changed,
+  });
+  expect(await one.sent()).toBe('PATCH /tickets/t {"assigneeId":"b"}');
+
+  const person = { id: "b", name: "Bo" };
+  const changedAt = "2026-12-24T10:00:00Z";
+  const changes = [{ number: 1, field: "title", person, changedAt }];
+  const past = setup(200, { changes, earlier: false });
+  expect(await past.api.history("t")).toEqual({
+    ok: true,
+    changes,
+    earlier: false,
+  });
+  expect(await past.sent()).toBe("GET /tickets/t/changes");
+  await past.api.history("t", 7);
+  expect(new URL(past.address(1)).search).toBe("?before=7");
+  const broken = setup(200, { changes: [{ ...changes[0], person: {} }] });
+  expect(await broken.api.history("t")).toEqual({
+    ok: false,
+    message: unreachable,
+  });
+});
+
+test("of two answers, the newer one counts", () => {
+  const answer = (version: number) => ({
+    ok: true as const,
+    ticket: { ...ticket, version },
+  });
+  const missing = {
+    ok: false as const,
+    message: "Gone.",
+    missing: true as const,
+  };
+  expect(newer(answer(2), answer(1))).toEqual(answer(2));
+  expect(newer(answer(2), answer(3))).toEqual(answer(3));
+  expect(newer(answer(2), missing)).toBe(missing);
+  expect(newer(missing, answer(1))).toEqual(answer(1));
+});
+
+test("only a ticket that isn't there counts as missing", async () => {
+  const problem = (code: string) => ({ code, message: "Sorry." });
+  expect(await setup(404, problem("not_found")).api.get("t")).toEqual({
+    ok: false,
+    message: "Sorry.",
+    missing: true,
+  });
+  expect(await setup(500, problem("server_error")).api.get("t")).toEqual({
+    ok: false,
+    message: "Sorry.",
+  });
+});
+
+test("an answer that can't be read is a problem", async () => {
+  const problem = { ok: false, message: unreachable };
+  for (const body of [
+    {},
+    { ...ticket, number: "12" },
+    { ...ticket, creator: {} },
+    { ...ticket, title: 1 },
+    { ...ticket, version: undefined },
+    { ...ticket, assignee: {} },
+  ]) {
+    expect(await setup(200, body).api.get("t")).toEqual(problem);
+    expect(await setup(200, { tickets: [body] }).api.list("p")).toEqual(
+      problem,
+    );
+  }
+});
+
+test("the page hears that nobody is signed in", async () => {
+  const code = "not_signed_in";
+  const { api, onSignedOut } = setup(401, { code, message: "Sign in." });
+  await api.list("p");
+  expect(onSignedOut).toHaveBeenCalled();
+});
+
+test("a ticket holds a draft, whatever the space around it", () => {
+  const typed = {
+    ...draft,
+    title: " Login fails ",
+    description: "\n\nOnly in Safari\u0085 ",
+  };
+  expect(holds(ticket, typed)).toBe(true);
+  expect(
+    holds(
+      { ...ticket, description: undefined },
+      { ...draft, description: " " },
+    ),
+  ).toBe(true);
+  expect(holds(ticket, { ...draft, title: "Login" })).toBe(false);
+  expect(holds(ticket, { ...draft, description: "" })).toBe(false);
+});
+
+test("the ticket of a thread", async () => {
+  const thread = { channelId: "c", messageId: "m" };
+  const free = setup(200, { taken: false });
+  expect(await free.api.ofThread(thread)).toEqual({ ok: true, taken: false });
+  expect(await free.sent()).toBe("GET /channels/c/messages/m/ticket");
+  const hidden = setup(200, { taken: true });
+  expect(await hidden.api.ofThread(thread)).toEqual({ ok: true, taken: true });
+  const seen = setup(200, { taken: true, ticket });
+  expect(await seen.api.ofThread(thread)).toEqual({
+    ok: true,
+    taken: true,
+    ticket,
+  });
+  const strange = setup(200, { taken: true, ticket: { id: "t" } });
+  expect(await strange.api.ofThread(thread)).toEqual({
+    ok: false,
+    message: unreachable,
+  });
+  const added = setup(201, ticket);
+  const { id, title } = draft;
+  expect(await added.api.createFromThread("p", { id, title }, thread)).toEqual({
+    ok: true,
+    ticket,
+  });
+  expect(await added.sent()).toBe(
+    'POST /projects/p/tickets {"id":"t","title":"Login fails","thread":{"channelId":"c","messageId":"m"}}',
+  );
+});

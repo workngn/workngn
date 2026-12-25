@@ -1,0 +1,128 @@
+/* Only for the page that shows the parts. Not part of the design system itself. */
+.look {
+  padding: var(--w-gap-section);
+}
+.look-title {
+  margin-bottom: var(--w-gap-tight);
+}
+.look-intro {
+  margin-bottom: var(--w-gap-section);
+  color: var(--w-quiet);
+}
+.look-halves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(26rem, 100%), 1fr));
+  gap: var(--w-gap-section);
+}
+.look-half {
+  min-width: 0;
+  padding: var(--w-gap-section);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner-large);
+  background: var(--w-page);
+  color: var(--w-text);
+}
+.look-part {
+  padding-bottom: var(--w-gap-section);
+}
+.look-name {
+  margin-bottom: var(--w-gap);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+}
+.look-show {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--w-gap) var(--w-gap-large);
+}
+.look-column {
+  display: grid;
+  flex: 1 1 100%;
+  gap: var(--w-gap);
+  max-width: 30rem;
+}
+.look-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-gap-small);
+}
+.look-wide {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1 1 100%;
+  min-width: 0;
+  gap: var(--w-gap-section);
+}
+/* Room for the open list, which lies above what follows. */
+.look-open-list {
+  padding-bottom: 13rem;
+}
+/* Room for the list of names, which lies above the box. */
+.look-names-above {
+  margin-top: 9rem;
+}
+.look-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-large);
+}
+/* Room for the open Move menu, which lies above what follows. */
+.look-menu-open {
+  display: flex;
+  justify-content: end;
+  padding-bottom: 24rem;
+}
+/* The board alone, as wide as the window: index.html#board */
+.look-board {
+  padding: var(--w-gap-large);
+}
+
+/* A message with files, and a box to write in, as the product draws them. */
+.look-message {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-tight);
+}
+.look-message p {
+  margin: 0;
+}
+.look-write {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-small);
+}
+.look-write-line {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--w-gap-small);
+  align-items: end;
+}
+.look-write-line:not(:has(.w-add-files)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+/* A list of messages as the product has it: one below the other, --w-gap-large apart. */
+.look-messages {
+  display: grid;
+  gap: var(--w-gap-large);
+  max-width: 34rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.look-messages p {
+  margin: 0;
+}
+.look-messages .look-under {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small);
+  align-items: center;
+  margin-top: var(--w-gap-tight);
+}
+.look-messages time:not(.w-message-time) {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}

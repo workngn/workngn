@@ -1,0 +1,275 @@
+import { connect } from "./api/client";
+import type { components } from "./api/schema.gen";
+import { type Block, mentionOf, readMessage, textOf } from "./formatting";
+import { isMessage, type Message, type MessageNews } from "./messages";
+import { failure, hasTexts, limit } from "./replies";
+import { showHidden } from "./showHidden";
+import { isTicket, type Ticket } from "./tickets";
+
+/** What somebody looks for. An empty text doesn't matter, and all of the rest must fit. */
+export type Search = {
+  words: string;
+  person: string; // the ID of who wrote the message, or created the ticket
+  channel: string; // the ID of a channel or a conversation
+  from: string; // the first day, such as "2027-01-31"
+  until: string; // the last day
+};
+export type Found = components["schemas"]["FoundMessage"];
+type Failure = { ok: false; message: string };
+type Page = {
+  ok: true;
+  results: Found[]; // newest first
+  earlier: boolean; // whether there are more below
+};
+export type SearchView = Page | Failure;
+export type TicketsView =
+  | {
+      ok: true;
+      tickets: Ticket[]; // the one whose number was typed, then newest first
+      earlier: boolean;
+    }
+  | Failure;
+export type MessageSearch = ReturnType<typeof createSearch>;
+
+export const mostSigns = 200; // the server refuses longer searches
+
+/** Reads a search from a form, or from what the browser kept with the page. */
+export function readSearch(kept: unknown): Search {
+  const all = (kept ?? {}) as Record<string, unknown>;
+  const text = (name: keyof Search) => {
+    const value = all[name];
+    return typeof value === "string" ? value.trim() : "";
+  };
+  const day = (name: keyof Search) => (startOf(text(name)) ? text(name) : "");
+  return {
+    words: text("words"),
+    person: text("person"),
+    channel: text("channel"),
+    from: day("from"),
+    until: day("until"),
+  };
+}
+
+export const isEmpty = (search: Search) =>
+  Object.values(search).every((text) => text === "");
+
+/** When a day starts where the person is, or some days later. */
+function startOf(day: string, later = 0): Date | undefined {
+  const [, year, month, date] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(day) ?? [];
+  if (!year) return undefined;
+  const start = new Date(Number(year), Number(month) - 1, Number(date));
+  if (start.getDate() !== Number(date)) return undefined; // there is no such day
+  start.setDate(start.getDate() + later);
+  return start;
+}
+
+/** Everything the page can ask about searching. Nothing here throws. */
+export function createSearch(
+  baseUrl: string,
+  workspaceId: string,
+  accountId: string,
+  onSignedOut: () => void,
+  fetchFn: typeof fetch = fetch,
+) {
+  const client = connect(baseUrl, accountId, onSignedOut, fetchFn);
+  const path = { workspaceId };
+  return {
+    /** The newest messages that fit, or the ones before a number. */
+    async find(search: Search, before?: number): Promise<SearchView> {
+      try {
+        const { data, error } = await client.POST(
+          "/api/v1/workspaces/{workspaceId}/search/messages",
+          {
+            params: { path },
+            body: { ...conditionsOf(search), ...(before && { before }) },
+            ...limit(),
+          },
+        );
+        const results: unknown = data?.results;
+        return Array.isArray(results) &&
+          results.every(isFound) &&
+          typeof data?.earlier === "boolean"
+          ? { ok: true, results, earlier: data.earlier }
+          : failure(error);
+      } catch {
+        return failure();
+      }
+    },
+    /** The first tickets that fit, or the ones below a ticket. */
+    async findTickets(search: Search, before?: string): Promise<TicketsView> {
+      try {
+        const { data, error } = await client.POST(
+          "/api/v1/workspaces/{workspaceId}/search/tickets",
+          {
+            params: { path },
+            body: { ...conditionsOf(search), ...(before && { before }) },
+            ...limit(),
+          },
+        );
+        const tickets: unknown = data?.tickets;
+        return Array.isArray(tickets) &&
+          tickets.every(isTicket) &&
+          typeof data?.earlier === "boolean"
+          ? { ok: true, tickets, earlier: data.earlier }
+          : failure(error);
+      } catch {
+        return failure();
+      }
+    },
+  };
+}
+
+/** What the server is asked for. Whatever is empty is left out. */
+function conditionsOf({ words, person, channel, ...days }: Search) {
+  const from = startOf(days.from)?.toISOString();
+  const until = startOf(days.until, 1)?.toISOString();
+  return {
+    ...(words && { words }),
+    ...(person && { person }),
+    ...(channel && { channel }),
+    ...(from && { from }),
+    ...(until && { until }),
+  };
+}
+
+const isFound = (value: unknown): value is Found =>
+  hasTexts(value, ["channelId"]) && isMessage((value as Found).message);
+
+/** Puts the newest results on the page, and keeps the ones below them that it has already. */
+export function mergeFound(old: SearchView, next: SearchView): SearchView {
+  const last = next.ok && next.results.at(-1)?.message.number;
+  if (!old.ok || !next.ok || !next.earlier || !last) return next;
+  const below = old.results.filter(({ message }) => message.number < last);
+  if (below.length === 0) return next;
+  return { ...old, results: [...next.results, ...below] };
+}
+
+/** Adds the results below the last one. */
+export function addFound(old: SearchView, page: Page): SearchView {
+  if (!old.ok) return page;
+  const last = old.results.at(-1)?.message.number ?? Number.POSITIVE_INFINITY;
+  const added = page.results.filter(({ message }) => message.number < last);
+  return { ...page, results: [...old.results, ...added] };
+}
+
+/** Puts the first tickets on the page, and keeps the ones below them that it has already. */
+export function mergeTickets(old: TicketsView, next: TicketsView): TicketsView {
+  if (!old.ok || !next.ok || !next.earlier) return next;
+  const last = next.tickets.at(-1)?.id;
+  const place = old.tickets.findIndex(({ id }) => id === last);
+  if (place < 0 || place === old.tickets.length - 1) return next;
+  return addTickets(next, { ...old, tickets: old.tickets.slice(place + 1) });
+}
+
+/** Adds the tickets below the last one. */
+export function addTickets(old: TicketsView, page: TicketsView): TicketsView {
+  if (!old.ok || !page.ok) return page;
+  const added = page.tickets.filter(
+    ({ id }) => !old.tickets.some((ticket) => ticket.id === id),
+  );
+  return { ...page, tickets: [...old.tickets, ...added] };
+}
+
+/** Takes a deleted message out, and shows an edited one as it is now. */
+export function updateFound(view: SearchView, news: MessageNews): SearchView {
+  if (!view.ok || news.kind === "sent") return view;
+  const results =
+    news.kind === "deleted"
+      ? view.results.filter(({ message }) => message.id !== news.messageId)
+      : view.results.map((one) =>
+          one.message.id === news.message.id
+            ? { ...one, message: news.message }
+            : one,
+        );
+  return { ...view, results };
+}
+
+/** A piece of a text. "match" is a part that somebody searched for. */
+export type Piece = { text: string; match: boolean };
+
+const sign = "[\\p{L}\\p{M}\\p{N}]"; // letters and numbers, as in the database
+const before = 80; // signs that are shown before the first match
+const longest = 300;
+
+/** Finds the words of a search in a text. */
+function matcher(words: string): RegExp | undefined {
+  const parts = words.match(new RegExp(`${sign}+`, "gu")) ?? [];
+  // The longest first, so that "log login" marks all of "login".
+  parts.sort((a, b) => b.length - a.length);
+  return parts.length > 0
+    ? new RegExp(`(?<!${sign})(?:${parts.join("|")})`, "giu")
+    : undefined;
+}
+
+/** All of a short text, such as a title. */
+export const markMatches = (text: string, words: string): Piece[] =>
+  cut(text, matcher(words), 0, text.length);
+
+/** The words around the first match in a description. Empty if there is none. */
+export function aroundMatch(description: string, words: string): Piece[] {
+  const text = inOneLine(plain(readMessage(description)));
+  const match = matcher(words);
+  return match && text.search(match) >= 0 ? around(text, match) : [];
+}
+
+/** The words around the first match in a message, in one line and without its formatting. */
+export function excerpt(message: Message, words: string): Piece[] {
+  let text = plain(readMessage(message.text));
+  for (const { id, name } of message.mentions ?? [])
+    text = text.replace(mentionOf(id), () => `@${name}`);
+  text = text.replaceAll("<@channel>", "@channel");
+  return around(inOneLine(text), matcher(words));
+}
+
+const inOneLine = (text: string) =>
+  showHidden(text).replace(/\s+/g, " ").trim();
+
+function around(text: string, match: RegExp | undefined): Piece[] {
+  const first = match ? Math.max(text.search(match), 0) : 0;
+  let start = 0;
+  if (first > before) {
+    const space = text.indexOf(" ", first - before);
+    start = space >= 0 && space < first ? space + 1 : first - before;
+  }
+  let end = text.length;
+  if (end > start + longest) {
+    const space = text.lastIndexOf(" ", start + longest);
+    end = space > first ? space : start + longest;
+  }
+  return cut(text, match, start, end);
+}
+
+/** Cuts a part of a text into pieces, so that the matches can stand out. */
+function cut(
+  text: string,
+  match: RegExp | undefined,
+  start: number,
+  end: number,
+): Piece[] {
+  const pieces: Piece[] = [];
+  const add = (piece: string, isMatch: boolean) =>
+    piece && pieces.push({ text: piece, match: isMatch });
+  let done = start;
+  if (start > 0) add("…", false);
+  for (const { 0: found, index } of match ? text.matchAll(match) : []) {
+    if (index < start || index + found.length > end) continue;
+    add(text.slice(done, index), false);
+    add(found, true);
+    done = index + found.length;
+  }
+  add(text.slice(done, end) + (end < text.length ? "…" : ""), false);
+  return pieces;
+}
+
+/** The text of a message without its formatting. */
+function plain(blocks: Block[]): string {
+  return blocks
+    .map((block) => {
+      if (block.kind === "text") return textOf(block.parts);
+      if (block.kind === "code") return block.text;
+      if (block.kind === "quote") return plain(block.blocks);
+      if (block.kind === "list") return block.items.map(plain).join("\n");
+      return block.items.map((item) => plain(item.blocks)).join("\n");
+    })
+    .join("\n");
+}

@@ -1,0 +1,43 @@
+---
+
+title: Chat
+summary: Channels, direct messages, threads, files and search.
+group: workspace
+order: 1
+---
+
+## Channels
+
+A channel is for one topic. "All channels" lists every channel that you may see. Open one and join it to write there. Archived channels are read-only.
+
+To create one, go to "All channels", choose "Create channel" and fill in the form:
+
+- **Name.** Letters, numbers, `-` and `_`. Capitals become lowercase, and spaces become `-`.
+- **Who can see it.** "Everyone in the workspace" makes a public channel. "Only you and people who are added" makes a private one. Owners of the workspace can't see a private channel either, unless someone adds them, and it can never become public.
+
+In "Channel settings" you can rename a channel or leave it, except for #general. To add someone to a channel you joined, choose "Show people", pick a person and choose "Add person". Under "Notifications" in "Channel settings", choose "All messages", "Mentions only" or "Muted".
+
+## Direct messages
+
+Choose the plus sign next to "Direct messages", and pick one person or a small group under "Write to". Only the people in a conversation can see it.
+
+## Messages
+
+- **Formatting.** Messages understand Markdown: `**bold**`, `*italics*`, lists that start with `-` or `1.`, quotes that start with `>`, and code between backticks.
+- **Mentions.** Type `@` and choose a person. If they can see the message, they find it in their inbox.
+- **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB. Only people who can see the message can open its files.
+- **Reactions.** Answer a message with an emoji.
+- **Edit and delete.** You can change or delete your own messages. An edited message says so.
+- **Not sent.** If a message couldn't be sent, the menu says "Not sent" beside its channel. Open the channel and choose "Try again".
+
+## Threads
+
+Choose "Reply" on a message to answer beside the channel. The channel shows how many replies there are. You follow threads you start or reply to. A mention by name also makes you follow a thread unless you stopped following it. New replies show in the menu. "Stop following" ends that until you reply again.
+
+## What is new
+
+A channel with new messages is bold in the menu unless you muted it. The channel opens at the first new message if it has loaded, with a line above it. If it's out of view, choose "Go to new messages". What you read on one device is read on the others. "Mark channel as read" skips unread messages in the channel. Threads have their own "Mark thread as read" button.
+
+## Search and jump
+
+[Search and jump](/docs/search/) finds messages and tickets, and takes you to a place with Cmd+K or Ctrl+K. [Inbox and notifications](/docs/inbox/) shows what waits for you.

@@ -1,0 +1,561 @@
+import {
+  type FormEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { flushSync } from "react-dom";
+import { Link, type LinkProps, useParams } from "react-router";
+import { AgentByline, AnswerBasis } from "./AgentAnswer";
+import { howFar } from "./askingAgents";
+import {
+  AgentSign,
+  AgentWord,
+  Button,
+  Buttons,
+  Icon,
+  Label,
+  Note,
+  PersonSign,
+  Question,
+  SendButton,
+} from "./design";
+import { FilesOf } from "./FilesOf";
+import { FormattedText } from "./FormattedText";
+import { focusOn } from "./focus";
+import { MessageActions } from "./MessageActions";
+import { EmojiPicker, Reactions, useReacting } from "./MessageReactions";
+import { type Message, type MessageResult, speakerOf } from "./messages";
+import { toBox, toStored } from "./naming";
+import { withWishes } from "./reactions";
+import { placeOfRun } from "./runWords";
+import { SafetyNet } from "./SafetyNet";
+import { showHidden } from "./showHidden";
+import {
+  QuestionInThread,
+  SendQuestion,
+  SendToAgent,
+  UseAsAnswer,
+  UseQuestion,
+} from "./ThreadAnswers";
+import { TicketText } from "./TicketText";
+import { replySummary } from "./threads";
+import { useMore } from "./useMore";
+import { useNaming } from "./useNaming";
+import { useSubmit } from "./useSubmit";
+
+/** How a message in a channel leads to its thread. */
+export type ThreadLink = {
+  canReply: boolean;
+  unsent: boolean; // whether a reply of this person couldn't be sent
+  unread?: boolean; // whether it has replies that are new for this person
+  linkTo: (threadId: string) => Pick<LinkProps, "to" | "replace" | "state">;
+};
+
+type Props = {
+  message: Message;
+  mine: boolean;
+  owner: boolean;
+  readOnly: boolean;
+  me: string; // the ID of the person who looks at it
+  channelId: string;
+  canReact: boolean;
+  thread?: ThreadLink; // not inside a thread
+  /** Whether it stands below another one of the same person, without the name. */
+  follows?: boolean;
+  onEdit: (text: string) => Promise<MessageResult>;
+  onEdited: (message: Message) => void;
+  onDelete: () => Promise<{ ok: true } | { ok: false; message: string }>;
+  onDeleted: () => void;
+  /** Opens the form for a ticket from this thread, if there can be one. */
+  onTicket?: (() => void) | undefined;
+  onReact: (
+    emoji: string,
+    wanted: boolean,
+  ) => Promise<{ ok: true } | { ok: false; message: string }>;
+};
+
+const words = new Intl.ListFormat("en");
+const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+const fullFormat = new Intl.DateTimeFormat(undefined, {
+  dateStyle: "full",
+  timeStyle: "short",
+});
+
+/** Enter sends, and Shift+Enter adds a line. While typing Japanese, for example, Enter picks a word. */
+export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
+  if (event.key !== "Enter" || event.shiftKey) return;
+  if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+  event.preventDefault();
+  event.currentTarget.form?.requestSubmit();
+}
+
+export function MessageRow(props: Props) {
+  const { message, mine, me, thread } = props;
+  const [chosen, setDoing] = useState<
+    "editing" | "deleting" | "reacting" | "using" | "sending"
+  >();
+  const doing = message.deleted ? undefined : chosen;
+  const stop = () => setDoing(undefined);
+  const starts = useRef(0);
+  function start(next?: typeof chosen) {
+    starts.current++;
+    forget();
+    if (next !== "reacting") more.close();
+    setDoing(next);
+  }
+  const sentAt = new Date(message.sentAt);
+  const { unreached = [] } = message; // only right after sending
+  const { answer, run, byAgent } = message;
+  const speaker = speakerOf(message).name;
+  const progress = message.asked && !message.deleted && howFar(message.asked);
+  const notice = message.notice && !answer;
+  // Who is behind what an agent wrote in a run.
+  const behind = byAgent && (run?.starterId === me || run?.ownerId === me);
+  // An answer also belongs to the agent's owner, whose files it can quote.
+  const canDelete =
+    !props.readOnly &&
+    !notice &&
+    (mine || behind || props.owner || answer?.ownerId === me);
+  const canEdit = !props.readOnly && !message.notice && mine;
+  // What the product wrote, such as "Bo joined", needs neither an answer nor an emoji. What there
+  // is already stays, and works as before.
+  const canReply = thread?.canReply && !message.threadId && !notice;
+  const offersReact = props.canReact && !notice;
+
+  const more = useMore();
+  const link = thread?.linkTo(message.id);
+  const replyLink = link && { ...link, state: { ...link.state, reply: true } };
+  const reactButton = useRef<HTMLButtonElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  /** Where a finger is used, the buttons are behind the button for more. */
+  function backTo(button: RefObject<HTMLButtonElement | null>) {
+    const { current } = more.button;
+    const visible = current?.getClientRects().length ? current : button.current;
+    visible?.focus({ preventScroll: true });
+  }
+  const toReactButton = () => backTo(reactButton);
+
+  const row = useRef<HTMLLIElement>(null);
+  /** Closes the form or the question. The keyboard goes on where it opened it. */
+  function close(button: RefObject<HTMLButtonElement | null>, change = stop) {
+    const inside = row.current?.contains(document.activeElement);
+    flushSync(change);
+    if (inside) backTo(button);
+  }
+  /** What the keyboard goes on with, if this message goes away. */
+  const neighbor = useRef<HTMLElement>(undefined);
+  function remove() {
+    const list = row.current?.closest(".history, .messages");
+    const rows = [...(list?.querySelectorAll<HTMLElement>(".message") ?? [])];
+    const place = row.current ? rows.indexOf(row.current) : -1;
+    neighbor.current = rows[place + 1] ?? rows[place - 1];
+    return props.onDelete();
+  }
+  function removed() {
+    const own = row.current; // the news can have come before the answer
+    flushSync(props.onDeleted);
+    const { activeElement } = document;
+    if (activeElement && activeElement !== document.body) return; // they went on elsewhere
+    focusOn(own?.isConnected ? own : neighbor.current);
+  }
+  const { react, wishes, problem, forget } = useReacting(props.onReact);
+  const { reactions = [] } = withWishes(message, wishes, me);
+  async function pick(emoji: string) {
+    const before = starts.current;
+    const worked = await react(emoji, true);
+    // Meanwhile the person can have opened it again, for another emoji.
+    if (worked && starts.current === before) closePicker();
+  }
+  /** The answer can be slow. If the person does something else by then, it leaves that alone. */
+  function closePicker() {
+    const row = reactButton.current?.closest(".message");
+    if (
+      row?.querySelector(".reaction-picker")?.contains(document.activeElement)
+    )
+      toReactButton();
+    more.close();
+    setDoing((now) => (now === "reacting" ? undefined : now));
+  }
+  // Whoever changes a message sees the whole of it.
+  const follows = props.follows && doing !== "editing";
+  const time = (
+    <time
+      className="quiet"
+      dateTime={message.sentAt}
+      title={fullFormat.format(sentAt)}
+    >
+      {timeFormat.format(sentAt)}
+    </time>
+  );
+  const hasActions =
+    (!doing || doing === "reacting") &&
+    !message.deleted &&
+    (canDelete || canReply || offersReact);
+  const showsActions = more.open || doing === "reacting";
+  return (
+    <li
+      className={rowClass(follows)}
+      id={thread && rowId(message.id)}
+      ref={row}
+    >
+      {follows ? (
+        <>
+          <time
+            className="w-message-time"
+            dateTime={message.sentAt}
+            title={fullFormat.format(sentAt)}
+          >
+            {shortTime(sentAt)}
+          </time>
+          <HiddenName name={speaker} />
+        </>
+      ) : notice ? (
+        // In a channel, "Ana created APP-12" leads to the ticket. In its thread, the ticket is there.
+        <SafetyNet name="a notice" size="line" place={message.text}>
+          <Notice
+            text={thread ? <TicketText text={message.text} /> : message.text}
+            run={message.run}
+          >
+            {time}
+          </Notice>
+        </SafetyNet>
+      ) : answer ? (
+        <AgentByline name={speaker}>{time}</AgentByline>
+      ) : (
+        <Byline name={speaker} run={byAgent && run} agent={byAgent}>
+          {time}
+          {message.editedAt && <span className="quiet"> (edited)</span>}
+        </Byline>
+      )}
+      {notice ? null : message.deleted ? (
+        <p className="quiet">Message deleted</p>
+      ) : doing === "editing" ? (
+        <EditForm
+          message={message}
+          channelId={props.channelId}
+          send={props.onEdit}
+          onDone={(edited) =>
+            close(editButton, () => {
+              props.onEdited(edited);
+              stop();
+            })
+          }
+          onCancel={() => close(editButton)}
+        />
+      ) : byAgent ? (
+        // We don't trust what an agent writes, so nothing in it can be clicked.
+        <p className="text">{showHidden(message.text)}</p>
+      ) : (
+        message.text && (
+          // One message that can't be drawn must not close the channel for everyone.
+          <SafetyNet name="a message" size="line" place={message.text}>
+            <FormattedText
+              text={message.text}
+              mentions={message.mentions}
+              me={me}
+              tickets={!answer}
+              plainLinks={answer !== undefined}
+            />
+          </SafetyNet>
+        )
+      )}
+      {follows && message.editedAt && (
+        <span className="w-message-edited">(edited)</span>
+      )}
+      {message.files && <FilesOf files={message.files} />}
+      {answer && <AnswerBasis answer={answer} onTicket={props.onTicket} />}
+      {progress && <p className="quiet answer-basis">{progress}</p>}
+      {mine && unreached.length > 0 && (
+        <p className="quiet">
+          {words.format(unreached.map(({ name }) => name))} can't see this, so
+          they weren't told.
+        </p>
+      )}
+      <QuestionInThread message={message} />
+      {doing === "using" && <UseQuestion message={message} onClose={stop} />}
+      {doing === "sending" && <SendQuestion message={message} onClose={stop} />}
+      {doing === "deleting" && (
+        <Question
+          text="Delete this message? You can't undo this."
+          keep="Keep message"
+          onKeep={() => close(deleteButton)}
+        >
+          <SendButton send={remove} onDone={removed}>
+            Delete message
+          </SendButton>
+        </Question>
+      )}
+      {reactions.length > 0 && (
+        <Reactions
+          reactions={reactions}
+          me={me}
+          canReact={props.canReact}
+          onChoose={react}
+          onFocusLost={toReactButton}
+        />
+      )}
+      {doing === "reacting" && props.canReact && (
+        <EmojiPicker
+          problem={problem}
+          onChoose={pick}
+          onClose={() => {
+            forget();
+            closePicker();
+          }}
+        />
+      )}
+      {problem && doing !== "reacting" && (
+        <p className="w-field-problem reaction-problem" role="alert">
+          {problem}
+        </p>
+      )}
+      {thread && <ThreadLinks message={message} thread={thread} />}
+      {hasActions && (
+        <button
+          type="button"
+          className="w-message-more"
+          ref={more.button}
+          aria-expanded={showsActions}
+          onClick={() => {
+            if (doing) start();
+            if (!doing || more.open) more.toggle();
+          }}
+        >
+          <Icon name="more" />
+          <span className="w-hidden-text">More for {speaker}'s message</span>
+        </button>
+      )}
+      {hasActions && (
+        <MessageActions
+          label={`${speaker}'s message`}
+          open={showsActions}
+          ref={more.actions}
+        >
+          {canReply && replyLink && (
+            <Link {...replyLink} onClick={more.close}>
+              Reply
+            </Link>
+          )}
+          {offersReact && (
+            <button
+              type="button"
+              ref={reactButton}
+              aria-expanded={doing === "reacting"}
+              onClick={() => start(doing ? undefined : "reacting")}
+            >
+              React
+            </button>
+          )}
+          <UseAsAnswer message={message} onOpen={() => start("using")} />
+          <SendToAgent message={message} onOpen={() => start("sending")} />
+          {canEdit && (
+            <button
+              type="button"
+              ref={editButton}
+              onClick={() => start("editing")}
+            >
+              Edit
+            </button>
+          )}
+          {canDelete && (
+            <button
+              type="button"
+              ref={deleteButton}
+              onClick={() => start("deleting")}
+            >
+              Delete
+            </button>
+          )}
+        </MessageActions>
+      )}
+    </li>
+  );
+}
+
+export const rowClass = (follows: boolean | undefined) =>
+  `message w-message-row${follows ? " w-message-row-follows" : ""}`;
+
+/** The hour and the minute, without "PM", because there is little room in front of a message. */
+const shortTime = (time: Date) =>
+  timeFormat
+    .formatToParts(time)
+    .filter(({ type }) => type === "hour" || type === "minute")
+    .map(({ value }) => value)
+    .join(":");
+
+/** For screen readers, where the name stands only above an earlier message. */
+export const HiddenName = (props: { name: string }) => (
+  <span className="w-hidden-text">{props.name} </span>
+);
+
+/** Who wrote a message, above its text, with their sign in front. A notice comes from nobody. */
+export function Byline(props: {
+  name: string;
+  agent?: boolean;
+  run?: Message["run"] | false; // in which the agent wrote it
+  children?: ReactNode;
+}) {
+  const { name, agent, run, children } = props;
+  return (
+    <>
+      {agent ? <AgentSign name={name} /> : <PersonSign name={name} />}
+      <p className="byline">
+        <strong>{name}</strong> {agent && <AgentWord />} {children}
+        {run && (
+          <>
+            {" "}
+            <RunLink run={run} />
+          </>
+        )}
+      </p>
+    </>
+  );
+}
+
+function RunLink({ run }: { run: NonNullable<Message["run"]> }) {
+  const { workspaceId } = useParams();
+  return (
+    <Link to={`/w/${workspaceId}/${placeOfRun(run)}`}>
+      See run {run.number}
+    </Link>
+  );
+}
+
+/**
+ * A line that the product wrote, such as "Ana added Bo". What people write always has their name
+ * above it, so nobody can type something that looks like this. A name in it isn't formatting.
+ */
+function Notice(props: {
+  text: ReactNode;
+  run: Message["run"];
+  children: ReactNode;
+}) {
+  const { text, run, children } = props;
+  return (
+    <p className="from-product quiet">
+      {run ? <AgentSign name={run.agent.name} small /> : <Icon name="about" />}
+      <span className="w-hidden-text">From Workngn: </span>
+      <span>
+        {text}
+        {run && (
+          <>
+            {" "}
+            <AgentWord /> <RunLink run={run} />
+          </>
+        )}
+      </span>{" "}
+      {children}
+    </p>
+  );
+}
+
+/** The page finds a channel's message by this, to return to it from a thread. */
+export const rowId = (messageId: string) => `message-${messageId}`;
+
+type LinksProps = { message: Message; thread: ThreadLink };
+
+function ThreadLinks({ message, thread }: LinksProps) {
+  const link = thread.linkTo(message.threadId ?? message.id);
+  const summary = message.threadId
+    ? "Replied in a thread"
+    : replySummary(message);
+  if (!summary && !thread.unsent) return null;
+  return (
+    <p className="thread-links">
+      {summary && <Link {...link}>{summary}</Link>}
+      {thread.unread && !message.threadId && (
+        <Label kind="active" icon="new">
+          New
+        </Label>
+      )}
+      {thread.unsent && (
+        <Link className="problem" {...link}>
+          Your reply wasn't sent
+        </Link>
+      )}
+    </p>
+  );
+}
+
+type EditProps = {
+  message: Message;
+  channelId: string;
+  send: (text: string) => Promise<MessageResult>;
+  onDone: (message: Message) => void;
+  onCancel: () => void;
+};
+
+function EditForm({ message, channelId, ...props }: EditProps) {
+  const { onDone, onCancel } = props;
+  const [start] = useState(() => toBox(message.text, message.mentions));
+  const form = useRef<HTMLFormElement>(null);
+  const box = useRef<HTMLTextAreaElement>(null);
+  const asked = useRef(false); // whether to tell everyone
+  const naming = useNaming({
+    field: box,
+    channelId,
+    start,
+    known: start.names,
+  });
+  const { busy, problem, submit } = useSubmit(
+    () => {
+      const { text, names } = naming.written();
+      return props.send(toStored(text, names));
+    },
+    (result) => onDone(result.message),
+  );
+  function save(event: FormEvent<HTMLFormElement>) {
+    if (!asked.current && naming.mustAsk()) return event.preventDefault();
+    asked.current = false;
+    submit(event);
+  }
+  useEffect(() => focusAtEnd(box.current), []);
+  return (
+    <form className="edit" ref={form} onSubmit={save}>
+      <div className="w-people-place">
+        {naming.list}
+        <textarea
+          {...naming.fieldProps}
+          ref={box}
+          className="w-field-input"
+          name="text"
+          aria-label="Edit message"
+          aria-describedby={naming.describedBy}
+          defaultValue={start.text}
+          rows={2}
+          onChange={naming.changed}
+          onKeyDown={(event) => {
+            if (naming.onKeyDown(event)) return;
+            if (event.key === "Escape") {
+              event.preventDefault(); // so that it doesn't close a thread too
+              onCancel();
+            } else sendOnEnter(event);
+          }}
+        />
+      </div>
+      {naming.line}
+      {naming.question(() => {
+        asked.current = true;
+        form.current?.requestSubmit();
+      })}
+      {problem && <Note kind="problem">{problem}</Note>}
+      <Buttons>
+        <Button type="submit" aria-disabled={busy}>
+          Save changes
+        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
+      </Buttons>
+    </form>
+  );
+}
+
+/** Puts the cursor after the text that is there already. */
+export function focusAtEnd(box: HTMLTextAreaElement | null | undefined) {
+  box?.focus();
+  box?.setSelectionRange(box.value.length, box.value.length);
+}

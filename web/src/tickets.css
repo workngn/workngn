@@ -1,0 +1,211 @@
+/* The tickets of a project, and the page of one. Colors, type and spacing come from the design system. */
+.ticket {
+  display: grid;
+  gap: var(--w-gap-page);
+}
+.ticket > .projects {
+  align-content: start;
+  min-width: 0;
+}
+.ticket h1 {
+  scroll-margin-top: var(
+    --w-gap-page
+  ); /* shows the project's name above it too */
+}
+.ticket h1:focus {
+  outline: none; /* it only marks where reading starts, and nobody can press it */
+}
+.ticket-number {
+  color: var(--w-quiet);
+}
+.ticket-assignee {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--w-gap-tight);
+  max-width: 10rem;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.projects textarea {
+  min-height: calc(5 * var(--w-line-text));
+}
+@media (min-width: 48rem) {
+  .projects .w-row:has(.ticket-number) {
+    flex-wrap: nowrap; /* the status stays beside a long title */
+  }
+}
+.projects .w-card .w-fact:first-child {
+  padding-top: 0;
+}
+
+.ticket-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--w-gap);
+  margin-bottom: var(--w-gap);
+}
+/* The question before an agent starts keeps its distance from the labels below it. */
+.projects .w-card > .w-needs-card {
+  margin-bottom: var(--w-gap);
+}
+.projects .ticket-runs {
+  display: grid;
+  gap: var(--w-gap-section);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.projects .ticket-runs > li {
+  display: grid;
+  gap: var(--w-gap-tight);
+}
+.projects .ticket-runs p {
+  margin: 0;
+}
+.projects .ticket-runs .w-sent + * {
+  margin-top: var(--w-gap);
+}
+.projects .run-messages {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.projects .run-messages li {
+  flex-basis: 100%;
+}
+.run-messages li form {
+  margin: var(--w-gap-small) 0;
+}
+.projects .ticket-form {
+  max-width: none; /* as wide as the description it changes */
+}
+.projects .ticket-form > div {
+  width: 100%;
+}
+.ticket-conflict {
+  display: grid;
+  gap: var(--w-gap);
+}
+.projects .ticket-history {
+  display: grid;
+  gap: var(--w-gap);
+  justify-items: start;
+  margin: var(--w-gap) 0 0;
+}
+.projects .ticket-history ol {
+  display: grid;
+  gap: var(--w-gap-small);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+.projects .ticket-history time {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+
+/* The description, with the same formatting as a message. See FormattedText.tsx. */
+.projects .ticket-text {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-small);
+  min-width: 0;
+}
+.projects .ticket-text .text {
+  white-space: pre-wrap;
+}
+.projects .ticket-text :is(ul, ol) {
+  margin: 0;
+  padding-left: var(--w-gap-section);
+}
+.projects .ticket-text ul {
+  list-style: disc;
+}
+.projects .ticket-text a {
+  unicode-bidi: isolate; /* text around a link can't turn its name around */
+}
+.projects .ticket-text blockquote {
+  margin: 0;
+  padding-left: var(--w-gap);
+  border-left: var(--w-focus-width) solid var(--w-border);
+}
+.projects .ticket-text code {
+  border-radius: var(--w-corner-small);
+  background: var(--w-code);
+  font-family: var(--w-font-code);
+  font-size: var(--w-size-small);
+}
+.projects .ticket-text :not(pre) > code {
+  padding: 0 var(--w-gap-tight);
+}
+.projects .ticket-text .code {
+  overflow-x: auto;
+  contain: inline-size; /* long lines scroll here, and don't make the page wider */
+  margin: 0;
+  padding: var(--w-gap);
+  border-radius: var(--w-corner);
+  background: var(--w-code);
+  tab-size: 4;
+}
+.projects .ticket-text :is(.code-label, .quiet) {
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+
+/* The thread is Chat's part. Here it gets a frame, and scrolls by itself. */
+.ticket-thread {
+  max-height: 80vh;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner-large);
+}
+.ticket-thread .w-panel-body {
+  padding-bottom: 0; /* the box to write in has its own space */
+  overflow-anchor: none; /* useScrolling.ts keeps the view still */
+}
+.ticket-thread .history {
+  margin-top: 0;
+  padding-top: 0;
+}
+.ticket-thread .below {
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+}
+.ticket-thread .write {
+  margin-bottom: 0;
+}
+@media (min-width: 80rem) {
+  .ticket {
+    display: flex; /* in a grid the panel would get only the width of its title */
+    align-items: start;
+  }
+  .ticket > .projects {
+    flex: 1;
+  }
+  .ticket-thread {
+    flex: none;
+    position: sticky;
+    top: var(--w-gap-section);
+    height: calc(100vh - 2 * var(--w-gap-section));
+    max-height: none;
+  }
+}
+
+/* Who finished it, below the title of a ticket. */
+.ticket-by {
+  display: block;
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+  overflow-wrap: anywhere;
+}
+/* What an agent asks. The ticket has the whole question. */
+.ticket-asks {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,389 @@
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { instructionsWarning } from "./AgentPage";
+import {
+  type AgentProps,
+  AgentsProblem,
+  useAgents,
+  useOwnComputers,
+} from "./AgentsPage";
+import { newAgent } from "./agentForms";
+import type { Agent } from "./agents";
+import { type CodingTool, type Computer, toolNames } from "./computers";
+import {
+  Button,
+  Buttons,
+  ChoiceField,
+  EmptyState,
+  Fact,
+  Field,
+  LongField,
+  Note,
+  Scene,
+} from "./design";
+import { FocusHeading } from "./FocusHeading";
+import { LevelField } from "./ModelFields";
+import {
+  isFullName,
+  type Level,
+  levelChoices,
+  levelName,
+  modelChoices,
+  modelName,
+} from "./models";
+import { CantShow, Loading } from "./NotLoaded";
+import { NotYet } from "./NotYet";
+import { toolOn } from "./readiness";
+import { goneWords } from "./secrets";
+
+export function CreateAgent(props: AgentProps) {
+  const { base, workspace, forms } = props;
+  const { computers, problem } = useOwnComputers(props);
+  const { typed } = useSyncExternalStore(forms.subscribe, () =>
+    forms.read(newAgent),
+  );
+  // Once someone typed something, the form stays, whatever happens to their computers.
+  const started = Object.values(typed).some((edit) => edit !== undefined);
+  const noComputer = computers?.length === 0 && !started;
+  return (
+    <div className="stack">
+      <title>{`Create an agent in ${workspace.name} – Workngn`}</title>
+      {(!computers || noComputer) && (
+        <FocusHeading>Create an agent</FocusHeading>
+      )}
+      {!computers && !problem && <Loading />}
+      {problem && (
+        <CantShow title="Your computers can't be shown" message={problem} />
+      )}
+      {noComputer && (
+        <EmptyState
+          align="left"
+          title="Connect a computer first"
+          picture={<Scene name="loose-cable" size="small" />}
+          action={
+            <Link
+              className="w-button w-button-main"
+              to={`${base}/computers/connect`}
+            >
+              Connect a computer
+            </Link>
+          }
+        >
+          An agent runs on your own computer, and you have none connected.
+        </EmptyState>
+      )}
+      {computers && !noComputer && (
+        <AgentForm {...props} computers={computers} />
+      )}
+    </div>
+  );
+}
+
+export function EditAgent(props: AgentProps) {
+  const { base, workspace, accountId } = props;
+  const { agentId = "" } = useParams();
+  const { result, reload } = useAgents(props);
+  const { computers, problem } = useOwnComputers(props);
+  const agent = result?.ok && result.agents.find((one) => one.id === agentId);
+  if (result?.ok && (!agent || agent.ownerId !== accountId)) {
+    // The server would refuse a change.
+    return <Navigate to={`${base}/agents/${agentId}`} replace />;
+  }
+  const failed = (result && !result.ok && result.message) || problem;
+  return (
+    <div className="stack">
+      <title>{`Edit an agent of ${workspace.name} – Workngn`}</title>
+      {!failed && !(agent && computers) && <Loading />}
+      {failed && <AgentsProblem message={failed} />}
+      {agent && computers && (
+        <AgentForm
+          {...props}
+          key={agent.id}
+          agent={agent}
+          computers={computers}
+          onRefused={reload}
+        />
+      )}
+    </div>
+  );
+}
+
+/** What stands in the field for a full name at first. It is no name yet, so the server refuses it. */
+const fullName = "claude-";
+
+type FormProps = AgentProps & {
+  agent?: Agent; // or a new one
+  computers: Computer[];
+  onRefused?: () => void;
+};
+
+/** What is typed here is kept in "forms", so it's still there after a look at another page. */
+function AgentForm(props: FormProps) {
+  const { agent, base, computers, forms, workspace } = props;
+  const secretsGone = goneWords(workspace, "Its");
+  const navigate = useNavigate();
+  // It stays, also when the name changes elsewhere.
+  const [title] = useState(agent ? `Edit ${agent.name}` : "Create an agent");
+  const key = agent?.id ?? newAgent;
+  const form = useSyncExternalStore(forms.subscribe, () => forms.read(key));
+  const { typed, busy, problems } = form;
+  const button = useRef<HTMLButtonElement>(null); // to go on, once a question is answered
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  const only = computers.length === 1 ? computers[0]?.id : undefined;
+  const picked = typed.computerId?.to ?? agent?.computerId ?? only;
+  // A computer can be disconnected while this is open. Then nothing is chosen, and never the next
+  // one in the list.
+  const chosen = computers.find((one) => one.id === picked)?.id ?? "";
+  const saved = {
+    name: agent?.name ?? "",
+    instructions: agent?.instructions ?? "",
+    computerId: agent?.computerId ?? "",
+    tool: agent?.tool ?? "claude",
+    model: agent?.model ?? "",
+    level: agent?.level ?? "",
+  };
+  const model = typed.model?.to ?? saved.model;
+  const level = (typed.level?.to ?? saved.level) as Level;
+  const tool = (typed.tool?.to ?? saved.tool) as CodingTool;
+  const computer = computers.find((one) => one.id === chosen);
+  // Only a computer that can work with Codex says that it's ready there.
+  const codex =
+    saved.tool === "codex" ||
+    toolOn(computer?.tools, "codex")?.state === "ready";
+
+  function chooseTool(next: CodingTool) {
+    forms.edit(key, "tool", next, saved.tool);
+    // The tools have different models and levels. What the other one doesn't have goes back to its own choice.
+    const has = (list: { value: string }[], value: string) =>
+      list.some((one) => one.value === value);
+    if (!has(modelChoices(next, model), model))
+      forms.edit(key, "model", "", saved.model);
+    if (!has(levelChoices(next), level))
+      forms.edit(key, "level", "", saved.level);
+  }
+
+  const text = (field: "name" | "instructions") =>
+    typed[field]?.to ?? saved[field];
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    // The computer they chose here is gone, and they have no other. The agent stays where it is.
+    if (agent && !chosen) forms.takeSaved(key, "computerId");
+    const done = await (agent ? forms.change(key) : forms.create(chosen));
+    if (!open.current) return; // someone who left during a slow save stays where they are
+    if (!done) return props.onRefused?.();
+    const page = `${base}/agents/${done.agent.id}`;
+    if (done.complete)
+      navigate(page, {
+        state: `You ${agent ? "changed" : "created"} ${done.agent.name}.`,
+      });
+    else if (!agent) navigate(`${page}/edit`);
+  }
+
+  /** Asks what to do if the saved text changed since this person began. */
+  function conflict(field: keyof typeof saved, what: string, now: ReactNode) {
+    const edit = typed[field];
+    if (!agent || !edit || busy) return null;
+    if (edit.from === saved[field] || edit.to === saved[field]) return null;
+    return (
+      <Conflict
+        what={what}
+        now={now}
+        onKeep={() => {
+          forms.keepMine(key, field, saved[field]);
+          button.current?.focus();
+        }}
+        onUse={() => {
+          forms.takeSaved(key, field);
+          button.current?.focus();
+        }}
+      />
+    );
+  }
+
+  return (
+    <>
+      <FocusHeading>{title}</FocusHeading>
+      <NotYet />
+      <form className="agents-form" onSubmit={submit}>
+        <Field
+          label="Name"
+          value={text("name")}
+          onChange={(event) =>
+            forms.edit(key, "name", event.target.value, saved.name)
+          }
+          problem={problems.name}
+          autoComplete="off"
+          required
+        />
+        {conflict("name", "name", saved.name)}
+        {computers.length > 0 ? (
+          <ChoiceField
+            label="Computer"
+            hint="Only your own computers are here."
+            value={chosen}
+            onChange={(event) =>
+              forms.edit(
+                key,
+                "computerId",
+                event.target.value,
+                saved.computerId,
+              )
+            }
+            required={!agent || typed.computerId !== undefined}
+          >
+            {!chosen && <option value="">Choose a computer</option>}
+            {computers.map((computer) => (
+              <option key={computer.id} value={computer.id}>
+                {computer.name}
+                {computer.status === "offline" && " (offline)"}
+              </option>
+            ))}
+          </ChoiceField>
+        ) : (
+          <Note>
+            You have no connected computer.{" "}
+            <Link to={`${base}/computers/connect`}>Connect a computer</Link>
+          </Note>
+        )}
+        {conflict("computerId", "computer", agent?.computerName)}
+        {agent && chosen && chosen !== saved.computerId && secretsGone && (
+          <Note kind="warning">
+            This moves {agent.name} to another computer.{secretsGone}
+          </Note>
+        )}
+        <ChoiceField
+          label="Coding tool"
+          hint="The program that does the agent's work on your computer."
+          value={tool}
+          onChange={(event) => chooseTool(event.target.value as CodingTool)}
+          required
+        >
+          <option value="claude">{toolNames.claude}</option>
+          <option value="codex" disabled={!codex}>
+            {toolNames.codex}
+            {!codex && " (not available yet)"}
+          </option>
+          <option value="opencode" disabled>
+            {toolNames.opencode} (not available yet)
+          </option>
+        </ChoiceField>
+        {conflict("tool", "coding tool", toolNames[saved.tool])}
+        <ChoiceField
+          label="Model"
+          hint={
+            tool === "claude"
+              ? "A short name always means the newest model of its kind."
+              : undefined
+          }
+          value={isFullName(tool, model) ? fullName : model}
+          onChange={(event) =>
+            forms.edit(key, "model", event.target.value, saved.model)
+          }
+        >
+          {modelChoices(tool, "").map((one) => (
+            <option key={one.value} value={one.value}>
+              {one.name}
+            </option>
+          ))}
+          {tool === "claude" && (
+            <option value={fullName}>Another one, by its full name</option>
+          )}
+        </ChoiceField>
+        {isFullName(tool, model) && (
+          <Field
+            label="Full name of the model"
+            hint="It begins with claude-, such as claude-opus-5-6."
+            value={model}
+            onChange={(event) =>
+              forms.edit(
+                key,
+                "model",
+                event.target.value || fullName, // so that the field stays
+                saved.model,
+              )
+            }
+            autoComplete="off"
+            spellCheck={false}
+          />
+        )}
+        {conflict("model", "model", modelName(saved.model))}
+        <LevelField
+          tool={tool}
+          value={level}
+          onChange={(next) => forms.edit(key, "level", next, saved.level)}
+        />
+        {conflict("level", "thinking level", levelName(saved.level))}
+        <LongField
+          label="Instructions"
+          hint={instructionsWarning}
+          value={text("instructions")}
+          onChange={(event) =>
+            forms.edit(
+              key,
+              "instructions",
+              event.target.value,
+              saved.instructions,
+            )
+          }
+          problem={problems.instructions}
+          rows={8}
+        />
+        {conflict("instructions", "instructions", saved.instructions)}
+        {problems.other && <Note kind="problem">{problems.other}</Note>}
+        <Buttons>
+          <Button ref={button} type="submit" kind="main" aria-disabled={busy}>
+            {agent ? "Save changes" : "Create agent"}
+          </Button>
+          <Link
+            className="w-button"
+            to={agent ? `${base}/agents/${agent.id}` : `${base}/agents`}
+            onClick={() => forms.discard(key)}
+          >
+            Cancel
+          </Link>
+        </Buttons>
+      </form>
+    </>
+  );
+}
+
+function Conflict(props: {
+  what: string;
+  now: ReactNode;
+  onKeep: () => void;
+  onUse: () => void;
+}) {
+  const { what, now } = props;
+  return (
+    <fieldset
+      className="agents-conflict"
+      aria-label={`Two versions of the ${what}`}
+    >
+      <Note kind="problem">
+        You saved a change to the {what} on another page meanwhile.
+      </Note>
+      <Fact name="Saved now">
+        <span className="agents-instructions">{now || "Nothing"}</span>
+      </Fact>
+      <Buttons>
+        <Button onClick={props.onKeep}>Keep my {what}</Button>
+        <Button onClick={props.onUse}>Use the saved {what}</Button>
+      </Buttons>
+    </fieldset>
+  );
+}

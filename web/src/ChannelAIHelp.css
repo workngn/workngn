@@ -1,0 +1,25 @@
+/* AI help in a private channel. Every size and distance is a value of the design system. */
+.channel-ai-mark {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  order: 1; /* below the line with the channel's name */
+  gap: var(--w-gap-tight) var(--w-gap-small);
+  align-items: center;
+  min-width: 0;
+  margin: var(--w-gap-small) 0 0;
+  overflow-wrap: anywhere; /* a long address breaks instead of pushing the page wider */
+}
+.channel-ai {
+  display: grid;
+  gap: var(--w-gap-small);
+  max-width: 40rem;
+  margin-top: var(--w-gap-large);
+  overflow-wrap: anywhere;
+}
+.channel-ai :is(p, ul) {
+  margin: 0;
+}
+.channel-ai ul {
+  padding-left: var(--w-gap-large);
+}

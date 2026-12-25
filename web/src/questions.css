@@ -1,0 +1,68 @@
+/* What an agent asks. Colors, type and spacing come from the design system. */
+.run-question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap);
+}
+.run-question:empty {
+  display: none;
+}
+.run-question:focus {
+  outline: none; /* it only marks where reading goes on */
+}
+.run-question-title {
+  margin: 0;
+  font-size: 1rem;
+}
+.run-question-text {
+  margin: var(--w-gap-small) 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.run-question-decided {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3; /* the thread has the whole answer */
+}
+.run-question-decided:focus {
+  outline: none; /* it only marks where reading goes on */
+}
+.run-question-answer {
+  white-space: pre-wrap;
+}
+.run-question .run-question-short textarea {
+  height: 4rem; /* two lines */
+  min-height: 0;
+}
+.run-question form {
+  justify-items: stretch;
+  max-width: none;
+}
+:is(.run-question, .run-question-in-thread) .run-question-choices {
+  margin: 0;
+  padding-left: var(--w-gap-section);
+  list-style: disc;
+}
+.run-question-command {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  /* Each sign stands where it runs. Otherwise two Hebrew names would change places. */
+  direction: ltr;
+  unicode-bidi: bidi-override;
+}
+.run-question-hint.run-question-hint {
+  margin: var(--w-gap) 0 0;
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+  overflow-wrap: anywhere;
+}
+.run-question-in-thread {
+  margin-top: var(--w-gap-small);
+}
+/* A question about a message. Without the space, it reads as if the writer had said it. */
+.message .w-needs-card {
+  margin-top: var(--w-gap);
+}

@@ -1,0 +1,209 @@
+import { expect } from "@playwright/test";
+import { type Open, startTeam, test } from "./journey";
+import { openMenu } from "./menu";
+import type { Person } from "./person";
+
+/** What someone does and sees in direct messages. "names" are the others in one. */
+function directOf({ page, button, heading }: Person) {
+  const all = page
+    .getByRole("navigation", { name: "Direct messages" })
+    .getByRole("link", { name: "All direct messages" });
+  const choice = page.getByRole("combobox", { name: "Write to" });
+  const box = (names: string) =>
+    page.getByRole("textbox", { name: `Message ${names}`, exact: true });
+  return {
+    choice,
+    box,
+    link: (names: string) =>
+      page
+        .getByRole("navigation")
+        .getByRole("link", { name: new RegExp(`^${names}\\b`) }),
+    async start(...names: string[]) {
+      await openMenu(page);
+      await all.click();
+      await button("New message").click();
+      for (const name of names) {
+        await choice.fill(name);
+        await choice.press("Enter");
+        await expect(button(`Remove ${name}`)).toBeVisible();
+      }
+      await button("Start conversation").click();
+      await expect(heading(names.join(", "))).toBeVisible();
+    },
+    async write(names: string, text: string) {
+      await box(names).fill(text);
+      await box(names).press("Enter");
+    },
+  };
+}
+
+/** What stands below, the box to write in or why nobody can write, covers no message. */
+async function expectLastMessageAboveBelow({ page }: Person) {
+  const { bottom, top } = await page.evaluate(() => ({
+    bottom: [...document.querySelectorAll(".message .text")]
+      .at(-1)
+      ?.getBoundingClientRect().bottom,
+    top: document.querySelector(".below")?.getBoundingClientRect().top,
+  }));
+  expect(bottom).toBeLessThanOrEqual(top ?? 0);
+}
+
+/** Ana and Bo, and Cy who only came to join. */
+async function startThree(open: Open) {
+  const { ana, bo } = await startTeam(open);
+  const cy = await open("Cy");
+  await cy.joinWith(await ana.createInviteLink(), "Acme");
+  return { ana, bo, cy };
+}
+
+test("Ana writes to Bo, who answers, and nobody else sees it", async ({
+  open,
+}) => {
+  const { ana, bo, cy } = await startThree(open);
+  const [anas, bos, cys] = [directOf(ana), directOf(bo), directOf(cy)];
+  await anas.start("Bo");
+  await ana.page.reload(); // it has no message yet, and stays open all the same
+  await expect(ana.heading("Bo")).toBeVisible();
+  await expect(bos.link("Ana")).toHaveCount(0);
+
+  await anas.write("Bo", "Do you have a minute?");
+  await ana.sees("Do you have a minute?");
+  await expect(anas.link("Bo")).toBeVisible();
+  await expect(bos.link("Ana")).toHaveAccessibleName(/new/i);
+  await bo.page.getByRole("link", { name: /^Inbox 1/ }).click();
+  await expect(bo.page.getByRole("list", { name: "Your inbox" })).toContainText(
+    /Ana\s*wrote to you/,
+  );
+  await bos.link("Ana").click();
+  await bo.sees("Do you have a minute?");
+  await expect(bos.link("Ana")).not.toHaveAccessibleName(/new/i);
+  await expect(
+    bo.page.getByRole("link", { name: "Inbox", exact: true }),
+  ).toBeVisible();
+  await bos.write("Ana", "Sure.");
+  await ana.sees("Sure.");
+
+  await expect(cys.link("Ana")).toHaveCount(0);
+  await cy.page.goto(new URL(ana.page.url()).pathname);
+  await expect(cy.heading("This channel doesn't exist")).toBeVisible();
+});
+
+test("a group: choosing people, a thread, and the same people again", async ({
+  open,
+}) => {
+  const { ana, bo } = await startThree(open);
+  const [anas, bos] = [directOf(ana), directOf(bo)];
+  await ana.page.getByRole("link", { name: "All direct messages" }).click();
+  await ana.button("New message").click();
+  await ana.button("Start conversation").click();
+  await expect(ana.page.getByText("Choose at least one person.")).toBeVisible();
+  await expect(anas.choice).toBeFocused();
+  // Whoever types a name and doesn't pick it would think that Cy is in it too.
+  await anas.choice.fill("Bo");
+  await anas.choice.press("Enter");
+  await anas.choice.fill("Cy");
+  await ana.button("Start conversation").click();
+  await expect(
+    ana.page.getByText('Choose "Cy" from the list, or clear the field.'),
+  ).toBeVisible();
+  await expect(anas.choice).toBeFocused();
+  await anas.choice.click();
+  await ana.page.getByRole("option", { name: "Cy" }).click();
+  await ana.button("Start conversation").click();
+  await expect(ana.heading("Bo, Cy")).toBeVisible();
+  const address = ana.page.url();
+  await anas.write("Bo, Cy", "Lunch?");
+  await bos.link("Ana, Cy").click();
+  await bo.message("Lunch?").hover();
+  await bo.page.getByRole("link", { name: "Reply", exact: true }).click();
+  await bo.page.getByRole("link", { name: "# general" }).waitFor();
+  await bo.page.getByRole("textbox", { name: "Reply" }).fill("At one.");
+  await bo.page.keyboard.press("Enter");
+  await ana.page.getByRole("link", { name: "# general" }).click();
+  await ana.page.getByRole("link", { name: "New replies in a thread" }).click();
+  await expect(
+    ana.page.getByRole("complementary", { name: "Thread with Bo, Cy" }),
+  ).toContainText("At one.");
+  await anas.start("Bo", "Cy");
+  expect(ana.page.url()).toBe(address);
+});
+
+test("a conversation closes when someone in it is removed", async ({
+  open,
+}) => {
+  const { ana, bo, cy } = await startThree(open);
+  const [anas, bos] = [directOf(ana), directOf(bo)];
+  await bos.start("Ana", "Cy");
+  await bos.write("Ana, Cy", "Hello you two");
+  await expect(anas.link("Bo, Cy")).toBeVisible();
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await ana.button("Remove Cy").click();
+  await ana.button("Remove Cy").click(); // the question
+  await expect(ana.page.getByText("You removed Cy.")).toBeVisible();
+
+  await expect(bo.page.getByText("Someone here was removed")).toBeVisible();
+  await expect(bos.box("Ana, Cy")).toHaveCount(0);
+  await bo.sees("Hello you two");
+  await expect(bos.link("Ana, Cy")).toContainText("Closed");
+  await expect(cy.page.getByText("Hello you two")).toHaveCount(0);
+});
+
+test("a conversation whose only message is deleted looks empty", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const [anas, bos] = [directOf(ana), directOf(bo)];
+  await anas.start("Bo");
+  await anas.write("Bo", "Oops");
+  await bos.link("Ana").click();
+  await bo.sees("Oops");
+  await ana.message("Oops").hover();
+  await ana.message("Oops").getByRole("button", { name: "Delete" }).click();
+  await ana.button("Delete message").click();
+  await expect(bo.heading("No messages yet")).toBeVisible();
+  await expect(bos.link("Ana")).toBeVisible();
+  await expect(bos.box("Ana")).toBeVisible();
+});
+
+test("many names fit on a phone", async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  const long = await open("Maximiliana-Alexandrina-Wolfeschlegelstein");
+  await long.joinWith(await ana.createInviteLink(), "Acme");
+  await directOf(bo).start("Ana", long.name);
+  await directOf(bo).write(`Ana, ${long.name}`, "Lunch?");
+  await bo.sees("Lunch?");
+  await openMenu(bo.page);
+  await expect(directOf(bo).link("Ana")).toBeVisible();
+  await expect(bo.page.locator(".w-phone-place")).toHaveText(
+    `Ana, ${long.name}`,
+  );
+  await bo.page.keyboard.press("Escape");
+  await expectLastMessageAboveBelow(bo);
+  const tooWide = await bo.page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(tooWide, "pixels that stick out at the side").toBeLessThanOrEqual(0);
+
+  await openMenu(ana.page);
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await ana.button(`Remove ${long.name}`).click();
+  await ana.button(`Remove ${long.name}`).click(); // the question
+  await expect(bo.page.getByText("Someone here was removed")).toBeVisible();
+  await expectLastMessageAboveBelow(bo);
+});
+
+test("retry and discard return to the direct message box", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const direct = directOf(ana);
+  await direct.start("Bo");
+  await ana.page.route(/\/messages$/, (route) =>
+    route.request().method() === "POST" ? route.abort() : route.continue(),
+  );
+  await direct.write("Bo", "Lunch?");
+  for (const name of ["Try again", "Discard"]) {
+    await ana.button(name).press("Enter");
+    await expect(direct.box("Bo")).toBeFocused();
+  }
+});

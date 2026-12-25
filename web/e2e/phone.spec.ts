@@ -1,0 +1,77 @@
+import { expect } from "@playwright/test";
+import { numbered } from "./conversation";
+import { startTeam, test } from "./journey";
+import { openMore } from "./more";
+
+test("Bo joins and answers on a phone", { tag: "@webkit" }, async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  const { page } = bo;
+
+  // More than fits on the screen.
+  await ana.sayAll(numbered(ana, 1, 12));
+  await bo.sees("Ana 12");
+  await expect(bo.message("Ana 12")).toBeInViewport();
+
+  await expect(bo.writeBox).toBeInViewport();
+  await expect(bo.writeBox).toHaveCSS("font-size", "16px"); // an iPhone enlarges the page for less
+  await bo.writeBox.tap();
+  await bo.writeBox.fill("On my way");
+  await bo.button("Send").tap();
+  await ana.sees("On my way");
+  await expect(bo.message("On my way")).toBeInViewport();
+
+  // The menu is far above, so the channel has its own way out.
+  await page
+    .getByRole("main")
+    .getByRole("link", { name: "All channels" })
+    .tap();
+  await expect(bo.heading("All channels")).toBeVisible();
+  await page.getByRole("main").getByRole("link", { name: "# general" }).tap();
+  await expect(bo.message("On my way")).toBeInViewport();
+
+  const tooWide = await page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(tooWide, "pixels that stick out at the side").toBeLessThanOrEqual(0);
+});
+
+test("nothing sticks out beside the parts that stay in place", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  const { page } = bo;
+  await ana.sayAll(numbered(ana, 1, 20));
+  await bo.sees("Ana 20");
+  await ana.hasSentAll();
+  // The ring of the keyboard is what reaches furthest to the side.
+  await openMore(bo.message("Ana 10"));
+  const react = bo.message("Ana 10").getByRole("button", { name: "React" });
+  const header = page.locator(".channel > header");
+  const box = page.locator(".channel .below");
+  for (const part of [header, box]) {
+    const place = await part.boundingBox();
+    if (!place) throw new Error("It isn't there");
+    const { x, y, width, height } = place;
+    const middle = y + height / 2;
+    const under = async (focus: boolean) => {
+      await react.evaluate(
+        (button, [to, on]) => {
+          scrollBy(0, button.getBoundingClientRect().top - Number(to));
+          if (on) button.focus({ preventScroll: true });
+          else button.blur();
+        },
+        [middle, focus] as const,
+      );
+      await page.waitForTimeout(100);
+      const strip = { y, width: 7, height };
+      const picture = async (x: number) =>
+        (await page.screenshot({ clip: { ...strip, x } })).toString("base64");
+      return [await picture(x - 7), await picture(x + width)];
+    };
+    await page.keyboard.press("Tab"); // so that rings show
+    const covered = await under(true);
+    expect(covered).toEqual(await under(false));
+  }
+});

@@ -1,0 +1,272 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AskFirst } from "./AskFirst";
+import type { Channel } from "./channels";
+import { ChoiceField, Note, PersonSign, SendButton, SidePanel } from "./design";
+import type { Live } from "./live";
+import { createMembers, type MemberList } from "./members";
+import { CantShow, Loading } from "./NotLoaded";
+import {
+  type ChannelPeopleApi,
+  createChannelPeople,
+  type PeopleList,
+  privateQuestion,
+  type Somebody,
+  whoCanBeAdded,
+} from "./people";
+import { useAnswer } from "./useAnswer";
+import "./ChannelPeople.css";
+
+type Props = {
+  workspaceId: string;
+  channel: Channel;
+  accountId: string;
+  /** Whether this person owns the workspace. */
+  owner: boolean;
+  live: Live;
+  onSessionEnded: () => void;
+  /** The channel is private now. */
+  onPrivate: (channel: Channel) => void;
+  onClose: () => void;
+};
+
+const isProblem = (result: PeopleList | MemberList) => !result.ok;
+
+/** The place beside a channel that shows who is in it. Give it the channel's ID as its key. */
+export function ChannelPeople(props: Props) {
+  const { workspaceId, channel, accountId, live, onSessionEnded } = props;
+  const [message, setMessage] = useState("");
+  const [api, members] = useMemo(() => {
+    const { origin } = window.location;
+    return [
+      createChannelPeople(origin, workspaceId, accountId, onSessionEnded),
+      createMembers(origin, workspaceId, accountId, onSessionEnded),
+    ];
+  }, [workspaceId, accountId, onSessionEnded]);
+  const list = useCallback(() => api.list(channel.id), [api, channel.id]);
+  const [here, setHere, reloadHere] = useAnswer<PeopleList>(list, isProblem);
+  const [all, , reloadAll] = useAnswer<MemberList>(members.list, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (["channels", "members", "reload"].includes(news.kind)) reloadHere();
+        if (["members", "reload"].includes(news.kind)) reloadAll();
+      }),
+    [live, reloadHere, reloadAll],
+  );
+
+  function changed(make: (old: Somebody[]) => Somebody[], text: string) {
+    setHere((old) => (old?.ok ? { ok: true, people: make(old.people) } : old));
+    reloadHere(); // someone else may have changed it in the meantime
+    setMessage(text);
+  }
+
+  const problem = [here, all].find((result) => result && !result.ok);
+  if (problem && !problem.ok) {
+    return (
+      <SidePanel title={`People in #${channel.name}`} onClose={props.onClose}>
+        <CantShow title="The people can't be shown" message={problem.message} />
+      </SidePanel>
+    );
+  }
+  if (!here?.ok || !all?.ok)
+    return (
+      <SidePanel title={`People in #${channel.name}`} onClose={props.onClose}>
+        <Loading />
+      </SidePanel>
+    );
+  return (
+    <PeoplePanel
+      channel={channel}
+      accountId={accountId}
+      owner={props.owner}
+      people={here.people}
+      addable={whoCanBeAdded(all.members, here.people)}
+      message={message}
+      api={api}
+      onAdded={({ id, name }) =>
+        changed(
+          (old) => [...old.filter((one) => one.id !== id), { id, name }],
+          `You added ${name}.`,
+        )
+      }
+      onRemoved={({ id, name }) =>
+        changed(
+          (old) => old.filter((one) => one.id !== id),
+          `You removed ${name}.`,
+        )
+      }
+      onPrivate={(now) => {
+        setMessage(`#${now.name} is private now.`);
+        props.onPrivate(now);
+      }}
+      onClose={props.onClose}
+    />
+  );
+}
+
+export type PanelProps = {
+  channel: Channel;
+  accountId: string;
+  owner: boolean;
+  people: Somebody[];
+  addable: Somebody[];
+  /** What the person just did. */
+  message: string;
+  api: ChannelPeopleApi;
+  onAdded: (person: Somebody) => void;
+  onRemoved: (person: Somebody) => void;
+  onPrivate: (channel: Channel) => void;
+  onClose: () => void;
+};
+
+/** Draws the people of a channel, with what this person may change. */
+export function PeoplePanel(props: PanelProps) {
+  const { channel, accountId, people, api, onClose } = props;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const canRemove = channel.joined && !channel.general;
+  const canHide =
+    canRemove && props.owner && !channel.private && !channel.archived;
+
+  const toHeading = useCallback(() => heading.current?.focus(), []);
+  useEffect(toHeading, [toHeading]);
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (event.isComposing || event.keyCode === 229) return; // picking a Japanese word
+      // Escape first answers an open question.
+      const place = event.target;
+      if (place instanceof Element && place.closest(".w-question")) return;
+      onClose();
+    };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [onClose]);
+
+  return (
+    <SidePanel title={`People in #${channel.name}`} onClose={onClose}>
+      <h3 className="people-count" ref={heading} tabIndex={-1}>
+        {people.length === 1 ? "1 person" : `${people.length} people`}
+      </h3>
+      <ul className="rows members">
+        {people.map((person) => (
+          <li key={person.id}>
+            <div className="member">
+              <PersonSign name={person.name} />
+              <span>
+                <strong>{person.name}</strong>
+                {person.id === accountId && " (you)"}
+              </span>
+            </div>
+            {canRemove && person.id !== accountId && (
+              <AskFirst
+                button={
+                  <span>
+                    Remove
+                    <span className="w-hidden-text"> {person.name}</span>
+                  </span>
+                }
+                text={removeQuestion(person, channel)}
+                yes={`Remove ${person.name}`}
+                keep={`Keep ${person.name}`}
+                send={() => api.remove(channel.id, person.id)}
+                onDone={() => props.onRemoved(person)}
+                onFocusLost={toHeading}
+              />
+            )}
+          </li>
+        ))}
+      </ul>
+      <AddPerson {...props} onFocusLost={toHeading} />
+      {canHide && (
+        <div>
+          <AskFirst
+            button="Make channel private"
+            text={privateQuestion(channel.name, people.length)}
+            yes="Make channel private"
+            keep="Keep channel public"
+            send={() => api.makePrivate(channel.id)}
+            onDone={(result) => props.onPrivate(result.channel)}
+            onFocusLost={toHeading}
+          />
+        </div>
+      )}
+      <div aria-live="polite">
+        {props.message && <Note kind="good">{props.message}</Note>}
+      </div>
+    </SidePanel>
+  );
+}
+
+function removeQuestion(person: Somebody, channel: Channel): string {
+  const then = channel.private
+    ? "They lose the channel at once, and only someone in it can add them again."
+    : "They can still read it and join again.";
+  return `Remove ${person.name} from #${channel.name}? ${then}`;
+}
+
+type AddProps = PanelProps & { onFocusLost: () => void };
+
+function AddPerson(props: AddProps) {
+  const { channel, addable } = props;
+  if (channel.general)
+    return (
+      <p className="quiet">Everyone in the workspace is in #{channel.name}.</p>
+    );
+  if (channel.archived)
+    return (
+      <p className="quiet">This channel is archived, so nobody can be added.</p>
+    );
+  if (!channel.joined)
+    return <p className="quiet">Join this channel to add or remove people.</p>;
+  if (addable.length === 0)
+    return <p className="quiet">Everyone is already here.</p>;
+  return <AddForm {...props} />;
+}
+
+function AddForm({ channel, addable, api, onAdded, onFocusLost }: AddProps) {
+  const [chosen, setChosen] = useState("");
+  // Someone else may have added the chosen person in the meantime.
+  const person = addable.find((one) => one.id === chosen);
+  // After the last person was added, this is gone together with the focus, as in AskFirst.
+  useEffect(
+    () => () => {
+      if (document.activeElement === document.body) onFocusLost();
+    },
+    [onFocusLost],
+  );
+  return (
+    <div className="people-add">
+      <ChoiceField
+        label="Add someone from the workspace"
+        hint={
+          channel.private
+            ? "They can read the earlier messages too."
+            : undefined
+        }
+        value={person?.id ?? ""}
+        onChange={(event) => setChosen(event.target.value)}
+      >
+        <option value="">Choose a person</option>
+        {addable.map((one) => (
+          <option key={one.id} value={one.id}>
+            {one.name}
+          </option>
+        ))}
+      </ChoiceField>
+      <SendButton
+        send={async () => {
+          if (!person)
+            return { ok: false as const, message: "Choose a person first." };
+          const result = await api.add(channel.id, person.id);
+          return result.ok ? { ...result, person } : result;
+        }}
+        onDone={(result) => {
+          setChosen("");
+          onAdded(result.person);
+        }}
+      >
+        Add person
+      </SendButton>
+    </div>
+  );
+}

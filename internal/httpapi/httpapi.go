@@ -1,0 +1,121 @@
+// Package httpapi answers the requests described in api/openapi.yaml.
+package httpapi
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"net/http"
+	"net/netip"
+	"time"
+
+	"workbench/internal/accounts"
+	"workbench/internal/agents"
+	"workbench/internal/ai"
+	"workbench/internal/answers"
+	"workbench/internal/api"
+	"workbench/internal/channels"
+	"workbench/internal/compress"
+	"workbench/internal/computers"
+	"workbench/internal/connected"
+	"workbench/internal/events"
+	"workbench/internal/export"
+	"workbench/internal/files"
+	"workbench/internal/messages"
+	"workbench/internal/projects"
+	"workbench/internal/runs"
+	"workbench/internal/skills"
+	"workbench/internal/tickets"
+	"workbench/internal/workspaces"
+)
+
+// pingLimit is how long the health check waits for the database.
+const pingLimit = 2 * time.Second
+
+// Pinger is the only thing the health check needs from a database.
+type Pinger interface {
+	Ping(ctx context.Context) error
+}
+
+type server struct {
+	db         Pinger
+	accounts   *accounts.Service
+	workspaces *workspaces.Service
+	channels   *channels.Service
+	messages   *messages.Service
+	files      *files.Service
+	exports    *export.Service
+	computers  *computers.Service
+	projects   *projects.Service
+	tickets    *tickets.Service
+	runs       *runs.Service
+	answers    *answers.Service
+	ai         *ai.Services
+	agents     *agents.Service
+	skills     *skills.Service
+	connected  *connected.Service
+	events     *events.Log
+	version    string
+	trusted    []netip.Prefix // the programs in front whose X-Forwarded-For counts
+	beat       time.Duration  // how often live connections are checked
+	silence    time.Duration  // after which a computer's connection counts as lost
+	patience   time.Duration  // how long a password reset, or a computer's connection, waits for the database
+}
+
+// New connects every address in the API description to the code that answers it.
+// It refuses changes that another website tries to make through a signed-in person's browser.
+func New(db Pinger, accounts *accounts.Service, workspaces *workspaces.Service, channels *channels.Service, messages *messages.Service, files *files.Service, exports *export.Service, projects *projects.Service, tickets *tickets.Service, runs *runs.Service, answers *answers.Service, computers *computers.Service, agents *agents.Service, skills *skills.Service, ai *ai.Services, connected *connected.Service, events *events.Log, version string, trusted []netip.Prefix) http.Handler {
+	return server{
+		db: db, accounts: accounts, workspaces: workspaces, channels: channels, messages: messages, files: files, exports: exports, projects: projects, tickets: tickets, runs: runs, answers: answers, computers: computers, agents: agents, skills: skills, ai: ai, connected: connected, events: events,
+		version: version, trusted: trusted, beat: 25 * time.Second, silence: time.Minute, patience: 5 * time.Second,
+	}.handler()
+}
+
+func (s server) handler() http.Handler {
+	mux := http.NewServeMux()
+	// Also for a known address with the wrong method. Without this, the answer would be plain text.
+	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusNotFound, api.Problem{Code: api.NotFound, Message: "This address doesn't exist."})
+	})
+	routes := api.HandlerFromMux(s, mux)
+	checked := http.NewCrossOriginProtection().Handler(s.chooseSession(s.guardWorkspaces(routes)))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Answers are for one person, so no browser and no proxy may keep them. A request can choose otherwise.
+		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Add("Vary", "Accept-Encoding")
+		checked.ServeHTTP(mayPack(w, r), r)
+	})
+}
+
+// GetHealth reports whether the server can reach its database.
+func (s server) GetHealth(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), pingLimit)
+	defer cancel()
+
+	status, database := http.StatusOK, api.Ok
+	if err := s.db.Ping(ctx); err != nil {
+		slog.Error("health check: database unavailable", "error", err) // for us, never for the browser
+		status, database = http.StatusServiceUnavailable, api.Unavailable
+	}
+	writeJSON(w, status, api.HealthResponse{Version: s.version, Database: database})
+}
+
+func writeJSON(w http.ResponseWriter, status int, body any) {
+	w.Header().Set("Content-Type", "application/json")
+	var reply bytes.Buffer
+	if err := json.NewEncoder(&reply).Encode(body); err != nil {
+		slog.Error("write reply", "error", err)
+		w.WriteHeader(http.StatusInternalServerError)
+		return
+	}
+	content := reply.Bytes()
+	if _, ok := w.(packing); ok && len(content) >= worthPacking {
+		content = compress.Quickly(content)
+		w.Header().Set("Content-Encoding", "gzip")
+	}
+	w.WriteHeader(status)
+	if _, err := w.Write(content); err != nil {
+		slog.Error("send reply", "error", err)
+	}
+}

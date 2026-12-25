@@ -1,0 +1,93 @@
+import { expect, test, vi } from "vitest";
+import { createWorkspaces } from "./workspaces";
+
+const url = "http://test.local";
+const acme = { id: "1", name: "Acme", role: "owner" };
+const unreachable = "The server can't be reached. Try again in a moment.";
+
+/** Pretends to be the server: always gives the same reply, and remembers the request. */
+function setup(status: number, body?: unknown) {
+  const fetchFn = vi.fn(async (_request: Request) =>
+    Response.json(body ?? {}, { status }),
+  );
+  const onSignedOut = vi.fn();
+  const api = createWorkspaces(
+    url,
+    "ana-1",
+    onSignedOut,
+    fetchFn as typeof fetch,
+  );
+  return { api, fetchFn, onSignedOut };
+}
+
+async function sentBy(fetchFn: ReturnType<typeof setup>["fetchFn"]) {
+  const request = fetchFn.mock.calls[0]?.[0] as Request;
+  expect(request.headers.get("Workbench-Account")).toBe("ana-1");
+  return [request.method, request.url, await request.json()];
+}
+
+test("the list", async () => {
+  const { api, onSignedOut } = setup(200, { workspaces: [acme] });
+  expect(await api.list()).toEqual({ ok: true, workspaces: [acme] });
+  expect(onSignedOut).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["a server error", 500, { code: "server_error", message: "Oops." }],
+  ["wrong data", 200, { workspaces: [{ id: 1 }] }],
+  ["no list", 200, {}],
+])("%s is not an empty list", async (_name, status, body) => {
+  const { api } = setup(status, body);
+  expect(await api.list()).toEqual({ ok: false, message: unreachable });
+});
+
+test("creating", async () => {
+  const { api, fetchFn } = setup(201, acme);
+  expect(await api.create("Acme")).toEqual({ ok: true, workspace: acme });
+  expect(await sentBy(fetchFn)).toEqual([
+    "POST",
+    `${url}/api/v1/workspaces`,
+    { name: "Acme" },
+  ]);
+});
+
+test("renaming", async () => {
+  const { api, fetchFn } = setup(200, acme);
+  expect(await api.rename("1", "Acme")).toEqual({ ok: true, workspace: acme });
+  expect(await sentBy(fetchFn)).toEqual([
+    "PATCH",
+    `${url}/api/v1/workspaces/1`,
+    { name: "Acme" },
+  ]);
+});
+
+test("a refusal shows the server's own message", async () => {
+  const { api } = setup(403, { code: "owners_only", message: "Owners only." });
+  expect(await api.rename("1", "x")).toEqual({
+    ok: false,
+    message: "Owners only.",
+  });
+});
+
+test("every request notices that the person was signed out", async () => {
+  const { api, onSignedOut } = setup(401, {
+    code: "not_signed_in",
+    message: "No.",
+  });
+  await api.list();
+  await api.create("x");
+  await api.rename("1", "x");
+  expect(onSignedOut).toHaveBeenCalledTimes(3);
+});
+
+test("a lost connection is explained, and doesn't sign anyone out", async () => {
+  const onSignedOut = vi.fn();
+  const api = createWorkspaces(url, "ana-1", onSignedOut, async () => {
+    throw new TypeError("failed");
+  });
+  const failed = { ok: false, message: unreachable };
+  expect(await api.list()).toEqual(failed);
+  expect(await api.create("x")).toEqual(failed);
+  expect(await api.rename("1", "x")).toEqual(failed);
+  expect(onSignedOut).not.toHaveBeenCalled();
+});

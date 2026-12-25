@@ -1,0 +1,72 @@
+---
+
+title: Agents
+summary: Connect your computer and prepare an agent. Agents can't work on tickets yet.
+group: workspace
+order: 6
+---
+
+An agent uses a coding tool on a computer that you own. You can connect the computer, prepare an agent and assign it a ticket. **It can't work on a ticket yet.** If you start it on a ticket in Todo, the run waits. [How agents work, and how they stay safe](/agents/) says what is planned.
+
+## What a run costs
+
+**A waiting run doesn't use Claude Code.** Running Claude Code through Workngn requires an API key. Being signed in to Claude Code on your computer, for example with a subscription, isn't enough. The key belongs to the owner of the computer, who pays for its use even when somebody else starts a shared agent.
+
+You don't need a key yet. The command `workbench-runner key` can't save an API key in this version. Never write the key into a command, a message or an agent's instructions.
+
+## Connect a computer
+
+1. In your browser, open "Computers" in the menu and choose "Connect a computer".
+2. On your own computer, run the command that the page shows, in a terminal. It starts the program `workbench-runner` and prints a code. [The runner](/docs/runner/) says where to get it.
+3. Enter the code on the page and choose "Check code". Enter only a code from your own computer, never one that somebody sent you.
+4. The page shows the computer's name and system. If it is yours, choose "Connect computer". Check your email address in the terminal before you type yes.
+
+Keep the runner's window open to stay online. Ctrl+C takes the computer offline, and `workbench-runner run` brings it back. "Computers" shows which ones are online, and whether the runner found Git and Claude Code. This version can't start Claude Code. You can also disconnect a computer. After that, it needs a new code.
+
+## Prepare an agent
+
+Open "Agents" and choose "Create an agent":
+
+- **Name.** How the team will call it.
+- **Computer.** One of your own computers.
+- **Coding tool.** Claude Code is the only choice so far.
+- **Model and Thinking level.** You can leave both at the tool's defaults.
+- **Instructions.** What it should always keep in mind. Everyone in the workspace can read them, so don't write passwords.
+
+The agent's page then lists what is still missing, under "Before this agent can work".
+
+## Who may use it
+
+At first only you can use your agent. On the agent's page, "Share with" adds a person from the workspace, and you can take that back. Everyone can see who may use an agent.
+
+## Approve a folder
+
+Agents on your computer may work only in copies of folders that you approved. Each must be the top folder of a Git project.
+
+1. On the computer, open the project's folder in a terminal.
+2. Type the command that the agent's page shows, such as `workbench-runner allow APP .`, where APP is the project's prefix.
+3. Read what it asks, and type yes.
+
+For project rules, the runner checks files committed in the project's top folder. It looks for `CLAUDE.md` first, then `AGENTS.md`. Everyone who can see the ticket can read the text the agent gets.
+
+## Choose rules for the project
+
+By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workbench-runner rules APP --change` on the computer and answer the questions, for example:
+
+- **Commands** it may run without asking, such as `go test *`. An allowed command can start other programs.
+- **Show changes**, so that people can read the changed lines on the page.
+- **Approve on the page**, so that it can ask you for one more command, and you decide in Workngn. Without this, the runner refuses requests for commands outside your list.
+
+Before you type yes, it says what these rules mean.
+
+## Choose the limits
+
+Without a change, a run may work for 60 minutes and cost an estimated US$10, and all runs on the computer together may cost an estimated US$50 a day. To change this, type `workbench-runner rules --change` on the computer. The highest you can choose is 240 minutes, US$50 for a run and US$200 a day. Before you confirm a start, the page shows the time and cost limits for that run.
+
+## Give it skills
+
+A skill is a text that says how your team does something, such as "how we write database changes". You find them under "Skills" in the menu. On the agent's page, choose one under "Give a skill". You read all of it before the agent gets it. If somebody changes the skill later, the agent keeps the old version until you have read the new one and said yes.
+
+## Archive an agent
+
+An agent that you don't need can be archived. Nobody can use it then, until you restore it.

@@ -1,0 +1,319 @@
+import { expect } from "@playwright/test";
+import { type Open, startTeam, test } from "./journey";
+import { openMenu } from "./menu";
+import type { Person } from "./person";
+import { threadsOf } from "./thread";
+import { startProject, title } from "./ticketing";
+
+/** What someone does and sees in their inbox. */
+function inboxOf({ page, heading, button }: Person) {
+  const link = page.getByRole("link", { name: /^Inbox/ });
+  const items = page.getByRole("list", { name: "Your inbox" }).locator("> li");
+  const item = (text: string) => items.filter({ hasText: text });
+  return {
+    link,
+    item,
+    items,
+    empty: heading("Nothing waits for you"),
+    done: (text: string) => item(text).getByText("Done", { exact: true }),
+    async open() {
+      await link.click();
+      await expect(heading("Inbox")).toBeVisible();
+    },
+    async counts(open: number) {
+      await expect(link).toHaveAccessibleName(
+        open === 0 ? "Inbox" : `Inbox ${open} waiting for you`,
+      );
+    },
+    press: (text: string, name: string) =>
+      item(text).getByRole("button", { name }).click(),
+    all: button("Mark all as done"),
+  };
+}
+
+/** Everyone in the channel is mentioned, because the page can't choose a name yet. */
+async function mention(person: Person, ...texts: string[]) {
+  for (const text of texts) await person.say(`<@channel> ${text}`);
+  await person.hasSentAll();
+}
+
+async function startInbox(open: Open, phone = false) {
+  const { ana, bo } = await startTeam(open, { phone });
+  return { ana, bo, inbox: inboxOf(bo) };
+}
+
+test("a mention arrives live, is opened, done and taken back", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await inbox.counts(0);
+  await inbox.open();
+  await expect(inbox.empty).toBeVisible();
+
+  await mention(ana, "Can you look?");
+  await inbox.counts(1);
+  await expect(inbox.item("Ana mentioned you in #general")).toContainText(
+    "@channel Can you look?",
+  );
+  await expect(inbox.empty).toHaveCount(0);
+
+  // The button keeps the keyboard, so a mistake is one press away.
+  await inbox.press("look?", "Mark as done");
+  await expect(inbox.done("look?")).toBeVisible();
+  await inbox.counts(0);
+  await expect(
+    inbox.item("look?").getByRole("button", { name: "Take back" }),
+  ).toBeFocused();
+  await bo.page.keyboard.press("Enter");
+  await expect(inbox.done("look?")).toHaveCount(0);
+  await inbox.counts(1);
+
+  await inbox.item("look?").getByRole("link", { name: "Open message" }).click();
+  await expect(threadsOf(bo).panel).toContainText("Can you look?");
+  await inbox.counts(1); // someone may wait for an answer
+  await inbox.open();
+  await inbox.press("look?", "Mark as done");
+  await inbox.counts(0);
+  await bo.page.getByRole("link", { name: "# general" }).click();
+  await inbox.open();
+  await expect(inbox.empty).toBeVisible();
+});
+
+test("a reply opens its thread, and reading it there is enough", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await bo.say("Lunch?");
+  await bo.hasSentAll();
+  await inbox.open();
+  const thread = threadsOf(ana);
+  await ana.sees("Lunch?");
+  await thread.open("Lunch?");
+  await thread.reply("At twelve");
+  await expect(inbox.item("Ana replied in a thread in #general")).toContainText(
+    "At twelve",
+  );
+  await inbox.counts(1);
+  await inbox
+    .item("At twelve")
+    .getByRole("link", { name: "Open thread" })
+    .click();
+  await expect(threadsOf(bo).panel).toContainText("At twelve");
+  await inbox.counts(0);
+});
+
+test("nothing moves when something new comes, and clearing leaves it alone", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "First", "Second");
+  await inbox.open();
+  await expect(inbox.items).toHaveCount(2);
+  const before = await inbox.item("First").boundingBox();
+  await mention(ana, "Third");
+  const show = bo.button("Show 1 new");
+  await expect(show).toBeVisible();
+  await expect(inbox.items).toHaveCount(2);
+  expect(await inbox.item("First").boundingBox()).toEqual(before);
+
+  await inbox.all.click();
+  await expect(inbox.done("First")).toBeVisible();
+  await expect(inbox.done("Second")).toBeVisible();
+  await inbox.counts(1);
+  await expect(bo.heading("Inbox")).toBeFocused();
+  await show.click();
+  await expect(inbox.items).toHaveCount(1);
+  await expect(inbox.item("Third")).toBeVisible();
+  await expect(inbox.done("Third")).toHaveCount(0);
+});
+
+test("an edited message changes, and a deleted one goes", async ({ open }) => {
+  const { ana, inbox } = await startInbox(open);
+  await mention(ana, "One", "Two");
+  await inbox.open();
+  await expect(inbox.items).toHaveCount(2);
+  const row = (text: string) => ana.page.locator(".message", { hasText: text });
+  await row("Two").hover();
+  await row("Two").getByRole("button", { name: "Edit" }).click();
+  await ana.page.getByLabel("Edit message").fill("<@channel> Second");
+  await ana.button("Save changes").click();
+  await expect(inbox.item("Second")).toBeVisible();
+  await expect(inbox.item("Two")).toHaveCount(0);
+  await row("One").hover();
+  await row("One").getByRole("button", { name: "Delete" }).click();
+  await ana.button("Delete message").click();
+  await expect(inbox.items).toHaveCount(1);
+  await inbox.counts(1);
+});
+
+test("something new while the question to clear everything is open", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  const texts = Array.from({ length: 55 }, (_, n) => `Item ${n + 1}.`);
+  await mention(ana, ...texts);
+  await inbox.counts(55);
+  await inbox.open();
+  await expect(inbox.items).toHaveCount(50);
+  await inbox.all.click();
+  await expect(bo.page.getByText("older items")).toBeVisible();
+  // Something new while the question is open isn't part of the answer.
+  await mention(ana, "Meanwhile");
+  await expect(bo.button("Show 1 new")).toBeVisible();
+  await inbox.all.click();
+  await inbox.counts(1);
+  await bo.button("Show 1 new").click();
+  await expect(inbox.item("Meanwhile")).toBeVisible();
+  await expect(inbox.done("Meanwhile")).toHaveCount(0);
+});
+
+test("earlier items, and clearing them all", async ({ open }) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  const texts = Array.from({ length: 55 }, (_, n) => `Item ${n + 1}.`);
+  await mention(ana, ...texts);
+  await inbox.counts(55);
+  await inbox.open();
+  await inbox.all.click();
+  await bo.button("Keep items").click();
+  // On a slow computer, the next frame can come before the new items are there.
+  await bo.page.evaluate(() => {
+    window.requestAnimationFrame = (then) => {
+      then(performance.now());
+      return 0;
+    };
+  });
+  await bo.button("Show earlier").click();
+  await expect(inbox.items).toHaveCount(55);
+  await expect(inbox.item("Item 5.")).toBeFocused();
+  await expect(bo.button("Show earlier")).toHaveCount(0);
+  await inbox.all.click();
+  await inbox.counts(0);
+  await expect(inbox.done("Item 1.")).toBeVisible();
+});
+
+test("a refusal is shown, and nothing looks done", async ({ open }) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "One");
+  await inbox.open();
+  await bo.page.route("**/inbox/**", (route) => route.abort());
+  await inbox.press("One", "Mark as done");
+  await expect(bo.page.getByRole("alert")).toContainText("can't be reached");
+  await expect(inbox.done("One")).toHaveCount(0);
+  await inbox.counts(1);
+});
+
+test("the inbox fits on a phone", async ({ open }) => {
+  const { ana, bo, inbox } = await startInbox(open, true);
+  await mention(ana, `One ${"long".repeat(60)}`);
+  await openMenu(bo.page);
+  await inbox.link.tap();
+  await expect(inbox.item("One")).toBeVisible();
+  const tooWide = await bo.page.evaluate(
+    () => document.documentElement.scrollWidth - window.innerWidth,
+  );
+  expect(tooWide, "pixels that stick out at the side").toBeLessThanOrEqual(0);
+
+  // Marking something as done moves nothing.
+  const height = async () => (await inbox.item("One").boundingBox())?.height;
+  const before = await height();
+  await inbox.press("One", "Mark as done");
+  await expect(inbox.done("One")).toBeVisible();
+  expect(await height()).toBe(before);
+});
+
+test("a conversation is one row, and a new message stays when it is done", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  const { page } = ana;
+  await page.getByRole("link", { name: "All direct messages" }).click();
+  await ana.button("New message").click();
+  await page.getByRole("combobox", { name: "Write to" }).fill("Bo");
+  await page.keyboard.press("Enter");
+  await ana.button("Start conversation").click();
+  const box = page.getByRole("textbox", { name: "Message Bo", exact: true });
+  const write = async (text: string) => {
+    await box.fill(text);
+    await box.press("Enter");
+  };
+  await write("Do you have a minute?");
+  await write("It's about Thursday");
+  await inbox.counts(1);
+  await inbox.open();
+  await expect(inbox.items).toHaveCount(1);
+  await expect(inbox.item("It's about Thursday")).toContainText("2 messages");
+
+  // The third one waits behind the button, and the row keeps standing for the first two.
+  await write("Never mind, solved");
+  await inbox.counts(1);
+  await expect(bo.button("Show 1 new")).toBeVisible();
+  await expect(inbox.items).toHaveCount(1);
+  await inbox.press("Thursday", "Mark as done");
+  await expect(inbox.done("Thursday")).toBeVisible();
+  await inbox.counts(1);
+  await inbox.press("Thursday", "Take back");
+  await inbox.counts(1);
+  await expect(inbox.item("Thursday")).toContainText("2 messages");
+
+  await bo.button("Show 1 new").click();
+  await expect(inbox.items).toHaveCount(1);
+  await expect(inbox.item("Never mind")).toContainText("3 messages");
+  await inbox.press("Never mind", "Mark as done");
+  await inbox.counts(0);
+});
+
+test("a ticket for Bo arrives, opens, and goes when it's taken back", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await startProject(ana);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  const assignee = ana.page.getByLabel("Assignee");
+  await inbox.open();
+  await assignee.selectOption("Bo");
+  await inbox.counts(1);
+  const item = inbox.item("Ana assigned PAY-1 to you: Paying fails");
+  await expect(item).toBeVisible();
+  await ana.button("Edit title and description").click();
+  await title(ana).fill("Old cards fail");
+  await ana.button("Save changes").click();
+  await expect(
+    inbox.item("Ana assigned PAY-1 to you: Old cards fail"),
+  ).toBeVisible();
+  await expect(item).toHaveCount(0);
+  await inbox.items.getByRole("link", { name: "Open ticket" }).click();
+  await expect(bo.heading("Old cards fail")).toBeVisible();
+  await inbox.counts(1); // like a mention, it stays until it's done
+  await assignee.selectOption("Nobody");
+  await inbox.counts(0);
+  await inbox.open();
+  await expect(inbox.empty).toBeVisible();
+});
+
+test("Bo finds what he finished, and takes it back", async ({ open }) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "First", "Second");
+  await inbox.counts(2);
+  await inbox.open();
+  await inbox.press("First", "Mark as done");
+  await inbox.counts(1);
+
+  // Without this list, the item is out of reach as soon as he looks elsewhere.
+  await bo.page.getByRole("link", { name: "Done items" }).click();
+  await expect(bo.heading("Done")).toBeVisible();
+  const items = bo.page.getByRole("list", { name: "Done" }).locator("> li");
+  await expect(items).toHaveCount(1);
+  await expect(items).toContainText("First");
+  await items.getByRole("button", { name: "Take back" }).click();
+  await inbox.counts(2);
+  await expect(
+    items.getByRole("button", { name: "Mark as done" }),
+  ).toBeFocused();
+
+  await bo.page.getByRole("link", { name: "Back to the inbox" }).click();
+  await expect(inbox.items).toHaveCount(2);
+  await bo.page.getByRole("link", { name: "Done items" }).click();
+  await expect(bo.heading("Nothing is done yet")).toBeVisible();
+});

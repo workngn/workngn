@@ -1,0 +1,438 @@
+import {
+  type FormEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { Link } from "react-router";
+import { type Agent, usableAgents } from "./agents";
+import {
+  type Decision,
+  needsYes,
+  type RunQuestion as Question,
+} from "./asking";
+import { withMarks } from "./changes";
+import {
+  Button,
+  Card,
+  CopyButton,
+  Fact,
+  LongField,
+  NeedsYouCard,
+  Note,
+  OneOf,
+  SendButton,
+} from "./design";
+import { focusOn } from "./focus";
+import {
+  answerFrom,
+  decidedWords,
+  fieldsOf,
+  openQuestion,
+  timeLeft,
+  whoDecides,
+} from "./questions";
+import { showHidden, unusualSigns } from "./showHidden";
+import type { Run, Tickets } from "./tickets";
+import { useOpen } from "./useOpen";
+import "./questions.css";
+
+type Props = {
+  run: Run;
+  agents: Agent[];
+  accountId: string;
+  api: Tickets;
+  address: string; // of the ticket's page
+  /** Loads the runs again. */
+  onChange: () => void;
+};
+
+/** What an agent asks before it goes on, on the ticket. Nothing for a run that asks nothing. */
+export function RunQuestion(props: Props) {
+  const { run, agents, accountId, onChange } = props;
+  const question = openQuestion(run);
+  // Both stay when someone else was faster and the form goes away.
+  const [typed, setTyped] = useState({ for: 0, text: "" });
+  const [refused, setRefused] = useState({ for: 0, why: "" });
+  const [mine, setMine] = useState(0); // the question that this person just decided
+  const place = useRef<HTMLDivElement>(null);
+  const line = useRef<HTMLParagraphElement>(null);
+  const latest = run.question;
+  const goesOn = ["paused", "working"].includes(run.state);
+  const decided =
+    latest && goesOn && decidedWords(latest, mine === latest.number);
+  const showsMine = mine !== 0 && mine === latest?.number && Boolean(decided);
+  useEffect(() => {
+    // Unless the person has gone somewhere else meanwhile.
+    if (showsMine && document.activeElement === place.current)
+      focusOn(line.current);
+  }, [showsMine]);
+  if (!latest) return null;
+  const agent = agents.find((one) => one.id === run.agent.id);
+  const unanswered = run.state !== "paused" && !latest.answer;
+  const text = typed.for === latest.number ? typed.text : "";
+  const why = refused.for === latest.number ? refused.why : "";
+  function done() {
+    setTyped({ for: 0, text: "" });
+    setRefused({ for: 0, why: "" });
+    setMine(latest?.number ?? 0);
+    focusOn(place.current); // the form goes away
+    onChange();
+  }
+  function refuse(message: string) {
+    setRefused({ for: latest?.number ?? 0, why: message });
+    onChange();
+  }
+  const mayAnswer = usableAgents(agents, accountId).some(
+    (one) => one.id === run.agent.id,
+  );
+  const shared = { ...props, question: latest, onDone: done, onRefuse: refuse };
+  return (
+    <div className="run-question" ref={place} tabIndex={-1}>
+      {why && <Note kind="problem">{why}</Note>}
+      {unanswered && !needsYes(latest) && (
+        <Card>
+          <h3 className="run-question-title">{run.agent.name} asked</h3>
+          <QuestionText question={latest} />
+          <p className="run-question-hint">
+            This run is over, so nobody can answer it any more.
+          </p>
+        </Card>
+      )}
+      {decided && (
+        <p className="run-question-decided" ref={line}>
+          {decided.who}:{" "}
+          {needsYes(latest) ? (
+            <Exact text={decided.what} />
+          ) : (
+            <span className="run-question-answer">
+              {showHidden(decided.what)}
+            </span>
+          )}
+        </p>
+      )}
+      {!question ? (
+        text.trim() && (
+          <Note>
+            Your text wasn't used: “{text.trim()}”{" "}
+            <CopyButton name="text" text={text.trim()} />
+          </Note>
+        )
+      ) : needsYes(question) ? (
+        <Approval {...shared} mine={run.computerOwner?.id === accountId} />
+      ) : mayAnswer ? (
+        <AnswerForm
+          {...shared}
+          key={question.number}
+          text={text}
+          onType={(next) => setTyped({ for: question.number, text: next })}
+        />
+      ) : (
+        <Card>
+          <h3 className="run-question-title">{run.agent.name} asks</h3>
+          <QuestionText question={question} />
+          <p className="run-question-hint">
+            {whoDecides(run, agent)} They can also use a reply from the thread.
+          </p>
+        </Card>
+      )}
+    </div>
+  );
+}
+
+/** Always plain text, because an agent wrote it. Nothing in it is a link or a mention. */
+export function QuestionText({ question }: { question: Question }) {
+  return (
+    <>
+      <p className="run-question-text">{showHidden(question.text)}</p>
+      {question.choices.length > 0 && (
+        <ul className="run-question-choices">
+          {question.choices.map((one) => (
+            <li key={one}>{showHidden(one)}</li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
+
+type Shared = Props & {
+  question: Question;
+  onDone: () => void;
+  onRefuse: (message: string) => void;
+};
+
+const another = "another";
+
+function AnswerForm(
+  props: Shared & { text: string; onType: (text: string) => void },
+) {
+  const { run, question, api, text, onType, onDone, onRefuse } = props;
+  const { choices } = question;
+  const [chosen, setChosen] = useState(""); // the place of a choice, or "another"
+  const [problem, setProblem] = useState("");
+  const [busy, setBusy] = useState(false);
+  const open = useOpen();
+  const choice = choices[Number(chosen || Number.NaN)] ?? "";
+  // Before a choice, a field would look like another question.
+  const writes = choices.length === 0 || chosen !== "" || text !== "";
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (busy) return;
+    const answer = answerFrom(choice, text);
+    if (!answer) {
+      setProblem(
+        choices.length > 0
+          ? "Choose an answer. With “Another answer” you can write your own."
+          : "Write an answer.",
+      );
+      return;
+    }
+    setProblem("");
+    setBusy(true);
+    const result = await api.answer(run.id, {
+      question: question.number,
+      text: answer,
+    });
+    if (result.ok) onDone();
+    else onRefuse(result.message);
+    if (open.current) setBusy(false);
+  }
+  return (
+    <form onSubmit={submit}>
+      <NeedsYouCard
+        saidAbove
+        title={`${run.agent.name} asks`}
+        actions={
+          <Button type="submit" kind="main" aria-disabled={busy}>
+            Answer {run.agent.name}
+          </Button>
+        }
+      >
+        <p className="run-question-text">{showHidden(question.text)}</p>
+        {choices.length > 0 && (
+          <OneOf
+            name="Answer"
+            value={chosen}
+            onChange={(next) => {
+              setChosen(next);
+              setProblem("");
+            }}
+            options={[
+              ...choices.map((one, at) => ({
+                value: `${at}`,
+                words: showHidden(one),
+              })),
+              { value: another, words: "Another answer" },
+            ]}
+          />
+        )}
+        {writes ? (
+          <div className={choice ? "run-question-short" : undefined}>
+            <LongField
+              label={choice ? "Add something, if you like" : "Your answer"}
+              hint="Everyone who sees this ticket can read it, so don't write passwords. An answer doesn't permit any command."
+              value={text}
+              onChange={(event) => onType(event.target.value)}
+              problem={problem}
+              maxLength={10_000}
+            />
+          </div>
+        ) : (
+          problem && <Note kind="problem">{problem}</Note>
+        )}
+      </NeedsYouCard>
+    </form>
+  );
+}
+
+/** The command, and what it can touch. */
+function CommandFacts({ run, question, address }: Shared) {
+  const { reason, filesChanged = 0 } = question;
+  return (
+    <>
+      <Fact name="Command">
+        <Exact text={question.text} />
+        <Unusual what="command" text={question.text} />
+      </Fact>
+      {reason && (
+        <Fact name={`Why, says ${run.agent.name}`}>{showHidden(reason)}</Fact>
+      )}
+      <Fact name="What we know">
+        It runs with the files as they are at that moment.
+        {filesChanged > 0 && (
+          <>
+            {" "}
+            {run.agent.name} has changed{" "}
+            {filesChanged === 1 ? "1 file" : `${filesChanged} files`} in this
+            run, and the command may start what is in{" "}
+            {filesChanged === 1 ? "it" : "them"}.
+            {run.work?.saved && (
+              <>
+                {" "}
+                <Link to={`${address}/changes/${run.number}`}>
+                  See the changes
+                </Link>
+              </>
+            )}
+          </>
+        )}
+      </Fact>
+    </>
+  );
+}
+
+/** The stored call. People see every field, because exactly this is sent. */
+function ActionFacts({ run, question }: Shared) {
+  const { call, reason } = question;
+  if (!call) return null;
+  const fields = fieldsOf(call.fields);
+  return (
+    <>
+      <Fact name="Tool and action">
+        <Exact text={`${call.tool}: ${call.action}`} />
+      </Fact>
+      {fields.map(({ name, value }) => (
+        <Fact key={name} name={<Exact text={name} />}>
+          {value ? <Exact text={value} /> : "Nothing is in it."}
+        </Fact>
+      ))}
+      {fields.length === 0 && (
+        <Fact name="What it sends">
+          <Exact text={call.fields} />
+        </Fact>
+      )}
+      <Unusual what="call" text={`${call.action} ${call.fields}`} />
+      {reason && (
+        <Fact name={`Why, says ${run.agent.name}`}>{showHidden(reason)}</Fact>
+      )}
+      <Fact name="What we know">
+        {call.program
+          ? `After a yes, the program ${call.tool} on ${run.computerName || "the computer"} gets exactly this, once. It works there with all rights of the computer's owner.`
+          : `After a yes, exactly this goes to ${call.tool}, once, with the full rights of the key that is stored for it.`}
+      </Fact>
+    </>
+  );
+}
+
+/** What needs a yes from the owner of the computer. */
+function Approval(props: Shared & { mine: boolean }) {
+  const { run, question, agents, api, mine, onDone, onRefuse } = props;
+  const { until, call } = question;
+  const now = useNow();
+  const over = until !== undefined && Date.parse(until) <= now;
+  const title = call
+    ? `${run.agent.name} wants to use ${call.tool}`
+    : `${run.agent.name} wants to run a command${run.computerName ? ` on ${run.computerName}` : ""}`;
+  const facts = call ? <ActionFacts {...props} /> : <CommandFacts {...props} />;
+  if (over)
+    return (
+      <Card>
+        <h3 className="run-question-title">{title}</h3>
+        {facts}
+        <p className="run-question-hint">
+          Nobody decided in time, so {call ? "this" : "the command"} is refused.{" "}
+          {run.agent.name} goes on without it.
+        </p>
+      </Card>
+    );
+  if (!mine)
+    return (
+      <Card>
+        <h3 className="run-question-title">{title}</h3>
+        {facts}
+        <p className="run-question-hint">
+          {whoDecides(
+            run,
+            agents.find((one) => one.id === run.agent.id),
+          )}
+        </p>
+      </Card>
+    );
+  const button = (decision: Decision, words: ReactNode, kind?: "main") => (
+    <SendButton<{ ok: true; why: string }>
+      kind={kind}
+      send={async () => {
+        const result = await api.decide(run.id, question.number, decision);
+        return { ok: true, why: result.ok ? "" : result.message };
+      }}
+      // The reason stands above the card, because the button may go away.
+      onDone={({ why }) => (why ? onRefuse(why) : onDone())}
+    >
+      {words}
+    </SendButton>
+  );
+  return (
+    <NeedsYouCard
+      saidAbove
+      title={title}
+      actions={
+        <>
+          {button("once", "Allow once", "main")}
+          {question.forRunAllowed && button("run", "Allow for this run")}
+          {button("refuse", "Refuse")}
+        </>
+      }
+    >
+      {facts}
+      {question.forRunAllowed && (
+        <Fact name="If you allow it for this run">
+          Until the run ends, {run.agent.name} can change the scripts that it
+          starts, and run it again.
+        </Fact>
+      )}
+      {until && (
+        <Fact name="Time to decide">
+          {timeLeft(until, now)}. Without an answer, it's refused.
+        </Fact>
+      )}
+    </NeedsYouCard>
+  );
+}
+
+/** What would run, sign by sign. One that nobody sees shows as a mark. */
+export function Exact({ text }: { text: string }) {
+  return (
+    <code className="run-question-command">
+      {withMarks(text).map((part, at) =>
+        part.mark ? (
+          // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of a text never move
+          <mark key={at}>{part.text}</mark>
+        ) : (
+          part.text
+        ),
+      )}
+    </code>
+  );
+}
+
+/** Says which letters can fool the eye, such as a Cyrillic one in an English name. */
+function Unusual({ text, what }: { text: string; what: string }) {
+  const signs = unusualSigns(text);
+  if (signs.length === 0) return null;
+  const more = signs.length - 5;
+  return (
+    <p className="run-question-hint">
+      This {what} has unusual letters. They can look like others, or change the
+      order:{" "}
+      {signs.slice(0, 5).map(({ sign, number }, at) => (
+        <span key={number}>
+          {at > 0 && ", "}
+          <bdi>{sign}</bdi> ({number})
+        </span>
+      ))}
+      {more > 0 && ` and ${more} more`}.
+    </p>
+  );
+}
+
+/** The time, a few times a minute. */
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 10_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}

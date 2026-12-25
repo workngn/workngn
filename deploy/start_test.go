@@ -1,0 +1,120 @@
+// Package deploy tests the script that a container runs.
+package deploy
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// container is a folder that stands for the container, with a pretend server that says how it was called.
+type container struct {
+	t      *testing.T
+	folder string
+}
+
+func newContainer(t *testing.T) container {
+	t.Helper()
+	c := container{t, t.TempDir()}
+	for _, folder := range []string{"bin", "password", "secrets"} {
+		if err := os.Mkdir(filepath.Join(c.folder, folder), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	c.server(`[ "$1" = new-secrets-key ] && echo "key-$$" && exit
+echo "$* $DATABASE_URL $SECRETS_KEY"`)
+	return c
+}
+
+func (c container) server(script string) {
+	c.t.Helper()
+	if err := os.WriteFile(filepath.Join(c.folder, "bin/server"), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
+		c.t.Fatal(err)
+	}
+}
+
+func (c container) run(args ...string) (string, error) {
+	command := exec.CommandContext(c.t.Context(), "sh", append([]string{"workngn.sh"}, args...)...)
+	command.Env = []string{
+		"PATH=" + filepath.Join(c.folder, "bin") + ":/usr/bin:/bin",
+		"PASSWORD_FOLDER=" + filepath.Join(c.folder, "password"), "SECRETS_FOLDER=" + filepath.Join(c.folder, "secrets"),
+	}
+	out, err := command.CombinedOutput()
+	return string(out), err
+}
+
+func (c container) read(name string, mode os.FileMode) string {
+	c.t.Helper()
+	path := filepath.Join(c.folder, name)
+	content, err := os.ReadFile(path)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode().Perm() != mode {
+		c.t.Errorf("%s: %v, want %v (%v)", name, info.Mode(), mode, err)
+	}
+	return strings.TrimSpace(string(content))
+}
+
+func TestTheFirstStartCreatesTheSecretsOnce(t *testing.T) {
+	c := newContainer(t)
+	if out, err := c.run("serve"); err == nil || !strings.Contains(out, "prepare") {
+		t.Errorf("it starts without secrets: %q", out)
+	}
+	out, err := c.run("prepare")
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	// The database's own user reads the password too. The key is only for the server.
+	password, key := c.read("password/password", 0o444), c.read("secrets/key", 0o400)
+	if len(password) != 64 || key == "" || password == newPassword(t) {
+		t.Fatal("bad secrets")
+	}
+	if again, err := c.run("prepare"); err != nil || strings.Contains(out+again, password) || strings.Contains(out+again, key) {
+		t.Errorf("it shows a secret, or fails the second time: %v", err)
+	}
+	if c.read("password/password", 0o444) != password || c.read("secrets/key", 0o400) != key {
+		t.Error("the second start changed the secrets")
+	}
+}
+
+func newPassword(t *testing.T) string {
+	t.Helper()
+	other := newContainer(t)
+	if out, err := other.run("prepare"); err != nil {
+		t.Fatal(err, out)
+	}
+	return other.read("password/password", 0o444)
+}
+
+func TestTheServerGetsTheSecretsAfterTheDatabaseIsUpdated(t *testing.T) {
+	c := newContainer(t)
+	if out, err := c.run("prepare"); err != nil {
+		t.Fatal(err, out)
+	}
+	settings := " postgres://workngn:" + c.read("password/password", 0o444) + "@database:5432/workngn?sslmode=disable " + c.read("secrets/key", 0o400) + "\n"
+	if out, err := c.run("serve"); err != nil || out != "migrate"+settings+"serve"+settings {
+		t.Errorf("%v %q", err, out)
+	}
+	if out, err := c.run("reset-link", "ana@example.com"); err != nil || out != "reset-link ana@example.com"+settings {
+		t.Errorf("%v %q", err, out)
+	}
+	c.server(`echo "$1"; [ "$1" != migrate ]`)
+	if out, err := c.run("serve"); err == nil || out != "migrate\n" {
+		t.Errorf("it starts with a database that couldn't be updated: %q", out)
+	}
+}
+
+// A half-written secret would lock everyone out later.
+func TestAFailedStartLeavesNoSecret(t *testing.T) {
+	c := newContainer(t)
+	c.server("echo half; exit 1")
+	if _, err := c.run("prepare"); err == nil {
+		t.Fatal("it says that all is well")
+	}
+	if _, err := os.Stat(filepath.Join(c.folder, "secrets/key")); !os.IsNotExist(err) {
+		t.Errorf("there is a key: %v", err)
+	}
+}
