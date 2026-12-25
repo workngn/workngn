@@ -135,19 +135,36 @@ test("the price of a model", async () => {
     ownPrice: true,
     price: { input: 1000, output: 5000 },
   };
+  const old = { input: 1, output: 2 };
   const setting = setup(200, model);
-  expect(await setting.api.setPrice("7", "small", model.price)).toEqual({
+  expect(
+    await setting.api.setPrice("7", { ...model, price: old }, model.price),
+  ).toEqual({
     ok: true,
     model,
   });
   expect(await setting.sent()).toBe(
-    `PUT ${here}/services/7/price {"model":"small","price":{"input":1000,"output":5000}}`,
+    `PUT ${here}/services/7/price {"model":"small","price":{"input":1000,"output":5000},"from":{"price":{"input":1,"output":2}}}`,
   );
   const back = setup(200, { name: "small", ownPrice: false });
-  await back.api.setPrice("7", "small");
+  await back.api.setPrice("7", { name: "small", ownPrice: true });
   expect(await back.sent()).toBe(
-    `PUT ${here}/services/7/price {"model":"small"}`,
+    `PUT ${here}/services/7/price {"model":"small","from":{}}`,
   );
+  // Someone else was faster.
+  const problem = { code: "changed_meanwhile", message: "Changed." };
+  const late = setup(409, { ...problem, model });
+  expect(await late.api.setPrice("7", model)).toEqual({
+    ok: false,
+    message: "Changed.",
+    now: model,
+  });
+  const lower = setup(409, { ...problem, monthly: 5 });
+  expect(await lower.api.setLimit(9, 7)).toEqual({
+    ok: false,
+    message: "Changed.",
+    now: 5,
+  });
 });
 
 test("the use of a month", async () => {
@@ -199,8 +216,10 @@ test("what agents used in a month", async () => {
 
 test("the limit and the notice", async () => {
   const limit = setup(204);
-  expect(await limit.api.setLimit(5_000_000_000)).toEqual({ ok: true });
-  expect(await limit.sent()).toBe(`PUT ${here}/limit {"monthly":5000000000}`);
+  expect(await limit.api.setLimit(5_000_000_000, 7)).toEqual({ ok: true });
+  expect(await limit.sent()).toBe(
+    `PUT ${here}/limit {"monthly":5000000000,"from":7}`,
+  );
   const facts = { show: true, month: "2026-12", used: 4, limit: 5 };
   const notice = setup(200, facts);
   expect(await notice.api.notice()).toEqual({ ok: true, ...facts });

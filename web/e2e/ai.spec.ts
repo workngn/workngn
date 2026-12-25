@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { request } from "./aiHelp";
 import { type FakeAI, goodKey, startFakeAI } from "./aiService";
 import { startTeam, test as withoutAI } from "./journey";
 import type { Person } from "./person";
@@ -576,4 +577,75 @@ test("on a phone, nothing is cut off and the keyboard is enough", async ({
     () => document.documentElement.scrollWidth - window.innerWidth,
   );
   expect(tooWide).toBeLessThanOrEqual(0);
+});
+
+test("two owners can't undo each other's limit or price without seeing it", async ({
+  open,
+  fake,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { id } = await request(ana.page, "POST", "ai/services", {
+    company: "compatible",
+    address: `http://${fake.address}/v1`,
+    key: goodKey,
+    paid: true,
+  });
+  const price = { input: 1000, output: 5000 };
+  await request(ana.page, "PUT", `ai/services/${id}/price`, {
+    model: "small",
+    price,
+  });
+  const { members } = await request(ana.page, "GET", "members");
+  const { id: his } = members.find(
+    (one: { name: string }) => one.name === "Bo",
+  );
+  await request(ana.page, "PATCH", `members/${his}`, { role: "owner" });
+  for (const one of [ana, bo]) {
+    await openAIHelp(one);
+    await one.button("Change limit").click();
+  }
+  const limit = (one: Person) => one.page.getByLabel("Limit for each month");
+  const use = (one: Person) =>
+    one.page.getByRole("region", { name: "Use of AI help", exact: true });
+
+  // Ana lowers the limit, while Bo is still writing.
+  await limit(bo).fill("40");
+  await limit(ana).fill("5");
+  await ana.button("Save limit").click();
+  await expect(use(ana)).toContainText("$0.00 of $5.00");
+  await expect(use(bo)).toContainText("$0.00 of $5.00"); // the page hears of it, the form keeps its text
+  await bo.button("Save limit").click();
+  await expect(bo.page.getByRole("alert")).toContainText(
+    "Someone changed the limit to $5.00 in the meantime, so nothing was saved.",
+  );
+  await expect(limit(bo)).toHaveValue("40");
+  await expect(use(ana)).toContainText("$0.00 of $5.00");
+  await bo.button("Save limit").click(); // now he knows
+  await expect(use(ana)).toContainText("$0.00 of $40.00");
+
+  // Each of them corrects one of the two prices.
+  for (const one of [ana, bo]) {
+    await one.page.getByRole("button", { name: /^Test 127/ }).click();
+    await one.page.getByLabel("Model to test").selectOption("small");
+    await one.button("Change price").click();
+  }
+  const sent = (one: Person) =>
+    one.page.getByLabel("Price for a million tokens sent");
+  const answers = (one: Person) =>
+    one.page.getByLabel("Price for a million tokens in answers");
+  await answers(bo).fill("7");
+  await sent(ana).fill("2");
+  await ana.button("Save price").click();
+  await expect(ana.page.getByText("small costs $2.00")).toBeVisible();
+  await bo.button("Save price").click();
+  await expect(bo.page.getByRole("alert")).toContainText(
+    "Someone changed this price in the meantime, so nothing was saved.",
+  );
+  await expect(bo.page.getByText("small costs $2.00")).toBeVisible();
+  await expect(sent(bo)).toHaveValue("2.00"); // he didn't touch it, so it's Ana's
+  await expect(answers(bo)).toHaveValue("7");
+  await bo.button("Save price").click();
+  await expect(
+    bo.page.getByText("$2.00 for what is sent and $7.00 for the answer"),
+  ).toBeVisible();
 });

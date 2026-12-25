@@ -185,6 +185,8 @@ const cent = 10_000_000; // in billionths of a dollar
 function Limit({ limit, api, onSaved }: LimitProps) {
   const [open, setOpen] = useState(false);
   const [late, setLate] = useState("");
+  // What the person knew when they decided. The page may already show what someone else saved.
+  const [seen, setSeen] = useState(limit);
   const opener = useRef<HTMLButtonElement>(null);
   function close() {
     flushSync(() => setOpen(false));
@@ -194,8 +196,12 @@ function Limit({ limit, api, onSaved }: LimitProps) {
     <div>
       {open ? (
         <LimitForm
-          limit={limit}
+          limit={seen}
           send={api.setLimit}
+          onChanged={(now) => {
+            setSeen(now);
+            onSaved();
+          }}
           onCancel={close}
           onDone={() => {
             setLate("");
@@ -204,6 +210,7 @@ function Limit({ limit, api, onSaved }: LimitProps) {
           }}
           onLate={(saved) => {
             setLate(`The new limit of ${dollars(saved)} was already saved.`);
+            setSeen(saved);
             onSaved();
           }}
         />
@@ -213,6 +220,7 @@ function Limit({ limit, api, onSaved }: LimitProps) {
             ref={opener}
             onClick={() => {
               setLate("");
+              setSeen(limit);
               setOpen(true);
             }}
           >
@@ -230,6 +238,8 @@ function Limit({ limit, api, onSaved }: LimitProps) {
 type LimitFormProps = {
   limit: number;
   send: AI["setLimit"];
+  /** Someone else saved another limit, so this one was refused. */
+  onChanged: (now: number) => void;
   onCancel: () => void;
   onDone: () => void;
   /** Like onDone, but this form was closed in the meantime. */
@@ -250,7 +260,9 @@ function LimitForm(props: LimitFormProps) {
             ? "The limit can have at most 2 digits after the point, like 12.50."
             : "Write the limit in dollars, like 50 or 12.50.",
         };
-      const answer = await props.send(cents * cent);
+      const answer = await props.send(cents * cent, props.limit);
+      if (!answer.ok && answer.now !== undefined && open.current)
+        props.onChanged(answer.now);
       if (answer.ok && !open.current) props.onLate(cents * cent);
       return answer;
     },

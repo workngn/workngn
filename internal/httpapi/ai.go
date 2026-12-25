@@ -99,7 +99,21 @@ func (s server) SetAIPrice(w http.ResponseWriter, r *http.Request, _, serviceID 
 	if body.Price != nil {
 		price = &ai.Price{Input: ai.Money(body.Price.Input), Output: ai.Money(body.Price.Output)}
 	}
-	model, err := s.ai.SetPrice(r.Context(), workspaceOf(r), accountOf(r).ID, serviceID, body.Model, price)
+	var saw *ai.SeenPrice
+	if body.From != nil {
+		saw = &ai.SeenPrice{}
+		if seen := body.From.Price; seen != nil {
+			saw.Price = &ai.Price{Input: ai.Money(seen.Input), Output: ai.Money(seen.Output)}
+		}
+	}
+	model, err := s.ai.SetPrice(r.Context(), workspaceOf(r), accountOf(r).ID, serviceID, body.Model, price, saw)
+	var changed *ai.PriceChangedError
+	if errors.As(err, &changed) {
+		now := aiModelToAPI(changed.Now)
+		writeJSON(w, http.StatusConflict, api.AIPriceProblem{Code: string(api.ChangedMeanwhile), Model: &now,
+			Message: "Someone changed this price in the meantime, so nothing was saved. Look at it, then save again."})
+		return
+	}
 	if err != nil {
 		writeAIProblem(w, err)
 		return
@@ -117,11 +131,18 @@ func aiModelToAPI(model ai.Model) api.AIModel {
 
 // SetAILimit changes the monthly limit of the workspace.
 func (s server) SetAILimit(w http.ResponseWriter, r *http.Request, _ string) {
-	var body api.AILimit
+	var body api.NewAILimit
 	if !readJSON(w, r, &body) {
 		return
 	}
-	if err := s.ai.SetLimit(r.Context(), workspaceOf(r), accountOf(r).ID, ai.Money(body.Monthly)); err != nil {
+	err := s.ai.SetLimit(r.Context(), workspaceOf(r), accountOf(r).ID, ai.Money(body.Monthly), (*ai.Money)(body.From))
+	var changed *ai.LimitChangedError
+	if errors.As(err, &changed) {
+		writeJSON(w, http.StatusConflict, api.AILimitProblem{Code: string(api.ChangedMeanwhile), Monthly: int64(changed.Now),
+			Message: fmt.Sprintf("Someone changed the limit to %s in the meantime, so nothing was saved. Save again to use yours.", changed.Now.Down())})
+		return
+	}
+	if err != nil {
 		writeAIProblem(w, err)
 		return
 	}

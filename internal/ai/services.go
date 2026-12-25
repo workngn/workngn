@@ -285,7 +285,7 @@ func (s *Services) Models(ctx context.Context, workspace workspaces.Workspace, u
 	if err != nil {
 		return nil, Service{}, fmt.Errorf("list AI models: %w", err)
 	}
-	models, err := s.withPrices(ctx, service, names)
+	models, err := s.withPrices(ctx, s.db, service, names)
 	if err != nil {
 		return nil, Service{}, fmt.Errorf("read AI prices: %w", err)
 	}

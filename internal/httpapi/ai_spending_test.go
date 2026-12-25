@@ -90,7 +90,7 @@ func (c *crowd) sql(sql string, values ...any) {
 
 func (c *crowd) limit(monthly ai.Money) {
 	c.t.Helper()
-	if err := c.services.SetLimit(c.t.Context(), c.workspace, c.people[0], monthly); err != nil {
+	if err := c.services.SetLimit(c.t.Context(), c.workspace, c.people[0], monthly, nil); err != nil {
 		c.t.Fatal(err)
 	}
 }
@@ -308,14 +308,14 @@ func TestEverythingAtOnceIsStillCounted(t *testing.T) {
 	id := func() string { return current.Load().(string) }
 	do := map[int]func(person string, round int) error{
 		0: func(person string, round int) error {
-			return c.services.SetLimit(t.Context(), c.workspace, person, ai.Money(round+1)*highestCost)
+			return c.services.SetLimit(t.Context(), c.workspace, person, ai.Money(round+1)*highestCost, nil)
 		},
 		1: func(person string, _ int) error {
 			_, err := c.services.Replace(t.Context(), c.workspace, person, id(), entered)
 			return err
 		},
 		2: func(person string, _ int) error {
-			_, err := c.services.SetPrice(t.Context(), c.workspace, person, id(), "small", &ai.Price{Input: 1000, Output: 5000})
+			_, err := c.services.SetPrice(t.Context(), c.workspace, person, id(), "small", &ai.Price{Input: 1000, Output: 5000}, nil)
 			return err
 		},
 		3: func(person string, round int) error {
@@ -557,7 +557,7 @@ func TestWhatHappensDuringATestDoesNotHideItsCost(t *testing.T) {
 			return c.services.Remove(c.t.Context(), c.workspace, c.people[0], c.service.ID)
 		},
 		"another price": func(c *crowd) error {
-			_, err := c.services.SetPrice(c.t.Context(), c.workspace, c.people[0], c.service.ID, "small", &ai.Price{Input: 7, Output: 7})
+			_, err := c.services.SetPrice(c.t.Context(), c.workspace, c.people[0], c.service.ID, "small", &ai.Price{Input: 7, Output: 7}, nil)
 			return err
 		},
 		"the person was removed": func(c *crowd) error {

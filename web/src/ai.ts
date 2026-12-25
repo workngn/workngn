@@ -22,7 +22,11 @@ type Failure = { ok: false; message: string };
 export type ServiceList = ({ ok: true } & List) | Failure;
 export type ServiceAnswer = { ok: true; service: AIService } | Failure;
 export type ModelsAnswer = ({ ok: true } & Models) | Failure;
-export type ModelAnswer = { ok: true; model: AIModel } | Failure;
+/** "now" is the model as it is, if someone else changed its price in the meantime. */
+export type ModelAnswer =
+  { ok: true; model: AIModel } | (Failure & { now?: AIModel });
+/** "now" is the limit as it is, if someone else changed it in the meantime. */
+export type LimitAnswer = { ok: true } | (Failure & { now?: number });
 export type UseAnswer = ({ ok: true } & AIUse) | Failure;
 export type AgentUseAnswer = ({ ok: true } & AgentUse) | Failure;
 export type NoticeAnswer = ({ ok: true } & Facts) | Failure;
@@ -206,19 +210,24 @@ export function createAI(
           ...patience(),
         }),
       ),
-    /** Says what a model costs. Without a price, the server's list counts again. */
+    /**
+     * Says what a model costs. Without a price, the server's list counts again. "saw" is the model
+     * as the page shows it. The server refuses if it has another price by now.
+     */
     async setPrice(
       serviceId: string,
-      model: string,
+      saw: AIModel,
       price?: AIPrice,
     ): Promise<ModelAnswer> {
       try {
         const { data, error } = await client.PUT(`${one}/price`, {
           ...only(serviceId),
-          body: price ? { model, price } : { model },
+          body: { model: saw.name, price, from: { price: saw.price } },
           ...limit(),
         });
-        return isModel(data) ? { ok: true, model: data } : failure(error);
+        if (isModel(data)) return { ok: true, model: data };
+        const now = error && "model" in error ? error.model : undefined;
+        return isModel(now) ? { ...failure(error), now } : failure(error);
       } catch {
         return failure();
       }
@@ -250,11 +259,23 @@ export function createAI(
         return failure();
       }
     },
-    /** Changes the monthly limit, in billionths of a dollar. */
-    setLimit: (monthly: number) =>
-      done(
-        client.PUT(`${root}/limit`, { ...here, body: { monthly }, ...limit() }),
-      ),
+    /** Changes the monthly limit, in billionths of a dollar. "from" is the one that the page shows. */
+    async setLimit(monthly: number, from: number): Promise<LimitAnswer> {
+      try {
+        const { response, error } = await client.PUT(`${root}/limit`, {
+          ...here,
+          body: { monthly, from },
+          ...limit(),
+        });
+        if (response.ok) return { ok: true };
+        const now = error && "monthly" in error ? error.monthly : undefined;
+        return Number.isSafeInteger(now)
+          ? { ...failure(error), now }
+          : failure(error);
+      } catch {
+        return failure();
+      }
+    },
     kinds: { summaries: kind("summaries"), drafts: kind("drafts") },
     async privateAllowed(): Promise<AllowedAnswer> {
       try {
