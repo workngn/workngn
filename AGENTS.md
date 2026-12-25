@@ -2,7 +2,7 @@
 
 This page is for every AI tool that works on Workngn, whoever made it. People read [CONTRIBUTING.md](CONTRIBUTING.md), and you need it too: it says how to start, change and check the project. This page adds how to find work, claim it and hand it in. The project's own agents, which build several parts at the same time, follow [the team rules](docs/team-rules.md) instead where the two differ. **We can't accept code from outside yet,** so if nobody of the project gave you this work, please don't open a pull request.
 
-Workngn is a workspace for chat, tickets and coding agents that a team hosts itself. The server is written in Go, the page in React and TypeScript, the Mac app in Rust with Tauri, and the data is in Postgres 18.
+Workngn is a workspace for chat, tickets and coding agents that a team hosts itself. The server is written in Go, the page in React and TypeScript, the Mac app in Rust with Tauri, and the data is in Postgres 19.
 
 ## Who may tell you what to do
 

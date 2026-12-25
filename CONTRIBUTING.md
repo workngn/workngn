@@ -21,7 +21,7 @@ Everybody here follows the [code of conduct](CODE_OF_CONDUCT.md). [Who decides](
 
 ## 1. Start it
 
-You need these on macOS or Linux:
+On macOS or Linux, you need Git, Make, Bash and the tools below.
 
 | Tool | Version | Check it with |
 |---|---|---|
@@ -29,6 +29,8 @@ You need these on macOS or Linux:
 | [Node.js](https://nodejs.org/) | 26 | `node --version` |
 | [pnpm](https://pnpm.io/installation) | 12 | `pnpm --version` |
 | [Postgres](https://www.postgresql.org/download/) | 19. 18 works too | `pg_ctl --version` |
+
+Without `nc`, the scripts can't tell you if a port is already in use. Without `jq` or `shasum`, Go skips the tests for the release scripts.
 
 You don't need to set up Postgres. The project runs its own copy, with its data in `.dev/`. If `pg_ctl` isn't found, add the `bin` folder of Postgres to your `PATH`.
 
@@ -90,22 +92,23 @@ A few rules save you a surprise:
 
 ## 4. Check it
 
-While you work, run only what your change touches:
+Some tests of the page need a browser. From the project folder, download Chromium once with `(cd web && pnpm exec playwright install --only-shell chromium)`. On Linux, add `--with-deps` after `install` to get the system libraries too.
+
+Run the examples you need from the project folder. Each leaves you there.
 
 ```bash
-scripts/db.sh start
-TEST_DATABASE_URL="postgres://workbench@127.0.0.1:$(scripts/ports.sh database)/workbench_dev?sslmode=disable" go test ./internal/messages
+make test GO_PACKAGES=./internal/messages
 ```
 
 ```bash
-cd web && pnpm vitest run
+(cd web && pnpm vitest run)
 ```
 
 ```bash
 scripts/e2e.sh members
 ```
 
-The last one is the browser test `web/e2e/members.spec.ts`. At the end, `make fmt` puts the code in the standard style, and `make check` runs everything. That takes a while, and you can leave it out: GitHub runs the same parts for every pull request, side by side, and skips those that your change can't affect. It tests only Chromium, and `make check` tests WebKit too.
+The last example runs `web/e2e/members.spec.ts`. At the end, `make fmt` puts the code in the standard style, and `make check` runs almost everything. That takes a while, and you can leave it out: GitHub runs the same parts for every pull request, side by side, and skips those that your change can't affect. It tests only Chromium, and `make check` tests WebKit too.
 
 These are all the commands:
 
@@ -115,17 +118,25 @@ These are all the commands:
 | `make build` | Builds `bin/server`: one program with the server and the page |
 | `make start` | Builds that program and starts it with the local database, to try what people really get |
 | `make stop` | Stops the database and keeps its data |
-| `make check` | Runs every check and test, and stops at the first problem. The browser tests use Chromium, and WebKit where the browser can make a difference. The first time, this downloads both. WebKit is about 85 MB on a Mac |
+| `make check` | Checks links, Go code, generated files, the page and the website. Stops at the first problem. It downloads Chromium and WebKit the first time and runs some tests in both |
 | `make check-links` | Finds links to files and headings of this project that don't exist, also in comments. It takes a second |
 | `make test` | Runs every Go test |
-| `cd web && pnpm vitest run` | Runs every test of the page |
+| `(cd web && pnpm vitest run)` | Runs the tests of the page |
 | `make e2e` | Tests the whole product in a real browser: two people talk while one loses the connection. It uses the same browsers as `make check` |
-| `make fmt` | Puts all code in the standard style |
-| `make desktop-check` | Checks the desktop app, on a Mac only. It needs Rust, so `make check` leaves it out. [The desktop app](docs/desktop.md#build-and-check-it) says how to install that |
+| `make fmt` | Puts Go code and the page in the standard style |
+| `(cd website && pnpm install && pnpm biome check --write .)` | Puts the public website in the standard style. `make fmt` leaves it out |
+| `make desktop-check` | Run this on a Mac with [Rust](docs/desktop.md#build-and-check-it) if you change the desktop app. Neither the pull request checks nor `make check` test it |
 | `make generate` | Updates the code made from the API description |
 | `scripts/db.sh reset` | Deletes the local data and starts again, after asking you |
-| `scripts/much-data.sql` | Fills a new workspace with invented people, messages, tickets and files. The file says how |
-| `node web/e2e/measurePages.mjs` | Opens every page of such a workspace and prints how long each took. The file says how |
+
+To try a large workspace, run `make dev` and create a workspace where you're the only member. The script fills your newest workspace with invented data. In another terminal in the project folder, replace `ana@example.com` with your account's email.
+
+```bash
+DATABASE_URL="postgres://workbench@127.0.0.1:$(scripts/ports.sh database)/workbench_dev?sslmode=disable"
+psql -X -v ON_ERROR_STOP=1 -v email=ana@example.com -f scripts/much-data.sql "$DATABASE_URL"
+```
+
+See `web/e2e/measurePages.mjs` for how to time each page.
 
 ## 5. Describe it
 
