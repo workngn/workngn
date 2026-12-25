@@ -61,6 +61,9 @@ test("Bo writes a skill, and two people edit it", async ({ open }) => {
   await expect(bo.page.getByLabel("Instructions")).toHaveValue("Bo's way.");
   await bo.page.getByText("See version 2").click();
   await expect(main(bo)).toContainText("Ana's way.");
+  await bo.button("Use version 2").click();
+  await bo.button("Keep editing").click();
+  await expect(bo.page.getByLabel("Instructions")).toHaveValue("Bo's way.");
   await bo.button("Keep my text").click();
   await bo.button("Save new version").click();
   await expect(main(bo)).toContainText("Version 3 is saved.");
@@ -240,4 +243,26 @@ test("the pages about skills fit on a phone", { tag: "@webkit" }, async ({
   await openSkills(ana);
   await expect(lines(ana)).toHaveCount(1);
   await fits(ana);
+});
+
+test("only unsaved skill changes need confirmation", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await openSkills(ana);
+  await link(ana, "Write a skill").click();
+  await ana.button("Add a file").click();
+  await ana.button("Remove file 1").click();
+  await expect(ana.page.getByLabel("File name")).toHaveCount(0);
+  await ana.button("Add a file").click();
+  await ana.page.getByLabel("Text").fill("Keep this");
+  await ana.button("Remove file 1").click();
+  await ana.button("Keep file").click();
+  await expect(ana.page.getByLabel("Text")).toHaveValue("Keep this");
+  await link(ana, "Cancel").click();
+  await ana.button("Keep editing").click();
+  await expect(ana.page.getByLabel("Text")).toHaveValue("Keep this");
+  await ana.button("Remove file 1").click();
+  await ana.button("Remove file 1").click();
+  await expect(ana.page.getByLabel("File name")).toHaveCount(0);
+  await link(ana, "Cancel").click();
+  await expect(ana.heading("No skills yet")).toBeVisible();
 });

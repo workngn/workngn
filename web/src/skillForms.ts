@@ -1,5 +1,5 @@
 import { newId } from "./messages";
-import type { Skill, SkillContent, Skills } from "./skills";
+import type { Skill, SkillContent, SkillFile, Skills } from "./skills";
 
 /** The key of the form for a new skill. All others have the ID of their skill. */
 export const newSkill = "new";
@@ -127,17 +127,28 @@ const same = (a: SkillContent, b: SkillContent) =>
       path === b.files[i]?.path && text === b.files[i]?.text,
   );
 
+export function changedSkill(draft: SkillDraft | undefined) {
+  return (
+    !!draft &&
+    ((draft.from === 0 && draft.name !== "") ||
+      !same(draft.content, draft.saved))
+  );
+}
+
+export function changedFile(file: SkillFile, saved: SkillContent) {
+  return (
+    (file.path !== "" || file.text !== "") &&
+    !saved.files.some((old) => old.path === file.path && old.text === file.text)
+  );
+}
+
 function typedIn({ from, name, content, saved }: SkillDraft): string[] {
   const texts = [
     from === 0 ? name : "",
     content.description === saved.description ? "" : content.description,
     content.instructions === saved.instructions ? "" : content.instructions,
     ...content.files.flatMap((file) =>
-      saved.files.some(
-        (old) => old.path === file.path && old.text === file.text,
-      )
-        ? []
-        : [file.path, file.text],
+      changedFile(file, saved) ? [file.path, file.text] : [],
     ),
   ];
   return texts.filter((text) => text.trim() !== "");

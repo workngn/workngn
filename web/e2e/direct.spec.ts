@@ -209,6 +209,7 @@ test("retry and discard return to the direct message box", {
   await direct.write("Bo", "Lunch?");
   for (const name of ["Try again", "Discard"]) {
     await ana.button(name).press("Enter");
+    if (name === "Discard") await ana.button("Discard message").press("Enter");
     await expect(direct.box("Bo")).toBeFocused();
   }
 });

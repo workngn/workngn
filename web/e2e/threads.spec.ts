@@ -154,6 +154,7 @@ test("a deleted message keeps its thread, also for someone who was away", async 
   await bos.box.press("Enter");
   await expect(bos.inThread("Too late")).toContainText("Not sent.");
   await bo.button("Discard").click();
+  await bo.button("Discard message").click();
   await expect(bos.panel.getByText("This message was deleted.")).toBeVisible();
 });
 

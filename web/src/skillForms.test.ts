@@ -1,5 +1,10 @@
 import { expect, test, vi } from "vitest";
-import { createSkillForms, newSkill } from "./skillForms";
+import {
+  changedFile,
+  changedSkill,
+  createSkillForms,
+  newSkill,
+} from "./skillForms";
 import type { Skill, SkillResult } from "./skills";
 import { createUnsaved } from "./unsaved";
 
@@ -104,4 +109,20 @@ test("closing the tab asks first while a skill isn't saved, and only its writer 
   expect(unsaved.isEmpty()).toBe(false);
   expect(unsaved.of("ana").skillForms("1", api)).toBe(forms);
   expect(unsaved.of("bo").skillForms("1", api).texts()).toEqual([]);
+});
+
+test("only unsaved changes need a question, including a file's name or text", () => {
+  const { forms } = setup();
+  forms.edit(newSkill, { name: "tests" });
+  expect(changedSkill(forms.read(newSkill))).toBe(true);
+  forms.edit(newSkill, { name: "" });
+  expect(changedSkill(forms.read(newSkill))).toBe(false);
+  const file = { path: "test.sh", text: "make test" };
+  const saved = { ...content, files: [file] };
+  expect(changedFile(file, saved)).toBe(false);
+  expect(changedFile({ path: "", text: "" }, saved)).toBe(false);
+  expect(changedFile({ ...file, path: "check.sh" }, saved)).toBe(true);
+  expect(changedFile({ ...file, text: "" }, saved)).toBe(true);
+  forms.edit(skill.id, { content }, { ...now, content: saved });
+  expect(changedSkill(forms.read(skill.id))).toBe(true);
 });

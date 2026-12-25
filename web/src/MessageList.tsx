@@ -1,4 +1,5 @@
 import { Fragment, type ReactNode, type RefObject } from "react";
+import { Discard } from "./Discard";
 import { Button, EmptyState, NewLine, Note, Scene } from "./design";
 import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
@@ -155,12 +156,14 @@ export function MessageList(props: Props) {
                 >
                   Try again
                 </Button>
-                <Button
-                  ref={backToWriter}
-                  onClick={() => outbox.remove(entry.id)}
-                >
-                  Discard
-                </Button>
+                <Discard
+                  label="Discard"
+                  question="Discard this unsent message?"
+                  keep="Keep message"
+                  confirm="Discard message"
+                  buttonRef={backToWriter}
+                  onDiscard={() => outbox.remove(entry.id)}
+                />
               </div>
             ) : (
               <p className="quiet">Sending…</p>
