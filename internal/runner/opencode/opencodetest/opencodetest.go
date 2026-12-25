@@ -37,11 +37,16 @@ type Turn struct {
 	GoesOn bool // with an earlier session
 
 	folder string
+	model  [3]string // the relay's address, its word and the model
 	calls  int
 }
 
 // Main does what a program that was started as one of the two has to do, and returns its exit code. work is the agent.
 func Main(work func(*Turn)) int {
+	if strings.Contains(strings.Join(append(os.Environ(), os.Args...), "\n"), "made-up_KEY") { // the keys of our tests
+		fmt.Fprintln(os.Stderr, "a key is in the start settings")
+		return 97
+	}
 	switch {
 	case os.Args[1] == "--version" && filepath.Base(os.Args[0]) == "srt":
 		fmt.Println("0.0.84")
@@ -65,7 +70,7 @@ func Main(work func(*Turn)) int {
 	}
 	service := config.Providers["workbench"]
 	folder, _ := os.Getwd()
-	t := &Turn{folder: folder}
+	t := &Turn{folder: folder, model: [3]string{service.Settings.BaseURL, service.Settings.APIKey, service.Models["chosen"].ModelID}}
 	rules, _ := os.ReadFile(filepath.Join(os.Getenv("OPENCODE_CONFIG_DIR"), "AGENTS.md"))
 	t.Rules = string(rules)
 	remembers := filepath.Join(os.Getenv("XDG_DATA_HOME"), "session")
@@ -116,7 +121,7 @@ func Main(work func(*Turn)) int {
 			answer(object{"configOptions": options()})
 		case "session/prompt":
 			t.Task = m.Params.Prompt[0].Text
-			if err := ask(service.Settings.BaseURL, service.Settings.APIKey, service.Models["chosen"].ModelID); err != nil {
+			if err := t.Asks(); err != nil {
 				write(object{"id": m.ID, "error": object{"code": -32603, "message": err.Error()}})
 				continue
 			}
@@ -149,7 +154,10 @@ func sandboxed() int {
 	return 0
 }
 
-// ask sends one request to the model, through the runner's relay.
+// Asks sends one more request to the model.
+func (t *Turn) Asks() error { return ask(t.model[0], t.model[1], t.model[2]) }
+
+// ask goes through the runner's relay.
 func ask(address, word, model string) error {
 	body, err := json.Marshal(object{"model": model, "stream": true, "messages": []any{object{"role": "user", "content": "Hello"}}})
 	if err != nil {
@@ -173,10 +181,15 @@ func ask(address, word, model string) error {
 }
 
 // Model plays a model on this computer. It refuses every request that has a key, because such a model gets none.
-func Model(name string) http.Handler {
+func Model(name string) http.Handler { return answers(name, "") }
+
+// Company plays one that wants its key in every request, and says how many tokens each one used.
+func Company(model, key string) http.Handler { return answers(model, "Bearer "+key) }
+
+func answers(name, sign string) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		var asked struct{ Model string }
-		if q.URL.Path != "/v1/chat/completions" || q.Header.Get("Authorization") != "" || json.NewDecoder(q.Body).Decode(&asked) != nil || asked.Model != name {
+		if q.URL.Path != "/v1/chat/completions" || q.Header.Get("Authorization") != sign || json.NewDecoder(q.Body).Decode(&asked) != nil || asked.Model != name {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}

@@ -73,6 +73,7 @@ func (r *Runner) rulesForApp(ctx context.Context, computer saved, mine approval)
 			message["text"] = Sentence(err)
 			continue
 		}
+		chosen.asks = r.openCodeAsks()
 		if r.askApp(ctx, "rulesQuestion", fields{"lines": chosen.lines(r.limitsLine()), "risks": alwaysRisks}) {
 			if err := r.saveRules(ctx, computer, mine, chosen); err != nil {
 				return err

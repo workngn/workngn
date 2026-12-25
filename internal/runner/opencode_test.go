@@ -11,8 +11,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"workbench/internal/api"
+	"workbench/internal/prices"
+	"workbench/internal/runner/apikey/pretend"
 	"workbench/internal/runner/opencode/opencodetest"
 	"workbench/internal/runner/tool"
 )
@@ -24,6 +27,11 @@ func pretendOpenCode(t *opencodetest.Turn) {
 		name = "second.txt"
 	}
 	t.Writes(name, t.Rules+"\n"+t.Task)
+	for strings.Contains(t.Task, "Ask until it ends.") {
+		if t.Asks() != nil {
+			time.Sleep(patient) // the runner ends it
+		}
+	}
 	t.Runs("go test ./...", "ok", 0)
 	t.Says("Changed: a file.")
 }
@@ -178,12 +186,16 @@ func TestATicketWithOpenCode(t *testing.T) {
 	}
 }
 
-// A company can't be chosen yet, also not by hand.
-func TestNoCompanyForOpenCodeYet(t *testing.T) {
+// Without a key of its own, a company can't answer, also not if somebody writes it into the file by hand.
+func TestNoCompanyWithoutItsKey(t *testing.T) {
 	w, _ := openCodeProject(t)
 	w.allowOpenCode()
 	write(t, w.runner.openCodeAIPath(), `{"address":"https://api.openai.com/v1","model":"gpt-6.1-sol"}`) // by hand
-	if _, err := w.runner.codingFor(withOpenCode(aRun), rules{OpenCode: true}); err == nil || !strings.Contains(err.Error(), "a program on this computer") {
+	coding, err := w.runner.codingFor(withOpenCode(aRun), rules{OpenCode: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.runner.keyFor(t.Context(), coding); err == nil || !strings.Contains(err.Error(), "opencode key openai") {
 		t.Error(err)
 	}
 	if found := w.runner.lookForOpenCode(t.Context()); found.State != api.ToolFound {
@@ -221,7 +233,7 @@ func TestChoosingAnAIServiceForOpenCode(t *testing.T) {
 		return w.asks(func() error { return w.runner.ChooseOpenCodeAI(t.Context(), address, model) }, answers...)
 	}
 	const local = "http://127.0.0.1:11434/v1"
-	for _, address := range []string{"https://api.openai.com/v1", "http://ana:hunter2@127.0.0.1/v1", "http://192.168.1.7:11434/v1", "https://example.com/v1", "http://127.0.0.1.example.com/v1", ""} {
+	for _, address := range []string{"https://api.openai.com/v2", "http://ana:hunter2@127.0.0.1/v1", "http://192.168.1.7:11434/v1", "https://example.com/v1", "http://127.0.0.1.example.com/v1", ""} {
 		if _, err := choose(address, "coder"); err == nil || !strings.Contains(err.Error(), "a program on this computer") || strings.Contains(err.Error(), "hunter2") {
 			t.Errorf("%s: %v", address, err)
 		}
@@ -238,13 +250,96 @@ func TestChoosingAnAIServiceForOpenCode(t *testing.T) {
 	if now, err := w.runner.openCodeAI(); err != nil || now != (aiService{local, "coder:7b"}) {
 		t.Errorf("%+v %v", now, err)
 	}
-	if shown, err := w.asks(w.runner.ShowOpenCodeAI); err != nil || !strings.Contains(shown, "coder:7b at "+local) {
+	if shown, err := w.asks(func() error { return w.runner.ShowOpenCodeAI(t.Context()) }); err != nil || !strings.Contains(shown, "coder:7b at "+local) {
 		t.Error(err, shown)
 	}
 	if err := w.runner.ForgetOpenCodeAI(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if shown, err := w.asks(w.runner.ShowOpenCodeAI); err != nil || !strings.Contains(shown, "No AI service") {
+	if shown, err := w.asks(func() error { return w.runner.ShowOpenCodeAI(t.Context()) }); err != nil || !strings.Contains(shown, "No AI service") {
+		t.Error(err, shown)
+	}
+}
+
+// withCompany lets a pretend OpenAI answer, with the person's key of it.
+func withCompany(t *testing.T, w *session) *pretend.Place {
+	t.Helper()
+	company := httptest.NewServer(opencodetest.Company("gpt-6.2-sol", openAIKey))
+	t.Cleanup(company.Close)
+	theirs := &pretend.Place{}
+	w.runner.otherKeys, w.runner.companies = theirs, map[string]prices.Company{company.URL + "/v1": prices.OpenAI}
+	choose := func(model string, answers ...string) (string, error) {
+		return w.asks(func() error { return w.runner.ChooseOpenCodeAI(t.Context(), company.URL+"/v1", model) }, answers...)
+	}
+	if _, err := choose("gpt-6.2-sol"); err == nil || !strings.Contains(err.Error(), "opencode key openai") {
+		t.Errorf("without a key: %v", err)
+	}
+	if err := theirs.Save(t.Context(), "openai "+openAIKey); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := choose("gpt-nobody-knows"); err == nil || !strings.Contains(err.Error(), "what the model gpt-nobody-knows costs") {
+		t.Errorf("without a price: %v", err)
+	}
+	shown, err := choose("gpt-6.2-sol", "yes")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, needed := range []string{"reads goes to OpenAI", "US$2.00 to read and US$10.00 to write", "our estimate"} {
+		if !strings.Contains(shown, needed) {
+			t.Errorf("%q isn't in %s", needed, shown)
+		}
+	}
+	return theirs
+}
+
+// A ticket's whole way with a model of a company: the question, the work, people's comments, and the end at the limit.
+func TestATicketWithOpenCodeAndACompany(t *testing.T) {
+	w, git := openCodeProject(t)
+	theirs := withCompany(t, w)
+	if shown := w.allowOpenCode(); !strings.Contains(shown, "sends what an agent reads to OpenAI") || !strings.Contains(shown, "our estimate") {
+		t.Error(shown)
+	}
+	if risks := strings.Join(w.runner.limitRisks(), "\n"); !strings.Contains(risks, "Anthropic or OpenAI") {
+		t.Error(risks)
+	}
+	if found := w.runner.lookForOpenCode(t.Context()); found.State != api.ToolReady {
+		t.Errorf("%+v", found)
+	}
+	end, log, work := w.whole(withOpenCode(aStretch(1, "")))
+	if end.State != tool.Finished || end.Cost != 0.004 || !end.Known() || end.Model != "gpt-6.2-sol" || work == nil || !work.Saved {
+		t.Fatalf("%+v %s %+v", end, log, work)
+	}
+	back := withOpenCode(followUp())
+	back.Text.Parts = []api.AgentTextPart{{Kind: api.AgentTextPartKindComment, Text: "Please add a test."}}
+	if end, log, _ = w.whole(back); end.State != tool.Finished || end.Cost != 0.004 {
+		t.Fatalf("%+v %s", end, log)
+	}
+	if text := git("show", "agent/APP-1-1:second.txt"); !strings.Contains(text, "add a test") {
+		t.Errorf("the second task: %s", text)
+	}
+
+	costly := withOpenCode(followUp())
+	costly.Id, costly.Number, costly.Cost = thirdRun, 3, 1
+	costly.Text.Parts = []api.AgentTextPart{{Kind: api.AgentTextPartKindComment, Text: "Ask until it ends."}}
+	if end, log, _ = w.whole(costly); end.State == tool.Finished || end.Reason != tool.CostLimit || end.Cost < 1 || end.Cost > 1.01 {
+		t.Errorf("the limit: %+v %s", end, log)
+	}
+	if text := w.text() + log; strings.Contains(text, openAIKey) {
+		t.Error("someone can read the key")
+	}
+
+	// Their key is one of Google now. OpenAI gets nothing, and no copy is touched.
+	if err := theirs.Save(t.Context(), "google "+googleKey); err != nil {
+		t.Fatal(err)
+	}
+	d, err := w.runner.desk(ownFolder(w.runner.home), newKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.runner.beginner("/this/must/never/start", server{key: newKey()}, d)(t.Context(), d.home(aRun.Id), withOpenCode(aRun), nil); err == nil || !strings.Contains(err.Error(), "no API key of OpenAI") {
+		t.Error(err)
+	}
+	if shown, err := w.asks(func() error { return w.runner.ShowOpenCodeAI(t.Context()) }); err != nil || !strings.Contains(shown, "no API key of OpenAI") {
 		t.Error(err, shown)
 	}
 }

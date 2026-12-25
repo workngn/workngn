@@ -33,6 +33,18 @@ func (r *Runner) keyOf(ctx context.Context, wanted prices.Company) (string, erro
 	return key, err
 }
 
+// hasKeyFor says whether the AI service can be asked, without reading the key. Whose key it is shows only at a start.
+func (r *Runner) hasKeyFor(ctx context.Context, service aiService) bool {
+	if r.openCode(service).Company() == "" {
+		return true
+	}
+	if r.otherKeys == nil {
+		return false
+	}
+	there, err := r.otherKeys.Has(ctx)
+	return err == nil && there
+}
+
 // EnterCompanyKey asks for the key in the terminal and keeps it, in the place of an older one.
 func (r *Runner) EnterCompanyKey(ctx context.Context, of prices.Company) error {
 	name, page, ok := apikey.NameOf(of)
@@ -63,6 +75,9 @@ func (r *Runner) EnterCompanyKey(ctx context.Context, of prices.Company) error {
 		return err
 	}
 	r.say("The key is saved. %s To delete it, run: workbench-runner opencode key --delete\n", r.otherKeys.Where())
+	if now, err := r.openCodeAI(); err != nil || r.openCode(now).Company() != of {
+		r.say("OpenCode doesn't ask %s yet. To choose that, run: workbench-runner opencode <address> <model>\n", name)
+	}
 	r.tellTools(ctx)
 	return nil
 }

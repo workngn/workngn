@@ -38,6 +38,8 @@ type rules struct {
 	// Codex is the same for agents that work with Codex. The terminal and the app ask for it once this program may
 	// start it, see tool.CodexIsOn.
 	Codex bool `json:"codex,omitempty"`
+
+	asks string // the company that answers OpenCode, or nothing. Only for the question, and never saved
 }
 
 // Rules shows the rules of a project. With change, it asks for new ones, and saves them after a yes.
@@ -83,6 +85,7 @@ func (r *Runner) Rules(ctx context.Context, prefix string, change bool) error {
 	if err != nil {
 		return err
 	}
+	chosen.asks = r.openCodeAsks()
 	r.say("\nThe new rules for %s\n\n", mine.Prefix)
 	r.showRules(chosen)
 	r.say("\n%s\n", chosen.risks())
@@ -192,6 +195,9 @@ const macRisk = "On a Mac, a command can also read the start settings (environme
 // codexCostRisk stands wherever people allow Codex or choose limits.
 const codexCostRisk = "With Codex, a run can go past its cost limit, because we learn what a request cost only when it's over. One long answer of an expensive model can cost many dollars."
 
+// openCodeCostRisk stands wherever people let OpenCode ask a company.
+const openCodeCostRisk = "What a run costs is our estimate, from the company's price list. A run can go a little past its cost limit, by one request."
+
 // alwaysRisks count for every choice.
 var alwaysRisks = []string{"Everyone who can use an agent on this computer works with these rules.", projectRisk}
 
@@ -215,7 +221,11 @@ func (now rules) risk(name string) string {
 	case name == "Answers in chat" && now.Answers:
 		return "Agents answer questions in the project's channel. An answer can quote the project's code, and everyone in the channel can read it."
 	case name == "OpenCode" && now.OpenCode:
-		return "OpenCode has no protection of its own, so it runs inside another program, Sandbox Runtime. That holds less tightly than Claude Code, in two ways. " +
+		company := ""
+		if now.asks != "" {
+			company = "OpenCode sends what an agent reads to " + now.asks + ", and every run costs money on your key there. " + openCodeCostRisk + " "
+		}
+		return company + "OpenCode has no protection of its own, so it runs inside another program, Sandbox Runtime. That holds less tightly than Claude Code, in two ways. " +
 			"On a Mac, an agent's commands can reach every program that listens on this computer, for example a local database without a password. " +
 			"And its commands can change what OpenCode remembers of the session, and use the AI service themselves, up to the cost limit."
 	case name == "Codex" && now.Codex:
