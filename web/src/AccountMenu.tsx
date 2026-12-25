@@ -16,6 +16,7 @@ import { ThemePicker } from "./ThemePicker";
 export function AccountMenu(props: {
   account: Account;
   onSignOut: () => void;
+  signingOut: boolean;
   /** Such as why signing out failed. */
   children: ReactNode;
 }) {
@@ -84,6 +85,7 @@ export function AccountMenu(props: {
           <>
             <ThemePicker />
             <SignOut
+              signingOut={props.signingOut}
               onSignOut={props.onSignOut}
               onStay={() => {
                 setOpen(false);
@@ -99,9 +101,14 @@ export function AccountMenu(props: {
 }
 
 /** Signing out ends everything that isn't sent, so whoever has something like that is asked first. */
-function SignOut(props: { onSignOut: () => void; onStay: () => void }) {
+function SignOut(props: {
+  signingOut: boolean;
+  onSignOut: () => void;
+  onStay: () => void;
+}) {
   const unsent = useContext(UnsentContext);
   const [asking, setAsking] = useState(false);
+  if (props.signingOut) return <Button aria-disabled>Signing out…</Button>;
   if (!asking)
     return (
       <Button

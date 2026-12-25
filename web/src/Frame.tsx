@@ -25,18 +25,23 @@ type Props = {
 export function Frame(props: Props) {
   const { account, session, workspaces } = props;
   const [problem, setProblem] = useState("");
+  const [signingOut, setSigningOut] = useState(false);
   const health = useHealth();
 
   async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
     setProblem("");
     const result = await session.signOut(account.id, props.onSignOutRefused);
     if (result.ok) props.onSignedOut();
-    else
+    else {
+      setSigningOut(false);
       setProblem(
         result.message === unreachable
           ? "No reply from the server. You may still be signed in. Reload the page. If you're still signed in, sign out again."
           : result.message,
       );
+    }
   }
 
   // On a narrow screen the menu is closed, and opens over the page.
@@ -150,7 +155,11 @@ export function Frame(props: Props) {
           </SideList>
         )}
         {props.links}
-        <AccountMenu account={account} onSignOut={signOut}>
+        <AccountMenu
+          account={account}
+          onSignOut={signOut}
+          signingOut={signingOut}
+        >
           {problem && <Note kind="problem">{problem}</Note>}
         </AccountMenu>
       </header>

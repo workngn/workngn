@@ -57,7 +57,19 @@ test("Ana says what blocks a ticket, and Bo sees when it can go on", async ({
   await ana.page.getByLabel("Status").selectOption("Done");
   await expect(blocked(bo)).toHaveCount(0);
   await ana.button("Close").click();
+  let resume!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await ana.page.route("**/tickets/*/links/blocks/*", async (route) => {
+    await wait;
+    await route.continue();
+  });
   await ana.button("Remove the link to PAY-2").click();
+  await expect(
+    list(ana, "Blocks").getByRole("listitem").filter({ hasText: "PAY-2" }),
+  ).toContainText("Removing…");
+  resume();
   await expect(list(ana, "Blocks")).toHaveCount(0);
   await ana.page.getByText("History").click();
   await expect(main(ana)).toContainText("removed that this blocks PAY-2");
