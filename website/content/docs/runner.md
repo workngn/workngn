@@ -65,6 +65,18 @@ It must say "OK" after the file's name. If it doesn't, don't use the file.
 
 Run the runner itself as yourself, never with `sudo`. [Connect a computer](/docs/agents/) says how to go on.
 
+## Linux
+
+Agents that use Claude Code need the `bubblewrap` and `socat` packages. Run `workbench-runner check` to see what's missing.
+
+The runner needs a home folder it can write to. It also needs to see the list of all running programs in `/proc`. Some servers hide part of that list.
+
+To connect a server without a desktop, log in over SSH in a terminal. In a browser on another computer, open "Computers" and choose "Connect a computer". Run the page's command in the SSH terminal. Enter the code in the browser and confirm the computer. Check your email address in the terminal before you type `yes`.
+
+You need to answer in a terminal for the first connection and each time you approve a folder or a tool.
+
+After a restart, run `workbench-runner run` under the same account. Keep `HOME` and `XDG_CONFIG_HOME` the same, or the runner may not find its saved connection.
+
 ## Let your agents use a program
 
 Agents can't work yet, but you can prepare this. A program on your computer can be a tool for your own agents, if it speaks MCP and needs no key:
