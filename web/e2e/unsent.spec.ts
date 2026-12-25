@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { fits } from "./agentPages";
 import { numbered } from "./conversation";
 import { test } from "./journey";
 
@@ -100,6 +101,7 @@ test("the menu shows where a message wasn't sent, until it is", async ({
   await ana.signUp();
   await ana.createWorkspace("Acme");
   const { page } = ana;
+  const wide = page.viewportSize() ?? { width: 1280, height: 720 };
   await page.route("**/messages", (route) => route.abort());
   await ana.say("Written on the train");
   await expect(ana.button("Try again")).toBeVisible();
@@ -107,6 +109,12 @@ test("the menu shows where a message wasn't sent, until it is", async ({
   await expect(ana.heading("My work")).toBeVisible();
   const channel = page.getByRole("link", { name: "# general" });
   await expect(channel).toContainText("Not sent");
+  // On a phone the menu is closed, so its button says it.
+  await page.setViewportSize({ width: 320, height: 640 });
+  const menu = page.getByRole("button", { name: /^Menu/ });
+  await expect(menu).toContainText("Not sent");
+  await fits(ana);
+  await page.setViewportSize(wide);
 
   await page.unroute("**/messages");
   await channel.click();

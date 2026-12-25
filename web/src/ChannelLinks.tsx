@@ -3,10 +3,10 @@ import { Link } from "react-router";
 import { ChannelName } from "./ChannelName";
 import type { Channel } from "./channels";
 import { Icon } from "./design";
+import { NotSent, useUnsentPlaces } from "./NotSent";
 import type { Outbox } from "./outbox";
 import { SideLink } from "./SideLink";
 import type { UnreadPlace } from "./unread";
-import { useUnsentPlaces } from "./useUnsentPlaces";
 
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
@@ -36,7 +36,7 @@ export function ChannelLinks({ base, channels, places, outbox }: Props) {
               to={`${base}/c/${id}`}
               unread={isNew && !muted}
               quiet={muted}
-              count={unsent.has(id) ? "Not sent" : muted && "Muted"}
+              count={unsent.has(id) ? <NotSent /> : muted && "Muted"}
             >
               <ChannelName channel={channel} />
             </SideLink>

@@ -508,6 +508,8 @@ test("changed lines are told apart by their signs, and read out in words", () =>
   expect(html).toContain('aria-hidden="true">+3</span>');
   expect(html).toContain('aria-hidden="true">−1</span>');
   expect(html).toContain("3 lines added, 1 removed");
+  const one = draw(make(LinesChanged, { added: 1, removed: 0 }));
+  expect(one).toContain("1 line added, 0 removed");
 });
 
 test("a piece of the sent text is plain text, or says that it was removed", () => {

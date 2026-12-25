@@ -123,7 +123,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - If the server cleared a file away because it waited too long, the page uploads it again by itself.
 - Signing out, or losing the channel, drops the files that wait and stops what is going up.
 - Whoever signs out with something that isn't sent or saved is asked first, because signing out deletes it.
-- "Not sent" stands beside a channel or conversation in the menu while a message there couldn't be sent.
+- "Not sent" stands beside a channel or conversation in the menu while a message there couldn't be sent. On a phone, the button of the menu says it too.
 - A message can have only files. Then the inbox and the notification show their names. Whoever hides the text in notifications hides these names too.
 - The server removes the place where a photo was taken, before anyone else can open it. This covers JPEG, HEIC, AVIF, PNG, WebP and GIF. The picture, its turn, the camera and the time stay. It doesn't cover movies, PDFs, TIFF and a camera's raw files, nor the name of a place, such as a city that a photo program or a person wrote in, nor a camera maker's own notes. Pictures that were uploaded before this came keep their place.
 - A click on a picture shows it large, over the page. A PDF only opens in a tab of its own, because it can ask for text, and that must never look like a question from Workngn. Other files are only downloaded.

@@ -38,7 +38,7 @@ export function Frame(props: Props) {
   const menu = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
-  const { place, waiting } = useMenuFacts(menu);
+  const { place, waiting, unsent } = useMenuFacts(menu);
   const open = useMatch("/w/:workspaceId/*")?.params.workspaceId;
   const workspace = workspaces.find((one) => one.id === open)?.name;
 
@@ -109,6 +109,7 @@ export function Frame(props: Props) {
         phoneOnly
         place={place || workspace || "Workngn"}
         waiting={waiting}
+        unsent={unsent}
         open={menuOpen}
         menuId={menuId}
         onMenu={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
@@ -171,12 +172,12 @@ export function Frame(props: Props) {
 const narrowScreen = "(max-width: 48rem)"; // as in design/parts.css
 
 /**
- * What the slim bar says about the menu: the name of the open place, and how many places
- * have something new. It reads them from the menu itself, so each team's rows count
+ * What the slim bar says about the menu: the name of the open place, how many places have
+ * something new, and whether a message wasn't sent. It reads them from the menu itself, so each team's rows count
  * without telling the frame.
  */
 function useMenuFacts(menu: { current: HTMLElement | null }) {
-  const [facts, setFacts] = useState({ place: "", waiting: 0 });
+  const [facts, setFacts] = useState({ place: "", waiting: 0, unsent: false });
   useEffect(() => {
     const list = menu.current;
     if (!list) return;
@@ -197,10 +198,11 @@ function useMenuFacts(menu: { current: HTMLElement | null }) {
           counted: line.querySelector(".w-needs-count") !== null,
         })),
       );
+      const unsent = list.querySelector(".not-sent") !== null;
       setFacts((old) =>
-        old.place === place && old.waiting === waiting
+        old.place === place && old.waiting === waiting && old.unsent === unsent
           ? old
-          : { place, waiting },
+          : { place, waiting, unsent },
       );
     };
     read();

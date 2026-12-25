@@ -1785,6 +1785,10 @@ a.w-mention:hover {
   background: none;
   color: var(--w-on-side);
 }
+.w-phone-unsent {
+  color: var(--w-on-side-current);
+  font-size: var(--w-size-small);
+}
 .w-phone-bar .w-button:hover,
 .w-phone-bar .w-button[aria-expanded="true"] {
   background: var(--w-side-current);
