@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"bytes"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -29,9 +28,7 @@ func TestUpgrade(t *testing.T) {
 	if old == "" {
 		t.Skip("only scripts/release.sh runs this")
 	}
-	suffix := strings.ToLower(rand.Text())
-	before := newPlace(t, "workngn_release_upgrade_"+suffix)
-	after := newPlace(t, "workngn_release_restored_"+suffix)
+	before, after := newPlace(t, "workngn_release_upgrade"), newPlace(t, "workngn_release_restored")
 	before.run(old, "migrate")
 	ana, bo := before.serve(old)
 	team := before.fill(ana, bo)
