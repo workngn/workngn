@@ -1,5 +1,6 @@
-# GitHub runs the parts of "make check" side by side, on clean computers: for every pull request, and for main after
-# each merge. The last job, "All checks", is the one to look at. A new check goes into the Makefile, not in here.
+# GitHub runs the parts of "make check" side by side, on clean computers: for every pull request, for main after each merge,
+# and everything each night, which nightly.yml starts. The last job, "All checks", is the one to look at. A new check
+# goes into the Makefile, not in here.
 name: Check
 
 on:
@@ -7,16 +8,17 @@ on:
   push:
     branches: [main]
   workflow_dispatch: # by hand, and then everything
+  workflow_call: # nightly.yml, also everything
 
 # It can read the code and change nothing.
 permissions:
   contents: read
 
-# A newer push to a pull request stops its older run, because only the newest state matters. Each commit of main has a
-# group of its own, so its run always ends.
+# A newer push to a pull request stops its older run, because only the newest state matters. Nothing stops any other run,
+# so every commit of main gets a result of its own.
 concurrency:
-  group: check-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: check-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
   run:
@@ -26,15 +28,15 @@ env:
   TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
 
 jobs:
-  # A change skips what it can't affect. Every minute counts, and each job is rounded up to a whole one. After a merge,
-  # main also skips what the pull request has just checked, if main now holds exactly the same files. In doubt, jobs run.
+  # A change skips what it can't affect, because other changes wait for the computers. After a merge, main also skips what
+  # the pull request has just checked, if main now holds exactly the same files. In doubt, jobs run.
   affected:
     name: What changed
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
       contents: read
-      actions: read # to see what a pull request has checked
+      actions: read # to see what a pull request and the last night have checked
     outputs:
       files: ${{ steps.affected.outputs.files }}
       go: ${{ steps.affected.outputs.go }}
@@ -42,6 +44,8 @@ jobs:
       web: ${{ steps.affected.outputs.web }}
       website: ${{ steps.affected.outputs.website }}
       browser: ${{ steps.affected.outputs.browser }}
+      builds: ${{ steps.affected.outputs.builds }}
+      image: ${{ steps.affected.outputs.image }}
     # The long codes are exact copies of each step. A version name could be moved to other code.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -52,48 +56,52 @@ jobs:
         run: |
           files=$(git rev-parse 'HEAD^{tree}') # one code for the content of all files
           echo "files=$files" >>"$GITHUB_OUTPUT"
-          # The very first commit has none before it, so then everything counts as changed. The same goes for a start by hand.
-          if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && git rev-parse -q --verify HEAD^1 >/dev/null; then
-            changed=$(git -c core.quotePath=false diff --no-renames --name-only HEAD^1 HEAD)
-          else
-            changed=everything
-          fi
-          # A change to the checks themselves always runs on main too.
-          if [ "$GITHUB_EVENT_NAME" = push ] && ! grep -q '^\.github/' <<<"$changed"; then
-            checked=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=checked-$files" \
-              --jq '[.artifacts[] | select((.expired | not) and .workflow_run.head_repository_id == .workflow_run.repository_id)] | length') || checked=0
-            if [ "$checked" -gt 0 ]; then
-              echo "A pull request has checked exactly these files." | tee -a "$GITHUB_STEP_SUMMARY"
-              exit
-            fi
-          fi
-          tee /dev/stderr <<<"$changed" | .github/affected.sh | tee -a "$GITHUB_OUTPUT"
+          .github/changed.sh | tee /dev/stderr | .github/affected.sh | tee -a "$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
       # It takes a second and needs nothing installed, so it needs no job of its own.
       - run: make check-links
+      # So that a person sees it. It never stops a pull request, which isn't to blame.
+      - name: How the last night went
+        if: always() && github.event_name == 'pull_request'
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?branch=main&status=completed&per_page=1" \
+            --jq '.workflow_runs[0] | select(.conclusion == "failure" or .conclusion == "timed_out") | .html_url') || exit 0
+          [ -z "$last" ] || echo "::warning title=The nightly check of main is red::This pull request isn't to blame. Somebody should look at $last"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
-  go:
-    name: Go style and mistakes
+  # These take less than half a minute each. Together they need one computer instead of three. A person sees everything
+  # that failed, so a step also runs after another one has failed.
+  quick:
+    name: Style, types and page
     needs: affected
-    if: needs.affected.outputs.go == 'true'
+    if: needs.affected.outputs.go == 'true' || needs.affected.outputs.generated == 'true' || needs.affected.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/tools
+      - id: tools
+        uses: ./.github/actions/tools
         with:
-          go: style
+          go: ${{ (needs.affected.outputs.go == 'true' || needs.affected.outputs.generated == 'true') && 'quick' || '' }}
+          web: ${{ needs.affected.outputs.generated == 'true' || needs.affected.outputs.web == 'true' }}
+          browser: ${{ needs.affected.outputs.web == 'true' }} # some tests measure the page in one
       - run: make check-go
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && needs.affected.outputs.go == 'true' }}
+      - run: make check-generated
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && needs.affected.outputs.generated == 'true' }}
+      - run: make check-web
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && needs.affected.outputs.web == 'true' }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main'
         with:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-style-${{ github.sha }}
+          key: go-quick-${{ github.sha }}
 
   go-tests:
     name: Go tests (${{ matrix.part }})
@@ -155,45 +163,6 @@ jobs:
             ~/go/pkg/mod
           key: go-tests-${{ matrix.part == 'requests' && 'requests' || 'rest' }}-${{ github.sha }}
 
-  generated:
-    name: Generated files
-    needs: affected
-    if: needs.affected.outputs.generated == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/tools
-        with:
-          go: generated
-          web: true
-      - run: make check-generated
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main'
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: go-generated-${{ github.sha }}
-
-  web:
-    name: Web style, types, tests and build
-    needs: affected
-    if: needs.affected.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/tools
-        with:
-          web: true
-          browser: true # some tests measure the page in one
-      - run: make check-web
-
   website:
     name: Website
     needs: affected
@@ -251,10 +220,39 @@ jobs:
             ~/go/pkg/mod
           key: go-browser-${{ github.sha }}
 
+  # What people get, built and started. The image is only for this computer's processor here. nightly.yml makes both.
+  builds:
+    name: Finished programs and Docker image
+    needs: affected
+    if: needs.affected.outputs.builds == 'true' || needs.affected.outputs.image == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: tools
+        uses: ./.github/actions/tools
+        if: needs.affected.outputs.builds == 'true' # the image brings its own
+        with:
+          go: builds
+          web: true
+      - run: make check-builds
+        if: needs.affected.outputs.builds == 'true'
+      - run: make check-image
+        if: ${{ !cancelled() && needs.affected.outputs.image == 'true' }}
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-builds-${{ github.sha }}
+
   # Green only if nothing failed and nothing was stopped. A job that was skipped, because the change can't affect it, is fine.
   all:
     name: All checks
-    needs: [affected, go, go-tests, generated, web, website, browser]
+    needs: [affected, quick, go-tests, website, browser, builds]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3

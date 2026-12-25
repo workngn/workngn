@@ -120,6 +120,8 @@ These are all the commands:
 | `make stop` | Stops the database and keeps its data |
 | `make check` | Checks links, Go code, generated files, the page and the website. Stops at the first problem. It downloads Chromium and WebKit the first time and runs some tests in both |
 | `make check-links` | Finds links to files and headings of this project that don't exist, also in comments. It takes a second |
+| `make check-builds` | Builds the finished server and the runner for every system that they are offered for |
+| `make check-image` | Builds the Docker image, starts it beside anything that runs already, and removes it again. It needs Docker, so `make check` leaves it out |
 | `make test` | Runs every Go test |
 | `(cd web && pnpm vitest run)` | Runs the tests of the page |
 | `make e2e` | Tests the whole product in a real browser: two people talk while one loses the connection. It uses the same browsers as `make check` |
