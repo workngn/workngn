@@ -16,13 +16,34 @@ mod settings;
 mod setup;
 mod shell;
 mod shortcut;
+mod updates;
 
+use std::sync::{Mutex, OnceLock};
 use tauri::{
-    AppHandle, Manager, RunEvent, WindowEvent,
-    menu::{AboutMetadata, Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder},
+    AppHandle, Manager, RunEvent, WindowEvent, Wry,
+    menu::{AboutMetadata, Menu, MenuBuilder, MenuItem, MenuItemBuilder, Submenu, SubmenuBuilder},
 };
 #[cfg(target_os = "linux")]
 use tauri::Url;
+
+/// The first menu, and its entry for an update that is there.
+static OWN: OnceLock<(Submenu<Wry>, MenuItem<Wry>)> = OnceLock::new();
+static OFFERED: Mutex<bool> = Mutex::new(false);
+
+/// Shows the entry at the top, on the Mac below "About", or takes it away.
+fn show_update(app: &AppHandle, line: Option<(String, bool)>) {
+    let _ = app.run_on_main_thread(move || {
+        let (Some((menu, entry)), Ok(mut offered)) = (OWN.get(), OFFERED.lock()) else { return };
+        if let Some((text, possible)) = &line {
+            let _ = entry.set_text(text);
+            let _ = entry.set_enabled(*possible);
+        }
+        if line.is_some() != *offered {
+            let _ = if line.is_some() { menu.insert(entry, usize::from(cfg!(target_os = "macos"))) } else { menu.remove(entry) };
+            *offered = line.is_some();
+        }
+    });
+}
 
 #[cfg(not(target_os = "linux"))]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
@@ -30,6 +51,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let about = AboutMetadata { name: Some("Workngn".into()), ..Default::default() };
     let own = SubmenuBuilder::new(app, "Workngn")
         .about(Some(about))
+        .text("updates", "Updates…")
         .separator()
         .text("change-server", "Change Address…")
         .text("computer", "This Computer…")
@@ -42,6 +64,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .separator()
         .quit()
         .build()?;
+    let _ = OWN.set((own.clone(), MenuItemBuilder::with_id("update", "").build(app)?));
     let file = SubmenuBuilder::new(app, "File").close_window().build()?;
     let edit = SubmenuBuilder::new(app, "Edit").undo().redo().separator().cut().copy().paste().select_all().build()?;
     let view = SubmenuBuilder::new(app, "View")
@@ -61,18 +84,20 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 #[cfg(target_os = "linux")]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
-    let about = AboutMetadata { name: Some("Workngn".into()), version: Some(app.package_info().version.to_string()), ..Default::default() };
+    let about = AboutMetadata { name: Some("Workngn".into()), version: Some(app.package_info().version.to_string()), copyright: app.config().bundle.copyright.clone(), ..Default::default() };
     let own = SubmenuBuilder::new(app, "Workngn")
         .text("change-server", "Change Address…")
         .text("computer", "This Computer…")
         .text("shortcut", "Keyboard Shortcut…")
         .text("licenses", "Licenses")
         .separator()
+        .text("updates", "Updates…")
         .about(Some(about))
         .separator()
         .item(&item("close", "Close Window", "CmdOrCtrl+W")?)
         .item(&item("quit", "Quit", "CmdOrCtrl+Q")?)
         .build()?;
+    let _ = OWN.set((own.clone(), MenuItemBuilder::with_id("update", "").build(app)?));
     let edit = SubmenuBuilder::new(app, "Edit").cut().copy().paste().select_all().build()?;
     let view = SubmenuBuilder::new(app, "View")
         .item(&item("reload", "Reload", "CmdOrCtrl+R")?)
@@ -121,7 +146,8 @@ fn main() {
             shell::own_help,
             shell::own_key,
             shell::own_save_key,
-            shell::own_delete_key
+            shell::own_delete_key,
+            shell::own_updates
         ])
         .menu(menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -135,6 +161,8 @@ fn main() {
             "close" => shell::close(app),
             #[cfg(target_os = "linux")]
             "quit" => bar::leave(app),
+            "updates" => shell::show_updates(app),
+            "update" => updates::go(app),
             "reload" => shell::reload(app),
             "zoom-normal" => shell::zoom(app, None),
             "zoom-in" => shell::zoom(app, Some(1)),
@@ -150,6 +178,7 @@ fn main() {
             app.manage(key::Key::default());
             app.manage(notices::Limit::default());
             app.manage(saving::Saves::default());
+            updates::start(app.handle());
             saving::clean(app.handle());
             #[cfg(target_os = "linux")]
             linux::listen(app.handle());
@@ -197,7 +226,10 @@ fn main() {
         RunEvent::Reopen { .. } => shell::come_back(app),
         #[cfg(target_os = "macos")]
         RunEvent::Opened { urls } => urls.iter().take(1).for_each(|link| shell::follow(app, link)),
-        RunEvent::Exit => computer::quit(app),
+        RunEvent::Exit => {
+            let alone = computer::quit(app);
+            updates::finish(app, alone);
+        }
         _ => {}
     });
 }

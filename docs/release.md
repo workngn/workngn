@@ -20,7 +20,7 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
 
 2. Wait for "Release" under [Actions](https://github.com/workngn/workngn/actions). If it stops, the last line says why. Nothing is public then.
 3. Open the draft under [Releases](https://github.com/workngn/workngn/releases) and check it, as below.
-4. Compare the files once more, right before the next step: [Nobody changed them](#nobody-changed-them). Then press "Publish release". A second job sends the Docker image to the registry, in a few minutes. Compare the digest that its summary shows, too.
+4. Compare the files once more, right before the next step: [Nobody changed them](#nobody-changed-them). If this version has [updates for the installed apps](#let-the-apps-update-themselves), add their files now. Then press "Publish release". A second job sends the Docker image to the registry, in a few minutes. Compare the digest that its summary shows, too.
 5. **Only for the first version:** the image starts private. Open the package `workngn` in the organization's packages, choose "Package settings", and make it public. This can't be undone.
 6. Publish the website, as the README of its own repository says. It asks GitHub which version is public, and then shows it, with a button for each of its files.
 7. **Only for the first version:** change the [sentences](#sentences-to-change-by-hand) that can't follow by themselves, in one pull request.
@@ -85,6 +85,26 @@ To try only the apps, without a tag, start "Desktop app for the Mac" or "Desktop
 3. Set the repository's variables: `MAC_SIGN_AS` is the certificate's whole name, and then `SIGN_MAC` is `on`.
 
 From then on, a release waits for your yes before it signs. If the signing fails, there is no draft. The certificate is only in that job, and no library of others runs there.
+
+## Let the apps update themselves
+
+**This is off until our update key exists,** and has never run. [How to make the key](desktop.md#updates). It also needs the signing above, because no unsigned app may become an update.
+
+Do this with the draft, after "Nobody changed them" and before "Publish release":
+
+1. Check out the tag, run `pnpm install --frozen-lockfile --ignore-workspace` in `desktop/tool`, and download both `.dmg` files of the draft.
+2. Sign them. For the checksums, take the lines from the summary of the run again, not from the draft:
+
+   ```bash
+   node desktop/update.mjs KEY-FILE "PASTE THE LINES HERE" ~/Downloads/Workngn-0.1.0-apple.dmg ~/Downloads/Workngn-0.1.0-intel.dmg
+   ```
+
+   It asks for the key's password three times: for the two apps, and for a short text that says that this version exists. It refuses a file that the run didn't make, an unsigned app, a trial version and an app without our key.
+3. Unpack each `.app.tar.gz` from `desktop/target/update` on a Mac of its kind, and open the app. One that doesn't open could never repair itself.
+4. Add all three files from that folder to the draft: the two `.app.tar.gz` and `updates.json`. `SHA256SUMS` doesn't name them, because the apps check our signature.
+5. Go on with "Publish release". When the website is published after that, it takes `updates.json` from the newest release and puts it at `https://workngn.ai/desktop/updates.json`, after it has checked the files that it names. From then on, every app offers this version.
+
+To take an update back, let the website show the `updates.json` of the version before, or none. An app that finds none takes that as no news, and no app ever goes back to an older version. Whoever has installed the bad version needs a newer one.
 
 ## Take a bad version back
 

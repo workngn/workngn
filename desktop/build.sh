@@ -60,7 +60,7 @@ app | installer)
   name=${WORKNGN_SIGN_AS:--}
   [[ $name != *[\"\\]* ]] || { echo "WORKNGN_SIGN_AS isn't the name of a certificate."; exit 1; }
   [ "$name" = - ] || [ -n "${WORKNGN_NOTARY:-}" ] || { echo "Set WORKNGN_NOTARY too. See docs/desktop.md."; exit 1; }
-  unset WORKNGN_TEST_CLICKS WORKNGN_TEST_FOLDER WORKNGN_TEST_NOTICES WORKNGN_TEST_QUIET # the real app never answers by itself
+  unset WORKNGN_TEST_CLICKS WORKNGN_TEST_FOLDER WORKNGN_TEST_NOTICES WORKNGN_TEST_QUIET WORKNGN_TEST_UPDATE_KEY WORKNGN_UPDATE_KEY # the real app never answers by itself, and has only our key
   touch build.rs # packs the pages again. Otherwise, the test clicks of another build could stay in them
   runner real ./cmd/runner
   if [ "$(uname)" = Linux ]; then
@@ -80,12 +80,21 @@ attack | front)
   runner pretend ./desktop/test/pretend
   export WORKNGN_TEST_NOTICES=1 WORKNGN_TEST_CLICKS=test/clicks.js WORKNGN_TEST_FOLDER="/Test/a  b/שלום/עולם"
   unset WORKNGN_TEST_QUIET
+  export WORKNGN_TEST_UPDATE_KEY= # none, so that no test ever asks our website
   quiet=
+  if [ "$1" = attack ]; then
+    # A key for this one build, to test updates. The real key never comes here.
+    rm -rf "$CARGO_TARGET_DIR/test-key"
+    mkdir -p "$CARGO_TARGET_DIR/test-key"
+    node tool/node_modules/@tauri-apps/cli/tauri.js signer generate --ci -p "" -w "$CARGO_TARGET_DIR/test-key/key" >/dev/null
+    WORKNGN_TEST_UPDATE_KEY=$(cat "$CARGO_TARGET_DIR/test-key/key.pub")
+  fi
   [ "$1" = front ] || { export WORKNGN_TEST_QUIET=1; quiet=',"macOS":{"infoPlist":"test/quiet.plist"}'; }
   [ "$(uname)" = Darwin ] && pack="--bundles app" || pack=--no-bundle # the tests on Linux start the program itself
   nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/workbench-runner\"]$quiet}}" -- --locked
   ;;
 test)
+  unset WORKNGN_TEST_UPDATE_KEY
   runner real ./cmd/runner
   nice -n 15 cargo test --locked
   ;;

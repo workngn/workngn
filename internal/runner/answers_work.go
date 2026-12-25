@@ -24,7 +24,8 @@ type questions struct {
 	projects func() ([]string, error) // where answers are allowed right now
 	answer   func(ctx context.Context, ask asking) (chatAnswer, error)
 	say      func(format string, args ...any)
-	clear    func() error // removes what earlier answers left. An error means that a program may still work
+	busy     func(what ...string) // tells the desktop app who works. Nil without one
+	clear    func() error         // removes what earlier answers left. An error means that a program may still work
 
 	id, of string // the question in work, and its project
 	stop   context.CancelCauseFunc
@@ -144,6 +145,7 @@ func (q *questions) take(ctx context.Context) (taken bool, err error) {
 	inside, stop := context.WithCancelCause(ctx)
 	q.id, q.of, q.stop, q.over = todo.Id, todo.ProjectId, stop, make(chan api.ChatAnswerResult, 1)
 	q.say("An agent answers a question from a channel.\n")
+	q.works("a question in a channel")
 	go func(over chan<- api.ChatAnswerResult) {
 		defer stop(nil)
 		began := time.Now()
@@ -215,10 +217,17 @@ func (q *questions) tell(ctx context.Context) error {
 		return err
 	}
 	q.id, q.of, q.stop, q.result = "", "", nil, nil
+	q.works() // only now, because the answer is nowhere else, and the app may quit after it
 	if refusedWith(err, api.RunOver) {
 		return nil // it was stopped or deleted in the meantime
 	}
 	return err
+}
+
+func (q *questions) works(what ...string) {
+	if q.busy != nil {
+		q.busy(what...)
+	}
 }
 
 // last stops the answer at the end of the runner, and waits for it.

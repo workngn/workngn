@@ -12,6 +12,8 @@
   },
   "bundle": {
     "active": true,
+    "publisher": "Networkngn, Inc.",
+    "copyright": "Copyright © 2026 Networkngn, Inc.",
     "targets": ["app"],
     "externalBin": ["programs/real/workbench-runner"],
     "resources": { "../LICENSE": "LICENSE.txt", "programs/LICENSES-OF-OTHERS.txt": "LICENSES-OF-OTHERS.txt" },

@@ -125,6 +125,20 @@ func TestAnAnswerGoesBeforeARun(t *testing.T) {
 	(<-started).finish(tool.Finished) // now the run may start
 }
 
+// The desktop app neither quits nor updates itself without asking while an agent answers.
+func TestTheAppHearsOfAnAnswer(t *testing.T) {
+	t.Parallel()
+	c := &channel{queue: queue{open: true}, waiting: []api.QuestionForRunner{aQuestion(1)}}
+	var told strings.Builder
+	answer, _, end := aChannel(t, c, func(w *worker) { w.chat.busy = (&Runner{out: &told, app: &app{}}).tellWork })
+	answer <- "In login.go."
+	c.until(t, "the answer arrives", func() bool { return len(c.got) == 1 })
+	end()
+	if want := `{"kind":"work","tickets":["a question in a channel"]}` + "\n" + `{"kind":"work","tickets":[]}` + "\n"; told.String() != want {
+		t.Errorf("%q", told.String())
+	}
+}
+
 func TestAnAnswerIsStopped(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {

@@ -25,7 +25,7 @@ fn working(tickets: &[String]) -> String {
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{quit, show, start};
+pub use mac::{leave, quit, show, start};
 
 #[cfg(target_os = "linux")]
 pub use linux::{close, leave, own_closes, show, start, unread};
@@ -38,11 +38,15 @@ pub fn show(_: &AppHandle, _: &Shown) {}
 pub fn quit(app: &AppHandle) {
     app.exit(0);
 }
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+pub fn leave(app: &AppHandle) {
+    app.exit(0);
+}
 
 #[cfg(target_os = "linux")]
 mod linux {
     use super::*;
-    use crate::{computer::Computer, linux as system, picker, shell};
+    use crate::{computer::Computer, linux as system, picker, shell, updates};
     use gtk::{
         gdk_pixbuf::Pixbuf,
         gio::DBusCallFlags,
@@ -57,7 +61,11 @@ mod linux {
 
     struct Parts {
         icon: TrayIcon,
+        menu: Menu,
         line: MenuItem,
+        /// Below the line, but only while there is a new version.
+        update: MenuItem,
+        offered: bool,
         shown: (bool, bool),
     }
 
@@ -98,24 +106,35 @@ mod linux {
             &MenuItem::with_id("quit", "Quit Workngn", true, None),
         ]);
         let Some(first) = picture(false, false) else { return };
-        match (made, TrayIconBuilder::new().with_id("workngn").with_menu(Box::new(menu)).with_icon(first).build()) {
-            (Ok(()), Ok(icon)) => PARTS.set(Some(Parts { icon, line, shown: (false, false) })),
+        match (made, TrayIconBuilder::new().with_id("workngn").with_menu(Box::new(menu.clone())).with_icon(first).build()) {
+            (Ok(()), Ok(icon)) => {
+                let update = MenuItem::with_id("update", "", true, None);
+                PARTS.set(Some(Parts { icon, menu, line, update, offered: false, shown: (false, false) }));
+            }
             (_, Err(e)) => eprintln!("no icon in the panel: {e}"),
             (Err(e), _) => eprintln!("no menu for the icon in the panel: {e}"),
         }
-        draw(&shown);
+        draw(&shown, None);
     }
 
-    /// Something changed about this computer or its agents.
+    /// Something changed about this computer, its agents or a new version.
     pub fn show(app: &AppHandle, shown: &Shown) {
-        let shown = shown.clone();
-        let _ = app.run_on_main_thread(move || draw(&shown));
+        let (shown, update) = (shown.clone(), updates::line(&updates::shown(app)));
+        let _ = app.run_on_main_thread(move || draw(&shown, update));
     }
 
-    fn draw(now: &Shown) {
+    fn draw(now: &Shown, update: Option<(String, bool)>) {
         PARTS.with_borrow_mut(|parts| {
             let Some(parts) = parts else { return };
             parts.line.set_text(line(now));
+            if let Some((text, possible)) = &update {
+                parts.update.set_text(text);
+                parts.update.set_enabled(*possible);
+            }
+            if update.is_some() != parts.offered {
+                parts.offered = update.is_some();
+                let _ = if parts.offered { parts.menu.insert(&parts.update, 1) } else { parts.menu.remove(&parts.update) };
+            }
             let look = (!now.work.is_empty(), now.state == "online");
             if look != parts.shown && let Some(picture) = picture(look.0, look.1) {
                 parts.shown = look;
@@ -190,7 +209,7 @@ mod linux {
 #[cfg(target_os = "macos")]
 mod mac {
     use super::*;
-    use crate::{computer::Computer, quiet::QUIET, shell};
+    use crate::{computer::Computer, quiet::QUIET, shell, updates};
     use objc2::{
         AnyThread, MainThreadMarker, class, define_class, ffi, msg_send,
         rc::Retained,
@@ -219,6 +238,7 @@ mod mac {
     struct Parts {
         item: Retained<NSStatusItem>,
         line: Retained<NSMenuItem>,
+        update: Retained<NSMenuItem>,
         idle: Option<Retained<NSImage>>,
         busy: Option<Retained<NSImage>>,
     }
@@ -243,6 +263,11 @@ mod mac {
             #[unsafe(method(computer:))]
             fn computer(&self, _: Option<&AnyObject>) {
                 APP.get().map(shell::show_computer);
+            }
+
+            #[unsafe(method(update:))]
+            fn update(&self, _: Option<&AnyObject>) {
+                APP.get().map(updates::go);
             }
         }
     );
@@ -273,6 +298,8 @@ mod mac {
         let clicks: Retained<Clicks> = unsafe { msg_send![Clicks::alloc(), init] };
         let menu = NSMenu::new(main);
         let line = entry(&menu, "", None, None, main); // without an action, the system shows it in gray
+        let update = entry(&menu, "", None, Some(&clicks), main);
+        update.setHidden(true);
         menu.addItem(&NSMenuItem::separatorItem(main));
         entry(&menu, "Open Workngn", Some(sel!(open:)), Some(&clicks), main);
         entry(&menu, "This Computer…", Some(sel!(computer:)), Some(&clicks), main);
@@ -284,7 +311,7 @@ mod mac {
             item.setVisible(false);
         }
         item.setMenu(Some(&menu));
-        PARTS.set(Some(Parts { item, line, idle: picture(20.0, SIGN), busy: picture(26.0, &format!("{SIGN}{DOT}")) }));
+        PARTS.set(Some(Parts { item, line, update, idle: picture(20.0, SIGN), busy: picture(26.0, &format!("{SIGN}{DOT}")) }));
         draw(&app.state::<Computer>().shown());
     }
 
@@ -300,6 +327,12 @@ mod mac {
             let Some(parts) = parts else { return };
             let text = NSString::from_str(&line(shown));
             parts.line.setTitle(&text);
+            let update = APP.get().and_then(|app| updates::line(&updates::shown(app)));
+            parts.update.setHidden(update.is_none());
+            if let Some((text, possible)) = update {
+                parts.update.setTitle(&NSString::from_str(&text));
+                unsafe { parts.update.setAction(possible.then_some(sel!(update:))) }; // without one, it's gray
+            }
             let Some(button) = parts.item.button(main) else { return };
             let busy = !shown.work.is_empty();
             button.setImage(if busy { parts.busy.as_deref() } else { parts.idle.as_deref() });
@@ -312,10 +345,15 @@ mod mac {
 
     /// The person said yes. This takes the same way as the menu, so that everything is saved as usual. The system
     /// calls it a moment later, and not Tauri: inside Tauri's own events, quitting would wait for itself for ever.
-    pub fn quit(_: &AppHandle) {
+    pub fn quit(app: &AppHandle) {
         if let Ok(mut agreed) = AGREED.lock() {
             *agreed = Some(Instant::now());
         }
+        leave(app);
+    }
+
+    /// Quits like the menu does. If an agent has just started, the person is asked first.
+    pub fn leave(_: &AppHandle) {
         unsafe {
             let own: Retained<AnyObject> = msg_send![class!(NSApplication), sharedApplication];
             let nobody: Option<&AnyObject> = None;
@@ -342,7 +380,10 @@ mod mac {
     extern "C-unwind" fn may_quit(_: &AnyObject, _: Sel, _: *mut AnyObject) -> usize {
         let Some(app) = APP.get() else { return 1 };
         let agreed = AGREED.lock().ok().and_then(|mut agreed| agreed.take());
-        if agreed.is_some_and(|since| since.elapsed() < Duration::from_secs(5)) || app.state::<Computer>().shown().work.is_empty() || computer_ends() {
+        let ends = computer_ends();
+        let yes = agreed.is_some_and(|since| since.elapsed() < Duration::from_secs(5)) || app.state::<Computer>().shown().work.is_empty() || ends;
+        updates::leaving(app, yes, ends);
+        if yes {
             return 1;
         }
         shell::ask_to_quit(app);

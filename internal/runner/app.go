@@ -49,7 +49,7 @@ func (r *Runner) tell(kind string, message fields) {
 	json.NewEncoder(r.out).Encode(message) // ends the line. If the app is gone, listen notices
 }
 
-// tellWork sends the whole list of tickets that agents work on. Before quitting, the app asks if there are any.
+// tellWork sends the whole list of what agents work on: tickets, or a question in a channel. Before quitting, the app asks if there are any.
 func (r *Runner) tellWork(tickets ...string) {
 	r.tell("work", fields{"tickets": append([]string{}, tickets...)}) // never null
 }

@@ -1,6 +1,6 @@
 #!/bin/bash
 # Checks the desktop app. Needs Rust, so "make check" doesn't run it. Run it after every change in desktop/,
-# and after a change of the colors or fonts in web/src/design. It takes about 4 minutes. Nobody at this computer
+# and after a change of the colors or fonts in web/src/design. It takes about 6 minutes. Nobody at this computer
 # notices it, and the tests fail if the app ever comes to the front or can be seen.
 # On Linux it needs xvfb, dbus, openbox and wmctrl.
 # "desktop/check.sh front" is a test of its own, only for the Mac. It takes the screen for some seconds, so ask
@@ -22,6 +22,7 @@ if [ "${1:-}" = front ]; then
   node --test test/front.mjs
   exit
 fi
+trap 'rm -rf "${CARGO_TARGET_DIR:-target}/test-key"' EXIT # the key for the tests of updates
 echo "== Rules for addresses, colors and settings"
 ./build.sh test
 echo "== Build, under another name"
@@ -30,4 +31,6 @@ echo "== Attacks on the running app"
 node --test test/attack.mjs
 echo "== Connecting this computer, with a pretend runner"
 node --test test/connect.mjs
+echo "== Updates, with a key of their own and a server on this computer"
+node --test test/updates.mjs
 echo "The desktop app passed. A ﹣ above marks a test that was skipped."

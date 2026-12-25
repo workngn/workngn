@@ -43,6 +43,7 @@ function show(view) {
     "key",
     "working",
     "unkey",
+    "updates",
   ])
     one(page).hidden = page !== part;
   if (part !== "key") one("y-key").value = "";
@@ -70,6 +71,7 @@ function show(view) {
   if (part === "setup" && afterKey) document.querySelector("#setup h1").focus();
   if (part === "key") key(view.key);
   if (part === "quit") quit(view.computer);
+  if (part === "updates") updates(view.updates);
   if (view.page === "unreachable") {
     one("reason").textContent = view.problem ?? "";
     document.querySelector("#unreachable h1").focus();
@@ -211,6 +213,63 @@ one("x-yes").addEventListener("click", () => {
 });
 one("x-no").addEventListener("click", () => ask("own_quit", { yes: false }));
 one("online").addEventListener("click", () => ask("own_online"));
+
+// Updates of the app itself.
+function updates(now) {
+  const next = now.version ? `Workngn ${now.version}` : "A new version";
+  const have = `You have ${now.now}.`;
+  const [title, text] = {
+    off: [`Workngn ${now.now}`, "This build of the app doesn't update itself."],
+    idle: [
+      `Workngn ${now.now}`,
+      "The app hasn't looked for a new version yet.",
+    ],
+    looking: ["Looking for a new version…", have],
+    newest: ["You have the newest version", `It's Workngn ${now.now}.`],
+    nonews: [`Workngn ${now.now}`, "There is no news of another version."],
+    ready: [
+      `${next} is ready`,
+      now.working
+        ? "An agent is working. You can update when it has finished."
+        : `${have} Nothing is installed before you restart the app here.`,
+    ],
+    move: [
+      `${next} is there`,
+      `${have} The app can't update itself here. Quit it, move it to your Applications folder and open it there.`,
+    ],
+    byhand: [
+      `${next} is there`,
+      `${have} The app can't install it on this computer by itself. Download it from our website.`,
+    ],
+    unreachable: [
+      "Couldn't look for a new version",
+      `${have} It goes on working. workngn.ai didn't answer as expected, so try again later.`,
+    ],
+    refused: [
+      "The new version was refused",
+      `${have} It goes on working. The file that arrived was damaged, or Workngn didn't sign it. Nothing was installed.`,
+    ],
+  }[now.state];
+  const before = one("v-title").textContent;
+  one("v-title").textContent = title;
+  one("v-text").textContent = text;
+  one("v-restart").hidden = now.state !== "ready" || now.working;
+  one("v-page").hidden = now.state !== "byhand";
+  one("v-look").hidden = ["off", "ready"].includes(now.state);
+  one("v-look").setAttribute("aria-disabled", now.state === "looking");
+  one("v-switch").hidden = now.state === "off";
+  one("v-self").checked = now.byItself;
+  if (!before) one("v-title").focus();
+}
+for (const [id, what] of [
+  ["v-look", "look"],
+  ["v-restart", "restart"],
+  ["v-page", "page"],
+])
+  one(id).addEventListener("click", () => ask("own_updates", { what }));
+one("v-self").addEventListener("change", () =>
+  ask("own_updates", { what: one("v-self").checked ? "on" : "off" }),
+);
 
 // The folders for agents. The app chooses the folder and asks. This page only shows it.
 const make = (kind, looks, ...inside) => {

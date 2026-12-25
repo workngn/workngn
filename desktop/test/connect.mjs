@@ -225,9 +225,12 @@ test("a yes stops the agent in order, and the app quits", async () => {
   await begin(works("YES-1"), "");
   await until("run", () => log().includes("[run --app]"));
   await pause(500);
+  const asked = Date.now();
   quit();
   await pause(700);
-  assert.equal(running().length, 1); // the yes counts only after a second
+  const still = running().length;
+  // The yes counts only after a second. On a busy computer, that second can be over already.
+  if (Date.now() - asked < 1000) assert.equal(still, 1);
   await until("the end", () => running().length === 0);
   assert.deepEqual(log().slice(2), ['{"kind":"stop"}', "stopped in order"]);
 });

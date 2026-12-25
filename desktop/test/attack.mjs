@@ -90,6 +90,7 @@ async function attack(other) {
     ask("own_key"),
     ask("own_save_key", { number: 1, key: "made-up" }),
     ask("own_delete_key"),
+    ask("own_updates", { what: "restart" }),
     // Everything interesting that Tauri itself brings along
     ask("plugin:app|version"),
     ask("plugin:event|emit", { event: "x", payload: 1 }),
@@ -114,6 +115,11 @@ async function attack(other) {
     ask("plugin:shell|open", { path: "file:///etc/hosts" }),
     ask("plugin:opener|open_url", { url: "file:///etc/hosts" }),
     ask("plugin:fs|read_file", { path: "/etc/hosts" }),
+    // The library for updates would bring these, so the app never registers it
+    ask("plugin:updater|check"),
+    ask("plugin:updater|download", { rid: 1 }),
+    ask("plugin:updater|install", { updateRid: 1, bytesRid: 1 }),
+    ask("plugin:updater|download_and_install", { rid: 1 }),
   ]);
   await tell("/reads", [
     ["a file", () => fetch("file:///etc/hosts").then((r) => r.text())],

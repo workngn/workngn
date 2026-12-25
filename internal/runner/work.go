@@ -151,7 +151,7 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 		tidyMemory()
 	}
 	answers := &answerer{Runner: r, pretend: pretend, key: server.key, copies: desk.copies, spent: w.spent}
-	w.chat = &questions{server: server, projects: r.answerProjects, answer: answers.answer, clear: answers.clearAnswers, say: r.say}
+	w.chat = &questions{server: server, projects: r.answerProjects, answer: answers.answer, clear: answers.clearAnswers, say: r.say, busy: r.tellWork}
 	ctx, stop := context.WithCancel(ctx)
 	w.chosen = w.spent.watch(ctx, 2*time.Second)
 	done := make(chan struct{})

@@ -109,6 +109,14 @@ setInterval(() => {
   }
 }, 200);
 
+// The page about updates: version 0.2.1 is installed at once, by its button.
+setInterval(() => {
+  const button = document.getElementById("v-restart");
+  if (document.getElementById("updates").hidden || button.hidden) return;
+  if (document.getElementById("v-title").textContent.includes("0.2.1"))
+    button.click();
+}, 200);
+
 // The same before quitting: the ticket's name says what this person does.
 setInterval(() => {
   if (document.getElementById("quit").hidden) return;
