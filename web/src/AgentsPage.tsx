@@ -88,7 +88,12 @@ export function useOwnComputers(props: AgentProps) {
     [live, reload],
   );
   if (!result?.ok) return { problem: result?.message };
-  return { computers: ownComputers(result.computers, accountId) };
+  return {
+    computers: ownComputers(result.computers, accountId),
+    disconnected: result.computers.filter(
+      (one) => one.ownerId === accountId && one.status === "disconnected",
+    ),
+  };
 }
 
 export function AgentsProblem({ message }: { message: string }) {
