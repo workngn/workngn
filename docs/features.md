@@ -37,6 +37,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | Connect their own computer and create agents on it | Yes | Yes |
 | Use an agent | If its computer's owner allows it | If its computer's owner allows it |
 | Disconnect a computer | Their own | Any |
+| Leave the workspace | Yes | Yes, unless they're the only owner |
 | Invite and remove people, and change roles | No | Yes |
 | Connect AI services and shared tools, and see all AI usage | No | Yes |
 | Create and edit skills | Yes | Yes |
@@ -61,6 +62,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Invitations and members (F1.4, F1.9)**
 - An invite link expires after 7 days and can be cancelled at any time. Removing someone ends all links of the workspace, because that person may still have one.
 - Removing someone ends their access immediately, disconnects their computers and stops their agents' runs. Their messages and tickets stay under their name.
+- Everyone can leave by themselves, except the only owner. It has the same effect as being removed.
 
 **App frame (F1.5)**
 - Sidebar: inbox, my work, channels, direct messages, projects and agents. The main area shows the current page, and a side panel shows threads and tickets.
@@ -79,7 +81,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Only a workspace owner who is in the channel can make it private, because it can't be undone and takes the earlier messages away from everyone else. An archived channel must be restored first, as for renaming.
 - Everyone in a channel can add people from the workspace and remove others, except from `#general`. A line in the channel says who added whom.
 - The last person can't leave a private channel, but can archive it.
-- If the last person is removed from the workspace, nobody can open the channel any more.
+- If the last person leaves the workspace or is removed from it, nobody can open the channel any more.
 
 **Messages (F1.7, F1.8, F2.2)**
 - Up to 10,000 characters, with bold, italics, lists, links, quotes and code blocks.

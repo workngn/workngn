@@ -63,6 +63,30 @@ test("Ana removes Bo with the keyboard", { tag: "@webkit" }, async ({
   await expect(bo.heading("You can't open this workspace")).toBeVisible();
 });
 
+test("Bo leaves by himself, and comes back with a new link", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await bo.page.getByRole("link", { name: "Members" }).click();
+  await expect(bo.page.locator(".members > li")).toHaveCount(2);
+  // Only his own row has a button, and he can't step down from anything.
+  await expect(bo.page.locator(".members").getByRole("button")).toHaveCount(1);
+  await bo.button("Leave workspace").click();
+  await expect(bo.button("Stay in Acme")).toBeFocused();
+  await expect(bo.page.getByText("nobody can open it any more")).toBeVisible();
+  await bo.button("Leave workspace").click();
+  await expect(bo.page.getByRole("link", { name: "Members" })).toHaveCount(0);
+  await expect(bo.page.getByLabel("Name")).toBeVisible(); // of a workspace of his own
+
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await expect(ana.page.locator(".members > li")).toHaveCount(1);
+  await ana.page.getByRole("link", { name: "# general" }).click();
+  const { pathname, hash } = new URL(await ana.createInviteLink());
+  await bo.page.goto(pathname + hash);
+  await bo.page.getByRole("button", { name: /^Join/ }).click();
+  await expect(bo.heading("# general")).toBeVisible();
+});
+
 test("a lost reply leaves the invite link in doubt", {
   tag: "@webkit",
 }, async ({ open }) => {

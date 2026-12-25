@@ -51,8 +51,11 @@ func (s *Service) ChangeRole(ctx context.Context, workspace Workspace, userID, p
 	}
 	var changed Person
 	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
-		roles, err := lockMembers(ctx, tx, workspace.ID, userID)
+		roles, err := lockMembers(ctx, tx, workspace.ID)
 		if err != nil {
+			return err
+		}
+		if err := mustOwn(roles, userID); err != nil {
 			return err
 		}
 		personID = cleanID(personID)
@@ -82,9 +85,9 @@ func (s *Service) ChangeRole(ctx context.Context, workspace Workspace, userID, p
 
 // Remove ends someone's access and every invite link of the workspace, because they may still have
 // one and could use it for a new account. It also disconnects their computers, archives their agents
-// and removes files that they didn't send yet. userID is the owner who asks for it, and may be the
-// same person. It also succeeds if the person was already gone. Their line stays, so messages keep
-// their name.
+// and removes files that they didn't send yet. userID is who asks for it: an owner, or the person,
+// who leaves. For an owner it also succeeds if the person was already gone. Their line stays, so
+// messages keep their name.
 func (s *Service) Remove(ctx context.Context, workspace Workspace, userID, personID string) error {
 	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
 		// The links come before the people here, because joining also locks them in that order. If the
@@ -97,12 +100,17 @@ func (s *Service) Remove(ctx context.Context, workspace Workspace, userID, perso
 				ORDER BY id FOR UPDATE)`, workspace.ID, cleanID(personID)); err != nil {
 			return err
 		}
-		roles, err := lockMembers(ctx, tx, workspace.ID, userID)
+		roles, err := lockMembers(ctx, tx, workspace.ID)
 		if err != nil {
 			return err
 		}
 		personID = cleanID(personID)
 		role, found := roles[personID]
+		if leaves := found && personID == userID; !leaves {
+			if err := mustOwn(roles, userID); err != nil {
+				return err
+			}
+		}
 		if !found {
 			return nil
 		}
@@ -140,13 +148,13 @@ func (s *Service) Remove(ctx context.Context, workspace Workspace, userID, perso
 	return nil
 }
 
-// lockMembers returns everyone's role by ID, if this person is an owner. Until the change is
-// saved, nobody else can change a role or remove someone. So two owners can't both leave because
-// each of them still sees the other. The access check ran earlier, so the role is read again here.
+// lockMembers returns everyone's role by ID. Until the change is saved, nobody else can change a
+// role or remove someone. So two owners can't both leave because each of them still sees the other.
+// The access check ran earlier, so ask these roles again whether the person may do it.
 //
 // NO KEY lets messages through: a new one points at its author's line. With a plain FOR UPDATE,
 // it would wait for us while we wait for the workspace's counter, which it already holds.
-func lockMembers(ctx context.Context, tx pgx.Tx, workspaceID, userID string) (map[string]Role, error) {
+func lockMembers(ctx context.Context, tx pgx.Tx, workspaceID string) (map[string]Role, error) {
 	rows, _ := tx.Query(ctx, `
 		SELECT user_id::text, role FROM members
 		WHERE workspace_id = $1 AND removed_at IS NULL
@@ -158,16 +166,17 @@ func lockMembers(ctx context.Context, tx pgx.Tx, workspaceID, userID string) (ma
 		roles[id] = role
 		return nil
 	})
-	if err != nil {
-		return nil, err
-	}
+	return roles, err
+}
+
+func mustOwn(roles map[string]Role, userID string) error {
 	switch roles[userID] {
 	case Owner:
-		return roles, nil
+		return nil
 	case Member:
-		return nil, ErrOwnersOnly
+		return ErrOwnersOnly
 	default:
-		return nil, ErrNotFound // they were removed a moment ago
+		return ErrNotFound // they were removed a moment ago
 	}
 }
 

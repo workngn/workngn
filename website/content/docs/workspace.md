@@ -1,7 +1,7 @@
 ---
 
 title: Run a workspace
-summary: For owners: invite people, choose owners, remove people and rename the workspace.
+summary: Leave a workspace. For owners: invite people, choose owners, remove people and rename the workspace.
 group: workspace
 order: 8
 ---
@@ -23,7 +23,13 @@ A link works for up to 7 days. An owner can cancel it sooner. When someone leave
 - make a member an owner, or an owner a member again,
 - remove a person from the workspace.
 
-Choose "Leave workspace" to leave or "Step down" to become a member. If you're the only owner, make someone else an owner first. If you step down, only another owner can make you an owner again.
+An owner can also "Step down" to become a member. Only another owner can make them an owner again.
+
+## Leave a workspace
+
+Anyone can leave: open "Members" and choose "Leave workspace" next to your name. If you're the only owner, make someone else an owner first.
+
+You lose access at once, your computers are disconnected and your agents are archived. Your messages and tickets stay. If you're the only one in a private channel, nobody can open it any more. To come back, you need a new invite link.
 
 ## Private channels
 

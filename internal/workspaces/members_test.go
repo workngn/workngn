@@ -110,6 +110,9 @@ func TestOnlyOwnersChangeMembers(t *testing.T) {
 			if _, err := service.ChangeRole(t.Context(), acme, try.who, target, Owner); !errors.Is(err, try.want) {
 				t.Errorf("%s changes a role: err=%v", name, err)
 			}
+			if target == try.who {
+				continue // leaving is up to everyone, see TestMembersLeave
+			}
 			if err := service.Remove(t.Context(), acme, try.who, target); !errors.Is(err, try.want) {
 				t.Errorf("%s removes someone: err=%v", name, err)
 			}
@@ -153,6 +156,91 @@ func TestOtherWorkspacesStayTheSame(t *testing.T) {
 	}
 	if got := joinedChannels(t, pool, bo); !slices.Equal(got, []string{"general"}) {
 		t.Errorf("Bo is in %v, want only general of the other workspace", got)
+	}
+}
+
+// Leaving is the same as being removed. So it also ends the links, because the person may have one.
+func TestMembersLeave(t *testing.T) {
+	t.Parallel()
+	service, pool := newService(t)
+	ana, bo, dee := addUser(t, pool, "ana"), addUser(t, pool, "bo"), addUser(t, pool, "dee")
+	acme := create(t, service, ana, "Acme")
+	_, old := invite(t, service, acme, ana)
+	if _, err := service.Join(t.Context(), old, bo); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Remove(t.Context(), acme, dee, dee); !errors.Is(err, ErrNotFound) {
+		t.Errorf("an outsider leaves: err=%v", err)
+	}
+	// The ID in the address can be in capitals. It's still the same person.
+	if err := service.Remove(t.Context(), acme, bo, strings.ToUpper(bo)); err != nil {
+		t.Fatal(err)
+	}
+	if got := roles(t, service, acme); got != "ana:owner" {
+		t.Error(got)
+	}
+	if got := joinedChannels(t, pool, bo); len(got) != 0 {
+		t.Errorf("Bo is still in %v", got)
+	}
+	if err := service.Remove(t.Context(), acme, bo, bo); !errors.Is(err, ErrNotFound) {
+		t.Errorf("Bo leaves again: err=%v", err)
+	}
+	if _, err := service.Join(t.Context(), old, bo); !errors.Is(err, ErrInvitationEnded) {
+		t.Errorf("Bo comes back with the old link: err=%v", err)
+	}
+	_, code := invite(t, service, acme, ana)
+	if _, err := service.Join(t.Context(), code, bo); err != nil {
+		t.Errorf("Bo comes back with a new link: %v", err)
+	}
+}
+
+// Bo leaves while Ana does something with him. Whoever is first, he is gone and Ana still owns Acme.
+func TestLeavingAtTheSameMoment(t *testing.T) {
+	t.Parallel()
+	for name, try := range map[string]struct {
+		other   func(ctx context.Context, s *Service, acme Workspace, ana, bo string) error
+		refusal error // what Ana may hear
+	}{
+		"she makes him an owner": {func(ctx context.Context, s *Service, acme Workspace, ana, bo string) error {
+			_, err := s.ChangeRole(ctx, acme, ana, bo, Owner)
+			return err
+		}, ErrNoSuchMember},
+		"she removes him": {func(ctx context.Context, s *Service, acme Workspace, ana, bo string) error {
+			return s.Remove(ctx, acme, ana, bo)
+		}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			service, pool := newService(t)
+			ana, bo := addUser(t, pool, "ana"), addUser(t, pool, "bo")
+			acme := create(t, service, ana, "Acme")
+			addMember(t, pool, acme.ID, bo)
+
+			gate, err := pool.Begin(t.Context())
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer gate.Rollback(context.Background())
+			if _, err := gate.Exec(t.Context(), "SELECT 1 FROM members FOR UPDATE"); err != nil {
+				t.Fatal(err)
+			}
+			left, others := make(chan error, 1), make(chan error, 1)
+			go func() { left <- service.Remove(t.Context(), acme, bo, bo) }()
+			go func() { others <- try.other(t.Context(), service, acme, ana, bo) }()
+			waitForLocks(t, pool, 2)
+			if err := gate.Commit(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if err := <-left; err != nil && !errors.Is(err, ErrNotFound) { // she was first
+				t.Errorf("Bo leaves: %v", err)
+			}
+			if err := <-others; err != nil && !errors.Is(err, try.refusal) {
+				t.Errorf("Ana: %v", err)
+			}
+			if got := roles(t, service, acme); got != "ana:owner" {
+				t.Error(got)
+			}
+		})
 	}
 }
 
