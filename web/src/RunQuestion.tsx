@@ -53,8 +53,7 @@ type Props = {
 export function RunQuestion(props: Props) {
   const { run, agents, accountId, onChange } = props;
   const question = openQuestion(run);
-  // Both stay when someone else was faster and the form goes away.
-  const [typed, setTyped] = useState({ for: 0, text: "" });
+  const [typed, setTyped] = useState<Record<number, string>>({});
   const [refused, setRefused] = useState({ for: 0, why: "" });
   const [mine, setMine] = useState(0); // the question that this person just decided
   // React detaches the old ref before removing its controls, while focus is still there.
@@ -90,10 +89,12 @@ export function RunQuestion(props: Props) {
   if (!latest) return null;
   const agent = agents.find((one) => one.id === run.agent.id);
   const unanswered = run.state !== "paused" && !latest.answer;
-  const text = typed.for === latest.number ? typed.text : "";
+  function write(number: number, text: string) {
+    setTyped((previous) => ({ ...previous, [number]: text }));
+  }
   const why = refused.for === latest.number ? refused.why : "";
   function done() {
-    setTyped({ for: 0, text: "" });
+    if (latest) write(latest.number, "");
     setRefused({ for: 0, why: "" });
     setMine(latest?.number ?? 0);
     onChange();
@@ -137,21 +138,25 @@ export function RunQuestion(props: Props) {
           )}
         </p>
       )}
-      {!question ? (
-        text.trim() && (
-          <Note>
-            Your text wasn't used: “{text.trim()}”{" "}
-            <CopyButton name="text" text={text.trim()} />
+      {Object.entries(typed).map(([number, text]) =>
+        Number(number) !== question?.number && text.trim() ? (
+          <Note key={number}>
+            Your text wasn't used: “{text}”{" "}
+            <CopyButton name="text" text={text} />{" "}
+            <Button onClick={() => write(Number(number), "")}>
+              Discard my text
+            </Button>
           </Note>
-        )
-      ) : needsYes(question) ? (
+        ) : null,
+      )}
+      {!question ? null : needsYes(question) ? (
         <Approval {...shared} mine={run.computerOwner?.id === accountId} />
       ) : mayAnswer ? (
         <AnswerForm
           {...shared}
           key={question.number}
-          text={text}
-          onType={(next) => setTyped({ for: question.number, text: next })}
+          text={typed[question.number] ?? ""}
+          onType={(next) => write(question.number, next)}
         />
       ) : (
         <Card>

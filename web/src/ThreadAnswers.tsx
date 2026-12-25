@@ -67,11 +67,18 @@ function useWaitingRun(message: Message) {
     : undefined;
 }
 
+export type AnswerTarget = { runId: string; number: number };
+
 /** In the actions of a reply. */
-export function UseAsAnswer(props: { message: Message; onOpen: () => void }) {
-  if (!useWaitingRun(props.message)) return null;
+export function UseAsAnswer(props: {
+  message: Message;
+  onOpen: (target: AnswerTarget) => void;
+}) {
+  const run = useWaitingRun(props.message)?.run;
+  if (!run?.question) return null;
+  const target = { runId: run.id, number: run.question.number };
   return (
-    <button type="button" onClick={props.onOpen}>
+    <button type="button" onClick={() => props.onOpen(target)}>
       Use as answer
     </button>
   );
@@ -172,12 +179,25 @@ export function SendQuestion(props: { message: Message; onClose: () => void }) {
 }
 
 /** Asks before a reply goes to the agent, because then it goes on and costs money. */
-export function UseQuestion(props: { message: Message; onClose: () => void }) {
-  const { message, onClose } = props;
+export function UseQuestion(props: {
+  message: Message;
+  target: AnswerTarget;
+  onClose: () => void;
+  onExpired: () => void;
+}) {
+  const { message, target, onClose, onExpired } = props;
   const found = useWaitingRun(message);
   useCloseWhenGone(!!found, onClose);
   const [saw] = useState(message.text); // the server refuses it if it's another text by then
-  if (!found) return null;
+  const expired =
+    found?.run.id !== target.runId ||
+    found.run.question?.number !== target.number;
+  // The news of the person's own answer can be faster than the reply to it.
+  const [answering, setAnswering] = useState(false);
+  useEffect(() => {
+    if (expired && !answering) onExpired();
+  }, [expired, answering, onExpired]);
+  if (expired) return null;
   const { run, api, onChange } = found;
   const { name } = run.agent;
   const changed = saw !== message.text;
@@ -200,13 +220,16 @@ export function UseQuestion(props: { message: Message; onClose: () => void }) {
       {!changed && (
         <SendButton
           kind="main"
-          send={() =>
-            api.answer(run.id, {
-              question: run.question?.number ?? 0,
+          send={async () => {
+            setAnswering(true);
+            const result = await api.answer(target.runId, {
+              question: target.number,
               text: saw,
               messageId: message.id,
-            })
-          }
+            });
+            if (!result.ok) setAnswering(false);
+            return result;
+          }}
           onDone={() => {
             onClose();
             onChange();

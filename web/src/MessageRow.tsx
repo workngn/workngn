@@ -42,6 +42,7 @@ import { SafetyNet } from "./SafetyNet";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import {
+  type AnswerTarget,
   QuestionInThread,
   SendQuestion,
   SendToAgent,
@@ -107,10 +108,13 @@ export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
 export function MessageRow(props: Props) {
   const { message, mine, me, thread } = props;
   const [chosen, setDoing] = useState<
-    "editing" | "deleting" | "reacting" | "using" | "sending"
+    "editing" | "deleting" | "reacting" | AnswerTarget | "expired" | "sending"
   >();
   // What they wrote stays, also if the message is deleted meanwhile.
-  const doing = message.deleted && chosen !== "editing" ? undefined : chosen;
+  const doing =
+    chosen === "expired" || (message.deleted && chosen !== "editing")
+      ? undefined
+      : chosen;
   const { onHold } = props;
   const latest = useRef(message);
   useEffect(() => {
@@ -315,7 +319,17 @@ export function MessageRow(props: Props) {
         </p>
       )}
       <QuestionInThread message={message} />
-      {doing === "using" && <UseQuestion message={message} onClose={stop} />}
+      {chosen === "expired" && !message.deleted && (
+        <p role="status">That question is no longer open.</p>
+      )}
+      {typeof doing === "object" && (
+        <UseQuestion
+          message={message}
+          target={doing}
+          onClose={stop}
+          onExpired={() => setDoing("expired")}
+        />
+      )}
       {doing === "sending" && <SendQuestion message={message} onClose={stop} />}
       {doing === "deleting" && (
         <Question
@@ -392,7 +406,7 @@ export function MessageRow(props: Props) {
               React
             </button>
           )}
-          <UseAsAnswer message={message} onOpen={() => start("using")} />
+          <UseAsAnswer message={message} onOpen={start} />
           <SendToAgent message={message} onOpen={() => start("sending")} />
           {canEdit && (
             <button
