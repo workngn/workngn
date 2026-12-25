@@ -401,9 +401,7 @@ func TestProjectsOfOtherWorkspacesDontExist(t *testing.T) {
 	}
 }
 
-// From here on, the rule is stricter than today's: only the people in a channel can see it.
-// Private channels will need this. Ana is in #app, and Bo isn't.
-
+// Make access to #app depend on membership so Bo can lose access while Ana keeps it.
 const onlyMembersSee = `CREATE OR REPLACE FUNCTION visible_channels(workspace uuid, person uuid)
 	RETURNS TABLE (channel_id uuid) LANGUAGE sql STABLE AS $$
 	SELECT m.channel_id FROM channel_members AS m WHERE m.workspace_id = workspace AND m.user_id = person $$`

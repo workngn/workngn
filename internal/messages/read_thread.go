@@ -10,9 +10,6 @@ import (
 	"workbench/internal/channels"
 )
 
-// This file gives package ai the text of a thread, or of the newest messages in a channel. Nothing here
-// asks an AI service.
-
 // ThreadText is what people wrote in a thread, or in a channel since some message, as one person may
 // read it now. In a channel there is no first message, so Replies counts all of them.
 type ThreadText struct {

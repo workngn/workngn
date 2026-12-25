@@ -43,7 +43,7 @@ type Status string
 
 const (
 	Backlog    Status = "backlog"
-	Todo       Status = "todo" // where every new ticket starts
+	Todo       Status = "todo"
 	InProgress Status = "in_progress"
 	InReview   Status = "in_review"
 	Done       Status = "done"

@@ -1,5 +1,4 @@
-// Package agents keeps the agents of a workspace. A person prepares an agent and it runs on one of
-// their own computers. For now, nothing starts one.
+// Package agents keeps the agents of a workspace. The runner starts each agent on its owner's computer.
 //
 // An agent has no rights. It isn't a member and has no account, so it passes no access check.
 //

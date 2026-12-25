@@ -89,7 +89,7 @@ export function createTickets(
   fetchFn: typeof fetch = fetch,
 ) {
   const client = connect(baseUrl, accountId, onSignedOut, fetchFn);
-  /** For requests about a run that the server doesn't know yet, so they aren't in the schema. */
+  // The callers supply a path with the run ID already filled in, so it won't match the schema's path template.
   async function tell(path: string, body: object): Promise<AnswerResult> {
     try {
       const { response, error } = await client.POST(
