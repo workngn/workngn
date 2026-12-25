@@ -10,6 +10,7 @@ export async function startFakeAI() {
   let tokens = 1;
   let text = "OK";
   let refusal = 0;
+  let breaks = false;
   const asked: string[] = [];
   const server = createServer((request, response) => {
     const answer = (status: number, body: unknown) => {
@@ -28,7 +29,10 @@ export async function startFakeAI() {
         answer(401, { error: { message: `Wrong key: ${key}` } });
       else if (request.url?.endsWith("/v1/models"))
         answer(200, { data: [{ id: "small" }, { id: "only-pictures" }] });
-      else if (refusal) answer(refusal, { error: { message: "No" } });
+      else if (breaks) {
+        response.writeHead(200, { "Content-Length": "1000" });
+        response.write('{"choices":[{"mess', () => response.destroy());
+      } else if (refusal) answer(refusal, { error: { message: "No" } });
       else if (JSON.parse(body).model === "small")
         answer(200, {
           choices: [{ message: { content: text } }],
@@ -52,6 +56,10 @@ export async function startFakeAI() {
     /** The next questions fail with this status. 0 ends that. */
     refuse(status: number) {
       refusal = status;
+    },
+    /** Whether the next answers break off in the middle. */
+    breakOff(does: boolean) {
+      breaks = does;
     },
     /** Every question to a model so far. */
     asked,

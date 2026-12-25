@@ -71,6 +71,14 @@ Under "Use of AI help", owners see what AI help cost by person, service and mode
 
 All of AI help shares one limit for each month, at first an estimated US$50. "Change limit" changes it. Owners are told at 80%. A request that could go over the limit isn't sent, so AI help stops a little before it, until the next month or until an owner raises the limit. If the connection breaks and we don't know what a request cost, it counts with its highest possible cost. These are estimates, and only the company knows the real bill, so set a limit there too. A new month starts at midnight in UTC. Tests of a model count as well.
 
+## When the service fails
+
+You read what happened, whether it may have cost money, and what to do next. Workngn never tries again by itself, because each try can cost money.
+
+- **The key is refused, the money there is used up, or the model is gone.** The person who asked reads it, and "AI help" then shows owners "Doesn't work" with the reason. That goes away with the next answer that works.
+- **The service is busy or slow, or breaks off in the middle.** Try again later. We wait 2 minutes for an answer. If nobody knows what a failed request cost, it counts with its highest possible cost.
+- **The monthly limit is reached.** Nothing is sent. An owner can raise the limit.
+
 ## Turn it all off
 
 "Turn off summaries" and "Turn off ticket drafts" stop each kind, also in every private channel. To delete the key here as well, choose the button "Remove" of the service. That also turns off what uses it. The key itself still works until you delete it at the AI company. What was used stays in the list.

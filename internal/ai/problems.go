@@ -22,6 +22,7 @@ const (
 	NotAccepted  Problem = "not_accepted"
 	Unreachable  Problem = "unreachable"
 	TooSlow      Problem = "too_slow"
+	BrokenOff    Problem = "broken_off" // the connection ended in the middle of the answer
 	Unclear      Problem = "unclear"
 	CutOff       Problem = "cut_off" // the answer reached the length that we allow. Never for a test
 )
@@ -44,10 +45,12 @@ func (p Problem) Words(name string) string {
 	case Failing:
 		return name + " has a problem of its own. Try again later."
 	case NotAccepted:
-		return name + " didn't accept the question. This model may not answer with text. Choose another model."
+		return name + " didn't accept the question. Your account there may have reached a limit, so check that first. If it hasn't, choose another model, because this one may not answer with text."
 	case Unreachable:
 		// The same for every reason. "It leads inside our network" would tell which names exist there.
 		return name + " can't be reached safely. Check the address, then try again. If the service is in your own network, the server's administrator must allow it with AI_LOCAL_SERVICES."
+	case BrokenOff:
+		return name + " broke off in the middle of its answer. Try again."
 	case TooSlow:
 		return name + " didn't answer in time. Try again, or choose another model."
 	default:
@@ -78,7 +81,7 @@ func problemFromStatus(status int, answer []byte) Problem {
 		return NoModel
 	case status == http.StatusTooManyRequests, status == http.StatusServiceUnavailable, status == 529: // Anthropic: overloaded
 		return Busy
-	case status == http.StatusGatewayTimeout:
+	case status == http.StatusGatewayTimeout, slices.Contains(codes, "timeout_error"): // Anthropic also sends that with 500
 		return TooSlow
 	case status >= 500:
 		return Failing

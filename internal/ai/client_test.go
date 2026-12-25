@@ -135,6 +135,7 @@ func TestWhatWentWrong(t *testing.T) {
 		"no text model":            {400, `{"error":{"message":"not a chat model"}}`, NotAccepted},
 		"broken":                   {500, `{}`, Failing},
 		"slow":                     {504, `{}`, TooSlow},
+		"slow at Anthropic":        {500, `{"error":{"type":"timeout_error"}}`, TooSlow},
 		"another web page":         {200, `<h1>Hello</h1>`, Unclear},
 		"another answer":           {200, `{"hello":"there"}`, Unclear},
 		"the message isn't a code": {400, `{"error":{"message":"credit_balance_exhausted"}}`, NotAccepted},
@@ -158,7 +159,7 @@ func TestWhatWentWrong(t *testing.T) {
 		})
 	}
 	seen := map[string]bool{}
-	for _, problem := range []Problem{KeyRefused, NotPermitted, NoModel, NoMoney, Busy, Failing, NotAccepted, Unreachable, TooSlow, Unclear} {
+	for _, problem := range []Problem{KeyRefused, NotPermitted, NoModel, NoMoney, Busy, Failing, NotAccepted, Unreachable, BrokenOff, TooSlow, Unclear} {
 		words := problem.Words("Anthropic")
 		if words == "" || seen[words] {
 			t.Errorf("%s has no words of its own: %q", problem, words)
@@ -318,6 +319,15 @@ func TestSlowHugeAndBrokenServices(t *testing.T) {
 	ask, services = toFake(huge)
 	if _, problem := ask.models(t.Context(), services[OpenAI]); problem != Unclear {
 		t.Errorf("huge: %q", problem)
+	}
+
+	half := (&aitest.Server{Reply: func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", "1000")
+		io.WriteString(w, `{"choices":[{"message"`)
+	}}).Start(t)
+	ask, services = toFake(half)
+	if problem := try(t, ask, services[OpenAI], "small"); problem != BrokenOff {
+		t.Errorf("half an answer: %q", problem)
 	}
 
 	gone := httptest.NewServer(nil)

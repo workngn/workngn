@@ -324,7 +324,7 @@ export function KindForm(
       </p>
       {lastTest?.works === false && lastTest.model === model.name && (
         <Note kind="problem">
-          The last test of {model.name} failed. Choose another model, or test it
+          {model.name} failed the last time. Choose another model, or test it
           again above first.
         </Note>
       )}

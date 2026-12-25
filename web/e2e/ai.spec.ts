@@ -104,7 +104,7 @@ test("an owner connects a service, tests it, replaces its key and removes it", a
   await page.getByLabel("Model to test").selectOption("only-pictures");
   await enterPrice(ana, "0", "0");
   await button("Ask this model").click();
-  await expect(page.getByRole("alert")).toContainText("Choose another model");
+  await expect(page.getByRole("alert")).toContainText("choose another model");
   await page.getByLabel("Model to test").selectOption("small");
   await expect(button("Ask this model")).toHaveCount(0);
   await enterPrice(ana, "1", "5");
@@ -135,7 +135,7 @@ test("an owner connects a service, tests it, replaces its key and removes it", a
   await expect(page.getByText("Works", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("Works", { exact: true })).toBeVisible();
-  await expect(page.getByText("Last tested with small")).toBeVisible();
+  await expect(page.getByText("Last tried with small")).toBeVisible();
   expect(await page.content()).not.toContain(goodKey);
 
   // In a second tab, she has to wait until the test in this one ends.

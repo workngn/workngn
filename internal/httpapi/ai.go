@@ -11,6 +11,7 @@ import (
 	"workbench/internal/projects"
 	"workbench/internal/secrets"
 	"workbench/internal/tickets"
+	"workbench/internal/workspaces"
 )
 
 // Everything here runs after the access check. Only owners get further than that.
@@ -349,7 +350,7 @@ func (s server) DraftTicket(w http.ResponseWriter, r *http.Request, _, channelID
 	draft, err := s.ai.Draft(r.Context(), workspaceOf(r).ID, accountOf(r).ID, body.ProjectId, channelID, messageID,
 		ai.Agreed{ServiceID: body.Agreed.ServiceId, Name: body.Agreed.Service})
 	if err != nil {
-		writeAnswerProblem(w, err, ai.Drafts)
+		writeAnswerProblem(w, err, ai.Drafts, workspaceOf(r).Role == workspaces.Owner)
 		return
 	}
 	labels := draft.LabelIDs
@@ -371,7 +372,7 @@ func (s server) SummarizeThread(w http.ResponseWriter, r *http.Request, _, chann
 	}
 	summary, err := s.ai.Summarize(r.Context(), workspaceOf(r).ID, accountOf(r).ID, channelID, messageID, ai.Agreed{ServiceID: body.ServiceId, Name: body.Service})
 	if err != nil {
-		writeAnswerProblem(w, err, ai.Summaries)
+		writeAnswerProblem(w, err, ai.Summaries, workspaceOf(r).Role == workspaces.Owner)
 		return
 	}
 	writeSummary(w, summary)
@@ -385,7 +386,7 @@ func (s server) SummarizeChannel(w http.ResponseWriter, r *http.Request, _, chan
 	}
 	summary, err := s.ai.CatchUp(r.Context(), workspaceOf(r).ID, accountOf(r).ID, channelID, body.After, ai.Agreed{ServiceID: body.Agreed.ServiceId, Name: body.Agreed.Service})
 	if err != nil {
-		writeAnswerProblem(w, err, ai.Summaries)
+		writeAnswerProblem(w, err, ai.Summaries, workspaceOf(r).Role == workspaces.Owner)
 		return
 	}
 	writeSummary(w, summary)
@@ -410,11 +411,15 @@ func aiPointsToAPI(points []ai.Point) []api.AIPoint {
 	return list
 }
 
-// writeAnswerProblem speaks to someone who may not be an owner, so they can't change the limit,
-// the model or the key themselves.
-func writeAnswerProblem(w http.ResponseWriter, err error, kind ai.Kind) {
+// writeAnswerProblem speaks to the person who asked. Only an owner can change the limit, the model or
+// the key, so everyone else hears whom to ask.
+func writeAnswerProblem(w http.ResponseWriter, err error, kind ai.Kind, isOwner bool) {
 	reply := func(status int, code api.ProblemCode, message string) {
 		writeJSON(w, status, api.Problem{Code: code, Message: message})
+	}
+	raise, price, look := "An owner can raise it.", "Ask an owner to enter the price.", "Ask an owner to look at the AI help page."
+	if isOwner {
+		raise, price, look = "You can raise it on the AI help page.", "Enter the price on the AI help page.", "Look at the AI help page."
 	}
 	var none *ai.NoAnswer
 	var full *ai.LimitError
@@ -428,15 +433,15 @@ func writeAnswerProblem(w http.ResponseWriter, err error, kind ai.Kind) {
 	}
 	switch {
 	case errors.As(err, &none):
-		reply(http.StatusConflict, no, none.Words())
+		reply(http.StatusConflict, no, none.Words(isOwner))
 	case errors.As(err, &full) && full.Left == 0:
-		reply(http.StatusConflict, api.AiLimitReached, "This month's limit for AI help is reached, so nothing was sent. An owner can raise it.")
+		reply(http.StatusConflict, api.AiLimitReached, "This month's limit for AI help is reached, so nothing was sent. "+raise)
 	case errors.As(err, &full):
 		reply(http.StatusConflict, api.AiLimitReached, fmt.Sprintf(
-			"This could cost up to %s, and only %s of this month's limit for AI help is left. So nothing was sent. An owner can raise the limit.",
-			full.Highest.Up(), full.Left.Down()))
+			"This could cost up to %s, and only %s of this month's limit for AI help is left. So nothing was sent. %s",
+			full.Highest.Up(), full.Left.Down(), raise))
 	case errors.Is(err, ai.ErrNoPrice):
-		reply(http.StatusConflict, api.AiNoPrice, "We have no price for this model, so nothing was sent. Ask an owner to enter the price.")
+		reply(http.StatusConflict, api.AiNoPrice, "We have no price for this model, so nothing was sent. "+price)
 	case errors.Is(err, ai.ErrOff):
 		reply(http.StatusConflict, off, "An owner has turned this off, so nothing was sent.")
 	case errors.Is(err, ai.ErrOtherService):
@@ -465,7 +470,7 @@ func writeAnswerProblem(w http.ResponseWriter, err error, kind ai.Kind) {
 	case errors.Is(err, ai.ErrTooManyAnswers):
 		reply(http.StatusTooManyRequests, api.AiBusy, "Too many people are waiting for the AI right now. Try again in a few minutes.")
 	case errors.Is(err, secrets.ErrNoKey), errors.Is(err, secrets.ErrBrokenKey), errors.Is(err, secrets.ErrCannotOpen):
-		reply(http.StatusConflict, api.SecretsKeyProblem, "The server can't read the key of the AI service, so nothing was sent. Ask an owner to look at the AI help page.")
+		reply(http.StatusConflict, api.SecretsKeyProblem, "The server can't read the key of the AI service, so nothing was sent. "+look)
 	case kind == ai.Drafts && isTicketProblem(err):
 		writeTicketProblem(w, err)
 	default:

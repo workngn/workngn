@@ -112,7 +112,7 @@ test("the cheapest model is chosen first, but never one that just failed", () =>
 test("a model that failed is not turned on without a warning", () => {
   const lastTest = { at: "2026-12-24T10:00:00Z", works: false, model: "small" };
   const html = form([small], "summaries", { lastTest });
-  expect(html).toContain("The last test of small failed.");
+  expect(html).toContain("small failed the last time.");
 });
 
 test("changing the model asks for nothing else", () => {

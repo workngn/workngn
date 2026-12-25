@@ -53,7 +53,9 @@ declare module "node:http" {
   };
   type Response = {
     writeHead(status: number, headers: Record<string, string>): void;
+    write(text: string, sent: () => void): void;
     end(text: string): void;
+    destroy(): void;
   };
   type Server = {
     listen(port: number, host: string, ready: () => void): void;
