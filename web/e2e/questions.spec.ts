@@ -427,3 +427,47 @@ test("confirming a reply returns to it unless Ana moved on", {
   await expect(other.getByText(/Ana answered/).first()).toBeVisible();
   await expect(draft).toBeFocused();
 });
+
+test("Ana keeps her draft when she answers on another page and Claude asks again", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await startTeam(open);
+  const laptop = newRunner();
+  laptop.letAgentAsk();
+  await startClaude(ana, laptop);
+  await expect(card(ana)).toBeVisible(slowStart);
+  await thread(ana).getByRole("textbox").fill("Keep the newest");
+  await ana.page.keyboard.press("Enter");
+  const reply = thread(ana)
+    .getByRole("listitem")
+    .filter({ hasText: "Keep the newest" });
+  const another = card(ana).getByRole("radio", { name: "Another answer" });
+  const box = card(ana).getByRole("textbox");
+  await another.check();
+  await box.fill("Half an answer");
+  await reply.hover();
+  await reply.getByRole("button", { name: "Use as answer" }).click();
+  const confirm = reply.getByText("Give this reply to Claude as the answer?");
+  await expect(confirm).toBeVisible();
+
+  const second = await ana.page.context().newPage();
+  await second.goto(ana.page.url());
+  await second.getByRole("radio", { name: "The older one" }).check();
+  laptop.letAgentAsk();
+  await second.getByRole("button", { name: "Answer Claude" }).click();
+  await expect(reply).toContainText("That question is no longer open.");
+  await second.close();
+
+  await expect(another).toBeVisible(slowStart);
+  await expect(confirm).toHaveCount(0);
+  await another.check();
+  await expect(box).toHaveValue("");
+  await box.fill("My second answer");
+  await expect(main(ana)).toContainText("“Half an answer”");
+  await expect(ana.button("Copy the text")).toBeVisible();
+  await ana.button("Answer Claude").click();
+  await expect(main(ana)).toContainText("You answered: My second answer");
+  await expect(main(ana)).toContainText("“Half an answer”");
+  laptop.letAgentFinish();
+});
