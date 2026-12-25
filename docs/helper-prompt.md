@@ -54,6 +54,6 @@ FINISH with a report of at most ten lines: the issue, the pull request, what peo
 | `team-backend` | Go, Postgres, the API |
 | `team-runner` | Go, starting and stopping programs |
 | `team-desktop` | Rust and Tauri, only on a Mac |
-| `team-website` | The public website and its changelog |
+| `team-website` | The public website |
 | `team-docs` | Guides and explanations |
 | `team-design` | Looks, words and drawings in code |

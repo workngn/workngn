@@ -7,7 +7,8 @@ For the owner. A tag makes a **draft** on GitHub, which only people who can chan
 1. Everything for the version is on `main`, and "All checks" is green on its newest commit.
 2. `version` in `desktop/tauri.conf.json` is the new number, such as `0.1.0`.
 3. [deploy/notes.md](../deploy/notes.md) still says what this version can't do.
-4. `make check` and `scripts/release.sh 0.1.0` passed on that commit, and you like `bin/release/0.1.0/NOTES.md`.
+4. The file `0.1.0.md` in `website/content/releases` has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. [The website's README](../website/README.md#add-a-release) shows the format. Without this file, the next step stops. Don't publish the website from then on until the release is public.
+5. `make check` and `scripts/release.sh 0.1.0` passed on that commit, and you like `bin/release/0.1.0/NOTES.md`. It has the key changes, the longer text and `deploy/notes.md`.
 
 ## Release
 
@@ -21,7 +22,7 @@ For the owner. A tag makes a **draft** on GitHub, which only people who can chan
 3. Open the draft under [Releases](https://github.com/workngn/workngn/releases) and check it, as below.
 4. Compare the image once more, right before the next step: [The image](#the-image). Then press "Publish release". A second job sends the Docker image to the registry, in a few minutes. Compare the digest that its summary shows, too.
 5. **Only for the first version:** the image starts private. Open the package `workngn` in the organization's packages, choose "Package settings", and make it public. This can't be undone.
-6. Give the website the notes and the links, as [its README](../website/README.md) says. Its guides must stop saying that there is no download.
+6. Add the links for downloading to `0.1.0.md` in `website/content/releases`, and publish the website, as [its README](../website/README.md#add-a-release) says. For the first version, its pages must stop saying that there is no release.
 
 ## Check a draft
 

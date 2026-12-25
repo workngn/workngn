@@ -15,7 +15,6 @@ const menu = [
   ["/your-server/", "Your server"],
   ["/docs/", "Docs"],
   ["/changelog/", "Changelog"],
-  ["/releases/", "Releases"],
 ] as const;
 
 /** The frame around every page. */
@@ -75,7 +74,7 @@ ${page.main}
 <div class="wide">
 <p><strong>${site.name}</strong> is in early development. The code is public, and there is no release yet. Don't use it for important data.</p>
 <p>This site has no cookies, no scripts and no tracking.</p>
-<nav aria-label="More"><a href="/features/">Features</a><a href="/agents/">How agents work</a><a href="/your-server/">Your server</a><a href="/docs/">Docs</a><a href="/open-source/">Open source</a><a href="${site.code}">Code on GitHub</a><a href="/changelog/">Changelog</a><a href="/releases/">Releases</a><a href="/changelog/feed.xml">RSS feed</a></nav>
+<nav aria-label="More"><a href="/features/">Features</a><a href="/agents/">How agents work</a><a href="/your-server/">Your server</a><a href="/docs/">Docs</a><a href="/open-source/">Open source</a><a href="${site.code}">Code on GitHub</a><a href="/changelog/">Changelog</a><a href="/changelog/feed.xml">RSS feed</a></nav>
 </div>
 </footer>
 </body>

@@ -25,11 +25,11 @@ Until the agents have accounts of their own, which will be marked as automated, 
 4. **Draft pull request.** Opened early, with one topic, and "Closes #" with the number of its issue. Pictures, if people see a change.
 5. **Checks and review.** "All checks" must be green. Dangerous work also gets a safety review, and its result is a comment on the pull request.
 6. **Merge.** The pull request becomes one commit, and the issue closes by itself.
-7. **Changelog.** If people can notice it, its entry comes in the same pull request, and the website is published after the merge.
+7. **Release.** The title and text of a pull request say what people notice. When a version is prepared, someone picks its key changes from there, about seven at most, for the [changelog](https://workngn.ai/changelog/). Nothing else goes into it.
 
 **Dangerous work** is who may see what, sign-in, keys, money, database changes, losing people's work, and code that ends programs or deletes files. The label is `core-team-only`, and the owner merges it.
 
-What was built before the project became public has no issues or pull requests here. The [changelog](https://workngn.ai/changelog/) has it.
+What was built before the project became public has no issues or pull requests here. The [features](https://workngn.ai/features/) say what works today.
 
 ## Where things are
 

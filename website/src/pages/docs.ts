@@ -1,4 +1,4 @@
-import { type Doc, type DocGroup, docGroups } from "../entries.ts";
+import { type Doc, type DocGroup, docGroups } from "../content.ts";
 import { type Html, html } from "../html.ts";
 import { site } from "../site.ts";
 import type { Page } from "./layout.ts";

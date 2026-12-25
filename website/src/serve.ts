@@ -1,10 +1,11 @@
 import { createServer } from "node:http";
 import { headers } from "./headers.ts";
+import { movedTo } from "./host.ts";
 import { toFile } from "./links.ts";
 import { makeSite, readContent } from "./makeSite.ts";
 
 // Shows the site on this computer. Every visit reads the content again,
-// so after a change to an entry it's enough to load the page again.
+// so after a change to a text it's enough to load the page again.
 const port = Number(process.env.PORT ?? 4321);
 
 const types: Record<string, string> = {
@@ -21,6 +22,11 @@ const types: Record<string, string> = {
 const server = createServer((request, answer) => {
   const path = request.url.split("?")[0] ?? "/";
   try {
+    const moved = movedTo(path);
+    if (moved) {
+      answer.writeHead(301, { Location: moved }).end();
+      return;
+    }
     const files = makeSite(readContent());
     const file = toFile(path);
     if (files.has(`${file}/index.html`)) {

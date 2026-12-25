@@ -1,4 +1,4 @@
-import { problem } from "./entries.ts";
+import { problem } from "./content.ts";
 import { Html, html } from "./html.ts";
 
 export type Pictures = Record<string, Uint8Array>; // by file name

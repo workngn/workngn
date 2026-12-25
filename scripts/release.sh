@@ -26,6 +26,9 @@ fi
 desktop=$(git show "$commit:desktop/tauri.conf.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
 [ "$desktop" = "$version" ] || fail "desktop/tauri.conf.json says version $desktop, not $version"
 
+notes=website/content/releases/$version.md
+git cat-file -e "$commit:$notes" 2>/dev/null || fail "$notes is missing. Write the key changes of this version there first, as website/README.md says"
+
 # Another version of a tool can make other files.
 same() { [ "$2" = "$3" ] || fail "$1 must be version $2, not $3"; }
 # shellcheck disable=SC2016
@@ -117,14 +120,7 @@ git archive --format=tar --prefix="workngn-$version/" --add-virtual-file="workng
 	"$work/pack" gzip >"$work/files/workngn-$version.tar.gz"
 
 echo "== The notes"
-changelog=website/content/changelog
-before=()
-if [ -n "$previous" ]; then
-	mkdir "$work/before"
-	git archive "$previous" "$changelog" | tar -xf - -C "$work/before"
-	before=("$work/before/$changelog")
-fi
-node "$work/new/website/src/releaseNotes.ts" "$version" "$work/new/deploy/notes.md" "$(git show -s --format=%cs "$commit")" "$work/new/$changelog" ${before[@]+"${before[@]}"} >"$work/files/NOTES.md"
+node "$work/new/website/src/releaseNotes.ts" "$work/new/$notes" "$work/new/deploy/notes.md" >"$work/files/NOTES.md"
 
 (cd "$work/files" && shasum -a 256 -- * >"$work/SHA256SUMS" && mv "$work/SHA256SUMS" .)
 

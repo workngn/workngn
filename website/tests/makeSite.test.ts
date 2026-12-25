@@ -7,11 +7,11 @@ const now = readContent();
 const page = (files: Map<string, string | Uint8Array>, name: string) =>
   String(files.get(name));
 
-const text = "---\ntitle: A & <b>\nlabels: Fixed\nsummary: S & T\n---\nBody";
+const release = (more = "") =>
+  `---\ndate: 2027-06-01\nsummary: S & T\nchange: A & <b> | One.\n${more}---\nNotes`;
 const content: Content = {
   ...now,
-  changelog: { "2027-01-05-newer.md": text, "2027-01-04-older.md": text },
-  releases: {},
+  releases: { "0.9.0.md": release(), "0.10.0.md": release() },
 };
 
 test("the real site has all its pages", () => {
@@ -20,7 +20,6 @@ test("the real site has all its pages", () => {
     "index.html",
     "changelog/index.html",
     "changelog/feed.xml",
-    "releases/index.html",
     "404.html",
     "sitemap.xml",
     "robots.txt",
@@ -70,66 +69,71 @@ test("every page has its own title and description, and one main heading", () =>
   }
 });
 
-test("the feed has each entry with its address, newest first, as valid text", () => {
+test("the feed has each release with its address, newest first, as valid text", () => {
   const feed = page(makeSite(content), "changelog/feed.xml");
   const links = [...feed.matchAll(/<guid.*?>(.*?)</g)].map((one) => one[1]);
   expect(links).toEqual([
-    `${site.address}/changelog/newer/`,
-    `${site.address}/changelog/older/`,
+    `${site.address}/changelog/0.10.0/`,
+    `${site.address}/changelog/0.9.0/`,
   ]);
-  expect(feed).toContain("<title>A &amp; &lt;b&gt;</title>");
-  expect(feed).toContain("<pubDate>Tue, 05 Jan 2027 00:00:00 GMT</pubDate>");
+  expect(feed).toContain("<description>S &amp; T</description>");
+  expect(feed).toContain("<pubDate>Tue, 01 Jun 2027 00:00:00 GMT</pubDate>");
+  expect(feed).toContain("A &amp;amp; &amp;lt;b&amp;gt;");
 });
 
-test("entries link to the one before and after", () => {
-  const files = makeSite(content);
-  expect(page(files, "changelog/newer/index.html")).toContain(
-    'href="/changelog/older/"',
-  );
-  expect(page(files, "changelog/older/index.html")).toContain(
-    'href="/changelog/newer/"',
-  );
+test("without a release the page says so, and the feed is there without an item", () => {
+  const files = makeSite({ ...now, releases: {} });
+  const list = page(files, "changelog/index.html");
+  expect(list).toContain("There is no release yet");
+  expect(list).toContain('href="/features/"');
+  const feed = page(files, "changelog/feed.xml");
+  expect(feed).not.toContain("<item>");
+  // RSS asks for these three.
+  for (const part of ["title", "link", "description"])
+    expect(feed).toMatch(new RegExp(`<${part}>[^<]+</${part}>`));
 });
 
-test("a title can't become HTML", () => {
-  expect(page(makeSite(content), "changelog/index.html")).not.toContain(
-    "A & <b>",
-  );
-});
-
-test("without a release the page says so, and with one it shows the download", () => {
-  const before = page(makeSite(content), "releases/index.html");
-  expect(before).toContain("There is no release yet");
-  const release =
-    "---\ndate: 2027-06-01\nsummary: First.\ndownload: macOS | https://example.com/a.dmg\n---\nNotes";
-  const files = makeSite({ ...content, releases: { "0.1.0.md": release } });
-  const after = page(files, "releases/index.html");
-  expect(after).not.toContain("There is no release yet");
-  expect(after).toContain('href="https://example.com/a.dmg"');
-  expect(files.has("releases/0.1.0/index.html")).toBe(true);
-  expect(page(files, "changelog/feed.xml")).toContain("/releases/0.1.0/");
+test("a release is in the list with its key changes, and has its own page", () => {
+  const files = makeSite({
+    ...now,
+    releases: {
+      "0.1.0.md": release("download: macOS | https://example.com/a.dmg\n"),
+    },
+  });
+  const list = page(files, "changelog/index.html");
+  const own = page(files, "changelog/0.1.0/index.html");
+  expect(list).not.toContain("There is no release yet");
+  expect(list).toContain('href="/changelog/0.1.0/"');
+  for (const one of [list, own]) {
+    expect(one).toContain('href="https://example.com/a.dmg"');
+    expect(one).toContain("A &amp; &lt;b&gt;</h");
+    expect(one).not.toContain("A & <b>");
+  }
+  expect(list).not.toContain("Notes");
+  expect(own).toContain("Notes");
 });
 
 test("a newer version comes first, also from 0.9 to 0.10", () => {
-  const release = "---\ndate: 2027-06-01\nsummary: S.\n---\nNotes";
-  const files = makeSite({
-    ...content,
-    releases: { "0.9.0.md": release, "0.10.0.md": release },
-  });
-  const list = page(files, "releases/index.html");
-  expect(list.indexOf("/releases/0.10.0/")).toBeLessThan(
-    list.indexOf("/releases/0.9.0/"),
+  const list = page(makeSite(content), "changelog/index.html");
+  expect(list.indexOf("/changelog/0.10.0/")).toBeLessThan(
+    list.indexOf("/changelog/0.9.0/"),
   );
 });
 
-test("a broken entry stops the whole build", () => {
-  const broken = (body: string) => () =>
-    makeSite({ ...content, changelog: { "2027-01-05-newer.md": body } });
-  expect(broken("no header")).toThrow("changelog/2027-01-05-newer.md: ");
-  expect(broken(`${text}\n\n![A map](missing)`)).toThrow(
-    'changelog/2027-01-05-newer.md: the picture "missing" needs content/pictures/missing-light.png',
+test("a broken release stops the whole build", () => {
+  const broken = (text: string) => () =>
+    makeSite({ ...now, releases: { "0.1.0.md": text } });
+  expect(broken("no header")).toThrow("releases/0.1.0.md: ");
+  for (const text of [
+    `${release()}\n\n![A map](missing)`,
+    release("picture: missing | A map\n"),
+  ])
+    expect(broken(text)).toThrow(
+      'releases/0.1.0.md: the picture "missing" needs content/pictures/missing-light.png',
+    );
+  expect(broken(`${release()} [x](/nowhere/)`)).toThrow(
+    "/nowhere/ doesn't exist",
   );
-  expect(broken(`${text} [x](/nowhere/)`)).toThrow("/nowhere/ doesn't exist");
 });
 
 test("the agents overview and guide have different link names", () => {
@@ -145,12 +149,9 @@ test("the agents overview and guide have different link names", () => {
   }
 });
 
-test("links name the reset command and AI help in private channels", () => {
+test("a link names the reset command", () => {
   const files = makeSite(now);
   expect(page(files, "docs/settings/index.html")).toMatch(
     /href="\/docs\/commands\/">[^<]*password reset[^<]*<\/a>/,
-  );
-  expect(page(files, "changelog/summaries/index.html")).toMatch(
-    /href="\/changelog\/ai-in-private-channels\/">[^<]*AI help in private channels<\/a>/,
   );
 });

@@ -6,7 +6,7 @@ import { planned, worksToday } from "./states.ts";
 
 // The pages for a visitor who wants to decide: what it does, how agents work,
 // how to run it, and what is open. Every sentence says what is true today.
-// "Works today" only stands where the changelog has told about it.
+// "Works today" only stands where it is on main and tested.
 
 const both = (now: Lines, later: Lines) =>
   html`<div class="states">
@@ -180,7 +180,7 @@ export function featuresPage(): Page {
     description: `What ${site.name} does today and what is planned, by area: team chat, tickets, coding agents, and your team and server.`,
     main: html`<div class="wide opening">
 <h1>Features</h1>
-<p>Everything by area. Each part says whether it works today or is planned. There is no release yet, so don't use it for important data. The <a href="/changelog/">changelog</a> says when each part was finished.</p>
+<p>Everything by area. Each part says whether it works today or is planned. There is no release yet, so don't use it for important data.</p>
 <p class="jump">${areas.map((area) => html`<a class="w-button" href="#${area.id}">${area.title}</a>`)}</p>
 </div>
 ${areas.map(
@@ -197,7 +197,7 @@ ${both(area.now, area.later)}
   };
 }
 
-/** A page of plain text, as wide as a changelog entry. */
+/** A page of plain text, as wide as a release. */
 const textPage = (page: Omit<Page, "main">, state: Html, body: Html): Page => ({
   ...page,
   main: html`<article class="narrow">

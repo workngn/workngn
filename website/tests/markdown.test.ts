@@ -3,7 +3,6 @@ import { renderMarkdown } from "../src/markdown.ts";
 
 const options = {
   file: "a.md",
-  headings: 3 as const,
   address: "",
   picture: (name: string, alt: string) => `[${name}: ${alt}]`,
 };
@@ -19,8 +18,8 @@ test("text, lists and links become HTML", () => {
 });
 
 test("headings go below the title of the page", () => {
-  expect(render("## Improved")).toBe("<h3>Improved</h3>");
-  expect(render("### Small")).toBe("<h4>Small</h4>");
+  expect(render("## Improved")).toBe("<h2>Improved</h2>");
+  expect(render("### Small")).toBe("<h3>Small</h3>");
   expect(() => render("# Title")).toThrow('a.md: use "##" for headings');
 });
 

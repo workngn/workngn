@@ -28,6 +28,7 @@ declare module "node:fs" {
 declare module "node:path" {
   export function join(...parts: string[]): string;
   export function dirname(path: string): string;
+  export function basename(path: string): string;
 }
 
 declare module "node:http" {

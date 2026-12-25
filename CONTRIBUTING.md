@@ -63,7 +63,7 @@ These are the folders:
 | `cmd/` | Programs you can run |
 | `internal/` | Go code those programs share |
 | `web/` | The page you see in the browser. `web/e2e/` holds the browser tests |
-| `website/` | The public website, with the changelog and the releases. Its [README](website/README.md) says how to add an entry |
+| `website/` | The public website, with the changelog of releases. Its [README](website/README.md) says how to add a release |
 | `desktop/` | The desktop app |
 | `deploy/` | What installing on a server needs |
 | `api/` | The description of what the page can ask the server |
@@ -133,7 +133,7 @@ The first line of a commit says what people can do now, such as "Give each visit
 
 Every change reaches `main` through a pull request:
 
-1. Push your branch, and open a pull request with one topic. Its title becomes the first line of the commit.
+1. Push your branch, and open a pull request with one topic. Its title becomes the first line of the commit. If people can notice the change, the title and the text say what they notice. The key changes of a release are picked from there.
 2. Look at the job "All checks". If it's red, the names of the other jobs say what failed.
 3. When it's green, the pull request is merged as one commit. Nobody pushes to `main` directly. [How we work](docs/how-we-work.md) says who merges what.
 
