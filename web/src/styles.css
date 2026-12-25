@@ -487,6 +487,13 @@ h3 {
 .message .code code {
   padding: 0;
 }
+/* With large text or in a very small window, long lines wrap. */
+@media (max-width: 20rem) {
+  .message .code {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
 .message .code-label {
   color: var(--quiet);
   font-size: var(--w-size-small);

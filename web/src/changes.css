@@ -64,6 +64,12 @@
   cursor: pointer;
   list-style: none;
 }
+/* In a low window or with large text, a long name would cover half of the lines. */
+@media (max-height: 25rem) {
+  .changes-name {
+    position: static;
+  }
+}
 .changes-name::-webkit-details-marker {
   display: none;
 }
@@ -234,7 +240,12 @@
   .changes-numbers {
     width: 2.75rem;
   }
-  /* On a phone, a long line keeps its shape, and the file scrolls sideways. */
+  .changes-lines .changes-number {
+    padding-inline: var(--w-gap-tight);
+  }
+}
+/* On a phone, a long line keeps its shape, and the file scrolls sideways. With large text it wraps. */
+@media (min-width: 20.01rem) and (max-width: 48rem) {
   .changes-scroll {
     overflow-x: auto;
   }
@@ -249,9 +260,6 @@
   }
   .changes-note {
     max-width: 16rem;
-  }
-  .changes-lines .changes-number {
-    padding-inline: var(--w-gap-tight);
   }
 }
 

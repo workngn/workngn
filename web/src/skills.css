@@ -63,6 +63,13 @@
   font-size: var(--w-size-small);
   line-height: var(--w-line-small);
 }
+/* With large text or in a very small window, long lines wrap. */
+@media (max-width: 20rem) {
+  .skills-file {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
 .skills-file:focus-visible {
   outline: var(--w-focus-width) solid var(--w-focus);
 }

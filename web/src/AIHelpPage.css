@@ -100,6 +100,12 @@
 .frame:has(.thread) .ai-notice {
   position: static;
 }
+/* In a low window or with large text it would cover the messages, so it scrolls away. */
+@media (max-height: 30rem) {
+  .ai-notice:not(:empty) {
+    position: static;
+  }
+}
 /* Here, the thread covers the whole page. */
 @media (max-width: 64rem) {
   .frame:has(.thread) .ai-notice {

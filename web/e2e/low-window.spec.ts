@@ -1,6 +1,9 @@
 import { expect } from "@playwright/test";
+import { link, main } from "./agentPages";
 import { startTeam, test } from "./journey";
+import { openMenu } from "./menu";
 import { moreOf } from "./more";
+import { description, openForm, startProject, title } from "./ticketing";
 
 // As if somebody chose very large text in the browser's settings.
 test.use({
@@ -94,4 +97,77 @@ test("messages and replies stay readable in a low window with large text", async
   await expect(reply).toBeInViewport({ ratio: 1 });
   await reply.press("Enter");
   await read(".thread", "Answer");
+});
+
+test("long lines wrap, and a notice scrolls away with large text", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const code = "npm install --save-dev --save-exact typescript vitest";
+  await page.setViewportSize({ width: 2400, height: 1200 }); // with the menu beside the page
+  await startProject(ana);
+  await openForm(ana);
+  await title(ana).fill("Install the tools");
+  await description(ana).fill(`\`\`\`\n${code}\n\`\`\``);
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Install the tools")).toBeVisible();
+  await page.setViewportSize({ width: 640, height: 360 });
+  const block = main(ana).locator("pre", { hasText: code }).first();
+  const cutOff = () =>
+    block.evaluate((box) => box.scrollWidth - box.clientWidth);
+  await expect(block).toBeVisible();
+  await expect.poll(cutOff, "in a ticket").toBe(0);
+
+  // The name of the ticket's thread and the box to write in leave room for the messages.
+  const thread = main(ana).getByRole("region", { name: /^Thread of/ });
+  const reply = thread.getByRole("textbox", { name: "Reply" });
+  for (const text of ["First", "Second", "Third"]) {
+    await reply.fill(text);
+    await reply.press("Enter");
+    await expect(thread.getByText(text, { exact: true })).toBeVisible();
+  }
+  const second = thread.getByText("Second", { exact: true });
+  await second.evaluate((node) => node.scrollIntoView({ block: "center" }));
+  await second.click({ trial: true });
+  const room = await thread
+    .locator(".w-panel-body")
+    .evaluate((box) => box.clientHeight);
+  expect(room).toBeGreaterThan(300);
+  await reply.scrollIntoViewIfNeeded();
+  await expect(reply).toBeInViewport({ ratio: 1 });
+
+  await openMenu(page);
+  await link(ana, "Skills").click();
+  await link(ana, "Write a skill").click();
+  await page.getByLabel("Name").fill("install");
+  await page.getByLabel("When to use it").fill("Always.");
+  await page.getByLabel("Instructions").fill("Install the tools.");
+  await ana.button("Add a file").click();
+  await page.getByLabel("File name").fill("install.sh");
+  await page.getByLabel("Text").fill(code);
+  await ana.button("Save skill").click();
+  await main(ana).getByText("install.sh").click();
+  await expect(block).toBeVisible();
+  await expect.poll(cutOff, "in a skill").toBe(0);
+
+  await page.route("**/ai/notice", (route) =>
+    route.fulfill({
+      json: { show: true, month: "2026-12", used: 4e9, limit: 5e9 },
+    }),
+  );
+  await openMenu(page);
+  await link(ana, "# general").click();
+  for (const text of ["One", "Two", "Three"]) await ana.say(text);
+  await ana.say(`\`\`\`\n${code}\n\`\`\``);
+  await expect(block).toBeVisible();
+  await expect.poll(cutOff, "in a message").toBe(0);
+  await page.reload();
+  // A channel opens at its newest message. The notice stays above it, at the top of the page.
+  await expect(block).toBeInViewport();
+  const notice = page.getByText("AI help has used about");
+  await expect(notice).toBeAttached();
+  await expect(notice).not.toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(notice).toBeInViewport();
 });
