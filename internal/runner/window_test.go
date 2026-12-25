@@ -88,7 +88,7 @@ func (w *window) checkEarlyYes(t *testing.T, keyboard io.Writer) {
 type whenAsked func()
 
 func (answer whenAsked) Write(text []byte) (int, error) {
-	if strings.Contains(string(text), "Type yes: ") {
+	if strings.Contains(string(text), yesPrompt) {
 		go answer()
 	}
 	return len(text), nil

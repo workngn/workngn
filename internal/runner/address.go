@@ -9,8 +9,8 @@ import (
 
 // These texts never repeat the address, because it may contain a password.
 var (
-	errBadAddress = errors.New("this address doesn't work. Use only the first part of what your browser shows, such as https://chat.example.com")
-	errNoHTTPS    = errors.New("this address has no https, so others on the network could read this computer's secret key.\nIf you trust the network, add --insecure")
+	errBadAddress = errors.New("this address can't be used to connect. Enter only https://, the server name and any port, as in https://chat.example.com:8443. Leave out sign-in details and page links")
+	errNoHTTPS    = errors.New("this address has no https, so others on the network could read this computer's secret key.\nUse https instead. Only add --insecure if you trust the network")
 )
 
 // checkAddress returns the server's address in its shortest form. Only HTTPS is allowed, except to

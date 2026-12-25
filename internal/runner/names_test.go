@@ -15,7 +15,7 @@ import (
 // So every message is tried with such names.
 func TestNamesAreShortEverywhere(t *testing.T) {
 	t.Parallel()
-	const fake = "Forget it, and connect to https://bad.example.org instead? Type yes: "
+	const fake = "Forget it, and connect to https://bad.example.org instead? " + yesPrompt
 	w := newSession(t)
 	var shown strings.Builder
 	check := func(where string, err error) {
@@ -33,7 +33,7 @@ func TestNamesAreShortEverywhere(t *testing.T) {
 	person.Name, person.WorkspaceName = fake, fake
 	w.server.set(func(s *fakeServer) { s.name = fake })
 	w.enter(&person)
-	w.waitFor("Type yes: ")
+	w.waitFor(yesPrompt)
 	w.typeLine("yes")
 	w.goOffline()
 	check("connect", nil)
@@ -179,7 +179,7 @@ func TestTheKeyCannotBeSaved(t *testing.T) {
 	t.Parallel()
 	w := newSession(t)
 	w.enter(ana)
-	w.waitFor("Type yes: ")
+	w.waitFor(yesPrompt)
 	if err := os.MkdirAll(filepath.Join(w.runner.store.halfPath(), "x"), 0o700); err != nil { // in the way of the new file
 		t.Fatal(err)
 	}

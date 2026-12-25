@@ -283,7 +283,7 @@ func (w *worker) look(ctx context.Context) error {
 		if err != nil && !w.paused {
 			w.say("Agents can't work on this computer now: %s.\n", err)
 		} else if until != nil && !w.paused {
-			w.say("Agents have reached this computer's limit of US$%d for a day. The next one can start after %s.\n", now.Day, until.Format("2 January, 15:04"))
+			w.say("What's left of this computer's daily limit of US$%d can't cover another run of up to US$%d. Wait until %s or check your limits with workbench-runner rules.\n", now.Day, now.Cost, until.Format("2 January, 15:04"))
 		}
 		report.PausedUntil = until
 		w.paused = until != nil || err != nil

@@ -31,7 +31,7 @@ func (w *session) typing(answer string, do func() error) (said string, err error
 	defer keyboard.Close()
 	w.runner.in = in
 	before := len(w.text())
-	asked := strings.Count(w.text(), "Type yes: ")
+	asked := strings.Count(w.text(), yesPrompt)
 	done := make(chan error, 1)
 	go func() { done <- do() }()
 	for start := time.Now(); time.Since(start) < patient; time.Sleep(time.Millisecond) {
@@ -40,7 +40,7 @@ func (w *session) typing(answer string, do func() error) (said string, err error
 			return w.text()[before:], err
 		default:
 		}
-		if strings.Count(w.text(), "Type yes: ") > asked {
+		if strings.Count(w.text(), yesPrompt) > asked {
 			io.WriteString(keyboard, answer+"\n")
 			asked++
 		}

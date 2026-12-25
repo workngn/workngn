@@ -201,7 +201,7 @@ func TestTheAppListsAndForbids(t *testing.T) {
 	if err := os.Rename(project, project+"-2"); err != nil {
 		t.Fatal(err)
 	}
-	one["problem"] = "This folder doesn't exist."
+	one["problem"] = "This folder doesn't exist. Check the path and try again."
 	list([]any{one})
 
 	// Forbidding works without the server too, and then says that the page is behind.

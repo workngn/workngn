@@ -81,7 +81,7 @@ const settle = 50 * time.Millisecond
 // First it shows the question, and throws away what still arrives. Only then does it ask for the
 // yes. So whatever counts was typed when the question was already there.
 func (w *window) isYes(ctx context.Context, question string) bool {
-	answer, ok := w.answer(ctx, question, " Type yes: ")
+	answer, ok := w.answer(ctx, question, " Type yes to continue, or press Enter to cancel: ")
 	return ok && strings.EqualFold(strings.TrimSpace(answer), "yes")
 }
 
@@ -131,8 +131,7 @@ func quoted(name string) string {
 	return fmt.Sprintf("%q", string(runes))
 }
 
-// showEmail shows unusual letters as codes, because some look exactly like normal ones. Of a long
-// address, it shows the start and the end, so it stays on its line.
+// showEmail shows unusual letters as codes, because some look exactly like normal ones.
 func showEmail(email string) string {
 	var shown strings.Builder
 	for _, r := range email {
@@ -142,9 +141,5 @@ func showEmail(email string) string {
 			fmt.Fprintf(&shown, "\\u%04x", r)
 		}
 	}
-	text := shown.String()
-	if len(text) > 60 {
-		text = text[:28] + "..." + text[len(text)-29:]
-	}
-	return text
+	return shown.String()
 }

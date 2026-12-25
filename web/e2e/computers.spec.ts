@@ -203,6 +203,21 @@ test("Bo connects on a phone, and Ana disconnects it as a workspace owner", asyn
   await runner.hasEnded();
 });
 
+test("Enter cancels the connection on the computer", async ({
+  open,
+  newRunner,
+}) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  const runner = newRunner();
+  await openComputers(ana);
+  await connect(ana, runner);
+  await runner.answer("");
+  await expect(ana.page.getByText("Nothing was connected.")).toBeVisible();
+  await runner.hasEnded();
+});
+
 test("a no on the computer connects nothing", async ({ open, newRunner }) => {
   const ana = await open("Ana");
   await ana.signUp();

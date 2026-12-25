@@ -29,7 +29,7 @@ func (r *Runner) look(path string) (place, error) {
 	}
 	real, err := filepath.EvalSymlinks(full)
 	if errors.Is(err, fs.ErrNotExist) {
-		return place{}, errors.New("this folder doesn't exist")
+		return place{}, errors.New("this folder doesn't exist. Check the path and try again")
 	}
 	if err != nil {
 		return place{}, fmt.Errorf("can't open this folder: %w", err)
@@ -39,7 +39,7 @@ func (r *Runner) look(path string) (place, error) {
 		return place{}, fmt.Errorf("can't open this folder: %w", err)
 	}
 	if !info.IsDir() {
-		return place{}, errors.New("this isn't a folder")
+		return place{}, errors.New("this isn't a folder. Choose the top folder of a Git project")
 	}
 	if real, err = spelling(real); err != nil {
 		return place{}, fmt.Errorf("can't open this folder: %w", err)
@@ -52,7 +52,7 @@ func (r *Runner) look(path string) (place, error) {
 	}
 	git, err := os.Lstat(filepath.Join(real, ".git"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return place{}, errors.New("this isn't the top folder of a Git project")
+		return place{}, errors.New("this folder has no .git folder. Choose the top folder of a Git project")
 	}
 	if err != nil {
 		return place{}, fmt.Errorf("can't look for the Git data: %w", err)
@@ -75,13 +75,13 @@ func (r *Runner) tooMuch(folder string) error {
 			return err
 		}
 		if inside {
-			return errors.New("this folder is far too large. It holds your home folder or the settings of this program")
+			return errors.New("this folder includes your home folder or the runner's settings. Choose a project folder that contains neither")
 		}
 	}
 	if inside, err := holds(r.store.folder, folder); err != nil {
 		return err
 	} else if inside {
-		return errors.New("this folder belongs to the settings of this program")
+		return errors.New("this folder is inside the runner's settings. Choose a project folder outside them")
 	}
 	for _, keys := range keyplaces.In(r.home) {
 		// Also what holds the place itself, because that can be a link that leads out of the folder.
@@ -94,7 +94,7 @@ func (r *Runner) tooMuch(folder string) error {
 				return err
 			}
 			if found {
-				return errors.New("this folder holds keys or passwords, so agents can't work in it. The reason is " + keys)
+				return errors.New("this folder includes or lies inside a place for keys or passwords (" + keys + "). Choose another folder that neither contains nor sits inside that location")
 			}
 		}
 	}
