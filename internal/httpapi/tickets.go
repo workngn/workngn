@@ -300,7 +300,7 @@ func writeTicketProblem(w http.ResponseWriter, err error) {
 		// It doesn't say which one, because this person may not be able to see it.
 		reply(http.StatusConflict, api.ThreadHasTicket, "This thread already has a ticket.")
 	case errors.Is(err, tickets.ErrOtherPeople):
-		reply(http.StatusConflict, api.ThreadNotAllowed, "This thread can't go to this project, because other people can see the project than the thread.")
+		reply(http.StatusConflict, api.ThreadNotAllowed, "The thread and project have different readers. For a public thread, choose a public project. For a private thread, choose a project whose home is this channel.")
 	case errors.Is(err, messages.ErrIsReply):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Only the first message of a thread can become a ticket.")
 	case errors.Is(err, tickets.ErrNotFound), errors.Is(err, runs.ErrNotFound):

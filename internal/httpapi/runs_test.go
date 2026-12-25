@@ -235,7 +235,7 @@ func TestAnAgentAsks(t *testing.T) {
 	}
 	run, answer := "/api/v1/runner/runs/"+first.Id, acme+"/runs/"+first.Id+"/answer"
 	ana.expect("POST", answer, `{"question":1,"text":"x"}`, 403, `"agent_not_allowed"`)
-	bo.expect("POST", answer, `{"question":1,"text":"x"}`, 409, `"run_over"`)
+	bo.expect("POST", answer, `{"question":1,"text":"x"}`, 409, `{"code":"run_over","message":"This run can't do that any more. Check the run on the ticket."}`)
 	laptop.expect("POST", run+"/log", `{"lines":[{"number":3,"happenedAt":"2026-12-25T10:00:00Z","kind":"said","text":"Hm","file":"","added":0,"removed":0,"failed":false,"cut":false}]}`, 204, "")
 
 	// The project's own file, as long as the runner sends it, with signs that JSON writes in a longer way.

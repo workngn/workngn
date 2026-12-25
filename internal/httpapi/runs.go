@@ -800,7 +800,7 @@ func writeRunProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, runs.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This run doesn't exist.")
 	case errors.Is(err, runs.ErrOver):
-		reply(http.StatusConflict, api.RunOver, "This run must not go on.")
+		reply(http.StatusConflict, api.RunOver, "This run can't do that any more. Check the run on the ticket.")
 	case errors.Is(err, runs.ErrAnswered):
 		text := "This question is no longer the newest one. Look at the ticket again."
 		if first := new(runs.AnsweredError); errors.As(err, &first) {

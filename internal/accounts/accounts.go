@@ -351,7 +351,7 @@ func checkPassword(password string) error {
 	case utf8.RuneCountInString(password) < minPassword:
 		return InvalidError{"The password must have at least 12 characters."}
 	case len(password) > maxPassword:
-		return InvalidError{"The password is too long."}
+		return InvalidError{"Use a shorter password. The limit is 1,024 bytes. Some characters take more than one byte."}
 	}
 	return nil
 }

@@ -91,6 +91,15 @@ func TestInvitedSignUpIsAllOrNothing(t *testing.T) {
 	}
 }
 
+func TestPasswordByteLimit(t *testing.T) {
+	if err := checkPassword(strings.Repeat("é", 512)); err != nil {
+		t.Fatal(err)
+	}
+	if err := checkPassword(strings.Repeat("é", 513)); err == nil || err.Error() != "Use a shorter password. The limit is 1,024 bytes. Some characters take more than one byte." {
+		t.Errorf("over the limit: %v", err)
+	}
+}
+
 func TestSignUpRefusesBadDetails(t *testing.T) {
 	t.Parallel()
 	service, _ := newService(t, true)

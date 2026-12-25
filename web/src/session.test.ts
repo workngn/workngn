@@ -92,6 +92,15 @@ test("signing up with an invite link sends its code", async () => {
   expect(await request.json()).toMatchObject({ invitation: "ABC" });
 });
 
+test("signing up shows how to shorten a long password", async () => {
+  const message =
+    "Use a shorter password. The limit is 1,024 bytes. Some characters take more than one byte.";
+  const refused = server(400, problem("invalid_request", message));
+  expect(
+    await session(refused).signUp("Ana", ana.email, "é".repeat(513)),
+  ).toEqual({ ok: false, message });
+});
+
 test("a refusal shows the server's own message", async () => {
   const refused = server(401, problem("wrong_credentials", "It's wrong."));
   expect(await session(refused).signIn("a@b.c", "x")).toEqual({

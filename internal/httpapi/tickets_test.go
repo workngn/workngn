@@ -227,7 +227,7 @@ func TestATicketFromAThread(t *testing.T) {
 	}
 	ana.expect("GET", thread+"/ticket", "", 200, `"id":"`+ticket.Id+`"`)
 	ana.expect("POST", open+"/tickets", from(app, messageID(1)), 409, `{"code":"thread_has_ticket","message":"This thread already has a ticket."}`)
-	ana.expect("POST", open+"/tickets", from(hidden, messageID(2)), 409, `"thread_not_allowed"`)
+	ana.expect("POST", open+"/tickets", from(hidden, messageID(2)), 409, `{"code":"thread_not_allowed","message":"The thread and project have different readers. For a public thread, choose a public project. For a private thread, choose a project whose home is this channel."}`)
 	bo.expect("POST", thread+"/replies", newMessage(3, "Which browser?"), 409, `"not_joined"`)
 	ana.expect("POST", thread+"/replies", newMessage(3, "Which browser?"), 201, "")
 	ana.expect("POST", open+"/tickets", from(app, messageID(3)), 400, "Only the first message")
