@@ -1,5 +1,6 @@
 import type { Project } from "./projects";
 import type { Ticket, TicketList } from "./tickets";
+import { ticketNumber } from "./ticketWords";
 
 const askLimit = 100; // names in one request, as on the server
 const pause = 3000; // milliseconds before asking again after a problem
@@ -62,9 +63,10 @@ export function createTicketCards(
     }
     const next = new Map(found);
     for (const name of names) {
-      const ticket = result.tickets.find(
-        (one) => name === `${prefixOf(one)}-${one.number}`,
-      );
+      const ticket = result.tickets.find((one) => {
+        const prefix = prefixOf(one);
+        return prefix && name === ticketNumber(prefix, one.number);
+      });
       const old = found.get(name);
       if (!ticket || !wanted.has(name)) next.delete(name);
       else if (!isSame(old, ticket)) next.set(name, ticket);

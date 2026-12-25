@@ -2,8 +2,7 @@ import type { Channel } from "./channels";
 import { type Block, displayMention, readMessage, textOf } from "./formatting";
 import type { Message } from "./messages";
 import type { Project } from "./projects";
-
-const titleLimit = 200; // characters, as on the server
+import { titleLimit } from "./ticketWords";
 
 /**
  * Whether threads there can become tickets at all. A conversation isn't in the list of channels, so

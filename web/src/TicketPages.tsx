@@ -70,7 +70,13 @@ import {
   type TicketResult,
   type Tickets,
 } from "./tickets";
-import { statusWords, titleOf, whoReads } from "./ticketWords";
+import {
+  statusWords,
+  ticketNumber,
+  ticketPath,
+  titleOf,
+  whoReads,
+} from "./ticketWords";
 import type { Unread } from "./unread";
 import { useAnswer } from "./useAnswer";
 import { useNarrow } from "./useNarrow";
@@ -106,9 +112,9 @@ export const needsAttention = (
 );
 
 export const nameOf = (project: Project, ticket: Ticket) =>
-  `${project.prefix}-${ticket.number}`;
+  ticketNumber(project.prefix, ticket.number);
 export const addressOf = (base: string, ticket: Ticket) =>
-  `${base}/p/${ticket.projectId}/t/${ticket.id}`;
+  `${base}/${ticketPath(ticket.projectId, ticket.id)}`;
 
 /** Keep the recent tickets in place while asking for the rest. */
 export function useProjectTickets(api: Tickets, project: Project, live: Live) {

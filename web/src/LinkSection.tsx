@@ -18,7 +18,6 @@ import {
   Note,
   PersonSign,
   SendButton,
-  type TicketStage,
 } from "./design";
 import type { Live } from "./live";
 import { newId } from "./messages";
@@ -33,8 +32,8 @@ import {
   type TicketLink,
   type TicketLinks,
 } from "./ticketLinks";
-import type { Status, Ticket, Tickets } from "./tickets";
-import { statusWords, titleOf } from "./ticketWords";
+import type { Ticket, Tickets } from "./tickets";
+import { stages, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import "./linkSection.css";
 
@@ -63,14 +62,6 @@ const sentences: Record<LinkKind, string> = {
   relates_to: "is related to",
   sub_ticket: "has the sub-ticket",
   parent: "is a sub-ticket of",
-};
-const stages: Record<Status, TicketStage> = {
-  backlog: "waiting",
-  todo: "waiting",
-  in_progress: "going",
-  in_review: "going",
-  done: "done",
-  cancelled: "cancelled",
 };
 const isProblem = (result: LinksResult) => !result.ok;
 

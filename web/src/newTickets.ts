@@ -7,6 +7,7 @@ import {
   type Ticket,
   type Tickets,
 } from "./tickets";
+import { titleLimit } from "./ticketWords";
 
 /** Why the ticket couldn't be created: because of one of the fields, or for another reason. */
 export type Problems = { title?: string; description?: string; other?: string };
@@ -20,7 +21,6 @@ export type Form = {
 };
 export type NewTickets = ReturnType<typeof createNewTickets>;
 
-const titleLimit = 200; // characters, as on the server
 const descriptionLimit = 10_000;
 
 /**

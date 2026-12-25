@@ -9,8 +9,8 @@ import {
 import { PersonSign, TicketLink } from "./design";
 import { RowLink } from "./RowLink";
 import { splitNames, type TicketCards } from "./ticketCards";
-import type { Status, Ticket } from "./tickets";
-import { statusWords, titleOf } from "./ticketWords";
+import type { Ticket } from "./tickets";
+import { stages, statusWords, titleOf } from "./ticketWords";
 
 type Context = { cards: TicketCards; addressOf: (ticket: Ticket) => string };
 export const TicketCardsContext = createContext<Context | undefined>(undefined);
@@ -37,15 +37,6 @@ export function TicketText({ text }: { text: string }) {
   if (!context || pieces.length === 1) return text;
   return <Named {...context} pieces={pieces} />;
 }
-
-const stages = {
-  backlog: "waiting",
-  todo: "waiting",
-  in_progress: "going",
-  in_review: "going",
-  done: "done",
-  cancelled: "cancelled",
-} as const satisfies Record<Status, string>;
 
 /** Every second piece is a name. */
 function Named({ cards, addressOf, pieces }: Context & { pieces: string[] }) {

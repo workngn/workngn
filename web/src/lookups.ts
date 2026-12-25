@@ -1,5 +1,6 @@
 import type { AgentUseKind } from "./design";
 import type { Lookup } from "./tickets";
+import { ticketPath } from "./ticketWords";
 
 /** Whether the agent asked to write something, not only to read. */
 export const isWriting = ({ kind }: Lookup) =>
@@ -58,21 +59,21 @@ export function lookupLine(one: Lookup, base: string): Line {
   if (one.kind === "create-ticket") {
     const { ticket } = one;
     if (!ticket) return { kind: "created", what: "a ticket" };
-    const to = `${base}/p/${ticket.projectId}/t/${ticket.id}`;
+    const to = `${base}/${ticketPath(ticket.projectId, ticket.id)}`;
     const what = `${ticket.name} ${one.about}`;
     return { kind: "created", what, link: { to, about: ticket.name } };
   }
   if (one.kind === "suggest-change") {
     const { ticket } = one;
     if (!ticket) return { kind: "suggested", what: "a change to a ticket" };
-    const to = `${base}/p/${ticket.projectId}/t/${ticket.id}`;
+    const to = `${base}/${ticketPath(ticket.projectId, ticket.id)}`;
     const what = `a change to ${ticket.name}`;
     return { kind: "suggested", what, link: { to, about: ticket.name } };
   }
   if (one.kind === "read-ticket") {
     const { ticket } = one;
     if (!ticket) return { kind: "read", what: "a ticket" };
-    const to = `${base}/p/${ticket.projectId}/t/${ticket.id}`;
+    const to = `${base}/${ticketPath(ticket.projectId, ticket.id)}`;
     return {
       kind: "read",
       what: ticket.name,
