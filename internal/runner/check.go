@@ -60,10 +60,11 @@ func (r *Runner) lookForCodex(ctx context.Context) api.ToolOnComputer {
 
 // lookForOpenCode says that it's ready only if there is also somebody who answers it.
 func (r *Runner) lookForOpenCode(ctx context.Context) api.ToolOnComputer {
-	if !r.openCodeOn || r.openCodeAI == (aiService{}) {
+	service, err := r.openCodeAI()
+	if !r.openCodeOn || err != nil || service == (aiService{}) {
 		return r.onlyFind(api.ToolOpenCode)
 	}
-	looked := r.openCode().Look(ctx)
+	looked := r.openCode(service).Look(ctx)
 	found := api.ToolOnComputer{Tool: api.ToolOpenCode, State: api.ToolState(looked.State), Key: api.KeyUnsupported}
 	if looked.State == tool.Ready || looked.State == tool.TooOld { // the server takes no version with another state
 		found.Version = looked.Version
@@ -72,8 +73,8 @@ func (r *Runner) lookForOpenCode(ctx context.Context) api.ToolOnComputer {
 }
 
 // openCode keeps its sessions in our own folder too.
-func (r *Runner) openCode() tool.Tool {
-	return opencode.Tool{Helper: r.Helper, Find: r.find, Home: r.openCodeFolder(), Address: r.openCodeAI.Address, Model: r.openCodeAI.Model}
+func (r *Runner) openCode(service aiService) tool.Tool {
+	return opencode.Tool{Helper: r.Helper, Find: r.find, Home: r.openCodeFolder(), Address: service.Address, Model: service.Model}
 }
 
 func (r *Runner) openCodeFolder() string { return filepath.Join(r.store.folder, "opencode") }

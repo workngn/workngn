@@ -16,8 +16,16 @@ import (
 	"workbench/internal/buildinfo"
 	"workbench/internal/runner"
 	"workbench/internal/runner/programs"
+	"workbench/internal/runner/tool"
 	"workbench/internal/runner/workspace"
 )
+
+// openCodeUsage is only shown by a runner that may start OpenCode.
+const openCodeUsage = `  opencode           show which AI service answers OpenCode on this computer
+  opencode <address> <model>
+                     choose one that runs on this computer
+  opencode --delete  take that back
+`
 
 const usage = `usage: workbench-runner <command>
 
@@ -55,6 +63,15 @@ Use https unless the server runs on this computer. For localhost and loopback
 addresses such as 127.0.0.1 and [::1], http works too.
 For other http addresses, use connect --insecure only on a network you trust.`
 
+// help is the list of commands that this runner has.
+func help() string {
+	if !tool.OpenCodeIsOn() {
+		return usage
+	}
+	const next = "  status  "
+	return strings.Replace(usage, next, openCodeUsage+next, 1)
+}
+
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -68,7 +85,7 @@ func main() {
 // It is separate from main so that tests can call it.
 func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	wrongUse := func(problem string) int {
-		fmt.Fprintln(stderr, problem+usage)
+		fmt.Fprintln(stderr, problem+help())
 		return 2
 	}
 	if len(args) == 1 && args[0] == runner.HelperCommand {
@@ -81,12 +98,12 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("")
 	}
 	if slices.Contains([]string{"help", "--help", "-h"}, args[0]) {
-		fmt.Fprintln(stdout, usage)
+		fmt.Fprintln(stdout, help())
 		return 0
 	}
 	command, args := args[0], args[1:]
 	forApp := false // the desktop app adds --app. It isn't in the usage text, because it's no use to people
-	if at := slices.Index(args, "--app"); at >= 0 && command != "version" && command != "disconnect" && command != "tools" {
+	if at := slices.Index(args, "--app"); at >= 0 && command != "version" && command != "disconnect" && command != "tools" && command != "opencode" {
 		forApp, args = true, slices.Delete(slices.Clone(args), at, at+1)
 	}
 	insecure := false
@@ -113,6 +130,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("after copies comes nothing, or --remove and the name of a copy\n")
 	} else if command == "tools" && !goodTools(args) {
 		return wrongUse("after tools comes nothing, or add, show, set or remove with what is listed below\n")
+	} else if command == "opencode" && tool.OpenCodeIsOn() && !goodOpenCode(args) {
+		return wrongUse("after opencode comes nothing, --delete, or an address and a model\n")
 	} else if command == "forbid" && len(args) != 1 {
 		return wrongUse("forbid needs a project, such as APP\n")
 	} else if command == "rules" && (forApp && slices.Contains(args, "--change") || len(args) > 2 || len(args) == 2 && (args[0] == "--change" || args[1] != "--change")) {
@@ -125,6 +144,18 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 
 	var do func(r *runner.Runner) error
 	switch command {
+	case "opencode":
+		if !tool.OpenCodeIsOn() {
+			return wrongUse("unknown command\n")
+		}
+		switch len(args) {
+		case 0:
+			do = (*runner.Runner).ShowOpenCodeAI
+		case 1:
+			do = func(r *runner.Runner) error { return r.ForgetOpenCodeAI(ctx) }
+		default:
+			do = func(r *runner.Runner) error { return r.ChooseOpenCodeAI(ctx, args[0], args[1]) }
+		}
 	case "version":
 		fmt.Fprintln(stdout, "workbench-runner", buildinfo.Version)
 		return 0
@@ -199,6 +230,11 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return 1
 	}
 	return 0
+}
+
+// goodOpenCode says if the words after opencode make sense.
+func goodOpenCode(args []string) bool {
+	return len(args) == 0 || len(args) == 1 && args[0] == "--delete" || len(args) == 2 && !strings.HasPrefix(args[0], "-")
 }
 
 // goodTools says if the words after tools make sense. What a program gets as arguments is not ours to judge here.

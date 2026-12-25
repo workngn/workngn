@@ -48,6 +48,19 @@ func serviceFor(address, model string, known map[string]prices.Company, at time.
 	return service{address: address, model: model, free: true}, err
 }
 
+// Local checks the AI service that a person chose, and returns its address as we use it. For now it must be a program
+// on this computer, because there is no place for a second key yet.
+func Local(address, model string) (string, error) {
+	if !modelName.MatchString(model) {
+		return "", errors.New("this can't be the name of a model")
+	}
+	at, err := onThisComputer(strings.TrimRight(address, "/"))
+	if err != nil { // without the address, because one can hold a password
+		return "", errors.New("the address must be one of a program on this computer, such as http://127.0.0.1:11434/v1")
+	}
+	return at, nil
+}
+
 var addressPath = regexp.MustCompile(`^(/[A-Za-z0-9_~-][A-Za-z0-9_~.-]*)*$`)
 
 // onThisComputer accepts only an address that can't lead anywhere else.

@@ -43,8 +43,7 @@ type Runner struct {
 	usedKeys *usedKeys
 	codexOn  bool // see tool.CodexIsOn
 
-	openCodeOn bool      // see tool.OpenCodeIsOn
-	openCodeAI aiService // who answers OpenCode. Nobody can enter it yet
+	openCodeOn bool // see tool.OpenCodeIsOn
 
 	Timing    Timing            // a test shortens it
 	transport http.RoundTripper // nil is the normal one. A test uses its own
