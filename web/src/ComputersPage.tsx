@@ -63,7 +63,8 @@ export function ComputersPage(props: Props) {
       live.subscribe((news) => {
         // Nobody announces that a computer didn't come back after the server was away. So look
         // again each time the live connection is back.
-        if (["computers", "reload", "back"].includes(news.kind)) reload();
+        if (["computers", "members", "reload", "back"].includes(news.kind))
+          reload();
       }),
     [live, reload],
   );

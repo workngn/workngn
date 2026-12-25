@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { Link } from "react-router";
 import { Card, EmptyState, ListRow, Priority, RunState, Scene } from "./design";
 import type { Live } from "./live";
@@ -6,13 +7,7 @@ import type { ProjectList } from "./projects";
 import { RowLink } from "./RowLink";
 import { runAnchor } from "./runWords";
 import { showHidden } from "./showHidden";
-import {
-  addressOf,
-  isProblem,
-  nameOf,
-  StatusLabel,
-  useTicketNews,
-} from "./TicketPages";
+import { addressOf, isProblem, nameOf, StatusLabel } from "./TicketPages";
 import type { MyRunList, Status, Ticket, TicketList, Tickets } from "./tickets";
 import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
@@ -38,9 +33,21 @@ const groups: { name: string; statuses: Status[] }[] = [
 /** The agents' runs that wait for this person, and the open tickets that are assigned to them, in every project. */
 export function MyWorkPage({ base, projects, api, live }: Props) {
   const [result, , reload] = useAnswer<TicketList>(api.mine, isProblem);
-  useTicketNews(live, undefined, reload);
   const [waiting, , reloadWaiting] = useAnswer<MyRunList>(api.myRuns, noRuns);
-  useTicketNews(live, undefined, reloadWaiting);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (
+          ["tickets", "channels", "agents", "members", "reload"].includes(
+            news.kind,
+          )
+        ) {
+          reload();
+          reloadWaiting();
+        }
+      }),
+    [live, reload, reloadWaiting],
+  );
   const tickets = result?.ok ? result.tickets : [];
   const runs = waiting?.ok ? waiting.runs : [];
   const waits = [
