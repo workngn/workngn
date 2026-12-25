@@ -1,4 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { expect, test, vi } from "vitest";
 import { connect } from "./client";
 
@@ -28,7 +29,7 @@ test("each request says whose page it comes from", async () => {
 test("only connect and the live connection reach the server", () => {
   const ways =
     /\bcreateClient\b|\bfetch\(|new \w*Socket|EventSource|XMLHttp|sendBeacon/;
-  const src = new URL("../", import.meta.url).pathname;
+  const src = fileURLToPath(new URL("../", import.meta.url));
   const files = readdirSync(src, { recursive: true, encoding: "utf8" })
     .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."))
     .filter((file) => ways.test(readFileSync(src + file, "utf8")));

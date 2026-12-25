@@ -48,13 +48,14 @@ test("the console gets the place, but never what people wrote", () => {
   const error = new SyntaxError(
     "Unexpected token in my secret\nat hidden-place:1:2",
   );
+  error.stack = `${error.name}: ${error.message}\n    at draw (breaking.test.ts:1:2)`;
   const text = describeBreak(
     error,
     "a message",
     "\n    at MessageRow (x.js:1:2)",
   );
   expect(text).toContain("Something broke in a message: SyntaxError");
-  expect(text).toContain("breaking.test.ts");
+  expect(text).toContain("at draw (breaking.test.ts:1:2)");
   expect(text).toContain("at MessageRow");
   expect(text).not.toMatch(/my secret|hidden-place/);
   // Safari and Firefox have no message in the stack.
