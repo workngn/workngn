@@ -3,6 +3,7 @@
 title: Agents will be able to look things up, comment and create tickets
 labels: New
 summary: The tools that agents will use in the workspace are built, with narrow limits. Agents can't work yet.
+notes: **Tools for agents are built.** With them, an agent can look things up in the workspace, comment and create tickets, with narrow limits.
 order: 38
 ---
 

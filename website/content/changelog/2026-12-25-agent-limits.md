@@ -4,6 +4,7 @@ title: Choose an agent's model, and what its work may cost
 labels: New
 summary: Agents get a model and a thinking level, computers get limits for time and cost, and old copies of projects are cleaned up. Agents can't work yet.
 order: 33
+notes: **Choose an agent's model, and what its work may cost.** Agents have a model and a thinking level, computers have limits for time and cost, and old copies of projects are cleaned up.
 ---
 
 Agents can't work on real tickets yet. These are the last preparations before they can.

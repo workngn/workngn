@@ -1,7 +1,7 @@
 #!/bin/bash
 # Makes everything that belongs to a version, and tries the upgrade to it. It publishes nothing.
 # Usage: scripts/release.sh 0.1.0 [commit]
-# The files go to bin/release/0.1.0. The same commit always gives the same files.
+# The files go to bin/release/0.1.0. The same commit always gives the same files, on a Mac and on Linux.
 # UPGRADE_FROM is an earlier commit to try the upgrade from. Without it, that is the version before.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -33,7 +33,7 @@ same Go "$(git show "$commit:go.mod" | sed -n 's/^go //p')" "$(go env GOVERSION 
 same Node "$(git show "$commit:.nvmrc")" "$(node -p 'process.versions.node.split(".")[0]')"
 same pnpm "$(git show "$commit:web/package.json" | sed -n 's/.*"pnpm@\(.*\)".*/\1/p')" "$(pnpm --version)"
 
-free=$(df -g . | awk 'NR == 2 { print $4 }')
+free=$(df -Pk . | awk 'NR == 2 { print int($4 / 1024 / 1024) }')
 [ "$free" -ge 3 ] || fail "only $free GB are free on this disk, and this needs 3"
 
 # The version before. The first one has none, so its upgrade starts from a commit with an older database.
@@ -78,18 +78,10 @@ licenses() { # SYSTEM PROCESSOR
 		done
 	)
 }
-moment=$(TZ=UTC git show -s --format=%cd --date=format-local:%Y%m%d%H%M.%S "$commit") # every file in an archive gets this date
+moment=$(git show -s --format=%ct "$commit") # every file in an archive gets this date
+go build -o "$work/pack" ./scripts/pack
 pack() { # FOLDER PROGRAM. Everything in the folder goes into an archive of the same name
-	chmod 644 "$work/$1"/*
-	chmod 755 "$work/$1" "$work/$1/$2"
-	(
-		cd "$work"
-		LC_ALL=C # the same order everywhere
-		content=("$1"/*)
-		TZ=UTC touch -t "$moment" "${content[@]}" "$1"
-		COPYFILE_DISABLE=1 tar --format ustar --uid 0 --gid 0 --uname '' --gname '' --no-recursion \
-			-cf - "$1" "${content[@]}" | gzip -n -9 >"files/$1.tar.gz"
-	)
+	"$work/pack" folder "$work/$1" "$2" "$moment" >"$work/files/$1.tar.gz"
 }
 for processor in amd64 arm64; do
 	echo "== The server for Linux, $processor"
@@ -122,7 +114,7 @@ done
 
 echo "== The project's files"
 git archive --format=tar --prefix="workngn-$version/" --add-virtual-file="workngn-$version/VERSION:$version" "$commit" |
-	gzip -n -9 >"$work/files/workngn-$version.tar.gz"
+	"$work/pack" gzip >"$work/files/workngn-$version.tar.gz"
 
 echo "== The notes"
 changelog=website/content/changelog
@@ -132,7 +124,7 @@ if [ -n "$previous" ]; then
 	git archive "$previous" "$changelog" | tar -xf - -C "$work/before"
 	before=("$work/before/$changelog")
 fi
-node "$work/new/website/src/releaseNotes.ts" "$(git show -s --format=%cs "$commit")" "$work/new/$changelog" ${before[@]+"${before[@]}"} >"$work/files/NOTES.md"
+node "$work/new/website/src/releaseNotes.ts" "$version" "$work/new/deploy/notes.md" "$(git show -s --format=%cs "$commit")" "$work/new/$changelog" ${before[@]+"${before[@]}"} >"$work/files/NOTES.md"
 
 (cd "$work/files" && shasum -a 256 -- * >"$work/SHA256SUMS" && mv "$work/SHA256SUMS" .)
 
@@ -146,7 +138,8 @@ build server "$(go env GOOS)" "$(go env GOARCH)" "$work/server-new"
 
 # Only now, so that a folder in bin/release is always complete.
 if [ -d "$out" ]; then
-	cmp -s "$out/SHA256SUMS" "$work/files/SHA256SUMS" || echo "Note: the files in $out were different, and are replaced."
+	# scripts/image.sh adds the image, which is never the same twice.
+	grep -v ' workngn-image-' "$out/SHA256SUMS" | cmp -s - "$work/files/SHA256SUMS" || echo "Note: the files in $out were different, and are replaced."
 	rm -rf "$out"
 fi
 mkdir -p "$(dirname "$out")"
@@ -155,4 +148,5 @@ echo
 echo "Version $version of commit $commit is in bin/release/$version:"
 sed 's/^/  /' "$out/SHA256SUMS"
 echo "Nothing was published, tagged or signed."
-echo "Not tried: the image for Docker, and the programs for other systems than this one."
+echo "Not made: the image for Docker. That is scripts/image.sh $version"
+echo "Not tried: the programs for other systems than this one."

@@ -31,6 +31,8 @@ You need a computer with [Docker](https://docs.docker.com/engine/install/) and i
    docker compose up -d --build
    ```
 
+   A published version also has a finished image, and its notes say the name. With that name in `.env`, such as `WORKNGN_IMAGE=ghcr.io/workngn/workngn:0.1.0`, nothing is built: run `docker compose pull && docker compose up -d` instead.
+
 4. If people outside this computer will use the server, it needs `https`. Follow [Offer https](#offer-https) before you open the address.
 
 5. Read the latest setup code. Skip this step with `OPEN_SIGN_UP=true`. Anyone can then create an account without a code or an invite link.
@@ -71,7 +73,7 @@ Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker comp
 
 To connect a computer from the browser, you need `workbench-runner` on it. On "Connect a computer", open "How to get the runner". For a numbered release it lists the Mac and Linux files, such as `workngn-runner-0.1.0-macos-arm64.tar.gz`. Give your team the matching file and `SHA256SUMS`. [The runner's own guide](../deploy/runner.md) is in each file.
 
-**No version is published yet.** Until then, build it on the computer itself, from the same folder, with [Go](https://go.dev/dl/):
+**Without such a file,** build it on the computer itself, from the same folder, with [Go](https://go.dev/dl/):
 
 ```bash
 go build -o bin/workbench-runner ./cmd/runner
@@ -138,6 +140,8 @@ Upgrade the server first, then the runners. An older server may not understand r
    ```bash
    docker compose up -d --build
    ```
+
+   With a finished image, write the new version's name into `.env` first, such as `WORKNGN_IMAGE=ghcr.io/workngn/workngn:0.2.0`. Then run `docker compose pull && docker compose up -d` instead. With the old name, the old version keeps running.
 
 5. Check that `docker compose ps` shows the server as "healthy".
 6. Update the runner on each computer to the same version and check that it reconnects.

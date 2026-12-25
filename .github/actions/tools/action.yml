@@ -11,6 +11,9 @@ inputs:
   browser:
     description: Whether the job needs Chromium too, with the system libraries it uses
     default: "false"
+  cache:
+    description: Whether it may use what an earlier run left. A release doesn't
+    default: "true"
 runs:
   using: composite
   # The long codes are exact copies of each step. A version name could be moved to other code.
@@ -22,7 +25,7 @@ runs:
         cache: false # its cache stays as it is until go.sum changes, and all jobs would share one
     # Every pull request can read what main has saved. check.yml saves it, and only on main.
     - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      if: inputs.go != ''
+      if: inputs.go != '' && inputs.cache == 'true'
       with:
         path: |
           ~/.cache/go-build
@@ -37,7 +40,8 @@ runs:
       if: inputs.web == 'true'
       with:
         node-version-file: .nvmrc
-        cache: pnpm
+        cache: ${{ inputs.cache == 'true' && 'pnpm' || '' }}
+        package-manager-cache: ${{ inputs.cache == 'true' }}
         cache-dependency-path: |
           web/pnpm-lock.yaml
           website/pnpm-lock.yaml

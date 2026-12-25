@@ -3,6 +3,7 @@
 title: Agents will suggest changes to other tickets, and you decide
 labels: New
 summary: You see the old and the new value next to each other, and accept or decline. Agents can't work with the real Claude Code yet.
+notes: **You decide about agents' suggestions.** You see the old and the new value next to each other, and accept or decline.
 order: 42
 ---
 

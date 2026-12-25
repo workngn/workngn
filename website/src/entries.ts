@@ -9,6 +9,7 @@ export type Entry = {
   title: string;
   labels: Label[];
   summary: string;
+  notes?: string; // what the notes of a version say instead of the summary, or "none"
   order: number; // decides between entries of the same day
   body: string;
 };
@@ -29,7 +30,13 @@ export function readEntry(file: string, text: string): Entry {
   checkDate(file, date);
 
   const { fields, body } = split(file, text);
-  const read = reader(file, fields, ["title", "labels", "summary", "order"]);
+  const read = reader(file, fields, [
+    "title",
+    "labels",
+    "summary",
+    "notes",
+    "order",
+  ]);
   const order = read.optional("order") ?? "0";
   if (!/^\d+$/.test(order))
     throw problem(file, '"order" must be a whole number');
@@ -39,6 +46,7 @@ export function readEntry(file: string, text: string): Entry {
     title: read.one("title"),
     labels: read.one("labels").split(",").map(toLabel(file)),
     summary: read.one("summary"),
+    notes: read.optional("notes"),
     order: Number(order),
     body,
   };

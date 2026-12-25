@@ -1,0 +1,130 @@
+# Makes a version, in two halves. docs/release.md says how the owner uses it.
+#   1. A tag such as v0.1.0 makes a draft with all files. Only people who can change the repository see a draft.
+#   2. The owner publishes the draft by hand. Only that sends the Docker image to the registry, from the draft's own file.
+# The registry has no drafts: once its page is public, every image there is public at once. So the image waits as a file.
+#
+# No pull request starts this: there is no "pull_request" here, and never may be, nor "workflow_dispatch". Nothing comes
+# from a cache, because other runs could have filled it. Whoever may write to the repository can publish, see docs/release.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  release:
+    types: [published]
+
+# Each job names the little that it needs.
+permissions: {}
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || github.ref_name }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  TAG: ${{ github.event.release.tag_name || github.ref_name }}
+
+jobs:
+  # It runs the project's code and the libraries of others, so it can only read.
+  files:
+    name: Make the files
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    # The long codes are exact copies of each step. A version name could be moved to other code.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # to look whether the tag is on main, and for the version before
+      - run: .github/release.sh check "$TAG"
+      - uses: ./.github/actions/tools
+        with:
+          go: release
+          web: true
+          cache: false
+      # The upgrade needs the same Postgres as compose.yaml, and its pg_dump.
+      - name: Install Postgres 18
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-18
+          echo /usr/lib/postgresql/18/bin >>"$GITHUB_PATH"
+      - run: scripts/release.sh "${TAG#v}" "refs/tags/$TAG"
+      # For the ARM64 image. Both also start a program of others, so that is an exact copy too.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          image: tonistiigi/binfmt@sha256:400a4873b838d1b89194d982c45e5fb3cda4593fbfd7e08a02e76b03b21166f0
+          platforms: arm64
+          cache-image: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver-opts: image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
+          cache-binary: false
+      - run: scripts/image.sh "${TAG#v}"
+      - run: .github/release.sh files "$TAG" "bin/release/${TAG#v}"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: bin/release/
+          if-no-files-found: error
+          compression-level: 0 # they are small already
+          retention-days: 1
+
+  # THE DESKTOP APP'S JOB GOES HERE, on a Mac, with "needs: files" and only "contents: read". It uploads its signed files
+  # as an artifact of its own. Then the draft below waits for it, downloads that too and adds the lines to SHA256SUMS,
+  # "wanted" in .github/release.sh names the files, and deploy/notes.md no longer says that there is no app.
+
+  # It can write, so it runs nothing but .github/release.sh and what GitHub itself makes.
+  draft:
+    name: Make the draft
+    needs: files
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # the draft
+      actions: write # deleting the files of this run
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: .github/release.sh check "$TAG"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: files
+      - run: .github/release.sh draft "$TAG" "files/${TAG#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # In a public repository, everyone who is signed in to GitHub can download the files of a run.
+      - name: Delete the files of this run
+        if: always()
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --jq '.artifacts[].id' |
+            while read -r id; do gh api --method DELETE "repos/$GITHUB_REPOSITORY/actions/artifacts/$id"; done
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Only after a person has published the draft. A draft by itself starts nothing.
+  image:
+    name: Publish the Docker image
+    if: github.event_name == 'release'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: .github/release.sh check "$TAG"
+      - run: .github/release.sh image "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -15,7 +15,7 @@ same() {
 }
 
 node=$(cat .nvmrc)
-same Node "$node" Dockerfile '^FROM node:([0-9.]+)-alpine'
+same Node "$node" Dockerfile '^FROM .*node:([0-9.]+)-alpine'
 same Node "$node" README.md '\[Node\.js\]\([^)]*\) ([0-9.]+)'
 same Node "$node" CONTRIBUTING.md '^\| \[Node\.js\]\([^)]*\) \| ([0-9.]+)'
 

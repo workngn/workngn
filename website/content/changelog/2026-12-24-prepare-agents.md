@@ -3,6 +3,7 @@
 title: You can now prepare coding agents
 labels: New
 summary: Name an agent, write its instructions and choose who may use it. Agents can't work yet.
+notes: **You can now prepare coding agents.** Name an agent, write its instructions and choose who may use it.
 order: 15
 ---
 

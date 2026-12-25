@@ -1,6 +1,7 @@
 # Builds the server with the page inside. compose.yaml uses it: docs/own-server.md says how.
 
-FROM node:26-alpine AS page
+# The first two parts run on the processor that builds, also when the image is for another one.
+FROM --platform=$BUILDPLATFORM node:26-alpine AS page
 WORKDIR /build/web
 COPY web/package.json web/pnpm-lock.yaml ./
 # Node brings only npm. That gets the pnpm that package.json names.
@@ -8,7 +9,8 @@ RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY web ./
 RUN pnpm vite build
 
-FROM golang:1.27-alpine AS server
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS server
+ARG TARGETARCH
 WORKDIR /build
 COPY go.mod go.sum VERSION* ./
 RUN go mod download
@@ -17,7 +19,7 @@ COPY internal ./internal
 COPY web/*.go ./web/
 COPY --from=page /build/web/dist ./web/dist
 # Only the files of a release have a VERSION.
-RUN CGO_ENABLED=0 go build -trimpath -tags page \
+RUN CGO_ENABLED=0 GOARCH=$TARGETARCH go build -trimpath -tags page \
 	-ldflags "-X workbench/internal/buildinfo.Version=$(cat VERSION 2>/dev/null || echo dev)" -o /server ./cmd/server
 
 FROM alpine:3.24
