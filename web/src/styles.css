@@ -385,20 +385,6 @@ h3 {
 .message .text {
   white-space: pre-wrap;
 }
-/* The lock is as big as the text, and stays beside the first line of a long name. */
-.private-name {
-  display: inline-flex;
-  gap: 0.25em;
-  align-items: baseline;
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.private-name svg {
-  flex: none;
-  width: 0.9em;
-  height: 0.9em;
-  transform: translateY(0.1em);
-}
 /* A line that the product wrote, not a person. */
 .message .from-product {
   display: flex;

@@ -335,3 +335,18 @@ test("Bo finds what he finished, and takes it back", async ({ open }) => {
   await bo.page.getByRole("link", { name: "Done items" }).click();
   await expect(bo.heading("Nothing is done yet")).toBeVisible();
 });
+
+test("marking an item as done shows the server's own message", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "One");
+  await inbox.open();
+  const message = "This item changed. Try again.";
+  await bo.page.route("**/inbox/*/done", (route) =>
+    route.fulfill({ status: 409, json: { code: "conflict", message } }),
+  );
+  await inbox.press("One", "Mark as done");
+  await expect(bo.page.getByRole("alert")).toContainText(message);
+  await expect(inbox.done("One")).toHaveCount(0);
+});

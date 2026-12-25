@@ -12,7 +12,6 @@ export type LookUp =
   | { kind: "works"; workspaceName: string }
   | { kind: "ended"; message: string }
   | { kind: "problem"; message: string };
-export type Invitations = ReturnType<typeof createInvitations>;
 
 /** Browsers never send the part after the #, so the secret code stays out of server logs. */
 export const inviteLink = (origin: string, code: string) =>

@@ -2,7 +2,7 @@ import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { mentionOf } from "./formatting";
 import { isMessage, type Message } from "./messages";
-import { failure, hasTexts, limit } from "./replies";
+import { failure, hasTexts, limit, done as succeeded } from "./replies";
 import { placeOfRun } from "./runWords";
 
 export type InboxItem = components["schemas"]["InboxItem"];
@@ -77,17 +77,6 @@ export function createInbox(
         }),
       ),
   };
-}
-
-async function succeeded(
-  request: Promise<{ response: Response; error?: unknown }>,
-): Promise<{ ok: true } | Failure> {
-  try {
-    const { response, error } = await request;
-    return response.ok ? { ok: true } : failure(error);
-  } catch {
-    return failure();
-  }
 }
 
 function isItem(value: unknown): value is InboxItem {

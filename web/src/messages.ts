@@ -1,7 +1,7 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { Ask } from "./askingAgents";
-import { failure, hasTexts, isProblem, limit } from "./replies";
+import { done, failure, hasTexts, isProblem, limit } from "./replies";
 
 export type Message = components["schemas"]["Message"];
 /** What the server knows about a file. */
@@ -154,7 +154,7 @@ export function createMessages(
         }),
       ),
     remove: (channelId: string, messageId: string) =>
-      doneFrom(
+      done(
         client.DELETE(one, {
           params: { path: { workspaceId, channelId, messageId } },
           ...limit(),
@@ -166,7 +166,7 @@ export function createMessages(
         params: { path: { workspaceId, channelId, messageId } },
         ...limit(),
       };
-      return doneFrom(
+      return done(
         follow
           ? client.PUT(following, request)
           : client.DELETE(following, request),
@@ -187,7 +187,7 @@ export function createMessages(
         params: { path: { workspaceId, channelId, messageId, emoji } },
         ...limit(),
       };
-      return doneFrom(
+      return done(
         wanted
           ? client.PUT(reaction, request)
           : client.DELETE(reaction, request),
@@ -336,17 +336,6 @@ function addInOrder<H extends History>(old: H, message: Message): H {
   const next = old.messages.findIndex((one) => one.number > message.number);
   const place = next === -1 ? old.messages.length : next;
   return { ...old, messages: old.messages.toSpliced(place, 0, message) };
-}
-
-async function doneFrom(
-  request: Promise<{ response: Response; error?: unknown }>,
-): Promise<{ ok: true } | Failure> {
-  try {
-    const { response, error } = await request;
-    return response.ok ? { ok: true } : failure(error);
-  } catch {
-    return failure();
-  }
 }
 
 async function messageFrom(

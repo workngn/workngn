@@ -27,3 +27,15 @@ export function failure(error?: unknown): { ok: false; message: string } {
     message: isProblem(error) ? error.message : unreachable,
   };
 }
+
+/** For requests that answer nothing if they worked. */
+export async function done(
+  request: Promise<{ response: Response; error?: unknown }>,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  try {
+    const { response, error } = await request;
+    return response.ok ? { ok: true } : failure(error);
+  } catch {
+    return failure();
+  }
+}
