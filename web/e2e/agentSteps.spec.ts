@@ -44,7 +44,7 @@ test("Bo sees what his agent still needs, step by step, and Ana only that someth
   // Ana hears nothing about Bo's computer.
   await openAgents(ana);
   await link(ana, "Claude").click();
-  const waiting = "Bo still has something to do before this agent can work.";
+  const waiting = "Ask Bo to finish setting up this agent before it can work.";
   await expect(main(ana)).toContainText(notYet);
   await expect(main(ana)).not.toContainText(waiting); // the page doesn't tell others about folders
 

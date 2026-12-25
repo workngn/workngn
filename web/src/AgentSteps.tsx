@@ -66,7 +66,8 @@ export function AgentSteps(props: AgentProps & { agent: Agent }) {
     );
     return missing ? (
       <Note>
-        {agent.ownerName} still has something to do before this agent can work.
+        Ask {agent.ownerName} to finish setting up this agent before it can
+        work.
       </Note>
     ) : null;
   }

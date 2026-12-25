@@ -35,8 +35,8 @@ export function Home({ account, workspaces, api, onCreated }: HomeProps) {
         </>
       ) : (
         <p>
-          A workspace holds one team's channels, tickets and agents. Create the
-          first one to begin.
+          Your team talks in channels and tracks work in tickets. Agents can
+          write code for those tickets on a computer you connect.
         </p>
       )}
       <NameForm

@@ -74,7 +74,13 @@ export function AgentFolders(props: AgentProps & { agent: Agent }) {
       {result && !result.ok && <Note kind="problem">{result.message}</Note>}
       {result?.ok &&
         result.folders.length === 0 &&
-        agent.status !== "needs_computer" && <p>None yet.</p>}
+        agent.status !== "needs_computer" && (
+          <p>
+            {mine
+              ? "None yet."
+              : `Ask ${agent.ownerName} to approve a folder for your project.`}
+          </p>
+        )}
       {result?.ok && result.folders.length > 0 && (
         <Card>
           <ul className="rows members">
