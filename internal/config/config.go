@@ -8,9 +8,9 @@ import (
 	"net/mail"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
-	"unicode"
 
 	"workbench/internal/secrets"
 )
@@ -23,8 +23,7 @@ type Config struct {
 	PublicURL   string // where people open the page, without a slash at the end
 	SourceURL   string // where the source of a changed program is. Empty means ours
 	Mail        Mail
-	// SecretsKey encrypts secrets in the database. It isn't checked here, because the server also
-	// works without it, or with a broken one. Only what needs it says so.
+	// SecretsKey encrypts secrets in the database.
 	SecretsKey secrets.Text
 	// AILocalServices are the addresses in a private network that AI services may have.
 	AILocalServices []netip.AddrPort
@@ -48,14 +47,15 @@ type Mail struct {
 	From           string // the sender's address
 }
 
-// Load reads the settings through getenv, which is os.Getenv in the real program.
-func Load(getenv func(string) string) (Config, error) {
+// Load reads the settings through lookup, which is os.LookupEnv in the real program.
+func Load(lookup func(string) (string, bool)) (Config, error) {
+	getenv := func(name string) string { value, _ := lookup(name); return value }
 	config := Config{
 		DatabaseURL: getenv("DATABASE_URL"),
 		ListenAddr:  getenv("LISTEN_ADDR"),
 	}
 	if config.DatabaseURL == "" {
-		return Config{}, errors.New("DATABASE_URL is not set. It is the address of the Postgres database")
+		return Config{}, errors.New("DATABASE_URL is not set. Use a Postgres address like postgres://localhost/workngn")
 	}
 	if config.ListenAddr == "" {
 		config.ListenAddr = "127.0.0.1:8080" // only this computer can connect
@@ -82,6 +82,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if key := getenv("SECRETS_KEY"); key != "" {
 		config.SecretsKey = secrets.NewText(key)
+		if err := secrets.NewBox(config.SecretsKey).Problem(); err != nil {
+			return Config{}, errors.New("SECRETS_KEY is invalid. Use a key from server new-secrets-key")
+		}
 	}
 	if config.AILocalServices, err = localAddresses(getenv, "AI_LOCAL_SERVICES"); err != nil {
 		return Config{}, err
@@ -92,7 +95,11 @@ func Load(getenv func(string) string) (Config, error) {
 	if config.TrustedProxies, err = trustedProxies(getenv("TRUSTED_PROXIES")); err != nil {
 		return Config{}, err
 	}
-	if config.Files, err = filesFrom(getenv("FILES_FOLDER"), getenv("FILES_LIMIT_GB")); err != nil {
+	limit, set := lookup("FILES_LIMIT_GB")
+	if set && limit == "" {
+		return Config{}, errors.New("FILES_LIMIT_GB is empty. Set a limit like 10 or leave it out")
+	}
+	if config.Files, err = filesFrom(getenv("FILES_FOLDER"), limit); err != nil {
 		return Config{}, err
 	}
 	return config, nil
@@ -101,7 +108,7 @@ func Load(getenv func(string) string) (Config, error) {
 func filesFrom(folder, limit string) (Files, error) {
 	if folder == "" {
 		if limit != "" {
-			return Files{}, errors.New("FILES_FOLDER is not set, but FILES_LIMIT_GB is. Set the folder too")
+			return Files{}, errors.New("FILES_FOLDER is not set, but FILES_LIMIT_GB is. Set a folder like /var/lib/workngn/files too")
 		}
 		return Files{}, nil
 	}
@@ -185,13 +192,32 @@ func validPort(port string) bool {
 	return err == nil && number > 0
 }
 
+// hostLabel is one part of a name. Names of containers may have a "_".
+var hostLabel = regexp.MustCompile(`^[a-zA-Z0-9]([a-zA-Z0-9_-]{0,61}[a-zA-Z0-9])?$`)
+
+func mailHost(name string) bool {
+	if ip, err := netip.ParseAddr(name); err == nil {
+		return ip.Zone() == "" || hostLabel.MatchString(ip.Zone())
+	}
+	name = strings.TrimSuffix(name, ".")
+	if len(name) > 253 || strings.Trim(name, "0123456789.-") == "" {
+		return false
+	}
+	for label := range strings.SplitSeq(name, ".") {
+		if !hostLabel.MatchString(label) {
+			return false
+		}
+	}
+	return true
+}
+
 // checkMail finds half-finished mail settings. The errors never repeat a value.
 func (c Config) checkMail() error {
 	if c.Mail == (Mail{}) {
 		return nil
 	}
 	name, port, err := net.SplitHostPort(c.Mail.Server)
-	if err != nil || name == "" || strings.ContainsFunc(name, unicode.IsSpace) || !validPort(port) {
+	if err != nil || !mailHost(name) || !validPort(port) {
 		return errors.New("MAIL_SERVER must be a name and a port from 1 to 65535, like smtp.example.com:587, without spaces")
 	}
 	if _, err := mail.ParseAddress(c.Mail.From); err != nil {
@@ -201,7 +227,7 @@ func (c Config) checkMail() error {
 		return errors.New("MAIL_USER and MAIL_PASSWORD belong together. Set both or neither")
 	}
 	if c.PublicURL == "" {
-		return errors.New("PUBLIC_URL is not set. Links in emails start with it")
+		return errors.New("PUBLIC_URL is not set. Set the address for links in emails, like https://chat.example.com")
 	}
 	return nil
 }

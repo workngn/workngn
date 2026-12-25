@@ -31,6 +31,7 @@ func TestSendingWithEncryption(t *testing.T) {
 		fromStart bool
 	}{
 		"after asking for it (STARTTLS)": {"587", false},
+		"with a leading zero":            {"0465", true},
 		"from the start":                 {"465", true},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -254,4 +255,19 @@ func soon(t *testing.T) context.Context {
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	t.Cleanup(cancel)
 	return ctx
+}
+
+func TestPaddedPortStartsWithTLS(t *testing.T) {
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+	server.SetReadDeadline(time.Now().Add(time.Second))
+	go func() {
+		defer client.Close()
+		new(Mailer).connect(client, "example.com", "0465")
+	}()
+	var first [1]byte
+	if _, err := io.ReadFull(server, first[:]); err != nil || first[0] != 22 {
+		t.Fatal("expected a TLS handshake before the SMTP greeting")
+	}
 }

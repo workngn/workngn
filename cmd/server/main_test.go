@@ -23,6 +23,7 @@ import (
 	"workbench/internal/database"
 	"workbench/internal/dbtest"
 	"workbench/internal/events"
+	"workbench/internal/files"
 	"workbench/internal/mailtest"
 	"workbench/internal/page"
 	"workbench/internal/secrets"
@@ -92,8 +93,7 @@ func TestMigrate(t *testing.T) {
 }
 
 func TestServeAnswersAndStops(t *testing.T) {
-	// Only connecting an AI service needs the key, so a broken one must not stop anything else.
-	settings := map[string]string{"DATABASE_URL": dbtest.Empty(t), "SECRETS_KEY": "broken"}
+	settings := map[string]string{"DATABASE_URL": dbtest.Empty(t), "SECRETS_KEY": secrets.NewKey().Reveal()}
 	if code := run(t.Context(), []string{"migrate"}, environment(settings), io.Discard); code != 0 {
 		t.Fatal(code)
 	}
@@ -417,7 +417,7 @@ func TestServeNamesAnAddressInUse(t *testing.T) {
 	code := run(t.Context(), []string{"serve"}, environment(map[string]string{
 		"DATABASE_URL": "postgres://unused", "LISTEN_ADDR": address,
 	}), &out)
-	if code != 1 || !strings.Contains(out.String(), address+" is already in use") {
+	if code != 1 || !strings.Contains(out.String(), "LISTEN_ADDR") || !strings.Contains(out.String(), address+" is already in use") {
 		t.Fatalf("code=%d out=%q", code, out.String())
 	}
 }
@@ -554,8 +554,8 @@ func TestTheTimeLimitSparesLiveConnections(t *testing.T) {
 	}
 }
 
-func environment(values map[string]string) func(string) string {
-	return func(key string) string { return values[key] }
+func environment(values map[string]string) func(string) (string, bool) {
+	return func(key string) (string, bool) { value, ok := values[key]; return value, ok }
 }
 
 func listen(t *testing.T) net.Listener {
@@ -617,5 +617,60 @@ func TestStoppingWaitsForEmailsWithinTheSameLimit(t *testing.T) {
 	}
 	if deadline := <-deadlines; deadline.IsZero() || !deadline.Before(begun.Add(stopLimit)) {
 		t.Errorf("the limit is %v after stopping began", deadline.Sub(begun))
+	}
+}
+
+func TestStartupSettings(t *testing.T) {
+	folder := t.TempDir()
+	if err := os.Chmod(folder, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer os.Chmod(folder, 0o700)
+	for name, tt := range map[string]struct{ setting, value string }{
+		"database":  {"DATABASE_URL", "postgres://user:secret-word@localhost:bad/db"},
+		"listener":  {"LISTEN_ADDR", "secret-word"},
+		"folder":    {"FILES_FOLDER", filepath.Join(folder, "secret-word")},
+		"read only": {"FILES_FOLDER", folder},
+		"key":       {"SECRETS_KEY", "broken"},
+		"limit":     {"FILES_LIMIT_GB", ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			env := map[string]string{"DATABASE_URL": "postgres://localhost:bad/db", "LISTEN_ADDR": "127.0.0.1:0"}
+			env[tt.setting] = tt.value
+			command := "serve"
+			if tt.setting == "DATABASE_URL" {
+				command = "migrate"
+			}
+			var out bytes.Buffer
+			if code := run(t.Context(), []string{command}, environment(env), &out); code != 1 || !strings.Contains(out.String(), tt.setting) || strings.Contains(out.String(), "secret-word") {
+				t.Errorf("expected exit 1 and a safe error naming %s", tt.setting)
+			}
+		})
+	}
+}
+
+func TestComposeSettings(t *testing.T) {
+	data, err := os.ReadFile("../../compose.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, setting := range []string{"PUBLIC_URL: ${PUBLIC_URL:-}", "FILES_LIMIT_GB: ${FILES_LIMIT_GB-10}"} {
+		if !strings.Contains(string(data), setting) {
+			t.Error("missing", setting)
+		}
+	}
+}
+
+func TestWritableFolder(t *testing.T) {
+	path := t.TempDir()
+	folder, err := files.OpenFolder(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := folder.CheckWritable(); err != nil {
+		t.Fatal(err)
+	}
+	if empty, err := folder.IsEmpty(); err != nil || !empty {
+		t.Fatal("the write check left a file behind", err)
 	}
 }

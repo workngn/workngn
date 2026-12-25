@@ -76,7 +76,7 @@ func Migrate(ctx context.Context, address string) error {
 	pingCtx, cancel := context.WithTimeout(ctx, connectLimit)
 	defer cancel()
 	if err := db.PingContext(pingCtx); err != nil {
-		return fmt.Errorf("connect to database: %w", err)
+		return cantConnect(err)
 	}
 	version, err := provider.GetDBVersion(ctx)
 	if err != nil {

@@ -68,7 +68,7 @@ services:
       prepare: { condition: service_completed_successfully }
       database: { condition: service_healthy }
     environment:
-      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      PUBLIC_URL: ${PUBLIC_URL:-}
       OPEN_SIGN_UP: ${OPEN_SIGN_UP:-false}
       MAIL_SERVER: ${MAIL_SERVER:-}
       MAIL_FROM: ${MAIL_FROM:-}
@@ -76,7 +76,7 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       AI_LOCAL_SERVICES: ${AI_LOCAL_SERVICES:-}
       TOOLS_LOCAL_ADDRESSES: ${TOOLS_LOCAL_ADDRESSES:-}
-      FILES_LIMIT_GB: ${FILES_LIMIT_GB:-10}
+      FILES_LIMIT_GB: ${FILES_LIMIT_GB-10}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
       SOURCE_URL: ${SOURCE_URL:-}
     volumes:
