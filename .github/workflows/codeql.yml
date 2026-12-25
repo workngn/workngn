@@ -1,13 +1,13 @@
 # CodeQL looks for security holes in our own code: for every pull request, and for main after each merge. Its findings
 # are under "Security" on GitHub, where only the people who look after the project see them.
-# While the repository is private, both jobs are skipped and cost nothing, because GitHub offers this for free only to
-# public ones.
+# In a private copy both jobs are skipped, because GitHub offers this for free only to public repositories.
 name: CodeQL
 
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # by hand
 
 permissions: {}
 
