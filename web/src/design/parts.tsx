@@ -487,22 +487,30 @@ export function PeopleChoice(props: {
   );
 }
 
+// As in search_words, keep marks outside this range, including Japanese voicing marks.
+const forSearch = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
+    .toLowerCase();
+
 /**
  * The first 8 people whose name holds what was typed. Those with a word that starts with
  * it come first.
  */
 export function namesThatFit(people: Choosable[], typed: string): Choosable[] {
-  const wanted = typed.trim().toLowerCase();
-  const starts = (one: Choosable) =>
-    one.name
-      .toLowerCase()
-      .split(/\s+/)
-      .some((word) => word.startsWith(wanted));
-  const fit = people.filter((one) => one.name.toLowerCase().includes(wanted));
-  return [...fit.filter(starts), ...fit.filter((one) => !starts(one))].slice(
-    0,
-    8,
-  );
+  const wanted = forSearch(typed.trim());
+  const starts: Choosable[] = [];
+  const rest: Choosable[] = [];
+  for (const one of people) {
+    const name = forSearch(one.name);
+    if (!name.includes(wanted)) continue;
+    if (name.split(/\s+/).some((word) => word.startsWith(wanted)))
+      starts.push(one);
+    else rest.push(one);
+  }
+  return [...starts, ...rest].slice(0, 8);
 }
 
 /** The name with its note, for a screen reader: "Ana Pereira, ana@example.com". */

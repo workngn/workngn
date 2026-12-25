@@ -73,7 +73,7 @@ const none: AgentsToAsk = { agents: [], minutes: 0, cost: 0 };
 
 type Named = Pick<Person, "name">;
 const sameName = (a: Named, b: Named) =>
-  a.name.toLowerCase() === b.name.toLowerCase();
+  a.name.normalize().toLowerCase() === b.name.normalize().toLowerCase();
 
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 const joined = (person: Person) =>

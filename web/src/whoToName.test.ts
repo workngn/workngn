@@ -112,3 +112,12 @@ test("agents come after the people, and not into a conversation", async () => {
   const talk = await list("conversation");
   expect(talk?.offered.map(({ name }) => name)).toEqual(["Bo"]);
 });
+
+test("both spellings of the same name show when each person joined", async () => {
+  const names = await offered("app", [
+    person("2", "José"),
+    person("3", "JOSE\u0301", 5),
+  ]);
+  expect(names?.[0]).toMatch(/^José, joined /);
+  expect(names?.[1]).toMatch(/^JOSE\u0301, joined /);
+});
