@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useState } from "react";
 import { MonthField, monthName } from "./AIUse";
 import { sumWords, unknownWords, workWords } from "./agentUseWords";
 import type { AgentUseAnswer, AgentUseLine, AI } from "./ai";
 import { toolNames } from "./computers";
 import { Card, Note } from "./design";
+import { followFocus } from "./focus";
 import type { Live } from "./live";
 import { useAnswer } from "./useAnswer";
 
@@ -14,15 +15,25 @@ type Props = { owner: boolean; api: AI; live: Live };
 /** What agents used, beside AI help. The server decides what this person may see. */
 export function AgentUseSection(props: Props) {
   const [month, setMonth] = useState(""); // empty means the current one, also after midnight
-  return <Month key={month} {...props} month={month} onChosen={setMonth} />;
+  const [menu] = useState(followFocus);
+  return (
+    <Month
+      menu={menu}
+      key={month}
+      {...props}
+      month={month}
+      onChosen={setMonth}
+    />
+  );
 }
 
 type MonthProps = Props & {
+  menu: Ref<HTMLSelectElement>;
   month: string;
   onChosen: (month: string) => void;
 };
 
-function Month({ owner, api, live, month, onChosen }: MonthProps) {
+function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
   const ask = useCallback(() => api.agentUse(month), [api, month]);
   const [use, , reload] = useAnswer<AgentUseAnswer>(ask, isProblem);
   useEffect(
@@ -33,11 +44,6 @@ function Month({ owner, api, live, month, onChosen }: MonthProps) {
       }),
     [live, reload],
   );
-  const menu = useRef<HTMLSelectElement>(null);
-  const loaded = use !== undefined;
-  useEffect(() => {
-    if (loaded && month) menu.current?.focus(); // it was just used, and drawn again
-  }, [loaded, month]);
   const title = owner ? "Use by agents" : "Your use of agents";
   return (
     <section className="ai-group" aria-label={title}>

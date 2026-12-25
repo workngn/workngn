@@ -15,10 +15,17 @@ export type ReadinessLine = {
 };
 type Readiness = {
   good: boolean;
+  result: string;
   lines: ReadinessLine[];
   /** Such as "Checked 14:02". Empty if the computer never looked. */
   checked: string;
 };
+
+/** Read the finding, leaving the instructions on the page. */
+function finding(line: ReadinessLine) {
+  const end = line.text.indexOf(". ");
+  return end < 0 ? line.text : line.text.slice(0, end + 1);
+}
 
 /** Says whether the programs that agents need are on a computer, and what to do if not. */
 export function readiness(
@@ -28,25 +35,33 @@ export function readiness(
 ): Readiness {
   const { tools } = computer;
   const missing = programLines(tools);
-  if (!isKnown(tools)) return { good: false, lines: missing, checked: "" };
+  if (!isKnown(tools))
+    return { good: false, result: "", lines: missing, checked: "" };
   const online = computer.status === "online";
   const time = timeOf(tools.checkedAt, now, locale);
   const checked = `${online ? "Checked" : "Last checked"} ${time}`;
   const claude = toolOn(tools, "claude");
   const key = keyLine(claude?.key);
-  if (missing.length === 0) {
+  const first = missing[0];
+  if (!first) {
     const programs = `Git and Claude Code ${claude?.version}`;
     const text = online
       ? `${programs} are installed.`
       : `${programs} were installed at the last check.`;
     return {
       good: !key,
+      result: key ? finding(key) : text,
       lines: key ? [{ text }, key] : [{ text }],
       checked,
     };
   }
   const last = key && claude?.state !== "unsupported" ? [key] : [];
-  return { good: false, lines: [...missing, ...last], checked };
+  return {
+    good: false,
+    result: finding(first),
+    lines: [...missing, ...last],
+    checked,
+  };
 }
 
 type Tools = NonNullable<Computer["tools"]>;

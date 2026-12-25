@@ -5,6 +5,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { focusOn, messageNeighbor } from "./focus";
 import type { Live } from "./live";
 import {
   addEarlier,
@@ -82,6 +83,11 @@ export function useMessages<H extends History>(
           const id = news.kind === "deleted" ? news.messageId : news.message.id;
           newsAbout.current.set(id, (newsAbout.current.get(id) ?? 0) + 1);
           const old = shown.current;
+          if (news.kind === "deleted") {
+            const row =
+              document.activeElement?.closest<HTMLElement>("[data-message-id]");
+            if (row?.dataset.messageId === id) focusOn(messageNeighbor(row));
+          }
           update((now) => applyNews(now, news));
           if (old && needsReload?.(old, news)) reload();
         }

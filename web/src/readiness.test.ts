@@ -128,3 +128,16 @@ test("the tools that agents can't use yet", () => {
   expect(say()).toBeUndefined(); // from an older runner
   expect(otherTools(undefined)).toBeUndefined();
 });
+
+test("a check announces the result or the first problem in one sentence", () => {
+  const result = (tools: unknown) =>
+    readiness({ status: "online", tools } as Computer, now).result;
+  expect(result(found)).toBe("Git and Claude Code 2.1.400 are installed.");
+  expect(result({ ...found, git: "missing" })).toBe("Git isn't installed.");
+  expect(result(but({ key: "missing" }))).toBe(
+    "There's no API key for Claude Code yet.",
+  );
+  expect(result(but({ state: "tooOld", version: "2.1.99" }))).toBe(
+    "Claude Code 2.1.99 is too old.",
+  );
+});

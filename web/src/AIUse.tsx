@@ -9,6 +9,7 @@ import {
 import { flushSync } from "react-dom";
 import type { AI, AIUseLine, UseAnswer } from "./ai";
 import { Button, Buttons, Card, ChoiceField, Field, Note } from "./design";
+import { followFocus } from "./focus";
 import type { Live } from "./live";
 import { about, dollars, tooFine, toUnits } from "./money";
 import { useAnswer } from "./useAnswer";
@@ -58,18 +59,28 @@ export function MonthField({ menu, months, month, onChosen }: MonthFieldProps) {
 /** What AI help cost. The server decides what this person may see. */
 export function UseSection(props: { owner: boolean; api: AI; live: Live }) {
   const [month, setMonth] = useState(""); // empty means the current one, also after midnight
-  return <Month key={month} {...props} month={month} onChosen={setMonth} />;
+  const [menu] = useState(followFocus);
+  return (
+    <Month
+      menu={menu}
+      key={month}
+      {...props}
+      month={month}
+      onChosen={setMonth}
+    />
+  );
 }
 
 type MonthProps = {
   owner: boolean;
   api: AI;
   live: Live;
+  menu: Ref<HTMLSelectElement>;
   month: string;
   onChosen: (month: string) => void;
 };
 
-function Month({ owner, api, live, month, onChosen }: MonthProps) {
+function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
   const ask = useCallback(() => api.use(month), [api, month]);
   const [use, , reload] = useAnswer<UseAnswer>(ask, isProblem);
   useEffect(
@@ -79,11 +90,6 @@ function Month({ owner, api, live, month, onChosen }: MonthProps) {
       }),
     [live, reload],
   );
-  const menu = useRef<HTMLSelectElement>(null);
-  const loaded = use !== undefined;
-  useEffect(() => {
-    if (loaded && month) menu.current?.focus(); // it was just used, and drawn again
-  }, [loaded, month]);
   const title = owner ? "Use of AI help" : "Your use of AI help";
   return (
     <section className="ai-group" aria-label={title}>

@@ -154,6 +154,7 @@ test("the page says what a computer needs for agents, and Bo lets it look again"
   const good = "Git and Claude Code 2.1.400 are installed.";
   await expect(listOf(bo)).toContainText(good, { timeout: 20_000 });
   await expect(listOf(bo).getByRole("status")).toHaveText(/^Checked/);
+  await expect(listOf(bo).getByRole("status")).toContainText(good);
   await expect(listOf(ana)).toContainText(good);
 
   await runner.close();

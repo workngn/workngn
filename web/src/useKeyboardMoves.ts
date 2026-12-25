@@ -21,7 +21,7 @@ type Props = {
   whereIs: (columns: Columns, id: string) => string;
   drop: (id: string, spot: Spot) => void;
   /** Focuses a card after the next redraw. A card in another column is a new element. */
-  focus: (id: string) => void;
+  focus: (id: string, destination?: Spot["status"]) => void;
   open: (id: string) => void;
   readOnly: boolean;
 };
@@ -74,13 +74,13 @@ export function useKeyboardMoves(props: Props) {
       drop(id, held.spot);
     } else if (held && key === "Escape") {
       cancel();
-      focus(id);
+      focus(id, findCard(columns, id)?.status);
     } else if (held && key.startsWith("Arrow")) {
       const spot = step(visible(shown, id), id, key);
       if (spot) {
         setPicked({ id, spot });
         say(`${whereIs(withMove(columns, id, spot), id)}.`);
-        focus(id);
+        focus(id, spot.status);
       }
     } else if (key === " " && !readOnly) {
       const from = findCard(columns, id);

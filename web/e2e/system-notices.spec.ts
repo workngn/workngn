@@ -153,3 +153,17 @@ test("a browser that blocks them says how to change that", async ({ open }) => {
   ).toBeVisible();
   await expect(ana.button("Allow notifications")).toBeHidden();
 });
+
+test("the keyboard follows the notification buttons", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await ana.page.getByRole("link", { name: /^Inbox/ }).click();
+  await ana.page.getByRole("link", { name: "Notification settings" }).click();
+  for (const name of ["1 hour", "Turn off"]) {
+    await ana.button(name).press("Enter");
+    await expect(ana.button("Turn on again")).toBeFocused();
+    await ana.page.keyboard.press("Enter");
+    await expect(ana.button("30 minutes")).toBeFocused();
+  }
+});

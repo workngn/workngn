@@ -23,3 +23,33 @@ export function onFocusLost(
     });
   };
 }
+
+/** Continue below the row that goes away, or above it at the end. */
+export function neighborOf<T>(rows: T[], row: T) {
+  const place = rows.indexOf(row);
+  if (place < 0) return;
+  return rows[place + 1] ?? rows[place - 1];
+}
+
+export function messageNeighbor(row: HTMLElement) {
+  const list = row.closest(".history") ?? row.closest(".messages");
+  return neighborOf(
+    [...(list?.querySelectorAll<HTMLElement>(".message") ?? [])],
+    row,
+  );
+}
+
+/** Share this ref between controls that replace each other. React detaches the old
+ * refs before removing the controls, while we can still tell which had focus. */
+export function followFocus() {
+  let lost = false;
+  return (control: HTMLElement | null) => {
+    if (!control) return;
+    const page = control.ownerDocument;
+    if (lost && page.activeElement === page.body) control.focus();
+    lost = false;
+    return () => {
+      if (page.activeElement === control) lost = true;
+    };
+  };
+}

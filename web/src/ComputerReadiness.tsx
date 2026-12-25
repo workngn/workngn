@@ -54,7 +54,7 @@ export function ComputerReadiness(props: {
     return () => clearTimeout(timer);
   }, [checking, answer]);
 
-  const { good, lines, checked } = readiness(computer, new Date());
+  const { good, lines, checked, result } = readiness(computer, new Date());
   const others = otherTools(computer.tools);
   const status = checking
     ? "Checking…"
@@ -70,6 +70,9 @@ export function ComputerReadiness(props: {
         {others && <p className="quiet">{others}</p>}
         <p className="quiet" role="status">
           {status}
+          {asked && asked !== answer && (
+            <span className="w-hidden-text"> {result}</span>
+          )}
         </p>
       </div>
       {props.mine && online && (

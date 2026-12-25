@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Button, Buttons, Card, Note } from "./design";
+import { followFocus } from "./focus";
 import {
   askForPermission,
   isPaused,
@@ -136,6 +137,7 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
     setSending(undefined);
     if (!result.ok) setProblem(result.message);
   }
+  const [button] = useState(followFocus);
   const { hideText } = choice;
 
   return (
@@ -150,7 +152,7 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
       </p>
       {choice.off || paused ? (
         <Buttons>
-          <Button onClick={() => choose({ off: false, hideText })}>
+          <Button ref={button} onClick={() => choose({ off: false, hideText })}>
             Turn on again
           </Button>
         </Buttons>
@@ -160,6 +162,7 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
           <Buttons>
             {pauses.map(({ name, end }) => (
               <Button
+                ref={button}
                 key={name}
                 onClick={() =>
                   choose({
@@ -174,7 +177,10 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
             ))}
           </Buttons>
           <Buttons>
-            <Button onClick={() => choose({ off: true, hideText })}>
+            <Button
+              ref={button}
+              onClick={() => choose({ off: true, hideText })}
+            >
               Turn off
             </Button>
           </Buttons>

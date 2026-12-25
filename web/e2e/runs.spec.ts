@@ -301,6 +301,26 @@ test("Ana stops an agent while it waits, and while it works", async ({
   await expect(mark).toHaveCount(0);
 });
 
+test("The log stays open while Ana reads output with the keyboard", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const laptop = newRunner();
+  const { ana } = await agentTeam(open, laptop);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await laptop.run();
+  const output = work(ana).getByRole("log").getByText("Output");
+  await output.focus();
+  await ana.page.keyboard.press("Enter");
+  await expect(work(ana).getByText("FAIL: TestPaying")).toBeVisible();
+  laptop.letAgentFinish();
+  await expect(work(ana)).toContainText("It says that it has finished.");
+  await expect(output).toBeFocused();
+  await expect(work(ana).getByText("FAIL: TestPaying")).toBeVisible();
+});
+
 test("Ana sends a message to an agent while it works", async ({
   open,
   newRunner,
