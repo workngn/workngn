@@ -1,6 +1,7 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { Message } from "./messages";
+import { type Owner, remembered } from "./remembered";
 import { failure, hasTexts, limit } from "./replies";
 
 /** What the page calls a direct message: 2 to 8 people who write to each other. */
@@ -109,14 +110,22 @@ export const isKnown = (
   (list?.ok === true && list.conversations.some((one) => one.id === id));
 
 /**
- * The conversation that was just started. The list leaves it out until its first message, so it
- * comes along with the address, also after loading the page again.
+ * The state for the page of a conversation that was just started. The list leaves it out until its
+ * first message, so it is kept for its page, also after loading that again. The state only has an
+ * ID and not the names, because the browser keeps it in its history.
  */
+export const freshState = (
+  owner: Owner,
+  conversation: Conversation,
+  store: Pick<typeof remembered, "savePage"> = remembered,
+) => ({ conversation: store.savePage(owner, conversation) });
+
 export function freshFrom(
-  state: unknown,
+  owner: Owner,
+  state: { conversation?: unknown } | null | undefined,
   id: string | undefined,
+  store: Pick<typeof remembered, "page"> = remembered,
 ): Conversation | undefined {
-  const one = (state as { conversation?: unknown } | null | undefined)
-    ?.conversation;
+  const one = store.page(owner, state?.conversation);
   return isConversation(one) && one.id === id ? one : undefined;
 }

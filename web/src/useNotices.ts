@@ -47,6 +47,7 @@ export function useNotices(props: Props) {
   );
   useEffect(() => {
     let choice: ReturnType<typeof readChoice>;
+    let isHere = true;
     const teller = createTeller({
       list: () => inbox.list(),
       isWanted: () => canShow() && isWanted(choice, Date.now()),
@@ -58,7 +59,7 @@ export function useNotices(props: Props) {
         return choice?.hideText ? withoutText(notice) : notice;
       },
       manyNotice: (count) => manyNotice(count, base),
-      claim,
+      claim: (ids) => claim({ accountId, workspaceId }, ids, () => isHere),
       show: (notice) =>
         showNotice(notice, (page) => latest.current.navigate(page)),
       wait: () => new Promise((resolve) => setTimeout(resolve, pause)),
@@ -72,11 +73,12 @@ export function useNotices(props: Props) {
       teller.changed(state.mark);
     });
     return () => {
+      isHere = false;
       unsubscribe();
       teller.stop();
       icon.end();
     };
-  }, [inbox, base, live]);
+  }, [inbox, base, live, accountId, workspaceId]);
 
   // Notifications of a channel that the person lost must not stay on the screen.
   const { channels } = props;

@@ -13,7 +13,7 @@ import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import type { Channel } from "./channels";
 import { Button, GroupSign, Icon, Note, PersonSign } from "./design";
-import type { Conversation, Direct } from "./direct";
+import { type Conversation, type Direct, freshState } from "./direct";
 import { focusOn } from "./focus";
 import type { Live } from "./live";
 import type { MemberList, Members } from "./members";
@@ -340,7 +340,10 @@ function WorkspaceWindow(
     setStarting(false);
     if (!result.ok) return setProblem(result.message);
     const { conversation } = result;
-    props.onJump(`${base}/c/${conversation.id}`, { conversation });
+    props.onJump(
+      `${base}/c/${conversation.id}`,
+      freshState({ accountId, workspaceId }, conversation),
+    );
   }
 
   const problems = [

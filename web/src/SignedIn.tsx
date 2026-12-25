@@ -25,6 +25,7 @@ import { KeptText } from "./KeptText";
 import { NotLoaded } from "./NotLoaded";
 import { Home, NotFound } from "./pages";
 import { HomeSwitcher } from "./QuickSwitcher";
+import { remembered } from "./remembered";
 import { SafetyNet, type Unsent, UnsentContext } from "./SafetyNet";
 import type { Account, Session } from "./session";
 import { type Own, onLateSave, typedIn } from "./unsaved";
@@ -100,6 +101,15 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
   );
   useEffect(() => onLateSave(reload), [reload]); // it may be a new workspace
   const list = result?.ok ? result.workspaces : undefined;
+  // Someone who left a workspace, or was removed, keeps nothing of it here.
+  useEffect(() => {
+    if (!list) return;
+    const open = new Set(list.map(({ id }) => id));
+    remembered.forget(
+      ({ accountId, workspaceId }) =>
+        accountId === account.id && !open.has(workspaceId),
+    );
+  }, [list, account.id]);
 
   // Decided once, with the first list. Later, Home is always Home, also with the back button.
   const location = useLocation();

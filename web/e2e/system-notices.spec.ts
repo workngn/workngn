@@ -53,7 +53,10 @@ const shownIn = async (...pages: Page[]) => {
 /** How many events the tabs have dealt with, shown or not. */
 const dealtWith = (page: Page) =>
   page.evaluate(
-    () => JSON.parse(localStorage.getItem("workngn-told") ?? "[]").length,
+    () =>
+      Object.entries(localStorage)
+        .filter(([key]) => key.startsWith("told."))
+        .flatMap(([, ids]) => JSON.parse(ids)).length,
   );
 
 test("Bo allows notifications, gets each one once, and pauses them", async ({

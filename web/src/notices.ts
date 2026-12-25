@@ -1,6 +1,7 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { insideApp, showInApp } from "./desktopApp";
+import { type Owner, remembered } from "./remembered";
 import { failure, limit } from "./replies";
 import type { Notice } from "./teller";
 
@@ -92,29 +93,32 @@ export function morningAfter(now: Date): Date {
   return morning;
 }
 
-const key = "workngn-told";
 const mostKept = 200;
 
 /** Takes items that no other tab of this browser has taken. */
 export function claimIn(
-  store: Pick<Storage, "getItem" | "setItem">,
+  store: Pick<typeof remembered, "list" | "saveList">,
+  owner: Owner,
   ids: string[],
 ): string[] {
-  let taken: unknown;
-  try {
-    taken = JSON.parse(store.getItem(key) ?? "[]");
-  } catch {
-    // Someone changed it. Then it starts again.
-  }
-  const old: unknown[] = Array.isArray(taken) ? taken : [];
+  const old = store.list("told", owner);
   const free = ids.filter((id) => !old.includes(id));
-  store.setItem(key, JSON.stringify([...old, ...free].slice(-mostKept)));
+  store.saveList("told", owner, [...old, ...free].slice(-mostKept));
   return free;
 }
 
-/** One tab after the other, so that two can't take the same item. */
-export const claim = (ids: string[]): Promise<string[]> =>
-  navigator.locks.request(key, () => claimIn(window.localStorage, ids));
+/**
+ * One tab after the other, so that two can't take the same item. It can wait for that, so it looks
+ * again whether the person is still here. Otherwise it would remember something after they left.
+ */
+export const claim = (
+  owner: Owner,
+  ids: string[],
+  isHere: () => boolean,
+): Promise<string[]> =>
+  navigator.locks.request("workngn-told", () =>
+    isHere() ? claimIn(remembered, owner, ids) : [],
+  );
 
 /** Changes the person's choice. It never throws. */
 export function createNoticeChoice(

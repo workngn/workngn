@@ -6,7 +6,7 @@ group: server
 order: 5
 ---
 
-Workngn runs on your own server. Everything below happens there. The server sends no usage data to us or to anyone.
+Workngn runs on your own server. The server sends no usage data to us or to anyone.
 
 ## What the server stores
 
@@ -17,6 +17,23 @@ Workngn runs on your own server. Everything below happens there. The server send
 - **Keys of AI services** that an owner connected. They are encrypted with a key that only the server has.
 
 The person who runs the server can read its database and files. Choose that person as you would for your team's email.
+
+## What the browser remembers
+
+Signing out removes what Workngn stored about you in that browser: the places you used last, your searches, and which notifications you have seen. The same happens when another person signs in, or when your session ends in another way, such as on another device. Other open tabs do the same as soon as they hear of it, so an offline tab does it once it's connected again. If you lose a workspace, everything stored about that one goes.
+
+- **Sign-in.** A cookie keeps you signed in for 30 days after your last use. "Sign out" removes it.
+- **Unsent text** is only in the memory of an open tab. If you sign out in that tab, Workngn asks first and then deletes it. If you sign out in another tab, or your session ends in another way, the tab says who was signed in and keeps the text until you close the tab. It only shows the text if you sign in again.
+- **Files.** The server tells the browser not to keep the files, messages and tickets that you open. A file you downloaded is yours to delete.
+- **What stays** says nothing about you: light or dark, how you like to see changes in code, and the parts of the page itself.
+
+Three things are out of our hands:
+
+- **The browser's history** keeps the addresses and titles of the pages you opened. A title can have the name of a channel, a ticket or an agent, for example. Your searches and the names of people in direct messages aren't in them.
+- **A tab or window with an open file** stays open when you sign out.
+- **What you let the browser save,** such as your email address or password, stays until you delete it there.
+
+**On a shared computer, use a private window, and close all private windows when you finish.** Then the history goes too.
 
 ## Who sees what
 
