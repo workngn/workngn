@@ -15,6 +15,9 @@ if (!root) throw new Error("index.html has no element with the id root");
 applyTheme(readTheme()); // before anything is drawn
 watchTouch();
 
+// Reloading closes the picture. Remove its Back step too.
+if (window.history.state?.largePicture) window.history.back();
+
 // Outside of everything that is drawn, so it survives if that breaks.
 const unsaved = createUnsaved();
 // Closing or reloading the tab would lose what isn't sent or saved, so the browser asks first.
