@@ -90,9 +90,9 @@ for (const view of ["list", "board"]) {
       await ways(ana, "View").getByRole("link", { name: "Board" }).click();
     const path = "**/tickets?older=true";
     const fail = await delayFailure(page, path);
-    await page
-      .getByRole("button", { name: /Show older tickets/ })
-      .press("Enter");
+    // The list has such a button too, until the board is there.
+    const older = view === "board" ? /older tickets in Done/ : /older tickets/;
+    await page.getByRole("button", { name: older }).press("Enter");
     await expect(main(ana)).toContainText("Loading older tickets…");
     fail();
     await expect(main(ana)).toContainText(reason);

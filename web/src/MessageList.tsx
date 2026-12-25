@@ -97,7 +97,8 @@ export function MessageList(props: Props) {
           {props.earlierLabel}
         </Button>
       )}
-      {loading && <Loading />}
+      {/* Not for earlier ones: the messages on the page would jump down and back. */}
+      {loading && !history && <Loading />}
       {problem && <Note kind="problem">{problem}</Note>}
       {nothing && props.empty && (
         <EmptyState

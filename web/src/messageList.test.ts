@@ -94,7 +94,7 @@ test("earlier messages come with a button, or a reason why not", () => {
   expect(html).toMatch(
     /class="w-button"[^>]*aria-disabled="true"[^>]*>Show earlier|aria-disabled="true"[^>]*class="w-button"[^>]*>Show earlier/,
   );
-  expect(html).toContain("w-state");
+  expect(html).not.toContain("w-state");
   expect(html).toMatch(/w-note-problem" role="alert".*No connection\./);
 });
 
