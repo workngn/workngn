@@ -90,7 +90,7 @@ export function ChannelMessages(props: Props) {
     () => onNew?.(history && newFrom ? { from: newFrom, history } : undefined),
     [onNew, history, newFrom],
   );
-  const { held, hold } = useHeld(live);
+  const { held, hold } = useHeld(live, outbox, source.place);
   const area = useRef<HTMLDivElement>(null);
   useGoTo({
     goTo: props.goTo,
@@ -142,6 +142,7 @@ export function ChannelMessages(props: Props) {
           newFrom={newFrom}
           row={(message, follows) => (
             <MessageRow
+              edits={{ outbox, place: source.place }}
               message={message}
               follows={follows}
               mine={message.author.id === accountId}
@@ -194,10 +195,14 @@ type HiddenProps = { replies: HiddenReply[]; linkTo: ThreadLink["linkTo"] };
 function HiddenReplies({ replies, linkTo }: HiddenProps) {
   return (
     <ul className="hidden-replies">
-      {replies.map(({ threadId, text, unsent }) => (
+      {replies.map(({ threadId, text, unsent, edit }) => (
         <li key={threadId}>
           <Link className={unsent ? "problem" : ""} {...linkTo(threadId)}>
-            {unsent ? "Your reply wasn't sent" : "You didn't finish a reply"}
+            {edit
+              ? "You didn't finish an edit"
+              : unsent
+                ? "Your reply wasn't sent"
+                : "You didn't finish a reply"}
           </Link>
           <span className="quiet">{text}</span>
         </li>

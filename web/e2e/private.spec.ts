@@ -269,6 +269,28 @@ test("late answers don't change who sees a channel", async ({ open }) => {
   await expect(isGone(bo)).toBeVisible();
 });
 
+test("a half edit is stored no longer once Bo loses the channel", async ({
+  open,
+}) => {
+  const { bo, people } = await startPlans(open);
+  const { page } = bo;
+  const box = page.getByLabel("Message #plans");
+  await box.fill("The offer");
+  await box.press("Enter");
+  await bo.hasSentAll();
+  await bo.message("The offer").hover();
+  await bo
+    .message("The offer")
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
+  await page.getByLabel("Edit message").fill("The offer is 40");
+  const stored = () => page.evaluate(() => JSON.stringify(sessionStorage));
+  expect(await stored()).toContain("The offer is 40");
+  await people.remove("Bo");
+  await expect(isGone(bo)).toBeVisible();
+  await expect.poll(stored).not.toContain("The offer");
+});
+
 test("trying again after a lost answer creates only one channel", async ({
   open,
 }) => {

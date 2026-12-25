@@ -8,7 +8,7 @@ import {
   type SendResult,
 } from "./messages";
 
-import { type Chosen, toBox } from "./naming";
+import { type Chosen, toBox, type Written } from "./naming";
 import type { Somebody } from "./people";
 import {
   createUploads,
@@ -35,6 +35,16 @@ export type Draft = {
   names?: Chosen[]; // in the text, see naming.ts
   files?: string[]; // the names of the files that wait with it
 };
+/** The same message can be open in both a channel and its thread. */
+export type Edit = Written & {
+  place: Place;
+  original: Message;
+  seen: string; // the text they agreed to replace
+};
+
+export const editKey = (place: Place, id: string) =>
+  `${place.threadId ?? place.channelId}/${id}`;
+
 /** What stands for a draft in a list: its text, or the names of its files. */
 export const wordsOf = (draft: Pick<Draft, "text" | "files"> | undefined) =>
   draft?.text.trim() ? draft.text : (draft?.files ?? []).join(", ");
@@ -88,10 +98,15 @@ export function createOutbox(
   for (const draft of before?.drafts ?? [])
     drafts.set(keyOf(draft.place), draft);
 
+  let edits = before?.edits ?? [];
+  const edit = (place: Place, id: string) =>
+    edits.find((one) => belongsTo(one.place, place) && one.original.id === id);
+
   function save() {
     keeper?.write({
       entries: entries.filter((one) => !one.sent).map(asKept),
       drafts: [...drafts.values()],
+      edits,
       waiting: uploads?.kept() ?? [],
     });
   }
@@ -218,6 +233,19 @@ export function createOutbox(
   return {
     uploads,
     draft: draftAt,
+    edit,
+    edits: (): readonly Edit[] => edits,
+    keepEdit(next: Edit) {
+      const old = edit(next.place, next.original.id);
+      edits = [...edits.filter((one) => one !== old), next];
+      save();
+    },
+    clearEdits(remove: (one: Edit) => boolean) {
+      const left = edits.filter((one) => !remove(one));
+      if (left.length === edits.length) return;
+      edits = left;
+      save();
+    },
     /** The listeners don't hear about it, because it happens with every key. */
     keepDraft(place: Place, draft: Draft) {
       if (draft.text || draft.alsoInChannel)
@@ -324,7 +352,12 @@ export const unsentPlaces = (entries: readonly Outgoing[]) =>
   new Set(entries.flatMap((one) => (one.problem ? one.channelId : [])));
 
 /** A reply that couldn't be sent, or isn't finished. */
-export type HiddenReply = { threadId: string; text: string; unsent: boolean };
+export type HiddenReply = {
+  threadId: string;
+  text: string;
+  unsent: boolean;
+  edit?: true;
+};
 
 /**
  * The replies in a channel that nothing on the page leads to, because the first message of
@@ -342,11 +375,17 @@ export function hiddenReplies(
     { channelId: channel, threadId }: Place,
     text: string,
     unsent: boolean,
+    edit = false,
   ) {
     if (channel !== channelId || threadId === undefined) return;
     if (threadId === openThread || shown.has(threadId)) return;
-    if (text.trim() && !found.has(threadId))
-      found.set(threadId, { threadId, text, unsent });
+    if ((edit || text.trim()) && !found.has(threadId))
+      found.set(threadId, {
+        threadId,
+        text,
+        unsent,
+        ...(edit && { edit: true }),
+      });
   }
   for (const entry of outbox.entries())
     if (entry.problem)
@@ -360,5 +399,6 @@ export function hiddenReplies(
       );
   for (const { place, ...draft } of outbox.drafts())
     look(place, wordsOf(draft), false);
+  for (const { place, text } of outbox.edits()) look(place, text, false, true);
   return [...found.values()];
 }

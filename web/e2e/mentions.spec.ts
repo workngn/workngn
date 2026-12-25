@@ -147,3 +147,34 @@ test("Bo stays easy to find with 300 channels and 200 members", async ({
   await expect(writeBox).toHaveValue("@Bo ");
   await page.unrouteAll({ behavior: "ignoreErrors" }); // one may still be on its way
 });
+
+test("an edit keeps the chosen person through Back, Forward and a reload", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = ana;
+  await ana.say("Thank you");
+  const row = ana.message("Thank you");
+  await row.hover();
+  await row.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByLabel("Edit message");
+  await edit.pressSequentially(" @b");
+  await expect(list(ana).getByRole("option")).toHaveText([/Bo$/]);
+  await edit.press("Enter");
+  await page.getByRole("link", { name: "Members" }).click();
+  await page.goBack();
+  await expect(edit).toHaveValue("Thank you @Bo ");
+  await page.goForward();
+  await expect(edit).toHaveCount(0);
+  await page.getByRole("link", { name: "general" }).first().click();
+  await expect(edit).toHaveValue("Thank you @Bo ");
+  await page.reload();
+  await expect(edit).toHaveValue("Thank you @Bo ");
+  await expect(told(ana, "This tells Bo.")).toBeVisible();
+  await edit.press("Enter");
+  await expect(name(bo, "@Bo")).toHaveClass(/w-mention-me/);
+  await expect(edit).toHaveCount(0);
+  await page.reload();
+  await expect(name(ana, "@Bo")).toBeVisible();
+  await expect(edit).toHaveCount(0);
+});

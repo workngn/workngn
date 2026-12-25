@@ -478,3 +478,62 @@ test("only a successful send is announced, once even if it arrived live first", 
   expect(said).toHaveBeenCalledTimes(2);
   stop();
 });
+
+test("edits survive a reload separately from drafts and only in their own place", () => {
+  const tab = memory();
+  const store = createRemembered(memory, () => tab);
+  const open = (accountId = "ana") =>
+    createOutbox(
+      async () => away,
+      () => true,
+      undefined,
+      createKeeper({ accountId, workspaceId: "w" }, () => true, store),
+    );
+  const place = { channelId: "general", threadId: "t" };
+  const original = {
+    id: "m",
+    number: 2,
+    author: { id: "ana", name: "Ana" },
+    text: "Hi",
+    sentAt: "2027-01-02T09:12:00Z",
+  };
+  const edit = {
+    place,
+    original,
+    seen: "Hi",
+    text: "Hi @Bo",
+    names: [{ start: 3, name: "Bo", id: "bo" }],
+  };
+  const old = open();
+  old.keepDraft(place, { text: "Reply", alsoInChannel: false });
+  old.keepEdit(edit);
+  expect(open("bo").edits()).toEqual([]);
+  const now = open();
+  expect(now.edit(place, "m")).toEqual(edit);
+  expect(now.edit({ channelId: "general" }, "m")).toBeUndefined();
+  expect(now.draft(place)?.text).toBe("Reply");
+  const first = now.edit(place, "m");
+  now.keepEdit({ ...edit, text: "Hi @Bo!" });
+  now.clearEdits((one) => one === first);
+  expect(open().edit(place, "m")?.text).toBe("Hi @Bo!");
+  now.discardDraft(place);
+  now.clearEdits((one) => one.place.channelId === "general");
+  expect(tab.length).toBe(0);
+});
+
+test("a missing thread still leads to its unfinished edit", () => {
+  const { outbox } = setup();
+  const place = { channelId: "a", threadId: "t" };
+  const original = {
+    id: "m",
+    number: 2,
+    author: { id: "1", name: "Ana" },
+    text: "Hi",
+    sentAt: "2027-01-02T09:12:00Z",
+  };
+  outbox.keepEdit({ place, original, seen: "Hi", text: "Better", names: [] });
+  expect(hiddenReplies(outbox, "a", new Set(), undefined)).toMatchObject([
+    { threadId: "t", text: "Better" },
+  ]);
+  expect(hiddenReplies(outbox, "a", new Set(), "t")).toEqual([]);
+});

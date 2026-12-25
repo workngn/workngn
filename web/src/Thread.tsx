@@ -4,7 +4,13 @@ import { SendButton } from "./design";
 import type { Live } from "./live";
 import { MessageList } from "./MessageList";
 import { focusAtEnd, MessageRow } from "./MessageRow";
-import { type Message, type Messages, type Thread, withHeld } from "./messages";
+import {
+  asDeleted,
+  type Message,
+  type Messages,
+  type Thread,
+  withHeld,
+} from "./messages";
 import { type Outbox, wordsOf } from "./outbox";
 import { useTicketCards } from "./TicketText";
 import {
@@ -112,9 +118,11 @@ export function ThreadMessages(props: Props) {
     failed.current = failure !== undefined;
   }, [failure]);
 
-  const { held, hold } = useHeld(live);
+  const { held, hold } = useHeld(live, outbox, source.place);
   const row = (message: Message, follows = false) => (
     <MessageRow
+      key={message.id}
+      edits={{ outbox, place: source.place }}
       message={message}
       follows={follows}
       mine={message.author.id === accountId}
@@ -166,6 +174,13 @@ export function ThreadMessages(props: Props) {
             {failure}
           </p>
         )}
+        {/* Once the last reply goes, the server no longer has the thread. */}
+        {failure === "This message doesn't exist, or it was deleted." &&
+          held.length > 0 && (
+            <ol className="messages">
+              {held.map((message) => row(asDeleted(message)))}
+            </ol>
+          )}
         {gone && (
           <p tabIndex={-1} ref={keepFocus}>
             This message was deleted.

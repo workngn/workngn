@@ -135,7 +135,7 @@ export function useMessages<H extends History>(
   const [problem, setProblem] = useState("");
   /** Loads the messages before the first one. "onArrival" runs just before they are drawn. */
   async function loadEarlier(onArrival: () => void) {
-    if (loading) return;
+    if (loading || heard.current) return;
     const before = history?.messages[0]?.number;
     setLoading(true);
     setProblem("");
@@ -151,6 +151,23 @@ export function useMessages<H extends History>(
     onArrival();
     update((old) => addEarlier(old, before, answer, news));
   }
+
+  // Check older edits against the server too. A missing row may just be on the next page.
+  useEffect(() => {
+    const first = history?.messages[0];
+    if (!first || !history.earlier || loading || problem) return;
+    if (
+      outbox
+        .edits()
+        .some(
+          ({ place: where, original }) =>
+            belongsTo(where, place) &&
+            original.id !== place.threadId &&
+            original.number < first.number,
+        )
+    )
+      void loadEarlier(() => {});
+  });
 
   return {
     history,

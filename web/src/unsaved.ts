@@ -3,7 +3,7 @@ import type { Agents } from "./agents";
 import { createKeeper } from "./keptUnsent";
 import type { NewMessage, SendResult } from "./messages";
 import { createNewTickets, type NewTickets } from "./newTickets";
-import { createOutbox, type Outbox, wordsOf } from "./outbox";
+import { createOutbox, editKey, type Outbox, wordsOf } from "./outbox";
 import { createProjectChanges } from "./projectChanges";
 import { remembered } from "./remembered";
 import { createSkillForms, type SkillForms } from "./skillForms";
@@ -15,6 +15,7 @@ import type { FileApi } from "./uploads";
 /** A text from a form that was never sent. */
 export type Typed = {
   label: string;
+  edit?: string;
   text: string;
   isSaved?: () => boolean; // the answer to its form can come after the page closed
   isGone?: () => boolean; // whether its form went away
@@ -71,7 +72,17 @@ function createOwn(accountId: string) {
       .concat([...agents.values()].flatMap((one) => one.texts()))
       .concat([...skills.values()].flatMap((one) => one.texts()))
       .concat([...ticketEdits.values()].flatMap((one) => one.drafts()));
-    typed = typed.concat(fields.filter(({ text }) => !drafts.includes(text)));
+    // An open edit now stands with the other texts to copy on return.
+    const captured = fields.filter((one) => !drafts.includes(one.text));
+    const edits = new Set(
+      captured.flatMap((one) => (one.edit ? [one.edit] : [])),
+    );
+    if (edits.size)
+      for (const outbox of outboxes.values())
+        outbox.clearEdits((one) =>
+          edits.has(editKey(one.place, one.original.id)),
+        );
+    typed = typed.concat(captured);
   }
 
   return {
@@ -88,6 +99,8 @@ function createOwn(accountId: string) {
     /** For the workspaces that the person still has. Of the others, nothing is stored any more. */
     storeOnly(open: ReadonlySet<string>) {
       isLost = (workspaceId) => !open.has(workspaceId);
+      for (const [id, outbox] of outboxes)
+        if (isLost(id)) outbox.clearEdits(() => true);
     },
     /**
      * For a part of the page that breaks while the rest stays. Call it before the part goes away,
@@ -186,6 +199,7 @@ function createOwn(accountId: string) {
       [...skills.values()].every((one) => one.texts().length === 0) &&
       [...outboxes.values()].every(
         (one) =>
+          one.edits().length === 0 &&
           one.entries().every((entry) => entry.sent) &&
           one.drafts().every((draft) => !wordsOf(draft).trim()),
       ),
@@ -195,7 +209,7 @@ function createOwn(accountId: string) {
 type Field = Pick<
   HTMLInputElement,
   "isConnected" | "type" | "value" | "defaultValue"
->;
+> & { dataset?: { edit?: string } };
 
 /** The texts that someone typed in these fields and that aren't saved. Never a password. */
 export function typedIn<T extends Field>(
@@ -208,6 +222,7 @@ export function typedIn<T extends Field>(
     .filter((field) => field.value !== field.defaultValue)
     .map((field) => ({
       label: labelOf(field),
+      edit: field.dataset?.edit,
       text: field.value,
       isSaved: () => field.value === field.defaultValue,
       isGone: () => !field.isConnected,

@@ -1,13 +1,19 @@
 import { useCallback, useEffect, useState } from "react";
 import type { Live } from "./live";
 import { asDeleted, type Message } from "./messages";
+import { belongsTo, type Outbox, type Place } from "./outbox";
 
 /**
  * Remembers the messages that the person is changing. If one is deleted elsewhere meanwhile, the
- * page still shows its row, because what they wrote is only there. See withHeld.
+ * page still shows its row, even after a reload. See withHeld.
  */
-export function useHeld(live: Live) {
-  const [held, setHeld] = useState<readonly Message[]>([]);
+export function useHeld(live: Live, outbox: Outbox, place: Place) {
+  const [held, setHeld] = useState<readonly Message[]>(() =>
+    outbox
+      .edits()
+      .filter((one) => belongsTo(one.place, place))
+      .map((one) => one.original),
+  );
   const hold = useCallback((message: Message, on: boolean) => {
     setHeld((old) => {
       const others = old.filter(({ id }) => id !== message.id);
