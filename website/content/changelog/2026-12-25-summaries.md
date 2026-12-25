@@ -11,6 +11,6 @@ An owner of the workspace connects an AI service with a key of their own, and tu
 - **Catch up on a thread.** Choose "Summarize" above it.
 - **Catch up on a channel.** When five or more messages are new, "Summarize new messages" appears.
 - **Check every point.** Each one leads to the messages it came from. AI can be wrong, and the summary says so. Only you can see it.
-- **You are asked before text is sent.** The question names the company and what it gets. Direct messages are never sent, and private channels are left out unless [an owner and someone in the channel](/changelog/ai-in-private-channels/) say yes.
+- **You are asked before text is sent.** The question names the company and what it gets. Direct messages are never sent, and private channels are left out unless an owner and someone in the channel both agree. Read how to [turn on AI help in private channels](/changelog/ai-in-private-channels/).
 
 Each summary costs money at the AI company. Owners set a limit for each month, and AI help stops when it's reached.
