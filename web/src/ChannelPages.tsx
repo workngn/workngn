@@ -29,6 +29,7 @@ import { backToWriter } from "./MessageList";
 import type { Messages, Thread } from "./messages";
 import { NameForm } from "./NameForm";
 import { NewChannel } from "./NewChannel";
+import { channelNameProblem } from "./nameProblem";
 import type { Outbox } from "./outbox";
 import { createChannelPeople } from "./people";
 import { ThreadMessages } from "./Thread";
@@ -388,6 +389,7 @@ function ChannelSettings(props: SettingsProps) {
           title="Rename this channel"
           button="Rename"
           hint={nameHint}
+          checkName={channelNameProblem}
           startName={name}
           send={(newName, from) => api.rename(id, newName, from)}
           onDone={save}

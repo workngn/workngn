@@ -1,4 +1,5 @@
 import { newId } from "./messages";
+import { skillNameProblem } from "./nameProblem";
 import type { Skill, SkillContent, SkillFile, Skills } from "./skills";
 
 /** The key of the form for a new skill. All others have the ID of their skill. */
@@ -90,6 +91,7 @@ export function createSkillForms(
       const sent = drafts.get(key);
       if (!sent || sent.busy) return undefined;
       const { id, name, content, from } = sent;
+      if (from === 0 && skillNameProblem(name)) return undefined;
       put(key, { ...sent, busy: true, problem: undefined });
       const result = await (from === 0
         ? api.create({ id, name, content })

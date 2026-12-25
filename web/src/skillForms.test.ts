@@ -126,3 +126,19 @@ test("only unsaved changes need a question, including a file's name or text", ()
   forms.edit(skill.id, { content }, { ...now, content: saved });
   expect(changedSkill(forms.read(skill.id))).toBe(true);
 });
+
+test("a long skill name stays whole until it fits", async () => {
+  const { api, forms, answer } = setup();
+  const name = "a".repeat(64);
+  forms.edit(newSkill, { name: `${name}b`, content });
+  const blocked = forms.save(newSkill);
+  expect(api.create).not.toHaveBeenCalled();
+  expect(await blocked).toBeUndefined();
+  expect(forms.read(newSkill)?.name).toBe(`${name}b`);
+
+  forms.edit(newSkill, { name });
+  const saved = forms.save(newSkill);
+  expect(api.create).toHaveBeenCalledWith(expect.objectContaining({ name }));
+  answer({ ok: true, skill: { ...skill, name } });
+  expect(await saved).toMatchObject({ complete: true });
+});

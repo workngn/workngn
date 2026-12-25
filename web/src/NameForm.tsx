@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Field, Note } from "./design";
 import { Meanwhile } from "./Meanwhile";
+import { nameProblem } from "./nameProblem";
 import { useSubmit } from "./useSubmit";
 
 type Props<Success> = {
@@ -9,6 +10,7 @@ type Props<Success> = {
   /** Another button is the main one of this screen. */
   second?: boolean;
   hint?: string;
+  checkName?: (name: string) => string | undefined;
   startName?: string;
   /** "from" is the name that the new one started from. */
   send: (
@@ -20,7 +22,7 @@ type Props<Success> = {
 
 /** Asks for the name of a workspace or channel, to create or rename one. */
 export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
-  const { startName } = props;
+  const { startName, checkName = nameProblem } = props;
   const [first] = useState(startName);
   const box = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState<string>(); // only what is different
@@ -41,6 +43,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
     box.current.defaultValue = startName;
     box.current.value = startName;
   }, [typed, startName]);
+  const nameError = checkName(typed ?? "");
   const conflict =
     !busy &&
     typed !== undefined &&
@@ -56,7 +59,9 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
   return (
     <form
       className="name-form"
-      onSubmit={(event) => (conflict ? event.preventDefault() : submit(event))}
+      onSubmit={(event) =>
+        conflict || nameError ? event.preventDefault() : submit(event)
+      }
     >
       <h2>{props.title}</h2>
       {conflict && (
@@ -84,7 +89,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
           setTyped(text === startName ? undefined : text);
           setFrom(text === startName ? undefined : (from ?? startName));
         }}
-        maxLength={80}
+        problem={nameError}
         autoComplete="off"
         required
       />
@@ -92,7 +97,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
       <Button
         type="submit"
         kind={props.second ? "plain" : "main"}
-        aria-disabled={busy || conflict}
+        aria-disabled={busy || conflict || !!nameError}
       >
         {props.button}
       </Button>
