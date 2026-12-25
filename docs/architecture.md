@@ -767,7 +767,7 @@ It takes two decisions. An owner who belongs to the channel can make both. [priv
 | A request to an AI service | Send it through `internal/ai/`, never directly. Test it against the fake service in `internal/aitest/`, never a real one |
 | A decision | Add the next numbered note in `docs/decisions/` |
 
-Then open a pull request. GitHub runs the parts of `make check` for it that your change can affect, and builds what people get: the server, the runner and the Docker image. Every night it checks everything on `main`, and rehearses a release without publishing it. The [contributing guide](../CONTRIBUTING.md#4-check-it) says what to run yourself.
+Then open a pull request. GitHub runs the parts of `make check` for it that your change can affect, and builds what people get: the server, the runner, the Docker image, and the desktop app for Mac and Linux. Every night it checks everything on `main`, and rehearses a release without publishing it. The [contributing guide](../CONTRIBUTING.md#4-check-it) says what to run yourself.
 
 ### Which browser tests run in WebKit too
 

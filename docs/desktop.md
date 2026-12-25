@@ -93,7 +93,7 @@ You need a Mac (or Linux, [see below](#on-linux)), Go, Rust 1.101.0 and Tauri's 
 | `desktop/check.sh front` | One test that works only in front. It takes the screen for some seconds |
 | `node desktop/icons/make.mjs`, `node desktop/installer-background/make.mjs` | Draw the icons and the picture behind the installer again, after the logo changes |
 
-Run `make desktop-check` after every change in `desktop/`, or to the colors, parts or fonts in `web/src/design/`. `make check` leaves it out, because it needs Rust. On GitHub, a maintainer starts "Desktop app" under "Actions" by hand.
+Run `make desktop-check` after every change in `desktop/`, or to the colors, parts or fonts in `web/src/design/`. `make check` leaves it out, because it needs Rust. On GitHub, a pull request that can break the app builds it for one kind of Mac and one of Linux, and each night builds all. The attacks on a Mac run only here, or when a maintainer starts "Desktop app" under "Actions" by hand.
 
 **The attacks** start the real app, as "Workngn Test" with settings of its own, and let it open a hostile server on this computer. The page tries every request, files, the camera, new windows, other servers, and links that lead elsewhere, and reports what worked. Your own app and its sign-in aren't touched, and no browser opens.
 
