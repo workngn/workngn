@@ -16,7 +16,7 @@ import {
   stopsAgent,
 } from "./suggestions";
 import { useTicketNews } from "./TicketPages";
-import type { Run, Ticket, Tickets } from "./tickets";
+import type { Run, Ticket, TicketResult, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
 import "./suggestions.css";
 
@@ -25,6 +25,10 @@ const isProblem = (result: SuggestionList) => !result.ok;
 type Props = {
   ticketId: string;
   status: Ticket["status"];
+  acceptMove: (
+    status: Ticket["status"],
+    accept: () => Promise<TicketResult>,
+  ) => Promise<TicketResult>;
   runs: Run[]; // the ticket's
   base: string; // the workspace's address, such as "/w/123"
   home: string; // the project's home channel, which the news about its tickets belong to
@@ -58,9 +62,15 @@ export function TicketSuggestions(props: Props) {
     sending.current = true;
     setBusy(true);
     setProblem("");
-    const saved = await api.suggestions.decide(ticketId, one.id, decision);
+    const save = () => api.suggestions.decide(ticketId, one.id, decision);
+    const status = one.changes.find((change) => change.field === "status")?.to;
+    const saved =
+      decision === "accept" && status
+        ? await props.acceptMove(status as Ticket["status"], save)
+        : await save();
     sending.current = false;
     setBusy(false);
+    if (!saved.ok && !saved.message) return;
     reload();
     if (!saved.ok) {
       setProblem(saved.message);

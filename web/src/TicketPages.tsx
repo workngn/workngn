@@ -44,7 +44,7 @@ import type { Outbox } from "./outbox";
 import type { Project, ProjectList } from "./projects";
 import { RowLink } from "./RowLink";
 import { placeOfRun } from "./runWords";
-import { StartQuestion, useStartQuestion } from "./StartQuestion";
+import { TicketQuestion, useTicketQuestion } from "./StartQuestion";
 import { ThreadMessages } from "./Thread";
 import { ThreadAnswersContext } from "./ThreadAnswers";
 import {
@@ -460,24 +460,25 @@ export function OpenTicket(props: OpenProps) {
     (runs: Run[], again: () => void) => setWork({ runs, reload: again }),
     [],
   );
-  const [change, asked] = useStartQuestion(api);
+  const [change, asked] = useTicketQuestion(api);
   const show = (ticket: Ticket) =>
     setResult((old) => {
       const saved = { ok: true, ticket } as const;
       return old ? newer(old, saved) : saved;
     });
-  async function send(changes: TicketChanges) {
-    const saved = await change(id, changes);
-    if (saved.ok) show(saved.ticket);
-    else reload(); // the ticket may be gone, or not what the page shows
-    return saved;
-  }
   if (!result) return <Loading />;
   if (!result.ok && !result.missing)
     return <LoadProblem message={result.message} />;
   if (!result.ok || result.ticket.projectId !== project.id)
     return <TicketNotFound base={base} />;
   const { ticket } = result;
+  const runs = work.runs === none ? undefined : work.runs;
+  async function send(changes: TicketChanges) {
+    const saved = await change(ticket, changes, runs);
+    if (saved.ok) show(saved.ticket);
+    else reload(); // the ticket may be gone, or not what the page shows
+    return saved;
+  }
   const name = nameOf(project, ticket);
   const channel = channels.find((one) => one.id === ticket.channelId);
   const home = channels.find((one) => one.id === project.homeChannelId);
@@ -510,7 +511,7 @@ export function OpenTicket(props: OpenProps) {
                 ) : (
                   <TicketChoices
                     question={
-                      asked && <StartQuestion asked={asked} name={name} />
+                      asked && <TicketQuestion asked={asked} name={name} />
                     }
                     ticket={ticket}
                     send={send}
@@ -547,6 +548,9 @@ export function OpenTicket(props: OpenProps) {
         </TicketTexts>
         {!readOnly && (
           <TicketSuggestions
+            acceptMove={(status, accept) =>
+              change(ticket, { status }, runs, accept)
+            }
             ticketId={id}
             status={ticket.status}
             runs={work.runs}

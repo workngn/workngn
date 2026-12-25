@@ -372,9 +372,14 @@ function ChannelSettings(props: SettingsProps) {
             />
           )}
           {!channel.archived && (
-            <ActionButton send={() => api.archive(id)} onDone={save}>
-              Archive channel
-            </ActionButton>
+            <AskFirst
+              button="Archive channel"
+              text={`Archive #${name}? The channel becomes read-only. Any waiting, working or paused runs in its projects will stop.`}
+              yes="Archive channel"
+              keep="Keep channel open"
+              send={() => api.archive(id)}
+              onDone={save}
+            />
           )}
         </div>
       )}

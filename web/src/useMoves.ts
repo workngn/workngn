@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { Spot } from "./board";
-import type { Ticket, TicketResult, Tickets } from "./tickets";
+import type { Ticket, TicketResult } from "./tickets";
 
 type Waiting = { spot: Spot; slow: boolean };
 type Refused = { message: string; version: number };
@@ -12,7 +12,7 @@ const slowAfter = 500; // milliseconds before a card says that it is being saved
  * other, because a card can go below another one that was moved just before.
  */
 export function useMoves(
-  change: Tickets["change"],
+  change: (ticket: Ticket, spot: Spot) => Promise<TicketResult>,
   onSaved: (ticket: Ticket) => void,
   onRefused: () => void,
 ) {
@@ -40,7 +40,7 @@ export function useMoves(
       slowAfter,
     );
     last.current = last.current.then(async () => {
-      const result: TicketResult = await change(id, spot);
+      const result: TicketResult = await change(ticket, spot);
       window.clearTimeout(timer);
       if (result.ok) onSaved(result.ticket);
       // If the card was moved again meanwhile, that move is still waiting.

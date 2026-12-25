@@ -43,7 +43,7 @@ import { columnForm, type NewTickets } from "./newTickets";
 import { FindProject } from "./ProjectPages";
 import type { Project } from "./projects";
 import { SafetyNet } from "./SafetyNet";
-import { StartQuestion, useStartQuestion } from "./StartQuestion";
+import { TicketQuestion, useTicketQuestion } from "./StartQuestion";
 import { TicketFilters, useFilter } from "./TicketFilters";
 import { LabelTags, useLabels } from "./TicketLabels";
 import {
@@ -93,7 +93,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
     setResult((old) =>
       old?.ok ? { ...old, tickets: putTicket(old.tickets, ticket, add) } : old,
     );
-  const [change, asked] = useStartQuestion(api);
+  const [change, asked] = useTicketQuestion(api);
   const open = useOpenCard(`${address}/board`);
   const tickets = result?.ok ? result.tickets : [];
   const shown = tickets.find((one) => one.id === open.id);
@@ -128,7 +128,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
           <CantShow title="The board can't be shown" message={result.message} />
         )}
         {asked && (
-          <StartQuestion asked={asked} name={nameOfId(asked.ticketId)} />
+          <TicketQuestion asked={asked} name={nameOfId(asked.ticketId)} />
         )}
         {result?.ok && (
           <Cards
@@ -224,7 +224,7 @@ type CardsProps = {
   moreTickets: ReturnType<typeof useProjectTickets>["moreTickets"];
   project: Project;
   forms: NewTickets;
-  change: TicketPageProps["api"]["change"];
+  change: ReturnType<typeof useTicketQuestion>[0];
   show: (ticket: Ticket, add?: boolean) => void;
   reload: () => void;
   open: ReturnType<typeof useOpenCard>;
@@ -245,11 +245,11 @@ function Cards(props: CardsProps) {
   const { tickets, project, forms, open, readOnly } = props;
   const [said, setSaid] = useState("");
   const moves = useMoves(
-    async (id, spot) => {
-      const result = await props.change(id, spot);
+    async (ticket, spot) => {
+      const result = await props.change(ticket, spot);
       // After Cancel, there is nothing to explain, but the card goes back.
       if (!result.ok && !result.message)
-        setSaid(`${nameById(id)} stays where it was.`);
+        setSaid(`${nameById(ticket.id)} stays where it was.`);
       return result;
     },
     props.show,

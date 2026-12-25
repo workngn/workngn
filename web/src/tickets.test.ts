@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { changeWithQuestions } from "./StartQuestion";
 import { createTickets, holds, newer, type Ticket } from "./tickets";
 
 const url = "http://test.local";
@@ -237,4 +238,130 @@ test("the ticket of a thread", async () => {
   expect(await added.sent()).toBe(
     'POST /projects/p/tickets {"id":"t","title":"Login fails","thread":{"channelId":"c","messageId":"m"}}',
   );
+});
+
+const assigned = {
+  ...ticket,
+  assignee: { kind: "agent", id: "a", name: "Claude" },
+} as const;
+const run = {
+  agent: { id: "a", name: "Claude" },
+  state: "waiting",
+  stopping: false,
+} as const;
+
+test("a no keeps the ticket and the agent's work unchanged", async () => {
+  const api = { change: vi.fn(), preview: vi.fn(), runs: vi.fn() };
+  const ask = vi.fn();
+  for (const state of ["waiting", "working", "paused"] as const) {
+    api.runs.mockResolvedValue({ ok: true, runs: [{ ...run, state }] });
+    for (const changes of [
+      { status: "done" },
+      { status: "cancelled" },
+      { assigneeId: "b" },
+      { assigneeId: "" },
+      { agentId: "other" },
+    ] as const) {
+      ask.mockClear();
+      expect(await changeWithQuestions(api, assigned, changes, ask)).toEqual({
+        ok: false,
+        message: "",
+      });
+      expect(ask).toHaveBeenCalledWith({ stop: "Claude" });
+      expect(api.change).not.toHaveBeenCalled();
+    }
+  }
+});
+
+test("only a move that can stop work checks runs, and a yes keeps the drop position", async () => {
+  const api = {
+    change: vi.fn().mockResolvedValue({ ok: true, ticket }),
+    preview: vi.fn(),
+    runs: vi.fn(),
+  };
+  const ask = vi.fn().mockResolvedValue(true);
+  const move = { status: "done", place: { above: "next" } } as const;
+  await changeWithQuestions(api, ticket, move, ask);
+  await changeWithQuestions(api, assigned, { priority: "low" }, ask);
+  await changeWithQuestions(api, assigned, { agentId: "a" }, ask);
+  await changeWithQuestions(api, assigned, { status: assigned.status }, ask);
+  expect(api.runs).not.toHaveBeenCalled();
+  for (const state of ["finished", "failed", "interrupted", "stopped"]) {
+    api.runs.mockResolvedValue({ ok: true, runs: [{ ...run, state }] });
+    await changeWithQuestions(api, assigned, move, ask);
+  }
+  expect(ask).not.toHaveBeenCalled();
+  expect(api.change).toHaveBeenCalledTimes(8);
+  api.change.mockClear();
+  api.runs.mockResolvedValue({ ok: true, runs: [run] });
+  await changeWithQuestions(api, assigned, move, ask);
+  expect(ask).toHaveBeenCalledOnce();
+  expect(api.change).toHaveBeenCalledExactlyOnceWith("t", move);
+});
+
+test("exactly the moves that stop the agent ask", async () => {
+  const asksFor = async (state: string, stopping = false) => {
+    const asked: string[] = [];
+    for (const status of [
+      "backlog",
+      "in_progress",
+      "in_review",
+      "done",
+      "cancelled",
+    ] as const) {
+      const api = { change: vi.fn(), preview: vi.fn(), runs: vi.fn() };
+      api.change.mockResolvedValue({ ok: true, ticket });
+      api.runs.mockResolvedValue({
+        ok: true,
+        runs: [{ ...run, state, stopping }],
+      });
+      const from = { ...assigned, status: "todo" } as const;
+      await changeWithQuestions(api, from, { status }, async () => {
+        asked.push(status);
+        return true;
+      });
+    }
+    return asked;
+  };
+  const allButProgress = ["backlog", "in_review", "done", "cancelled"];
+  expect(await asksFor("waiting")).toEqual([
+    "backlog",
+    "in_progress",
+    "in_review",
+    "done",
+    "cancelled",
+  ]);
+  expect(await asksFor("working")).toEqual(allButProgress);
+  expect(await asksFor("paused")).toEqual(allButProgress);
+  expect(await asksFor("finished")).toEqual([]);
+  expect(await asksFor("working", true)).toEqual([]); // it stops already
+});
+
+test("a suggestion to close the ticket also waits for a yes", async () => {
+  const api = { change: vi.fn(), preview: vi.fn(), runs: vi.fn() };
+  const accept = vi.fn().mockResolvedValue({ ok: true, ticket });
+  const ask = vi
+    .fn()
+    .mockResolvedValueOnce(undefined)
+    .mockResolvedValueOnce(true);
+  const close = () =>
+    changeWithQuestions(
+      api,
+      assigned,
+      { status: "done" },
+      ask,
+      undefined,
+      accept,
+    );
+  const failure = { ok: false, message: unreachable };
+  api.runs
+    .mockResolvedValueOnce(failure)
+    .mockResolvedValue({ ok: true, runs: [run] });
+  expect(await close()).toEqual(failure);
+  expect(ask).not.toHaveBeenCalled();
+  expect(await close()).toEqual({ ok: false, message: "" });
+  expect(accept).not.toHaveBeenCalled();
+  expect(await close()).toEqual({ ok: true, ticket });
+  expect(accept).toHaveBeenCalledOnce();
+  expect(api.change).not.toHaveBeenCalled();
 });

@@ -122,6 +122,7 @@ test("the text of a new ticket stays until it's created", async ({ open }) => {
   await main(ana).getByRole("link", { name: "# shop" }).click();
   await ana.page.getByText("Channel settings").click();
   await ana.button("Archive channel").click();
+  await ana.button("Archive channel").click();
   await expect(main(bo)).toContainText("add tickets");
   await expect(title(bo)).toHaveCount(0);
   await ana.button("Restore channel").click();
@@ -570,6 +571,7 @@ test("nobody can change a reply while the channel is archived", async ({
   await main(bo).getByRole("link", { name: "# shop" }).click();
   await bo.button("Join channel").click();
   await bo.page.getByText("Channel settings").click();
+  await bo.button("Archive channel").click();
   await bo.button("Archive channel").click();
   await expect(thread(ana)).toContainText("nobody can reply");
   await expect(ana.message("Which bank?").getByRole("button")).toHaveCount(0);

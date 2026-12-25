@@ -95,25 +95,28 @@ export function changeWords({ field, from, to }: SuggestedChange) {
 }
 
 /**
- * Whether accepting it ends the ticket's open run, by the server's rule: the ticket leaves Todo, and only an
- * agent that has started may go on in In progress.
+ * Whether the ticket's run ends when the ticket gets this status, by the server's rule: a run needs Todo, and
+ * only an agent that has started may go on in In progress.
  */
+export const endsRun = (
+  { state, stopping }: Pick<Run, "state" | "stopping">,
+  next: Status,
+) =>
+  !stopping &&
+  next !== "todo" &&
+  (state === "waiting" ||
+    (next !== "in_progress" && (state === "working" || state === "paused")));
+
+/** Whether accepting it ends the ticket's open run. */
 export function stopsAgent(
   one: Suggestion,
   status: Status,
   runs: Pick<Run, "state" | "stopping">[],
 ) {
   if (outdatedWords(one)) return false;
-  const next =
-    one.changes.find(({ field }) => field === "status")?.to ?? status;
-  if (next === "todo") return false;
-  return runs.some(
-    ({ state, stopping }) =>
-      !stopping &&
-      (state === "waiting" ||
-        (next !== "in_progress" &&
-          (state === "working" || state === "paused"))),
-  );
+  const to = one.changes.find(({ field }) => field === "status")?.to;
+  const next = to ? (to as Status) : status;
+  return runs.some((run) => endsRun(run, next));
 }
 
 /** Why nobody can accept it, or nothing. */
