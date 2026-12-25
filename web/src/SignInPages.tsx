@@ -132,6 +132,7 @@ type FormProps<Success> = {
   notice?: ReactNode;
   button: string;
   busyButton: string;
+  kind?: "main" | "danger";
   send: (
     text: (field: string) => string,
   ) => Promise<Success | { ok: false; message: string }>;
@@ -152,7 +153,7 @@ export function EntranceForm<Success extends { ok: true }>(
       <form onSubmit={submit}>
         {props.children}
         {problem && <Note kind="problem">{problem}</Note>}
-        <Button type="submit" kind="main" aria-disabled={busy}>
+        <Button type="submit" kind={props.kind ?? "main"} aria-disabled={busy}>
           {busy ? props.busyButton : props.button}
         </Button>
       </form>

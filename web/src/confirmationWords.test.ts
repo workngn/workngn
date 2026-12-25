@@ -1,0 +1,53 @@
+import { expect, test } from "vitest";
+import {
+  archiveAgent,
+  deleteMessage,
+  disconnectComputer,
+  removeFolder,
+  removeMember,
+  resetPassword,
+} from "./confirmationWords";
+
+test("resetting a password affects every workspace", () => {
+  expect(resetPassword).toContain("signs you out everywhere");
+  expect(resetPassword).toContain("disconnects your computers");
+  expect(resetPassword).toContain("deletes your agents' secrets");
+});
+
+test("leaving and removing someone explain whose work is affected", () => {
+  for (const me of [true, false]) {
+    const words = removeMember("Acme", "Bo", me);
+    expect(words).toContain(me ? "Leave Acme?" : "Remove Bo from Acme?");
+    expect(words).toContain(me ? "You lose access" : "They lose access");
+    expect(words).toContain("invite links stop working");
+    const whose = me ? "your" : "their";
+    expect(words).toContain(`deletes ${whose} unsent uploads`);
+    expect(words).toContain(`disconnects ${whose} computers`);
+    expect(words).toContain(`archives ${whose} agents`);
+    expect(words).toContain("stops");
+  }
+});
+
+test("taking back a folder stops work but keeps the files", () => {
+  const words = removeFolder("web-app", "Mac");
+  expect(words).toContain("web-app on Mac");
+  expect(words).toContain("Active runs stop");
+  expect(words).toContain("queued runs wait");
+  expect(words).toContain("files stay");
+});
+
+test("archiving stops even queued runs", () => {
+  expect(archiveAgent("Claude")).toContain("Active and queued runs stop");
+  expect(archiveAgent("Claude")).toContain("restore");
+});
+
+test("disconnecting stops work and ends folder approvals", () => {
+  expect(disconnectComputer("Mac")).toContain("Runs on Mac stop");
+  expect(disconnectComputer("Mac")).toContain("folder approvals end");
+  expect(disconnectComputer("Mac", "Bo")).toContain("Bo");
+});
+
+test("deleting a message also deletes its files and reactions", () => {
+  expect(deleteMessage).toContain("its files and reactions");
+  expect(deleteMessage).toContain("can't undo");
+});

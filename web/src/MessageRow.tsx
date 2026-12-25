@@ -11,6 +11,7 @@ import { flushSync } from "react-dom";
 import { Link, type LinkProps, useParams } from "react-router";
 import { AgentByline, AnswerBasis } from "./AgentAnswer";
 import { howFar } from "./askingAgents";
+import { deleteMessage } from "./confirmationWords";
 import {
   AgentSign,
   AgentWord,
@@ -307,11 +308,11 @@ export function MessageRow(props: Props) {
       {doing === "sending" && <SendQuestion message={message} onClose={stop} />}
       {doing === "deleting" && (
         <Question
-          text="Delete this message? You can't undo this."
+          text={deleteMessage}
           keep="Keep message"
           onKeep={() => close(deleteButton)}
         >
-          <SendButton send={remove} onDone={removed}>
+          <SendButton kind="danger" send={remove} onDone={removed}>
             Delete message
           </SendButton>
         </Question>

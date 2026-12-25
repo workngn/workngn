@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
+import { removeMember } from "./confirmationWords";
 import {
   Button,
   Card,
@@ -237,11 +238,8 @@ function PersonRow(props: RowProps) {
       )}
       {props.canChange && !props.mustStay && asking === "remove" && (
         <Question
-          text={
-            me
-              ? `Leave ${workspaceName}? You lose access at once, and need a new invite link to come back. The invite links that exist now stop working. Your messages stay.${props.secretsGone}`
-              : `Remove ${person.name} from ${workspaceName}? They lose access at once, and need a new invite link to come back. The invite links that exist now stop working, because they may still have one. Their messages stay.${props.secretsGone}`
-          }
+          text={removeMember(workspaceName, person.name, me)}
+          detail={`${me ? "Your" : "Their"} messages stay. Coming back takes a new invite link.${props.secretsGone}`}
           keep={me ? `Stay in ${workspaceName}` : `Keep ${person.name}`}
           onKeep={stop}
         >
