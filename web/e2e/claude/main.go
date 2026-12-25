@@ -2,7 +2,7 @@
 // it works, waits until the test creates a file in the home folder, and then says that it has finished.
 // Until then, it uses the tools for the workspace as files of the test say. If the test wants that, it
 // first asks a question or for a command instead.
-// If it may only read, it answers at once. For the tests of Codex, it also plays that, see codex.
+// If it may only read, it answers at once. For the tests of Codex and OpenCode, it also plays those, see other.
 package main
 
 import (
@@ -18,15 +18,20 @@ import (
 	"time"
 
 	"workbench/internal/runner/codex/codextest"
+	"workbench/internal/runner/opencode/opencodetest"
 )
 
 type object = map[string]any
 
-// codex changes one file and finishes at once. The second time, it goes on with its earlier work.
-func codex(t *codextest.Turn) {
+// other changes one file and finishes at once. The second time, it goes on with its earlier work.
+func other(t interface {
+	Says(text string)
+	Runs(command, output string, code int)
+	Writes(name, text string)
+}, goesOn bool) {
 	t.Says("I'm looking at it.")
 	t.Runs("go test ./...", "FAIL: TestPaying", 1)
-	if t.GoesOn {
+	if goesOn {
 		t.Writes("retry.txt", "Try twice\n")
 		t.Says("Changed: Paying is tried twice.")
 		return
@@ -37,8 +42,11 @@ func codex(t *codextest.Turn) {
 
 func main() {
 	if codextest.Is(os.Args) {
-		codextest.Main(codex)
+		codextest.Main(func(t *codextest.Turn) { other(t, t.GoesOn) })
 		return
+	}
+	if opencodetest.Is(os.Args) {
+		os.Exit(opencodetest.Main(func(t *opencodetest.Turn) { other(t, t.GoesOn) }))
 	}
 	value := func(name string) string {
 		if i := slices.Index(os.Args, name); i >= 0 && i+1 < len(os.Args) {

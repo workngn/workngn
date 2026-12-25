@@ -519,7 +519,9 @@ This is off. A runner starts it only if it was built with `tool.openCode=on` ([r
 
 **Tried with the real programs** on 2026-12-25, OpenCode 2.6.7 and Sandbox Runtime 0.0.84, in a Linux container without any network and on a Mac, with a pretend AI service. A normal run, going on with a session, "allow once" and Stop work. No command got out, except on the Mac to programs that listen there and to the environment of others, as said above. A project's plugin and settings stayed out, also when they came after our own look. A command that leaves a program running in the background is ended on Linux. On a Mac, the run ends as "left behind", as with the other tools.
 
-[tryreal](../internal/runner/opencode/tryreal/main.go) does all of this again. A person starts it before we take a new version of one of the two, and looks at the local ports again too. **Still open:** a real AI service with a key and a price, a long session whose memory gets shortened, Macs with an Intel chip, and OpenCode as npm installs it, because we only tried the single file of its release on GitHub.
+**In the tests,** a ticket goes from start to accepted result in a browser, with a runner that has it switched on ([otherTools.spec.ts](../web/e2e/otherTools.spec.ts)). OpenCode, Sandbox Runtime and the model are pretend ones ([opencodetest](../internal/runner/opencode/opencodetest/opencodetest.go)), so this says nothing about how well the real sandbox holds.
+
+[tryreal](../internal/runner/opencode/tryreal/main.go) tries the real programs again. A person starts it before we take a new version of one of the two, and looks at the local ports again too. **Still open:** a real AI service with a key and a price, a long session whose memory gets shortened, Macs with an Intel chip, and OpenCode as npm installs it, because we only tried the single file of its release on GitHub.
 
 ## How an agent answers a question from a channel
 

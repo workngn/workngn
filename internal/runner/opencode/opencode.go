@@ -4,7 +4,7 @@
 // OpenCode has no protection of its own. So it runs inside Sandbox Runtime, another program, and it reaches the
 // AI service only through our relay, which keeps the key and counts the cost.
 //
-// Nobody can choose OpenCode yet, and no release may start it, see tool.OpenCodeIsOn. The two real programs were tried with a pretend AI service only. The program
+// No release may start it, see tool.OpenCodeIsOn. The two real programs were tried with a pretend AI service only. The program
 // tryreal does that again for a new version, see docs/architecture.md.
 package opencode
 

@@ -1,14 +1,18 @@
 import { expect } from "@playwright/test";
 import { connectComputer, link, openAgents } from "./agentPages";
 import { startTeam, test } from "./journey";
+import { startLocalModel } from "./localModel";
+import type { Person } from "./person";
+import type { Runner } from "./runner";
 import { main, startProject, title } from "./ticketing";
 
-// No release can work with Codex yet. This runner has it switched on, and starts only a pretend one.
+// No release can work with these tools yet. These runners have one switched on, and start only a pretend one.
+
 test("a ticket goes from start to accepted result with Codex, with one round of feedback", async ({
   open,
   newRunner,
 }) => {
-  const laptop = newRunner({ codex: true });
+  const laptop = newRunner({ other: "codex" });
   laptop.installPretendCodex();
   const { ana } = await startTeam(open);
   await connectComputer(ana, laptop);
@@ -29,19 +33,62 @@ test("a ticket goes from start to accepted result with Codex, with one round of 
   await ana.button("Create agent").click();
   await expect(ana.heading("Rex Agent")).toBeVisible();
   await expect(main(ana)).toContainText("Codex");
+  await wholeTicket(ana, laptop, "Coding tool: Codex. Model: gpt-6.2");
+});
 
+test("the same with OpenCode, and a model on the person's own computer", async ({
+  open,
+  newRunner,
+}) => {
+  const model = await startLocalModel();
+  try {
+    const laptop = newRunner({ other: "opencode" });
+    laptop.installPretendOpenCode();
+    const { ana } = await startTeam(open);
+    await connectComputer(ana, laptop);
+    await link(ana, "See all computers").click();
+    // Without a model, nothing could answer it.
+    await expect(main(ana)).toContainText("We found OpenCode.", {
+      timeout: 20_000,
+    });
+    expect(
+      await laptop.command("opencode", model.address, "coder:7b"),
+    ).toContain("Saved.");
+    await ana.page.getByRole("button", { name: /^Check again/ }).click();
+    await expect(main(ana)).toContainText("OpenCode 2.6.7 is installed.", {
+      timeout: 20_000,
+    });
+
+    await openAgents(ana);
+    await link(ana, "Create an agent").click();
+    await ana.page.getByLabel("Name").fill("Rex");
+    const choice = ana.page.getByLabel("Model", { exact: true });
+    await choice.selectOption("Opus");
+    await ana.page.getByLabel("Coding tool").selectOption("OpenCode");
+    await expect(choice.locator("option")).toHaveText(["Tool's default"]);
+    await ana.button("Create agent").click();
+    await expect(ana.heading("Rex Agent")).toBeVisible();
+    await wholeTicket(ana, laptop, "Coding tool: OpenCode. Model: Tool's");
+    expect(model.asked).toEqual(["coder:7b, no key", "coder:7b, no key"]);
+  } finally {
+    await model.close();
+  }
+});
+
+/** A ticket of the agent Rex from its start to the accepted result, with one round of feedback. */
+async function wholeTicket(ana: Person, laptop: Runner, words: string) {
   await startProject(ana);
   const allowed = laptop.newProject("checkout");
   expect(await laptop.command("allow", "PAY", allowed)).toContain("Allowed.");
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
   await ana.page.getByLabel("Assignee").selectOption("Rex");
-  await expect(main(ana)).toContainText("Coding tool: Codex. Model: gpt-6.2");
+  await expect(main(ana)).toContainText(words);
   await ana.button("Start Rex").click();
   const work = ana.page.getByRole("region", { name: "Work by agents" });
-  // The computer's owner hasn't allowed Codex, so nothing starts.
+  // The computer's owner hasn't allowed this tool, so nothing starts.
   await expect(work).toContainText("workbench-runner rules PAY --change");
-  await laptop.allowCodex("PAY");
+  await laptop.allowOther("PAY");
   await ana.button("Retry with Rex").click();
   await ana.button("Start Rex").click();
   await expect(ana.page.getByLabel("Status")).toHaveValue("in_review");
@@ -67,4 +114,4 @@ test("a ticket goes from start to accepted result with Codex, with one round of 
     .getByRole("button", { name: "Accept result" })
     .click();
   await expect(ana.heading("Accepted by Ana")).toBeVisible();
-});
+}
