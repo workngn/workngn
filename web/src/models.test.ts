@@ -59,3 +59,10 @@ test("a run says which model was chosen and which one was used", () => {
     runModelWords({ model: "", level: "", usedModel: "claude-opus-5-6" }),
   ).toBe("Model: claude-opus-5-6");
 });
+
+test("OpenCode has only its own choice, made on the computer", () => {
+  expect(modelChoices("opencode", "opus").map((one) => one.value)).toEqual([
+    "",
+  ]);
+  expect(levelChoices("opencode").map((one) => one.value)).toEqual([""]);
+});

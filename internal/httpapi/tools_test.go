@@ -200,3 +200,31 @@ func TestAnAgentWithCodex(t *testing.T) {
 	laptop.expect("POST", "/api/v1/runner/claims", claim(3, `,"tools":["claude","codex"]`), 200, `"tool":"codex"`)
 	ana.expect("GET", ticket+"/runs", "", 200, `"tool":"codex"`)
 }
+
+// The same for OpenCode. Its model is always the one that was chosen on the computer.
+func TestAnAgentWithOpenCode(t *testing.T) {
+	t.Parallel()
+	ana, _, acme, general := twoInAcmeWith(t, time.Minute)
+	laptop := ana.connected(acme)
+	project := ana.createProject(acme, "APP", strings.TrimPrefix(general, acme+"/channels/"))
+	laptop.expect("PUT", runnerFolders, folderList(approvalOne, project, "app"), 200, "")
+	const claude, id = `{"tool":"claude","state":"ready","version":"2.1.400","key":"there"}`, "11111111-1111-4111-8111-111111111111"
+	agent := func(more string) string {
+		return `{"id":"` + id + `","name":"Rex","instructions":"","computerId":"` + laptop.id + `","tool":"opencode"` + more + `}`
+	}
+	laptop.expect("PUT", runnerTools, coding(claude+`,{"tool":"opencode","state":"found","version":"","key":"unsupported"}`), 204, "")
+	ana.expect("POST", acme+"/agents", agent(""), 400, "this coding tool on this computer")
+	laptop.expect("PUT", runnerTools, coding(claude+`,{"tool":"opencode","state":"ready","version":"2.6.7","key":"unsupported"}`), 204, "")
+	ana.expect("POST", acme+"/agents", agent(`,"model":"opus"`), 400, "no model with this name")
+	ana.expect("POST", acme+"/agents", agent(`,"level":"low"`), 400, "thinking level")
+	ana.expect("POST", acme+"/agents", agent(""), 201, `"tool":"opencode"`)
+
+	ticket := acme + "/tickets/" + ana.createTicket(acme+"/projects/"+project, `{"id":"`+newID()+`","title":"Login fails","status":"backlog"}`).Id
+	ana.expect("PATCH", ticket, `{"agentId":"`+id+`"}`, 200, "")
+	ana.expect("PATCH", ticket, `{"status":"todo"`+ana.yes(ticket)+`}`, 200, "")
+	claim := func(count int, tools string) string {
+		return fmt.Sprintf(`{"question":{"start":1,"count":%d},"claim":"%s","projects":["%s"],"places":1,"tools":[%s]}`, count, messageID(7), project, tools)
+	}
+	laptop.expect("POST", "/api/v1/runner/claims", claim(1, `"claude","codex"`), 200, `{}`)
+	laptop.expect("POST", "/api/v1/runner/claims", claim(2, `"claude","opencode"`), 200, `"tool":"opencode"`)
+}

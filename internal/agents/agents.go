@@ -403,12 +403,12 @@ func lockComputer(ctx context.Context, tx pgx.Tx, workspaceID, userID, computerI
 	return id.String(), nil
 }
 
-// tools are the coding tools that an agent can have. The database also knows opencode, but no runner can start it.
-var tools = []string{"claude", "codex"}
+// tools are the coding tools that an agent can have, where the computer can work with them.
+var tools = []string{"claude", "codex", "opencode"}
 
 // canUse returns an error if an agent on this computer can't have the coding tool. Claude Code always can, also
-// before it's installed. Codex needs a computer that says it works there, and so far no released runner
-// says that: for it, Codex is only "found".
+// before it's installed. The others need a computer that says they work there, and so far no released runner
+// says that: for it, they are only "found".
 func canUse(ctx context.Context, tx pgx.Tx, computerID, tool string) error {
 	if tool == "claude" {
 		return nil

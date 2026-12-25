@@ -172,10 +172,9 @@ function AgentForm(props: FormProps) {
   const level = (typed.level?.to ?? saved.level) as Level;
   const tool = (typed.tool?.to ?? saved.tool) as CodingTool;
   const computer = computers.find((one) => one.id === chosen);
-  // Only a computer that can work with Codex says that it's ready there.
-  const codex =
-    saved.tool === "codex" ||
-    toolOn(computer?.tools, "codex")?.state === "ready";
+  // Only a computer that can work with another tool says that it's ready there.
+  const canHave = (name: CodingTool) =>
+    saved.tool === name || toolOn(computer?.tools, name)?.state === "ready";
 
   function chooseTool(next: CodingTool) {
     forms.edit(key, "tool", next, saved.tool);
@@ -298,13 +297,12 @@ function AgentForm(props: FormProps) {
           required
         >
           <option value="claude">{toolNames.claude}</option>
-          <option value="codex" disabled={!codex}>
-            {toolNames.codex}
-            {!codex && " (not available yet)"}
-          </option>
-          <option value="opencode" disabled>
-            {toolNames.opencode} (not available yet)
-          </option>
+          {(["codex", "opencode"] as const).map((name) => (
+            <option key={name} value={name} disabled={!canHave(name)}>
+              {toolNames[name]}
+              {!canHave(name) && " (not available yet)"}
+            </option>
+          ))}
         </ChoiceField>
         {conflict("tool", "coding tool", toolNames[saved.tool])}
         <ChoiceField
@@ -312,7 +310,9 @@ function AgentForm(props: FormProps) {
           hint={
             tool === "claude"
               ? "A short name always means the newest model of its kind."
-              : undefined
+              : tool === "opencode"
+                ? "OpenCode uses the model that you chose on your computer."
+                : undefined
           }
           value={isFullName(tool, model) ? fullName : model}
           onChange={(event) =>

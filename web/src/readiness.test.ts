@@ -124,6 +124,16 @@ test("the tools that agents can't use yet", () => {
   expect(say(other("codex", "unknown"))).toBe(
     "We couldn't look for Codex. Agents can only use Claude Code so far.",
   );
+  expect(say(other("opencode", "needsPackages"))).toBe(
+    "OpenCode needs another program on the computer. Agents can only use Claude Code so far.",
+  );
+  const ready = (tool: string) => ({ ...other(tool, "ready"), version: "1.2" });
+  expect(say(ready("opencode"))).toBe(
+    "OpenCode 1.2 is installed. Agents can only use Claude Code and OpenCode so far.",
+  );
+  expect(say(ready("codex"), ready("opencode"))).toBe(
+    "Codex 1.2 is installed. OpenCode 1.2 is installed. Agents can use Claude Code, Codex and OpenCode.",
+  );
   expect(say(other("cursor", "found"))).toBeUndefined(); // from a newer server
   expect(say()).toBeUndefined(); // from an older runner
   expect(otherTools(undefined)).toBeUndefined();
