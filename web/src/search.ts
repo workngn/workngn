@@ -75,7 +75,7 @@ export function createSearch(
 ) {
   const client = connect(baseUrl, accountId, onSignedOut, fetchFn);
   const path = { workspaceId };
-  return {
+  const pages = {
     /** The newest messages that fit, or the ones before a number. */
     async find(search: Search, before?: number): Promise<SearchView> {
       try {
@@ -117,6 +117,44 @@ export function createSearch(
       } catch {
         return failure();
       }
+    },
+  };
+  // On Back, ask for fresh pages up to the previous counts. If one fails,
+  // the last good page still offers the button to load more.
+  return {
+    async find(
+      search: Search,
+      before?: number,
+      count = 0,
+    ): Promise<SearchView> {
+      let view = await pages.find(search, before);
+      while (view.ok && view.earlier && view.results.length < count) {
+        const last = view.results.at(-1)?.message.number;
+        if (last === undefined) break;
+        const next = await pages.find(search, last);
+        if (!next.ok) break;
+        const more = addFound(view, next);
+        if (!more.ok || more.results.length === view.results.length) break;
+        view = more;
+      }
+      return view;
+    },
+    async findTickets(
+      search: Search,
+      before?: string,
+      count = 0,
+    ): Promise<TicketsView> {
+      let view = await pages.findTickets(search, before);
+      while (view.ok && view.earlier && view.tickets.length < count) {
+        const last = view.tickets.at(-1)?.id;
+        if (!last) break;
+        const next = await pages.findTickets(search, last);
+        if (!next.ok) break;
+        const more = addTickets(view, next);
+        if (!more.ok || more.tickets.length === view.tickets.length) break;
+        view = more;
+      }
+      return view;
     },
   };
 }

@@ -3,7 +3,7 @@ import { startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { threadsOf } from "./thread";
-import { startProject, title } from "./ticketing";
+import { openProject, startProject, title } from "./ticketing";
 
 /** What someone does and sees when they search. */
 function searchOf({ page, heading, button }: Person) {
@@ -226,4 +226,45 @@ test("search keeps list numbers and literal code", async ({ open }) => {
   await expect(searchOf(bo).results).toContainText(
     "7) Check <@channel> 9) Finish",
   );
+});
+
+test("Back restores both groups and focuses the result that opened", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.saveAll(Array.from({ length: 53 }, (_, n) => `Parcel note ${n}.`));
+  await startProject(ana);
+  for (let n = 1; n <= 12; n++) {
+    if (n > 1) await openProject(ana);
+    await title(ana).fill(`Parcel ticket ${n}`);
+    await ana.button("Create ticket").click();
+    await expect(ana.heading(`Parcel ticket ${n}`)).toBeVisible();
+  }
+
+  const search = searchOf(bo);
+  await search.find("Parcel");
+  await bo.button("Show more tickets").click();
+  await expect(search.tickets).toHaveCount(12);
+  await bo.button("Show earlier").click();
+  const message = search.result("Parcel note 1.").getByRole("link");
+  await message.press("Enter");
+  await expect(threadsOf(bo).panel).toContainText("Parcel note 1.");
+  await bo.page.goBack();
+  await expect(search.results).toHaveCount(53);
+  await expect(search.tickets).toHaveCount(12);
+  await expect(message).toBeFocused();
+  await expect(message).toBeInViewport();
+
+  const ticket = search.tickets.last().getByRole("link");
+  await ticket.click();
+  await expect(bo.heading("Parcel ticket 1")).toBeVisible();
+  await bo.page.goBack();
+  await expect(search.results).toHaveCount(53);
+  await expect(search.tickets).toHaveCount(12);
+  await expect(ticket).toBeFocused();
+  await expect(ticket).toBeInViewport();
+
+  await search.go.click();
+  await expect(search.results).toHaveCount(50);
+  await expect(search.tickets).toHaveCount(10);
 });
