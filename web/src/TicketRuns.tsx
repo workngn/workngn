@@ -29,6 +29,7 @@ import {
 } from "./design";
 import type { Live } from "./live";
 import { runModelWords } from "./models";
+import { CantShow, Loading } from "./NotLoaded";
 import { lookOf } from "./questions";
 import { ReadChanges } from "./ReadChanges";
 import { RunCalls } from "./RunCalls";
@@ -140,7 +141,18 @@ export function TicketRuns(props: Props) {
       {news}
     </p>
   );
-  if (!result?.ok || result.runs.length === 0) return spoken;
+  if (!result?.ok)
+    return (
+      <>
+        {spoken}
+        {result ? (
+          <CantShow title="Runs can't be shown" message={result.message} />
+        ) : (
+          <Loading />
+        )}
+      </>
+    );
+  if (result.runs.length === 0) return spoken;
   const total = totalWords(result.runs);
   return (
     <section aria-labelledby="ticket-runs">

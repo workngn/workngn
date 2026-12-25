@@ -38,6 +38,19 @@ const list = (change: Props) =>
   );
 const entry: Outgoing = { id: "o", channelId: "7", text: "On my way" };
 
+test("loading a channel or thread keeps unsent messages in view", () => {
+  for (const inThread of [false, true]) {
+    const html = list({
+      history: undefined,
+      loading: true,
+      waiting: [entry],
+      inThread,
+    });
+    expect(html).toContain('role="status"');
+    expect(html).toContain("On my way");
+  }
+});
+
 test("an empty channel says how to start", () => {
   const empty = "The first one can be a question, a problem or a plan.";
   const html = list({ history: nothing, empty });
@@ -81,6 +94,7 @@ test("earlier messages come with a button, or a reason why not", () => {
   expect(html).toMatch(
     /class="w-button"[^>]*aria-disabled="true"[^>]*>Show earlier|aria-disabled="true"[^>]*class="w-button"[^>]*>Show earlier/,
   );
+  expect(html).toContain("w-state");
   expect(html).toMatch(/w-note-problem" role="alert".*No connection\./);
 });
 

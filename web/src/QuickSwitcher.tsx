@@ -260,7 +260,8 @@ function WorkspaceWindow(
     }),
     [search, asked],
   );
-  const [found, , reloadFound] = useAnswer(find, isProblem);
+  const [saved, , reloadFound, failure] = useAnswer(find, isProblem);
+  const found = failure ?? saved;
 
   const [last] = useState(() => lastPlaces.of(accountId, workspaceId));
   const loadLast = useCallback(async () => {
@@ -437,7 +438,7 @@ function JumpWindow(props: {
     event.preventDefault();
   }
 
-  let said = looking ? "Looking…" : "";
+  let said = looking && !props.problem ? "Looking…" : "";
   if (active)
     said = `${places.length} to choose from. Enter opens ${active.name}.`;
   else if (!looking && !props.problem)

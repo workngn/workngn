@@ -20,6 +20,8 @@ export function useAnswer<T>(
 ) {
   const [answer] = useState(() => createAnswer(isProblem, merge));
   const [shown, setShown] = useState<T>();
+  // A failed request can matter even when the previous answer stays on screen.
+  const [failed, setFailed] = useState<{ ask: typeof ask; result: T }>();
   const [round, setRound] = useState(0);
   const asking = useRef(false);
   const askAgain = useRef(false);
@@ -36,6 +38,7 @@ export function useAnswer<T>(
       asking.current = false;
       const outcome = answer.take(ticket, result);
       setShown(() => answer.shown());
+      setFailed(outcome === "problem" ? { ask, result } : undefined);
       if (askAgain.current) askNow();
       else if (outcome === "problem") timer = window.setTimeout(askNow, pause);
     });
@@ -60,5 +63,10 @@ export function useAnswer<T>(
     },
     [answer],
   );
-  return [shown, change, reload] as const;
+  return [
+    shown,
+    change,
+    reload,
+    failed?.ask === ask ? failed.result : undefined,
+  ] as const;
 }

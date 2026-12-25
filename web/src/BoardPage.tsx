@@ -1,7 +1,6 @@
 import {
   Fragment,
   type ReactNode,
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -48,17 +47,16 @@ import { StartQuestion, useStartQuestion } from "./StartQuestion";
 import { TicketFilters, useFilter } from "./TicketFilters";
 import { LabelTags, useLabels } from "./TicketLabels";
 import {
-  isProblem,
   nameOf,
   needsAttention,
+  OlderTickets,
   OpenTicket,
   type TicketPageProps,
-  useTicketNews,
+  useProjectTickets,
 } from "./TicketPages";
 import { isFiltered, matches } from "./ticketFilter";
-import type { Status, Ticket, TicketList } from "./tickets";
+import type { Status, Ticket } from "./tickets";
 import { statusWords, titleOf } from "./ticketWords";
-import { useAnswer } from "./useAnswer";
 import { useDragging } from "./useDragging";
 import { useKeyboardMoves } from "./useKeyboardMoves";
 import { useMoves } from "./useMoves";
@@ -86,13 +84,11 @@ type OpenProps = Props & { project: Project; home: Channel | undefined };
 function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   const { base, api, live } = rest;
   const address = `${base}/p/${project.id}`;
-  const [older, setOlder] = useState(false); // also those that were finished long ago
-  const ask = useCallback(
-    () => api.list(project.id, older),
-    [api, project.id, older],
+  const { result, setResult, reload, moreTickets } = useProjectTickets(
+    api,
+    project,
+    live,
   );
-  const [result, setResult, reload] = useAnswer<TicketList>(ask, isProblem);
-  useTicketNews(live, project.homeChannelId, reload);
   const show = (ticket: Ticket, add = false) =>
     setResult((old) =>
       old?.ok ? { ...old, tickets: putTicket(old.tickets, ticket, add) } : old,
@@ -157,7 +153,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
             tickets={visible}
             labels={labels}
             older={result.older}
-            onOlder={() => setOlder(true)}
+            moreTickets={moreTickets}
             project={project}
             forms={forms}
             change={change}
@@ -222,7 +218,7 @@ type CardsProps = {
   labels: TicketLabel[] | undefined;
   /** How many more there are in each column, from long ago. */
   older: Partial<Record<Status, number>> | undefined;
-  onOlder: () => void;
+  moreTickets: ReturnType<typeof useProjectTickets>["moreTickets"];
   project: Project;
   forms: NewTickets;
   change: TicketPageProps["api"]["change"];
@@ -501,8 +497,10 @@ function Cards(props: CardsProps) {
                     </Button>
                   ) : (
                     !!props.older?.[status] && (
-                      <Button
-                        onClick={() => {
+                      <OlderTickets
+                        more={props.moreTickets}
+                        column={word}
+                        onShow={() => {
                           // This button goes away, so the focus goes to what stands above it.
                           const last = cards.at(-1)?.id;
                           if (last) focus(last);
@@ -510,12 +508,8 @@ function Cards(props: CardsProps) {
                             document
                               .getElementById(`board-add-${status}`)
                               ?.focus();
-                          props.onOlder();
                         }}
-                      >
-                        Show older tickets
-                        <span className="w-hidden-text"> in {word}</span>
-                      </Button>
+                      />
                     )
                   )
                 }
