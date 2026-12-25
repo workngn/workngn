@@ -26,7 +26,8 @@ import {
 } from "./design";
 import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
-import { focusOn, messageNeighbor } from "./focus";
+import { focusOn, messageNeighbor, onFocusLost } from "./focus";
+import { KeptEdit } from "./KeptText";
 import { Meanwhile } from "./Meanwhile";
 import { MessageActions } from "./MessageActions";
 import { EmojiPicker, Reactions, useReacting } from "./MessageReactions";
@@ -171,6 +172,11 @@ export function MessageRow(props: Props) {
   function findNeighbor() {
     neighbor.current = row.current ? messageNeighbor(row.current) : undefined;
   }
+  function finishDeletedEdit() {
+    findNeighbor();
+    focusOn(neighbor.current ?? row.current?.closest<HTMLElement>(".messages"));
+    stop();
+  }
   function remove() {
     findNeighbor();
     return props.onDelete();
@@ -266,12 +272,12 @@ export function MessageRow(props: Props) {
             })
           }
           onCancel={() => close(editButton)}
-          onDiscard={() => {
-            findNeighbor(); // this row goes away now
-            flushSync(stop);
-            focusOn(neighbor.current);
+          onDiscard={finishDeletedEdit}
+          onNothingLeft={() => {
+            if (row.current?.contains(document.activeElement))
+              finishDeletedEdit();
+            else stop();
           }}
-          onNothingLeft={stop}
         />
       ) : byAgent ? (
         // We don't trust what an agent writes, so nothing in it can be clicked.
@@ -555,7 +561,6 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   const [start] = useState(() => toBox(began.text, began.mentions));
   const [seen, setSeen] = useState(began.text); // what they know that they replace
   const [sent, setSent] = useState<string>();
-  const [changed, setChanged] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const asked = useRef(false); // whether to tell everyone
@@ -577,7 +582,11 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
     },
     (result) => onDone(result.message),
   );
+  const changed = naming.text !== start.text;
   const gone = message.deleted === true;
+  function backToEdit(button: HTMLButtonElement | null) {
+    return onFocusLost(button, () => box.current?.focus());
+  }
   const conflict = !busy && !gone && from !== message.text;
   function save(event: FormEvent<HTMLFormElement>) {
     if (gone || conflict) return event.preventDefault();
@@ -592,18 +601,12 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   // Without a change of their own, there is nothing to choose.
   const follows = !changed && !busy;
   useEffect(() => {
-    if (follows && gone) onNothingLeft();
+    if (!changed && gone) onNothingLeft();
     else if (follows && conflict)
       onRestart(form.current?.contains(document.activeElement) ?? false);
-  }, [follows, gone, conflict, onNothingLeft, onRestart]);
+  }, [changed, follows, gone, conflict, onNothingLeft, onRestart]);
   return (
     <form className="edit" ref={form} onSubmit={save}>
-      {gone && (
-        <Note kind="problem">
-          This message was deleted while you were changing it. Your text is
-          still here, so you can copy it.
-        </Note>
-      )}
       {conflict && changed && (
         <Meanwhile
           says="You changed this message in another tab while you were writing."
@@ -628,10 +631,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
           aria-describedby={naming.describedBy}
           defaultValue={start.text}
           rows={2}
-          onChange={(event) => {
-            setChanged(event.currentTarget.value !== start.text);
-            naming.changed();
-          }}
+          onChange={naming.changed}
           onKeyDown={(event) => {
             if (naming.onKeyDown(event)) return;
             if (event.key === "Escape") {
@@ -641,24 +641,34 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
           }}
         />
       </div>
-      {naming.line}
-      {naming.question(() => {
-        asked.current = true;
-        form.current?.requestSubmit();
-      })}
-      {problem && !conflict && !gone && <Note kind="problem">{problem}</Note>}
-      <Buttons>
-        {gone ? (
-          <Button onClick={props.onDiscard}>Discard my text</Button>
-        ) : (
-          <>
-            <Button type="submit" aria-disabled={busy || conflict}>
+      {gone ? (
+        <KeptEdit
+          original={start.text}
+          text={naming.text}
+          onDiscard={props.onDiscard}
+        />
+      ) : (
+        <>
+          {naming.line}
+          {naming.question(() => {
+            asked.current = true;
+            form.current?.requestSubmit();
+          })}
+          {problem && !conflict && <Note kind="problem">{problem}</Note>}
+          <Buttons>
+            <Button
+              ref={backToEdit}
+              type="submit"
+              aria-disabled={busy || conflict}
+            >
               Save changes
             </Button>
-            <Button onClick={onCancel}>Cancel</Button>
-          </>
-        )}
-      </Buttons>
+            <Button ref={backToEdit} onClick={onCancel}>
+              Cancel
+            </Button>
+          </Buttons>
+        </>
+      )}
     </form>
   );
 }

@@ -130,6 +130,54 @@ test("what someone wrote survives the message", async ({ open }) => {
   await expect(box(other)).toHaveValue("A better reply");
 });
 
+test("Bo can copy his edit after Ana deletes the last reply", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("First");
+  await bo.sees("First");
+  await bo.say("Unchanged");
+  await bo.hasSentAll();
+  await edit(bo, "Unchanged", "Unchanged");
+  await remove(ana, "Unchanged");
+  await expect(box(bo)).toHaveCount(0);
+  await expect(bo.message("First")).toBeFocused();
+  await expect(bo.button("Copy the text")).toHaveCount(0);
+
+  const here = threadsOf(bo);
+  const there = threadsOf(ana);
+  await here.open("First");
+  await there.open("First");
+  await here.reply("Last reply");
+  await bo.hasSentAll();
+  const reply = here.inThread("Last reply");
+  await reply.hover();
+  await reply.getByRole("button", { name: "Edit", exact: true }).click();
+  const text = "A longer reply\nwith a second line";
+  await box(bo).fill(text);
+  await expect(there.inThread("Last reply")).toBeVisible();
+  await there.inChannel("First").hover();
+  await there.inChannel("First").getByText("Delete", { exact: true }).click();
+  await ana.button("Delete message").click();
+  await remove(ana, "Last reply");
+  await expect(here.panel).toContainText("This message was deleted while");
+  await expect(box(bo)).toHaveValue(text);
+  await expect(box(bo)).toBeFocused();
+  await bo.page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: (value: string) => {
+          document.body.dataset.copied = value;
+        },
+      },
+    });
+  });
+  await bo.button("Copy the text").click();
+  await expect(bo.page.locator("body")).toHaveAttribute("data-copied", text);
+  await bo.button("Discard my text").click();
+  await expect(here.panel.getByText("This message was deleted.")).toBeFocused();
+});
+
 test("two people change a ticket's title", async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   await startProject(ana);

@@ -86,7 +86,10 @@ export function useMessages<H extends History>(
           if (news.kind === "deleted") {
             const row =
               document.activeElement?.closest<HTMLElement>("[data-message-id]");
-            if (row?.dataset.messageId === id) focusOn(messageNeighbor(row));
+            // Whoever is changing it keeps the box with their text, see useHeld.ts.
+            const edits = document.activeElement?.closest("form.edit");
+            if (row?.dataset.messageId === id && !edits)
+              focusOn(messageNeighbor(row));
           }
           update((now) => applyNews(now, news));
           if (old && needsReload?.(old, news)) reload();

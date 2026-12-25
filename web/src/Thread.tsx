@@ -112,7 +112,7 @@ export function ThreadMessages(props: Props) {
     failed.current = failure !== undefined;
   }, [failure]);
 
-  const { held, hold } = useHeld();
+  const { held, hold } = useHeld(live);
   const row = (message: Message, follows = false) => (
     <MessageRow
       message={message}

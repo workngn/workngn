@@ -90,7 +90,7 @@ export function ChannelMessages(props: Props) {
     () => onNew?.(history && newFrom ? { from: newFrom, history } : undefined),
     [onNew, history, newFrom],
   );
-  const { held, hold } = useHeld();
+  const { held, hold } = useHeld(live);
   const area = useRef<HTMLDivElement>(null);
   useGoTo({
     goTo: props.goTo,

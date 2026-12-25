@@ -16,6 +16,8 @@ import {
   withHeld,
 } from "./messages";
 
+import { deleteHeld } from "./useHeld";
+
 const url = "http://test.local";
 const unreachable = "The server can't be reached. Try again in a moment.";
 const message = (number: number, text = `text ${number}`): Message => ({
@@ -380,6 +382,20 @@ test("a late answer to an edit brings nothing back", () => {
   expect(editMessage(shows(older), newest).messages).toEqual([newest]);
   const gone = { ...message(1, ""), deleted: true, replyCount: 1 };
   expect(editMessage(shows(gone), older).messages).toEqual([gone]);
+});
+
+test("deleting the first loaded message during an edit isn't a gap in history", () => {
+  const old = history([2, 3], true);
+  const next = applyChannelNews(old, {
+    kind: "deleted",
+    channelId: "7",
+    messageId: "id-2",
+  });
+  const held = deleteHeld([message(2)], "id-2");
+  expect(withHeld(next, held).messages).toEqual([
+    { ...message(2, ""), deleted: true },
+    message(3),
+  ]);
 });
 
 test("a message that someone is changing keeps its place after it was deleted", () => {
