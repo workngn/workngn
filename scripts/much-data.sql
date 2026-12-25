@@ -1,14 +1,24 @@
 -- Fills one workspace with invented data, to see how fast everything is with a lot of it: 50 people,
--- 30 channels, 100,000 messages and 10,000 tickets. It takes about two minutes and 200 MB.
+-- 30 channels, 100,000 messages, 10,000 tickets and 5,000 files. It takes about two minutes and 200 MB.
 --
 -- Only for a database of your own. Create an account and a workspace in the page first. Then:
 --
 --   psql -X -v ON_ERROR_STOP=1 -v email=ana@example.com -f scripts/much-data.sql "$DATABASE_URL"
 --
--- All 50 people get the password of that account: person2@example.com to person50@example.com.
+-- Other sizes go in front of -f, such as -v people=15 -v channels=60 -v messages=100000 -v tickets=3000
+-- -v files=5000. At most 50 people, and at least 10 people, 12 channels, 20,000 messages and 1,000 tickets.
+-- web/e2e/measurePages.mjs then opens every page and measures it.
+--
+-- All of them get the password of that account: person2@example.com and so on. The files have names but
+-- no content, so opening one fails.
 -- The same words and numbers come out every time, but not the same IDs.
 \timing off
 SET client_min_messages = warning;
+\if :{?people} \else \set people 50 \endif
+\if :{?channels} \else \set channels 30 \endif
+\if :{?messages} \else \set messages 100000 \endif
+\if :{?tickets} \else \set tickets 10000 \endif
+\if :{?files} \else \set files 5000 \endif
 BEGIN;
 SET LOCAL session_replication_role = replica; -- doesn't look up each thread, which takes very long in a new table
 SELECT setseed(0.5) \g /dev/null
@@ -33,46 +43,48 @@ CREATE FUNCTION pg_temp.say(size integer, salt bigint) RETURNS text LANGUAGE sql
 		SELECT i, 1 + floor(power(random(), 3) * (SELECT count(*) FROM words))::integer AS n FROM generate_series(1, size + 0 * salt) AS i
 	) AS picked JOIN words USING (n) $$;
 
--- 50 people.
-CREATE TEMP TABLE people ON COMMIT DROP AS SELECT 1 AS n, me AS id FROM place UNION ALL SELECT n, uuidv7() FROM generate_series(2, 50) AS n;
+-- The people.
+CREATE TEMP TABLE people ON COMMIT DROP AS SELECT 1 AS n, me AS id FROM place UNION ALL SELECT n, uuidv7() FROM generate_series(2, :people) AS n;
 INSERT INTO users (id, name, email, password_hash)
 	SELECT id, (ARRAY['Ada','Ben','Cleo','Dan','Eva','Finn','Gia','Hugo','Ida','Jan'])[1 + n % 10] || ' ' || (ARRAY['Adler','Brook','Clay','Dale','Ember'])[1 + (n - 1) / 10],
 		'person' || n || '@example.com', secret FROM people, place WHERE n > 1;
 INSERT INTO members (workspace_id, user_id, role) SELECT workspace, id, 'member' FROM people, place WHERE n > 1;
 
--- 30 channels. The first is #general, 26 to 28 are private, and 29 and 30 are conversations.
+-- The channels. The first is #general, and the last ones are three private ones and two conversations.
 CREATE TEMP TABLE rooms ON COMMIT DROP AS
-	SELECT 1 AS n, c.id FROM channels AS c JOIN place ON workspace = workspace_id AND name = 'general' UNION ALL SELECT n, uuidv7() FROM generate_series(2, 30) AS n;
+	SELECT 1 AS n, c.id FROM channels AS c JOIN place ON workspace = workspace_id AND name = 'general' UNION ALL SELECT n, uuidv7() FROM generate_series(2, :channels) AS n;
 INSERT INTO channels (id, workspace_id, name, private, direct_key)
-	SELECT id, workspace, CASE WHEN n < 29 THEN 'team-' || n ELSE '' END, n > 25,
-		CASE WHEN n > 28 THEN (SELECT string_agg(p.id::text, ',' ORDER BY p.id) FROM people AS p WHERE p.n IN (1, r.n)) END
+	SELECT id, workspace, CASE WHEN n < :channels - 1 THEN 'team-' || n ELSE '' END, n > :channels - 5,
+		CASE WHEN n > :channels - 2 THEN (SELECT string_agg(p.id::text, ',' ORDER BY p.id) FROM people AS p WHERE p.n IN (1, :channels + 2 - r.n)) END
 	FROM rooms AS r, place WHERE n > 1;
 CREATE TEMP TABLE inside ON COMMIT DROP AS
 	SELECT r.n AS room, r.id AS channel_id, p.n AS person, p.id AS user_id FROM rooms AS r, people AS p
-	WHERE CASE WHEN r.n = 1 OR p.n = 1 THEN true WHEN r.n > 28 THEN p.n = r.n WHEN r.n > 25 THEN p.n <= 10 ELSE (p.n + r.n) % 3 = 0 END;
+	WHERE CASE WHEN r.n = 1 OR p.n = 1 THEN true WHEN r.n > :channels - 2 THEN p.n = :channels + 2 - r.n WHEN r.n > :channels - 5 THEN p.n <= 10 ELSE (p.n + r.n) % 3 = 0 END;
 INSERT INTO channel_members (workspace_id, channel_id, user_id) SELECT workspace, channel_id, user_id FROM inside, place ON CONFLICT DO NOTHING;
 
--- 110,000 lines over a year: 100,000 messages, and "created APP-1" for each of the 10,000 tickets.
+-- The lines over a year: the messages, and between them "created APP-1" for each of the tickets.
+\set lines (:messages + :tickets)
+\set step (:lines / :tickets)
 -- A quarter of the messages is in #general, and a third are replies. One thread has 1,000.
 CREATE TEMP TABLE lines ON COMMIT DROP AS
-	SELECT n, gen_random_uuid() AS id, n % 11 = 0 AS notice, NULL::uuid AS thread_id,
-		CASE WHEN n % 11 = 0 THEN 2 + n / 11 % 5 WHEN random() < 0.25 THEN 1 ELSE 1 + floor(random() * 30)::integer END AS room,
-		random() AS who, now() - interval '365 days' * (1 - n / 110001.0) AS sent_at
-	FROM generate_series(1, 110000) AS n;
+	SELECT n, gen_random_uuid() AS id, n % :step = 0 AND n / :step <= :tickets AS notice, NULL::uuid AS thread_id,
+		CASE WHEN n % :step = 0 AND n / :step <= :tickets THEN 2 + n / :step % 5 WHEN random() < 0.25 THEN 1 ELSE 1 + floor(random() * :channels)::integer END AS room,
+		random() AS who, now() - interval '365 days' * (1 - n / (:lines + 1.0)) AS sent_at
+	FROM generate_series(1, :lines) AS n;
 CREATE INDEX ON lines (room, n);
 ANALYZE lines; -- without these, Postgres may compare every line with every other, which takes hours
 UPDATE lines AS l SET thread_id = first.id FROM lines AS first
 	WHERE l.n % 3 = 0 AND NOT l.notice AND l.n > 3000 AND first.room = l.room AND first.n = (
 		SELECT max(f.n) FROM lines AS f WHERE f.room = l.room AND f.n < l.n - l.n % 400 AND f.n % 3 <> 0 AND NOT f.notice AND f.n % 5 = 1);
-UPDATE lines SET room = 1, thread_id = (SELECT id FROM lines WHERE room = 1 AND n > 100000 AND n % 3 = 1 AND NOT notice ORDER BY n LIMIT 1)
-	WHERE n > 105000 AND n % 5 = 0 AND NOT notice;
+UPDATE lines SET room = 1, thread_id = (SELECT id FROM lines WHERE room = 1 AND n > :lines - 10000 AND n % 3 = 1 AND NOT notice ORDER BY n LIMIT 1)
+	WHERE n > :lines - 5000 AND n % 5 = 0 AND NOT notice;
 CREATE TEMP TABLE projects_here ON COMMIT DROP AS SELECT n, uuidv7() AS id, (ARRAY['APP','WEB','PAY','OPS','DOC'])[n] AS prefix FROM generate_series(1, 5) AS n;
 CREATE TEMP TABLE tickets_here ON COMMIT DROP AS
-	SELECT l.id AS thread_id, uuidv7() AS id, l.n, l.sent_at, 1 + l.n / 11 % 5 AS project, row_number() OVER (PARTITION BY l.n / 11 % 5 ORDER BY l.n) AS number,
-		random() AS state, 1 + floor(random() * 50)::integer AS creator, 1 + floor(random() * 70)::integer AS assignee
+	SELECT l.id AS thread_id, uuidv7() AS id, l.n, l.sent_at, 1 + l.n / :step % 5 AS project, row_number() OVER (PARTITION BY l.n / :step % 5 ORDER BY l.n) AS number,
+		random() AS state, 1 + floor(random() * :people)::integer AS creator, 1 + floor(random() * :people * 1.4)::integer AS assignee
 	FROM lines AS l WHERE notice;
 
--- Give APP most of the tickets so one board is much busier than the others.
+-- Most work is in two projects, so APP has more than half of the tickets.
 UPDATE tickets_here SET project = 1 WHERE project IN (3, 4) OR (project = 5 AND n % 2 = 0);
 UPDATE tickets_here AS t SET number = again.number FROM (SELECT id, row_number() OVER (PARTITION BY project ORDER BY n) AS number FROM tickets_here) AS again WHERE t.id = again.id;
 UPDATE lines AS l SET room = 1 + t.project FROM tickets_here AS t WHERE t.thread_id = l.id;
@@ -86,25 +98,30 @@ INSERT INTO messages (workspace_id, id, channel_id, author_id, number, text, sen
 		CASE WHEN notice THEN (SELECT u.name || ' created ' || q.prefix || '-' || t.number FROM tickets_here AS t JOIN projects_here AS q ON q.n = t.project
 				JOIN people AS p ON p.n = t.creator JOIN users AS u ON u.id = p.id WHERE t.thread_id = l.id)
 			ELSE pg_temp.say(3 + (who * 37)::integer, l.n)
-				|| CASE WHEN l.n % 20 = 1 THEN ' APP-' || (1 + l.n % 5000) ELSE '' END
+				|| CASE WHEN l.n % 20 = 1 THEN ' APP-' || (1 + l.n % (:tickets / 2)) ELSE '' END
 				|| CASE WHEN l.n % 50 = 2 THEN ' <@person:' || (SELECT me FROM place) || '>' ELSE '' END END,
 		l.sent_at, l.thread_id, notice, false
 	FROM lines AS l JOIN rooms AS r ON r.n = l.room JOIN authors AS a ON a.room = l.room, place ORDER BY l.n;
 ANALYZE messages;
+INSERT INTO files (workspace_id, uploader_id, name, size, type, message_id, place)
+	SELECT workspace, author_id, replace(pg_temp.say(1 + (number % 3)::integer, number), ' ', '_') || (ARRAY['.pdf','.csv','.docx','.zip'])[1 + number % 4], 1000 + number * 37 % 900000,
+		CASE WHEN number % 4 = 0 THEN 'application/pdf' ELSE 'application/octet-stream' END, id, 0
+	FROM (SELECT m.*, row_number() OVER (ORDER BY hashtext(id::text)) AS place_in FROM messages AS m JOIN place ON workspace = workspace_id WHERE NOT notice) AS sent, place
+	WHERE place_in <= :files;
 INSERT INTO reactions (workspace_id, message_id, emoji, user_id, number)
 	SELECT workspace, l.id, (ARRAY['👍','🎉','❤️'])[1 + p.n % 3], p.id, start + l.n FROM lines AS l, people AS p, place
 	WHERE l.n % 10 = 1 AND NOT l.notice AND (p.n + l.n / 10) % 17 = 0;
 INSERT INTO thread_followers (workspace_id, thread_id, user_id, following)
 	SELECT DISTINCT workspace, thread_id, author_id, true FROM messages JOIN place ON workspace = workspace_id WHERE thread_id IS NOT NULL ON CONFLICT DO NOTHING;
 INSERT INTO read_marks (workspace_id, user_id, channel_id, thread_id, read_to)
-	SELECT workspace, user_id, channel_id, NULL, start + 110000 - (person * room * 37 % 20000) FROM inside, place
+	SELECT workspace, user_id, channel_id, NULL, start + :lines - (person * room * 37 % 20000) FROM inside, place
 	ON CONFLICT ON CONSTRAINT read_marks_workspace_id_user_id_channel_id_thread_id_key DO UPDATE SET read_to = excluded.read_to;
 ANALYZE thread_followers;
 INSERT INTO read_marks (workspace_id, user_id, channel_id, thread_id, read_to)
-	SELECT f.workspace_id, f.user_id, m.channel_id, f.thread_id, start + 105000 FROM thread_followers AS f JOIN place ON workspace = f.workspace_id
+	SELECT f.workspace_id, f.user_id, m.channel_id, f.thread_id, start + :lines - 5000 FROM thread_followers AS f JOIN place ON workspace = f.workspace_id
 	JOIN messages AS m ON m.workspace_id = f.workspace_id AND m.id = f.thread_id ON CONFLICT DO NOTHING;
 
--- 5 projects with 10,000 tickets. Seven of ten are finished.
+-- 5 projects with the tickets. Seven of ten are finished.
 INSERT INTO projects (id, workspace_id, name, prefix, home_channel_id, last_ticket)
 	SELECT q.id, workspace, 'Project ' || q.prefix, q.prefix, r.id, (SELECT coalesce(max(number), 0) FROM tickets_here WHERE project = q.n)
 	FROM projects_here AS q JOIN rooms AS r ON r.n = q.n + 1, place;
@@ -138,8 +155,8 @@ INSERT INTO inbox_items (workspace_id, user_id, kind, channel_id, message_id, cr
 
 INSERT INTO events (workspace_id, number, kind, channel_id, message_id, created_at)
 	SELECT workspace_id, number, 'message_sent', channel_id, id, sent_at FROM messages JOIN place ON workspace = workspace_id WHERE number > start AND id IN (SELECT id FROM lines);
-UPDATE workspaces SET last_number = start + 110000 FROM place WHERE id = workspace;
+UPDATE workspaces SET last_number = start + :lines FROM place WHERE id = workspace;
 COMMIT;
 ANALYZE;
-SELECT (SELECT count(*) FROM messages) AS messages, (SELECT count(*) FROM tickets) AS tickets, (SELECT count(*) FROM members) AS people,
+SELECT (SELECT count(*) FROM messages) AS messages, (SELECT count(*) FROM tickets) AS tickets, (SELECT count(*) FROM files) AS files, (SELECT count(*) FROM members) AS people,
 	pg_size_pretty(pg_database_size(current_database())) AS size;

@@ -124,6 +124,8 @@ These are all the commands:
 | `make desktop-check` | Checks the desktop app, on a Mac only. It needs Rust, so `make check` leaves it out. [The desktop app](docs/desktop.md#build-and-check-it) says how to install that |
 | `make generate` | Updates the code made from the API description |
 | `scripts/db.sh reset` | Deletes the local data and starts again, after asking you |
+| `scripts/much-data.sql` | Fills a new workspace with invented people, messages, tickets and files. The file says how |
+| `node web/e2e/measurePages.mjs` | Opens every page of such a workspace and prints how long each took. The file says how |
 
 ## 5. Describe it
 
