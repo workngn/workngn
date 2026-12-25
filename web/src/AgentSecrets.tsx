@@ -221,6 +221,7 @@ function SecretForm(props: {
       className="skills-review secrets-form"
       onSubmit={submit}
       onKeyDown={(event: KeyboardEvent) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return; // picking a Japanese word
         if (event.key === "Escape") props.onCancel();
       }}
     >

@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import type { Runner } from "./runner";
@@ -28,6 +28,13 @@ export async function connectComputer(person: Person, runner: Runner) {
   await person.button("Connect computer").click();
   await runner.answer("yes");
   await expect(main(person)).toContainText("is connected");
+}
+
+/** Escape as it arrives while a Japanese word is picked. Safari sends it as the second one. */
+export async function escapeFromWords(field: Locator) {
+  const key = { key: "Escape", bubbles: true };
+  await field.dispatchEvent("keydown", { ...key, isComposing: true });
+  await field.dispatchEvent("keydown", { ...key, keyCode: 229 });
 }
 
 /** Nothing may stick out at the side. */
