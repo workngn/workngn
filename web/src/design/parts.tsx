@@ -520,6 +520,37 @@ export const nameOf = (one: Choosable) =>
 /** The id of one name in a list of names, for aria-activedescendant. */
 export const nameId = (list: string, one: Choosable) => `${list}-${one.id}`;
 
+// The bottom of the list stays just above the field. A part that scrolls, such as a thread, cuts off
+// what is above it, so the room ends there.
+function fitAbove(list: HTMLUListElement | null) {
+  if (!list) return;
+  let around = list.parentElement;
+  while (
+    around &&
+    !/auto|scroll|hidden/.test(getComputedStyle(around).overflowY)
+  )
+    around = around.parentElement;
+  const page =
+    !around || around === document.body || around === document.documentElement;
+  const measure = () => {
+    const top = page
+      ? 0
+      : Math.max(0, around?.getBoundingClientRect().top ?? 0);
+    const room = Math.max(0, list.getBoundingClientRect().bottom - top);
+    list.style.setProperty("--room-above", `${room}px`);
+  };
+  measure();
+  const observer = new ResizeObserver(measure);
+  if (list.parentElement) observer.observe(list.parentElement);
+  window.addEventListener("resize", measure);
+  window.addEventListener("scroll", measure, true);
+  return () => {
+    observer.disconnect();
+    window.removeEventListener("resize", measure);
+    window.removeEventListener("scroll", measure, true);
+  };
+}
+
 /**
  * The list of names to pick from, under a field or above a box to write in. The focus stays
  * in the field, which handles the keys and names the active one with aria-activedescendant.
@@ -532,8 +563,22 @@ export function NameList(props: {
   onPick: (one: Choosable) => void;
   above?: boolean;
 }) {
+  const now = props.active && nameId(props.id, props.active);
+  // The arrow keys can choose a name that the list doesn't show yet. Only the list scrolls, not the page.
+  useEffect(() => {
+    const name = now ? document.getElementById(now) : null;
+    const list = name?.parentElement;
+    if (!name || !list) return;
+    const [one, all] = [
+      name.getBoundingClientRect(),
+      list.getBoundingClientRect(),
+    ];
+    if (one.top < all.top) list.scrollTop -= all.top - one.top;
+    else if (one.bottom > all.bottom) list.scrollTop += one.bottom - all.bottom;
+  }, [now]);
   return (
     <ul
+      ref={props.above ? fitAbove : undefined}
       className={join("w-people-list", props.above && "w-people-list-above")}
       id={props.id}
       // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a <select> can't show signs or be typed in

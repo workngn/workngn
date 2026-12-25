@@ -541,6 +541,10 @@ textarea {
   position: sticky;
   bottom: 0;
 }
+/* In a low window, the list of names reaches the channel's header and lies over it. */
+.below:has(.w-people-list-above) {
+  z-index: 2;
+}
 .channel .below {
   margin-bottom: -2rem;
 }
