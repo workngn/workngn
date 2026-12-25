@@ -217,7 +217,9 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
     ["Refuse", "refuse"],
   ] as const) {
     const before = sent.length;
-    await ana.button(button).click();
+    const choice = ana.button(button);
+    expect((await choice.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    await choice.click();
     await expect.poll(() => sent[before]).toEqual({ question: 1, decision });
   }
 });

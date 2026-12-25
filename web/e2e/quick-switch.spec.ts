@@ -118,6 +118,9 @@ test("on a phone, from the menu", { tag: "@webkit" }, async ({ open }) => {
   await expect(jump.window).toHaveCount(0);
   await expect(jump.opener).toBeFocused();
   await jump.opener.tap();
+  await jump.window.getByRole("button", { name: "Close" }).tap();
+  await expect(jump.window).toHaveCount(0);
+  await jump.opener.tap();
   await jump.field.fill("an");
   await jump.places.filter({ hasText: "Ana" }).tap();
   await expect(bo.heading("Ana")).toBeVisible();
