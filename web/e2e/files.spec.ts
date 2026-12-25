@@ -277,3 +277,49 @@ test("Escape closes a reply picture first and the thread second", async ({
   await page.keyboard.press("Escape");
   await expect(thread).toBeHidden();
 });
+
+test("Back, Close and Escape each leave one Back from the thread to the channel", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await page.getByRole("link", { name: /^# general/ }).click();
+  await ana.say("Which drawing?");
+  const question = ana.message("Which drawing?");
+  const thread = page.getByRole("complementary", {
+    name: "Thread in #general",
+  });
+  const first = thread.getByRole("link", { name: "first.png" });
+  const dialog = page.getByRole("dialog");
+  for (const how of ["Back", "Close", "Escape"]) {
+    await question.hover();
+    await question.getByRole("link", { name: "Reply", exact: true }).click();
+    if (how === "Back") {
+      const buffer = await page.screenshot();
+      const chooser = page.waitForEvent("filechooser");
+      await thread.getByRole("button", { name: "Add files" }).click();
+      await (await chooser).setFiles(
+        ["first.png", "second.png"].map((name) => ({
+          name,
+          mimeType: "image/png",
+          buffer,
+        })),
+      );
+      await expect(thread.getByRole("progressbar")).toHaveCount(0);
+      await thread.getByRole("button", { name: "Send" }).click();
+    }
+    await first.click();
+    await expect(dialog).toHaveAccessibleName("first.png");
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog).toHaveAccessibleName("second.png");
+    if (how === "Back") await page.goBack();
+    else if (how === "Close")
+      await dialog.getByRole("button", { name: "Close" }).click();
+    else await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(first).toBeFocused();
+    await page.goBack();
+    await expect(thread).toBeHidden();
+    await expect(question).toBeVisible();
+  }
+});

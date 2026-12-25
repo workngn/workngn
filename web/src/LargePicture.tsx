@@ -2,6 +2,7 @@ import {
   createContext,
   type ReactNode,
   useContext,
+  useEffect,
   useRef,
   useState,
 } from "react";
@@ -25,6 +26,7 @@ export function LargePicture(props: {
   const folder = useContext(FilesContext);
   const [open, setOpen] = useState<string>();
   const opener = useRef<Element>(null);
+  const closing = useRef(false);
   const group = props.groups.find((files) =>
     files.some(({ id }) => id === open),
   );
@@ -40,24 +42,32 @@ export function LargePicture(props: {
   const previous = at(place - 1);
   const next = at(place + 1);
 
-  /** Back to the picture that was clicked. If its message was sent meanwhile, it's another link. */
   function close() {
-    setOpen(undefined);
-    const old = opener.current;
-    const address = old?.getAttribute("href");
-    setTimeout(() => {
-      const link = old?.isConnected
-        ? old
-        : [...document.querySelectorAll(".w-files a")].find(
-            (one) => one.getAttribute("href") === address,
-          );
-      if (link instanceof HTMLElement) link.focus({ preventScroll: true });
-    });
+    // Back takes a moment. A second click must not close the thread too.
+    if (closing.current || !window.history.state?.largePicture) return;
+    closing.current = true;
+    window.history.back();
   }
+
+  const showing = open !== undefined;
+  useEffect(() => {
+    if (!showing) return;
+    function closed() {
+      setOpen(undefined);
+      focusOpener(opener.current);
+    }
+    window.addEventListener("popstate", closed, { once: true });
+    return () => window.removeEventListener("popstate", closed);
+  }, [showing]);
 
   return (
     <OpenPicture
       value={(id) => {
+        // Keep the router's address and visit key so the thread stays in place.
+        const { history } = window;
+        if (!history.state?.largePicture)
+          history.pushState({ ...history.state, largePicture: true }, "");
+        closing.current = false;
         opener.current = document.activeElement;
         setOpen(id);
       }}
@@ -77,4 +87,17 @@ export function LargePicture(props: {
       )}
     </OpenPicture>
   );
+}
+
+/** If the message was sent meanwhile, the picture has another link. */
+function focusOpener(old: Element | null) {
+  const address = old?.getAttribute("href");
+  setTimeout(() => {
+    const link = old?.isConnected
+      ? old
+      : [...document.querySelectorAll(".w-files a")].find(
+          (one) => one.getAttribute("href") === address,
+        );
+    if (link instanceof HTMLElement) link.focus({ preventScroll: true });
+  });
 }
