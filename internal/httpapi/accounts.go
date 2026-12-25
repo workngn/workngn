@@ -4,11 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"math"
 	"net/http"
 	"strconv"
+	"strings"
+	"syscall"
+
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"workbench/internal/accounts"
 	"workbench/internal/agents"
@@ -157,6 +162,43 @@ func readJSONUpTo(w http.ResponseWriter, r *http.Request, limit int64, body any)
 		return false
 	}
 	return true
+}
+
+func logRequestFailure(w http.ResponseWriter, err error) {
+	method, pattern := "unknown", "/"
+	if reply, ok := w.(requestWriter); ok {
+		switch reply.request.Method {
+		case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
+			method = reply.request.Method
+		}
+		// Only API patterns have a method prefix. A redirect can return the actual path.
+		_, route := reply.mux.Handler(reply.request)
+		if prefix, path, found := strings.Cut(route, " "); found && !strings.HasPrefix(prefix, "/") {
+			pattern = path
+		}
+	}
+	slog.Error("request failed", "method", method, "pattern", pattern, "cause", causeOf(err))
+}
+
+// causeOf says why something failed, without the text of the error. That can hold what people wrote, such as
+// a value that the database refused, or a path. The names of constraints are our own.
+func causeOf(err error) string {
+	var refused *pgconn.PgError
+	var system syscall.Errno
+	switch {
+	case errors.As(err, &refused):
+		return strings.TrimSpace("database error " + refused.Code + " " + refused.ConstraintName)
+	case errors.Is(err, context.DeadlineExceeded):
+		return "it took too long"
+	case errors.Is(err, context.Canceled):
+		return "canceled"
+	case errors.As(err, &system):
+		return system.Error()
+	}
+	for inner := err; inner != nil; inner = errors.Unwrap(inner) {
+		err = inner
+	}
+	return fmt.Sprintf("unexpected %T", err)
 }
 
 // writeProblem turns an error into a reply. Unexpected errors go to the log, never to the browser.
@@ -405,9 +447,9 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, skills.ErrTooManyGiven):
 		reply(http.StatusConflict, api.TooManySkills, "An agent can have 10 skills. Take one away first.")
 	default:
-		slog.Error("request failed", "error", err)
+		logRequestFailure(w, err)
 		message := "The server had a problem. Try again."
-		if _, ok := w.(changeWriter); ok {
+		if out, ok := w.(requestWriter); ok && out.change {
 			message = "The server had a problem. Your change may not be saved. Check it, then try again."
 		}
 		reply(http.StatusInternalServerError, api.ServerError, message)

@@ -12,8 +12,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -106,7 +108,11 @@ func (s *Service) Prepare(ctx context.Context, workspaceID, userID string) (_ *E
 // Close removes the temporary file.
 func (e *Export) Close() {
 	e.texts.Close()
-	os.Remove(e.texts.Name())
+	if err := os.Remove(e.texts.Name()); err != nil {
+		var reason syscall.Errno // without the path, which can hold a person's name
+		errors.As(err, &reason)
+		slog.Error("could not remove temporary export", "error", reason)
+	}
 }
 
 // Send writes the whole zip file. After an error, it isn't complete, and the caller must make sure that

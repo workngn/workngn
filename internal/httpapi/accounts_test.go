@@ -178,7 +178,7 @@ func TestDatabaseProblemsStayPrivate(t *testing.T) {
 	pool.Close()
 	reply := browser.expect("GET", "/api/v1/me", "", 500, `{"code":"server_error","message":"The server had a problem. Try again."}`)
 	browser.expect("POST", "/api/v1/session", wrongSignIn, 500, `{"code":"server_error","message":"The server had a problem. Your change may not be saved. Check it, then try again."}`)
-	if reply.Header.Get("Content-Type") != "application/json" || !strings.Contains(log.String(), "closed pool") {
+	if reply.Header.Get("Content-Type") != "application/json" || !strings.Contains(log.String(), "request failed") {
 		t.Fatalf("log=%q", log)
 	}
 	if strings.Contains(log.String(), "correct horse") {

@@ -178,8 +178,12 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("unknown command\n")
 	}
 	r, err := runner.New(stdin, stdout)
-	if self, problem := os.Executable(); err == nil && problem == nil {
-		r.Helper = []string{self, runner.HelperCommand}
+	if err == nil {
+		if self, problem := os.Executable(); problem != nil {
+			fmt.Fprintln(stderr, "The runner couldn't find its own program.")
+		} else {
+			r.Helper = []string{self, runner.HelperCommand}
+		}
 	}
 	if err == nil && forApp {
 		if r.ForApp(ctx, command, args...) != nil {

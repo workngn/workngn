@@ -72,10 +72,15 @@ func New(db Pinger, accounts *accounts.Service, workspaces *workspaces.Service, 
 	}.handler()
 }
 
-// Mark requests that can change data so even a shared error handler can give the right advice.
-type changeWriter struct{ http.ResponseWriter }
+// Keep the request for failures, including those before the API mux has matched a route.
+type requestWriter struct {
+	http.ResponseWriter
+	request      *http.Request
+	mux          *http.ServeMux
+	change, pack bool
+}
 
-func (w changeWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+func (w requestWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (s server) handler() http.Handler {
 	mux := http.NewServeMux()
@@ -89,11 +94,12 @@ func (s server) handler() http.Handler {
 		// Answers are for one person, so no browser and no proxy may keep them. A request can choose otherwise.
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", "Accept-Encoding")
+		reply := requestWriter{ResponseWriter: w, request: r, mux: mux, pack: mayPack(r)}
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
-			w = changeWriter{w}
+			reply.change = true
 		}
-		checked.ServeHTTP(mayPack(w, r), r)
+		checked.ServeHTTP(reply, r)
 	})
 }
 
@@ -119,7 +125,7 @@ func writeJSON(w http.ResponseWriter, status int, body any) {
 		return
 	}
 	content := reply.Bytes()
-	if _, ok := w.(packing); ok && len(content) >= worthPacking {
+	if out, ok := w.(requestWriter); ok && out.pack && len(content) >= worthPacking {
 		content = compress.Quickly(content)
 		w.Header().Set("Content-Encoding", "gzip")
 	}
