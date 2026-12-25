@@ -1,5 +1,5 @@
 import { Discard } from "./Discard";
-import { Buttons, LongField, Note } from "./design";
+import { Button, Buttons, CopyButton, LongField, Note } from "./design";
 import type { Typed } from "./unsaved";
 
 type Props = { texts: readonly Typed[]; onDiscard: () => void };
@@ -27,5 +27,26 @@ export function KeptText({ texts, onDiscard }: Props) {
         />
       </Buttons>
     </section>
+  );
+}
+
+/** The edit box above still holds the person's own words. */
+export function KeptEdit(props: {
+  original: string;
+  text: string;
+  onDiscard: () => void;
+}) {
+  if (props.text === props.original) return null;
+  return (
+    <>
+      <Note kind="problem">
+        This message was deleted while you were changing it. Your text is still
+        here, so you can copy it.
+      </Note>
+      <Buttons>
+        <CopyButton button name="text" text={props.text} />
+        <Button onClick={props.onDiscard}>Discard my text</Button>
+      </Buttons>
+    </>
   );
 }

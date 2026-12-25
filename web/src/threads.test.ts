@@ -5,6 +5,7 @@ import {
   type Message,
   type MessageNews,
   refresh,
+  withHeld,
 } from "./messages";
 import {
   addReply,
@@ -92,6 +93,18 @@ test("a thread without its first message and replies is gone", () => {
   expect(empty.first).toMatchObject({ text: "", deleted: true });
   expect(isGone(empty)).toBe(true);
   expect(isGone({ ...empty, earlier: true })).toBe(false);
+});
+
+test("an edited ticket comment keeps its row even when the last reply goes", () => {
+  const comment = reply(2);
+  const old = thread([2]);
+  const next = applyThreadNews(old, deleted(comment.id));
+  expect(withHeld(next, [comment]).messages).toEqual([
+    { ...comment, text: "", deleted: true },
+  ]);
+  const gone = applyThreadNews(next, deleted(first.id));
+  expect(isGone(gone)).toBe(true);
+  expect(isGone(withHeld(gone, [comment]))).toBe(false);
 });
 
 test("the page asks the server when a reply may make somebody follow", () => {

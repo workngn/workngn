@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { expect, test } from "vitest";
+import { KeptEdit } from "./KeptText";
 import { MessageRow } from "./MessageRow";
 import type { Message } from "./messages";
 import { createOutbox } from "./outbox";
@@ -71,6 +72,22 @@ test("a deleted message keeps its thread, and can't be changed", () => {
   expect(html).toContain(">1 reply</a>");
   expect(html).not.toContain("<button");
   expect(html).not.toContain(">Reply</a>");
+});
+
+const keptEdit = (text: string) =>
+  renderToStaticMarkup(
+    createElement(KeptEdit, { original: "Hello", text, onDiscard: () => {} }),
+  );
+
+test("a deleted edit offers a copy and explains why it can't be saved", () => {
+  const html = keptEdit("Hello again");
+  expect(html).toContain("This message was deleted while");
+  expect(html).toMatch(/>Copy<span[^>]*> the text</);
+  expect(html).toContain("Discard my text");
+});
+
+test("a deleted edit says nothing when the original text is back", () => {
+  expect(keptEdit("Hello")).toBe("");
 });
 
 const reactions = [

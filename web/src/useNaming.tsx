@@ -143,6 +143,7 @@ export function useNaming(options: Options) {
       // Before anyone types "@", so that a quick Enter chooses a name and doesn't send.
       onFocus: load,
     },
+    text,
     changed,
     /** What sending this would ask an agent. */
     asked,
