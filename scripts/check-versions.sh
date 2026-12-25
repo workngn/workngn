@@ -25,5 +25,6 @@ same Postgres "$postgres" Dockerfile '^ENV PATH=.*postgresql([0-9]+)'
 same Postgres "$postgres" README.md '\[Postgres\]\([^)]*\) ([0-9]+)'
 same Postgres "$postgres" CONTRIBUTING.md '^\| \[Postgres\]\([^)]*\) \| ([0-9]+)\.'
 same Postgres "$postgres" .github/workflows/check.yml 'image: postgres:([0-9]+)'
+same Postgres "$postgres" .github/workflows/check.yml 'postgresql-client-([0-9]+)$'
 same Postgres "$postgres" .github/workflows/release.yml 'postgresql-([0-9]+)$'
 exit "$code"
