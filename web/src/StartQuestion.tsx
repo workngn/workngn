@@ -22,7 +22,7 @@ type Page = {
   seenOf: (ticketId: string) => Ticket | undefined;
   onNews: (ticket: Ticket) => void;
 };
-type Accept = () => Promise<TicketResult>;
+type Accept = (stop?: string) => Promise<TicketResult>;
 type Answer = Start | true | undefined;
 type Asked = {
   ticketId: string;
@@ -33,11 +33,11 @@ type Start = Preview["start"];
 const cancelled: TicketResult = { ok: false, message: "" };
 
 /**
- * Asks before a change stops an agent or starts one. The server decides when a yes is
- * needed, so no change can start one without it. If something is different by the time of the yes, such
- * as the agent's computer, the server refuses it, and the person is asked again. The same if someone else
- * moved the ticket or gave it to an agent. "seenOf" returns a ticket as the page shows it, and "onNews"
- * gets it as it is now.
+ * Asks before a change stops an agent or starts one. The server decides when a yes is needed, so no change
+ * can start one without it, or stop one that has begun, even a moment ago. If something is different by the
+ * time of the yes, such as the agent's computer, the server refuses it, and the person is asked again. The
+ * same if someone else moved the ticket or gave it to an agent. "seenOf" returns a ticket as the page shows
+ * it, and "onNews" gets it as it is now.
  */
 export function useTicketQuestion(
   api: Tickets,
@@ -109,6 +109,7 @@ export async function changeWithQuestions(
       (agentId !== undefined && agentId !== assignee.id));
   const moved =
     assignee?.kind === "agent" && status !== ticket.status ? status : undefined;
+  let agreed: Pick<TicketChanges, "start" | "stop"> = {};
   if (other || (moved && moved !== "todo")) {
     // The board has no run history. Check only cards that could stop an agent.
     if (!runs) {
@@ -119,15 +120,31 @@ export async function changeWithQuestions(
     // Another assignee ends every open run, as Done does.
     const next = other || !moved ? "done" : moved;
     const active = runs.find((run) => endsRun(run, next));
-    if (active && (await ask({ stop: active.agent.name })) !== true)
-      return cancelled;
+    if (active) {
+      if ((await ask({ stop: active.agent.name })) !== true) return cancelled;
+      agreed = { stop: active.id };
+    }
   }
 
   // A suggested status change is saved by accepting the suggestion.
-  if (accept) return accept();
-  let result = await api.change(id, changes);
+  const save = () =>
+    accept ? accept(agreed.stop) : api.change(id, { ...changes, ...agreed });
+  let result = await save();
   let news: string | undefined;
-  while (!result.ok && (result.needsYes || result.changed)) {
+  while (
+    !result.ok &&
+    (result.stops || (!accept && (result.needsYes || result.changed)))
+  ) {
+    if (result.stops) {
+      const now = await api.runs(id);
+      if (!now.ok) return now;
+      const active = now.runs.find((run) => endsRun(run, "done"));
+      if (!active) return result; // it has just ended
+      if ((await ask({ stop: active.agent.name })) !== true) return cancelled;
+      agreed = { ...agreed, stop: active.id };
+      result = await save();
+      continue;
+    }
     let seen: Ticket | undefined;
     if (result.changed) {
       const now = await api.get(id);
@@ -143,10 +160,8 @@ export async function changeWithQuestions(
     seen ??= page.seenOf(id);
     const start = await ask({ preview: answer.preview, ...(news && { news }) });
     if (!start || start === true) return cancelled;
-    result = await api.change(id, {
-      ...changes,
-      start: { ...start, ...(seen && stateOf(seen)) },
-    });
+    agreed = { ...agreed, start: { ...start, ...(seen && stateOf(seen)) } };
+    result = await save();
   }
   return result;
 }

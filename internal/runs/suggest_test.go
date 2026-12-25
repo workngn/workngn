@@ -49,8 +49,8 @@ func (w *curious) firstOpen(ticketID string) string {
 	return w.text("SELECT id::text FROM ticket_suggestions WHERE ticket_id = $1 AND state = 'open' ORDER BY made_at LIMIT 1", ticketID)
 }
 
-func (w *curious) decides(personID, ticketID, suggestionID string, accept bool) (tickets.Ticket, error) {
-	return w.withRuns().Decide(w.t.Context(), w.acme, ticketID, personID, suggestionID, accept)
+func (w *curious) decides(personID, ticketID, suggestionID string, accept bool, stop ...string) (tickets.Ticket, error) {
+	return w.withRuns().Decide(w.t.Context(), w.acme, ticketID, personID, suggestionID, accept, strings.Join(stop, ""))
 }
 
 func (w *curious) refuses(what string, want, got error) {
@@ -236,6 +236,25 @@ func TestASuggestionStartsNoAgent(t *testing.T) {
 	w.exec("UPDATE members SET removed_at = now() WHERE user_id = $1", w.bo)
 	_, err = w.decides(w.bo, other, w.firstOpen(other), true)
 	w.refuses("someone who was removed", members.ErrNotFound, err)
+}
+
+func TestASuggestionStopsNoAgentWithoutAYes(t *testing.T) {
+	t.Parallel()
+	w := newCurious(t)
+	helper, two := w.works(w.app, w.ticketIn(w.app, "One")), w.ticketIn(w.app, "Two")
+	w.expectWrite("a suggestion", w.suggests(helper, 1, "APP-2", tickets.Suggested{Status: tickets.Done}), "done")
+	w.end(helper, Result{State: Finished})
+	run := w.works(w.app, two)
+	w.exec("UPDATE tickets SET agent_id = $2 WHERE id = $1", two, run.AgentID)
+	waits := w.firstOpen(run.TicketID)
+	_, err := w.decides(w.bo, run.TicketID, waits, true)
+	w.refuses("without a yes", ErrStopNeedsYes, err)
+	if now := w.now(run); now.State != Working || now.Stopping || w.firstOpen(run.TicketID) != waits {
+		t.Errorf("it stopped, or the suggestion is gone: %+v", now)
+	}
+	if _, err := w.decides(w.bo, run.TicketID, waits, true, run.ID); err != nil || !w.now(run).Stopping {
+		t.Errorf("with a yes: %v, %+v", err, w.now(run))
+	}
 }
 
 func TestWhatAnAgentCantSuggest(t *testing.T) {

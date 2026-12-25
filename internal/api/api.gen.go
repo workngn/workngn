@@ -788,6 +788,7 @@ const (
 	SignUpClosed         ProblemCode = "sign_up_closed"
 	SkillArchived        ProblemCode = "skill_archived"
 	StartNeedsYes        ProblemCode = "start_needs_yes"
+	StopNeedsYes         ProblemCode = "stop_needs_yes"
 	ThreadHasTicket      ProblemCode = "thread_has_ticket"
 	ThreadNotAllowed     ProblemCode = "thread_not_allowed"
 	TooManyAttempts      ProblemCode = "too_many_attempts"
@@ -935,6 +936,8 @@ func (e ProblemCode) Valid() bool {
 	case SkillArchived:
 		return true
 	case StartNeedsYes:
+		return true
+	case StopNeedsYes:
 		return true
 	case ThreadHasTicket:
 		return true
@@ -3457,6 +3460,9 @@ type NewSkill struct {
 // NewSuggestionDecision defines model for NewSuggestionDecision.
 type NewSuggestionDecision struct {
 	Decision NewSuggestionDecisionDecision `json:"decision"`
+
+	// Stop The ID of the run that the person agreed to stop. Without it, a change that would stop an agent at work, or one that has a question, changes nothing, and the problem is "stop_needs_yes". The same if another run is open by now. A run that only waits needs no yes
+	Stop *RunToStop `json:"stop,omitempty"`
 }
 
 // NewSuggestionDecisionDecision defines model for NewSuggestionDecision.Decision.
@@ -4173,6 +4179,9 @@ type RunToContinue struct {
 	Summary string `json:"summary"`
 }
 
+// RunToStop The ID of the run that the person agreed to stop. Without it, a change that would stop an agent at work, or one that has a question, changes nothing, and the problem is "stop_needs_yes". The same if another run is open by now. A run that only waits needs no yes
+type RunToStop = string
+
 // RunTool defines model for RunTool.
 type RunTool struct {
 	// Actions Without the blocked ones
@@ -4693,6 +4702,9 @@ type TicketChanges struct {
 	// Start A person's yes to a run, exactly as the preview showed it. A change that starts an agent needs it. If something is different now, nothing changes, and the problem is "start_needs_yes"
 	Start  *RunStart     `json:"start,omitempty"`
 	Status *TicketStatus `json:"status,omitempty"`
+
+	// Stop The ID of the run that the person agreed to stop. Without it, a change that would stop an agent at work, or one that has a question, changes nothing, and the problem is "stop_needs_yes". The same if another run is open by now. A run that only waits needs no yes
+	Stop *RunToStop `json:"stop,omitempty"`
 
 	// Title 1 to 200 characters
 	Title *string `json:"title,omitempty"`

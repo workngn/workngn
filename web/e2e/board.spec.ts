@@ -452,3 +452,40 @@ test("dragging a waiting agent's ticket to Done asks before saving", async ({
   await ana.button("Stop Claude").click();
   await expect(cards(bo, "Done")).toHaveCount(1);
 });
+
+test("an agent that began a moment ago isn't stopped without a question", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana, bo } = await agentTeam(open, laptop);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await expect(work(ana)).toContainText("Waiting");
+  await laptop.run();
+  await expect(work(ana)).toContainText("It works on this ticket now.");
+  await bo.page.setViewportSize({ width: 1900, height: 900 });
+  await openBoard(bo);
+  const move = async () => {
+    // Bo's page looks before the agent begins, and sends the move after it.
+    await bo.page.route(
+      /\/tickets\/[^/]+\/runs$/,
+      (route) => route.fulfill({ json: { runs: [] } }),
+      { times: 1 },
+    );
+    await drag(bo, card(bo, "Paying fails"), column(bo, "Done"));
+    await expect(
+      bo.page.getByRole("group", { name: "Stop Claude on PAY-1?" }),
+    ).toBeVisible();
+  };
+  await move();
+  await bo.button("Don't stop Claude").click();
+  await expect(cards(bo, "In progress")).toHaveCount(1);
+  await expect(work(ana)).toContainText("It works on this ticket now.");
+  await move();
+  await bo.button("Stop Claude").click();
+  await expect(cards(bo, "Done")).toHaveCount(1);
+  await expect(work(ana)).not.toContainText("It works on this ticket now.");
+});

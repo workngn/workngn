@@ -47,6 +47,7 @@ type Changes struct {
 	Place                   *Place // without one, a ticket with a new status goes to the top of that column
 	Yes                     *Yes   // needed if this starts an agent
 	Seen                    Seen   // what the yes was based on
+	Stop                    string // the run that the person agreed to stop, or empty
 	suggestedBy             string // the agent whose suggestion the person accepts, or empty
 }
 
@@ -172,7 +173,7 @@ func (s *Service) change(ctx context.Context, tx pgx.Tx, workspaceID, userID str
 	if err := write(ctx, tx, workspaceID, id, after, lines, author{person: userID, suggester: changes.suggestedBy}); err != nil {
 		return Ticket{}, err
 	}
-	if err := s.moveRun(ctx, tx, workspaceID, userID, before, after, changes.Yes); err != nil {
+	if err := s.moveRun(ctx, tx, workspaceID, userID, before, after, changes); err != nil {
 		return Ticket{}, err
 	}
 	if _, err := events.Record(ctx, tx, workspaceID, events.Event{Kind: events.TicketsChanged, ChannelID: home}); err != nil {
@@ -222,20 +223,20 @@ func write(ctx context.Context, tx pgx.Tx, workspaceID string, id pgtype.UUID, a
 
 // moveRun starts a run when a ticket reaches Todo with an agent, whichever came last. It stops the run
 // when somebody takes the agent off, or when the ticket leaves Todo. Only a run that works may go on in
-// In progress.
-func (s *Service) moveRun(ctx context.Context, tx pgx.Tx, workspaceID, userID string, before, after Ticket, yes *Yes) error {
+// In progress. An agent that has begun stops only if the person agreed to stop that very run.
+func (s *Service) moveRun(ctx context.Context, tx pgx.Tx, workspaceID, userID string, before, after Ticket, changes Changes) error {
 	if s.runs == nil {
 		return nil
 	}
 	other := before.AgentID != after.AgentID
 	if before.AgentID != "" && (other || after.Status != Todo) {
 		onlyWaiting := !other && after.Status == InProgress // one that works belongs there
-		if err := s.runs.StopTicket(ctx, tx, workspaceID, userID, before.ID, onlyWaiting); err != nil {
+		if err := s.runs.StopTicket(ctx, tx, workspaceID, userID, before.ID, onlyWaiting, changes.Stop); err != nil {
 			return err
 		}
 	}
 	if starts(before, after) {
-		return s.runs.StartTicket(ctx, tx, workspaceID, before.ProjectID, before.ID, after.AgentID, userID, yes)
+		return s.runs.StartTicket(ctx, tx, workspaceID, before.ProjectID, before.ID, after.AgentID, userID, changes.Yes)
 	}
 	return nil
 }

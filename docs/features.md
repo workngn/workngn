@@ -289,7 +289,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Failed, stopped and interrupted runs never restart by themselves. **Retry** moves the ticket back to Todo, which starts a new run with a new copy. **Continue**, with the earlier work, comes with follow-up runs (F5.5).
 - When a project is archived, its waiting runs end, and working ones are asked to stop. Their work is saved first.
 - A waiting run ends as soon as its ticket leaves Todo. If someone stops it while it waits, the ticket goes to Backlog.
-- Moving the ticket to Done or Cancelled, or changing its assignee, stops its run after a confirmation.
+- Moving the ticket to Done or Cancelled, or changing its assignee, stops its run after a confirmation. That holds for one run: if an agent begins just then, nothing changes, and the page asks about it. The same goes for the board, the ticket's page and an accepted suggestion.
 
 **Working copy (F4.7)**
 - Each run uses its own Git branch and folder. The person's own files are never touched.

@@ -474,7 +474,9 @@ func TestStop(t *testing.T) {
 		t.Errorf("the computer's owner: %+v, %v", stopped, err)
 	}
 	// The first one who asks counts.
-	if err := w.change(w.ana, func(tx pgx.Tx) error { return w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, run.TicketID, false) }); err != nil {
+	if err := w.change(w.ana, func(tx pgx.Tx) error {
+		return w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, run.TicketID, false, run.ID)
+	}); err != nil {
 		t.Fatal(err)
 	}
 	if who := w.text("SELECT stop_asked_by::text FROM runs WHERE id = $1", run.ID); who != w.bo {
@@ -500,7 +502,9 @@ func TestStop(t *testing.T) {
 	waits, works := w.waiting(), Run{}
 	leave := func(run Run) {
 		t.Helper()
-		if err := w.change(w.ana, func(tx pgx.Tx) error { return w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, run.TicketID, false) }); err != nil {
+		if err := w.change(w.ana, func(tx pgx.Tx) error {
+			return w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, run.TicketID, false, run.ID)
+		}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -739,7 +743,9 @@ func TestOnlyBeforeRecording(t *testing.T) {
 			_, err := w.runs.Start(t.Context(), tx, Order{w.acme, ticket, w.app, w.claude, w.ana, w.yes(ticket, w.claude, w.ana)})
 			return err
 		},
-		"stop": func(tx pgx.Tx) error { return w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, works.TicketID, false) },
+		"stop": func(tx pgx.Tx) error {
+			return w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, works.TicketID, false, works.ID)
+		},
 	}
 	for name, step := range steps {
 		if err := w.change(w.ana, func(tx pgx.Tx) error {
@@ -767,7 +773,7 @@ func TestTicketAgainstEnd(t *testing.T) {
 		var group sync.WaitGroup
 		group.Go(func() {
 			if err := w.change(w.ana, func(tx pgx.Tx) error {
-				return errors.Join(w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, run.TicketID, false), record(t.Context(), tx, w.acme, run.ID))
+				return errors.Join(w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, run.TicketID, false, run.ID), record(t.Context(), tx, w.acme, run.ID))
 			}); err != nil {
 				t.Error(err)
 			}
@@ -1030,7 +1036,7 @@ func TestChaos(t *testing.T) {
 	active := map[string]string{} // by ticket, the run that a pretend agent works on right now
 	counts := map[string]int{}
 	fine := func(err error) bool {
-		for _, known := range []error{nil, ErrOpen, ErrStillStopping, ErrOver, ErrNotAllowed, ErrNeedsYes, agents.ErrChangedMeanwhile} {
+		for _, known := range []error{nil, ErrOpen, ErrStillStopping, ErrOver, ErrNotAllowed, ErrNeedsYes, ErrStopNeedsYes, agents.ErrChangedMeanwhile} {
 			if err == known || known != nil && errors.Is(err, known) {
 				return true
 			}
@@ -1067,7 +1073,11 @@ func TestChaos(t *testing.T) {
 	again(func(pick *mathrand.Rand) {
 		person, ticket := people[pick.IntN(2)], list[pick.IntN(4)]
 		if pick.IntN(6) == 0 {
-			report("leave", w.change(person, func(tx pgx.Tx) error { return w.runs.StopTicket(ctx, tx, w.acme, person, ticket, false) }))
+			var seen string // what this person agrees to stop
+			if open, err := one(ctx, w.pool, "WHERE ticket_id = $1 AND ended_at IS NULL", ticket); err == nil {
+				seen = open.ID
+			}
+			report("leave", w.change(person, func(tx pgx.Tx) error { return w.runs.StopTicket(ctx, tx, w.acme, person, ticket, false, seen) }))
 		}
 		if open, err := one(ctx, w.pool, "WHERE ticket_id = $1 AND ended_at IS NULL", ticket); err == nil && pick.IntN(4) == 0 {
 			_, err := w.stop(ctx, person, open.ID)

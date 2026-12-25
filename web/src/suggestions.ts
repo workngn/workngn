@@ -38,16 +38,17 @@ export function createSuggestions(
         return failure();
       }
     },
-    /** Returns the ticket as it is afterwards. */
+    /** Returns the ticket as it is afterwards. "stop" is the run that the person agreed to stop. */
     decide: (
       ticketId: string,
       suggestionId: string,
       decision: SuggestionDecision,
+      stop?: string,
     ) =>
       ticketFrom(
         client.POST(`${all}/{suggestionId}/decision`, {
           params: { path: { workspaceId, ticketId, suggestionId } },
-          body: { decision },
+          body: { decision, ...(stop && { stop }) },
           ...limit(),
         }),
       ),

@@ -312,7 +312,7 @@ func TestWhatEndsAPausedRun(t *testing.T) {
 	for reason, happens := range map[string]func(w *world, run Run){
 		ByPerson: func(w *world, run Run) {
 			if err := w.change(w.ana, func(tx pgx.Tx) error {
-				return w.runs.StopTicket(context.Background(), tx, w.acme, w.ana, run.TicketID, false)
+				return w.runs.StopTicket(context.Background(), tx, w.acme, w.ana, run.TicketID, false, run.ID)
 			}); err != nil {
 				w.t.Error(err)
 			}
@@ -356,7 +356,9 @@ func TestWhatEndsAPausedRun(t *testing.T) {
 		w.exec("UPDATE run_questions SET asked_at = asked_at - interval '5 days'")
 		w.check()
 		w.expect(run, Paused, "") // the computer may be off for days
-		if err := w.change(w.ana, func(tx pgx.Tx) error { return w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, run.TicketID, true) }); err != nil {
+		if err := w.change(w.ana, func(tx pgx.Tx) error {
+			return w.runs.StopTicket(t.Context(), tx, w.acme, w.ana, run.TicketID, true, run.ID)
+		}); err != nil {
 			t.Error(err)
 		}
 		w.expect(run, Paused, "") // its ticket belongs in In progress

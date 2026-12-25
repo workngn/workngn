@@ -38,7 +38,9 @@ var (
 	ErrNotFound   = errors.New("no such run")
 	ErrNotAllowed = errors.New("this person can't use the agent on this ticket")
 	// ErrNeedsYes means that the person must be asked, or asked again: see Preview.
-	ErrNeedsYes      = errors.New("nobody said yes to this run")
+	ErrNeedsYes = errors.New("nobody said yes to this run")
+	// ErrStopNeedsYes means that an agent has begun, and nobody agreed to stop that run.
+	ErrStopNeedsYes  = errors.New("nobody said yes to stopping this run")
 	ErrAgentArchived = errors.New("this agent is archived")
 	ErrOpen          = errors.New("this ticket already has a run")
 	ErrStillStopping = errors.New("the agent is still stopping")
@@ -506,7 +508,10 @@ func (s *Service) allowed(ctx context.Context, tx pgx.Tx, workspaceID, ticketID,
 // StopTicket ends the open run of a ticket, if there is one. It is a step of a change that takes the
 // agent off, or moves the ticket away from Todo or In progress. That change has locked the person and
 // the project. As with Start, it records its own event only after this step.
-func (s *Service) StopTicket(ctx context.Context, tx pgx.Tx, workspaceID, userID, ticketID string, onlyWaiting bool) error {
+//
+// A run that only waits can be taken back without a yes. One that works or has a question ends only if
+// agreed is its ID. It may have begun after the person looked, so this decides with the run locked.
+func (s *Service) StopTicket(ctx context.Context, tx pgx.Tx, workspaceID, userID, ticketID string, onlyWaiting bool, agreed string) error {
 	if err := beforeRecord(ctx, tx, workspaceID); err != nil {
 		return fmt.Errorf("stop the ticket's run: %w", err)
 	}
@@ -519,6 +524,9 @@ func (s *Service) StopTicket(ctx context.Context, tx pgx.Tx, workspaceID, userID
 	}
 	if onlyWaiting && open.State != Waiting {
 		return nil
+	}
+	if open.State != Waiting && !open.Stopping && agreed != open.ID {
+		return ErrStopNeedsYes
 	}
 	_, err = askToStop(ctx, tx, open, userID, ByPerson)
 	return err
