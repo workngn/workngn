@@ -1,10 +1,12 @@
 // Starts and stops the test app, and plays its server. Shared by the tests next to it.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, execFileSync, spawn } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
+  readlinkSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -13,18 +15,36 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const app = fileURLToPath(
-  new URL("../target/release/bundle/macos/Workngn Test.app", import.meta.url),
-);
-export const program = join(app, "Contents/MacOS/workngn");
+/** On Linux, the tests start the program itself, on a screen that exists only in memory. See check.sh. */
+export const linux = process.platform === "linux";
+const built =
+  process.env.CARGO_TARGET_DIR ??
+  fileURLToPath(new URL("../target", import.meta.url));
+const app = join(built, "release/bundle/macos/Workngn Test.app");
+export const program = linux
+  ? join(built, "release/workngn")
+  : join(app, "Contents/MacOS/workngn");
 export const name = "ai.workngn.desktop-test"; // never the real app's name
-export const folder = join(homedir(), "Library/Application Support", name);
+export const folder = join(
+  homedir(),
+  linux ? ".config" : "Library/Application Support",
+  name,
+);
 export const settings = join(folder, "settings.json");
 export const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
 /** The numbers of the running test apps. Compares the whole path of the program, because the tests end what they
  * find here, and a search for a piece of text could find programs of others. */
 export function running() {
+  if (linux)
+    return readdirSync("/proc").flatMap((id) => {
+      try {
+        const own = /^\d+$/.test(id) && readlinkSync(`/proc/${id}/exe`);
+        return own === program ? [Number(id)] : [];
+      } catch {
+        return []; // somebody else's, or just ended
+      }
+    });
   return execFileSync("ps", ["-axo", "pid=,comm="], { encoding: "utf8" })
     .split("\n")
     .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
@@ -41,6 +61,10 @@ export async function stop() {
 }
 /** Quits it like the menu does. When it is killed, a sign-in of the last 2 seconds can get lost. */
 export function quit() {
+  if (linux) {
+    if (running().length) writeFileSync(join(folder, "quit"), "");
+    return;
+  }
   for (const id of running())
     execFileSync("osascript", [
       "-l",
@@ -49,6 +73,13 @@ export function quit() {
       `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${id}).terminate`,
     ]);
 }
+/** Why a test that needs a window to go away can't run now. While the screen is locked, the Mac keeps every window. */
+export const locked = () =>
+  !linux &&
+  /"CGSSessionScreenIsLocked"\s*=\s*Yes/.test(
+    execFileSync("ioreg", ["-n", "Root", "-d1"], { encoding: "utf8" }),
+  ) &&
+  "NOT TESTED: the screen is locked, and then no window closes";
 /** Closes the workspace's window, as its red button does. See src/quiet.rs. */
 export const close = () => writeFileSync(join(folder, "close"), "");
 
@@ -56,8 +87,17 @@ export const close = () => writeFileSync(join(folder, "close"), "");
 export async function open(server) {
   await stop();
   mkdirSync(folder, { recursive: true });
-  writeFileSync(settings, JSON.stringify({ server }));
-  execFileSync("open", ["-n", "-g", app]);
+  // On Linux without a panel, closing asks something the first time. This person has answered it.
+  writeFileSync(settings, JSON.stringify({ server, told: ["closed"] }));
+  if (linux) start();
+  else execFileSync("open", ["-n", "-g", app]);
+}
+const start = (...words) =>
+  spawn(program, words, { detached: true, stdio: "ignore" }).unref();
+/** Follows a link into the app, as the system does. It also starts the app. */
+export function follow(link) {
+  if (linux) start(link);
+  else execFileSync("open", ["-g", "-a", app, link]);
 }
 
 /** A page that tells its server whenever the app looks at its color. */
@@ -112,7 +152,20 @@ let watcher;
 /** How many windows of the test app are open. Nobody can see them. */
 export const windows = () => seen.windows;
 
+/** On Linux, nobody can be disturbed. So this only counts the windows. */
+function count() {
+  watcher = setInterval(() => {
+    execFile("wmctrl", ["-lp"], (_, list) => {
+      const own = running().map(String);
+      seen.windows = (list ?? "")
+        .split("\n")
+        .filter((line) => own.includes(line.split(/\s+/)[2])).length;
+      seen.most = Math.max(seen.most, seen.windows);
+    });
+  }, 200);
+}
 function watch() {
+  if (linux) return count();
   watcher = spawn("osascript", [
     "-l",
     "JavaScript",
@@ -137,6 +190,11 @@ function watch() {
   });
 }
 function stopWatching() {
+  if (linux) {
+    clearInterval(watcher);
+    assert.ok(seen.most > 0, "no window was ever seen");
+    return;
+  }
   watcher.kill();
   assert.equal(seen.wrong, "", "the test app came to the front or was seen");
   // Otherwise, the watcher itself may be blind.
@@ -146,12 +204,12 @@ function stopWatching() {
 
 /** Call it before the first test. */
 export async function prepare() {
-  const plist = readFileSync(join(app, "Contents/Info.plist"), "utf8");
-  assert.match(
-    plist,
-    /LSBackgroundOnly/,
-    "This test app would come to the front. Build the quiet one: desktop/build.sh attack",
-  );
+  if (!linux)
+    assert.match(
+      readFileSync(join(app, "Contents/Info.plist"), "utf8"),
+      /LSBackgroundOnly/,
+      "This test app would come to the front. Build the quiet one: desktop/build.sh attack",
+    );
   await cleanUp(); // an earlier run that was cut off leaves its files behind
   watch();
 }
@@ -167,6 +225,9 @@ export async function cleanUp() {
     server.close();
   }
   rmSync(folder, { recursive: true, force: true });
+  if (linux)
+    for (const place of [".local/share", ".cache"])
+      rmSync(join(homedir(), place, name), { recursive: true, force: true });
 }
 
 if (!existsSync(program))

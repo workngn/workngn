@@ -3928,6 +3928,8 @@ version = "0.1.0"
 dependencies = [
  "block2",
  "global-hotkey",
+ "gtk",
+ "libloading",
  "objc2",
  "objc2-app-kit",
  "objc2-foundation",
@@ -3937,6 +3939,8 @@ dependencies = [
  "sha2",
  "tauri",
  "tauri-build",
+ "tray-icon",
+ "webkit2gtk",
 ]
 
 [[package]]

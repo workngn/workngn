@@ -10,7 +10,6 @@ use std::{
     collections::HashMap,
     fs, io,
     path::{Path, PathBuf},
-    process::Command,
     sync::Mutex,
     thread,
     time::{Duration, Instant, SystemTime},
@@ -266,12 +265,13 @@ fn warn_later(file: &Path) -> bool {
     {
         let now = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |time| time.as_secs());
         let mark = format!("0081;{now:x};Workngn;");
-        Command::new("/usr/bin/xattr").args(["-w", "com.apple.quarantine", &mark]).arg(file).status().is_ok_and(|end| end.success())
+        std::process::Command::new("/usr/bin/xattr").args(["-w", "com.apple.quarantine", &mark]).arg(file).status().is_ok_and(|end| end.success())
     }
+    // Linux has no such mark. A saved file is never a program there, until the person makes it one.
     #[cfg(not(target_os = "macos"))]
     {
         let _ = file;
-        false
+        cfg!(target_os = "linux")
     }
 }
 
@@ -370,7 +370,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("workngn-disk-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         let (image, disk) = (folder.join("small.dmg"), folder.join("disk"));
-        let tool = |words: &[&str]| assert!(Command::new("hdiutil").args(words).stdout(std::process::Stdio::null()).status().unwrap().success());
+        let tool = |words: &[&str]| assert!(std::process::Command::new("hdiutil").args(words).stdout(std::process::Stdio::null()).status().unwrap().success());
         let (image, disk_text) = (image.to_str().unwrap(), disk.to_str().unwrap());
         tool(&["create", "-size", "8m", "-fs", "ExFAT", "-volname", "small", image]);
         tool(&["attach", "-nobrowse", "-mountpoint", disk_text, image]);

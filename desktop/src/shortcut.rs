@@ -35,7 +35,7 @@ pub fn read(text: &str) -> Result<HotKey, &'static str> {
     }
     // With one of them alone, everyday keys such as Command+C would stop working everywhere.
     if held.bits().count_ones() < 2 {
-        return Err("Hold at least two of Control, Option, Shift and Command.");
+        return Err(if cfg!(target_os = "macos") { "Hold at least two of Control, Option, Shift and Command." } else { "Hold at least two of Control, Alt, Shift and Super." });
     }
     Ok(HotKey::new(Some(held), key.parse::<Code>().map_err(|_| UNCLEAR)?))
 }
@@ -51,6 +51,11 @@ pub fn listen(app: &AppHandle, text: Option<&str>) -> Result<(), &'static str> {
             *keys = None; // dropping the manager ends it
             return Ok(());
         };
+        // Such a desktop never tells the app about the keys, and the library wouldn't notice.
+        #[cfg(target_os = "linux")]
+        if std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_none() {
+            return Err("Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn.");
+        }
         const FAILED: &str = "These keys can't be used. Another program may have them already.";
         let manager = GlobalHotKeyManager::new().map_err(|_| FAILED)?;
         manager.register(new).map_err(|_| FAILED)?;

@@ -440,6 +440,7 @@ The two never share keys. Everything outside these two uses works with no AI con
 - **Setup check (F7.5):** shows whether Git and at least one coding tool are installed and signed in, with a fix for each problem.
 - **Notifications (F7.6):** follow section 5. Clicking one opens the exact message, ticket or question. The app shows them itself, so the browser is never asked. The number on its icon is the one of the inbox. Whoever loses a channel or signs out loses all notifications on the screen at once.
 - **Background (F7.7):** closing the window keeps runs going, and an icon shows their status. Quitting during a run asks first.
+  - Some Linux desktops have no place for such an icon. There, the first closing asks whether Workngn should keep running, and says that opening it again brings the window back. Where even that can't work, closing the window quits the app.
 - **Shortcuts (F7.8):** Cmd/Ctrl+K jumps to any channel, person, project or ticket. Links to the workspace can open in the app.
   - It works on every page, in the browser and in the app. "Jump to…" at the top of the menu opens the same window, also on a phone. On a Mac it is only Cmd+K, because Ctrl+K deletes the rest of a line there.
   - Before anyone types, it shows up to 8 places used last, without the open one. The browser keeps only their IDs, and signing out forgets them.

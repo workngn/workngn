@@ -9,6 +9,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  statSync,
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
@@ -16,12 +17,14 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import {
-  app,
   close,
   countLooks,
   finish,
   folder,
+  follow,
   health,
+  linux,
+  locked,
   name,
   open,
   pause,
@@ -227,6 +230,7 @@ test("it can't leave its server, not even in a frame or by a redirect", async ()
 test("it can't change what the app remembers, or close it", () => {
   assert.deepEqual(JSON.parse(readFileSync(settings, "utf8")), {
     server: home.address,
+    told: ["closed"],
   });
   assert.equal(running().length, 1);
 });
@@ -316,11 +320,13 @@ test("other websites open in the browser, only over https and only a few at once
   await stop();
   writeFileSync(settings, JSON.stringify({ server: page.address }));
   // The system may not start its "open" program here. So no browser gets in the way, and the app says what it wanted.
-  const locked = spawn("sandbox-exec", [
-    "-p",
-    '(version 1)(allow default)(deny process-exec (literal "/usr/bin/open"))',
-    program,
-  ]);
+  const locked = linux
+    ? spawn(program, { env: { ...process.env, PATH: "/nowhere" } })
+    : spawn("sandbox-exec", [
+        "-p",
+        '(version 1)(allow default)(deny process-exec (literal "/usr/bin/open"))',
+        program,
+      ]);
   let said = "";
   locked.stderr.on("data", (text) => (said += text));
   await page.wait("/done", 30_000);
@@ -338,8 +344,7 @@ test("other websites open in the browser, only over https and only a few at once
 });
 
 test("a link opens a page of the own server, without loading an open page again", async () => {
-  const link = (to) =>
-    execFileSync("open", ["-g", "-a", app, to.replace("http:", "workngn:")]);
+  const link = (to) => follow(to.replace("http:", "workngn:"));
   const page = await serve((path) =>
     path === "/api/v1/health"
       ? health
@@ -392,7 +397,7 @@ test("a link that comes while the page is still loading isn't lost", async () =>
     await open(address);
     await until("/"); // asked for, and not answered yet
     const link = `${address}/w/1/c/early`.replace("http:", "workngn:");
-    execFileSync("open", ["-g", "-a", app, link]);
+    follow(link);
     await until("/shows/w/1/c/early");
   } finally {
     slow.closeAllConnections();
@@ -401,10 +406,27 @@ test("a link that comes while the page is still loading isn't lost", async () =>
 });
 
 test("a page can put a number on the icon, and nothing else", async () => {
-  const label = () =>
-    execFileSync("lsappinfo", ["info", "-long", name], { encoding: "utf8" })
-      .split("\n")
-      .find((line) => line.startsWith('"StatusLabel"')) ?? "";
+  // Linux has no icon that could be asked, so the test listens to what the app tells the desktop.
+  let heard = "";
+  const ears =
+    linux &&
+    spawn("dbus-monitor", [
+      "--session",
+      "interface='com.canonical.Unity.LauncherEntry'",
+    ]);
+  if (ears) ears.stdout.on("data", (text) => (heard += text));
+  const label = () => {
+    if (!linux)
+      return (
+        execFileSync("lsappinfo", ["info", "-long", name], { encoding: "utf8" })
+          .split("\n")
+          .find((line) => line.startsWith('"StatusLabel"')) ?? ""
+      );
+    const last = heard.slice(heard.lastIndexOf("member=Update"));
+    assert.match(last, /application:\/\/Workngn\.desktop/);
+    const number = /int64 (\d+)/.exec(last)?.[1];
+    return last.includes("boolean true") ? `"${number}"` : "";
+  };
   const page = await serve((path) =>
     path === "/api/v1/health"
       ? health
@@ -438,6 +460,7 @@ test("a page can put a number on the icon, and nothing else", async () => {
   await page.wait("/?again");
   await pause(500);
   assert.doesNotMatch(label(), /\d/); // the next page starts without one
+  if (ears) ears.kill();
 });
 
 // The test app shows no notification. It behaves as if somebody clicked on it at once.
@@ -494,7 +517,8 @@ test("a page can only offer a file, and the person decides about each one", asyn
     ],
     "/many": ["attachment; filename=many.txt", "many"],
   };
-  const half = join(homedir(), "Library/Caches", name, "downloads");
+  const caches = linux ? ".cache" : "Library/Caches";
+  const half = join(homedir(), caches, name, "downloads");
   const seen = [];
   let step = 1;
   let refused = "";
@@ -579,16 +603,18 @@ test("a page can only offer a file, and the person decides about each one", asyn
       readFileSync(join(saved, "plan.pdf"), "utf8"),
       "%PDF-1.4 a plan",
     );
-    // The Mac warns before it opens such a file as a program.
+    // The Mac warns before it opens such a file as a program. On Linux, it isn't one.
     for (const name of [asked[2], "plan.pdf"])
-      assert.match(
-        execFileSync(
-          "xattr",
-          ["-p", "com.apple.quarantine", join(saved, name)],
-          { encoding: "utf8" },
-        ),
-        /Workngn/,
-      );
+      if (linux) assert.equal(statSync(join(saved, name)).mode & 0o111, 0);
+      else
+        assert.match(
+          execFileSync(
+            "xattr",
+            ["-p", "com.apple.quarantine", join(saved, name)],
+            { encoding: "utf8" },
+          ),
+          /Workngn/,
+        );
     assert.deepEqual(readdirSync(half), []);
 
     // A page can't ask without end. The second yes replaces the file, as the person was asked.
@@ -622,7 +648,8 @@ test("a page can only offer a file, and the person decides about each one", asyn
   }
 });
 
-test("a page can't offer a file while its window is hidden", async () => {
+test("a page can't offer a file while its window is hidden", async (t) => {
+  if (locked()) return t.skip(locked());
   let hidden = false;
   const page = await serve((path) =>
     path === "/api/v1/health"
@@ -657,7 +684,10 @@ test("a page can't offer a file while its window is hidden", async () => {
 });
 
 // The title bar follows the page's colors only while the window is in front. test/front.mjs has the other half.
-test("a window that isn't in front leaves its page alone", async () => {
+// On the test's Linux screen, the only window is always in front.
+test("a window that isn't in front leaves its page alone", {
+  skip: linux,
+}, async () => {
   const page = await serve((path) =>
     path === "/api/v1/health" ? health : { body: countLooks },
   );

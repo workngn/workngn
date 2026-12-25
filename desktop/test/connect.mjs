@@ -10,6 +10,7 @@ import {
   finish,
   folder,
   health,
+  locked,
   open,
   pause,
   prepare,
@@ -239,7 +240,8 @@ test("the app looks for the programs that agents need", async () => {
 });
 
 // After choosing the keys, the workspace is what the person wants to see next. If it is hidden, it comes back.
-test("the window for the keys closes, or shows a hidden workspace again", async () => {
+test("the window for the keys closes, or shows a hidden workspace again", async (t) => {
+  if (locked()) return t.skip(locked());
   for (const hidden of [false, true]) {
     const page = await begin(
       { connected: true, workspace: "Keys", run: [{ kind: "online" }, "stay"] },

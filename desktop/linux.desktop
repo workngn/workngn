@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Workngn
+Comment=Your team's workspace
+Exec={{exec}} %u
+Icon={{icon}}
+Categories=Office;Chat;ProjectManagement;
+MimeType=x-scheme-handler/workngn;
+StartupWMClass=workngn
+StartupNotify=true
+Terminal=false

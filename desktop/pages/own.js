@@ -83,9 +83,12 @@ const held = {
   shiftKey: "Shift",
   metaKey: "Super",
 };
+const mac = navigator.platform.startsWith("Mac");
+if (!mac)
+  one("keys-hint").textContent =
+    "These keys bring Workngn to the front, whatever program you are in. Hold at least two of Control, Alt, Shift and Super.";
 const names = {
-  Alt: "Option",
-  Super: "Command",
+  ...(mac && { Alt: "Option", Super: "Command" }),
   ArrowUp: "Up",
   ArrowDown: "Down",
   ArrowLeft: "Left",

@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "targets": ["deb"],
+    "category": "Productivity",
+    "homepage": "https://workngn.ai",
+    "shortDescription": "Your team's workspace",
+    "longDescription": "Shows the workspace of your team's own Workngn server, tells you when something needs you, and lets agents work on this computer if you allow it.",
+    "linux": {
+      "deb": {
+        "section": "net",
+        "recommends": ["libayatana-appindicator3-1", "xdg-utils"],
+        "desktopTemplate": "linux.desktop"
+      }
+    }
+  }
+}

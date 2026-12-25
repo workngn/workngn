@@ -13,6 +13,14 @@ pub fn build(builder: WebviewWindowBuilder<'_, Wry, AppHandle>, visible: bool) -
     }
     // The Mac slows down a page that nobody sees, and then the tests' clicks would come late.
     let window = builder.visible(false).focused(false).background_throttling(BackgroundThrottlingPolicy::Disabled).build()?;
+    // On Linux, a page opens a new window only after a person's click, and the tests' clicks come from the page.
+    #[cfg(target_os = "linux")]
+    window.with_webview(|view| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(settings) = view.inner().settings() {
+            settings.set_javascript_can_open_windows_automatically(true);
+        }
+    })?;
     if visible {
         front(&window)?;
     }
@@ -41,6 +49,11 @@ pub fn listen(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || loop {
         thread::sleep(Duration::from_millis(100));
+        #[cfg(target_os = "linux")] // the Mac's own way to quit works for the tests, too
+        if fs::remove_file(folder.join("quit")).is_ok() {
+            let own = app.clone();
+            let _ = app.run_on_main_thread(move || crate::bar::leave(&own));
+        }
         if fs::remove_file(folder.join("close")).is_ok() {
             for (name, window) in app.webview_windows() {
                 if name.starts_with("workspace-") {

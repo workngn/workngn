@@ -27,13 +27,164 @@ fn working(tickets: &[String]) -> String {
 #[cfg(target_os = "macos")]
 pub use mac::{quit, show, start};
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub use linux::{close, leave, own_closes, show, start, unread};
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn start(_: &AppHandle) {}
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn show(_: &AppHandle, _: &Shown) {}
 #[cfg(not(target_os = "macos"))]
 pub fn quit(app: &AppHandle) {
     app.exit(0);
+}
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::*;
+    use crate::{computer::Computer, linux as system, picker, shell};
+    use gtk::{
+        gdk_pixbuf::Pixbuf,
+        gio::DBusCallFlags,
+        glib::variant::{ToVariant, Variant},
+    };
+    use std::{cell::RefCell, collections::HashMap};
+    use tauri::Manager;
+    use tray_icon::{Icon, TrayIcon, TrayIconBuilder, menu::{Menu, MenuItem, PredefinedMenuItem}};
+
+    /// Which program the number belongs to. The package installs this file.
+    const FILE: &str = "application://Workngn.desktop";
+
+    struct Parts {
+        icon: TrayIcon,
+        line: MenuItem,
+        shown: (bool, bool),
+    }
+
+    thread_local! {
+        static PARTS: RefCell<Option<Parts>> = const { RefCell::new(None) };
+    }
+
+    /// The app's icon, with a dot while an agent works, and pale without a connection.
+    fn picture(busy: bool, online: bool) -> Option<Icon> {
+        let file: &[u8] = if busy { include_bytes!("../icons/tray-busy.png") } else { include_bytes!("../icons/tray.png") };
+        let image = Pixbuf::from_read(file).ok()?;
+        let mut colors = image.read_pixel_bytes().to_vec();
+        if !busy && !online {
+            colors.iter_mut().skip(3).step_by(4).for_each(|clear| *clear /= 2);
+        }
+        Icon::from_rgba(colors, image.width().try_into().ok()?, image.height().try_into().ok()?).ok()
+    }
+
+    /// Without this library there is no icon, and asking for one would end the app.
+    fn can_have_icon() -> bool {
+        ["libayatana-appindicator3.so.1", "libappindicator3.so.1"].into_iter().any(|name| unsafe { libloading::Library::new(name) }.map(std::mem::forget).is_ok())
+    }
+
+    pub fn start(app: &AppHandle) {
+        if !can_have_icon() {
+            return;
+        }
+        let shown = app.state::<Computer>().shown();
+        let menu = Menu::new();
+        let line = MenuItem::new(line(&shown), false, None);
+        // main.rs hears these names, like those of the window's menu.
+        let made = menu.append_items(&[
+            &line,
+            &PredefinedMenuItem::separator(),
+            &MenuItem::with_id("open", "Open Workngn", true, None),
+            &MenuItem::with_id("computer", "This Computer…", true, None),
+            &PredefinedMenuItem::separator(),
+            &MenuItem::with_id("quit", "Quit Workngn", true, None),
+        ]);
+        let Some(first) = picture(false, false) else { return };
+        match (made, TrayIconBuilder::new().with_id("workngn").with_menu(Box::new(menu)).with_icon(first).build()) {
+            (Ok(()), Ok(icon)) => PARTS.set(Some(Parts { icon, line, shown: (false, false) })),
+            (_, Err(e)) => eprintln!("no icon in the panel: {e}"),
+            (Err(e), _) => eprintln!("no menu for the icon in the panel: {e}"),
+        }
+        draw(&shown);
+    }
+
+    /// Something changed about this computer or its agents.
+    pub fn show(app: &AppHandle, shown: &Shown) {
+        let shown = shown.clone();
+        let _ = app.run_on_main_thread(move || draw(&shown));
+    }
+
+    fn draw(now: &Shown) {
+        PARTS.with_borrow_mut(|parts| {
+            let Some(parts) = parts else { return };
+            parts.line.set_text(line(now));
+            let look = (!now.work.is_empty(), now.state == "online");
+            if look != parts.shown && let Some(picture) = picture(look.0, look.1) {
+                parts.shown = look;
+                let _ = parts.icon.set_icon(Some(picture));
+            }
+        });
+    }
+
+    /// Whether the person can see the icon. Some desktops show none, for example GNOME without an extension.
+    fn in_panel() -> bool {
+        const WHO: &str = "org.kde.StatusNotifierWatcher";
+        let ask = (WHO, "IsStatusNotifierHostRegistered").to_variant();
+        PARTS.with_borrow(Option::is_some)
+            && system::call(WHO, "/StatusNotifierWatcher", "org.freedesktop.DBus.Properties", "Get", &ask, DBusCallFlags::NO_AUTO_START, 500)
+                .and_then(|answer| answer.get::<(Variant,)>()?.0.get::<bool>())
+                .unwrap_or(false)
+    }
+
+    /// The person closes the workspace. The app goes on only if they can find it again, and know how.
+    pub fn close(app: &AppHandle, name: &str) {
+        let Some(window) = app.get_webview_window(name) else { return };
+        if in_panel() {
+            let _ = window.hide();
+        } else if !system::comes_back() {
+            leave(app);
+        } else if shell::was_told(app, "closed") {
+            let _ = window.hide();
+        } else {
+            let own = app.clone();
+            picker::ask(
+                &window.clone(),
+                "Workngn keeps running",
+                if crate::notices::work() {
+                    "You still get notifications, and agents can go on working here. Your desktop has no place for Workngn's icon. To see this window again, open Workngn like any other app."
+                } else {
+                    "Agents can go on working here. But your desktop shows no notifications and has no place for Workngn's icon, so you won't hear about new messages. To see this window again, open Workngn like any other app."
+                },
+                ("Quit Workngn", "Keep running"),
+                move |keep| {
+                    if keep {
+                        shell::tell_once(&own, "closed");
+                        let _ = window.hide();
+                    } else {
+                        leave(&own);
+                    }
+                },
+            );
+        }
+    }
+
+    /// The person closes the app's own window. Nothing would be left to see if there is no workspace yet.
+    pub fn own_closes(app: &AppHandle) {
+        if !shell::has_workspace(app) && !in_panel() && app.state::<Computer>().shown().work.is_empty() {
+            app.exit(0);
+        }
+    }
+
+    /// Quits, but asks first if that stops an agent.
+    pub fn leave(app: &AppHandle) {
+        if app.state::<Computer>().shown().work.is_empty() { app.exit(0) } else { shell::ask_to_quit(app) }
+    }
+
+    /// Shows a number on the app's icon in the dock. Ubuntu's and KDE's do, and the others don't listen.
+    pub fn unread(count: u32) {
+        let what = HashMap::from([("count", i64::from(count).to_variant()), ("count-visible", (count > 0).to_variant())]);
+        if let Some(bus) = system::bus() {
+            let _ = bus.emit_signal(None, "/ai/workngn/desktop", "com.canonical.Unity.LauncherEntry", "Update", Some(&(FILE, what).to_variant()));
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]

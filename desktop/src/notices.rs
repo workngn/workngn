@@ -56,6 +56,9 @@ const TEST: bool = option_env!("WORKNGN_TEST_NOTICES").is_some();
 
 pub fn show(app: &AppHandle, notice: Notice) -> Result<(), &'static str> {
     if !TEST {
+        #[cfg(target_os = "linux")]
+        return linux::system(app, notice);
+        #[cfg(not(target_os = "linux"))]
         return system(notice);
     }
     clicked(app, &notice.link);
@@ -80,6 +83,8 @@ pub fn clear() {
         center.removeAllPendingNotificationRequests();
         center.removeAllDeliveredNotifications();
     }
+    #[cfg(target_os = "linux")]
+    linux::clear();
 }
 
 /// Does it only if nothing was cleared since `before`, and holds back the next clearing until it is done.
@@ -102,11 +107,127 @@ pub use mac::listen;
 #[cfg(target_os = "macos")]
 use mac::system;
 
-#[cfg(not(target_os = "macos"))]
+#[cfg(target_os = "linux")]
+pub use linux::{explain_missed, listen, work};
+
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 pub fn listen(_: &AppHandle) {}
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(target_os = "macos", target_os = "linux")))]
 fn system(_: Notice) -> Result<(), &'static str> {
     Err("This version of the app can't show notifications yet.")
+}
+
+#[cfg(target_os = "linux")]
+mod linux {
+    use super::*;
+    use crate::{linux as desktop, picker};
+    use gtk::{
+        gio::{DBusCallFlags, DBusSignalFlags},
+        glib::variant::{ToVariant, Variant},
+    };
+    use std::{collections::HashMap, sync::atomic::{AtomicBool, Ordering}};
+    use tauri::Manager;
+
+    const WHO: &str = "org.freedesktop.Notifications";
+    const PATH: &str = "/org/freedesktop/Notifications";
+
+    static MISSED: AtomicBool = AtomicBool::new(false);
+    /// The number that the desktop gave each notification, and where a click leads.
+    static SHOWN: Mutex<Vec<(u32, String)>> = Mutex::new(Vec::new());
+
+    fn shown() -> std::sync::MutexGuard<'static, Vec<(u32, String)>> {
+        SHOWN.lock().unwrap_or_else(|broken| broken.into_inner())
+    }
+
+    fn call(method: &str, words: &Variant) -> Option<Variant> {
+        desktop::call(WHO, PATH, WHO, method, words, DBusCallFlags::NONE, 2000)
+    }
+
+    /// Hears clicks, and what is gone from the screen. Only the program that shows them can send these.
+    pub fn listen(app: &AppHandle) {
+        let (Some(bus), app) = (desktop::bus(), app.clone()) else { return };
+        let ears = bus.subscribe_to_signal(Some(WHO), Some(WHO), None, Some(PATH), None, DBusSignalFlags::NONE, move |heard| {
+            let words = heard.parameters;
+            match heard.signal_name {
+                "ActivationToken" => {
+                    if let Some((id, token)) = words.get::<(u32, String)>() && shown().iter().any(|(own, _)| *own == id) {
+                        desktop::may_come_to_front(&app, &token);
+                    }
+                }
+                "ActionInvoked" => {
+                    let id = words.get::<(u32, String)>().map(|(id, _)| id);
+                    let link = shown().iter().find(|(own, _)| Some(*own) == id).map(|(_, link)| link.clone());
+                    if let Some(link) = link {
+                        clicked(&app, &link);
+                    }
+                }
+                "NotificationClosed" => {
+                    if let Some((id, _)) = words.get::<(u32, u32)>() {
+                        shown().retain(|(own, _)| *own != id);
+                    }
+                }
+                _ => {}
+            }
+        });
+        std::mem::forget(ears); // until the app ends
+    }
+
+    pub fn clear() {
+        for (id, _) in std::mem::take(&mut *shown()) {
+            std::thread::spawn(move || call("CloseNotification", &(id,).to_variant())); // nobody waits for a slow desktop
+        }
+    }
+
+    pub fn system(app: &AppHandle, notice: Notice) -> Result<(), &'static str> {
+        let before = *cleared();
+        let Some((can,)) = call("GetCapabilities", &().to_variant()).and_then(|can| can.get::<(Vec<String>,)>()) else {
+            nobody_shows_them(app);
+            return Err("This desktop shows no notifications.");
+        };
+        // Some desktops read the text like a page, so a name such as <b> would change it.
+        let marks = can.iter().any(|can| can == "body-markup");
+        let text = if marks { notice.text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") } else { notice.text };
+        let hints = HashMap::from([("desktop-entry", "Workngn".to_variant())]);
+        let words = ("Workngn", 0u32, "workngn", notice.title, text, vec!["default", "Open"], hints, -1i32).to_variant();
+        let mut done = Ok(());
+        unless_cleared(before, || match call("Notify", &words).and_then(|id| id.get::<(u32,)>()) {
+            Some((id,)) => shown().push((id, notice.link)),
+            None => done = Err("The system didn't answer."),
+        });
+        done
+    }
+
+    /// Whether this desktop has a program that shows notifications.
+    pub fn work() -> bool {
+        call("GetCapabilities", &().to_variant()).is_some()
+    }
+
+    /// If a notification was missed while no window was open, the person hears why as soon as they open this one.
+    pub fn explain_missed(app: &AppHandle, window: &tauri::WebviewWindow) {
+        if MISSED.swap(false, Ordering::Relaxed) {
+            // Before this window is on the screen, the desktop could put the explanation behind it.
+            let (app, window) = (app.clone(), window.clone());
+            gtk::glib::timeout_add_once(Duration::from_millis(500), move || explain(&app, &window));
+        }
+    }
+
+    /// Says it once, while the person looks at the app.
+    fn explain(app: &AppHandle, window: &tauri::WebviewWindow) {
+        if crate::shell::tell_once(app, "notifications") {
+            picker::say(window, "No notifications on this desktop", "Your desktop has no program that shows them, so Workngn can't tell you about new messages. You find them all in your inbox. To get notifications, install such a program, for example dunst.");
+        }
+    }
+
+    fn nobody_shows_them(app: &AppHandle) {
+        let own = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let seen = own.webview_windows().into_values().find(|window| window.label().starts_with("workspace-") && window.is_visible().unwrap_or(false));
+            match seen {
+                Some(window) => explain(&own, &window),
+                None => MISSED.store(true, Ordering::Relaxed),
+            }
+        });
+    }
 }
 
 #[cfg(target_os = "macos")]
