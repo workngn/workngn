@@ -82,7 +82,7 @@ export function SignUp(props: SignUpProps) {
       {needsCode && (
         <Field
           label="Setup code"
-          hint="You're the first person here. The server printed this code when it started."
+          hint="You're the first person here. The server wrote this code into its log when it last started."
           name="setup-code"
           autoComplete="off"
           required

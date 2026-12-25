@@ -53,6 +53,10 @@ const (
 
 var stopLimit = 10 * time.Second // to finish everything when stopping. A test shortens it
 
+// linkOutput gets the links that open an account. The messages go to the error output, which some
+// people collect in a log, and such a link must never be in there. A test reads it.
+var linkOutput io.Writer = os.Stdout
+
 func main() {
 	// Ctrl+C or a stop request from the system ends ctx, which tells run to stop.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -130,13 +134,13 @@ func resetLink(ctx context.Context, settings config.Config, email string, out io
 		return err
 	}
 	defer pool.Close()
-	account, code, err := accounts.New(pool, settings.OpenSignUp).CreateReset(ctx, email)
+	_, code, err := accounts.New(pool, settings.OpenSignUp).CreateReset(ctx, email)
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "A new password for %s. Send this link only to them. It works once, for 1 hour:\n%s\n",
-		account.Email, accounts.ResetLink(settings.PublicURL, code))
-	return nil
+	fmt.Fprintln(out, "Send this link only to the person who needs a new password. It works once, for 1 hour:")
+	_, err = fmt.Fprintln(linkOutput, accounts.ResetLink(settings.PublicURL, code))
+	return err
 }
 
 // backUp writes to the standard output, so that the backup can go anywhere, also out of a container.

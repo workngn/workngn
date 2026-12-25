@@ -28,10 +28,12 @@ You need a computer with [Docker](https://docs.docker.com/engine/install/) and i
 3. Build and start it. The first time takes a few minutes:
 
    ```bash
-   docker compose up -d --build
+   docker compose up -d --build --wait
    ```
 
-   A published version also has a finished image, and its notes say the name. With that name in `.env`, such as `WORKNGN_IMAGE=ghcr.io/workngn/workngn:0.1.0`, nothing is built: run `docker compose pull && docker compose up -d` instead.
+   A published version also has a finished image, and its notes say the name. With that name in `.env`, such as `WORKNGN_IMAGE=ghcr.io/workngn/workngn:0.1.0`, nothing is built: run `docker compose pull && docker compose up -d --wait` instead.
+
+   The command ends when the server is ready. If it ends with an error, see [If it doesn't start](#if-it-doesnt-start).
 
 4. If people outside this computer will use the server, it needs `https`. Follow [Offer https](#offer-https) before you open the address.
 
@@ -46,6 +48,27 @@ You need a computer with [Docker](https://docs.docker.com/engine/install/) and i
 7. Name your workspace and choose "Create workspace". Open "Members" and choose "Create invite link". By default, a new person needs an invite link.
 
 Whoever can run the server commands can administer it. The first account has no special rights on the page. Whoever creates a workspace owns it.
+
+## If it doesn't start
+
+`docker compose ps -a` shows which part has a problem, and `docker compose logs` says why. After a repair, run `docker compose up -d --wait` again. Your data stays.
+
+| What you see | What to do |
+|---|---|
+| `address already in use` | Another program uses port 8080. Write another one into `.env`, such as `ADDRESS=127.0.0.1:8090`. Without `https`, add `PUBLIC_URL=http://localhost:8090` |
+| `workngn-server-1 is unhealthy` | Often a wrong setting in `.env`. `docker compose logs server` names it |
+| `No space left on device` | Make space on the disk. If the server was already running, it goes on by itself |
+| `database unavailable` in the log | The database is stopped or restarting. `docker compose logs database` says why |
+| `That isn't the setup code` | Each start makes a new code until someone has an account. The last one in `docker compose logs server` counts |
+| The address doesn't open from another computer | The server answers only on its own computer until you [offer https](#offer-https) |
+
+**If the very first start was cut off,** by a power cut for example, and the log says `pg_control` or `no pg_hba.conf entry`, the database is only half made. Start again with an empty one. **Do this only if nobody ever had an account on this server,** because it deletes every message:
+
+```bash
+docker compose down &&
+docker volume rm workngn_database &&
+docker compose up -d --wait
+```
 
 ## Offer https
 
@@ -83,7 +106,7 @@ Use the full path to `bin/workbench-runner` in place of `workbench-runner`. This
 
 ## Settings
 
-They go into `.env`, one on each line. Run `docker compose up -d` after a change. [Settings](settings.md) explains each one: `PUBLIC_URL`, `OPEN_SIGN_UP`, `MAIL_SERVER`, `MAIL_FROM`, `MAIL_USER`, `MAIL_PASSWORD`, `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES`, `TRUSTED_PROXIES` and `FILES_LIMIT_GB`.
+They go into `.env`, one on each line. Run `docker compose up -d --wait` after a change. If a setting is wrong, it fails, and `docker compose logs server` names the setting. [Settings](settings.md) explains each one: `PUBLIC_URL`, `OPEN_SIGN_UP`, `MAIL_SERVER`, `MAIL_FROM`, `MAIL_USER`, `MAIL_PASSWORD`, `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES`, `TRUSTED_PROXIES` and `FILES_LIMIT_GB`.
 
 - **To try email,** ask for a link with "Forgot your password?" for your own account. If none comes, the reason is in the log after about two minutes. `localhost` as `MAIL_SERVER` doesn't lead to this computer, because the server runs in a container.
 - **Put a password in single quotes,** such as `MAIL_PASSWORD='pa$word'`. Otherwise `$` has a meaning of its own.

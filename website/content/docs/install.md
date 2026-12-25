@@ -36,8 +36,10 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 3. Build and start it. The first time takes a few minutes:
 
    ```
-   docker compose up -d --build
+   docker compose up -d --build --wait
    ```
+
+   The command ends when the server is ready. If it ends with an error, read "If it doesn't start" below.
 
 4. If people outside this computer will use the server, it needs `https`. Follow [Https and settings](/docs/settings/) before you open the address. Set `TRUSTED_PROXIES` in `.env` to your proxy's address as the server sees it. Run `docker compose up -d`. Otherwise visitors behind it share one limit of 20 failed sign-ins.
 
@@ -50,6 +52,27 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 6. Open the address. Fill in the form, including "Setup code" if asked, and choose "Create account". If you restart the server before anyone has an account, read the new code first.
 
 7. Name your workspace and choose "Create workspace". Open "Members" and choose "Create invite link". By default, a new person needs an invite link.
+
+## If it doesn't start
+
+`docker compose ps -a` shows which part has a problem, and `docker compose logs` says why. After a repair, run `docker compose up -d --wait` again. Your data stays.
+
+| What you see                                   | What to do                                                                                                                                               |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `address already in use`                       | Another program uses port 8080. Write another one into `.env`, such as `ADDRESS=127.0.0.1:8090`. Without `https`, add `PUBLIC_URL=http://localhost:8090` |
+| `workngn-server-1 is unhealthy`                | Often a wrong setting in `.env`. `docker compose logs server` names it                                                                                   |
+| `No space left on device`                      | Make space on the disk. If the server was already running, it goes on by itself                                                                          |
+| `database unavailable` in the log              | The database is stopped or restarting. `docker compose logs database` says why                                                                           |
+| `That isn't the setup code`                    | Each start makes a new code until someone has an account. The last one in `docker compose logs server` counts                                            |
+| The address doesn't open from another computer | The server answers only on its own computer until you offer `https`: [Https and settings](/docs/settings/)                                               |
+
+**If the very first start was cut off,** by a power cut for example, and the log says `pg_control` or `no pg_hba.conf entry`, the database is only half made. Start again with an empty one. **Do this only if nobody ever had an account on this server,** because it deletes every message:
+
+```
+docker compose down &&
+docker volume rm workngn_database &&
+docker compose up -d --wait
+```
 
 ## Who is the administrator
 

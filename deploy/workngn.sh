@@ -54,7 +54,19 @@ DATABASE_URL="postgres://workngn:$(cat "$password")@database:5432/workngn?sslmod
 SECRETS_KEY=$(cat "$key")
 export DATABASE_URL SECRETS_KEY
 
+# If the very first start is cut off, by a power cut for example, Postgres can be set up without the
+# database for Workngn, and its image never adds it later. This adds it, and never touches one that exists.
+# If Postgres doesn't answer, "server migrate" says so.
+add_missing_database() {
+	server_url="postgres://workngn:$(cat "$password")@database:5432/postgres?sslmode=disable"
+	found=$(psql "$server_url" -XAtc "SELECT count(*) FROM pg_database WHERE datname = 'workngn'" 2>/dev/null) || return 0
+	[ "$found" = 0 ] || return 0
+	psql "$server_url" -Xqc "CREATE DATABASE workngn"
+	echo "The first start was cut off before the database was ready. Added it."
+}
+
 if [ "${1:-}" = serve ]; then
+	add_missing_database
 	server migrate
 fi
 exec server "$@"

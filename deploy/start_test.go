@@ -114,6 +114,30 @@ func TestTheServerGetsTheSecretsAfterTheDatabaseIsUpdated(t *testing.T) {
 	}
 }
 
+// A first start that was cut off can leave Postgres without the database.
+func TestAMissingDatabaseIsAddedOnce(t *testing.T) {
+	serve := func(psql string) string {
+		c := newContainer(t)
+		if out, err := c.run("prepare"); err != nil {
+			t.Fatal(out)
+		}
+		c.program("psql", psql)
+		out, err := c.run("serve")
+		if err != nil || !strings.Contains(out, "migrate ") {
+			t.Errorf("the start stopped before the server: %v\n%s", err, out)
+		}
+		return out
+	}
+	psql := `case "$*" in *"CREATE DATABASE workngn"*) echo created ;; *) echo FOUND ;; esac`
+	if out := serve(strings.Replace(psql, "FOUND", "0", 1)); !strings.Contains(out, "created") {
+		t.Error("the missing database wasn't added:", out)
+	}
+	if out := serve(strings.Replace(psql, "FOUND", "1", 1)); strings.Contains(out, "created") {
+		t.Error("a database was added beside the one that exists:", out)
+	}
+	serve("exit 2") // Postgres doesn't answer, and the server says so itself
+}
+
 // People check a backup before they start anything, also while the data is from an older Postgres.
 func TestABackupCanBeCheckedWithoutSecrets(t *testing.T) {
 	c := newContainer(t)

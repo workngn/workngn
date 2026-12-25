@@ -32,7 +32,7 @@ Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker comp
 
 ## Settings
 
-They go into the file `.env`, one on each line. Run `docker compose up -d` after a change.
+They go into the file `.env`, one on each line. Run `docker compose up -d --wait` after a change. If a setting is wrong, it fails, and `docker compose logs server` names the setting.
 
 Invalid settings stop startup. Empty values use the defaults. `ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup.
 
