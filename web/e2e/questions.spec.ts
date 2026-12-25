@@ -191,6 +191,25 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
       messageId: expect.any(String),
     });
 
+  await ask({});
+  await card(ana).getByRole("radio", { name: "The older one" }).check();
+  const field = card(ana).getByRole("textbox");
+  const extra = `${"a".repeat(9_999)}😀`;
+  await field.fill(extra);
+  await ana.button("Answer Claude").click();
+  await expect(card(ana)).toContainText("That's 10,014 characters.");
+  await card(ana).getByRole("radio", { name: "Another answer" }).check();
+  await field.fill(`${extra}b`);
+  await ana.button("Answer Claude").click();
+  await expect(card(ana)).toContainText(
+    "That's 10,001 characters. An answer can have 10,000.",
+  );
+  await expect(field).toHaveValue(`${extra}b`);
+  expect(sent).toHaveLength(2);
+  await field.fill(extra);
+  await ana.button("Answer Claude").click();
+  await expect.poll(() => sent[2]).toEqual({ question: 1, text: extra });
+
   // Someone else was faster. What Ana typed isn't lost.
   await ask({});
   await card(ana).getByRole("radio", { name: "Another answer" }).check();

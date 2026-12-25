@@ -1,5 +1,6 @@
 import type { Agent, AgentChange, Agents } from "./agents";
 import type { CodingTool } from "./computers";
+import { excess } from "./excess";
 import { newId } from "./messages";
 import type { Level } from "./models";
 
@@ -199,15 +200,9 @@ function missing(agent: Agent, typed: Typed, sent?: Typed): Typed {
 
 function tooLong({ name, instructions }: Typed) {
   return {
-    name: excess(name?.to, "A name", 80),
-    instructions: excess(instructions?.to, "Instructions", 10_000),
+    name: excess(name?.to.trim() ?? "", "A name", 80),
+    instructions: excess(instructions?.to.trim() ?? "", "Instructions", 10_000),
   };
-}
-
-function excess(text = "", what: string, limit: number) {
-  const length = [...text.trim()].length; // an emoji counts as one, as on the server
-  if (length <= limit) return undefined;
-  return `That's ${length.toLocaleString("en")} characters. ${what} can have ${limit.toLocaleString("en")}.`;
 }
 
 export function changedAgent(

@@ -38,6 +38,34 @@ const work = (person: Person) =>
 const comments = (person: Person) =>
   person.page.getByRole("region", { name: "Comments" });
 
+test("Ana can shorten a long comment without losing the end", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana } = await workingRun(open, laptop);
+  laptop.letAgentFinish();
+  await main(ana).getByRole("link", { name: "Read the changes" }).click();
+  const sent: string[] = [];
+  ana.page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().endsWith("/comments"))
+      sent.push(request.postDataJSON().text);
+  });
+  const field = comments(ana).getByLabel("Comment on the whole result");
+  const text = `${"a".repeat(9_999)}😀`;
+  await field.fill(`${text}b`);
+  await ana.button("Add comment").click();
+  await expect(comments(ana)).toContainText(
+    "That's 10,001 characters. A comment can have 10,000.",
+  );
+  await expect(field).toHaveValue(`${text}b`);
+  expect(sent).toHaveLength(0);
+  await field.fill(text);
+  await ana.button("Add comment").click();
+  await expect(field).toHaveValue("");
+  expect(sent).toEqual([text]);
+});
+
 test("Bo comments on a line, and Ana sends the result back with it", async ({
   open,
   newRunner,

@@ -25,6 +25,7 @@ import {
   OneOf,
   SendButton,
 } from "./design";
+import { excess } from "./excess";
 import { focusOn, onFocusLost } from "./focus";
 import {
   answerFrom,
@@ -216,6 +217,11 @@ function AnswerForm(
       );
       return;
     }
+    const tooLong = excess(answer, "An answer", 10_000);
+    if (tooLong) {
+      setProblem(tooLong);
+      return;
+    }
     setProblem("");
     setBusy(true);
     const result = await api.answer(run.id, {
@@ -263,7 +269,6 @@ function AnswerForm(
               value={text}
               onChange={(event) => onType(event.target.value)}
               problem={problem}
-              maxLength={10_000}
             />
           </div>
         ) : (
