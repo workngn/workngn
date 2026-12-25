@@ -247,19 +247,19 @@ What comes in which order, and why. The [features document](features.md) gives t
 
 ## Phase 8: Public release
 
-**Goal:** strangers can install it, trust it and contribute.
+**Goal:** strangers can install it and trust it. Contributing code comes later, with the agreement.
 
 | ID | Feature | Done when | Needs | Size |
 |---|---|---|---|---|
 | F8.1 | Name and brand | The name is checked for conflicts and contains no other company's brand | F7.9 | S |
-| F8.2 | License and contributor agreement | Both are checked, and signing is automatic for contributors | F8.1 | S |
+| F8.2 | License and contributor agreement | The license is in place. The agreement comes after 0.1, and code from outside waits for it | F8.1 | S |
 | F8.3 | Self-hosting | One Docker Compose file starts a working server, with secure defaults | F1.10, F2.9 | M |
 | F8.4 | Backup and upgrade | Backup, restore and upgrade are documented and tested on real data | F8.3 | M |
-| F8.5 | Security review | An independent review is done, serious problems are fixed, and there is a private way to report issues | F8.3, F5.7 | L |
+| F8.5 | Security review | Our own reviews are done, serious problems are fixed, and there is a private way to report issues. An independent review isn't part of 0.1 | F8.3, F5.7 | L |
 | F8.6 | Accessibility and speed | Main tasks work by keyboard and screen reader, and stay quick with 100,000 messages and 10,000 tickets | F3.12, F5.4 | M |
 | F8.7 | Data export | An owner can export public channels, their tickets and members in an open format, without private conversations | F3.9, F5.10 | M |
 | F8.8 | Documentation | Install, first run, security and architecture guides are tested by someone new | F8.4, F8.7 | M |
-| F8.9 | Contributor guide | A newcomer can set up, find a starter task and submit a change | F8.2, F0.7 | S |
+| F8.9 | Contributor guide | A newcomer can set up the project and find their way. Submitting a change waits for the agreement | F8.2, F0.7 | S |
 | F8.10 | Release process | Version 0.1 is published from an automatic, repeatable process with release notes | F8.5, F8.6, F8.8, F8.9 | M |
 
 **Finished when:** five people outside the project install it and complete an agent run from the documentation alone.
