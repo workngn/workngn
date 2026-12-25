@@ -171,7 +171,7 @@ func TestTwoPeopleAtTheSameMoment(t *testing.T) {
 	}
 }
 
-// Bo's joining took numbers 1 and 2. Someone else is saving number 3 and hasn't finished. The next message must wait for it.
+// The invite link took number 1, and Bo's joining 2 and 3. Someone else is saving number 4 and hasn't finished. The next message must wait for it.
 func TestNumbersAppearInOrder(t *testing.T) {
 	t.Parallel()
 	s := setUp(t)
@@ -185,8 +185,8 @@ func TestNumbersAppearInOrder(t *testing.T) {
 	}
 	s.mustWait(t, func() error {
 		got, err := s.Send(t.Context(), s.acme, s.general, s.ana, id(1), "second")
-		if err == nil && got.Number != 4 {
-			err = fmt.Errorf("number %d, want 4", got.Number)
+		if err == nil && got.Number != 5 {
+			err = fmt.Errorf("number %d, want 5", got.Number)
 		}
 		return err
 	}, func() error { return saving.Commit(t.Context()) })

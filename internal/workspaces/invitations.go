@@ -32,12 +32,12 @@ type Invitation struct {
 func (s *Service) Invite(ctx context.Context, workspace Workspace, userID string) (Invitation, string, error) {
 	code := rand.Text() // 26 random characters, far too many to guess
 	var created Invitation
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
 		if err := lockOwner(ctx, tx, workspace.ID, userID); err != nil {
 			return err
 		}
 		// Not now(), which is before any waiting. A link made after a removal must also look newer.
-		return tx.QueryRow(ctx, `
+		err := tx.QueryRow(ctx, `
 			WITH new AS (
 				INSERT INTO invitations (workspace_id, code_hash, created_by, created_at, expires_at)
 				VALUES ($1, $2, $3, clock_timestamp(), $4) RETURNING id, created_by, expires_at
@@ -45,6 +45,10 @@ func (s *Service) Invite(ctx context.Context, workspace Workspace, userID string
 			SELECT new.id::text, u.name, new.expires_at FROM new JOIN users AS u ON u.id = new.created_by`,
 			workspace.ID, hashCode(code), userID, time.Now().Add(invitationLength)).
 			Scan(&created.ID, &created.CreatedBy, &created.ExpiresAt)
+		if err != nil {
+			return err
+		}
+		return recordMembers(ctx, tx, workspace.ID)
 	})
 	if err != nil {
 		return Invitation{}, "", fmt.Errorf("create invitation: %w", err)
@@ -72,15 +76,21 @@ func (s *Service) Invitations(ctx context.Context, workspace Workspace) ([]Invit
 // CancelInvitation makes a link useless. It also succeeds if this workspace has no such link.
 // userID is the owner who asks for it.
 func (s *Service) CancelInvitation(ctx context.Context, workspace Workspace, userID, invitationID string) error {
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
 		// The link comes before the person here, because joining also locks them in that order.
 		// If the person may not do this, nothing is saved.
+		var cancelled bool
 		if id := cleanID(invitationID); id != "" {
-			if _, err := tx.Exec(ctx, "DELETE FROM invitations WHERE id = $1 AND workspace_id = $2", id, workspace.ID); err != nil {
+			result, err := tx.Exec(ctx, "DELETE FROM invitations WHERE id = $1 AND workspace_id = $2", id, workspace.ID)
+			if err != nil {
 				return err
 			}
+			cancelled = result.RowsAffected() != 0
 		}
-		return lockOwner(ctx, tx, workspace.ID, userID)
+		if err := lockOwner(ctx, tx, workspace.ID, userID); err != nil || !cancelled {
+			return err
+		}
+		return recordMembers(ctx, tx, workspace.ID)
 	})
 	if err != nil {
 		return fmt.Errorf("cancel invitation: %w", err)

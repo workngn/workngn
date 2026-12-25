@@ -26,13 +26,13 @@ func TestMessageJourney(t *testing.T) {
 	}
 	general := acme + "/channels/" + list.Channels[0].Id + "/messages"
 
-	bo.expect("GET", general, "", 200, `"notice":true,"number":2,`)
+	bo.expect("GET", general, "", 200, `"notice":true,"number":3,`)
 	bo.expect("GET", general, "", 200, `"text":"Bo joined"}]}`)
 	const first = `{"id":"6b0f6f0e-0000-4000-8000-000000000001","text":"Morning <b>all</b>"}`
 	bo.expect("POST", general, first, 201, `"name":"Bo"`)
-	bo.expect("POST", general, first, 201, `"number":3,`) // again. Joining took two numbers
+	bo.expect("POST", general, first, 201, `"number":4,`) // again. The invite link took one number, and joining two
 	ana.expect("GET", general, "", 200, `"earlier":false`)
-	ana.expect("GET", general+"?before=2", "", 200, `{"earlier":false,"messages":[]}`)
+	ana.expect("GET", general+"?before=3", "", 200, `{"earlier":false,"messages":[]}`)
 	for _, bad := range []string{"x", "0", "-1", "99999999999999999999"} {
 		ana.expect("GET", general+"?before="+bad, "", 400, `"invalid_request"`)
 	}
