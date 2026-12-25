@@ -25,7 +25,7 @@ import {
   OneOf,
   SendButton,
 } from "./design";
-import { focusOn } from "./focus";
+import { focusOn, onFocusLost } from "./focus";
 import {
   answerFrom,
   decidedWords,
@@ -72,7 +72,14 @@ export function RunQuestion(props: Props) {
         focusOn(line);
       inside.current = false;
       // The server's decision can replace the local timeout message.
-      return controls(line);
+      const leave = controls(line);
+      // It goes away when the agent has finished or asks again. The row of the run stays.
+      const row = line.closest("li");
+      const lose = onFocusLost(line, () => focusOn(row));
+      return () => {
+        leave?.();
+        lose?.();
+      };
     },
     [controls],
   );

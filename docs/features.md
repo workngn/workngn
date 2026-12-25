@@ -97,6 +97,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - You follow a thread when you start it, reply to it or are mentioned in it by name, and you can stop following it. After that, a mention doesn't start it again, but a reply of your own does.
 - A reply can also be sent to the channel.
 - With the keyboard, the buttons of one message are one stop for Tab, and the arrow keys move between them. Screen readers hear what others write in the open channel or thread. More than three messages at once are only counted.
+- Screen readers also hear when chosen files are ready to send, when someone else or an agent changes the status, priority or assignee of the open ticket, and each new line in the log of a run. What stood in the log before isn't read out.
 
 **Mentions (F2.3)**
 - `@name` notifies one person, and `@channel` notifies everyone in the channel after a confirmation.

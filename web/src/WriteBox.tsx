@@ -18,6 +18,16 @@ const limit = 10_000; // characters, as on the server
 const noFiles: readonly Upload[] = [];
 const never = () => () => {};
 
+/** What a screen reader says once all chosen files are uploaded. One that failed says so itself. */
+export function readyWords(files: readonly Pick<Upload, "name" | "state">[]) {
+  if (files.some(({ state }) => state === "uploading")) return "";
+  const ready = files.filter(({ state }) => state === "ready");
+  if (ready.length === 0) return "";
+  return ready.length === 1
+    ? `${ready[0]?.name} is ready to send.`
+    : `${ready.length} files are ready to send.`;
+}
+
 type Props = {
   place: Place;
   label: string;
@@ -130,6 +140,12 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
             />
           ))}
         </WaitingFiles>
+      )}
+      {/* It must be there before the first file. Otherwise a screen reader doesn't say it. */}
+      {uploads && (
+        <p className="w-hidden-text" role="status">
+          {readyWords(files)}
+        </p>
       )}
       {uploads && <AddFiles onFiles={addFiles} />}
       <div className="w-people-place">

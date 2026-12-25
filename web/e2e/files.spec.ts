@@ -154,14 +154,16 @@ test("what can't be sent says why, and the text stays", {
   await ana.button("Try again with a.txt").click();
   await expect(writeBox).toBeFocused();
   await expect(page.getByText("The server can't be reached.")).toBeHidden();
-  await expect(waiting(ana).getByRole("progressbar")).toHaveCount(0);
+  // A screen reader says it too.
+  const spoken = page.getByRole("status");
+  await expect(spoken.getByText("a.txt is ready to send.")).toHaveCount(1);
   await choose(
     ana,
     Array.from({ length: 11 }, (_, n) => text(`more-${n}.txt`)),
   );
   await expect(page.getByText(/A message can have 10 files\./)).toBeVisible();
   await expect(waiting(ana).getByRole("listitem")).toHaveCount(10);
-  await expect(waiting(ana).getByRole("progressbar")).toHaveCount(0);
+  await expect(spoken.getByText("10 files are ready to send.")).toHaveCount(1);
   await writeBox.press("Enter");
   await expect(writeBox).toHaveValue("");
   await expect(ana.message("Look at this")).toBeVisible();

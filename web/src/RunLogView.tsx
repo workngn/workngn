@@ -10,6 +10,14 @@ export function RunLogView({ run, api }: { run: Run; api: Tickets }) {
   const [lines, setLines] = useState<LogLine[]>([]);
   const [problem, setProblem] = useState("");
   const [loaded, setLoaded] = useState(false);
+  // What was there before must not be read out from the start, only what comes from now on.
+  const [upToDate, setUpToDate] = useState(false);
+  const [speaks, setSpeaks] = useState(false);
+  useEffect(() => {
+    if (!upToDate) return;
+    const timer = setTimeout(() => setSpeaks(true), 500); // after the old lines are drawn
+    return () => clearTimeout(timer);
+  }, [upToDate]);
   const working = run.state === "working";
   const last = lines.at(-1)?.number;
 
@@ -28,6 +36,7 @@ export function RunLogView({ run, api }: { run: Run; api: Tickets }) {
           setLines((old) => [...old, ...result.lines]);
           if (result.more) return; // the new last line asks at once
         }
+        setUpToDate(true);
       }
       if (working) timer = setTimeout(() => setRound((n) => n + 1), askEvery);
     });
@@ -42,7 +51,7 @@ export function RunLogView({ run, api }: { run: Run; api: Tickets }) {
     return <p>{working ? "Nothing yet." : "There is no log."}</p>;
   return (
     <>
-      <RunLog name={`Log of run ${run.number}`}>
+      <RunLog name={`Log of run ${run.number}`} quiet={!speaks}>
         {joinOutputs(lines).map((step) => (
           <Line key={step.line.number} step={step} />
         ))}

@@ -250,10 +250,19 @@ export function RunLimit(props: {
   );
 }
 
-/** The log of a run. New lines are read out as they come. */
-export function RunLog(props: { name: string; children: ReactNode }) {
+/** The log of a run. New lines are read out as they come, but not while it is "quiet". */
+export function RunLog(props: {
+  name: string;
+  quiet?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="w-log" role="log" aria-label={props.name}>
+    <div
+      className="w-log"
+      role="log"
+      aria-label={props.name}
+      aria-live={props.quiet ? "off" : undefined}
+    >
       <ol className="w-log-lines">{props.children}</ol>
     </div>
   );

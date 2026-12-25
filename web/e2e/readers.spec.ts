@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
 import { tabKey } from "./keys";
 import { threadsOf } from "./thread";
+import { main, startProject, title } from "./ticketing";
 
 // The chat for people who use only the keyboard, or hear what a screen reader says.
 
@@ -120,4 +121,35 @@ test("Escape on the question about a reply doesn't close the thread", async ({
   await ana.page.keyboard.press("Escape");
   await expect(ana.button("Keep message")).toHaveCount(0);
   await expect(threads.panel).toBeVisible();
+});
+
+test("a screen reader hears when someone else changes the ticket", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await bo.page.goto(ana.page.url());
+  const fieldOf = (person: typeof ana, name: string) =>
+    main(person).getByLabel(name, { exact: true });
+  const status = fieldOf(bo, "Status");
+  await status.focus();
+  const heard = (text: string) =>
+    main(bo).getByRole("status").getByText(text, { exact: true });
+
+  await fieldOf(ana, "Status").selectOption("In review");
+  await expect(heard("Status is now In review")).toHaveCount(1);
+  await expect(status).toBeFocused();
+  await expect(main(ana)).not.toContainText("Status is now");
+
+  // Bo's own choice says itself. The same change by Ana is news again.
+  await status.selectOption("Todo");
+  await expect(fieldOf(ana, "Status")).toHaveValue("todo");
+  await expect(main(bo)).not.toContainText("Status is now");
+  await fieldOf(ana, "Status").selectOption("In review");
+  await expect(heard("Status is now In review")).toHaveCount(1);
+  await fieldOf(ana, "Assignee").selectOption("Bo");
+  await expect(heard("Assignee is now Bo")).toHaveCount(1);
 });

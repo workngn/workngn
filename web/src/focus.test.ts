@@ -6,7 +6,7 @@ test("only replace focus when the focused button disappears", async () => {
   const ownerDocument = { body, activeElement: body };
   const button = { ownerDocument, isConnected: true };
   const move = vi.fn();
-  const detach = onFocusLost(button as HTMLButtonElement, move);
+  const detach = onFocusLost(button as HTMLElement, move);
 
   ownerDocument.activeElement = button;
   detach?.();
