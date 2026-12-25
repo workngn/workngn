@@ -1,0 +1,2 @@
+Copyright (C) the authors of BusyBox. The file AUTHORS in its source names them.
+Based in part on code from sash, Copyright (c) 1999 by David I. Bell
