@@ -47,7 +47,7 @@ func TestProblemsGiveANextStep(t *testing.T) {
 	check(reply, "We couldn't find a usable SKILL.md in this folder on GitHub. Choose the folder that contains the file.")
 
 	reply = httptest.NewRecorder()
-	writeAnswerProblem(reply, ai.ErrNoPrice, ai.Drafts)
+	writeAnswerProblem(reply, ai.ErrNoPrice, ai.Drafts, false)
 	check(reply, "We have no price for this model, so nothing was sent. Ask an owner to enter the price.")
 }
 

@@ -86,7 +86,10 @@ func (c client) send(ctx context.Context, method, address string, header http.He
 	}
 	answer, err = io.ReadAll(io.LimitReader(reply.Body, most)) // cut off, it isn't JSON any more
 	if err != nil {
-		return nil, problemFromError(err), false
+		if problem = problemFromError(err); problem == Unreachable { // it was reached, and had begun to answer
+			problem = BrokenOff
+		}
+		return nil, problem, false
 	}
 	if reply.StatusCode != http.StatusOK {
 		return answer, problemFromStatus(reply.StatusCode, answer), refused(reply.StatusCode, answer)

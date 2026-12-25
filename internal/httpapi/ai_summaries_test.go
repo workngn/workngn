@@ -438,7 +438,7 @@ func TestAFailureMakesNoSummary(t *testing.T) {
 	}{
 		"overloaded":    {529, `{}`, "Anthropic is overloaded. There is no summary. Try again in a few minutes.", true},
 		"broken":        {500, `{}`, "Anthropic has a problem of its own. There is no summary. It may still have cost money. Try again later.", false},
-		"refused key":   {401, `{}`, "Anthropic refused the workspace's key. There is no summary. Ask an owner to test it.", true},
+		"refused key":   {401, `{}`, "Anthropic refused the workspace's key. There is no summary. Ask an owner to look at it.", true},
 		"no money":      {402, `{}`, "Ask an owner to check it.", true},
 		"no such model": {404, `{"error":{"type":"not_found_error"}}`, "Anthropic doesn't offer the chosen model.", true},
 		"not accepted":  {400, `{}`, "Anthropic didn't accept the question.", true},
@@ -466,6 +466,51 @@ func TestAFailureMakesNoSummary(t *testing.T) {
 				t.Error("it tried again by itself")
 			}
 		})
+	}
+}
+
+// Whoever asks may be the first to notice that a key, an account or a model is gone. Then owners must
+// not read "works" on their page. What passes by itself changes nothing there.
+func TestOwnersSeeWhatAFailureSaid(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, first := threadInAcme(t, "anthropic")
+	agreed := bo.agreed(first)
+	services := acme + "/ai/services"
+	var list api.AIServiceList
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(ana.read("GET", services, ""), "200 ")), &list); err != nil {
+		t.Fatal(err)
+	}
+	one := services + "/" + list.Services[0].Id
+	ana.expect("POST", one+"/test", `{"model":"small"}`, 200, `"works":true`)
+	fail := func(status int, body string) {
+		ana.fake.Reply = func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(status)
+			w.Write([]byte(body))
+		}
+	}
+	for _, status := range []int{500, 529, 400} {
+		fail(status, `{}`)
+		bo.expect("POST", first+"/summary", agreed, 409, `"ai_no_summary"`)
+		ana.expect("GET", services, "", 200, `"works":true`)
+	}
+	for want, status := range map[string]int{"refused the key": 401, "money is used up": 402} {
+		fail(status, `{}`)
+		bo.expect("POST", first+"/summary", agreed, 409, "Ask an owner")
+		ana.expect("GET", services, "", 200, want)
+		if got := ana.read("POST", first+"/summary", agreed); strings.Contains(got, "Ask an owner") {
+			t.Error(got)
+		}
+	}
+	ana.fake.Reply = nil
+	bo.summary(first, "Anthropic")
+	ana.expect("GET", services, "", 200, `"works":true`)
+
+	// A key that was replaced meanwhile isn't to blame.
+	fail(401, `{}`)
+	ana.during(func() { ana.read("PUT", one, `{"key":"another-key-0123456789"}`) })
+	bo.expect("POST", first+"/summary", agreed, 409, `"ai_no_summary"`)
+	if got := ana.read("GET", services, ""); strings.Contains(got, "lastTest") {
+		t.Error(got)
 	}
 }
 

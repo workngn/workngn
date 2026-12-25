@@ -3,6 +3,8 @@ package ai
 import (
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -56,29 +58,37 @@ type NoAnswer struct {
 
 func (e *NoAnswer) Error() string { return "no AI answer: " + string(e.Problem) }
 
-// Words explains it to the person who asked. Most people can't change the service themselves.
-func (e *NoAnswer) Words() string {
+// Words explains it to the person who asked. Only an owner can change the service.
+func (e *NoAnswer) Words(isOwner bool) string {
+	ask := func(member, owner string) string {
+		if isOwner {
+			return owner
+		}
+		return member
+	}
 	thing := e.Kind.One()
 	happened, next := "gave an answer that we can't use", "Try again."
 	switch e.Problem {
 	case KeyRefused, NotPermitted:
-		happened, next = "refused the workspace's key", "Ask an owner to test it."
+		happened, next = "refused the workspace's key", ask("Ask an owner to look at it.", "Replace it on the AI help page.")
 	case NoModel:
-		happened, next = "doesn't offer the chosen model", "Ask an owner to choose another one."
+		happened, next = "doesn't offer the chosen model", ask("Ask an owner to choose another one.", "Choose another one on the AI help page.")
 	case NoMoney:
-		happened, next = "says that the workspace's account has no money left or reached a limit", "Ask an owner to check it."
+		happened, next = "says that the workspace's account has no money left or reached a limit", ask("Ask an owner to check it.", "Check the account there.")
 	case Busy:
 		happened, next = "is overloaded", "Try again in a few minutes."
 	case Failing:
 		happened, next = "has a problem of its own", "Try again later."
 	case NotAccepted:
-		happened, next = "didn't accept the question", "Ask an owner to choose another model."
+		happened, next = "didn't accept the question", ask("Ask an owner to check the account there, or to choose another model.", "Check whether your account there has reached a limit. If it hasn't, choose another model on the AI help page.")
 	case Unreachable:
 		happened, next = "can't be reached", "Try again later."
 	case TooSlow:
 		happened = "didn't answer in time"
+	case BrokenOff:
+		happened = "broke off in the middle of its answer"
 	case CutOff:
-		happened, next = "reached our length limit before the "+thing+" was complete", "Try again, or ask an owner to choose another model."
+		happened, next = "reached our length limit before the "+thing+" was complete", ask("Try again, or ask an owner to choose another model.", "Try again, or choose another model on the AI help page.")
 	}
 	words := e.Service + " " + happened + ". There is no " + thing + ". "
 	if e.Cost {
@@ -158,6 +168,7 @@ func (s *Services) send(ctx context.Context, ask errand) (sent delivery, err err
 	var above string
 	var held reservation
 	var most tokens
+	var used stored // the service as it was when we asked
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if _, err := members.Lock(ctx, tx, workspaceID, userID); err != nil {
 			return err
@@ -186,6 +197,7 @@ func (s *Services) send(ctx context.Context, ask errand) (sent delivery, err err
 		if ask.agreed != (Agreed{service.ID, service.Name()}) {
 			return ErrOtherService
 		}
+		used = service
 		if ready.service, err = s.open(workspaceID, service); err != nil {
 			return err
 		}
@@ -209,9 +221,9 @@ func (s *Services) send(ctx context.Context, ask errand) (sent delivery, err err
 		changed = s.mayStillGo(ctx, ask, above, thread.Messages)
 		return changed
 	}
-	text, problem, used := client.ask(asking, ready.service, ready.address, ready.body)
-	if used.known {
-		most = used.tokens
+	text, problem, real := client.ask(asking, ready.service, ready.address, ready.body)
+	if real.known {
+		most = real.tokens
 	}
 	cost := held.price.Cost(most) > 0
 	lost := func(err error) error {
@@ -220,7 +232,7 @@ func (s *Services) send(ctx context.Context, ask errand) (sent delivery, err err
 		}
 		return err
 	}
-	if err := s.settle(ctx, workspaceID, held, used); err != nil {
+	if err := s.settle(ctx, workspaceID, held, real); err != nil {
 		return delivery{}, lost(err)
 	}
 	if s.running.Err() != nil {
@@ -238,6 +250,9 @@ func (s *Services) send(ctx context.Context, ask errand) (sent delivery, err err
 		} else if problem == Works {
 			problem = Unclear
 		}
+	}
+	if err := s.remember(ctx, workspaceID, used, held.model, problem); err != nil {
+		slog.Error("the state of an AI service was not saved", "error", err) // the answer matters more
 	}
 	if problem != Works {
 		return delivery{}, &NoAnswer{Kind: ask.kind, Problem: problem, Service: ask.agreed.Name, Cost: cost}
@@ -261,6 +276,36 @@ func (s *Services) send(ctx context.Context, ask errand) (sent delivery, err err
 		return delivery{}, err
 	}
 	return sent, nil
+}
+
+// remember keeps what an answer said about the service, because owners would otherwise read "Works" while
+// everyone else gets nothing. Only what an owner has to repair counts as a problem: the others pass. An
+// answer ends a problem of its own model, and one of the whole account.
+func (s *Services) remember(ctx context.Context, workspaceID string, service stored, model string, problem Problem) error {
+	const update = "UPDATE ai_services SET tested_at = now(), test_model = $1, test_problem = $2 WHERE id = $3 AND key_id = $4"
+	var change string
+	switch problem {
+	case KeyRefused, NotPermitted, NoModel, NoMoney:
+		change = update
+	case Works:
+		if service.Test == nil || service.Test.Problem == Works {
+			return nil
+		}
+		change = update + " AND test_problem <> '' AND (test_model IN ('', $1) OR test_problem IN ('key_refused', 'no_money'))"
+	default:
+		return nil
+	}
+	err := s.log.Save(ctx, workspaceID, func(tx pgx.Tx) error {
+		done, err := tx.Exec(ctx, change, model, problem, service.ID, service.keyID) // not if the key was replaced
+		if err != nil || done.RowsAffected() == 0 {
+			return err
+		}
+		return record(ctx, tx, workspaceID)
+	})
+	if err != nil {
+		return fmt.Errorf("remember a problem of an AI service: %w", err)
+	}
+	return nil
 }
 
 // mayStillGo is the last look before a text goes out. Something can still change between this and

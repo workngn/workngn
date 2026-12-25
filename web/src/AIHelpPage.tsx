@@ -325,7 +325,7 @@ function ServiceCard(props: CardProps) {
         {service.keyAddedBy} added the key on{" "}
         {dayFormat.format(new Date(service.keyAddedAt))}.
         {lastTest &&
-          ` Last tested ${lastTest.model ? `with ${lastTest.model} ` : ""}on ${timeFormat.format(new Date(lastTest.at))}.`}
+          ` Last tried ${lastTest.model ? `with ${lastTest.model} ` : ""}on ${timeFormat.format(new Date(lastTest.at))}.`}
       </p>
       {usable && !service.keyReadable && (
         <Note kind="problem">

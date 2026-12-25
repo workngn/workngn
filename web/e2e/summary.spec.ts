@@ -181,6 +181,67 @@ test("a summary that fails says why, and another service needs a new yes", async
   await expect(text).toBeVisible();
 });
 
+test("an owner reads what went wrong, what it may have cost, and what to do", async ({
+  open,
+  fake,
+}) => {
+  fake.say(answer);
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await turnOn(ana, fake, "summaries");
+  await ana.say("The login is slow");
+  const { open: openThread, reply, panel } = threadsOf(ana);
+  await openThread("The login is slow");
+  await reply("I look at it");
+  const { offer, button, text } = summaryOf(ana);
+  const alert = panel.getByRole("alert");
+  const here = ana.page.url();
+  const help = `${here.split("/").slice(0, 5).join("/")}/ai`;
+
+  fake.breakOff(true);
+  await offer.click();
+  await button("Send thread").click();
+  await expect(alert).toContainText(
+    "broke off in the middle of its answer. There is no summary. It may still have cost money. Try again.",
+  );
+  fake.breakOff(false);
+
+  fake.refuse(402);
+  await button("Try again").click();
+  await expect(alert).toContainText(
+    "has no money left or reached a limit. There is no summary. Check the account there.",
+  );
+  await ana.page.goto(help);
+  const services = ana.page.getByRole("region", { name: "Services" });
+  await expect(services.getByText("Doesn't work")).toBeVisible();
+  await expect(services.getByRole("alert")).toContainText(
+    "the money is used up or a limit is reached. Check your account there.",
+  );
+  await expect(
+    ana.page.getByText("1 request counts with its highest possible cost"),
+  ).toBeVisible();
+
+  // The limit is reached before the next try. Nothing is sent then.
+  await request(ana.page, "PUT", "ai/limit", { monthly: 0 });
+  const asked = fake.asked.length;
+  await ana.page.goto(here);
+  await openThread("The login is slow");
+  await offer.click();
+  await button("Send thread").click();
+  await expect(alert).toContainText(
+    "limit for AI help is reached, so nothing was sent. You can raise it on the AI help page.",
+  );
+  expect(fake.asked).toHaveLength(asked);
+
+  await request(ana.page, "PUT", "ai/limit", { monthly: 50_000_000_000 });
+  fake.refuse(0);
+  await button("Try again").click();
+  await expect(text).toBeVisible();
+  await ana.page.goto(help);
+  await expect(services.getByText("Works", { exact: true })).toBeVisible();
+});
+
 test("a point leads to an old message that isn't loaded yet", async ({
   open,
   fake,
