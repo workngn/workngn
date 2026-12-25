@@ -82,7 +82,7 @@
 }
 .ai-notice:not(:empty) {
   position: sticky;
-  top: 0;
+  top: var(--notice-extra); /* of a longer notice about the connection */
   z-index: 1;
   margin-top: -2rem;
   padding: 2rem 0;

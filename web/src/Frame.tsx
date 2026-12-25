@@ -43,6 +43,23 @@ export function Frame(props: Props) {
     if (health) setUpdate(notice.check(health));
   }, [health]);
 
+  // The channel heading and fixed panels need the height even after the page scrolls.
+  const status = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const strip = status.current;
+    const main = strip?.parentElement;
+    if (!strip || !main) return;
+    const size = new ResizeObserver(([entry]) => {
+      if (entry)
+        main.style.setProperty(
+          "--notice-height",
+          `${entry.contentRect.height}px`,
+        );
+    });
+    size.observe(strip);
+    return () => size.disconnect();
+  }, []);
+
   async function signOut() {
     if (signingOut) return;
     setSigningOut(true);
@@ -183,7 +200,7 @@ export function Frame(props: Props) {
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
       <div className="w-phone-shade" onClick={closeMenu} />
       <main id="page" inert={menuOpen}>
-        <div role="status">
+        <div role="status" ref={status}>
           {health?.kind === "problem" ? (
             <p className="problem">{health.message} Trying again…</p>
           ) : props.late ? (
