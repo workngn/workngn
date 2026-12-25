@@ -10,7 +10,7 @@ Workngn runs on your own server. The server sends no usage data to us or to anyo
 
 ## What the server stores
 
-- **Accounts:** names, email addresses, passwords, and the browsers that are signed in.
+- **Accounts:** names, email addresses, password hashes and the browsers that are signed in. The database never stores the passwords themselves.
 - **What people write:** messages, threads, reactions, tickets with their history, and uploaded files.
 - **The workspace:** its members, invite links, channels and projects.
 - **Agents:** their names and instructions, and the connected computers with the last part of each approved folder's path.
@@ -22,7 +22,7 @@ The person who runs the server can read its database and files. Choose that pers
 
 Signing out removes what Workngn stored about you in that browser: the places you used last, your searches, which notifications you have seen, and messages you haven't sent. The same happens when another person signs in, or when your session ends in another way, such as on another device. Other open tabs do the same as soon as they hear of it, so an offline tab does it once it's connected again. If you lose a workspace, everything stored about that one goes.
 
-- **Sign-in.** A cookie keeps you signed in for 30 days after your last use. "Sign out" removes it.
+- **Sign-in.** A cookie keeps you signed in for about 30 days after your last use. "Sign out" removes it.
 - **Unsent messages, drafts of messages and the names of their files** are stored for the tab you wrote them in, so that they survive a reload. Closing the tab ends that. Other unsent text, such as a new ticket, is only in the memory of the open tab.
 - **Unsent text when you're signed out.** If you sign out in that tab, Workngn asks first and then deletes it. If you sign out in another tab, or your session ends in another way, nothing unsent stays stored. The open tab says who was signed in and keeps the text in its memory until you close or reload it. It only shows the text if you sign in again.
 - **Files.** The server tells the browser not to keep the files, messages and tickets that you open. A file you downloaded is yours to delete.
@@ -43,7 +43,7 @@ Three things are out of our hands:
 - **Something private that you can't see looks the same as something that doesn't exist.** The page never says "you may not see this".
 - **Projects and tickets:** everyone who sees the project's home channel. A ticket from a thread also needs its thread's channel.
 - **Files:** whoever can see the message that a file belongs to, at that moment.
-- **Workspaces share nothing** with each other.
+- **Workspaces** on the same server share storage space. Membership in one gives you no access to files in another.
 
 ## What goes to an AI company
 
@@ -73,12 +73,12 @@ Removing someone from a workspace ends their access at once. It also disconnects
 - A password has at least 12 characters.
 - Your password is never saved. The database only holds a hash of it, made with Argon2id and a random salt of its own, so whoever steals the database can't read it and guessing is slow.
 - After several wrong passwords, the next tries are slowed down.
-- A reset link works once and for 1 hour. A new password signs out every device and disconnects the person's computers.
+- Only the newest password reset link works. You can use it once, within 1 hour. A new password signs out every device and disconnects the person's computers.
 - With open sign-up (`OPEN_SIGN_UP=true`), anyone can create an account without an invitation or a setup code. Otherwise, the first person needs the setup code and everyone after that needs an invite link from an owner.
 
 ## Uploaded files
 
-Nothing that people upload runs in the page. Pictures and PDF files may open in the browser. Everything else, web pages included, is only downloaded.
+Nothing that people upload runs in the page. Only PNG, JPEG, GIF and WebP pictures appear in the page. PDFs open in a separate tab. Other files, including HEIC and AVIF pictures and web pages, can only be downloaded.
 
 ## What an agent may do on a computer
 
