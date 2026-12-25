@@ -20,7 +20,7 @@ Each issue has one team label. Take only issues of the team that you were given.
 | `team-frontend` | The page in the browser | `web` |
 | `team-runner` | The program that connects a computer and starts agents | `cmd/runner`, `internal/runner` |
 | `team-desktop` | The Mac app | `desktop` |
-| `team-website` | The public website and its changelog | `website` |
+| `team-website` | The public website | `website` |
 | `team-docs` | Guides, decisions and explanations | `docs`, and the pages at the top of the repository |
 | `team-design` | How it looks and reads | `web/src/design`, `docs/brand.md` |
 
@@ -58,7 +58,7 @@ Work on one issue at a time, and have at most two pull requests open. If you giv
 3. Write a test that fails, then the code that makes it pass.
 4. Do what stands under "Done when", and nothing else. Something else is wrong too? Write it into your pull request, and leave it.
 5. If people see the change, look at it in a browser: wide, narrow, and with only the keyboard. Follow [the brand page](docs/brand.md), and use the parts that exist in `web/src/design`.
-6. If people can notice it, add an entry in `website/content/changelog`. It says only what is true now.
+6. If people can notice it, say so in the title and text of your pull request, in words they'd use. The changelog has only releases, so don't add anything there.
 7. Run the checks for what you changed. [CONTRIBUTING.md](CONTRIBUTING.md#4-check-it) lists the commands.
 
 **Stop and ask in the issue, with the label `needs info`, if** the task is unclear, two documents disagree, or you'd need one of these:

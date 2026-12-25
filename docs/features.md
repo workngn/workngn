@@ -2,7 +2,7 @@
 
 This document says exactly how the product should behave. [Architecture](architecture.md) says how the code does it, and the [roadmap](roadmap.md) says when. If they disagree about behaviour, this document wins.
 
-**Not everything here works yet.** The [README](../README.md#what-works-today) and the [changelog](https://workngn.ai/changelog/) say what does. Above all, agents can't work with a real coding tool yet.
+**Not everything here works yet.** The [README](../README.md#what-works-today) and the [website](https://workngn.ai/features/) say what does. Above all, agents can't work with a real coding tool yet.
 
 - Sections 1 to 11 are the first version. Section 12 lists what comes later.
 - IDs such as F3.4 match the roadmap.

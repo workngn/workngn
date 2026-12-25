@@ -67,6 +67,11 @@ const v1 = (host: Host, rest: string) => `${host.api}/v1beta1/${rest}`;
 
 /** firebase.json and the REST API use different names for the same settings. */
 export const serving = (entry: HostEntry) => ({
+  redirects: entry.redirects.map((one) => ({
+    glob: one.source,
+    location: one.destination,
+    statusCode: one.type,
+  })),
   headers: entry.headers.map((one) => ({
     glob: one.source,
     headers: Object.fromEntries(one.headers.map((h) => [h.key, h.value])),

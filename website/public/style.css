@@ -5,11 +5,10 @@
  */
 :root {
   --site-wide: 72rem; /* the widest a page gets */
-  --site-narrow: 45rem; /* one entry, and the pictures */
+  --site-narrow: 45rem; /* one release or guide, and the pictures */
   --site-measure: 40rem; /* a comfortable line of text */
   --site-edge: clamp(1rem, 4vw, 2rem); /* free space beside the page */
   --site-space: clamp(4rem, 8vw, 7rem); /* between two sections */
-  --site-column: 20rem; /* what stands to the left of its text */
 
   /* People read here longer than in the product, so the text is a little larger. */
   --site-text: 1rem / 1.625rem;
@@ -238,7 +237,7 @@ html {
   margin-top: var(--w-gap);
   color: var(--w-quiet);
 }
-/* Pictures of the product in entries */
+/* Pictures of the product */
 img {
   border: var(--w-border-width) solid var(--w-border);
   border-radius: var(--w-corner-large);
@@ -597,34 +596,12 @@ img {
   color: var(--w-quiet);
 }
 
-.latest {
-  margin-block: var(--w-gap-large);
-}
-.latest li {
-  display: grid;
-  grid-template-columns: minmax(0, var(--site-column)) minmax(0, 1fr);
-  gap: var(--w-gap-tight) var(--w-gap-large);
-  padding-block: var(--w-gap-large);
-  border-top: var(--w-border-width) solid var(--w-border);
-}
-.latest li > p:first-child {
-  grid-row: span 2;
-}
-.latest li > p:last-child,
 time {
   color: var(--w-quiet);
-}
-time {
-  margin-right: var(--w-gap);
   white-space: nowrap;
 }
-.labels {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: var(--w-gap-small);
-}
 
-/* The changelog and the releases: the date stays in view beside its entries. */
+/* The changelog: the date stays in view beside its release. */
 .opening {
   margin-bottom: var(--w-gap-page);
 }
@@ -632,35 +609,56 @@ time {
   max-width: var(--site-measure);
   margin-top: var(--w-gap);
 }
-.day {
+.release {
   display: grid;
   grid-template-columns: 11rem minmax(0, var(--site-narrow));
   gap: var(--w-gap-large) var(--w-gap-page);
   padding-top: var(--w-gap-page);
   border-top: var(--w-border-width) solid var(--w-border);
 }
-.day + .day {
+.release + .release {
   margin-top: var(--w-gap-page);
 }
 .date {
   position: sticky;
-  top: 1.5rem;
+  top: 5rem; /* below the menu, where that stays */
   align-self: start;
+  padding-top: var(--w-gap-small); /* on one line with the version */
 }
-.day article + article {
-  margin-top: var(--w-gap-page);
-  padding-top: var(--w-gap-page);
-  border-top: var(--w-border-width) solid var(--w-border);
-}
-.day h2 {
-  margin-bottom: var(--w-gap);
-}
-.day h2 a {
+.release h2 a {
   color: inherit;
   text-decoration: none;
 }
-.day h2 a:hover {
+.release h2 a:hover {
   text-decoration: underline;
+}
+.release .lead {
+  margin-top: var(--w-gap);
+}
+.release picture,
+article > picture {
+  display: block;
+  margin-top: var(--w-gap-section);
+}
+.changes {
+  display: grid;
+  gap: var(--w-gap-section);
+  margin-top: var(--w-gap-section);
+}
+.changes h2,
+.changes h3 {
+  font: var(--w-weight-heading) var(--site-heading) var(--w-font-text);
+  letter-spacing: normal;
+}
+.changes p {
+  max-width: var(--site-measure);
+  margin-top: var(--w-gap-tight);
+  color: var(--w-quiet);
+}
+.longer {
+  margin-top: var(--w-gap-page);
+  padding-top: var(--w-gap-section);
+  border-top: var(--w-border-width) solid var(--w-border);
 }
 .text > * {
   margin-top: var(--w-gap-large);
@@ -753,20 +751,6 @@ time {
 .empty h2 + p {
   margin-top: var(--w-gap);
 }
-.before {
-  display: grid;
-  gap: var(--w-gap);
-  max-width: var(--site-measure);
-  margin-top: var(--w-gap-section);
-  padding-left: var(--w-gap-section);
-  list-style: decimal;
-}
-.before li {
-  padding-left: var(--w-gap-small);
-}
-.before li::marker {
-  color: var(--w-quiet);
-}
 .w-state h1 {
   margin-top: var(--w-gap-large);
 }
@@ -809,8 +793,7 @@ footer nav {
   }
 }
 @media (max-width: 48rem) {
-  .latest li,
-  .day,
+  .release,
   .empty,
   .questions,
   .states {
@@ -832,6 +815,7 @@ footer nav {
   }
   .date {
     position: static;
+    padding-top: 0;
   }
   footer .wide {
     grid-template-columns: minmax(0, 1fr);

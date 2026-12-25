@@ -2,7 +2,7 @@
 
 What comes in which order, and why. The [features document](features.md) gives the exact behaviour behind each ID.
 
-**Where we are:** chat and tickets, phases 1 to 3, work. Much of phases 4 to 8 is built, but agents can't work with a real coding tool yet, and there is no release. The [changelog](https://workngn.ai/changelog/) says what is new. We don't promise dates.
+**Where we are:** chat and tickets, phases 1 to 3, work. Much of phases 4 to 8 is built, but agents can't work with a real coding tool yet, and there is no release. The [features](https://workngn.ai/features/) on the website say what works today. We don't promise dates.
 
 ## How to read this
 

@@ -46,7 +46,7 @@ Until agents work with real coding tools, we say so wherever we mention them. Wh
 | Empty page | "No messages yet." | "No messages yet. The first one can be a question, a problem or a plan." |
 | Agent asks for an OK | "Needs you" | "Claude wants to run `npm install` on Ana's computer. Ana decides. Without an answer by 14:30, it's refused." Buttons: "Allow once", "Allow for this run", "Refuse" |
 | Failed run | "Failed" | "Claude couldn't finish APP-12: 2 of 14 tests still fail. Its changes are kept. Nothing was merged." Buttons: "Continue run", "Retry run" |
-| Changelog entry | "Let people reset a forgotten password" | "**Forgot your password? You can now choose a new one.** We email you a link that works once, for 1 hour. If your server can't send email, its administrator can create the link." |
+| Key change of a release | "Let people reset a forgotten password" | "**Choose a new password.** If you forgot yours, we email you a link that works once, for 1 hour." |
 
 ## Words
 

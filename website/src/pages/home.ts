@@ -1,11 +1,10 @@
 import { drawing } from "../design.ts";
-import type { Entry } from "../entries.ts";
 import { html } from "../html.ts";
 import { site } from "../site.ts";
 import { featureList, searchFeatures } from "./features.ts";
-import { type Page, showDate } from "./layout.ts";
+import type { Page } from "./layout.ts";
 import { channelWindow, stepShots } from "./mocks.ts";
-import { labelList, planned, worksToday } from "./states.ts";
+import { planned, worksToday } from "./states.ts";
 
 const parts = [
   {
@@ -114,7 +113,7 @@ const today = [
 const questions = [
   [
     "Can I use it now?",
-    html`To try it, yes: the <a href="${site.code}">code is public</a>, and you can build it yourself with Docker. Don't use it for important data yet. There is no release, and we don't promise a date for the first one, 0.1. The <a href="/changelog/">changelog</a> shows what is finished, and its <a href="/changelog/feed.xml">RSS feed</a> will announce the version.`,
+    html`To try it, yes: the <a href="${site.code}">code is public</a>, and you can build it yourself with Docker. Don't use it for important data yet. There is no release, and we don't promise a date for the first one, 0.1. The <a href="/changelog/feed.xml">RSS feed</a> will announce it.`,
   ],
   [
     "Who is it for?",
@@ -154,7 +153,7 @@ const later = [
   ["Desktop app", "Everything in one download for macOS, Windows and Linux."],
 ] as const;
 
-export function homePage(entries: Entry[]): Page {
+export function homePage(): Page {
   return {
     path: "/",
     title: site.name,
@@ -176,7 +175,7 @@ export function homePage(entries: Entry[]): Page {
 <h2 id="real">Your team can already talk here</h2>
 <p class="lead">Open a channel for each topic. Write with bold text, lists and code. New messages appear by themselves, on a computer and on a phone.</p>
 ${channelWindow}
-<p class="note">${worksToday} This is a drawing. The <a href="/changelog/">changelog</a> has pictures of the product itself.</p>
+<p class="note">${worksToday} This is a drawing, not a picture of the product.</p>
 </section>
 
 <section class="wide way" aria-labelledby="together">
@@ -213,16 +212,6 @@ ${channelWindow}
 </div>
 <p class="more">The <a href="/features/">features</a> have everything by area. Read <a href="/agents/">how agents work and stay safe</a>, how you <a href="/your-server/">run your own server</a>, and what is <a href="/open-source/">open source</a>.</p>
 </section>
-
-<section class="wide" aria-labelledby="latest">
-<h2 id="latest">Latest changes</h2>
-<ul class="latest">${entries
-      .slice(0, 3)
-      .map(
-        (entry) =>
-          html`<li><p>${showDate(entry.date)}${labelList(entry.labels)}</p><h3><a href="/changelog/${entry.slug}/">${entry.title}</a></h3><p>${entry.summary}</p></li>`,
-      )}</ul>
-<p><a href="/changelog/">See all changes</a></p>
-</section>`,
+`,
   };
 }

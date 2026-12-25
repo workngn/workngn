@@ -1,33 +1,24 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { byVersion, type Release, readDoc, readRelease } from "./content.ts";
 import { designFonts, designScenes, designStyles, logoFile } from "./design.ts";
-import {
-  byVersion,
-  type Entry,
-  inOrder,
-  readDoc,
-  readEntry,
-  readRelease,
-} from "./entries.ts";
 import { type FeedItem, makeFeed } from "./feed.ts";
-import { Html } from "./html.ts";
+import { Html, html } from "./html.ts";
 import { findBrokenLinks } from "./links.ts";
 import { renderMarkdown } from "./markdown.ts";
-import { changelogPage, entryPage } from "./pages/changelog.ts";
+import { changelogPage, releasePage, type Shown } from "./pages/changelog.ts";
 import { docPage, docsPage } from "./pages/docs.ts";
 import { homePage } from "./pages/home.ts";
 import { layout, type Page } from "./pages/layout.ts";
 import { morePages } from "./pages/more.ts";
 import { notFoundPage } from "./pages/notFound.ts";
-import { releasePage, releasesPage } from "./pages/releases.ts";
 import { type Pictures, showPicture } from "./pictures.ts";
 import { site } from "./site.ts";
 
 export type Files = Map<string, string | Uint8Array>;
 
-/** Everything people edit. Entries are texts by file name. */
+/** Everything people edit. Texts and pictures are by file name. */
 export type Content = {
-  changelog: Record<string, string>;
   releases: Record<string, string>;
   docs: Record<string, string>;
   pictures: Pictures;
@@ -51,7 +42,6 @@ export function readContent(): Content {
       names.map((name) => [name, readFileSync(join(root, folder, name))]),
     );
   return {
-    changelog: texts("content/changelog"),
     releases: texts("content/releases"),
     docs: texts("content/docs"),
     pictures: bytes("content/pictures", read("content/pictures", ".png")),
@@ -70,14 +60,9 @@ export function readContent(): Content {
   };
 }
 
-/** Makes every file of the site. Throws if an entry is wrong or a link is broken. */
+/** Makes every file of the site. Throws if a text is wrong or a link is broken. */
 export function makeSite(content: Content): Files {
   const { pictures } = content;
-  const entries = inOrder(
-    Object.entries(content.changelog).map(([name, text]) =>
-      named("changelog", () => readEntry(name, text)),
-    ),
-  );
   const releases = byVersion(
     Object.entries(content.releases).map(([name, text]) =>
       named("releases", () => readRelease(name, text)),
@@ -88,79 +73,57 @@ export function makeSite(content: Content): Files {
     named("docs", () => readDoc(name, text)),
   );
 
-  const render = (file: string, body: string, headings: 2 | 3) =>
+  const render = (file: string, body: string) =>
     renderMarkdown(body, {
       file,
-      headings,
       address: "",
       picture: (name, alt) => showPicture(pictures, file, name, alt).text,
     });
-  // Feed readers don't know our styles, so they get the plain light picture.
+  // Feed readers don't know our styles, so they get the text and the plain light picture.
   const renderForFeed = (file: string, body: string) =>
     renderMarkdown(body, {
       file,
-      headings: 2,
       address: site.address,
       picture: (name, alt) =>
         new Html(
           `<p><img src="${site.address}/pictures/${name}-light.png" alt="${alt.replaceAll('"', "&quot;")}"></p>`,
         ).text,
     });
-  const fileOf = (entry: Entry) => `changelog/${entry.date}-${entry.slug}.md`;
+  const fileOf = (release: Release) => `releases/${release.version}.md`;
+  const shown: Shown[] = releases.map((release) => ({
+    release,
+    picture:
+      release.picture &&
+      showPicture(
+        pictures,
+        fileOf(release),
+        release.picture.name,
+        release.picture.alt,
+      ),
+  }));
 
   const pages: Page[] = [
-    homePage(entries),
+    homePage(),
     ...morePages(),
     docsPage(docs),
     ...docs.map((doc) =>
-      docPage(doc, render(`docs/${doc.slug}.md`, doc.body, 2), docs),
+      docPage(doc, render(`docs/${doc.slug}.md`, doc.body), docs),
     ),
-    changelogPage(
-      entries.map((entry) => ({
-        entry,
-        body: render(fileOf(entry), entry.body, 3),
-      })),
-      releases.length > 0,
-    ),
-    ...entries.map((entry, i) =>
-      entryPage(entry, render(fileOf(entry), entry.body, 2), {
-        newer: entries[i - 1],
-        older: entries[i + 1],
-      }),
-    ),
-    releasesPage(
-      releases.map((release) => ({
-        release,
-        body: render(`releases/${release.version}.md`, release.body, 3),
-      })),
-    ),
-    ...releases.map((release) =>
-      releasePage(
-        release,
-        render(`releases/${release.version}.md`, release.body, 2),
-      ),
+    changelogPage(shown),
+    ...shown.map((one) =>
+      releasePage(one, render(fileOf(one.release), one.release.body)),
     ),
     notFoundPage(),
   ];
 
-  const items: FeedItem[] = [
-    ...releases.map((one) => ({
-      title: `${site.name} ${one.version}`,
-      address: `${site.address}/releases/${one.version}/`,
-      date: one.date,
-      labels: ["Release"],
-      summary: one.summary,
-      body: renderForFeed(`releases/${one.version}.md`, one.body),
-    })),
-    ...entries.map((one) => ({
-      title: one.title,
-      address: `${site.address}/changelog/${one.slug}/`,
-      date: one.date,
-      labels: one.labels,
-      summary: one.summary,
-      body: renderForFeed(fileOf(one), one.body),
-    })),
-  ].sort((a, b) => b.date.localeCompare(a.date));
+  const items: FeedItem[] = releases.map((one) => ({
+    title: `${site.name} ${one.version}`,
+    address: `${site.address}/changelog/${one.version}/`,
+    date: one.date,
+    summary: one.summary,
+    body: html`<ul>${one.changes.map(({ title, text }) => html`<li><strong>${title}.</strong> ${text}</li>`)}</ul>
+${renderForFeed(fileOf(one), one.body)}`,
+  }));
 
   const files: Files = new Map(Object.entries(content.others));
   for (const [name, bytes] of Object.entries(pictures))

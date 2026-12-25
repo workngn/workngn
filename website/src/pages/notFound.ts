@@ -11,7 +11,7 @@ export const notFoundPage = (): Page => ({
 ${drawing("broken-line")}
 <h1>This page doesn't exist</h1>
 <p class="w-state-text">The address may be mistyped, or the page was removed.</p>
-<div class="w-buttons"><a class="w-button w-button-main" href="/">Go to the home page</a><a class="w-button" href="/changelog/">Read the changelog</a></div>
+<div class="w-buttons"><a class="w-button w-button-main" href="/">Go to the home page</a><a class="w-button" href="/features/">See the features</a></div>
 </div>
 </div>`,
 });

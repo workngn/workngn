@@ -1,24 +1,22 @@
 import { Marked, type Token, type Tokens } from "marked";
-import { problem } from "./entries.ts";
+import { problem } from "./content.ts";
 import { Html, safe } from "./html.ts";
 
 type Options = {
   file: string; // for messages
-  headings: 2 | 3; // the level that "##" becomes, so that it fits below the page's title
   address: string; // put before links to our own pages: "" on the site, complete in the feed
   picture: (name: string, alt: string) => string;
 };
 
-/** Turns the text of an entry or a release into HTML. */
+/** Turns the text of a guide or a release into HTML. */
 export function renderMarkdown(text: string, options: Options): Html {
-  const { file, headings, address, picture } = options;
+  const { file, address, picture } = options;
   const marked = new Marked<string, string>({
     renderer: {
       heading({ tokens, depth }) {
         if (depth === 1)
           throw problem(file, 'use "##" for headings. The title is already #');
-        const level = headings + depth - 2;
-        return `<h${level}>${this.parser.parseInline(tokens)}</h${level}>\n`;
+        return `<h${depth}>${this.parser.parseInline(tokens)}</h${depth}>\n`;
       },
       link({ href, tokens }) {
         if (!/^(https:\/\/|\/|#)/.test(href))

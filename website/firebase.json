@@ -2,6 +2,13 @@
   "hosting": {
     "site": "workngn-website",
     "public": "dist",
+    "redirects": [
+      {
+        "source": "/releases{,/**}",
+        "destination": "/changelog/",
+        "type": 301
+      }
+    ],
     "headers": [
       {
         "source": "**",

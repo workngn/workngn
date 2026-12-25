@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, beforeEach, expect, test } from "vitest";
 import { headers } from "../src/headers.ts";
-import { hostConfig, project } from "../src/host.ts";
+import { hostConfig, movedTo, project } from "../src/host.ts";
 import {
   back,
   type Host,
@@ -44,9 +44,17 @@ test("the host sends the same headers as the preview on this computer", () => {
   });
 });
 
-test("the site sets no redirects of its own: Firebase redirects the other names", () => {
-  expect(Object.keys(main).sort()).toEqual(["headers", "public", "site"]);
-  expect(Object.keys(serving(main))).toEqual(["headers"]);
+test("the old address of the releases leads to the changelog for good", () => {
+  expect(main.redirects).toEqual([
+    { source: "/releases{,/**}", destination: "/changelog/", type: 301 },
+  ]);
+  expect(serving(main).redirects).toEqual([
+    { glob: "/releases{,/**}", location: "/changelog/", statusCode: 301 },
+  ]);
+  for (const path of ["/releases", "/releases/", "/releases/0.1.0/"])
+    expect(movedTo(path), path).toBe("/changelog/");
+  expect(movedTo("/changelog/")).toBeUndefined();
+  expect(movedTo("/releases-of-others/")).toBeUndefined();
 });
 
 // A small server that behaves like the parts of Firebase Hosting that we use.

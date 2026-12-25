@@ -5,21 +5,18 @@ export type FeedItem = {
   title: string;
   address: string;
   date: string;
-  labels: string[];
   summary: string;
   body: Html;
 };
 
-/** The RSS feed that people follow the changelog and the releases with. */
+/** The RSS feed that people follow the releases with. It is valid without any. */
 export function makeFeed(items: FeedItem[], ownAddress: string): string {
   const item = (one: FeedItem) => `
     <item>
       <title>${safe(one.title)}</title>
       <link>${one.address}</link>
       <guid isPermaLink="true">${one.address}</guid>
-      <pubDate>${new Date(one.date).toUTCString()}</pubDate>${one.labels
-        .map((label) => `\n      <category>${safe(label)}</category>`)
-        .join("")}
+      <pubDate>${new Date(one.date).toUTCString()}</pubDate>
       <description>${safe(one.summary)}</description>
       <content:encoded>${safe(one.body.text)}</content:encoded>
     </item>`;
@@ -29,7 +26,7 @@ export function makeFeed(items: FeedItem[], ownAddress: string): string {
     <title>${safe(site.name)} changelog</title>
     <link>${site.address}/changelog/</link>
     <atom:link href="${ownAddress}" rel="self" type="application/rss+xml"/>
-    <description>What people can do now, and new versions.</description>
+    <description>New versions of ${safe(site.name)}, with their key changes.</description>
     <language>en</language>${items.map(item).join("")}
   </channel>
 </rss>
