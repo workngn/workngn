@@ -25,6 +25,9 @@ test("Ana sees the last Try again without scrolling", {
   fail();
   const tryAgain = ana.button("Try again");
   await expect(tryAgain).toHaveCount(3);
+  await expect(ana.message("Ana 15")).toContainText(
+    "No reply from the server. Your message may have been sent. Try again. Workngn won't post it twice.",
+  );
 
   // Playwright's own click would scroll to the button, so compare the places instead.
   const button = await tryAgain.last().boundingBox();

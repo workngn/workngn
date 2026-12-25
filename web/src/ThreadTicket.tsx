@@ -261,7 +261,7 @@ export function useThreadTicket(props: Props): {
         <div className="thread-ticket">
           <Note>
             {from.private
-              ? "This channel is private, so this thread needs a project at home here, and there is none yet."
+              ? "No project uses this private channel as its home. Create a project and choose this channel as its home channel."
               : "This thread needs a project with a public home channel, and there is none yet."}{" "}
             <Link ref={link} to={`${base}/projects`}>
               Create a project

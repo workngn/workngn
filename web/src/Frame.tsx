@@ -4,6 +4,7 @@ import { AccountMenu } from "./AccountMenu";
 import { ChoiceField, Note, PhoneBar, SideList, Wordmark } from "./design";
 import { placesWithNews } from "./menuFacts";
 import { focusOnTitle, skipToPage, useNewPage } from "./newPage";
+import { unreachable } from "./replies";
 import { SideLink } from "./SideLink";
 import type { Account, Session } from "./session";
 import { useHealth } from "./useHealth";
@@ -30,7 +31,12 @@ export function Frame(props: Props) {
     setProblem("");
     const result = await session.signOut(account.id, props.onSignOutRefused);
     if (result.ok) props.onSignedOut();
-    else setProblem(`You're still signed in. ${result.message}`);
+    else
+      setProblem(
+        result.message === unreachable
+          ? "No reply from the server. You may still be signed in. Reload the page. If you're still signed in, sign out again."
+          : result.message,
+      );
   }
 
   // On a narrow screen the menu is closed, and opens over the page.

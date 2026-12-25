@@ -4,6 +4,7 @@ import { expect, test } from "vitest";
 import { MessageList } from "./MessageList";
 import type { History, Message } from "./messages";
 import { createOutbox, type Outgoing } from "./outbox";
+import { unreachable } from "./replies";
 import { WriteBox } from "./WriteBox";
 
 const outbox = createOutbox(
@@ -59,6 +60,15 @@ test("a message on its way looks like the writer's other messages", () => {
   const html = list({ waiting: [entry], myName: "Bo" });
   expect(html).toMatch(/w-sign[^>]*>B<.*<strong>Bo<\/strong>.*On my way/);
   expect(html).toContain("Sending…");
+});
+
+test("a lost answer leaves delivery open and explains how to retry", () => {
+  const html = list({ waiting: [{ ...entry, problem: unreachable }] });
+  expect(html).toMatch(
+    /role="alert".*No reply from the server. Your message may have been sent. Try again/,
+  );
+  expect(html).toContain("post it twice.");
+  expect(html).not.toContain("Not sent.");
 });
 
 test("what wasn't sent says why, and can be tried again or discarded", () => {

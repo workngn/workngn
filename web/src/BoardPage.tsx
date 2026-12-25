@@ -451,8 +451,8 @@ function Cards(props: CardsProps) {
         </p>
         <p className="w-hidden-text" id="board-keys">
           {readOnly
-            ? "The arrows go from card to card, Enter opens a ticket."
-            : "The arrows go from card to card, Enter opens a ticket, Space picks it up."}
+            ? "Use the arrows to move between tickets. Enter opens a ticket."
+            : "Use the arrows to move between tickets. Enter opens a ticket. Space picks it up."}
         </p>
         <Board name={`Board of ${project.name}`}>
           {statuses.map((status) => {
