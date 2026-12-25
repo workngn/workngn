@@ -12,10 +12,11 @@ import { CreateAgent, EditAgent } from "./AgentForm";
 import { AgentPage } from "./AgentPage";
 import { AgentsPage } from "./AgentsPage";
 import { AIHelpPage } from "./AIHelpPage";
+import { useChosen } from "./AIKinds";
 import { AINotice } from "./AINotice";
 import { createAgents } from "./agents";
 import { createAgentsToAsk } from "./agentsToAsk";
-import { type AI, type AIKind, type ChosenAnswer, createAI } from "./ai";
+import { type AI, type AIKind, createAI } from "./ai";
 import { BoardPage } from "./BoardPage";
 import { ChangesPage } from "./ChangesPage";
 import { ChannelLinks } from "./ChannelLinks";
@@ -839,8 +840,6 @@ export function WorkspaceNotFound() {
   );
 }
 
-const isUnknown = (answer: ChosenAnswer) => !answer.ok;
-
 /** Keeps what AI services wrote for this person, and which services are chosen for it. */
 function useAIHelp(props: Props, live: Live) {
   const { accountId, workspace, onSessionEnded } = props;
@@ -874,16 +873,6 @@ function useAIHelp(props: Props, live: Live) {
 }
 
 function useChosenService(api: AI, kind: AIKind, live: Live) {
-  const [answer, , onStale] = useAnswer<ChosenAnswer>(
-    api.kinds[kind].chosen,
-    isUnknown,
-  );
-  useEffect(
-    () =>
-      live.subscribe((news) => {
-        if (news.kind === "ai" || news.kind === "reload") onStale();
-      }),
-    [live, onStale],
-  );
+  const [answer, onStale] = useChosen(api, kind, live);
   return { service: answer?.ok ? answer.use : undefined, onStale };
 }

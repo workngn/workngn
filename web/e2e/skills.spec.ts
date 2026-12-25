@@ -266,3 +266,24 @@ test("only unsaved skill changes need confirmation", async ({ open }) => {
   await link(ana, "Cancel").click();
   await expect(ana.heading("No skills yet")).toBeVisible();
 });
+
+test("A new skill appears while Bo is choosing one for an agent", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await connectComputer(bo, newRunner());
+  await createAgent(bo, "Claude");
+  await expect(main(bo)).toContainText("This workspace has no skills yet.");
+
+  await openSkills(ana);
+  await link(ana, "Write a skill").click();
+  await ana.page.getByLabel("Name").fill("tests");
+  await ana.page.getByLabel("When to use it").fill("Before you commit.");
+  await ana.page.getByLabel("Instructions").fill("Run all tests.");
+  await ana.button("Save skill").click();
+
+  await bo.page.getByLabel("Give a skill").selectOption("tests");
+  await bo.button("Read it").click();
+  await expect(bo.heading("tests, version 1")).toBeFocused();
+});

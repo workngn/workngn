@@ -732,13 +732,7 @@ function KeyForm(props: KeyProps) {
   const compatible = props.company === "compatible";
   const form = useRef<HTMLFormElement>(null);
   const { main } = props;
-  const open = useRef(false);
-  useEffect(() => {
-    open.current = true;
-    return () => {
-      open.current = false;
-    };
-  }, []);
+  const open = useOpen();
   useEffect(() => {
     if (!main) form.current?.querySelector("input")?.focus();
   }, [main]);
