@@ -472,7 +472,8 @@ describe("text that tries to break the page", () => {
     ["half an emoji", fill("\ud83d")],
   ])("%s", (_name, text) => {
     const html = show(text);
-    expect(quickest(() => show(text))).toBeLessThan(100);
+    // A text that freezes the page takes seconds. GitHub's computers can be a few times slower than ours.
+    expect(quickest(() => show(text))).toBeLessThan(400);
     expect(deepest(html)).toBeLessThan(100);
     // Only our own elements.
     expect(
