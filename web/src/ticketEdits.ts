@@ -5,6 +5,7 @@ import { sameText, type Ticket, type Tickets } from "./tickets";
 export type Edit = {
   title?: string;
   description?: string;
+  titleFrom?: string; // the title that the new one started from
   version?: number; // of the description that the new one started from
   busy: boolean;
   problems: Problems;
@@ -56,8 +57,16 @@ export function createTicketEdits(change: Tickets["change"]) {
         ...(field === "description" && {
           version: same ? undefined : version,
         }),
+        ...(field === "title" && {
+          titleFrom: same ? undefined : (old.titleFrom ?? ticket.title),
+        }),
       });
     },
+    /** The same as the next two, for the title. */
+    keepMyTitle: (ticket: Ticket) =>
+      put(ticket.id, { titleFrom: ticket.title, problems: {} }),
+    takeTheirTitle: (ticketId: string) =>
+      put(ticketId, { title: undefined, titleFrom: undefined, problems: {} }),
     /** The person has seen the other description, and wants their own. They still have to save it. */
     keepMine: (ticket: Ticket) =>
       put(ticket.id, { version: ticket.descriptionVersion, problems: {} }),
@@ -66,6 +75,7 @@ export function createTicketEdits(change: Tickets["change"]) {
     discard: (ticketId: string) => {
       put(ticketId, {
         title: undefined,
+        titleFrom: undefined,
         description: undefined,
         version: undefined,
         problems: {},
@@ -75,7 +85,7 @@ export function createTicketEdits(change: Tickets["change"]) {
     async save(ticketId: string): Promise<Ticket | undefined> {
       const sent = read(ticketId);
       if (sent.busy || !isTyped(sent)) return undefined;
-      const { title, description, version } = sent;
+      const { title, titleFrom, description, version } = sent;
       const problems = tooLong(title ?? "", description ?? "");
       if (problems) {
         put(ticketId, { problems });
@@ -83,7 +93,7 @@ export function createTicketEdits(change: Tickets["change"]) {
       }
       put(ticketId, { busy: true, problems: {} });
       const result = await change(ticketId, {
-        ...(title !== undefined && { title }),
+        ...(title !== undefined && { title, titleFrom }),
         ...(description !== undefined && {
           description,
           descriptionVersion: version,
@@ -98,6 +108,7 @@ export function createTicketEdits(change: Tickets["change"]) {
       // What they typed in the meantime stays.
       const kept =
         now.description === description ? undefined : now.description;
+      const newTitle = now.title === title ? undefined : now.title;
       // After a new title alone, the answer can hold a description that they haven't seen.
       const startedFrom =
         description === undefined
@@ -105,7 +116,13 @@ export function createTicketEdits(change: Tickets["change"]) {
           : result.ticket.descriptionVersion;
       put(ticketId, {
         busy: false,
-        title: now.title === title ? undefined : now.title,
+        title: newTitle,
+        titleFrom:
+          newTitle === undefined
+            ? undefined
+            : title === undefined
+              ? now.titleFrom
+              : result.ticket.title,
         description: kept,
         version: kept === undefined ? undefined : startedFrom,
       });
@@ -116,6 +133,17 @@ export function createTicketEdits(change: Tickets["change"]) {
 
 export const isTyped = ({ title, description }: Edit) =>
   title !== undefined || description !== undefined;
+
+/** Whether someone else saved another title after the person started theirs. */
+export function hasOtherTitle(edit: Edit, ticket: Ticket): boolean {
+  const { title, titleFrom, busy } = edit;
+  return (
+    !busy &&
+    title !== undefined &&
+    titleFrom !== ticket.title &&
+    !sameText(title, ticket.title)
+  );
+}
 
 /** Whether someone else saved another description after the person started theirs. */
 export function inConflict(edit: Edit, ticket: Ticket): boolean {

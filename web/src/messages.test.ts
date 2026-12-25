@@ -13,6 +13,7 @@ import {
   newId,
   refresh,
   removeMessage,
+  withHeld,
 } from "./messages";
 
 const url = "http://test.local";
@@ -84,8 +85,10 @@ test("sending, editing and deleting", async () => {
   expect(await send.sent()).toBe('POST /7/messages {"id":"a","text":"Hi"}');
 
   const edit = setup(200, message(1));
-  expect(await edit.api.edit("7", "a", "Ho")).toEqual(saved);
-  expect(await edit.sent()).toBe('PATCH /7/messages/a {"text":"Ho"}');
+  expect(await edit.api.edit("7", "a", "Ho", "Hi")).toEqual(saved);
+  expect(await edit.sent()).toBe(
+    'PATCH /7/messages/a {"text":"Ho","textFrom":"Hi"}',
+  );
 
   const remove = setup(204);
   expect(await remove.api.remove("7", "a")).toEqual({ ok: true });
@@ -363,6 +366,33 @@ test("the answer to an own change doesn't bring back an old number of replies", 
     message(2),
   ]);
   expect(deleteMessage(old, "id-2").messages).toEqual([now]);
+});
+
+test("a late answer to an edit brings nothing back", () => {
+  const at = (editedAt: string, text: string) => ({
+    ...message(1, text),
+    editedAt,
+  });
+  const newest = at("2027-01-02T10:00:00.5Z", "newest");
+  const older = at("2027-01-02T10:00:00Z", "older");
+  const shows = (one: Message) => ({ ...history([]), messages: [one] });
+  expect(editMessage(shows(newest), older).messages).toEqual([newest]);
+  expect(editMessage(shows(older), newest).messages).toEqual([newest]);
+  const gone = { ...message(1, ""), deleted: true, replyCount: 1 };
+  expect(editMessage(shows(gone), older).messages).toEqual([gone]);
+});
+
+test("a message that someone is changing keeps its place after it was deleted", () => {
+  const deleted = { ...message(2, ""), deleted: true };
+  const kept = withHeld(history([1, 3]), [message(2)]);
+  expect(kept.messages).toEqual([message(1), deleted, message(3)]);
+  const same = history([1, 2]);
+  expect(withHeld(same, [message(2)])).toBe(same);
+  // This one is only further up than what is loaded.
+  expect(withHeld(history([3], true), [message(2)]).messages).toEqual([
+    message(2),
+    message(3),
+  ]);
 });
 
 test("a message that was deleted while the page was away arrives as deleted", () => {

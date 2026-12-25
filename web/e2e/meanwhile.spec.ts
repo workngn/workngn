@@ -1,0 +1,232 @@
+import { expect, type Page, type Route } from "@playwright/test";
+import { startTeam, test } from "./journey";
+import { createPerson, type Person } from "./person";
+import { threadsOf } from "./thread";
+import { main, openProject, startProject, title, ways } from "./ticketing";
+
+/** The same person in a second tab, at the same address. */
+async function secondTab(person: Person) {
+  const page = await person.page.context().newPage();
+  await page.goto(person.page.url());
+  return createPerson(person.name, page);
+}
+const box = (person: Person) => person.page.getByLabel("Edit message");
+
+async function edit(person: Person, message: string, text: string) {
+  await person.message(message).hover();
+  await person
+    .message(message)
+    .getByRole("button", { name: "Edit", exact: true })
+    .click();
+  await box(person).fill(text);
+}
+async function remove(person: Person, message: string) {
+  await person.message(message).hover();
+  await person
+    .message(message)
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await person.button("Delete message").click();
+}
+
+test("Ana edits a message in two tabs, and chooses", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("Lunch at 12");
+  await ana.hasSentAll();
+  const other = await secondTab(ana);
+  await edit(ana, "Lunch at 12", "Lunch at 1");
+  await edit(other, "Lunch at 12", "Lunch at 2");
+  await ana.button("Save changes").click();
+  await ana.sees("Lunch at 1");
+
+  // The second tab shows both, and saves nothing until she has chosen.
+  await expect(main(other)).toContainText(
+    "changed this message in another tab",
+  );
+  await expect(other.page.locator(".meanwhile")).toContainText("Lunch at 1");
+  await expect(box(other)).toHaveValue("Lunch at 2");
+  await box(other).press("Enter");
+  await expect(box(other)).toHaveValue("Lunch at 2");
+  await bo.sees("Lunch at 1");
+  await other.button("Keep mine").click();
+  await expect(box(other)).toBeFocused();
+  await box(other).press("Enter");
+  await bo.sees("Lunch at 2");
+
+  // The other way round. Then the box holds the new text.
+  await edit(ana, "Lunch at 2", "Lunch at 3");
+  await edit(other, "Lunch at 2", "Lunch at 4");
+  await ana.button("Save changes").click();
+  await other.button("Use the new one").click();
+  await expect(box(other)).toHaveValue("Lunch at 3");
+  await expect(box(other)).toBeFocused();
+});
+
+test("two saves at the same moment don't replace each other", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("Lunch at 12");
+  await ana.hasSentAll();
+  const other = await secondTab(ana);
+  await edit(ana, "Lunch at 12", "Lunch at 1");
+  await edit(other, "Lunch at 12", "Lunch at 2");
+  // With the keyboard, because a click would wait if the other save were faster.
+  await Promise.all([box(ana).press("Enter"), box(other).press("Enter")]);
+  // One is saved. The other still stands in its box, below the saved one.
+  const keep = (person: Person) => person.button("Keep mine");
+  await expect
+    .poll(async () => (await keep(ana).count()) + (await keep(other).count()))
+    .toBe(1);
+  const [loser, saved, typed] = (await keep(ana).count())
+    ? [ana, "Lunch at 2", "Lunch at 1"]
+    : [other, "Lunch at 1", "Lunch at 2"];
+  await expect(loser.page.locator(".meanwhile")).toContainText(saved);
+  await expect(box(loser)).toHaveValue(typed);
+  await bo.sees(saved);
+});
+
+test("what someone wrote survives the message", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.sayAll(["First", "Second", "Third"]);
+  await ana.hasSentAll();
+  const other = await secondTab(ana);
+
+  await edit(other, "Second", "Second, with much more to say");
+  await remove(ana, "Second");
+  await bo.doesNotSee("Second");
+  await expect(main(other)).toContainText("This message was deleted while");
+  await expect(box(other)).toHaveValue("Second, with much more to say");
+  await box(other).press("Escape"); // too easy to press by mistake
+  await expect(box(other)).toBeVisible();
+  await other.button("Discard my text").click();
+  await expect(box(other)).toHaveCount(0);
+  await expect(main(other)).not.toContainText("Message deleted");
+
+  // Without a change there is nothing to keep.
+  await edit(other, "Third", "Third");
+  await remove(ana, "Third");
+  await expect(box(other)).toHaveCount(0);
+  await other.sees("First");
+
+  // The same in a thread.
+  const [here, there] = [threadsOf(ana), threadsOf(other)];
+  await here.open("First");
+  await here.reply("A reply");
+  await expect(here.inThread("A reply")).toBeVisible();
+  await ana.hasSentAll();
+  await there.open("First");
+  const reply = there.inThread("A reply");
+  await reply.hover();
+  await reply.getByRole("button", { name: "Edit", exact: true }).click();
+  await box(other).fill("A better reply");
+  await here.inThread("A reply").hover();
+  await here
+    .inThread("A reply")
+    .getByRole("button", { name: "Delete", exact: true })
+    .click();
+  await ana.button("Delete message").click();
+  await expect(there.panel).toContainText("This message was deleted while");
+  await expect(box(other)).toHaveValue("A better reply");
+});
+
+test("two people change a ticket's title", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await openProject(bo);
+  await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+  await expect(bo.heading("Paying fails")).toBeVisible();
+  for (const person of [ana, bo])
+    await person.button("Edit title and description").click();
+  await title(bo).fill("Paying is slow");
+  await title(ana).fill("Paying is broken");
+  await ana.button("Save changes").click();
+  await expect(bo.page.locator(".meanwhile")).toContainText("Paying is broken");
+  await expect(bo.page.getByLabel("Your title")).toHaveValue("Paying is slow");
+  await bo.page.getByLabel("Your title").press("Enter"); // he must choose first
+  await expect(ana.heading("Paying is broken")).toBeVisible();
+  await bo.button("Keep mine").click();
+  await bo.button("Save changes").click();
+  await expect(ana.heading("Paying is slow")).toBeVisible();
+});
+
+test("two people change a project, and a late answer brings nothing back", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await openProject(bo);
+  const form = (person: Person) =>
+    person.page.locator("form", { hasText: "Change this project" });
+  for (const { page } of [ana, bo])
+    await page.getByText("Project settings").click();
+  const name = (person: Person) =>
+    form(person).getByRole("textbox", { name: /name/i });
+  await name(bo).fill("Shop");
+  await name(ana).fill("Payments");
+  await ana.button("Save changes").click();
+  await expect(form(bo).locator(".meanwhile")).toContainText("Payments");
+  await expect(name(bo)).toHaveValue("Shop");
+  await bo.button("Use the new one").click();
+  await expect(name(bo)).toHaveValue("Payments");
+
+  // Ana's answer arrives after Bo has changed the name again.
+  const letGo = await holdAnswer(ana.page, /\/projects\/[^/]+$/);
+  await name(ana).fill("Cash desk");
+  await ana.button("Save changes").click();
+  await expect(bo.heading("Cash desk")).toBeVisible();
+  await name(bo).fill("Till");
+  await bo.button("Save changes").click();
+  const inMenu = ways(ana, "Projects");
+  await expect(inMenu.getByRole("link", { name: "PAY Till" })).toBeVisible();
+  letGo();
+  await expect(ana.page.getByText("The changes are saved.")).toBeVisible();
+  await expect(ana.heading("Till")).toBeVisible();
+  await expect(inMenu.getByRole("link", { name: "PAY Till" })).toBeVisible();
+});
+
+test("a new channel name stays while someone else renames it", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await bo.page.getByRole("link", { name: "All channels" }).click();
+  await main(bo).getByRole("link", { name: "# shop" }).click();
+  await bo.button("Join channel").click();
+  await ways(ana, "Channels").getByRole("link", { name: "# shop" }).click();
+  for (const person of [ana, bo]) {
+    await expect(person.heading("# shop")).toBeVisible();
+    await person.page.getByText("Channel settings").click();
+  }
+  const name = (person: Person) =>
+    person.page.locator(".name-form").getByRole("textbox");
+  await name(bo).fill("store");
+  await name(ana).fill("market");
+  await ana.button("Rename").click();
+  await expect(bo.heading("# market")).toBeVisible();
+  await expect(name(bo)).toHaveValue("store");
+  await expect(bo.page.locator(".meanwhile")).toContainText("market");
+  await bo.button("Keep mine").click();
+  await expect(name(bo)).toBeFocused();
+  await bo.button("Rename").click();
+  await expect(ana.heading("# store")).toBeVisible();
+  await expect(name(ana)).toHaveValue("store"); // she typed nothing since
+});
+
+/** Holds back the first answer to a change, after the server has saved it. */
+async function holdAnswer(page: Page, url: RegExp) {
+  let letGo = () => {};
+  const free = new Promise<void>((done) => {
+    letGo = done;
+  });
+  await page.route(url, async (route: Route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const response = await route.fetch();
+    await free;
+    await route.fulfill({ response });
+  });
+  return letGo;
+}

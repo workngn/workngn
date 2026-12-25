@@ -1,5 +1,10 @@
 /** What a person typed for a project and hasn't saved. A missing field follows other people's changes. */
-export type Typed = { name?: string; prefix?: string };
+export type Typed = {
+  name?: string;
+  prefix?: string;
+  nameFrom?: string; // what the new one started from
+  prefixFrom?: string;
+};
 export type ProjectChanges = ReturnType<typeof createProjectChanges>;
 
 const nothing: Typed = {};

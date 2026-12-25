@@ -288,6 +288,7 @@ func TestTheInboxShowsATitleAsItIsNow(t *testing.T) {
 	ana.expect("PATCH", ticket, `{"assigneeId":"`+ana.members(acme)["Bo"].Id+`"}`, 200, "")
 	bo.expect("GET", acme+"/inbox", "", 200, `"text":"Ana assigned APP-1 to you: The password is hunter2"`)
 	ana.expect("PATCH", ticket, `{"title":"Sign-in fails"}`, 200, "")
+	ana.expect("PATCH", ticket, `{"title":"Slow","titleFrom":"Older"}`, 409, `"changed_meanwhile"`)
 	bo.expect("GET", acme+"/inbox", "", 200, `"text":"Ana assigned APP-1 to you: Sign-in fails"`)
 	var copies int
 	if err := ana.pool.QueryRow(t.Context(), "SELECT count(*) FROM inbox_items WHERE text LIKE '%hunter2%' OR text LIKE '%Sign-in%'").Scan(&copies); err != nil || copies != 0 {

@@ -22,6 +22,8 @@ var (
 	ErrInvalidPriority = errors.New("no such priority")
 	// ErrInvalidAssignee also covers people who can't see the ticket.
 	ErrInvalidAssignee = errors.New("a ticket can only be assigned to someone who can see it")
+	// ErrChangedMeanwhile protects a title that the person hasn't seen yet.
+	ErrChangedMeanwhile = errors.New("someone else changed the title in the meantime")
 	// ErrDescriptionChanged protects a description that the person hasn't seen yet.
 	ErrDescriptionChanged = errors.New("someone else changed the description in the meantime")
 	errTwoAssignees       = fmt.Errorf("%w, and only to one", ErrInvalidAssignee)
@@ -30,6 +32,7 @@ var (
 // Changes says what to change. A field that is nil stays as it is.
 type Changes struct {
 	Title       *string
+	TitleFrom   *string // the title that the new one started from
 	Description *string
 	// DescriptionVersion is the version that the new description started from.
 	DescriptionVersion int
@@ -313,6 +316,9 @@ func apply(before Ticket, changes Changes) (after Ticket, lines []Line, err erro
 	after = before
 	add := func(field, from, to string) { lines = append(lines, Line{Field: field, From: from, To: to}) }
 	if changes.Title != nil && *changes.Title != before.Title {
+		if changes.TitleFrom != nil && *changes.TitleFrom != before.Title {
+			return Ticket{}, nil, ErrChangedMeanwhile
+		}
 		after.Title = *changes.Title
 		add("title", before.Title, after.Title)
 	}

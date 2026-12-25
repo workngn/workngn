@@ -34,7 +34,7 @@ export function useSubmit<Success extends { ok: true }>(
     else setProblem(result.message);
   }
 
-  return { busy, problem, submit };
+  return { busy, problem, submit, forget: () => setProblem("") };
 }
 
 const textsIn = (form: HTMLFormElement) =>

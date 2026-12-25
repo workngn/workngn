@@ -139,7 +139,7 @@ func (s server) ChangeTicket(w http.ResponseWriter, r *http.Request, _, ticketID
 		return
 	}
 	changes := tickets.Changes{
-		Title: body.Title, Description: body.Description,
+		Title: body.Title, TitleFrom: body.TitleFrom, Description: body.Description,
 		Status: (*tickets.Status)(body.Status), Priority: (*tickets.Priority)(body.Priority), AssigneeID: body.AssigneeId, AgentID: body.AgentId,
 	}
 	if body.AddLabelIds != nil {
@@ -267,6 +267,8 @@ func writeTicketProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusBadRequest, api.InvalidRequest, "This label doesn't exist any more.")
 	case errors.Is(err, tickets.ErrInvalidStatus), errors.Is(err, tickets.ErrInvalidPriority):
 		reply(http.StatusBadRequest, api.InvalidRequest, "The request can't be read.")
+	case errors.Is(err, tickets.ErrChangedMeanwhile):
+		reply(http.StatusConflict, api.ChangedMeanwhile, "Someone else changed the title in the meantime.")
 	case errors.Is(err, tickets.ErrDescriptionChanged):
 		reply(http.StatusConflict, api.DescriptionChanged, "Someone else changed the description in the meantime.")
 	case errors.Is(err, tickets.ErrInvalidLink):

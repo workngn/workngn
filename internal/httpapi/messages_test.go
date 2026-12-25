@@ -43,11 +43,14 @@ func TestMessageJourney(t *testing.T) {
 	message := general + "/6b0f6f0e-0000-4000-8000-000000000001"
 	ana.expect("PATCH", message, `{"text":"x"}`, 403, `"not_yours"`)
 	bo.expect("PATCH", message, `{"text":"Morning"}`, 200, `"editedAt":`)
+	bo.expect("PATCH", message, `{"text":"Evening","textFrom":"Morning <b>all</b>"}`, 409, `"changed_meanwhile"`)
+	bo.expect("PATCH", message, `{"text":"Good morning","textFrom":"Morning"}`, 200, `"text":"Good morning"`)
 	ana.expect("DELETE", message, "", 204, "") // an owner may
 	bo.expect("DELETE", message, "", 404, `"not_found"`)
 
 	// The longest message fits, even when every character takes the most room.
 	bo.expect("POST", general, `{"id":"6b0f6f0e-0000-4000-8000-000000000003","text":"`+strings.Repeat("😀", 10_000)+`"}`, 201, "")
+	bo.expect("PATCH", general+"/6b0f6f0e-0000-4000-8000-000000000003", `{"text":"`+strings.Repeat("🎉", 10_000)+`","textFrom":"`+strings.Repeat("😀", 10_000)+`"}`, 200, "")
 
 	bo.expect("POST", acme+"/channels", `{"name":"app"}`, 201, "")
 	if err := json.Unmarshal([]byte(strings.TrimPrefix(ana.read("GET", acme+"/channels", ""), "200 ")), &list); err != nil {

@@ -380,12 +380,11 @@ function ChannelSettings(props: SettingsProps) {
       )}
       {!channel.archived && !channel.general && (
         <NameForm
-          key={name}
           title="Rename this channel"
           button="Rename"
           hint={nameHint}
           startName={name}
-          send={(newName) => api.rename(id, newName)}
+          send={(newName, from) => api.rename(id, newName, from)}
           onDone={save}
         />
       )}

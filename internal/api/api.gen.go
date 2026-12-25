@@ -2515,6 +2515,15 @@ type ChannelPeople struct {
 	People []Author `json:"people"`
 }
 
+// ChannelRename defines model for ChannelRename.
+type ChannelRename struct {
+	// Name As in ChannelDetails
+	Name string `json:"name"`
+
+	// NameFrom The name that the new one started from. If the channel has another one by now, nothing changes
+	NameFrom *string `json:"nameFrom,omitempty"`
+}
+
 // ChatAnswerResult defines model for ChatAnswerResult.
 type ChatAnswerResult struct {
 	// Branch The one that the agent has read
@@ -2942,6 +2951,15 @@ type Message struct {
 	Unreached *[]Author `json:"unreached,omitempty"`
 }
 
+// MessageEdit defines model for MessageEdit.
+type MessageEdit struct {
+	// Text 1 to 10,000 characters. A message with files may have none
+	Text string `json:"text"`
+
+	// TextFrom The text that the new one started from. If the message has another one by now, nothing changes
+	TextFrom *string `json:"textFrom,omitempty"`
+}
+
 // MessageForAgent defines model for MessageForAgent.
 type MessageForAgent struct {
 	// Author The name of who wrote it
@@ -3006,12 +3024,6 @@ type MessageSearchPage struct {
 	// Earlier Whether there are results before these
 	Earlier bool           `json:"earlier"`
 	Results []FoundMessage `json:"results"`
-}
-
-// MessageText defines model for MessageText.
-type MessageText struct {
-	// Text 1 to 10,000 characters. A message with files may have none
-	Text string `json:"text"`
 }
 
 // MyRun defines model for MyRun.
@@ -3591,8 +3603,14 @@ type ProjectChanges struct {
 	// Name 1 to 80 characters
 	Name *string `json:"name,omitempty"`
 
+	// NameFrom The name that the new one started from. If the project has another one by now, nothing changes
+	NameFrom *string `json:"nameFrom,omitempty"`
+
 	// Prefix As in NewProject. It can't change once the project has a ticket
 	Prefix *string `json:"prefix,omitempty"`
+
+	// PrefixFrom The same as nameFrom, for the prefix
+	PrefixFrom *string `json:"prefixFrom,omitempty"`
 }
 
 // ProjectList defines model for ProjectList.
@@ -4617,6 +4635,9 @@ type TicketChanges struct {
 
 	// Title 1 to 200 characters
 	Title *string `json:"title,omitempty"`
+
+	// TitleFrom The title that the new one started from. If the ticket has another one by now, nothing changes
+	TitleFrom *string `json:"titleFrom,omitempty"`
 }
 
 // TicketForAgent defines model for TicketForAgent.
@@ -5174,7 +5195,7 @@ type TurnOnAISummariesJSONRequestBody = NewAIChosen
 type CreateChannelJSONRequestBody = NewChannel
 
 // RenameChannelJSONRequestBody defines body for RenameChannel for application/json ContentType.
-type RenameChannelJSONRequestBody = ChannelDetails
+type RenameChannelJSONRequestBody = ChannelRename
 
 // TurnOnChannelAIHelpJSONRequestBody defines body for TurnOnChannelAIHelp for application/json ContentType.
 type TurnOnChannelAIHelpJSONRequestBody = NewAIChannelHelp
@@ -5183,7 +5204,7 @@ type TurnOnChannelAIHelpJSONRequestBody = NewAIChannelHelp
 type SendMessageJSONRequestBody = NewMessage
 
 // EditMessageJSONRequestBody defines body for EditMessage for application/json ContentType.
-type EditMessageJSONRequestBody = MessageText
+type EditMessageJSONRequestBody = MessageEdit
 
 // DraftTicketJSONRequestBody defines body for DraftTicket for application/json ContentType.
 type DraftTicketJSONRequestBody = NewAIDraft

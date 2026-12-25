@@ -38,11 +38,11 @@ func (s server) SendMessage(w http.ResponseWriter, r *http.Request, _, channelID
 }
 
 func (s server) EditMessage(w http.ResponseWriter, r *http.Request, _, channelID, messageID string) {
-	var body api.MessageText
-	if !readJSON(w, r, &body) {
+	var body api.MessageEdit
+	if !readJSONUpTo(w, r, 2*bodyLimit, &body) { // it can hold the longest text twice
 		return
 	}
-	edited, err := s.messages.Edit(r.Context(), workspaceOf(r).ID, channelID, messageID, accountOf(r).ID, body.Text)
+	edited, err := s.messages.EditFrom(r.Context(), workspaceOf(r).ID, channelID, messageID, accountOf(r).ID, body.Text, body.TextFrom)
 	if err != nil {
 		writeProblem(w, err)
 		return

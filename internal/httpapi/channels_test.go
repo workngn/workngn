@@ -41,6 +41,7 @@ func TestChannelJourney(t *testing.T) {
 	ana.expect("PUT", app+"/notify", `{"notify":"loud"}`, 400, `"invalid_request"`)
 	bo.expect("GET", acme+"/channels", "", 200, `"name":"web-app","notify":"mentions"`) // her choice is her own
 	ana.expect("PATCH", app, `{"name":"app"}`, 200, `"name":"app"`)
+	ana.expect("PATCH", app, `{"name":"web","nameFrom":"older"}`, 409, `"changed_meanwhile"`)
 	ana.expect("PUT", app+"/archive", "", 200, `"archived":true`)
 	bo.expect("PATCH", app, `{"name":"web"}`, 409, `"channel_archived"`)
 	bo.expect("DELETE", app+"/archive", "", 200, `"archived":false`)

@@ -3508,6 +3508,12 @@ export interface components {
             /** @description Up to 80 letters, numbers, "-" and "_". Capitals become lowercase, and spaces become "-" */
             name: string;
         };
+        ChannelRename: {
+            /** @description As in ChannelDetails */
+            name: string;
+            /** @description The name that the new one started from. If the channel has another one by now, nothing changes */
+            nameFrom?: string;
+        };
         Project: {
             id: string;
             name: string;
@@ -3588,6 +3594,8 @@ export interface components {
         TicketChanges: {
             /** @description 1 to 200 characters */
             title?: string;
+            /** @description The title that the new one started from. If the ticket has another one by now, nothing changes */
+            titleFrom?: string;
             /** @description Up to 10,000 characters. An empty one removes it */
             description?: string;
             /** @description The version that the new description started from. If there is a newer one, nothing changes */
@@ -4544,8 +4552,12 @@ export interface components {
         ProjectChanges: {
             /** @description 1 to 80 characters */
             name?: string;
+            /** @description The name that the new one started from. If the project has another one by now, nothing changes */
+            nameFrom?: string;
             /** @description As in NewProject. It can't change once the project has a ticket */
             prefix?: string;
+            /** @description The same as nameFrom, for the prefix */
+            prefixFrom?: string;
         };
         Message: {
             id: string;
@@ -4725,9 +4737,11 @@ export interface components {
             /** @description Whether the channel shows the reply too. Leave it out for no */
             alsoInChannel?: boolean;
         };
-        MessageText: {
+        MessageEdit: {
             /** @description 1 to 10,000 characters. A message with files may have none */
             text: string;
+            /** @description The text that the new one started from. If the message has another one by now, nothing changes */
+            textFrom?: string;
         };
         ReadMark: {
             /**
@@ -6317,7 +6331,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ChannelDetails"];
+                "application/json": components["schemas"]["ChannelRename"];
             };
         };
         responses: {
@@ -6357,7 +6371,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The name is taken, the channel is archived, or it is */
+            /** @description The name is taken or not the one you started from any more, the channel is archived, or it is */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -7048,7 +7062,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["MessageText"];
+                "application/json": components["schemas"]["MessageEdit"];
             };
         };
         responses: {
@@ -8341,7 +8355,7 @@ export interface operations {
                     "application/json": components["schemas"]["Problem"];
                 };
             };
-            /** @description The prefix can't be used or can't change any more, or the home channel is archived */
+            /** @description The prefix can't be used or can't change any more, someone else changed the same field meanwhile, or the home channel is archived */
             409: {
                 headers: {
                     [name: string]: unknown;

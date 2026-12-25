@@ -661,7 +661,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/ChannelDetails"
+              $ref: "#/components/schemas/ChannelRename"
       responses:
         "200":
           description: The renamed channel
@@ -688,7 +688,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The name is taken, the channel is archived, or it is #general
+          description: The name is taken or not the one you started from any more, the channel is archived, or it is #general
           content:
             application/json:
               schema:
@@ -1220,7 +1220,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/MessageText"
+              $ref: "#/components/schemas/MessageEdit"
       responses:
         "200":
           description: The changed message
@@ -2341,7 +2341,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
         "409":
-          description: The prefix can't be used or can't change any more, or the home channel is archived
+          description: The prefix can't be used or can't change any more, someone else changed the same field meanwhile, or the home channel is archived
           content:
             application/json:
               schema:
@@ -9462,6 +9462,17 @@ components:
           description: Up to 80 letters, numbers, "-" and "_". Capitals become lowercase, and spaces become "-"
           type: string
 
+    ChannelRename:
+      type: object
+      required: [name]
+      properties:
+        name:
+          description: As in ChannelDetails
+          type: string
+        nameFrom:
+          description: The name that the new one started from. If the channel has another one by now, nothing changes
+          type: string
+
     Project:
       type: object
       required: [id, name, prefix, homeChannelId]
@@ -9613,6 +9624,9 @@ components:
       properties:
         title:
           description: 1 to 200 characters
+          type: string
+        titleFrom:
+          description: The title that the new one started from. If the ticket has another one by now, nothing changes
           type: string
         description:
           description: Up to 10,000 characters. An empty one removes it
@@ -11354,8 +11368,14 @@ components:
         name:
           description: 1 to 80 characters
           type: string
+        nameFrom:
+          description: The name that the new one started from. If the project has another one by now, nothing changes
+          type: string
         prefix:
           description: As in NewProject. It can't change once the project has a ticket
+          type: string
+        prefixFrom:
+          description: The same as nameFrom, for the prefix
           type: string
 
     Message:
@@ -11693,12 +11713,15 @@ components:
           description: Whether the channel shows the reply too. Leave it out for no
           type: boolean
 
-    MessageText:
+    MessageEdit:
       type: object
       required: [text]
       properties:
         text:
           description: 1 to 10,000 characters. A message with files may have none
+          type: string
+        textFrom:
+          description: The text that the new one started from. If the message has another one by now, nothing changes
           type: string
 
     ReadMark:

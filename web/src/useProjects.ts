@@ -40,12 +40,15 @@ export function useProjects(
     [live, reload],
   );
   const save = useCallback(
-    (project: Project) =>
+    (project: Project) => {
       setResult((old) => ({
         ok: true,
         projects: putProject(old?.ok ? old.projects : [], project),
-      })),
-    [setResult],
+      }));
+      // The answer may be late, and someone else changed the project in the meantime.
+      reload();
+    },
+    [setResult, reload],
   );
   return { api, result, save };
 }

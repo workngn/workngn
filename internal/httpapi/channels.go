@@ -36,11 +36,11 @@ func (s server) CreateChannel(w http.ResponseWriter, r *http.Request, _ string) 
 }
 
 func (s server) RenameChannel(w http.ResponseWriter, r *http.Request, _, channelID string) {
-	var body api.ChannelDetails
+	var body api.ChannelRename
 	if !readJSON(w, r, &body) {
 		return
 	}
-	renamed, err := s.channels.Rename(r.Context(), workspaceOf(r).ID, channelID, accountOf(r).ID, body.Name)
+	renamed, err := s.channels.RenameFrom(r.Context(), workspaceOf(r).ID, channelID, accountOf(r).ID, body.Name, body.NameFrom)
 	writeChannel(w, http.StatusOK, renamed, err)
 }
 
