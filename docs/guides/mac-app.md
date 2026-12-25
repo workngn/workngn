@@ -1,12 +1,18 @@
 ---
 
 title: The Mac app
-summary: Set up the app, choose folders for agents, and see what happens when you close it. There is no download yet.
+summary: Set up the app, choose folders for agents, and see what happens when you close it.
 group: workspace
 order: 10
 ---
 
-**You can't download the app yet, and agents can't work with the real Claude Code yet.** This guide shows what the app does today. It works on Macs with macOS 14 or newer. On Windows and Linux, open your workspace in a browser. Developers can [build the app](https://github.com/workngn/workngn/blob/main/docs/desktop.md) from the public code on a Mac.
+::: without mac
+**You can't download the app yet, and agents can't work with the real Claude Code yet.** Developers can [build the app](https://github.com/workngn/workngn/blob/main/docs/desktop.md) from the public code on a Mac.
+::: with mac
+**[Download the app](/download/) of version VERSION.** Agents can't work with the real Claude Code yet.
+:::
+
+This guide shows what the app does today. It works on Macs with macOS 14 or newer. On any computer, you can also open your workspace in a browser.
 
 ## What it does
 

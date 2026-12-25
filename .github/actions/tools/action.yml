@@ -44,7 +44,6 @@ runs:
         package-manager-cache: ${{ inputs.cache == 'true' }}
         cache-dependency-path: |
           web/pnpm-lock.yaml
-          website/pnpm-lock.yaml
           api/types/pnpm-lock.yaml
     - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       if: inputs.browser == 'true'

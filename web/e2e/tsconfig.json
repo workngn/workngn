@@ -4,5 +4,5 @@
     "types": [],
     "skipLibCheck": true
   },
-  "include": [".", "../playwright.config.ts"]
+  "include": [".", "../pictures", "../playwright.config.ts"]
 }

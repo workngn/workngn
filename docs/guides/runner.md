@@ -1,13 +1,14 @@
 ---
 
 title: The runner
-summary: Install, check, update and remove the program that connects your computer. There is no download yet.
+summary: Install, check, update and remove the program that connects your computer.
 group: workspace
 order: 7
 ---
 
 The runner, `workbench-runner`, is a small program on your own computer. It connects the computer to a workspace. This version can't start Claude Code yet. It runs on macOS and Linux.
 
+::: without runner
 **There is no download yet.** With Git and [Go](https://go.dev/dl/) 1.27.5 or newer, you can build it from the public code:
 
 ```
@@ -17,10 +18,13 @@ go build -o bin/workbench-runner ./cmd/runner
 ```
 
 Every command then starts with the full path of that file instead of `workbench-runner`.
+::: with runner
+**[Download it](/download/)** in the version of your server. The newest is VERSION.
+:::
 
 ## Choose the file
 
-If your server has a release number, ask the person who runs it for the file that matches your server's version. Its name ends with your system:
+The file must match your server's version. If you don't know that version, ask the person who runs the server. The name ends with your system:
 
 | Computer                            | The name ends with   |
 | ----------------------------------- | -------------------- |

@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const everyJob = "go generated web website browser builds image app"
+const everyJob = "go generated web browser builds image app"
 
 // affected says which jobs on GitHub a change of these files starts.
 func affected(t *testing.T, files ...string) string {
@@ -42,7 +42,6 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"internal/tickets/tickets.go": "go browser builds image",
 		"scripts/db.sh":               everyJob,
 		"web/src/App.tsx":             "web browser builds image",
-		"website/src/build.ts":        "website",
 	}
 	folders := map[string]bool{}
 	for file, jobs := range want {
@@ -64,22 +63,22 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 	}
 
 	for file, jobs := range map[string]string{
-		"README.md":                         "",
-		"LICENSE":                           "image app",
-		"Dockerfile":                        everyJob,
-		"compose.yaml":                      everyJob,
-		"go.mod":                            everyJob,
-		"web/package.json":                  everyJob,
-		"new-folder/a":                      everyJob,
-		"deploy/workngn.sh":                 "go image",
-		"internal/tickets/x_test.go":        "go",
-		"internal/runner/key_test.go":       "go",
-		"web/src/App.test.ts":               "web",
-		"web/src/design/Button.tsx":         "web website browser builds image",
-		"web/e2e/files.spec.ts":             "web website browser",
-		"desktop/test/pretend/main.go":      "go app",
-		"cmd/licenses/main.go":              "go generated web website builds image app",
-		"SECURITY.md\nwebsite/package.json": "website",
+		"README.md":                           "",
+		"LICENSE":                             "image app",
+		"Dockerfile":                          everyJob,
+		"compose.yaml":                        everyJob,
+		"go.mod":                              everyJob,
+		"web/package.json":                    everyJob,
+		"new-folder/a":                        everyJob,
+		"deploy/workngn.sh":                   "go image",
+		"internal/tickets/x_test.go":          "go",
+		"internal/runner/key_test.go":         "go",
+		"web/src/App.test.ts":                 "web",
+		"web/src/design/Button.tsx":           "web browser builds image",
+		"web/e2e/files.spec.ts":               "web browser",
+		"desktop/test/pretend/main.go":        "go app",
+		"cmd/licenses/main.go":                "go generated web builds image app",
+		"SECURITY.md\nweb/pictures/readme.ts": "web",
 	} {
 		if got := affected(t, file); got != jobs {
 			t.Errorf("%s starts %q, not %q", file, got, jobs)

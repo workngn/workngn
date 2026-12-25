@@ -15,9 +15,9 @@ updates:
     groups:
       go: { patterns: ["*"] }
 
-  # It covers pnpm too. Together, because the page and the website use the same versions of the same tools.
+  # It covers pnpm too.
   - package-ecosystem: npm
-    directories: ["/web", "/website", "/desktop/tool"]
+    directories: ["/web", "/desktop/tool"]
     schedule: { interval: monthly }
     open-pull-requests-limit: 1
     groups:

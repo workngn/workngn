@@ -12,6 +12,7 @@ web/node_modules
 web/dist
 web/test-results
 web/e2e
+web/pictures
 **/.env*
 **/*_test.go
 **/testdata

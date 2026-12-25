@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 // Finds links to files and headings that don't exist in this project: in every .md file, in comments of the code
-// that name a page such as docs/brand.md, and in the website's links to our files on GitHub. It opens nothing on
-// the internet. The website's build looks at the links between its own pages.
+// that name a page such as docs/brand.md, and in complete links to our files on GitHub. It opens nothing on the
+// internet. It also checks the guides and the notes of the versions, which the website shows: texts.mjs has the rules.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, normalize } from "node:path";
+import { basename, dirname, join, normalize } from "node:path";
+import { checkGuide, readRelease, withoutCode } from "./texts.mjs";
 
 process.chdir(join(import.meta.dirname, ".."));
 const files = execFileSync(
@@ -23,12 +24,8 @@ const onGitHub =
   /https:\/\/github\.com\/workngn\/workngn\/(?:blob|tree|raw)\/main\/([^\s"'`)<>]+)/g;
 // A page of ours that a text names by its path from the top, such as docs/brand.md.
 const named =
-  /(?<![\w./~-])(?:docs|deploy|desktop|internal|web|website)\/[\w./-]*\.md(?![\w-])/g;
+  /(?<![\w./~-])(?:docs|deploy|desktop|internal|web)\/[\w./-]*\.md(?![\w-])/g;
 
-const withoutCode = (text) =>
-  text
-    .replace(/^( *)(```+|~~~+)[\s\S]*?^ *\2/gm, blank)
-    .replace(/(`+)(?!`)[^\n]*?[^`]\1(?!`)/g, blank);
 const blank = (code) => code.replace(/[^\n]/g, " "); // so the lines keep their numbers
 
 /** The names that GitHub gives to the headings of a page. */
@@ -55,6 +52,9 @@ function headings(file) {
 }
 
 const problems = new Set();
+const guides = files
+  .filter((file) => file.startsWith("docs/guides/") && !file.endsWith("/README.md"))
+  .map((file) => basename(file));
 function look(file, text, at, target, from) {
   const [path, heading] = decodeURI(target).split("#");
   const goal = path
@@ -75,12 +75,20 @@ for (const file of files) {
   const text = bytes.toString();
   for (const one of text.matchAll(onGitHub))
     look(file, text, one.index, one[1].replace(/[.,]$/, ""), ".");
-  // The website's own code and tests name files of website/content.
-  if (!/^website\/(src|tests)\//.test(file))
-    for (const one of text.matchAll(named))
-      look(file, text, one.index, one[0], ".");
-  // The guides and entries of the website have links between its pages, not between files.
-  if (!file.endsWith(".md") || file.startsWith("website/content/")) continue;
+  for (const one of text.matchAll(named))
+    look(file, text, one.index, one[0], ".");
+  if (!file.endsWith(".md")) continue;
+  // The guides and notes have links between pages of the website, not between files.
+  const shown = /^docs\/(guides|releases)\/(?!README\.md$)/.exec(file)?.[1];
+  if (shown) {
+    try {
+      if (shown === "guides") checkGuide(basename(file), text, guides);
+      else readRelease(basename(file), text);
+    } catch (error) {
+      problems.add(error.message);
+    }
+    continue;
+  }
   const words = withoutCode(text);
   const links = [
     ...words.matchAll(/\]\(<?([^)\s>]+)>?(?: +"[^"]*")?\)/g),

@@ -1,11 +1,11 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
-import { startTeam, test } from "../../web/e2e/journey";
-import type { Person } from "../../web/e2e/person";
-import { databaseName } from "../../web/e2e/worker";
+import { startTeam, test } from "../e2e/journey";
+import type { Person } from "../e2e/person";
+import { databaseName } from "../e2e/worker";
 
 // Takes the picture of the app for the README of the project, light and dark, with made-up people.
-// Run it with: pnpm pictures readme
+// Run it with: scripts/e2e.sh --config pictures/config.ts
 
 const folder = "../docs/pictures"; // the tests run in web/
 const { expect } = test; // a second import of Playwright, from this folder, would break it

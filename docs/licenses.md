@@ -8,7 +8,6 @@ Our programs contain libraries and fonts of others. Their licenses ask that thei
 | The Docker image | In `/usr/share/doc/workngn/`, and at the same address. They include the system around the server: Alpine, and the programs of Postgres that make backups |
 | The runner's archive | In `LICENSES-OF-OTHERS.txt` |
 | The desktop app | In its menu "Workngn", under "Licenses" |
-| The website | Beside its two fonts, in `/fonts/` |
 
 The person's menu on the page has both: the source of exactly this version, and the licenses. Whoever changes the program and lets others use it sets [`SOURCE_URL`](settings.md#all-settings) to their own source.
 
