@@ -536,7 +536,7 @@ function JumpWindow(props: {
   );
 }
 
-function Sign({ place }: { place: Jump }) {
+export function Sign({ place }: { place: Jump }) {
   const { sign, name, others = 0 } = place;
   if (sign === "person") return <PersonSign name={name} small />;
   if (sign === "group") return <GroupSign count={others} small />;

@@ -397,3 +397,42 @@ func TestCodingToolsTakeOverWhatIsThere(t *testing.T) {
 		t.Errorf("%q %v", got, err)
 	}
 }
+
+// What was written before is found without its accents too, and undoing it brings them back.
+func TestOldTextsAreFoundWithoutAccents(t *testing.T) {
+	t.Parallel()
+	const change = 71
+	db, provider, err := newProvider(dbtest.Empty(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := provider.UpTo(t.Context(), change-1); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO users (email, name, password_hash) VALUES ('ana@example.com', 'Ana', 'x');
+		INSERT INTO workspaces (name) VALUES ('Acme');
+		INSERT INTO members (workspace_id, user_id, role) SELECT w.id, u.id, 'owner' FROM workspaces AS w, users AS u;
+		INSERT INTO channels (workspace_id, name) SELECT id, 'old' FROM workspaces;
+		INSERT INTO messages (id, workspace_id, channel_id, author_id, number, text) SELECT uuidv7(), w.id, c.id, u.id, 1, 'Die Übersicht' FROM workspaces AS w, channels AS c, users AS u WHERE c.name = 'old'`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(words string) {
+		t.Helper()
+		var got string
+		if err := db.QueryRowContext(t.Context(), "SELECT words::text FROM messages").Scan(&got); err != nil || got != words {
+			t.Errorf("%q %v, want %q", got, err, words)
+		}
+	}
+	want("'die':1 'übersicht':2")
+	if _, err := provider.UpTo(t.Context(), change); err != nil {
+		t.Fatal(err)
+	}
+	want("'die':1 'ubersicht':2")
+	if _, err := provider.DownTo(t.Context(), change-1); err != nil {
+		t.Fatal(err)
+	}
+	want("'die':1 'übersicht':2")
+}

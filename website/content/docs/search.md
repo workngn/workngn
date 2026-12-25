@@ -1,14 +1,14 @@
 ---
 
 title: Search and jump
-summary: Find a message or a ticket, and go straight to a channel, person, project or ticket.
+summary: Find a message, a ticket or a place, and go straight to a channel, person, project or ticket.
 group: workspace
 order: 4
 ---
 
 ## Search
 
-"Search" in the menu finds messages and tickets. You only find what you may see.
+"Search" in the menu finds messages, tickets, and the names of channels, projects and people. You only find what you may see. Accents don't matter: "ubersicht" also finds "Übersicht".
 
 Narrow it with the fields:
 

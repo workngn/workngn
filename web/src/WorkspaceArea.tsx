@@ -596,6 +596,7 @@ export function WorkspaceArea(props: Props) {
             channels={channels}
             conversations={direct?.ok ? direct.conversations : []}
             members={members}
+            direct={directApi}
             projects={listed}
             live={live}
             onSessionEnded={onSessionEnded}

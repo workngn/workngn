@@ -39,7 +39,7 @@ func TestSearchFindsWords(t *testing.T) {
 	bo := "<@person:" + s.bo + ">"
 	for n, text := range []string{
 		"The **Login** fails", "login works again", "Über den Wolken", "see https://example.com/some-page and/or a@example.org",
-		"APP-12 isn't done", bo + " look", "<@channel> look", "<b>bold</b> snake_case", "日本語の文章",
+		"APP-12 isn't done", bo + " look", "<@channel> look", "<b>bold</b> snake_case", "日本語の文章", "がきとかき",
 	} {
 		s.send(t, s.ana, n+1, text)
 	}
@@ -50,6 +50,10 @@ func TestSearchFindsWords(t *testing.T) {
 		"login fails":     "The **Login** fails", // all of them
 		"fails, (login)!": "The **Login** fails",
 		"über wolk":       "Über den Wolken",
+		"uber":            "Über den Wolken", // without the accent
+		"lögin":           "login works again|The **Login** fails",
+		"がき":              "がきとかき", // other scripts keep their signs
+		"かき":              "",
 		"some-page":       "see https://example.com/some-page and/or a@example.org",
 		"page":            "see https://example.com/some-page and/or a@example.org",
 		"or":              "see https://example.com/some-page and/or a@example.org",
@@ -104,6 +108,7 @@ func TestSearchFindsTheNamesOfFiles(t *testing.T) {
 
 	for words, want := range map[string]string{
 		"übersicht":    "prices, first try", // a Mac wrote the ü as two signs
+		"ubersicht":    "prices, first try",
 		"preise 2027":  "prices, first try",
 		"csv":          "only for us|prices, first try", // once, although two files fit
 		"prices":       "only for us|prices without a file|prices, first try",
