@@ -8669,6 +8669,7 @@ components:
             - agent_not_allowed
             - agent_cannot_answer
             - start_needs_yes
+            - stop_needs_yes
             - agent_busy
             - run_over
             - question_answered
@@ -9858,6 +9859,8 @@ components:
           type: string
         start:
           $ref: "#/components/schemas/RunStart"
+        stop:
+          $ref: "#/components/schemas/RunToStop"
         addLabelIds:
           description: Labels of the ticket's project. One that it already has changes nothing
           type: array
@@ -9870,6 +9873,13 @@ components:
             type: string
         place:
           $ref: "#/components/schemas/TicketPlace"
+
+    RunToStop:
+      description: >
+        The ID of the run that the person agreed to stop. Without it, a change that would stop an agent at
+        work, or one that has a question, changes nothing, and the problem is "stop_needs_yes". The same
+        if another run is open by now. A run that only waits needs no yes
+      type: string
 
     TicketPlace:
       description: >-
@@ -11405,6 +11415,8 @@ components:
         decision:
           type: string
           enum: [accept, decline]
+        stop:
+          $ref: "#/components/schemas/RunToStop"
 
     TicketLinkKind:
       description: What the other ticket is to this one. With "blocks", this one blocks the other

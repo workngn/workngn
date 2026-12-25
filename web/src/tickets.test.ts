@@ -90,6 +90,10 @@ test("a change that starts an agent needs a yes", async () => {
   expect(await late.api.change("t", { status: "todo" })).toMatchObject({
     changed: true,
   });
+  const stops = setup(409, { code: "stop_needs_yes", message: "Works." });
+  expect(await stops.api.change("t", { status: "done" })).toMatchObject({
+    stops: true,
+  });
   const start = {
     agentId: "a",
     computerId: "",
@@ -252,6 +256,7 @@ const assigned = {
 } as const;
 const run = {
   agent: { id: "a", name: "Claude" },
+  id: "r",
   state: "waiting",
   stopping: false,
 } as const;
@@ -308,7 +313,10 @@ test("only a move that can stop work checks runs, and a yes keeps the drop posit
   api.runs.mockResolvedValue({ ok: true, runs: [run] });
   await changeWithQuestions(api, assigned, move, ask);
   expect(ask).toHaveBeenCalledOnce();
-  expect(api.change).toHaveBeenCalledExactlyOnceWith("t", move);
+  expect(api.change).toHaveBeenCalledExactlyOnceWith("t", {
+    ...move,
+    stop: run.id,
+  });
 });
 
 test("exactly the moves that stop the agent ask", async () => {
@@ -374,6 +382,50 @@ test("a suggestion to close the ticket also waits for a yes", async () => {
   expect(await close()).toEqual({ ok: false, message: "" });
   expect(accept).not.toHaveBeenCalled();
   expect(await close()).toEqual({ ok: true, ticket });
-  expect(accept).toHaveBeenCalledOnce();
+  expect(accept).toHaveBeenCalledExactlyOnceWith(run.id);
   expect(api.change).not.toHaveBeenCalled();
+});
+
+test("an agent that began after the page looked isn't stopped without a yes", async () => {
+  const stops = { ok: false, message: "Works.", stops: true };
+  const saved = { ok: true, ticket };
+  const working = { ...run, state: "working" };
+  const move = { status: "done" } as const;
+  for (const suggested of [false, true]) {
+    for (const from of [ticket, assigned]) {
+      const attempt = async (says: true | undefined, now = [working]) => {
+        const api = pretend();
+        const save = suggested ? vi.fn() : api.change;
+        save.mockResolvedValueOnce(stops).mockResolvedValue(saved);
+        // Nothing worked when the page looked. For a ticket without an agent, it doesn't even look.
+        if (from === assigned)
+          api.runs.mockResolvedValueOnce({ ok: true, runs: [] });
+        api.runs.mockResolvedValue({ ok: true, runs: now });
+        const ask = vi.fn().mockResolvedValue(says);
+        const accept = suggested ? save : undefined;
+        const result = await changeWithQuestions(
+          api,
+          from,
+          move,
+          ask,
+          undefined,
+          accept,
+        );
+        return { result, save, ask };
+      };
+      const no = await attempt(undefined);
+      expect(no.ask).toHaveBeenCalledExactlyOnceWith({ stop: "Claude" });
+      expect(no.result).toEqual({ ok: false, message: "" });
+      expect(no.save).toHaveBeenCalledOnce();
+      const yes = await attempt(true);
+      expect(yes.result).toEqual(saved);
+      expect(yes.save).toHaveBeenCalledTimes(2);
+      expect(yes.save.mock.lastCall).toEqual(
+        suggested ? [run.id] : ["t", { ...move, stop: run.id }],
+      );
+      const over = await attempt(true, []); // it ended before the page could ask
+      expect(over.result).toEqual(stops);
+      expect(over.ask).not.toHaveBeenCalled();
+    }
+  }
 });

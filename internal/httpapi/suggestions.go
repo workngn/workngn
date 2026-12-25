@@ -41,7 +41,11 @@ func (s server) DecideTicketSuggestion(w http.ResponseWriter, r *http.Request, _
 		writeJSON(w, http.StatusBadRequest, api.Problem{Code: api.InvalidRequest, Message: "The request can't be read."})
 		return
 	}
-	ticket, err := s.tickets.Decide(r.Context(), workspaceOf(r).ID, ticketID, accountOf(r).ID, suggestionID, body.Decision == api.Accept)
+	stop := ""
+	if body.Stop != nil {
+		stop = *body.Stop
+	}
+	ticket, err := s.tickets.Decide(r.Context(), workspaceOf(r).ID, ticketID, accountOf(r).ID, suggestionID, body.Decision == api.Accept, stop)
 	reply := func(status int, code api.ProblemCode, message string) {
 		writeJSON(w, status, api.Problem{Code: code, Message: message})
 	}

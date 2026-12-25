@@ -27,7 +27,7 @@ type Props = {
   status: Ticket["status"];
   acceptMove: (
     status: Ticket["status"],
-    accept: () => Promise<TicketResult>,
+    accept: (stop?: string) => Promise<TicketResult>,
   ) => Promise<TicketResult>;
   runs: Run[]; // the ticket's
   base: string; // the workspace's address, such as "/w/123"
@@ -62,7 +62,8 @@ export function TicketSuggestions(props: Props) {
     sending.current = true;
     setBusy(true);
     setProblem("");
-    const save = () => api.suggestions.decide(ticketId, one.id, decision);
+    const save = (stop?: string) =>
+      api.suggestions.decide(ticketId, one.id, decision, stop);
     const status = one.changes.find((change) => change.field === "status")?.to;
     const saved =
       decision === "accept" && status

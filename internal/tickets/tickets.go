@@ -127,7 +127,8 @@ type Runs interface {
 	MayContinue(ctx context.Context, tx pgx.Tx, workspaceID, ticketID, agentID, runID string) error
 	// StartTicket starts nothing without a yes to exactly what would happen.
 	StartTicket(ctx context.Context, tx pgx.Tx, workspaceID, projectID, ticketID, agentID, personID string, yes *Yes) error
-	StopTicket(ctx context.Context, tx pgx.Tx, workspaceID, personID, ticketID string, onlyWaiting bool) error
+	// StopTicket stops an agent that has begun only if agreed is its run.
+	StopTicket(ctx context.Context, tx pgx.Tx, workspaceID, personID, ticketID string, onlyWaiting bool, agreed string) error
 	// MayStop returns the ticket of a run that this person may stop or accept. It locks nothing.
 	MayStop(ctx context.Context, tx pgx.Tx, workspaceID, personID, runID string) (ticketID string, err error)
 	// StopRun says whether the run was still waiting, and whether this changed anything.

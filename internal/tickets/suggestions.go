@@ -273,7 +273,7 @@ func (s *Service) Suggestions(ctx context.Context, workspaceID, ticketID, userID
 
 // Decide accepts or declines a suggestion, for a person who may change the ticket. If they accept, it is
 // their change in every way. It has no yes for an agent, so it can't start one.
-func (s *Service) Decide(ctx context.Context, workspaceID, ticketID, userID, suggestionID string, accept bool) (Ticket, error) {
+func (s *Service) Decide(ctx context.Context, workspaceID, ticketID, userID, suggestionID string, accept bool, stop string) (Ticket, error) {
 	var id, wanted pgtype.UUID
 	if id.Scan(ticketID) != nil {
 		return Ticket{}, ErrNotFound
@@ -315,6 +315,7 @@ func (s *Service) Decide(ctx context.Context, workspaceID, ticketID, userID, sug
 		after = before
 		if accept {
 			changes := found.changes()
+			changes.Stop = stop
 			if err := changes.clean(); err != nil {
 				return err
 			}

@@ -160,6 +160,9 @@ func (s server) ChangeTicket(w http.ResponseWriter, r *http.Request, _, ticketID
 			changes.Place.Above = *place.Above
 		}
 	}
+	if body.Stop != nil {
+		changes.Stop = *body.Stop
+	}
 	if yes := body.Start; yes != nil {
 		changes.Yes = &tickets.Yes{AgentID: yes.AgentId, ComputerID: yes.ComputerId, Text: yes.Text, Minutes: yes.Minutes, Cost: yes.Cost, Tool: toolFrom(yes.Tool), Model: yes.Model, Level: string(yes.Level)}
 		if yes.Continues != nil {
@@ -295,6 +298,8 @@ func writeTicketProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusForbidden, api.AgentNotAllowed, "You can't start this agent here. It takes someone who may use it, and its owner must see the ticket too.")
 	case errors.Is(err, runs.ErrNeedsYes):
 		reply(http.StatusConflict, api.StartNeedsYes, "This change would start an agent. Open the ticket to confirm it.")
+	case errors.Is(err, runs.ErrStopNeedsYes):
+		reply(http.StatusConflict, api.StopNeedsYes, "An agent works on this ticket, and this change would stop it, so nothing was changed. Try again to decide.")
 	case errors.Is(err, runs.ErrAgentArchived):
 		reply(http.StatusConflict, api.AgentArchived, "This agent is archived, so it can't work.")
 	case errors.Is(err, runs.ErrOpen):

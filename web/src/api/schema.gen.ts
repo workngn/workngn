@@ -3101,7 +3101,7 @@ export interface components {
         /** @description Why a request was refused. Programs use the code, and people read the message */
         Problem: {
             /** @enum {string} */
-            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
+            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
             message: string;
         };
         PairingCode: {
@@ -3689,12 +3689,15 @@ export interface components {
             /** @description An agent that you may use, instead of a person. Empty for nobody. It starts to work when the ticket is in Todo, or gets there */
             agentId?: string;
             start?: components["schemas"]["RunStart"];
+            stop?: components["schemas"]["RunToStop"];
             /** @description Labels of the ticket's project. One that it already has changes nothing */
             addLabelIds?: string[];
             /** @description One that the ticket doesn't have changes nothing */
             removeLabelIds?: string[];
             place?: components["schemas"]["TicketPlace"];
         };
+        /** @description The ID of the run that the person agreed to stop. Without it, a change that would stop an agent at work, or one that has a question, changes nothing, and the problem is "stop_needs_yes". The same if another run is open by now. A run that only waits needs no yes */
+        RunToStop: string;
         /** @description Where a ticket goes in the column of its status. If the ticket in "below" has left that column, the one in "above" counts. If both have, or both are missing, it goes to the top. A ticket with a new status and no place goes to the top too */
         TicketPlace: {
             /** @description The ID of the ticket that should stand directly above this one */
@@ -4547,6 +4550,7 @@ export interface components {
         NewSuggestionDecision: {
             /** @enum {string} */
             decision: "accept" | "decline";
+            stop?: components["schemas"]["RunToStop"];
         };
         /**
          * @description What the other ticket is to this one. With "blocks", this one blocks the other

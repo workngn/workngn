@@ -47,11 +47,12 @@ export type MyRun = components["schemas"]["MyRun"];
 export type MyRunList = { ok: true; runs: MyRun[] } | Failure;
 /**
  * "needsYes" says that the change would start an agent, and that nobody agreed to it as it is now.
+ * "stops" says that it would stop an agent at work, and that nobody agreed to stop that run.
  * "changed" says that the ticket isn't any more what the person saw when they were asked.
  */
 export type TicketResult =
   | { ok: true; ticket: Ticket }
-  | (Failure & { needsYes?: true; changed?: true });
+  | (Failure & { needsYes?: true; stops?: true; changed?: true });
 /** What to say yes to before an agent starts. */
 export type Preview = components["schemas"]["RunPreview"];
 /** What an agent gets to read about a ticket. */
@@ -438,6 +439,7 @@ async function ticketFrom(
       ...failure(error),
       ...(code === "not_found" && { missing: true }),
       ...(code === "start_needs_yes" && { needsYes: true }),
+      ...(code === "stop_needs_yes" && { stops: true }),
       ...(code === "changed_meanwhile" && { changed: true }),
     };
   } catch {
