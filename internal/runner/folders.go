@@ -67,6 +67,9 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 			instead = old.Folder.Path
 			r.say("Instead of: %s\n", instead)
 		}
+		if old.ProjectID == yes.ProjectID && old.Folder != folder {
+			r.say("The old folder's rules won't carry over.\n")
+		}
 	}
 	r.say("\nAgents on this computer may then work on %s in a copy of this folder.\n"+
 		"The project's own scripts can run on this computer, with your rights.\n%s\n"+projectRisk+"\n"+
@@ -86,7 +89,7 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 	}
 	if !allowed {
 		r.say("\n")
-		return ending{"refused", "nothing was allowed"}
+		return ending{"refused", "no new folder was allowed. To try again, run workbench-runner allow <project> <folder>"}
 	}
 	// The question can stay open for hours.
 	if now, err := r.look(folder.Path); err != nil {

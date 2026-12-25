@@ -43,7 +43,8 @@ import (
 )
 
 const (
-	usage       = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key"
+	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key\n" +
+		"  server backup > backup.tar\n  server restore < backup.tar"
 	newKey      = "new-secrets-key"
 	headerLimit = 10 * time.Second // for a visitor to send the start of a request
 	bodyLimit   = 30 * time.Second // to send all of it. Nobody can hold a request open for ever
@@ -150,10 +151,7 @@ func backUp(ctx context.Context, settings config.Config, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("the backup isn't complete, so delete it: %w", err)
 	}
-	fmt.Fprintf(out, "The backup is complete. It holds the database and %s.\n", uploaded(report.Files))
-	if report.Missing > 0 {
-		fmt.Fprintf(out, "Warning: files that are missing in the folder %[2]s, so they aren't in the backup: %[1]d.\n", report.Missing, settings.Files.Folder)
-	}
+	backupSummary(out, report, settings.Files.Folder)
 	return nil
 }
 
@@ -171,6 +169,16 @@ func checkBackup(out io.Writer) error {
 		fmt.Fprintf(out, "Warning: files that were already missing when the backup was made: %d.\n", report.Missing)
 	}
 	return nil
+}
+
+// backupSummary says "complete" only if no file is missing.
+func backupSummary(out io.Writer, report backup.Report, folder string) {
+	if report.Missing > 0 {
+		fmt.Fprintf(out, "The backup holds the database and %s. Some files were missing from %s.\n", uploaded(report.Files), folder)
+		fmt.Fprintf(out, "The backup is missing %s.\n", uploaded(report.Missing))
+		return
+	}
+	fmt.Fprintf(out, "The backup is complete. It holds the database and %s.\n", uploaded(report.Files))
 }
 
 func restore(ctx context.Context, settings config.Config, out io.Writer) error {

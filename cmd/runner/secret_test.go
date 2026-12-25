@@ -95,7 +95,7 @@ func TestTheKeyAndTheCodeStaySecret(t *testing.T) {
 		if _, err := machines.Claim(t.Context(), session, acme.ID, ana.ID, code); err != nil {
 			t.Fatal(err)
 		}
-		waitFor(`Type yes: `)
+		waitFor(`Type yes to continue, or press Enter to cancel: `)
 		list, err := exec.Command("ps", "axeww", "-o", "command").Output() // with their environment
 		if err != nil || !bytes.Contains(list, []byte(program)) {
 			t.Fatalf("the runner isn't in the list of programs: %v", err)

@@ -131,7 +131,7 @@ func TestDisconnect(t *testing.T) {
 			}
 		}, "Disconnected from"},
 		"was already":     {func(w http.ResponseWriter, _ *http.Request) { problem(w, 403, api.ComputerDisconnected, "No.") }, "Disconnected from"},
-		"without a reply": {func(w http.ResponseWriter, _ *http.Request) { problem(w, 500, api.ServerError, "No.") }, "still lists this computer"},
+		"without a reply": {func(w http.ResponseWriter, _ *http.Request) { problem(w, 500, api.ServerError, "No.") }, "If it still lists this computer, disconnect it there"},
 	} {
 		w := connected(t)
 		w.run(t) // another window is online

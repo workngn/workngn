@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -149,6 +150,8 @@ func TestAReachedLimitStartsNothing(t *testing.T) {
 	q := &queue{run: oneRun, open: true}
 	w, started := newWorker(t, q, folder)
 	w.spent.now = now
+	var output strings.Builder
+	w.say = func(format string, args ...any) { fmt.Fprintf(&output, format, args...) }
 	during := make(chan float64, 1)
 	begin := w.begin
 	w.begin = func(ctx context.Context, home string, run api.RunForRunner, log *journal) (agent, error) {
@@ -178,6 +181,10 @@ func TestAReachedLimitStartsNothing(t *testing.T) {
 	}
 	stop()
 	<-done
+
+	if !strings.Contains(output.String(), "another run") || !strings.Contains(output.String(), "Wait until") {
+		t.Error(output.String())
+	}
 
 	again := &queue{run: oneRun, open: true}
 	w, started = newWorker(t, again, folder)

@@ -19,6 +19,7 @@ import (
 	"github.com/coder/websocket"
 
 	"workbench/internal/accounts"
+	"workbench/internal/backup"
 	"workbench/internal/database"
 	"workbench/internal/dbtest"
 	"workbench/internal/events"
@@ -50,6 +51,31 @@ func TestWrongUse(t *testing.T) {
 				t.Fatalf("code=%d out=%q", code, out.String())
 			}
 		})
+	}
+}
+
+func TestBackupSummary(t *testing.T) {
+	for missing, want := range map[int]string{
+		0: "The backup is complete. It holds the database and 1 uploaded file.",
+		1: "The backup is missing 1 uploaded file.",
+		3: "The backup is missing 3 uploaded files.",
+	} {
+		var out bytes.Buffer
+		backupSummary(&out, backup.Report{Files: 1, Missing: missing}, "uploads")
+		text := strings.TrimSpace(out.String())
+		if !strings.HasSuffix(text, want) || missing > 0 && strings.Contains(text, "is complete") {
+			t.Errorf("missing %d: %s", missing, text)
+		}
+	}
+}
+
+func TestBackupHelp(t *testing.T) {
+	var out bytes.Buffer
+	run(t.Context(), nil, environment(nil), &out)
+	for _, example := range []string{"server backup > backup.tar", "server restore < backup.tar"} {
+		if !strings.Contains(out.String(), example) {
+			t.Errorf("missing %q in help", example)
+		}
 	}
 }
 

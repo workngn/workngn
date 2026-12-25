@@ -27,7 +27,7 @@ func (w *session) asks(command func() error, answers ...string) (string, error) 
 	done := make(chan error, 1)
 	go func() { done <- command() }()
 	asked := func() int {
-		return strings.Count(w.text()[len(before):], "\n> ") + strings.Count(w.text()[len(before):], "Type yes: ")
+		return strings.Count(w.text()[len(before):], "\n> ") + strings.Count(w.text()[len(before):], yesPrompt)
 	}
 	given := 0
 	for start := time.Now(); time.Since(start) < patient; time.Sleep(time.Millisecond) {

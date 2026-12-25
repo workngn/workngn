@@ -18,7 +18,7 @@ A backup is the database and the uploaded files together, in one file.
 
 This also works while the server is stopped. The database then keeps running afterwards, and `docker compose down` stops it. If the file already exists, it stops and never writes over an older backup.
 
-People can go on working meanwhile. The backup takes the database and list of uploads from one moment. It copies the files it can still find. If it doesn't say "The backup is complete", delete only the unfinished file. Even a complete backup can warn about missing files. Those files can't be restored from it.
+People can go on working meanwhile. The backup takes the database and list of uploads from one moment. It copies the files it can still find. At the end it says "The backup is complete". If it says instead how many uploaded files are missing, keep it too: everything else is in it, but the server couldn't find those files any more. Perhaps an older backup has them. If it says neither, delete only the unfinished file.
 
 - **Keep it somewhere else,** not only on this computer.
 - **Protect it.** It isn't encrypted, and private conversations are in it too.
@@ -41,7 +41,7 @@ docker compose up -d
 
 Write the name of your backup in the first line. If something fails, the server doesn't start. A damaged or cut-off backup is refused. If the server can't tell whether the database was restored, it leaves the files in place.
 
-**On the same computer,** the old data has to go first. Make another backup of it too, even if something is wrong with it, and **keep the older ones.** Check for missing files before you delete anything. If it doesn't say "The backup is complete", go on only if you have an older one that did. This looks first whether the backup that you want to restore is whole. Then it deletes every message and file on this server, and nothing brings them back except a backup:
+**On the same computer,** the old data has to go first. Make another backup of it too, even if something is wrong with it, and **keep the older ones.** If it says how many files are missing, look for them in an older backup before you delete anything. If it says neither that nor "The backup is complete", go on only if you have an older one that is complete. This looks first whether the backup that you want to restore is whole. Then it deletes every message and file on this server, and nothing brings them back except a backup:
 
 ```bash
 BACKUP=workngn-2026-12-25-0930.tar
@@ -97,7 +97,7 @@ People can't use the server meanwhile. Do this **with the old files** of the pro
    docker compose stop server
    ```
 
-2. Make a backup, as above, and note its name. **Go on only if it says "The backup is complete".**
+2. Make a backup, as above, and note its name. **Go on only if it says "The backup is complete",** or how many uploaded files are missing. The server doesn't find those today either, and everything else moves.
 3. Stop everything, and keep a copy of the old data too. **Go on only if it says "Both copies are complete":**
 
    ```bash

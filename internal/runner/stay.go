@@ -248,7 +248,7 @@ func (r *Runner) Disconnect(ctx context.Context) error {
 		r.say("Disconnected from %s.\n", computer.Server)
 		return nil
 	}
-	r.say("The key is deleted from this computer, but %s didn't answer.\nThe workspace %s still lists this computer. Disconnect it there too.\n", computer.Server, quoted(computer.Workspace))
+	r.say("The key is deleted from this computer. We couldn't confirm that %s disconnected it.\nCheck the workspace %s. If it still lists this computer, disconnect it there.\n", computer.Server, quoted(computer.Workspace))
 	return nil
 }
 

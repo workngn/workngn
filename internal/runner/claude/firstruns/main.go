@@ -77,7 +77,7 @@ func ask() error {
 		return errors.New("a person must start this in a terminal")
 	}
 	defer forgetRest(os.Stdin) // for example if someone pastes the key too early, and it has two lines
-	fmt.Printf("This starts the real Claude Code up to ten times. It costs at most about US$%.0f on your API key.\nFirst it tries the same things itself, without a sandbox.\nOn a Mac, a made-up entry goes into your login Keychain until the end. If a window asks for the Keychain, choose Cancel.\nType yes to go on: ", most)
+	fmt.Printf("This starts the real Claude Code up to ten times. It costs at most about US$%.0f on your API key.\nFirst it tries the same things itself, without a sandbox.\nOn a Mac, a made-up entry goes into your login Keychain until the end. If a window asks for the Keychain, choose Cancel.\nType yes to continue, or press Enter to cancel: ", most)
 	if answer, _ := bufio.NewReader(os.Stdin).ReadString('\n'); strings.TrimSpace(answer) != "yes" {
 		return errors.New("nothing was started")
 	}

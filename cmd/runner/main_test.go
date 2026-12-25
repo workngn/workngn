@@ -52,6 +52,16 @@ func TestNoCommand(t *testing.T) {
 	}
 }
 
+func TestAddressHelp(t *testing.T) {
+	var out bytes.Buffer
+	run(t.Context(), nil, nil, io.Discard, &out)
+	for _, part := range []string{"localhost", "127.0.0.1", "[::1]", "--insecure"} {
+		if !strings.Contains(out.String(), part) {
+			t.Errorf("missing %q in help", part)
+		}
+	}
+}
+
 func TestWrongUse(t *testing.T) {
 	for _, args := range [][]string{{"connect"}, {"connect", "a", "b"}, {"connect", "--hunter2"}, {"status", "x"}, {"version", "x"}, {"run", "x"}, {"disconnect", "x"}, {"allow", "APP"}, {"forbid"}, {"folders", "x"}, {"copies", "x"}, {"copies", "--remove"}, {"tools", "x"}, {"tools", "add", "Notes"}, {"tools", "set", "Notes", "read"}, {"tools", "--app"}, {"copies", "--app", "--remove", "x"}, {"check", "x"}, {"disconnect", "--app"}, {"rules", "--change", "x"}, {"rules", "--change", "--app"}, {"rules", "APP", "x"}, {"rules", "APP", "--change", "--app"}, {"rules", "APP", "--change", "x"}, {"key", "hunter2"}, {"key", "--app", "hunter2"}, {"key", "--delete", "hunter2"}, {"allow", "--app", "APP"}, {"forbid", "--app"}, {"folders", "--app", "x"}, {"version", "--app"}, {"connect", "--app"}, {"status", "--app", "x"}, {"connect", "--app", "--insecure", "http://hunter2"}, {"https://ana:hunter2@chat.example.com"}} {
 		var errOut bytes.Buffer
@@ -66,7 +76,7 @@ func TestABadAddress(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", "")
 	for _, args := range [][]string{{"connect", "https://ana:hunter2@chat.example.com"}, {"connect", "--insecure", "https://chat.example.com/?hunter2"}} {
 		var errOut bytes.Buffer
-		if code := run(t.Context(), args, nil, io.Discard, &errOut); code != 1 || strings.Contains(errOut.String(), "hunter2") || !strings.HasPrefix(errOut.String(), "This address") {
+		if code := run(t.Context(), args, nil, io.Discard, &errOut); code != 1 || strings.Contains(errOut.String(), "hunter2") || !strings.HasPrefix(errOut.String(), "This address") || !strings.Contains(errOut.String(), "server name") {
 			t.Errorf("code=%d err=%q", code, errOut.String())
 		}
 	}

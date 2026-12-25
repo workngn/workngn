@@ -51,7 +51,9 @@ const usage = `usage: workbench-runner <command>
   version            print the version
   help               show this list
 
-connect refuses addresses without https. --insecure allows them.`
+Use https unless the server runs on this computer. For localhost and loopback
+addresses such as 127.0.0.1 and [::1], http works too.
+For other http addresses, use connect --insecure only on a network you trust.`
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

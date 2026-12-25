@@ -51,7 +51,7 @@ func (w *session) allow(prefix, path, answer string) error {
 	in, keyboard := io.Pipe()
 	defer keyboard.Close()
 	w.runner.in = in
-	asked := strings.Count(w.text(), "Type yes: ")
+	asked := strings.Count(w.text(), yesPrompt)
 	done := make(chan error, 1)
 	go func() { done <- w.runner.Allow(w.t.Context(), prefix, path) }()
 	for start := time.Now(); time.Since(start) < patient; time.Sleep(time.Millisecond) {
@@ -60,7 +60,7 @@ func (w *session) allow(prefix, path, answer string) error {
 			return err
 		default:
 		}
-		if strings.Count(w.text(), "Type yes: ") > asked {
+		if strings.Count(w.text(), yesPrompt) > asked {
 			io.WriteString(keyboard, answer+"\n")
 			return <-done
 		}
@@ -117,6 +117,25 @@ func TestAllowAndForbid(t *testing.T) {
 	}
 }
 
+func TestReplacingAFolderWarnsBeforeTheDecision(t *testing.T) {
+	t.Parallel()
+	w, project := withFolders(t)
+	if err := w.allow("APP", project, "yes"); err != nil {
+		t.Fatal(err)
+	}
+	before := len(w.text())
+	if err := w.allow("APP", gitProject(t, filepath.Join(w.runner.home, "other")), ""); err == nil {
+		t.Fatal("Enter replaced the folder")
+	}
+	warning, _, asked := strings.Cut(w.text()[before:], "Allow it?")
+	if !asked || !strings.Contains(warning, "rules won't carry over") {
+		t.Error(warning)
+	}
+	if path, err := w.runner.Folder(appID); err != nil || path != project {
+		t.Errorf("%q %v", path, err)
+	}
+}
+
 func TestFoldersThatAreRefused(t *testing.T) {
 	t.Parallel()
 	w, project := withFolders(t)
@@ -156,11 +175,11 @@ func TestFoldersThatAreRefused(t *testing.T) {
 		"settings behind a link": link(settings, filepath.Join(home, "to-settings")),
 		"hidden characters":      gitProject(t, filepath.Join(home, "web\u202eapp")),
 	} {
-		asked := strings.Count(w.text(), "Type yes: ")
+		asked := strings.Count(w.text(), yesPrompt)
 		if err := w.allow("APP", path, "yes"); err == nil {
 			t.Errorf("%s: allowed", name)
 		}
-		if strings.Count(w.text(), "Type yes: ") != asked {
+		if strings.Count(w.text(), yesPrompt) != asked {
 			t.Errorf("%s: it even asked", name)
 		}
 	}
@@ -198,11 +217,11 @@ func TestFoldersWithKeys(t *testing.T) {
 	}
 	for _, path := range refused {
 		gitProject(t, at(path))
-		asked := strings.Count(w.text(), "Type yes: ")
-		if err := w.allow("APP", at(path), "yes"); err == nil || !strings.Contains(err.Error(), "holds keys or passwords") {
+		asked := strings.Count(w.text(), yesPrompt)
+		if err := w.allow("APP", at(path), "yes"); err == nil || !strings.Contains(err.Error(), "place for keys or passwords") || !strings.Contains(err.Error(), "Choose another folder") {
 			t.Errorf("%s: %v", path, err)
 		}
-		if strings.Count(w.text(), "Type yes: ") != asked {
+		if strings.Count(w.text(), yesPrompt) != asked {
 			t.Errorf("%s: it even asked", path)
 		}
 	}

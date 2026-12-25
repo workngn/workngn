@@ -14,6 +14,7 @@ import { serverPort } from "./worker";
 
 export type Runner = ReturnType<typeof createRunner>;
 
+const confirmation = "Type yes to continue, or press Enter to cancel: ";
 const { E2E_FILES } = process.env; // set by scripts/e2e.sh
 
 /** Plays a program on someone's computer that agents use as a tool. It notes each call in a file. */
@@ -91,7 +92,7 @@ export function createRunner({ codex = false } = {}) {
       text += String(data);
       for (; text.split("\n> ").length - 1 > seen; seen++)
         window.stdin.write(`${answers[seen]}\n`);
-      if (seen === answers.length && text.includes("Type yes: ")) {
+      if (seen === answers.length && text.includes(confirmation)) {
         seen++;
         window.stdin.write("yes\n");
       }
@@ -109,8 +110,8 @@ export function createRunner({ codex = false } = {}) {
       return /[A-Z]{4}-[A-Z]{4}/.exec(shown)?.[0] ?? "";
     },
     /** Answers "Is that you?", once the runner asks. */
-    async answer(text: "yes" | "no") {
-      await shows("Type yes: "); // it ignores what was typed before
+    async answer(text: "yes" | "no" | "") {
+      await shows(confirmation); // it ignores what was typed before
       running?.stdin.write(`${text}\n`);
     },
     /** The pretend Claude Code of web/e2e/claude works until this. */
@@ -204,7 +205,7 @@ export function createRunner({ codex = false } = {}) {
       let answered = false;
       const show = (data: unknown) => {
         text += String(data);
-        if (!answered && text.includes("Type yes: ")) {
+        if (!answered && text.includes(confirmation)) {
           answered = true;
           window.stdin.write("yes\n");
         }
