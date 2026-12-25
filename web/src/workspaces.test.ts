@@ -53,11 +53,14 @@ test("creating", async () => {
 
 test("renaming", async () => {
   const { api, fetchFn } = setup(200, acme);
-  expect(await api.rename("1", "Acme")).toEqual({ ok: true, workspace: acme });
+  expect(await api.rename("1", "Acme", "Old")).toEqual({
+    ok: true,
+    workspace: acme,
+  });
   expect(await sentBy(fetchFn)).toEqual([
     "PATCH",
     `${url}/api/v1/workspaces/1`,
-    { name: "Acme" },
+    { name: "Acme", nameFrom: "Old" },
   ]);
 });
 

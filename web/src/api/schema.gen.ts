@@ -3433,6 +3433,12 @@ export interface components {
             /** @description 1 to 80 characters, and at least one that people can see */
             name: string;
         };
+        WorkspaceRename: {
+            /** @description As in WorkspaceDetails */
+            name: string;
+            /** @description The name that the new one started from. If the workspace has another one by now, nothing changes */
+            nameFrom?: string;
+        };
         Person: {
             id: string;
             name: string;
@@ -5830,7 +5836,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WorkspaceDetails"];
+                "application/json": components["schemas"]["WorkspaceRename"];
             };
         };
         responses: {
@@ -5872,6 +5878,15 @@ export interface operations {
             };
             /** @description It doesn't exist, or you don't belong to it */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Someone else changed the name meanwhile */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

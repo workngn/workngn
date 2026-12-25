@@ -216,6 +216,26 @@ test("a new channel name stays while someone else renames it", async ({
   await expect(name(ana)).toHaveValue("store"); // she typed nothing since
 });
 
+test("the workspace gets two new names", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  const other = await secondTab(ana);
+  const name = (person: Person) =>
+    person.page.locator(".name-form").getByRole("textbox");
+  for (const { page } of [ana, other])
+    await page.getByRole("link", { name: "Workspace settings" }).click();
+  await name(other).fill("Acme Shop");
+  await name(ana).fill("Acme Ltd");
+  await ana.button("Rename workspace").click();
+  await expect(other.page.locator(".meanwhile")).toContainText("Acme Ltd");
+  await expect(name(other)).toHaveValue("Acme Shop");
+  await other.button("Keep mine").click();
+  await other.button("Rename workspace").click();
+  await expect(name(ana)).toHaveValue("Acme Shop");
+  await expect(
+    bo.page.getByRole("combobox", { name: "Workspace", exact: true }),
+  ).toContainText("Acme Shop");
+});
+
 /** Holds back the first answer to a change, after the server has saved it. */
 async function holdAnswer(page: Page, url: RegExp) {
   let letGo = () => {};

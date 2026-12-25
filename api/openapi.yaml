@@ -256,7 +256,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/WorkspaceDetails"
+              $ref: "#/components/schemas/WorkspaceRename"
       responses:
         "200":
           description: The renamed workspace
@@ -278,6 +278,12 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "403":
           description: You're a member, not an owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Someone else changed the name meanwhile
           content:
             application/json:
               schema:
@@ -9312,6 +9318,17 @@ components:
       properties:
         name:
           description: 1 to 80 characters, and at least one that people can see
+          type: string
+
+    WorkspaceRename:
+      type: object
+      required: [name]
+      properties:
+        name:
+          description: As in WorkspaceDetails
+          type: string
+        nameFrom:
+          description: The name that the new one started from. If the workspace has another one by now, nothing changes
           type: string
 
     Person:

@@ -133,6 +133,7 @@ func TestWorkspaceJourney(t *testing.T) {
 	acme := ana.createWorkspace("Acme")
 	ana.expect("PATCH", "/api/v1/workspaces/"+acme, `{"name":""}`, 400, `"invalid_request"`)
 	ana.expect("PATCH", "/api/v1/workspaces/"+acme, `{"name":"Acme Ltd"}`, 200, `"name":"Acme Ltd","role":"owner"`)
+	ana.expect("PATCH", "/api/v1/workspaces/"+acme, `{"name":"Shop","nameFrom":"Acme"}`, 409, `"changed_meanwhile"`)
 	ana.expect("GET", "/api/v1/workspaces", "", 200, `"Acme Ltd"`)
 	bo.expect("GET", "/api/v1/workspaces", "", 200, `{"workspaces":[]}`)
 
