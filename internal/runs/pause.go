@@ -348,7 +348,7 @@ func partOf(ctx context.Context, tx pgx.Tx, run Run, personID string, reply Repl
 		}
 	}
 	parts := []Part{part}
-	err := nameMentions(ctx, tx, parts)
+	err := nameMentions(ctx, tx, run.WorkspaceID, parts)
 	return parts[0], err
 }
 

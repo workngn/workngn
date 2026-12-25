@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/jackc/pgx/v5"
+
 	"workbench/internal/channels"
 	"workbench/internal/messages"
 )
@@ -95,6 +97,30 @@ func TestWhatAnAgentGets(t *testing.T) {
 	}
 	if sent, err := w.runs.Sent(t.Context(), w.acme, w.ana, run.ID); err != nil || len(sent.Parts) != 0 {
 		t.Errorf("after 90 days: %+v, %v", sent, err)
+	}
+}
+
+// A mention shows the name of who is or was in this workspace, and of its agents.
+func TestNamesOfThisWorkspace(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	cleo := w.text("INSERT INTO users (name, email, password_hash) VALUES ('Cleo', 'cleo@example.com', '') RETURNING id::text")
+	other, err := w.workspaces.Create(t.Context(), cleo, "Other")
+	if err != nil {
+		t.Fatal(err)
+	}
+	computer := w.text(`INSERT INTO computers (workspace_id, user_id, name, system, version, key_hash)
+		VALUES ($1, $2, 'Desktop', 'macOS', '1', uuid_send(gen_random_uuid())) RETURNING id::text`, other.ID, cleo)
+	helper := newID()
+	w.exec("INSERT INTO agents (id, workspace_id, owner_id, computer_id, name, instructions) VALUES ($1, $2, $3, $4, 'Helper', '')", helper, other.ID, cleo, computer)
+	w.exec("UPDATE members SET removed_at = now() WHERE workspace_id = $1 AND user_id = $2", w.acme, w.bo)
+
+	parts := []Part{{Text: "<@person:" + w.ana + "> <@person:" + w.bo + "> <@agent:" + w.claude + "> <@person:" + cleo + "> <@agent:" + helper + "> <@channel>"}}
+	if err := pgx.BeginFunc(t.Context(), w.pool, func(tx pgx.Tx) error { return nameMentions(t.Context(), tx, w.acme, parts) }); err != nil {
+		t.Fatal(err)
+	}
+	if want := "@Ana @Bo @Claude @someone @someone @channel"; parts[0].Text != want {
+		t.Errorf("%q, not %q", parts[0].Text, want)
 	}
 }
 
