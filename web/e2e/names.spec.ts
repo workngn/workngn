@@ -18,6 +18,26 @@ const longName = "Maximiliana Featherstonehaugh-Montgomery";
 const sticksOut = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 
+test("people and agents keep their first emoji whole", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("Ready?");
+  await bo.say("Ready");
+  await bo.hasSentAll();
+  await ana.sees("Ready");
+  await changeMessages(ana.page, (message) => {
+    const byAgent = message.text === "Ready";
+    const name = byAgent ? "👩🏽‍💻Bo" : "🇦🇪Ana";
+    return { ...message, byAgent, author: { ...message.author, name } };
+  });
+  await ana.page.reload();
+  await expect(ana.message("Ready?").locator(".w-sign")).toHaveText("🇦🇪");
+  await expect(ana.message("Ready").locator(".w-sign-agent text")).toHaveText(
+    "👩🏽‍💻",
+  );
+});
+
 test("on a phone, looking at the names changes nothing", {
   tag: "@webkit",
 }, async ({ open }) => {
