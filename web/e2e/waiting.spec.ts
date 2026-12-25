@@ -20,6 +20,22 @@ async function hold(page: Page, what: string, fail = false) {
   };
 }
 
+test("the inbox heading keeps focus as items load", { tag: "@webkit" }, async ({
+  open,
+}) => {
+  const { bo } = await startTeam(open);
+  const go = await hold(bo.page, "**/api/v1/workspaces/*/inbox");
+  await bo.page.getByRole("link", { name: /^Inbox/ }).click();
+  const heading = bo.heading("Inbox");
+  await expect(heading).toBeFocused();
+  const first = await heading.elementHandle();
+  go();
+  await expect(bo.heading("Nothing waits for you")).toBeVisible();
+  expect(await first.evaluate((node) => node === document.activeElement)).toBe(
+    true,
+  );
+});
+
 test("a slow workspace says that it loads", async ({ open }) => {
   const { bo } = await startTeam(open);
   const { page } = bo;

@@ -93,18 +93,6 @@ export function InboxPage(props: Props) {
     [live, reload, change],
   );
 
-  if (!view?.ok)
-    return (
-      <div className="inbox">
-        <title>Inbox – Workngn</title>
-        <h1>Inbox</h1>
-        {view ? (
-          <CantShow title="Your inbox can't be shown" message={view.message} />
-        ) : (
-          <Loading />
-        )}
-      </div>
-    );
   return (
     <InboxList
       base={props.base}
@@ -187,12 +175,16 @@ export type ListProps = {
 };
 
 /** Draws the items, with what the person can do about them. */
-export function InboxList(props: ListProps) {
+export function InboxList(
+  props: Omit<ListProps, "view"> & {
+    view: InboxView | undefined;
+  },
+) {
   const { base, view, api, onChange } = props;
-  const { rows, earlier } = view;
+  const { rows, earlier } = view?.ok ? view : { rows: [], earlier: false };
   const heading = useRef<HTMLHeadingElement>(null);
   const toHeading = useCallback(() => focusOn(heading.current), []);
-  const count = newItems(view);
+  const count = view ? newItems(view) : 0;
   const newest = rows[0];
   const clearing = newest && {
     send: () => api.clear(newest.id),
@@ -234,21 +226,34 @@ export function InboxList(props: ListProps) {
             <SendButton {...clearing}>Mark all as done</SendButton>
           ))}
       </header>
-      {rows.length === 0 && (
-        <EmptyState
-          align="left"
-          title="Nothing waits for you"
-          picture={<Scene name="empty-shelf" size="small" />}
-        >
-          When someone mentions you, replies in a thread you follow, writes to
-          you directly or gives you a ticket, you find it here.
-        </EmptyState>
+      {!view ? (
+        <Loading />
+      ) : !view.ok ? (
+        <CantShow title="Your inbox can't be shown" message={view.message} />
+      ) : (
+        <>
+          {rows.length === 0 && (
+            <EmptyState
+              align="left"
+              title="Nothing waits for you"
+              picture={<Scene name="empty-shelf" size="small" />}
+            >
+              When someone mentions you, replies in a thread you follow, writes
+              to you directly or gives you a ticket, you find it here.
+            </EmptyState>
+          )}
+          <Items
+            {...props}
+            view={view}
+            name="Your inbox"
+            load={(before) => api.list(before)}
+          />
+          <p className="inbox-more">
+            <Link to={`${base}/inbox/done`}>Done items</Link>
+            <Link to={`${base}/notifications`}>Notification settings</Link>
+          </p>
+        </>
       )}
-      <Items {...props} name="Your inbox" load={(before) => api.list(before)} />
-      <p className="inbox-more">
-        <Link to={`${base}/inbox/done`}>Done items</Link>
-        <Link to={`${base}/notifications`}>Notification settings</Link>
-      </p>
     </div>
   );
 }
@@ -262,7 +267,7 @@ type ItemsProps = ListProps & {
 /** The rows, and the button for the ones below. */
 function Items(props: ItemsProps) {
   const { base, view, api, onChange } = props;
-  const [said, setSaid] = useState("");
+  const [said, setSaid] = useState<{ id: string; text: string }>();
   return (
     <>
       <Rows name={props.name}>
@@ -275,13 +280,17 @@ function Items(props: ItemsProps) {
             send={() => api.setDone(row.id, !row.done)}
             onDone={() => {
               onChange((old) => markDone(old, row, !row.done));
-              setSaid(row.done ? "Taken back." : "Marked as done.");
+              setSaid({
+                id: row.id,
+                text: row.done ? "Taken back." : "Marked as done.",
+              });
             }}
           />
         ))}
       </Rows>
       <p className="w-hidden-text" role="status">
-        {said}
+        {/* A new child announces the same words for the next item. */}
+        {said && <span key={said.id}>{said.text}</span>}
       </p>
       {view.earlier && <Earlier {...props} />}
     </>

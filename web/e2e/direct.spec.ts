@@ -120,7 +120,12 @@ test("a group: choosing people, a thread, and the same people again", async ({
   await bo.page.getByRole("textbox", { name: "Reply" }).fill("At one.");
   await bo.page.keyboard.press("Enter");
   await ana.page.getByRole("link", { name: "# general" }).click();
-  await ana.page.getByRole("link", { name: "New replies in a thread" }).click();
+  await ana.page
+    .getByRole("link", {
+      name: "New replies in a thread with Bo, Cy",
+      exact: true,
+    })
+    .click();
   await expect(
     ana.page.getByRole("complementary", { name: "Thread with Bo, Cy" }),
   ).toContainText("At one.");

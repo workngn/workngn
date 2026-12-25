@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { expect, test, vi } from "vitest";
 import { ChannelLinks } from "./ChannelLinks";
 import type { Channel } from "./channels";
+import { DirectLinks } from "./DirectLinks";
 import { MessageList } from "./MessageList";
 import type { Message } from "./messages";
 import { createOutbox } from "./outbox";
@@ -72,6 +73,33 @@ test("new replies are under their channel, and lead to the oldest", () => {
   const two = links([channel("a")], [place("a", "t"), place("a", "old")]);
   expect(two).toContain('href="/w/1/c/a/t/old"');
   expect(two).toContain("New replies in 2 threads");
+});
+
+test("new replies name the joined channel for screen readers", () => {
+  const html = links([channel("app")], [place("app", "t")]);
+  expect(html).toContain(
+    'New replies in a thread<span class="w-hidden-text"> in #app</span>',
+  );
+});
+
+test("new replies name the conversation for screen readers", () => {
+  const html = renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(DirectLinks, {
+        base: "/w/1",
+        conversations: [
+          { id: "d", closed: false, people: [{ id: "b", name: "Bo" }] },
+        ],
+        places: [place("d", "t"), place("d", "old")],
+        outbox: emptyOutbox(),
+      }),
+    ),
+  );
+  expect(html).toContain(
+    'New replies in 2 threads<span class="w-hidden-text"> with Bo</span>',
+  );
 });
 
 test("only channels the person is in are listed, but no new reply gets lost", () => {

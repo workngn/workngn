@@ -281,7 +281,7 @@ test("scrolling in a thread reads its replies", { tag: "@webkit" }, async ({
   await ana.sees("Lunch?");
   const anas = threadsOf(ana);
   const bos = threadsOf(bo);
-  const newReplies = channelLink(bo, "New replies in a thread");
+  const newReplies = channelLink(bo, "New replies in a thread in #general");
   await anas.open("Lunch?");
   for (let i = 1; i <= 10; i++) await anas.reply(tall(`Ana ${i}`));
   await ana.hasSentAll();

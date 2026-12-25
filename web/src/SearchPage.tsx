@@ -313,10 +313,17 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
     tickets?.ok && countOf(tickets.tickets, tickets.earlier, "ticket"),
     found?.ok && countOf(found.results, found.earlier, "message"),
   ].filter(Boolean);
+  const empty = found?.ok && tickets?.ok && counts.length === 0;
   return (
     <section aria-label="Results" className="search-results">
       <p role="status" className="quiet">
-        {ready ? counts.join(", ") : "Searching…"}
+        {empty ? (
+          <span className="w-hidden-text">Nothing fits</span>
+        ) : ready ? (
+          counts.join(", ")
+        ) : (
+          "Searching…"
+        )}
       </p>
       {ready && (
         <>
@@ -335,7 +342,7 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
               change((old) => (old ? addFound(old, page) : page))
             }
           />
-          {found.ok && tickets.ok && counts.length === 0 && (
+          {empty && (
             <EmptyState title="Nothing fits" level={2} align="left">
               Try fewer words, only the beginning of a word, or more days. You
               only find what you can see.

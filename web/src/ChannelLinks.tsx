@@ -51,7 +51,11 @@ export function ChannelLinks({ base, channels, places, outbox }: Props) {
                 {threads.length === 1
                   ? "New replies in a thread"
                   : `New replies in ${threads.length} threads`}
-                {!joined && ` in #${name}`}
+                {joined ? (
+                  <span className="w-hidden-text"> in #{name}</span>
+                ) : (
+                  ` in #${name}`
+                )}
               </span>
             </Link>
           )}
