@@ -120,6 +120,29 @@ func TestOtherWebsitesCannotUseTheSession(t *testing.T) {
 	browser.expect("GET", "/api/v1/me", "", 200, "")
 }
 
+func TestReadJSONUpToTrailingData(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name, tail string
+		valid      bool
+	}{
+		{"second value", " {}", false},
+		{"loose text", " extra", false},
+		{"white space", " \t\r\n", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodPost, "/", strings.NewReader("{}"+tc.tail))
+			w := httptest.NewRecorder()
+			if ok := readJSONUpTo(w, r, bodyLimit, &struct{}{}); ok != tc.valid {
+				t.Fatalf("readJSONUpTo returned %t, want %t", ok, tc.valid)
+			}
+			if !tc.valid && (w.Code != http.StatusBadRequest || !strings.Contains(w.Body.String(), `"invalid_request"`)) {
+				t.Fatalf("unexpected response: %d %s", w.Code, w.Body)
+			}
+		})
+	}
+}
+
 func TestUnreadableRequests(t *testing.T) {
 	t.Parallel()
 	browser, _ := newBrowser(t)
