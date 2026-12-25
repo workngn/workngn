@@ -41,11 +41,16 @@ export function createWorkspaces(
       );
     },
 
-    rename(workspaceId: string, name: string): Promise<WorkspaceResult> {
+    /** "nameFrom" is the name that the person saw. */
+    rename(
+      workspaceId: string,
+      name: string,
+      nameFrom?: string,
+    ): Promise<WorkspaceResult> {
       return workspaceFrom(
         client.PATCH("/api/v1/workspaces/{workspaceId}", {
           params: { path: { workspaceId } },
-          body: { name },
+          body: { name, nameFrom },
           ...limit(),
         }),
       );

@@ -4981,6 +4981,15 @@ type WorkspaceList struct {
 	Workspaces []Workspace `json:"workspaces"`
 }
 
+// WorkspaceRename defines model for WorkspaceRename.
+type WorkspaceRename struct {
+	// Name As in WorkspaceDetails
+	Name string `json:"name"`
+
+	// NameFrom The name that the new one started from. If the workspace has another one by now, nothing changes
+	NameFrom *string `json:"nameFrom,omitempty"`
+}
+
 // WorkspaceRequest There is never a copy of what the agent got to read
 type WorkspaceRequest struct {
 	// About What the agent wrote. The words of a search, the ID of a message, the name of a ticket, or the title of a new one. Empty for a comment
@@ -5179,7 +5188,7 @@ type SignInJSONRequestBody = SignInRequest
 type CreateWorkspaceJSONRequestBody = WorkspaceDetails
 
 // RenameWorkspaceJSONRequestBody defines body for RenameWorkspace for application/json ContentType.
-type RenameWorkspaceJSONRequestBody = WorkspaceDetails
+type RenameWorkspaceJSONRequestBody = WorkspaceRename
 
 // CreateAgentJSONRequestBody defines body for CreateAgent for application/json ContentType.
 type CreateAgentJSONRequestBody = NewAgent

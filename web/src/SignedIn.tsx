@@ -119,6 +119,8 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
         .sort((a, b) => a.name.localeCompare(b.name));
       return { ok: true, workspaces };
     });
+    // The answer may be late, and someone else renamed it in the meantime.
+    reload();
   }
 
   function saveAndOpen(workspace: Workspace) {

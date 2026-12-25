@@ -196,7 +196,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 - A ticket can move from any status to any other.
 - Tickets are cancelled, not deleted.
-- If two people edit the same title or description, the second is warned and shown both versions. The same goes for the name and prefix of a project, and the name of a channel.
+- If two people edit the same title or description, the second is warned and shown both versions. The same goes for the name and prefix of a project, and the names of a channel and the workspace.
 
 **The ticket's thread (F3.3, F3.4)**
 - **Create ticket** on a thread in a channel suggests the first message as the title and links both ways. A thread in a public channel can join any public project. A thread in a private channel can join only a project whose home is that channel, so a private title never shows up in public. If the channel is home to one project, that project is preselected.

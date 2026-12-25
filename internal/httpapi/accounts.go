@@ -208,6 +208,8 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusBadRequest, api.InvalidRequest, "Use up to 80 letters, numbers, - or _ for the name.")
 	case errors.Is(err, channels.ErrInvalidNotify):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Choose all messages, mentions only or muted.")
+	case errors.Is(err, workspaces.ErrChangedMeanwhile):
+		reply(http.StatusConflict, api.ChangedMeanwhile, "Someone else renamed the workspace in the meantime.")
 	case errors.Is(err, channels.ErrChangedMeanwhile):
 		reply(http.StatusConflict, api.ChangedMeanwhile, "Someone else renamed the channel in the meantime.")
 	case errors.Is(err, messages.ErrChangedMeanwhile):

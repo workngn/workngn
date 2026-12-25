@@ -45,11 +45,11 @@ func (s server) CreateWorkspace(w http.ResponseWriter, r *http.Request) {
 
 // RenameWorkspace runs after the access check, which found the workspace and the person's role.
 func (s server) RenameWorkspace(w http.ResponseWriter, r *http.Request, _ string) {
-	var body api.WorkspaceDetails
+	var body api.WorkspaceRename
 	if !readJSON(w, r, &body) {
 		return
 	}
-	renamed, err := s.workspaces.Rename(r.Context(), workspaceOf(r), accountOf(r).ID, body.Name)
+	renamed, err := s.workspaces.RenameFrom(r.Context(), workspaceOf(r), accountOf(r).ID, body.Name, body.NameFrom)
 	if err != nil {
 		writeProblem(w, err)
 		return

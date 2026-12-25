@@ -23,6 +23,8 @@ var (
 	ErrInvalidName = errors.New("a workspace name needs a visible character, and at most 80 in all")
 	ErrNotFound    = members.ErrNotFound
 	ErrOwnersOnly  = errors.New("only an owner can do this")
+	// ErrChangedMeanwhile protects a name that the person hasn't seen yet.
+	ErrChangedMeanwhile = errors.New("someone else renamed the workspace in the meantime")
 )
 
 // Role is what a person may do in a workspace.
@@ -108,8 +110,14 @@ func (s *Service) Create(ctx context.Context, userID, name string) (Workspace, e
 	return created, nil
 }
 
-// Rename gives a workspace another name. userID is the owner who asks for it.
+// Rename gives a workspace another name, whatever name it has now. userID is the owner who asks for it.
 func (s *Service) Rename(ctx context.Context, workspace Workspace, userID, name string) (Workspace, error) {
+	return s.RenameFrom(ctx, workspace, userID, name, nil)
+}
+
+// RenameFrom is Rename for someone who saw the name "from". If the workspace has another one by now, it
+// returns ErrChangedMeanwhile.
+func (s *Service) RenameFrom(ctx context.Context, workspace Workspace, userID, name string, from *string) (Workspace, error) {
 	name, err := cleanName(name)
 	if err != nil {
 		return Workspace{}, err
@@ -117,6 +125,13 @@ func (s *Service) Rename(ctx context.Context, workspace Workspace, userID, name 
 	err = s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
 		if err := lockOwner(ctx, tx, workspace.ID, userID); err != nil {
 			return err
+		}
+		var now string
+		if err := tx.QueryRow(ctx, "SELECT name FROM workspaces WHERE id = $1 FOR NO KEY UPDATE", workspace.ID).Scan(&now); err != nil || name == now {
+			return err
+		}
+		if from != nil && *from != now {
+			return ErrChangedMeanwhile
 		}
 		if _, err := tx.Exec(ctx, "UPDATE workspaces SET name = $1 WHERE id = $2", name, workspace.ID); err != nil {
 			return err

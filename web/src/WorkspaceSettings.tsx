@@ -42,7 +42,7 @@ export function WorkspaceSettings(props: Props) {
           title="Rename this workspace"
           button="Rename workspace"
           startName={workspace.name}
-          send={(name) => api.rename(workspace.id, name)}
+          send={(name, from) => api.rename(workspace.id, name, from)}
           onDone={(result) => props.onSaved(result.workspace)}
         />
       </Card>
