@@ -1,11 +1,11 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { agentTextWarning } from "./agentTextWarning";
 import { Button, Buttons, Card, Fact, Field, Note } from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { newId } from "./messages";
 import { skillNameProblem } from "./nameProblem";
 import { descriptionHint, nameHint } from "./SkillForm";
-import { skillWarning } from "./SkillPage";
 import { type SkillProps, useSkills } from "./SkillsPage";
 import { SkillFiles } from "./SkillTexts";
 import { showHidden } from "./showHidden";
@@ -217,7 +217,7 @@ function Review(props: SkillProps & Picked) {
           </ul>
         </Note>
       )}
-      <Note>{skillWarning}</Note>
+      <Note>{agentTextWarning}</Note>
       {known && !known.archived && (
         <Note>
           {known.name} is already here. Saving adds version {known.version + 1}.

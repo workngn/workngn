@@ -6,12 +6,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
+import { agentTextWarning } from "./agentTextWarning";
 import { CancelChanges, Discard } from "./Discard";
 import { Button, Buttons, Disclosure, Field, LongField, Note } from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { CantShow, Loading } from "./NotLoaded";
 import { skillNameProblem } from "./nameProblem";
-import { skillWarning } from "./SkillPage";
 import { type SkillProps, SkillsProblem, useSkills } from "./SkillsPage";
 import { SkillTexts, useVersion } from "./SkillTexts";
 import {
@@ -129,7 +129,7 @@ function SkillForm(props: FormProps) {
       <FocusHeading>
         {skill ? `Edit ${skill.name}` : "Write a skill"}
       </FocusHeading>
-      <Note>{skillWarning}</Note>
+      <Note>{agentTextWarning}</Note>
       <form className="skills-form" onSubmit={submit}>
         {!skill && (
           <Field

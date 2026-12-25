@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { agentTextWarning } from "./agentTextWarning";
 import { timeOf } from "./computers";
 import {
   Button,
@@ -16,9 +17,6 @@ import { type SkillProps, SkillsProblem, useSkills } from "./SkillsPage";
 import { SkillTexts, useVersion } from "./SkillTexts";
 import type { Skill, SkillHistory, SkillStep } from "./skills";
 import { useAnswer } from "./useAnswer";
-
-export const skillWarning =
-  "Everyone here can read this. Don't write passwords.";
 
 const historyProblem = (result: SkillHistory) => !result.ok;
 
@@ -142,7 +140,7 @@ function SkillView(props: ViewProps) {
       {version && (
         <Card>
           <SkillTexts content={version.content} />
-          <p className="skills-small quiet">{skillWarning}</p>
+          <p className="skills-small quiet">{agentTextWarning}</p>
         </Card>
       )}
       {old && !skill.archived && version && (
