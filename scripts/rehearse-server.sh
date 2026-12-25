@@ -11,8 +11,8 @@ caddy=caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb
 mailpit=axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498 # MIT, it catches the emails
 node=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 
-# The upgrade starts from the newest release before this commit. Until there is one, from the first version with Postgres 19.
-old=$(git -C "$project" tag --list 'v[0-9]*' --merged HEAD^ --sort=-v:refname | head -1)
+# The upgrade starts from the newest release before this commit, and never from a trial version. Until there is one, from the first version with Postgres 19.
+old=$(git -C "$project" tag --list 'v[0-9]*' --merged HEAD^ --sort=-v:refname | sed '/-rc\./d' | head -1)
 old=${old:-796067a1d1f4484559d61008a6599293db9947d6}
 new=$(git -C "$project" rev-parse HEAD)
 # The last version with Postgres 18, for the chapter "To a new Postgres".

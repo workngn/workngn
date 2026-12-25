@@ -1,6 +1,6 @@
 #!/bin/bash
 # Packs the built app into the file that people download: a disk image with the app and a link to the
-# Applications folder. build.sh calls it. Not Tauri's own packer, because that one moves windows in the Finder.
+# Applications folder. build.sh and sign.sh call it. Not Tauri's own packer, because that one moves windows in the Finder.
 set -euo pipefail
 target=$1 name=$2
 here=$(cd "$(dirname "$0")" && pwd)
@@ -13,9 +13,12 @@ kind=$(lipo -archs "$app/Contents/MacOS/workngn")
 case $kind in arm64) kind=apple ;; x86_64) kind=intel ;; *) kind=mac ;; esac
 [ "$name" = - ] && end=-unsigned || end=
 mkdir -p "$target/installer"
-file=$target/installer/Workngn-$(info CFBundleShortVersionString)-$kind$end.dmg
+ready=$target/installer/Workngn-$(info CFBundleShortVersionString)-$kind$end.dmg
+rm -f "$ready"
 
+# Only the finished file gets its name, because the name says whether it's signed.
 work=$(mktemp -d) open=
+file=$work/ready.dmg
 finish() {
   [ ! -d "$work/look/Workngn.app" ] || hdiutil detach -quiet "$work/look"
   [ -z "$open" ] || hdiutil detach -quiet "$open"
@@ -40,8 +43,9 @@ hdiutil convert -quiet -ov -format UDZO -o "$file" "$work/draft.dmg"
 
 if [ "$name" != - ]; then
   codesign --sign "$name" --timestamp "$file"
-  # Apple looks at it. WORKNGN_NOTARY is the name under which the keychain keeps the sign-in for that.
-  xcrun notarytool submit "$file" --keychain-profile "$WORKNGN_NOTARY" --wait
+  # Apple looks at it. WORKNGN_NOTARY is the name under which the keychain keeps the sign-in for that, and
+  # WORKNGN_KEYCHAIN the keychain, if it isn't the usual one.
+  xcrun notarytool submit "$file" --keychain-profile "$WORKNGN_NOTARY" ${WORKNGN_KEYCHAIN:+--keychain "$WORKNGN_KEYCHAIN"} --wait
   xcrun stapler staple "$file"
   spctl --assess --type open --context context:primary-signature "$file"
 fi
@@ -51,5 +55,7 @@ hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/look" "$file"
 codesign --verify --deep --strict "$work/look/Workngn.app"
 [ "$(readlink "$work/look/Applications")" = /Applications ]
 [ -s "$work/look/.DS_Store" ] && [ -s "$work/look/.background/background.tiff" ]
-echo "$file ($(du -h "$file" | cut -f1 | tr -d ' '))"
+hdiutil detach -quiet "$work/look"
+mv "$file" "$ready"
+echo "$ready ($(du -h "$ready" | cut -f1 | tr -d ' '))"
 [ "$name" != - ] || echo "It isn't signed, so the Mac blocks it until the person allows it in the system settings."

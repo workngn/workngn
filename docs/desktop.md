@@ -121,7 +121,7 @@ The package is for Debian and Ubuntu: Ubuntu 22.04, Debian 12 or something newer
 - **To check it,** run `desktop/check.sh` there. It brings its own screen, which exists only in memory, so nobody sees a window.
 - **What was tried on 2026-12-25,** in containers with a screen in memory: on ARM64 the checks, and the package with a real server on Ubuntu 22.04, Ubuntu 24.04 and Debian 12. For x64, the package was only built, and its programs started. Not tried yet: a real desktop such as GNOME or KDE, Wayland, the page on x64 and the job on GitHub.
 - **A hidden page stays awake:** after 8 minutes with the window closed, a notification came within 2 seconds.
-- **For a release,** somebody starts "Desktop app for Linux" under "Actions" on GitHub by hand. The packages then wait beside the run for 14 days.
+- **For a release,** [the job that makes a version](release.md) builds the packages too. To try only them, start "Desktop app for Linux" under "Actions" on GitHub by hand. The packages then wait beside the run for 14 days.
 
 ## Sign the installer
 
@@ -138,6 +138,8 @@ Without a certificate, the file ends with `-unsigned.dmg`, and the Mac blocks th
 For a release, put `WORKNGN_VERSION=0.1.0` in front, so that the runner inside says its number too. The script stops if the app has another one.
 
 The script then signs the app and the file, sends the file to Apple for its automatic check, and attaches the answer. **This part has never run,** because the project has no certificate yet.
+
+On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished installer with `desktop/sign.sh`, so that the certificate never lies where the libraries of others are built.
 
 ## What is missing before the first download
 

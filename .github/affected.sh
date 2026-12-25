@@ -13,7 +13,7 @@ while read -r file; do
 	LICENSE) image=true ;; # the image contains it
 	docs/* | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
 	.github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml | .github/CODEOWNERS) ;;
-	.github/workflows/desktop.yml | .github/workflows/desktop-linux.yml | .github/workflows/codeql.yml) ;;
+	.github/workflows/desktop.yml | .github/workflows/desktop-linux.yml | .github/workflows/desktop-mac.yml | .github/workflows/codeql.yml) ;;
 	.github/workflows/rehearsal.yml | scripts/rehearse-server.*) ;; # it starts by hand and once a week
 	.github/workflows/nightly.yml | scripts/rehearse-release.sh) ;; # each night
 	website/*) website=true ;;

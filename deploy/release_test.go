@@ -55,6 +55,7 @@ esac
 	git("commit", "-q", "--allow-empty", "-m", "one")
 	git("update-ref", "refs/remotes/origin/main", "HEAD")
 	git("tag", "-a", "v0.1.0", "-m", "x")
+	git("tag", "v0.1.0-rc.1")
 	git("commit", "-q", "--allow-empty", "-m", "not on main")
 	git("tag", "v0.2.0")
 
@@ -64,6 +65,9 @@ esac
 	}
 	for _, name := range names {
 		s.write("files/"+name, name)
+	}
+	for _, name := range []string{"Workngn-0.1.0-apple-unsigned.dmg", "Workngn-0.1.0-intel-unsigned.dmg", "Workngn_0.1.0_amd64.deb", "Workngn_0.1.0_arm64.deb"} {
+		s.write("apps/"+name, name)
 	}
 	s.write("files/NOTES.md", "---\ndate: 2027-01-01\nsummary: Internal.\n---\n\n## Get it\n\nHere.\n")
 	s.write("index.json", `{"manifests":[{"digest":"sha256:abc"}]}`)
@@ -96,6 +100,14 @@ func (s *releaseSteps) sums() {
 	s.write("files/SHA256SUMS", text.String())
 }
 
+// together puts the apps to the other files, as the job before the draft does.
+func (s *releaseSteps) together() {
+	s.t.Helper()
+	if said, _, ok := s.run(nil, "together", "v0.1.0", s.files, filepath.Join(s.folder, "apps")); !ok {
+		s.t.Fatal(said)
+	}
+}
+
 // run gives what the step said, what it asked GitHub and the registry, and whether it went well.
 func (s *releaseSteps) run(settings []string, args ...string) (said, asked string, ok bool) {
 	script, _ := filepath.Abs("../.github/release.sh")
@@ -103,7 +115,7 @@ func (s *releaseSteps) run(settings []string, args ...string) (said, asked strin
 	command := exec.Command("bash", append([]string{script}, args...)...)
 	command.Dir = s.folder
 	command.Env = append(os.Environ(), "PATH="+filepath.Join(s.folder, "bin")+":"+os.Getenv("PATH"), "ASKED="+record, "RELEASE="+s.files,
-		"GITHUB_REPOSITORY=workngn/workngn", "GITHUB_ACTOR=owner", "GH_TOKEN=pretend-token", "GITHUB_ACTIONS=", "DRAFTS=", "TAGS=", "REGISTRY_SAYS=")
+		"GITHUB_REPOSITORY=workngn/workngn", "GITHUB_ACTOR=owner", "GH_TOKEN=pretend-token", "GITHUB_ACTIONS=", "DRAFTS=", "TAGS=", "REGISTRY_SAYS=", "SIGN_MAC=", "GITHUB_OUTPUT=", "GITHUB_STEP_SUMMARY=")
 	command.Env = append(command.Env, settings...)
 	out, err := command.CombinedOutput()
 	was, _ := os.ReadFile(record)
@@ -114,6 +126,7 @@ func TestReleaseRefusesWrongTags(t *testing.T) {
 	s := newReleaseSteps(t)
 	for tag, want := range map[string]string{
 		"v0.1.0": "", "v0.1": "must look like v0.1.0", "0.1.0": "must look like", "v01.1.0": "must look like", "v0.1.0-beta": "must look like",
+		"v0.1.0-rc.1": "", "v0.1.0-rc.0": "must look like", "v0.1.0-rc.1.2": "must look like",
 		"v0.1.0;id": "must look like", "": "must look like", "v0.2.0": "isn't on main", "v0.3.0": "there is no tag",
 	} {
 		if said, _, ok := s.run(nil, "check", tag); ok != (want == "") || !strings.Contains(said, want) {
@@ -124,9 +137,12 @@ func TestReleaseRefusesWrongTags(t *testing.T) {
 
 func TestReleaseDraft(t *testing.T) {
 	s := newReleaseSteps(t)
+	s.together()
 	said, asked, ok := s.run(nil, "draft", "v0.1.0", s.files)
 	if !ok || !strings.Contains(asked, "release create v0.1.0 --draft --verify-tag") || !strings.Contains(asked, "workngn-image-0.1.0.oci.tar") ||
-		!strings.Contains(asked, "## Get it") || strings.Contains(asked, "Internal.") {
+		!strings.Contains(asked, "## Get it") || strings.Contains(asked, "Internal.") ||
+		!strings.Contains(asked, "Workngn-0.1.0-apple-unsigned.dmg") || !strings.Contains(asked, "Workngn_0.1.0_arm64.deb") ||
+		!strings.Contains(asked, "The app for the Mac:** macOS blocks it") || strings.Contains(asked, "prerelease") || strings.Contains(asked, "trial") {
 		t.Fatalf("%s\n%s", said, asked)
 	}
 	refused := func(want string, settings ...string) {
@@ -146,6 +162,49 @@ func TestReleaseDraft(t *testing.T) {
 	os.Remove(filepath.Join(s.files, "workngn-runner-0.1.0-macos-arm64.tar.gz"))
 	s.sums()
 	refused("missing or empty: workngn-runner-0.1.0-macos-arm64.tar.gz")
+}
+
+// A name must never claim a signature that isn't there, and the other way around.
+func TestReleaseApps(t *testing.T) {
+	s := newReleaseSteps(t)
+	apps := filepath.Join(s.folder, "apps")
+	if said, _, ok := s.run([]string{"SIGN_MAC=on"}, "together", "v0.1.0", s.files, apps); ok || !strings.Contains(said, "missing or empty: Workngn-0.1.0-apple.dmg") {
+		t.Errorf("unsigned apps passed as signed: %s", said)
+	}
+	for _, kind := range []string{"apple", "intel"} {
+		s.write("apps/Workngn-0.1.0-"+kind+".dmg", kind)
+	}
+	if said, _, ok := s.run([]string{"SIGN_MAC=on"}, "together", "v0.1.0", s.files, apps); !ok {
+		t.Fatal(said)
+	}
+	said, asked, ok := s.run([]string{"SIGN_MAC=on"}, "draft", "v0.1.0", s.files)
+	if !ok || !strings.Contains(asked, "Workngn-0.1.0-apple.dmg") || strings.Contains(asked, "-unsigned") || strings.Contains(asked, "The app for the Mac:** macOS blocks") {
+		t.Errorf("%s\n%s", said, asked)
+	}
+	if said, _, ok := s.run(nil, "draft", "v0.1.0", s.files); ok {
+		t.Errorf("signed apps passed as unsigned: %s", said)
+	}
+}
+
+func TestReleaseTrial(t *testing.T) {
+	s := newReleaseSteps(t)
+	for _, folder := range []string{"files", "apps"} {
+		all, _ := os.ReadDir(filepath.Join(s.folder, folder))
+		for _, file := range all {
+			old := filepath.Join(s.folder, folder, file.Name())
+			if err := os.Rename(old, filepath.Join(s.folder, folder, strings.Replace(file.Name(), "0.1.0", "0.1.0-rc.1", 1))); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	s.sums()
+	if said, _, ok := s.run(nil, "together", "v0.1.0-rc.1", s.files, filepath.Join(s.folder, "apps")); !ok {
+		t.Fatal(said)
+	}
+	said, asked, ok := s.run(nil, "draft", "v0.1.0-rc.1", s.files)
+	if !ok || !strings.Contains(asked, "release create v0.1.0-rc.1 --draft --prerelease --verify-tag") || !strings.Contains(asked, "**This is a trial version") {
+		t.Errorf("%s\n%s", said, asked)
+	}
 }
 
 func TestReleaseImage(t *testing.T) {
@@ -171,25 +230,29 @@ func TestReleaseImage(t *testing.T) {
 	refused("doesn't fit its checksum")
 }
 
-// The owner compares the draft with this summary, so only the job that builds writes it.
-func TestReleaseShowsTheImagesChecksum(t *testing.T) {
+// The owner compares the draft with this summary, so only the job that puts the files together writes it.
+func TestReleaseShowsTheChecksums(t *testing.T) {
 	s := newReleaseSteps(t)
 	summary := filepath.Join(s.folder, "summary")
 	image, err := os.ReadFile(filepath.Join(s.files, "workngn-image-0.1.0.oci.tar"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if said, _, ok := s.run([]string{"GITHUB_STEP_SUMMARY=" + summary}, "draft", "v0.1.0", s.files); !ok {
-		t.Fatal(said)
-	}
-	if _, err := os.Stat(summary); err == nil {
-		t.Error("the job that can write shows a checksum too")
-	}
-	if said, _, ok := s.run([]string{"GITHUB_STEP_SUMMARY=" + summary}, "files", "v0.1.0", s.files); !ok {
+	output := filepath.Join(s.folder, "output")
+	if said, _, ok := s.run([]string{"GITHUB_STEP_SUMMARY=" + summary, "GITHUB_OUTPUT=" + output}, "together", "v0.1.0", s.files, filepath.Join(s.folder, "apps")); !ok {
 		t.Fatal(said)
 	}
 	shown, _ := os.ReadFile(summary)
-	for _, want := range []string{fmt.Sprintf("\n%x  workngn-image-0.1.0.oci.tar\n", sha256.Sum256(image)), "\nsha256:abc\n"} {
+	if said, _, ok := s.run([]string{"GITHUB_STEP_SUMMARY=" + summary}, "draft", "v0.1.0", s.files); !ok {
+		t.Fatal(said)
+	}
+	if again, _ := os.ReadFile(summary); string(again) != string(shown) {
+		t.Error("the job that can write shows checksums too")
+	}
+	if given, _ := os.ReadFile(output); string(given) != "image=sha256:abc\nversion=0.1.0\n" {
+		t.Errorf("the proof would be for: %s", given)
+	}
+	for _, want := range []string{fmt.Sprintf("\n%x  workngn-image-0.1.0.oci.tar\n", sha256.Sum256(image)), "  Workngn_0.1.0_amd64.deb\n", "\nsha256:abc\n"} {
 		if !strings.Contains(string(shown), want) {
 			t.Errorf("no %q in %s", want, shown)
 		}
@@ -228,9 +291,16 @@ func TestReleaseRights(t *testing.T) {
 		if !strings.Contains(code, "\non:\n  push:\n    tags: [\"v*\"]\n  release:\n    types: [published]\n\n") || !strings.Contains(code, "\npermissions: {}\n") {
 			t.Error("something else can start a release, or a job has rights that it doesn't name")
 		}
-		files, _, _ := strings.Cut(code, "\n  draft:\n")
-		if strings.Contains(files, ": write") || strings.Contains(files, "github.token") || strings.Count(code, ": write") != 3 {
+		builds, after, _ := strings.Cut(code, "\n  together:\n")
+		together, _, _ := strings.Cut(after, "\n  draft:\n")
+		if strings.Contains(builds, ": write") || strings.Contains(builds, "github.token") || strings.Count(code, ": write") != 5 ||
+			strings.Contains(together, "contents: write") || strings.Contains(together, "github.token") || strings.Count(together, ": write") != 2 {
 			t.Error("a job has more rights than it had")
+		}
+		// Only one job may see the certificate, it's off, and a person has to say yes to it.
+		before, sign, _ := strings.Cut(builds, "\n  sign:\n")
+		if strings.Contains(before+after, "secrets.") || !strings.Contains(sign, "\n    if: vars.SIGN_MAC == 'on'\n") || !strings.Contains(sign, "\n    environment: signing\n") {
+			t.Error("the certificate can reach a job without its lock")
 		}
 	}
 }

@@ -1,11 +1,11 @@
 # Publishing a version
 
-For the owner. A tag makes a **draft** on GitHub, which only people who can change the repository see. Nothing is public until you press "Publish release".
+For the owner. A tag makes a **draft** on GitHub with the server, the runner, the Docker image and the desktop apps for the Mac and Linux, which only people who can change the repository see. Nothing is public until you press "Publish release".
 
 ## Before
 
 1. Everything for the version is on `main`, and "All checks" is green on its newest commit.
-2. `version` in `desktop/tauri.conf.json` is the new number, such as `0.1.0`.
+2. `version` in `desktop/tauri.conf.json` and `desktop/Cargo.toml` is the new number, such as `0.1.0`.
 3. [deploy/notes.md](../deploy/notes.md) still says what this version can't do.
 4. The file `0.1.0.md` in `website/content/releases` has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. [The website's README](../website/README.md#add-a-release) shows the format. Without this file, the next step stops. Don't publish the website from then on until the release is public.
 5. `make check` and `scripts/release.sh 0.1.0` passed on that commit, and you like `bin/release/0.1.0/NOTES.md`. It has the key changes, the longer text and `deploy/notes.md`.
@@ -20,7 +20,7 @@ For the owner. A tag makes a **draft** on GitHub, which only people who can chan
 
 2. Wait for "Release" under [Actions](https://github.com/workngn/workngn/actions). If it stops, the last line says why. Nothing is public then.
 3. Open the draft under [Releases](https://github.com/workngn/workngn/releases) and check it, as below.
-4. Compare the image once more, right before the next step: [The image](#the-image). Then press "Publish release". A second job sends the Docker image to the registry, in a few minutes. Compare the digest that its summary shows, too.
+4. Compare the files once more, right before the next step: [Nobody changed them](#nobody-changed-them). Then press "Publish release". A second job sends the Docker image to the registry, in a few minutes. Compare the digest that its summary shows, too.
 5. **Only for the first version:** the image starts private. Open the package `workngn` in the organization's packages, choose "Package settings", and make it public. This can't be undone.
 6. Add the links for downloading to `0.1.0.md` in `website/content/releases`, and publish the website, as [its README](../website/README.md#add-a-release) says. For the first version, its pages must stop saying that there is no release.
 
@@ -30,24 +30,47 @@ For the owner. A tag makes a **draft** on GitHub, which only people who can chan
 - **The files are really ours.** Run `scripts/release.sh 0.1.0 v0.1.0` on your Mac, download `SHA256SUMS` from the draft into Downloads, and compare. No answer means that they are the same:
 
   ```bash
-  diff <(grep -v workngn-image- ~/Downloads/SHA256SUMS) bin/release/0.1.0/SHA256SUMS
+  diff <(grep -v -e workngn-image- -e '  Workngn' ~/Downloads/SHA256SUMS) bin/release/0.1.0/SHA256SUMS
   ```
 
-- **The image** is the exception, because it's never the same twice. The job has started it for both kinds of processor. To try it yourself, download it and run `docker load -i workngn-image-0.1.0.oci.tar`.
+- **The apps and the image** are the exception, because they are never the same twice. Their proof says which commit and which run made them, as for all files: `gh attestation verify FILE --repo workngn/workngn`
+- **The apps:** install each one and sign in. Under "What isn't signed", the notes name everything that people get a warning about.
+- **The image:** The job has started it for both kinds of processor. To try it yourself, download it and run `docker load -i workngn-image-0.1.0.oci.tar`.
 
-### The image
+### Nobody changed them
 
-Whoever may write to the repository can change the files of a draft, also the image together with its checksum. The last job wouldn't notice. But the run that made the draft shows the checksum in its summary, and nobody can change that later.
+Whoever may write to the repository can change the files of a draft, also together with their checksums. The last job wouldn't notice. But the run that made the draft shows all checksums in its summary, and nobody can change that later.
 
-1. Under [Actions](https://github.com/workngn/workngn/actions), open the run "Release" that you started with your tag. It names you and the tag. Copy the line under "The image of 0.1.0".
+1. Under [Actions](https://github.com/workngn/workngn/actions), open the run "Release" that you started with your tag. It names you and the tag. Copy the lines under "The files of 0.1.0".
 2. Delete an older `SHA256SUMS` from Downloads, and download it from the draft again.
-3. Put the line between the quotes. No answer means that they are the same. **Otherwise don't publish.**
+3. Put the lines between the quotes. No answer means that they are the same. **Otherwise don't publish.**
 
    ```bash
-   diff <(echo "PASTE THE LINE HERE") <(grep workngn-image- ~/Downloads/SHA256SUMS)
+   diff <(echo "PASTE THE LINES HERE") ~/Downloads/SHA256SUMS
    ```
 
 4. After you publish, the summary of the new run names the image with its digest, `sha256:` and a long code. It must be the one from the first summary. If it's another one, somebody changed the image in between: [take the version back](#take-a-bad-version-back) as a dangerous one.
+
+## Rehearse it
+
+A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `website/content/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later.
+
+- **As a draft,** only people who can change the repository see it. Delete it afterwards, and its tag.
+- **What everyone sees anyway:** the tag, the job with its messages, and the proof of origin, which stays forever.
+- **Published,** GitHub calls it a "pre-release". Never use its number again, as for every version.
+- **On Debian and Ubuntu,** remove the trial's package before you install 0.1.0. The system takes the trial for the newer one.
+
+To try only the apps, without a tag, start "Desktop app for the Mac" or "Desktop app for Linux" by hand under "Actions".
+
+## Sign the Mac app
+
+**This is off, and has never run.** The apps are called `-unsigned` until then, and the notes say so. To turn it on, in this order:
+
+1. In the repository's settings, make the environment `signing`. Name yourself as the required reviewer, don't let administrators go around it, and allow only tags that begin with `v`. Without it, GitHub would make one without any lock.
+2. Give this environment the secrets `MAC_CERTIFICATE` (the "Developer ID Application" certificate with its key, as a `.p12` file in base64) and `MAC_CERTIFICATE_PASSWORD`, and for Apple's check `APPLE_KEY`, `APPLE_KEY_ID` and `APPLE_ISSUER`.
+3. Set the repository's variables: `MAC_SIGN_AS` is the certificate's whole name, and then `SIGN_MAC` is `on`.
+
+From then on, a release waits for your yes before it signs. If the signing fails, there is no draft. The certificate is only in that job, and no library of others runs there.
 
 ## Take a bad version back
 
@@ -64,6 +87,6 @@ Whoever may write to the repository can change the files of a draft, also the im
 
 - **The image waits as a file in the draft,** because the registry has no drafts. Once its page is public, each new image there is public at once. So the job sends it only after you publish. It sends what is in the release then, so compare the checksum right before.
 - **There is no image called `latest`.** It would move people to a new version without a backup, and to a bad one too.
-- **Rights:** the job that builds can only read. The one that makes the draft can write, and builds nothing. Only the last one reaches the registry. No pull request can start any of them.
+- **Rights:** the jobs that build can only read. The one that puts the files together can sign the proof of their origin, and changes nothing in the project. The one that makes the draft can write, and builds nothing. Only the last one reaches the registry. No pull request can start any of them.
 - **Whoever may write to the repository can publish a version.** So give "write" only to those whom you trust with a release. Others work in a fork.
 - **While a draft is made,** its files are in the run for a few minutes. Everyone signed in to GitHub could download them there. The job deletes them at the end.

@@ -1,6 +1,7 @@
 #!/bin/bash
 # Makes everything that belongs to a version, and tries the upgrade to it. It publishes nothing.
 # Usage: scripts/release.sh 0.1.0 [commit]
+# A number such as 0.1.0-rc.1 makes a trial version, to rehearse 0.1.0. The desktop app's number stays 0.1.0 for that.
 # The files go to bin/release/0.1.0. The same commit always gives the same files, on a Mac and on Linux.
 # UPGRADE_FROM is an earlier commit to try the upgrade from. Without it, that is the version before.
 set -euo pipefail
@@ -12,22 +13,23 @@ fail() {
 }
 
 version=${1:-}
-[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail "say which version, such as: scripts/release.sh 0.1.0"
+[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]] || fail "say which version, such as: scripts/release.sh 0.1.0"
 commit=$(git rev-parse --verify --quiet "${2:-HEAD}^{commit}") || fail "there is no commit ${2:-HEAD}"
 [ -z "$(git status --porcelain)" ] || fail "some changes in this folder aren't committed"
 git cat-file -e "$commit:scripts/release.sh" 2>/dev/null || fail "this commit is from before scripts/release.sh"
 for tag in $(git tag --points-at "$commit" --list 'v*'); do
-	[ "$tag" = "v$version" ] || fail "this commit is already version ${tag#v}"
+	# The trials of a version may be the same commit as the version itself.
+	[ "$tag" = "v$version" ] || [[ "$tag$version" == *-rc.* ]] || fail "this commit is already version ${tag#v}"
 done
 if tagged=$(git rev-parse --verify --quiet "refs/tags/v$version^{commit}") && [ "$tagged" != "$commit" ]; then
 	fail "version $version already exists, and is another commit"
 fi
 
 desktop=$(git show "$commit:desktop/tauri.conf.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
-[ "$desktop" = "$version" ] || fail "desktop/tauri.conf.json says version $desktop, not $version"
+[ "$desktop" = "${version%-rc.*}" ] || fail "desktop/tauri.conf.json says version $desktop, not ${version%-rc.*}"
 
 notes=website/content/releases/$version.md
-git cat-file -e "$commit:$notes" 2>/dev/null || fail "$notes is missing. Write the key changes of this version there first, as website/README.md says"
+[[ "$version" == *-rc.* ]] || git cat-file -e "$commit:$notes" 2>/dev/null || fail "$notes is missing. Write the key changes of this version there first, as website/README.md says"
 
 # Another version of a tool can make other files.
 same() { [ "$2" = "$3" ] || fail "$1 must be version $2, not $3"; }
@@ -39,8 +41,8 @@ same pnpm "$(git show "$commit:web/package.json" | sed -n 's/.*"pnpm@\(.*\)".*/\
 free=$(df -Pk . | awk 'NR == 2 { print int($4 / 1024 / 1024) }')
 [ "$free" -ge 3 ] || fail "only $free GB are free on this disk, and this needs 3"
 
-# The version before. The first one has none, so its upgrade starts from a commit with an older database.
-previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude "v$version" "$commit" 2>/dev/null || true)
+# The version before, and never a trial. The first one has none, so its upgrade starts from a commit with an older database.
+previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude "v$version" --exclude 'v*-rc.*' "$commit" 2>/dev/null || true)
 old=$(git rev-parse --verify --quiet "${UPGRADE_FROM:-${previous:-8f529fd2769bb9a270d1779c2ecbc0b1b776f432}}^{commit}") ||
 	fail "there is no commit ${UPGRADE_FROM:-$previous} to upgrade from"
 
@@ -112,7 +114,12 @@ git archive --format=tar --prefix="workngn-$version/" --add-virtual-file="workng
 	"$work/pack" gzip >"$work/files/workngn-$version.tar.gz"
 
 echo "== The notes"
-node "$work/new/website/src/releaseNotes.ts" "$work/new/$notes" "$work/new/deploy/notes.md" >"$work/files/NOTES.md"
+if [[ "$version" == *-rc.* ]]; then # the key changes belong to the version itself
+	printf -- '---\nsummary: A trial version.\n---\n\n' >"$work/files/NOTES.md"
+	sed "s/VERSION/$version/g" "$work/new/deploy/notes.md" >>"$work/files/NOTES.md"
+else
+	node "$work/new/website/src/releaseNotes.ts" "$work/new/$notes" "$work/new/deploy/notes.md" >"$work/files/NOTES.md"
+fi
 
 (cd "$work/files" && shasum -a 256 -- * >"$work/SHA256SUMS" && mv "$work/SHA256SUMS" .)
 
@@ -136,5 +143,5 @@ echo
 echo "Version $version of commit $commit is in bin/release/$version:"
 sed 's/^/  /' "$out/SHA256SUMS"
 echo "Nothing was published, tagged or signed."
-echo "Not made: the image for Docker. That is scripts/image.sh $version"
+echo "Not made: the image for Docker, which is scripts/image.sh $version, and the desktop apps, which are desktop/build.sh installer"
 echo "Not tried: the programs for other systems than this one."

@@ -1,10 +1,14 @@
 #!/bin/bash
 # The steps of .github/workflows/release.yml. deploy/release_test.go tries them with programs that only pretend.
 #   check TAG          the tag is a version, and its commit is on main
-#   files TAG FOLDER   nothing is missing, nothing is unknown, and every checksum is right. The run's summary then shows
-#                      the image's checksum, which nobody can change there later. The owner compares the draft with it
-#   draft TAG FOLDER   makes the draft on GitHub. Only people who can change the repository see it
+#   together TAG FOLDER APPS
+#                      puts the desktop apps to the other files, with their checksums. Then nothing is missing, nothing is
+#                      unknown, and every checksum is right. The run's summary shows all checksums, which nobody can change
+#                      there later. The owner compares the draft with them
+#   draft TAG FOLDER   makes the draft on GitHub, and says in its notes what isn't signed. Only people who can change the
+#                      repository see it
 #   image TAG          after the owner has published: sends the image of that release to the registry
+# SIGN_MAC=on means that the apps for the Mac must be signed. Otherwise their names must say that they are not.
 set -euo pipefail
 
 fail() {
@@ -13,10 +17,18 @@ fail() {
 	exit 1
 }
 
-step=${1:-} tag=${2:-} folder=${3:-}
-[[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] || fail "\"$tag\" isn't a version. A tag must look like v0.1.0"
+step=${1:-} tag=${2:-} folder=${3:-} apps=${4:-}
+[[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]] || fail "\"$tag\" isn't a version. A tag must look like v0.1.0, or v0.1.0-rc.1 for a trial"
 version=${tag#v}
 image="workngn-image-$version.oci.tar"
+[ "${SIGN_MAC:-}" = on ] && end="" || end=-unsigned
+
+wanted_apps() {
+	echo "Workngn-$version-apple$end.dmg"
+	echo "Workngn-$version-intel$end.dmg"
+	echo "Workngn_${version}_amd64.deb"
+	echo "Workngn_${version}_arm64.deb"
+}
 
 wanted() {
 	echo NOTES.md
@@ -28,7 +40,7 @@ wanted() {
 	echo "workngn-runner-$version-macos-arm64.tar.gz"
 	echo "workngn-server-$version-linux-amd64.tar.gz"
 	echo "workngn-server-$version-linux-arm64.tar.gz"
-	# The desktop app's files go here, once release.yml has the job that makes them.
+	wanted_apps
 }
 
 check() {
@@ -54,30 +66,61 @@ digest_of() {
 	tar -xOf "$1" index.json | jq -er '.manifests | if length == 1 then .[0].digest else error("more than one image") end'
 }
 
-summary() {
+together() {
+	local name
+	[ -d "$apps" ] || fail "there is no folder \"$apps\""
+	for name in $(wanted_apps); do
+		[ -s "$apps/$name" ] || fail "missing or empty: $name"
+		! grep -q "  $name\$" "$folder/SHA256SUMS" || fail "SHA256SUMS names $name already"
+		cp "$apps/$name" "$folder/$name"
+		(cd "$folder" && shasum -a 256 -- "$name" >>SHA256SUMS)
+	done
+	files
 	local digest
 	digest=$(digest_of "$folder/$image")
+	[ -z "${GITHUB_OUTPUT:-}" ] || printf 'image=%s\nversion=%s\n' "$digest" "$version" >>"$GITHUB_OUTPUT"
 	# shellcheck disable=SC2016
 	{
-		echo "## The image of $version"
+		echo "## The files of $version"
 		echo
-		echo "Right before you publish, compare this line with SHA256SUMS in the draft, as docs/release.md says:"
-		printf '\n```\n%s\n```\n\n' "$(grep "  $image\$" "$folder/SHA256SUMS")"
+		echo "Right before you publish, compare these lines with SHA256SUMS in the draft, as docs/release.md says:"
+		printf '\n```\n%s\n```\n\n' "$(<"$folder/SHA256SUMS")"
 		echo "After you publish, the job \"Publish the Docker image\" must name this digest:"
 		printf '\n```\n%s\n```\n' "$digest"
 	} >>"${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 }
 
+# What the draft's notes say about it. The names of the files decide, so it can't claim a signature that isn't there.
+unsigned() {
+	echo
+	echo "## What isn't signed"
+	echo
+	[ -z "$end" ] || echo "- **The app for the Mac:** macOS blocks it when you open it the first time. You can allow it in the system settings, under \"Privacy & Security\"."
+	echo "- **The runner for macOS:** macOS warns about it. Its guide says how to open it."
+	echo "- **The packages for Debian and Ubuntu** have no signature of their own."
+	echo
+	echo "Every file has a proof on GitHub that it was made from this project's public code. The checksums only show that a download is complete."
+}
+
 draft() {
 	files
-	local there notes
+	local there notes kind=()
 	there=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
 	! grep -qxF -- "$tag" <<<"$there" || fail "GitHub already has a release or a draft for $tag. Delete the draft first. Never use the number of a published version again"
 	notes=$(mktemp)
 	# The first lines between the dashes are for the website.
 	awk 'dashes >= 2 { print } /^---$/ { dashes++ }' "$folder/NOTES.md" >"$notes"
 	grep -q '^## ' "$notes" || fail "NOTES.md has no notes"
-	gh release create "$tag" --draft --verify-tag --title "Workngn $version" --notes-file "$notes" "$folder"/*
+	unsigned >>"$notes"
+	if [[ "$version" == *-rc.* ]]; then
+		kind=(--prerelease)
+		{
+			printf '**This is a trial version, to rehearse a release. Please don'"'"'t use it for your work.** It may lose what you write, and it gets no help.\n\n'
+			cat "$notes"
+		} >"$notes.trial"
+		mv "$notes.trial" "$notes"
+	fi
+	gh release create "$tag" --draft ${kind[@]+"${kind[@]}"} --verify-tag --title "Workngn $version" --notes-file "$notes" "$folder"/*
 	rm "$notes"
 	echo "The draft for $tag is ready. Nobody else sees it until the owner publishes it: docs/release.md"
 }
@@ -118,10 +161,9 @@ image() {
 
 case "$step" in
 check | image) "$step" ;;
-files | draft)
+together | draft)
 	[ -d "$folder" ] || fail "there is no folder \"$folder\""
 	"$step"
-	[ "$step" != files ] || summary
 	;;
-*) fail "usage: release.sh check|files|draft|image TAG [FOLDER]" ;;
+*) fail "usage: release.sh check|together|draft|image TAG [FOLDER] [APPS]" ;;
 esac

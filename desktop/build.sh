@@ -9,10 +9,14 @@ fi
 # A release names its number, such as WORKNGN_VERSION=0.1.0. Then the runner says it, and the app must have the same one.
 version=${WORKNGN_VERSION:-dev}
 if [ "$version" != dev ]; then
-  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "WORKNGN_VERSION isn't a number like 0.1.0."; exit 1; }
-  { grep -qxF "  \"version\": \"$version\"," tauri.conf.json && grep -qxF "version = \"$version\"" Cargo.toml; } ||
-    { echo "tauri.conf.json and Cargo.toml don't both say $version."; exit 1; }
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]] || { echo "WORKNGN_VERSION isn't a number like 0.1.0 or 0.1.0-rc.1."; exit 1; }
+  # A trial such as 0.1.0-rc.1 is made from the files of 0.1.0.
+  number=${version%-rc.*}
+  { grep -qxF "  \"version\": \"$number\"," tauri.conf.json && grep -qxF "version = \"$number\"" Cargo.toml; } ||
+    { echo "tauri.conf.json and Cargo.toml don't both say $number."; exit 1; }
 fi
+numbered= # for Tauri's settings, so that the app calls itself the same
+[ "$version" = dev ] || numbered="\"version\":\"$version\""
 # The runner is packed into the app. The test app gets a pretend one, which never touches a real connection.
 command -v go >/dev/null || PATH=$PATH:$HOME/.local/toolchains/go/bin
 runner() {
@@ -26,11 +30,12 @@ runner() {
   (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/workbench-runner-$system" "$2")
 }
 clean() {
-  name=/$(id -un)/
-  [ "$name" != /runner/ ] || name=$HOME # GitHub's computers are called like a part of our own code
+  local program account # "name" is the certificate's
+  account=/$(id -un)/
+  [ "$account" != /runner/ ] || account=$HOME # GitHub's computers are called like a part of our own code
   for program in "$@"; do
     # Not with grep -q, which would end strings early and so hide what it finds.
-    if strings -a "$program" | grep -F -e "$HOME" -e "$name" >&2; then
+    if strings -a "$program" | grep -F -e "$HOME" -e "$account" >&2; then
       echo "$program contains folders of this computer. Nobody may get it."
       exit 1
     fi
@@ -61,11 +66,11 @@ app | installer)
   if [ "$(uname)" = Linux ]; then
     # Only the package for Debian and Ubuntu. For others, Tauri would download tools without a fixed checksum.
     rm -rf "$CARGO_TARGET_DIR"/release/bundle
-    nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles deb -- --locked
+    nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles deb --config "{$numbered}" -- --locked
     clean "$CARGO_TARGET_DIR"/release/workngn "$CARGO_TARGET_DIR"/release/workbench-runner
     exit
   fi
-  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{\"bundle\":{\"macOS\":{\"signingIdentity\":\"$name\"}}}" -- --locked
+  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{$numbered${numbered:+,}\"bundle\":{\"macOS\":{\"signingIdentity\":\"$name\"}}}" -- --locked
   clean "$CARGO_TARGET_DIR"/release/bundle/macos/Workngn.app/Contents/MacOS/*
   [ "${1:-app}" = app ] || ./installer.sh "$CARGO_TARGET_DIR" "$name"
   ;;

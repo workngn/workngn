@@ -1,8 +1,22 @@
-# Builds the desktop app for Debian and Ubuntu, for a release. It starts only by hand, under "Actions" on GitHub.
-# It publishes nothing: the packages wait 14 days beside the run, and a person takes them from there.
+# Builds the desktop app for Debian and Ubuntu. release.yml starts it for a version, and a person can start it by hand to try
+# it, under "Actions" on GitHub. It publishes nothing: the packages wait beside the run.
 name: Desktop app for Linux
 
 on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      check:
+        type: boolean
+        default: true
+      kinds: # a list, such as '["x64"]'
+        type: string
+        default: '["x64","ARM64"]'
+      cache: # a release takes nothing from other runs
+        type: boolean
+        default: false
   workflow_dispatch:
     inputs:
       version:
@@ -23,13 +37,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The oldest system that has the needed web engine, so that the packages also work on newer ones.
-        include:
-          - kind: x64
-            computer: ubuntu-22.04
-          - kind: ARM64
-            computer: ubuntu-22.04-arm
-    runs-on: ${{ matrix.computer }}
+        kind: ${{ fromJSON(inputs.kinds || '["x64","ARM64"]') }}
+    # The oldest system that has the needed web engine, so that the packages also work on newer ones.
+    runs-on: ${{ matrix.kind == 'ARM64' && 'ubuntu-22.04-arm' || 'ubuntu-22.04' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,6 +49,7 @@ jobs:
         with:
           go: desktop-linux-${{ matrix.kind }}
           web: true
+          cache: ${{ inputs.cache || false }}
       - run: >-
           sudo apt-get update && sudo apt-get install -y --no-install-recommends
           build-essential libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libssl-dev patchelf file
@@ -48,12 +59,12 @@ jobs:
         working-directory: desktop/tool
       - if: inputs.check
         run: desktop/check.sh
-      - run: desktop/build.sh installer
+      - run: WORKNGN_VERSION=${VERSION#v} desktop/build.sh installer
         env:
-          WORKNGN_VERSION: ${{ inputs.version }}
+          VERSION: ${{ inputs.version }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Workngn for Linux on ${{ matrix.kind }}
+          name: app-linux-${{ matrix.kind }}
           path: desktop/target/release/bundle/deb/*.deb
           if-no-files-found: error
           retention-days: 14

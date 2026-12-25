@@ -1,5 +1,6 @@
 # Makes a version, in two halves. docs/release.md says how the owner uses it.
-#   1. A tag such as v0.1.0 makes a draft with all files. Only people who can change the repository see a draft.
+#   1. A tag such as v0.1.0 makes a draft with all files. Only people who can change the repository see a draft. A tag
+#      such as v0.1.0-rc.1 makes a trial version in the same way.
 #   2. The owner publishes the draft by hand. Only that sends the Docker image to the registry, from the draft's own file.
 # The registry has no drafts: once its page is public, every image there is public at once. So the image waits as a file.
 #
@@ -26,23 +27,37 @@ defaults:
 
 env:
   TAG: ${{ github.event.release.tag_name || github.ref_name }}
+  SIGN_MAC: ${{ vars.SIGN_MAC }}
 
 jobs:
-  # It runs the project's code and the libraries of others, so it can only read.
-  files:
-    name: Make the files
+  # The long codes are exact copies of each step. A version name could be moved to other code.
+  tag:
+    name: Look at the tag
     if: github.event_name == 'push'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 5
     permissions:
       contents: read
-    # The long codes are exact copies of each step. A version name could be moved to other code.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0 # to look whether the tag is on main, and for the version before
+          fetch-depth: 0 # to look whether the tag is on main
       - run: .github/release.sh check "$TAG"
+
+  # It runs the project's code and the libraries of others, so it can only read.
+  files:
+    name: Make the files
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # for the version before
       - uses: ./.github/actions/tools
         with:
           go: release
@@ -66,7 +81,6 @@ jobs:
           driver-opts: image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
           cache-binary: false
       - run: scripts/image.sh "${TAG#v}"
-      - run: .github/release.sh files "$TAG" "bin/release/${TAG#v}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release
@@ -75,14 +89,109 @@ jobs:
           compression-level: 0 # they are small already
           retention-days: 1
 
-  # THE DESKTOP APP'S JOB GOES HERE, on a Mac, with "needs: files" and only "contents: read". It uploads its signed files
-  # as an artifact of its own. Then the draft below waits for it, downloads that too and adds the lines to SHA256SUMS,
-  # "wanted" in .github/release.sh names the files, and deploy/notes.md no longer says that there is no app.
+  # The apps also run the code of others, so they can only read. No Windows yet: its own job has to run by hand first.
+  mac:
+    name: Mac app
+    needs: tag
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop-mac.yml
+    with:
+      version: ${{ github.ref_name }}
+  linux:
+    name: Linux app
+    needs: tag
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop-linux.yml
+    with:
+      version: ${{ github.ref_name }}
+      check: false
+
+  # OFF until the repository's variable SIGN_MAC is "on". docs/release.md says what must be there before that. Without the
+  # protected environment "signing", GitHub would make an unprotected one. No library of others runs beside the certificate.
+  sign:
+    name: Sign the Mac app
+    needs: mac
+    if: vars.SIGN_MAC == 'on'
+    runs-on: macos-15
+    timeout-minutes: 60 # most of it waits for Apple
+    environment: signing
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-mac-*
+          path: unsigned
+          merge-multiple: true
+      - run: .github/sign-mac.sh unsigned signed
+        env:
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER: ${{ secrets.APPLE_ISSUER }}
+          WORKNGN_SIGN_AS: ${{ vars.MAC_SIGN_AS }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-mac
+          path: signed/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  # It can sign a proof in the name of this workflow, so it runs nothing but .github/release.sh and what GitHub itself makes.
+  # The proof says which commit and which run made a file. It's public at once and forever, also if the draft is deleted.
+  together:
+    name: Put them together, with a proof of their origin
+    needs: [files, mac, linux, sign]
+    if: ${{ !failure() && !cancelled() && needs.files.result == 'success' }} # "sign" may be left out
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # the proof's signature
+      attestations: write # keeping the proof
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: files
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: "{app,signed}-*"
+          path: apps
+          merge-multiple: true
+      - id: together
+        run: .github/release.sh together "$TAG" "files/${TAG#v}" apps
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: files/${{ steps.together.outputs.version }}/SHA256SUMS
+      # The image has another name in the registry, so it needs a proof of its own.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-name: ghcr.io/${{ github.repository }}
+          subject-digest: ${{ steps.together.outputs.image }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: all
+          path: files/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
 
   # It can write, so it runs nothing but .github/release.sh and what GitHub itself makes.
   draft:
     name: Make the draft
-    needs: files
+    needs: together
+    if: ${{ !cancelled() && needs.together.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -96,7 +205,7 @@ jobs:
       - run: .github/release.sh check "$TAG"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release
+          name: all
           path: files
       - run: .github/release.sh draft "$TAG" "files/${TAG#v}"
         env:
