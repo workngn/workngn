@@ -14,6 +14,17 @@ type typedRules struct {
 	Websites string `json:"websites"`
 	Show     bool   `json:"show"`
 	Approve  bool   `json:"approve"`
+	OpenCode bool   `json:"openCode"`
+	Codex    bool   `json:"codex"`
+}
+
+// offers names the coding tools that need a yes of their own and that this program may start. The app asks only for
+// these. It uses the names of typedRules.
+func (r *Runner) offers() []string {
+	if r.codexOn {
+		return []string{"codex"}
+	}
+	return []string{}
 }
 
 // rulesForApp sends the rules to the app, or a suggestion. The person changes them there as often as they like.
@@ -30,8 +41,8 @@ func (r *Runner) rulesForApp(ctx context.Context, computer saved, mine approval)
 		}
 		now.Read = r.readable(now.Read, mine.Folder.Path)
 	}
-	kind, message := "rules", fields{"prefix": mine.Prefix, "project": mine.Project, "suggested": mine.Rules == nil, "left": left, "rules": typedRules{
-		now.From, now.Prepare, strings.Join(now.Commands, ", "), strings.Join(now.Read, ", "), strings.Join(now.Websites, ", "), now.Show, now.Approve,
+	kind, message := "rules", fields{"prefix": mine.Prefix, "project": mine.Project, "suggested": mine.Rules == nil, "left": left, "offers": r.offers(), "rules": typedRules{
+		now.From, now.Prepare, strings.Join(now.Commands, ", "), strings.Join(now.Read, ", "), strings.Join(now.Websites, ", "), now.Show, now.Approve, now.OpenCode, now.Codex,
 	}}
 	for {
 		r.app.askingRules <- struct{}{}
@@ -45,6 +56,14 @@ func (r *Runner) rulesForApp(ctx context.Context, computer saved, mine approval)
 		// Whatever the app can't ask for stays as it is.
 		chosen := rules{From: strings.TrimSpace(wish.From), Prepare: strings.TrimSpace(wish.Prepare), Commands: parts(wish.Commands), Read: parts(wish.Read),
 			Websites: parts(strings.ToLower(wish.Websites)), Show: wish.Show, Approve: wish.Approve, Answers: now.Answers, OpenCode: now.OpenCode, Codex: now.Codex}
+		for _, name := range r.offers() { // a yes that nobody was asked for doesn't count
+			switch name {
+			case "codex":
+				chosen.Codex = wish.Codex
+			case "openCode":
+				chosen.OpenCode = wish.OpenCode
+			}
+		}
 		kind, message = "rulesAgain", fields{"text": ""}
 		if err := r.checkRules(mine.Folder.Path, &chosen); err != nil {
 			message["text"] = Sentence(err)

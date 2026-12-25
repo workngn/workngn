@@ -161,6 +161,16 @@
           <label class="w-field-label" for="u-approve">Approve on the page</label>
           <p class="w-field-hint" id="u-approve-hint">May an agent ask you for a command that isn't in your list? You decide in Workngn each time, and nobody else can.</p>
         </div>
+        <div class="tick" id="u-codex-tick" hidden>
+          <input id="u-codex" type="checkbox" aria-describedby="u-codex-hint" />
+          <label class="w-field-label" for="u-codex">Codex</label>
+          <p class="w-field-hint" id="u-codex-hint">May agents work here with Codex? It sends what they read to OpenAI, and it holds less tightly than Claude Code. Before you save, you see how.</p>
+        </div>
+        <div class="tick" id="u-openCode-tick" hidden>
+          <input id="u-openCode" type="checkbox" aria-describedby="u-openCode-hint" />
+          <label class="w-field-label" for="u-openCode">OpenCode</label>
+          <p class="w-field-hint" id="u-openCode-hint">May agents work here with OpenCode? It holds less tightly than Claude Code. Before you save, you see how.</p>
+        </div>
         <p class="w-field-problem" id="u-problem" role="alert"></p>
         <div class="w-buttons">
           <button class="w-button" id="u-back" type="button">Back</button>

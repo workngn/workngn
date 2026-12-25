@@ -356,7 +356,9 @@ function remove(entry) {
 }
 // The rules of a project. The runner suggests and checks them, and it names the risks.
 const texts = ["from", "prepare", "commands", "read", "websites"];
-const ticks = ["show", "approve"];
+// The runner says which of these tools it can start. Only then does the form ask for them.
+const tools = ["codex", "openCode"];
+const ticks = ["show", "approve", ...tools];
 const project = ({ project: name, prefix }) => [
   make("strong", "", make("bdi", "", name)),
   ` (${prefix})`,
@@ -383,6 +385,8 @@ function rules({ number, form: now }) {
   );
   for (const name of texts) one(`u-${name}`).value = now.typed[name];
   for (const name of ticks) one(`u-${name}`).checked = now.typed[name];
+  for (const name of tools)
+    one(`u-${name}-tick`).hidden = !now.offers.includes(name);
   one("u-problem").textContent = now.problem;
   if (now.problem) return one("u-problem").scrollIntoView({ block: "center" });
   scrollTo(0, 0);

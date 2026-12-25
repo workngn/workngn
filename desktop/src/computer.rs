@@ -42,6 +42,7 @@ pub struct Message {
     pub key: String,
     pub suggested: bool,
     pub left: Vec<String>,
+    pub offers: Vec<String>,
     pub rules: Rules,
     pub limits: Limits,
     pub most: Limits,
@@ -71,6 +72,9 @@ pub struct Rules {
     websites: String,
     show: bool,
     approve: bool,
+    #[serde(rename = "openCode")]
+    open_code: bool,
+    codex: bool,
 }
 
 /// What the app's own window shows about this computer. The texts can come from other people.

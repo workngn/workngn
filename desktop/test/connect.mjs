@@ -396,6 +396,8 @@ test("rules are saved only after a yes below their risks", async () => {
         websites: "",
         show: false,
         approve: false,
+        openCode: false,
+        codex: false,
       },
     ],
   );

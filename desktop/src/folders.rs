@@ -41,6 +41,8 @@ struct Form {
     project: String,
     suggested: bool,
     left: Vec<String>,
+    /// The coding tools that need a yes of their own and that the runner can start, "openCode" or "codex".
+    offers: Vec<String>,
     typed: Rules,
     problem: String,
     lines: Vec<Line>,
@@ -187,6 +189,7 @@ fn hear_rules(app: &AppHandle, message: Message) {
                     project: plain(&message.project),
                     suggested: message.suggested,
                     left: message.left.iter().map(|folder| cut(folder, 1000)).collect(),
+                    offers: message.offers,
                     typed: message.rules,
                     ..Default::default()
                 }
