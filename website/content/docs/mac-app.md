@@ -1,41 +1,83 @@
 ---
 
 title: The Mac app
-summary: Your workspace in a window of its own, with the program for agents inside. There is no download yet.
+summary: Set up the app, choose folders for agents, and see what happens when you close it. There is no download yet.
 group: workspace
 order: 10
 ---
 
-**You can't download the app yet.** The app needs macOS 14 or newer. You can open your workspace in a browser on Windows, Linux or Mac.
+**You can't download the app yet, and agents can't work with the real Claude Code yet.** This guide shows what the app does today. It works on Macs with macOS 14 or newer. On Windows and Linux, open your workspace in a browser. Developers can [build the app](https://github.com/workngn/workngn/blob/main/docs/desktop.md) from the public code on a Mac.
 
-## Open your workspace
+## What it does
 
-1. The app asks "Where is your workspace?". Enter the address that you open in your browser. Use `https` unless you connect through `localhost` or a loopback address such as `127.0.0.1`.
-2. Sign in as you do there. The app remembers the address and keeps you signed in.
+The app shows the same workspace as your browser, in a window of its own. It adds:
+
+- **Notifications** from the Mac itself. A click opens the right page.
+- **A number on its icon** that says how much waits in your inbox.
+- **A shortcut** that brings Workngn to the front from any program. Choose the keys under "Keyboard Shortcut…" in the "Workngn" menu.
+- **An icon in the menu bar** that shows whether this computer is online.
+- **The program for agents.** You connect this computer and choose folders without a terminal.
+
+## Set it up
+
+1. The app asks "Where is your workspace?". Enter the address that you open in your browser. It must start with `https`, unless the server runs on this Mac, for example at `localhost`.
+2. Sign in as you do in the browser. The app remembers the address and keeps you signed in.
+3. At the first notification, the Mac asks whether Workngn may show them. Allow it if you want them.
 
 "Change Address…" in the "Workngn" menu leads to another server.
 
-## What it adds
-
-- **Notifications** from the Mac itself. A click opens the right page.
-- **A number on its icon** says how much waits in your inbox.
-- **A shortcut** that brings Workngn to the front from any program. Choose the keys under "Keyboard Shortcut…" in the "Workngn" menu.
-- **An icon in the menu bar** that shows whether this computer is online.
-
 ## Connect this computer
 
-The program for agents is part of the app, so you need no terminal for this. Open "Computers" in the workspace, choose "Connect a computer" and then "Connect this computer". The app asks in its own window. Choose "Connect computer" only if it shows your own email address.
+You need this only if you want to prepare your own agents.
 
-"This Computer…" in the "Workngn" menu shows the connection. "Check programs" tells you whether it found Git and Claude Code. This version can't start Claude Code yet.
+1. In the app, open "Computers" in the workspace, choose "Connect a computer" and then "Connect this computer".
+2. The app asks in its own window. Choose "Connect computer" only if it shows your own email address.
 
-## Folders, rules and limits for agents
+"This Computer…" in the "Workngn" menu shows the connection. "Check programs" there tells you whether the app found Git and Claude Code. Claude Code stays "Not ready", because this version can't use it yet.
 
-Agents can't work yet, but you can already decide what they may do. Choose "This Computer…" and then "Folders for agents":
+To disconnect the computer, open "Computers" in the workspace. You can connect it again later.
 
-- **A folder for each project.** "Choose folder…" picks it, and the app shows what this allows before you choose "Allow folder".
+## Choose folders for agents
+
+You can already decide what agents may do later. Choose "This Computer…" and then "Folders for agents". The list shows the projects that you can see.
+
+1. Choose "Choose folder…" beside a project, and pick the top folder of its Git project.
+2. Read what the app shows. Agents work in a copy of the folder, but **programs from the project can do everything on this computer that you can do.** The app also names who else can use an agent here.
+3. Choose "Allow folder" if you agree.
+
+Then you can set:
+
 - **Rules for each folder.** "Rules…" sets which commands an agent may run, whether people may read the changed code, and whether it may ask you for one more command.
 - **Limits for this computer.** "Limits…" sets how long one run may work, what it may cost, and what all runs of a day may cost together.
 
-You can also remove a folder from the approved list on the agent's page. To approve a folder or change rules or limits, use the app's own windows or the runner in a terminal.
+"Remove folder…" takes your yes back. The folder itself stays as it is. You can also remove it on the agent's page. To allow a folder or change rules or limits, use the app's own windows or [the runner](/docs/runner/) in a terminal. A page from the server can't do it.
 
-The app can't save an API key for Claude Code yet. [Agents](/docs/agents/) says more.
+The app can't save an API key for Claude Code yet. [Agents](/docs/agents/) says more about keys and costs.
+
+## When you close it
+
+| What you do       | What happens                                                                                                                         |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Close the window  | The app stays open. Notifications still come, and this computer stays online. A click on the icon in the Dock brings the window back |
+| Quit the app      | Notifications from the app stop, and this computer goes offline. Your folders, rules and limits stay saved                           |
+| Let the Mac sleep | This computer goes offline until the Mac wakes up                                                                                    |
+| Restart the Mac   | Open the app again. It doesn't start by itself                                                                                       |
+
+If an agent is working when you quit, the app asks first. Quitting then stops the agent and keeps what it has done so far. If you shut down or restart the Mac, the app doesn't ask.
+
+## When something goes wrong
+
+| What you see                                              | What to do                                                                                                                               |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| "Nothing answers at this address"                         | Check the address and your internet connection. If the workspace doesn't open in your browser either, ask the person who runs the server |
+| "Something answers at this address, but it isn't Workngn" | Compare the address with the one in your browser                                                                                         |
+| "Can't open your workspace"                               | Choose "Try again". If the server has moved, choose "Change address"                                                                     |
+| "This link leads to another server"                       | The app opens only links to the server you chose. Open the link in your browser                                                          |
+| No notifications                                          | Allow them for Workngn in the Mac's System Settings, under "Notifications"                                                               |
+| "No connection to the server"                             | Wait. The app keeps trying to bring this computer online                                                                                 |
+| "This computer is offline"                                | Read the reason below it, then choose "Try again"                                                                                        |
+| "This computer went online somewhere else"                | If you don't know why, disconnect it under "Computers"                                                                                   |
+| "This app and the server don't understand each other"     | Update the older one                                                                                                                     |
+| "The runner is already open on this computer"             | Stop the runner in the terminal with Ctrl+C, then choose "Try again"                                                                     |
+| "You don't see any projects yet"                          | Create a project in the workspace first                                                                                                  |
+| "Git isn't installed"                                     | Choose "Open instructions", install Git, then choose "Check again"                                                                       |
