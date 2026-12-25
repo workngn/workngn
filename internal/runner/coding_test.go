@@ -196,6 +196,40 @@ func TestCodexKeepsItsMemoryInDoubt(t *testing.T) {
 	}
 }
 
+// What was said with Codex stays when nobody can tell what is old. The person hears about it, once.
+func TestCodexSaysWhatItCouldNotRemove(t *testing.T) {
+	w, _ := codexProject(t)
+	d, err := w.runner.desk(ownFolder(w.runner.home), newKey())
+	if err != nil {
+		t.Fatal(err)
+	}
+	said := 0
+	d.say = func(format string, args ...any) { said++; t.Logf(format, args...) }
+	tidy := d.codexTidier()
+	expect := func(what string, times int) {
+		t.Helper()
+		tidy()
+		tidy()
+		if said != times {
+			t.Errorf("%s: it spoke %d times, not %d", what, said, times)
+		}
+	}
+	expect("no folder yet", 0)
+	write(t, d.codex, "not a folder")
+	expect("the folder can't be read", 1)
+	os.Remove(d.codex)
+	expect("no folder again", 1)
+	memory := filepath.Join(d.codex, aRun.Id)
+	write(t, filepath.Join(memory, "x"), "")
+	broken := filepath.Join(w.runner.store.folder, "copies", "APP-9-1")
+	write(t, filepath.Join(broken, "copy.json"), "broken")
+	expect("the copies can't be read", 2)
+	os.RemoveAll(broken)
+	if expect("all is well", 2); there(memory) {
+		t.Error("it stays without a copy")
+	}
+}
+
 // The server hears about Codex only from a runner that may start it. That is what switches it on there.
 func TestWhatTheServerHearsAboutCodex(t *testing.T) {
 	w, _ := codexProject(t)

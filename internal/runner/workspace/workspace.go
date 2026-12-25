@@ -16,6 +16,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 
 	"workbench/internal/api"
 	"workbench/internal/runner/tool"
@@ -44,15 +45,17 @@ type Desk struct {
 	ask    Ask        // nil if this agent has no tools for the workspace
 	others *Connected // or nil
 	clean  func(string) string
+	fails  func(error)
 	stop   context.CancelFunc
 	open   sync.WaitGroup
 }
 
-// Open begins to take requests. ask is nil for an agent that may only use connected tools. clean hides keys that we know, in everything that the agent writes.
+// Open begins to take requests. ask is nil for an agent that may only use connected tools. clean hides keys that we know, in everything that the agent writes. fails hears it once if the
+// agent can't reach the desk. The desk goes on trying.
 //
 // The socket is in a new folder that only this person can open. It isn't in the run's own folder, because
 // the path of a socket can only have about 100 characters. Agents can't open the folder for temporary files.
-func Open(ask Ask, others *Connected, clean func(string) string) (*Desk, error) {
+func Open(ask Ask, others *Connected, clean func(string) string, fails func(error)) (*Desk, error) {
 	folder, err := os.MkdirTemp("", "workngn-")
 	if err != nil {
 		return nil, err
@@ -65,22 +68,49 @@ func Open(ask Ask, others *Connected, clean func(string) string) (*Desk, error) 
 		os.RemoveAll(folder)
 		return nil, err
 	}
-	ctx, stop := context.WithCancel(context.Background())
-	d := &Desk{folder: folder, listen: listen, ask: ask, others: others, clean: clean, stop: stop}
-	d.open.Go(func() {
-		for {
-			conn, err := listen.Accept()
-			if err != nil {
-				return
-			}
-			d.open.Go(func() {
-				defer conn.Close()
-				defer context.AfterFunc(ctx, func() { conn.Close() })()
-				d.serve(ctx, conn)
-			})
-		}
-	})
+	d := &Desk{folder: folder, listen: listen, ask: ask, others: others, clean: clean, fails: fails}
+	d.start()
 	return d, nil
+}
+
+func (d *Desk) start() {
+	ctx, stop := context.WithCancel(context.Background())
+	d.stop = stop
+	d.open.Go(func() { d.take(ctx) })
+}
+
+// take waits for connections until ctx ends. A failure, such as too many open files on this computer, can pass.
+func (d *Desk) take(ctx context.Context) {
+	const longest = time.Second
+	said, wait := false, 5*time.Millisecond
+	for {
+		conn, err := d.listen.Accept()
+		if ctx.Err() != nil {
+			if err == nil {
+				conn.Close()
+			}
+			return
+		}
+		if err != nil {
+			if !said {
+				said = true
+				d.fails(err)
+			}
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+			wait = min(2*wait, longest)
+			continue
+		}
+		wait = 5 * time.Millisecond
+		d.open.Go(func() {
+			defer conn.Close()
+			defer context.AfterFunc(ctx, func() { conn.Close() })()
+			d.serve(ctx, conn)
+		})
+	}
 }
 
 // Server is what the coding tool needs to know. program is our own.

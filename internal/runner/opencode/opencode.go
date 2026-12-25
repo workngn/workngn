@@ -14,6 +14,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
 	"os/exec"
 	"os/user"
@@ -48,8 +49,9 @@ type Tool struct {
 	Address string
 	Model   string
 
-	managed   []string                  // where a company keeps settings for this computer. Nil means the usual places
-	companies map[string]prices.Company // nil means the real ones
+	managed   []string                                            // where a company keeps settings for this computer. Nil means the usual places
+	companies map[string]prices.Company                           // nil means the real ones
+	listen    func(network, address string) (net.Listener, error) // nil means net.Listen
 }
 
 func (Tool) Name() tool.Name { return tool.OpenCode }
@@ -260,10 +262,15 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 		}
 	}
 
-	relay, err := startRelay(service, key, job.Budget)
+	listen := t.listen
+	if listen == nil {
+		listen = net.Listen
+	}
+	listener, err := listen("tcp", net.JoinHostPort(host(), "0"))
 	if err != nil {
 		return nil, err
 	}
+	relay := startRelay(listener, service, key, job.Budget)
 	defer func() {
 		if err != nil {
 			relay.close(0)

@@ -38,10 +38,11 @@ func aRelay(t *testing.T, budget float64, answer http.HandlerFunc) (*relay, *htt
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, err := startRelay(to, func() string { return key }, budget)
+	listener, err := net.Listen("tcp", net.JoinHostPort(host(), "0"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	r := startRelay(listener, to, func() string { return key }, budget)
 	t.Cleanup(sync.OnceFunc(func() { r.stop(); r.server.Close() }))
 	return r, pretend
 }

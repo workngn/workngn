@@ -39,6 +39,7 @@ type relay struct {
 	stop     context.CancelFunc
 	turn     chan struct{} // one request at a time. Otherwise several could pass the limit together
 	full     chan struct{} // closed when the limit is reached
+	broken   chan struct{} // closed when it stops listening before anybody has closed it
 
 	mu       sync.Mutex
 	spent    prices.Money
@@ -67,14 +68,11 @@ func host() string {
 	return "127.0.0.1"
 }
 
-func startRelay(to service, key func() string, budget float64) (*relay, error) {
-	listener, err := net.Listen("tcp", net.JoinHostPort(host(), "0"))
-	if err != nil {
-		return nil, err
-	}
+// startRelay takes requests from this listener, and closes it.
+func startRelay(listener net.Listener, to service, key func() string, budget float64) *relay {
 	r := &relay{
 		service: to, key: key, limit: prices.Money(budget * float64(prices.Dollar)), word: rand.Text() + rand.Text(),
-		listener: listener, turn: make(chan struct{}, 1), full: make(chan struct{}),
+		listener: listener, turn: make(chan struct{}, 1), full: make(chan struct{}), broken: make(chan struct{}),
 		client: &http.Client{
 			// Without a proxy, and it never follows to another address, because that one would get the key.
 			Transport:     &http.Transport{DialContext: (&net.Dialer{Timeout: 30 * time.Second}).DialContext, TLSHandshakeTimeout: 30 * time.Second, DisableCompression: true, ForceAttemptHTTP2: true},
@@ -83,8 +81,12 @@ func startRelay(to service, key func() string, budget float64) (*relay, error) {
 	}
 	r.working, r.stop = context.WithCancel(context.Background())
 	r.server = &http.Server{Handler: r, ReadHeaderTimeout: 30 * time.Second, MaxHeaderBytes: 64 << 10}
-	go r.server.Serve(listener)
-	return r, nil
+	go func() { // it tries again by itself after problems that can pass
+		if err := r.server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
+			close(r.broken)
+		}
+	}()
+	return r
 }
 
 // address is what OpenCode gets, and place is the same as the sandbox needs it.
@@ -115,9 +117,12 @@ func (r *relay) sum() (cost float64, known, answered bool) {
 	return float64(r.spent) / float64(prices.Dollar), !r.unclear, r.answered
 }
 
-func (r *relay) isFull() bool {
+func (r *relay) isFull() bool   { return isClosed(r.full) }
+func (r *relay) isBroken() bool { return isClosed(r.broken) }
+
+func isClosed(this chan struct{}) bool {
 	select {
-	case <-r.full:
+	case <-this:
 		return true
 	default:
 		return false

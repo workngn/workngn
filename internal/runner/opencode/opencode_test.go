@@ -403,6 +403,65 @@ func TestEnds(t *testing.T) {
 	}
 }
 
+// deaf is a listener that takes nobody, and never will.
+type deaf struct{ net.Listener }
+
+func (deaf) Accept() (net.Conn, error) { return nil, net.ErrClosed }
+
+// Without our relay, OpenCode never reaches the AI service. The run ends at once and says why.
+func TestTheRelayBreaks(t *testing.T) {
+	t.Parallel()
+	opencode, job := aJob(t, "good")
+	opencode.listen = func(network, address string) (net.Listener, error) {
+		listener, err := net.Listen(network, address)
+		return deaf{listener}, err
+	}
+	_, end := run(t, opencode, job)
+	if end.State != tool.Failed || end.Reason != tool.WithError || !strings.Contains(end.Detail, "between OpenCode and the AI service broke") || end.Cost != 0 || !end.Known() {
+		t.Errorf("%+v", end)
+	}
+}
+
+// failsAfter is a listener that works until this file is there.
+type failsAfter struct {
+	net.Listener
+	file string
+}
+
+func (f failsAfter) Accept() (net.Conn, error) {
+	taken := make(chan net.Conn, 1)
+	go func() {
+		if conn, err := f.Listener.Accept(); err == nil {
+			taken <- conn
+		}
+	}()
+	for {
+		select {
+		case conn := <-taken:
+			return conn, nil
+		case <-time.After(10 * time.Millisecond):
+			if isThere(f.file) {
+				return nil, net.ErrClosed
+			}
+		}
+	}
+}
+
+// OpenCode has finished well, and is still closing. It needs our relay no more.
+func TestTheRelayBreaksAfterAGoodEnd(t *testing.T) {
+	t.Parallel()
+	opencode, job := aJob(t, "good")
+	lingers := filepath.Join(filepath.Dir(job.Folder), "opencode", "lingers")
+	writeFile(t, lingers, "")
+	opencode.listen = func(network, address string) (net.Listener, error) {
+		listener, err := net.Listen(network, address)
+		return failsAfter{listener, lingers + "-now"}, err
+	}
+	if _, end := run(t, opencode, job); end.State != tool.Finished || !end.Known() || !isThere(lingers+"-now") {
+		t.Errorf("%+v", end)
+	}
+}
+
 // After a person's yes, the agent can run one command, once.
 func TestOnce(t *testing.T) {
 	t.Parallel()
