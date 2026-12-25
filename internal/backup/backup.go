@@ -176,16 +176,61 @@ func dump(ctx context.Context, address, snapshot string, to *writer) error {
 	return nil
 }
 
-// Restore brings a backup back into an empty database and an empty folder. If anything is wrong, both
-// are empty again afterwards.
-func Restore(ctx context.Context, address string, folder *files.Folder, in io.Reader) (report Report, err error) {
+// Check reads a whole backup and says whether Restore would accept it. It needs no database and changes
+// nothing, so people can ask before they delete the data that the backup replaces.
+func Check(in io.Reader) (Report, error) {
+	from, _, err := begin(in)
+	if err != nil {
+		return Report{}, err
+	}
+	var report Report
+	pieces := 0
+	for {
+		name, err := from.next()
+		if err != nil {
+			return Report{}, damaged(err)
+		}
+		switch {
+		case name == lastName:
+			sum := hex.EncodeToString(from.sum.Sum(nil))
+			var last trailer
+			if err := from.readJSON(&last); err != nil || last.SHA256 != sum || pieces == 0 {
+				return Report{}, errDamaged
+			}
+			report.Missing = last.Missing
+			return report, nil
+		case strings.HasPrefix(name, filePrefix) && pieces == 0 && files.IsID(strings.TrimPrefix(name, filePrefix)):
+			report.Files++
+		case strings.HasPrefix(name, databaseName):
+			pieces++
+		default:
+			return Report{}, errDamaged
+		}
+		if _, err := io.Copy(io.Discard, from); err != nil {
+			return Report{}, damaged(err)
+		}
+	}
+}
+
+// begin reads the header, and refuses what this program can't restore.
+func begin(in io.Reader) (*reader, header, error) {
 	from := &reader{tar: tar.NewReader(in), sum: sha256.New()}
 	var first header
 	if name, err := from.next(); err != nil || name != firstName || from.readJSON(&first) != nil || first.Format < 1 {
-		return Report{}, errNotOne
+		return nil, header{}, errNotOne
 	}
 	if first.Format > format || first.Database > database.Latest() {
-		return Report{}, fmt.Errorf("restore: %w", database.ErrNewer)
+		return nil, header{}, database.ErrNewer
+	}
+	return from, first, nil
+}
+
+// Restore brings a backup back into an empty database and an empty folder. If anything is wrong, both
+// are empty again afterwards.
+func Restore(ctx context.Context, address string, folder *files.Folder, in io.Reader) (report Report, err error) {
+	from, first, err := begin(in)
+	if err != nil {
+		return Report{}, err
 	}
 	if err := checkEmpty(ctx, address); err != nil {
 		return Report{}, err

@@ -4,6 +4,7 @@ title: See how you will install the runner
 labels: New
 summary: A new guide shows how to install, check, update and remove the program that connects your computer. There is no download yet.
 order: 46
+notes: **A guide for the runner.** It shows how to install, check, update and remove the program that connects your computer.
 ---
 
 The runner is the small program that connects your computer to a workspace. Agents can't work there yet, and the runner can't be downloaded yet. It comes with the first release, for Mac and Linux.

@@ -108,7 +108,7 @@ jobs:
     # An empty Postgres, deleted after the run. Only this run can reach it, so it needs no password.
     services: &postgres
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
@@ -131,6 +131,13 @@ jobs:
         run: >-
           psql -X "$TEST_DATABASE_URL" -c "ALTER SYSTEM SET fsync = off"
           -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+      # The tests of the backup use pg_dump, which must be as new as the database. The computer brings an older one.
+      - if: matrix.part != 'requests'
+        name: Install the programs of Postgres 19
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y --no-install-recommends postgresql-client-19
+          echo /usr/lib/postgresql/19/bin >>"$GITHUB_PATH"
       # "-count=1", because Go otherwise skips a test whose result it remembers from an earlier run. If a test hangs, Go
       # ends its package after 12 minutes and names it. That must come before the job's own limit, which names nothing.
       - name: make check-go-tests

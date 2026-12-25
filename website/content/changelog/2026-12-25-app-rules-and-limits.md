@@ -3,6 +3,7 @@
 title: The Mac app has windows for agents' rules and limits
 labels: New
 summary: In the app, you can choose what agents may do on your computer and what they may cost, without a terminal. There is no download yet.
+notes: none
 order: 40
 ---
 

@@ -1,0 +1,236 @@
+package deploy
+
+import (
+	"crypto/sha256"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+)
+
+// releaseSteps runs .github/release.sh in a project of its own, with a gh and a skopeo that only write down what they
+// were asked.
+type releaseSteps struct {
+	t      *testing.T
+	folder string
+	files  string
+}
+
+func newReleaseSteps(t *testing.T) *releaseSteps {
+	for _, program := range []string{"git", "bash", "jq", "shasum"} {
+		if _, err := exec.LookPath(program); err != nil {
+			t.Skip(err)
+		}
+	}
+	s := &releaseSteps{t: t, folder: t.TempDir()}
+	s.files = filepath.Join(s.folder, "files")
+	s.write("bin/gh", `#!/bin/bash
+echo "gh $*" >>"$ASKED"
+case "$1 $2" in
+"release list") echo "$DRAFTS" ;;
+"release view") echo "${IS_DRAFT:-false}" ;;
+"release create") while [ $# -gt 0 ]; do [ "$1" != --notes-file ] || cat "$2" >>"$ASKED"; shift; done ;;
+"release download") cp "$RELEASE"/SHA256SUMS "$RELEASE"/workngn-image-* "$5" ;;
+esac
+`)
+	s.write("bin/skopeo", `#!/bin/bash
+echo "skopeo $*" >>"$ASKED"
+case "$1" in
+login) cat >/dev/null ;;
+list-tags) [ -z "$REGISTRY_SAYS" ] || { echo "$REGISTRY_SAYS" >&2; exit 1; }; echo "{\"Tags\":[$TAGS]}" ;;
+inspect) printf other ;;
+esac
+`)
+	git := func(args ...string) {
+		command := exec.Command("git", append([]string{"-c", "user.name=a", "-c", "user.email=a@example.com"}, args...)...)
+		command.Dir = s.folder
+		if out, err := command.CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", args, out)
+		}
+	}
+	git("init", "-q")
+	git("commit", "-q", "--allow-empty", "-m", "one")
+	git("update-ref", "refs/remotes/origin/main", "HEAD")
+	git("tag", "-a", "v0.1.0", "-m", "x")
+	git("commit", "-q", "--allow-empty", "-m", "not on main")
+	git("tag", "v0.2.0")
+
+	names := []string{"workngn-0.1.0.tar.gz", "workngn-server-0.1.0-linux-amd64.tar.gz", "workngn-server-0.1.0-linux-arm64.tar.gz"}
+	for _, system := range []string{"linux-amd64", "linux-arm64", "macos-amd64", "macos-arm64"} {
+		names = append(names, "workngn-runner-0.1.0-"+system+".tar.gz")
+	}
+	for _, name := range names {
+		s.write("files/"+name, name)
+	}
+	s.write("files/NOTES.md", "---\ndate: 2027-01-01\nsummary: Internal.\n---\n\n## Get it\n\nHere.\n")
+	s.write("index.json", `{"manifests":[{"digest":"sha256:abc"}]}`)
+	if out, err := exec.Command("tar", "-cf", filepath.Join(s.files, "workngn-image-0.1.0.oci.tar"), "-C", s.folder, "index.json").CombinedOutput(); err != nil {
+		t.Fatal(string(out))
+	}
+	s.sums()
+	return s
+}
+
+func (s *releaseSteps) write(name, text string) {
+	s.t.Helper()
+	path := filepath.Join(s.folder, name)
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		s.t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(text), 0o755); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+func (s *releaseSteps) sums() {
+	all, _ := os.ReadDir(s.files)
+	var text strings.Builder
+	for _, file := range all {
+		if content, _ := os.ReadFile(filepath.Join(s.files, file.Name())); file.Name() != "SHA256SUMS" {
+			fmt.Fprintf(&text, "%x  %s\n", sha256.Sum256(content), file.Name())
+		}
+	}
+	s.write("files/SHA256SUMS", text.String())
+}
+
+// run gives what the step said, what it asked GitHub and the registry, and whether it went well.
+func (s *releaseSteps) run(settings []string, args ...string) (said, asked string, ok bool) {
+	script, _ := filepath.Abs("../.github/release.sh")
+	record := filepath.Join(s.t.TempDir(), "asked")
+	command := exec.Command("bash", append([]string{script}, args...)...)
+	command.Dir = s.folder
+	command.Env = append(os.Environ(), "PATH="+filepath.Join(s.folder, "bin")+":"+os.Getenv("PATH"), "ASKED="+record, "RELEASE="+s.files,
+		"GITHUB_REPOSITORY=workngn/workngn", "GITHUB_ACTOR=owner", "GH_TOKEN=pretend-token", "GITHUB_ACTIONS=", "DRAFTS=", "TAGS=", "REGISTRY_SAYS=")
+	command.Env = append(command.Env, settings...)
+	out, err := command.CombinedOutput()
+	was, _ := os.ReadFile(record)
+	return string(out), string(was), err == nil
+}
+
+func TestReleaseRefusesWrongTags(t *testing.T) {
+	s := newReleaseSteps(t)
+	for tag, want := range map[string]string{
+		"v0.1.0": "", "v0.1": "must look like v0.1.0", "0.1.0": "must look like", "v01.1.0": "must look like", "v0.1.0-beta": "must look like",
+		"v0.1.0;id": "must look like", "": "must look like", "v0.2.0": "isn't on main", "v0.3.0": "there is no tag",
+	} {
+		if said, _, ok := s.run(nil, "check", tag); ok != (want == "") || !strings.Contains(said, want) {
+			t.Errorf("%q: %v %s", tag, ok, said)
+		}
+	}
+}
+
+func TestReleaseDraft(t *testing.T) {
+	s := newReleaseSteps(t)
+	said, asked, ok := s.run(nil, "draft", "v0.1.0", s.files)
+	if !ok || !strings.Contains(asked, "release create v0.1.0 --draft --verify-tag") || !strings.Contains(asked, "workngn-image-0.1.0.oci.tar") ||
+		!strings.Contains(asked, "## Get it") || strings.Contains(asked, "Internal.") {
+		t.Fatalf("%s\n%s", said, asked)
+	}
+	refused := func(want string, settings ...string) {
+		t.Helper()
+		if said, asked, ok := s.run(settings, "draft", "v0.1.0", s.files); ok || !strings.Contains(said, want) || strings.Contains(asked, "create") {
+			t.Errorf("not refused with %q: %s\n%s", want, said, asked)
+		}
+	}
+	refused("already has a release or a draft", "DRAFTS=v0.1.0")
+	s.write("files/extra.tar.gz", "x")
+	s.sums()
+	refused("nobody expects these files: extra.tar.gz")
+	os.Remove(filepath.Join(s.files, "extra.tar.gz"))
+	s.sums()
+	s.write("files/workngn-0.1.0.tar.gz", "changed")
+	refused("doesn't fit its checksum")
+	os.Remove(filepath.Join(s.files, "workngn-runner-0.1.0-macos-arm64.tar.gz"))
+	s.sums()
+	refused("missing or empty: workngn-runner-0.1.0-macos-arm64.tar.gz")
+}
+
+func TestReleaseImage(t *testing.T) {
+	s := newReleaseSteps(t)
+	const send = "skopeo copy --all --preserve-digests"
+	for _, first := range []string{"", "REGISTRY_SAYS=repository name not known to registry"} {
+		said, asked, ok := s.run([]string{first}, "image", "v0.1.0")
+		if !ok || !strings.Contains(asked, send) || !strings.Contains(asked, "docker://ghcr.io/workngn/workngn:0.1.0") ||
+			!strings.Contains(said, "ghcr.io/workngn/workngn:0.1.0@sha256:abc") || strings.Contains(said+asked, "pretend-token") {
+			t.Errorf("%s\n%s", said, asked)
+		}
+	}
+	refused := func(want string, settings ...string) {
+		t.Helper()
+		if said, asked, ok := s.run(settings, "image", "v0.1.0"); ok || !strings.Contains(said, want) || strings.Contains(asked, send) {
+			t.Errorf("not refused with %q: %s\n%s", want, said, asked)
+		}
+	}
+	refused("isn't published", "IS_DRAFT=true")
+	refused("already has another image", `TAGS="0.1.0"`)
+	refused("didn't say which versions", "REGISTRY_SAYS=timeout")
+	s.write("files/workngn-image-0.1.0.oci.tar", "changed")
+	refused("doesn't fit its checksum")
+}
+
+// The owner compares the draft with this summary, so only the job that builds writes it.
+func TestReleaseShowsTheImagesChecksum(t *testing.T) {
+	s := newReleaseSteps(t)
+	summary := filepath.Join(s.folder, "summary")
+	image, err := os.ReadFile(filepath.Join(s.files, "workngn-image-0.1.0.oci.tar"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if said, _, ok := s.run([]string{"GITHUB_STEP_SUMMARY=" + summary}, "draft", "v0.1.0", s.files); !ok {
+		t.Fatal(said)
+	}
+	if _, err := os.Stat(summary); err == nil {
+		t.Error("the job that can write shows a checksum too")
+	}
+	if said, _, ok := s.run([]string{"GITHUB_STEP_SUMMARY=" + summary}, "files", "v0.1.0", s.files); !ok {
+		t.Fatal(said)
+	}
+	shown, _ := os.ReadFile(summary)
+	for _, want := range []string{fmt.Sprintf("\n%x  workngn-image-0.1.0.oci.tar\n", sha256.Sum256(image)), "\nsha256:abc\n"} {
+		if !strings.Contains(string(shown), want) {
+			t.Errorf("no %q in %s", want, shown)
+		}
+	}
+}
+
+// Whoever can change these lines can give a stranger's code the right to publish.
+func TestReleaseRights(t *testing.T) {
+	all, err := filepath.Glob("../.github/workflows/*.yml")
+	if err != nil || len(all) == 0 {
+		t.Fatal(all, err)
+	}
+	uses := regexp.MustCompile(`(?m)^\s*-?\s*uses:\s*(\S+)`)
+	fixed := regexp.MustCompile(`^(\./.+|[\w./-]+@[0-9a-f]{40})$`)
+	for _, name := range append(all, "../.github/actions/tools/action.yml") {
+		text, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, use := range uses.FindAllStringSubmatch(string(text), -1) {
+			if !fixed.MatchString(use[1]) {
+				t.Errorf("%s: %s isn't fixed to a commit", name, use[1])
+			}
+		}
+		code := regexp.MustCompile(`(?m)(^|\s)#.*$`).ReplaceAllString(string(text), "")
+		if filepath.Base(name) != "release.yml" {
+			// CodeQL writes only what it found, where nobody else reads it. That publishes nothing.
+			if filepath.Base(name) == "codeql.yml" {
+				code = strings.Replace(code, "\n      security-events: write\n", "\n", 1)
+			}
+			if strings.Contains(code, ": write") {
+				t.Errorf("%s can write", name)
+			}
+			continue
+		}
+		if !strings.Contains(code, "\non:\n  push:\n    tags: [\"v*\"]\n  release:\n    types: [published]\n\n") || !strings.Contains(code, "\npermissions: {}\n") {
+			t.Error("something else can start a release, or a job has rights that it doesn't name")
+		}
+		files, _, _ := strings.Cut(code, "\n  draft:\n")
+		if strings.Contains(files, ": write") || strings.Contains(files, "github.token") || strings.Count(code, ": write") != 3 {
+			t.Error("a job has more rights than it had")
+		}
+	}
+}

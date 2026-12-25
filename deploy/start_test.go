@@ -18,11 +18,12 @@ type container struct {
 func newContainer(t *testing.T) container {
 	t.Helper()
 	c := container{t, t.TempDir()}
-	for _, folder := range []string{"bin", "password", "secrets"} {
+	for _, folder := range []string{"bin", "password", "secrets", "database"} {
 		if err := os.Mkdir(filepath.Join(c.folder, folder), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
+	c.program("pg_dump", `echo "pg_dump (PostgreSQL) 19.0"`)
 	c.server(`[ "$1" = new-secrets-key ] && echo "key-$$" && exit
 echo "$* $DATABASE_URL $SECRETS_KEY"`)
 	return c
@@ -30,7 +31,12 @@ echo "$* $DATABASE_URL $SECRETS_KEY"`)
 
 func (c container) server(script string) {
 	c.t.Helper()
-	if err := os.WriteFile(filepath.Join(c.folder, "bin/server"), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
+	c.program("server", script)
+}
+
+func (c container) program(name, script string) {
+	c.t.Helper()
+	if err := os.WriteFile(filepath.Join(c.folder, "bin", name), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
 		c.t.Fatal(err)
 	}
 }
@@ -40,6 +46,7 @@ func (c container) run(args ...string) (string, error) {
 	command.Env = []string{
 		"PATH=" + filepath.Join(c.folder, "bin") + ":/usr/bin:/bin",
 		"PASSWORD_FOLDER=" + filepath.Join(c.folder, "password"), "SECRETS_FOLDER=" + filepath.Join(c.folder, "secrets"),
+		"DATABASE_FOLDER=" + filepath.Join(c.folder, "database"),
 	}
 	out, err := command.CombinedOutput()
 	return string(out), err
@@ -107,6 +114,15 @@ func TestTheServerGetsTheSecretsAfterTheDatabaseIsUpdated(t *testing.T) {
 	}
 }
 
+// People check a backup before they start anything, also while the data is from an older Postgres.
+func TestABackupCanBeCheckedWithoutSecrets(t *testing.T) {
+	c := newContainer(t)
+	c.server(`echo "$* ${DATABASE_URL:-none}"`)
+	if out, err := c.run("check-backup"); err != nil || out != "check-backup none\n" {
+		t.Errorf("%v %q", err, out)
+	}
+}
+
 // A half-written secret would lock everyone out later.
 func TestAFailedStartLeavesNoSecret(t *testing.T) {
 	c := newContainer(t)
@@ -116,5 +132,23 @@ func TestAFailedStartLeavesNoSecret(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(c.folder, "secrets/key")); !os.IsNotExist(err) {
 		t.Errorf("there is a key: %v", err)
+	}
+}
+
+func TestDataOfAnOlderPostgresStopsTheStart(t *testing.T) {
+	c := newContainer(t)
+	data := func(version string) string { return filepath.Join(c.folder, "database", version) }
+	if err := os.Mkdir(data("19"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := c.run("prepare"); err != nil {
+		t.Fatalf("it refuses its own data: %v %s", err, out)
+	}
+	// Also beside a folder of the new version: Postgres's image creates that one before it refuses.
+	if err := os.Mkdir(data("18"), 0o000); err != nil { // as in the container, where it belongs to another user
+		t.Fatal(err)
+	}
+	if out, err := c.run("prepare"); err == nil || !strings.Contains(out, "from Postgres 18, and this version of Workngn needs Postgres 19") {
+		t.Errorf("%v %q", err, out)
 	}
 }

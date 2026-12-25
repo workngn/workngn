@@ -1,0 +1,60 @@
+#!/bin/bash
+# Makes the Docker image of a version, for x64 and ARM64, from the files that scripts/release.sh made.
+# Usage: scripts/image.sh 0.1.0
+# The image is one file beside the others. It goes to no registry: .github/workflows/release.yml says when it does.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+fail() {
+	echo "error: $*" >&2
+	exit 1
+}
+
+version=${1:-}
+out="$PWD/bin/release/$version"
+project="workngn-$version.tar.gz"
+[ -n "$version" ] && [ -f "$out/$project" ] || fail "make the other files first: scripts/release.sh ${version:-0.1.0}"
+(cd "$out" && grep " $project\$" SHA256SUMS | shasum -a 256 -c - >/dev/null) || fail "$project isn't the file that SHA256SUMS names"
+
+work=$(mktemp -d)
+tries=()
+trap 'rm -rf "$work"; [ ${#tries[@]} -eq 0 ] || docker image rm "${tries[@]}" >/dev/null 2>&1 || true' EXIT
+trap 'exit 130' INT TERM HUP
+tar -xzf "$out/$project" -C "$work"
+
+# Without a list of its parts and origin: some registries show those as images for an unknown system.
+build() { # WHERE PROCESSORS
+	docker buildx build --quiet --provenance=false --sbom=false --platform "$2" --output "$1" \
+		--label "org.opencontainers.image.version=$version" \
+		--label "org.opencontainers.image.licenses=AGPL-3.0-only" \
+		--label "org.opencontainers.image.source=https://github.com/workngn/workngn" \
+		"$work/workngn-$version" >/dev/null
+}
+file="workngn-image-$version.oci.tar"
+echo "== The image for amd64 and arm64"
+build "type=oci,dest=$work/$file" linux/amd64,linux/arm64
+
+for processor in amd64 arm64; do
+	echo "== Trying the image for $processor"
+	try="workngn-release-try-$$:$processor"
+	tries+=("$try")
+	build "type=docker,name=$try" "linux/$processor"
+	said=$(docker run --rm --network none --platform "linux/$processor" --entrypoint server "$try" version)
+	[ "$said" = "$version" ] || fail "the server in the image calls itself: $said"
+done
+
+# In the file, index.json names one list, and that list names the image for each processor.
+# shellcheck disable=SC2016
+digest=$(tar -xOf "$work/$file" index.json | node -p 'const all = JSON.parse(fs.readFileSync(0)).manifests; if (all.length !== 1) throw "more than one image"; all[0].digest')
+inside=$(tar -xOf "$work/$file" "blobs/sha256/${digest#sha256:}" |
+	node -p 'JSON.parse(fs.readFileSync(0)).manifests.map((one) => one.platform.os + "/" + one.platform.architecture).sort().join(" ")')
+[ "$inside" = "linux/amd64 linux/arm64" ] || fail "the image is for: $inside"
+
+mv "$work/$file" "$out/$file"
+(
+	cd "$out"
+	grep -v " $file\$" SHA256SUMS >"$work/SHA256SUMS"
+	shasum -a 256 -- "$file" >>"$work/SHA256SUMS"
+	mv "$work/SHA256SUMS" SHA256SUMS
+)
+echo "The image is in bin/release/$version/$file. Its address will end with @$digest"

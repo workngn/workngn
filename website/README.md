@@ -39,6 +39,7 @@ Write what people can do now, in plain words.
 - **The file's name** gives the date and the permanent address, here `/changelog/search/`. Don't change the last part once the entry is online, because links to it would break.
 - **Labels** are `New`, `Improved` and `Fixed`. Use one or more.
 - **The summary** is one sentence for the home page, search engines and the RSS feed.
+- **Notes of a version** come from the same entries. A summary with words such as "will" or "can't … yet" can be wrong by then, so the check asks for one more line: `notes: **Search messages.** Find an old message by its words.` It says what is true in every version. `notes: none` leaves the entry out.
 - **Two entries on the same day** each need a line such as `order: 2`. The higher number comes first.
 - **Headings** inside the text start with `##`. HTML isn't allowed.
 
@@ -81,7 +82,7 @@ download: Windows | https://example.com/app.exe
 What's in this version.
 ```
 
-The first file replaces the "no release yet" text. The release also appears in the RSS feed. Then update the sentences that say there is no release yet: search `src/pages/` and `content/docs/` for "release", and the README.
+`scripts/release.sh` writes this file for you, as `NOTES.md`: copy it once the version is published. The first file replaces the "no release yet" text. The release also appears in the RSS feed. Then update the sentences that say there is no release yet: search `src/pages/` and `content/docs/` for "release", and the README.
 
 ## Add a guide
 

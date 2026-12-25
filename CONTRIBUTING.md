@@ -28,7 +28,7 @@ You need these on macOS or Linux:
 | [Go](https://go.dev/dl/) | 1.27 or newer | `go version` |
 | [Node.js](https://nodejs.org/) | 26 | `node --version` |
 | [pnpm](https://pnpm.io/installation) | 12 | `pnpm --version` |
-| [Postgres](https://www.postgresql.org/download/) | 18 | `pg_ctl --version` |
+| [Postgres](https://www.postgresql.org/download/) | 19. 18 works too | `pg_ctl --version` |
 
 You don't need to set up Postgres. The project runs its own copy, with its data in `.dev/`. If `pg_ctl` isn't found, add the `bin` folder of Postgres to your `PATH`.
 

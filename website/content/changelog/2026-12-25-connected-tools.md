@@ -4,6 +4,7 @@ title: Connect the tools that your team uses
 labels: New
 summary: Owners connect other software and say what agents may do with it. You turn it on for each of your agents. Agents can't work yet.
 order: 53
+notes: **Connect the tools that your team uses.** Owners connect other software and say what agents may do with it. You turn it on for each of your agents.
 ---
 
 Agents can't work on real tickets yet. When they can, they will also use other software, such as Sentry or Figma. You can prepare that now:
