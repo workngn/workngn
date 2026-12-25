@@ -132,6 +132,8 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Search (F2.10)**
 - Search by words, person, channel and date, across messages the person can access, and by the names of their files. File contents aren't searched.
+- Accents don't matter: "ubersicht" finds "Übersicht", and the other way round. A word with a typing mistake finds nothing.
+- Channels, projects and people whose name fits stand above tickets and messages, unless a person, a place or a day was chosen. The names fit as in "Jump to…", and nothing hidden is found or counted.
 - The newest messages come first. A result opens in the panel for its thread, at that message.
 
 ## 5. Notifications

@@ -84,6 +84,26 @@ test("a person without a conversation, and nothing that is hidden", async ({
   await bos.opener.click();
   await bos.field.fill("secret");
   await expect(bos.window).toContainText("Nothing fits");
+
+  // The page for searching finds places too, and says nothing about the hidden ones.
+  await bo.page.keyboard.press("Escape");
+  const field = bo.page
+    .getByRole("banner")
+    .getByRole("searchbox", { name: "Search" });
+  const found = bo.page.getByRole("list", { name: "Places", exact: true });
+  const search = async (words: string) => {
+    await field.fill(words);
+    await field.press("Enter");
+  };
+  await search("secret");
+  await expect(bo.heading("Nothing fits")).toBeVisible();
+  await expect(found).toHaveCount(0);
+  await search("gén");
+  await expect(found.getByRole("listitem")).toHaveCount(1);
+  await expect(found.getByRole("link", { name: /general/ })).toBeVisible();
+  await search("ana");
+  await expect(found.getByRole("listitem")).toHaveCount(1);
+  await bos.opener.click();
   await bos.field.fill("ana");
   await bos.places.filter({ hasText: "Ana" }).click();
   await expect(bo.heading("Ana")).toBeVisible();
@@ -99,6 +119,8 @@ test("a person without a conversation, and nothing that is hidden", async ({
   await bos.field.fill("secret");
   await bo.page.keyboard.press("Enter");
   await expect(bo.heading("# secret-plans Private")).toBeVisible();
+  await search("secret");
+  await expect(found).toContainText("secret-plans");
   await bo.page.getByRole("link", { name: "# general" }).click();
   await bos.open();
   await expect(bos.places.first()).toContainText("secret-plans");
@@ -135,4 +157,21 @@ test("outside a workspace, it leads into one", async ({ open }) => {
   await expect(jump.active).toContainText("Acme");
   await ana.page.keyboard.press("Enter");
   await expect(ana.heading("# general")).toBeVisible();
+});
+
+test("the search opens a conversation with a person it found", async ({
+  open,
+}) => {
+  const { bo } = await startTeam(open);
+  const field = bo.page
+    .getByRole("banner")
+    .getByRole("searchbox", { name: "Search" });
+  await field.fill("ana");
+  await field.press("Enter");
+  await bo.page
+    .getByRole("list", { name: "Places", exact: true })
+    .getByRole("button", { name: /Ana/ })
+    .click();
+  await expect(bo.heading("Ana")).toBeVisible();
+  await expect(bo.page.getByLabel("Message Ana")).toBeVisible();
 });

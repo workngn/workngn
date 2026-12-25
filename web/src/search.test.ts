@@ -99,6 +99,8 @@ test("the words around the match are shown, and the match stands out", () => {
       .join("");
   expect(show("The **Login** fails", "LOG")).toBe("The [Log]in fails");
   expect(show("catalog, log", "log")).toBe("catalog, [log]"); // only beginnings
+  expect(show("Die Übersicht", "ubers")).toBe("Die [Übers]icht"); // as the server finds it
+  expect(show("Joao, João", "joão")).toBe("[Joao], [João]");
   expect(show("a+b (c)", "(c)")).toBe("a+b ([c])");
   expect(show("one\n\n- two\n- three", "two three")).toBe("one [two] [three]");
   expect(show("日本語の文章", "日本")).toBe("[日本]語の文章");

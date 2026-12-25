@@ -89,15 +89,15 @@ type SearchPage struct {
 // findWords finds the messages. The rule for who sees what is part of it, so nothing hidden ever
 // leaves the database, and a hidden channel gives the same answer as one that doesn't exist.
 //
-// The names of files are a search of their own, because one with "OR" couldn't use the index of the words.
-// An agent, which always has a scope, finds only texts. A Mac can write "ü" as two signs, so NFC makes it one.
+// The names of files are a search of their own, because one with "OR" couldn't use the indexes.
+// An agent, which always has a scope, finds only texts.
 const findWords = `
 	SELECT id::text, channel_id::text FROM (
 		(` + fitting + ` AND ($3::text IS NULL OR m.words @@ $3::text::tsquery) ORDER BY m.number DESC LIMIT $9)
 		UNION
 		(` + fitting + ` AND $3::text IS NOT NULL AND $10 AND m.id IN (
 			SELECT message_id FROM files WHERE workspace_id = $1 AND message_id IS NOT NULL AND removed_at IS NULL
-				AND search_words(normalize(name, NFC)) @@ $3::text::tsquery
+				AND search_words(name) @@ $3::text::tsquery
 		) ORDER BY m.number DESC LIMIT $9)
 	) AS found ORDER BY number DESC LIMIT $9`
 

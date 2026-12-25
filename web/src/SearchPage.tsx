@@ -5,6 +5,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -19,17 +20,20 @@ import {
   InboxList,
   InboxRow,
   ListRow,
+  Note,
   PersonSign,
   SendButton,
 } from "./design";
-import { type Conversation, namesOf } from "./direct";
+import { type Conversation, type Direct, namesOf } from "./direct";
 import { focusOn } from "./focus";
 import { when } from "./InboxPage";
 import { fileNames } from "./inbox";
 import type { Live } from "./live";
-import type { MemberList, Members } from "./members";
+import type { MemberList, Members, Person } from "./members";
 import { CantShow } from "./NotLoaded";
 import type { Project } from "./projects";
+import { Sign } from "./QuickSwitcher";
+import { findPlaces, type Jump, placesOf } from "./quickSwitch";
 import { RowLink } from "./RowLink";
 import {
   addFound,
@@ -125,6 +129,7 @@ type Props = {
   channels: Channel[];
   conversations: Conversation[];
   members: Members;
+  direct: Direct;
   projects: Project[];
   live: Live;
   onSessionEnded: () => void;
@@ -132,14 +137,25 @@ type Props = {
 
 const isMemberProblem = (result: MemberList) => !result.ok;
 
-/** Finds tickets and messages by words, person, channel and date. */
+/** Finds tickets and messages by words, person, channel and date, and places by their names. */
 export function SearchPage(props: Props) {
   const { base, workspaceId, accountId, channels, conversations } = props;
   const { onSessionEnded } = props;
   const search = useSearch();
   const form = useFields(search);
   const navigate = useNavigate();
-  const [people] = useAnswer<MemberList>(props.members.list, isMemberProblem);
+  const [people, , reloadPeople] = useAnswer<MemberList>(
+    props.members.list,
+    isMemberProblem,
+  );
+  const { live } = props;
+  useEffect(
+    () =>
+      live.subscribe(({ kind }) => {
+        if (kind === "members" || kind === "reload") reloadPeople();
+      }),
+    [live, reloadPeople],
+  );
   const api = useMemo(
     () =>
       createSearch(
@@ -214,6 +230,7 @@ export function SearchPage(props: Props) {
           {...props}
           api={api}
           search={search}
+          people={people && (people.ok ? people.members : [])}
         />
       )}
     </div>
@@ -261,8 +278,8 @@ const isProblem = (view: SearchView | TicketsView) => !view.ok;
 
 type ResultProps = Props & { api: MessageSearch; search: Search };
 
-/** Two groups, because tickets and messages look different. It waits for both, so nothing moves later. */
-function Results(props: ResultProps) {
+/** Groups, because places, tickets and messages look different. It waits for all, so nothing moves later. */
+function Results(props: ResultProps & { people: Person[] | undefined }) {
   const { api, search, live } = props;
   const find = useCallback(() => api.find(search), [api, search]);
   const findTickets = useCallback(() => api.findTickets(search), [api, search]);
@@ -283,8 +300,16 @@ function Results(props: ResultProps) {
       }),
     [live, reload, reloadTickets, change],
   );
-  const ready = found && tickets;
+  const { people } = props;
+  const ready = found && tickets && people;
+  // A place has no writer and no day. Everything here came from the server for this person.
+  const { words, ...others } = search;
+  const places =
+    people && Object.values(others).every((text) => text === "")
+      ? findPlaces(placesOf({ ...props, people, workspaces: [] }), words, [])
+      : [];
   const counts = [
+    countOf(places, false, "place"),
     tickets?.ok && countOf(tickets.tickets, tickets.earlier, "ticket"),
     found?.ok && countOf(found.results, found.earlier, "message"),
   ].filter(Boolean);
@@ -295,6 +320,7 @@ function Results(props: ResultProps) {
       </p>
       {ready && (
         <>
+          <PlaceGroup {...props} places={places} />
           <TicketGroup
             {...props}
             view={tickets}
@@ -326,6 +352,63 @@ function countOf(list: unknown[], earlier: boolean, one: string) {
   if (list.length === 0) return "";
   const newest = earlier ? " newest" : "";
   return `${list.length}${newest} ${one}${list.length === 1 ? "" : "s"}`;
+}
+
+/** Channels, projects and people whose name fits, as in "Jump to…". */
+function PlaceGroup(props: Props & { places: Jump[] }) {
+  const { base, direct, places } = props;
+  const navigate = useNavigate();
+  const [problem, setProblem] = useState("");
+  const [starting, setStarting] = useState(false);
+  if (places.length === 0) return null;
+  /** Nobody else sees the conversation before its first message. */
+  async function start(person: string) {
+    if (starting) return;
+    setStarting(true);
+    setProblem("");
+    const result = await direct.start([person]);
+    setStarting(false);
+    if (!result.ok) return setProblem(result.message);
+    const { conversation } = result;
+    navigate(`${base}/c/${conversation.id}`, { state: { conversation } });
+  }
+  return (
+    <div className="search-group">
+      <h2>Channels, projects and people</h2>
+      <Card>
+        <ul aria-label="Places">
+          {places.map((place) => {
+            const { key, name, note, to, start: person } = place;
+            const inside = (
+              <>
+                <Sign place={place} />
+                <span className="search-place">{name}</span>
+              </>
+            );
+            return (
+              <li key={key}>
+                {to ? (
+                  <ListRow href={to} link={RowLink} end={note}>
+                    {inside}
+                  </ListRow>
+                ) : (
+                  <button
+                    type="button"
+                    className="w-row"
+                    onClick={() => person && start(person)}
+                  >
+                    {inside}
+                    <span className="w-row-end">{note}</span>
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Card>
+      {problem && <Note kind="problem">{problem}</Note>}
+    </div>
+  );
 }
 
 function TicketGroup(

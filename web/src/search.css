@@ -27,6 +27,18 @@
   padding: 0;
   list-style: none;
 }
+.search-group button.w-row {
+  width: 100%;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.search-place {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .search-ticket {
   display: grid;
   min-width: 0;

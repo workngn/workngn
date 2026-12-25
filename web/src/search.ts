@@ -188,26 +188,34 @@ export function updateFound(view: SearchView, news: MessageNews): SearchView {
 export type Piece = { text: string; match: boolean };
 
 const sign = "[\\p{L}\\p{M}\\p{N}]"; // letters and numbers, as in the database
+const accents = "[\\u0300-\\u036f]"; // the same ones that the database leaves out
 const before = 80; // signs that are shown before the first match
 const longest = 300;
 
-/** Finds the words of a search in a text. */
+/** Finds the words of a search in a text, with any accents. The text must be taken apart, see "cut". */
 function matcher(words: string): RegExp | undefined {
-  const parts = words.match(new RegExp(`${sign}+`, "gu")) ?? [];
+  const bare = apart(words).replace(new RegExp(accents, "gu"), "");
+  const parts = bare.match(new RegExp(`${sign}+`, "gu")) ?? [];
   // The longest first, so that "log login" marks all of "login".
   parts.sort((a, b) => b.length - a.length);
   return parts.length > 0
-    ? new RegExp(`(?<!${sign})(?:${parts.join("|")})`, "giu")
+    ? new RegExp(
+        `(?<!${sign})(?:${parts.map((part) => [...part].join(`${accents}*`)).join("|")})${accents}*`,
+        "giu",
+      )
     : undefined;
 }
 
+/** Writes "ü" as a "u" and its dots, so that a search for either finds it. */
+const apart = (text: string) => text.normalize("NFD");
+
 /** All of a short text, such as a title. */
 export const markMatches = (text: string, words: string): Piece[] =>
-  cut(text, matcher(words), 0, text.length);
+  cut(apart(text), matcher(words), 0, apart(text).length);
 
 /** The words around the first match in a description. Empty if there is none. */
 export function aroundMatch(description: string, words: string): Piece[] {
-  const text = inOneLine(plain(readMessage(description)));
+  const text = apart(inOneLine(plain(readMessage(description))));
   const match = matcher(words);
   return match && text.search(match) >= 0 ? around(text, match) : [];
 }
@@ -218,7 +226,7 @@ export function excerpt(message: Message, words: string): Piece[] {
   for (const { id, name } of message.mentions ?? [])
     text = text.replace(mentionOf(id), () => `@${name}`);
   text = text.replaceAll("<@channel>", "@channel");
-  return around(inOneLine(text), matcher(words));
+  return around(apart(inOneLine(text)), matcher(words));
 }
 
 const inOneLine = (text: string) =>
@@ -239,7 +247,7 @@ function around(text: string, match: RegExp | undefined): Piece[] {
   return cut(text, match, start, end);
 }
 
-/** Cuts a part of a text into pieces, so that the matches can stand out. */
+/** Cuts a part of a text into pieces, so that the matches can stand out. It puts the letters together again. */
 function cut(
   text: string,
   match: RegExp | undefined,
@@ -248,7 +256,7 @@ function cut(
 ): Piece[] {
   const pieces: Piece[] = [];
   const add = (piece: string, isMatch: boolean) =>
-    piece && pieces.push({ text: piece, match: isMatch });
+    piece && pieces.push({ text: piece.normalize("NFC"), match: isMatch });
   let done = start;
   if (start > 0) add("…", false);
   for (const { 0: found, index } of match ? text.matchAll(match) : []) {
