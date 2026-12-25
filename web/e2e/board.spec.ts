@@ -366,6 +366,22 @@ test("Enter keeps focus on the chosen view and the sidebar goes to the title", {
   await expect(ana.heading("Checkout")).toBeFocused();
 });
 
+test("a narrow board follows the arrow keys from card to card", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await start(ana, bo);
+  await ana.page.setViewportSize({ width: 400, height: 800 });
+  await expect(column(ana, "Done")).toBeHidden();
+  await card(ana, "Three").focus();
+  await press(ana, "ArrowRight");
+  await expect(column(ana, "Done")).toBeVisible();
+  await expect(card(ana, "Four")).toBeFocused();
+  await press(ana, "ArrowLeft");
+  await expect(column(ana, "Todo")).toBeVisible();
+  await expect(card(ana, "Three")).toBeFocused();
+});
+
 test("a phone follows a picked up ticket across columns", {
   tag: "@webkit",
 }, async ({ open }) => {

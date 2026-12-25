@@ -92,8 +92,9 @@ export function useKeyboardMoves(props: Props) {
     } else if (key === "Enter") {
       open(id);
     } else if (key.startsWith("Arrow")) {
-      const next = neighbour(visible(columns, id), id, key);
-      if (next) focus(next);
+      const cards = visible(columns, id);
+      const next = neighbour(cards, id, key);
+      if (next) focus(next, findCard(cards, next)?.status);
     } else {
       return;
     }
