@@ -11,6 +11,7 @@ import { Button, Icon, PersonSign, Question } from "./design";
 import { UnsentContext } from "./SafetyNet";
 import type { Account } from "./session";
 import { ThemePicker } from "./ThemePicker";
+import { useHealth } from "./useHealth";
 
 /** The foot of the menu: one line with the person, which opens the colors and "Sign out". */
 export function AccountMenu(props: {
@@ -92,11 +93,36 @@ export function AccountMenu(props: {
                 button.current?.focus();
               }}
             />
+            <About />
           </>
         )}
       </div>
       {props.children}
     </div>
+  );
+}
+
+/** What runs here, its source, and the licenses of the software of others in it. Licenses ask for both. */
+function About() {
+  const health = useHealth();
+  if (health?.kind !== "ok") return null;
+  const link = {
+    className: "about-link",
+    target: "_blank",
+    rel: "noopener noreferrer",
+  };
+  return (
+    <p className="about">
+      <span className="about-version">Workngn {health.version}</span>
+      {health.source && (
+        <a href={health.source} {...link}>
+          Source code
+        </a>
+      )}
+      <a href="/licenses.txt" {...link}>
+        Licenses
+      </a>
+    </p>
   );
 }
 

@@ -49,7 +49,7 @@ func TestTheKeyAndTheCodeStaySecret(t *testing.T) {
 	changes, people := events.New(pool), accounts.New(pool, true)
 	places, machines := workspaces.New(pool, changes), computers.New(pool, changes, people)
 	queue := runs.New(pool, changes, tickets.Rights{})
-	server := httptest.NewServer(httpapi.New(pool, people, places, channels.New(pool, changes), messages.New(pool, changes), nil, nil, projects.New(pool, changes), tickets.New(pool, changes, queue), queue, answers.New(pool, changes), machines, agents.New(pool, changes, machines), nil, nil, nil, changes, "test", nil))
+	server := httptest.NewServer(httpapi.New(pool, people, places, channels.New(pool, changes), messages.New(pool, changes), nil, nil, projects.New(pool, changes), tickets.New(pool, changes, queue), queue, answers.New(pool, changes), machines, agents.New(pool, changes, machines), nil, nil, nil, changes, "test", "", nil))
 	t.Cleanup(server.Close)
 	ana, session, err := people.SignUp(t.Context(), "Ana", "ana@example.com", "correct horse battery")
 	if err != nil {

@@ -57,6 +57,7 @@ type server struct {
 	connected  *connected.Service
 	events     *events.Log
 	version    string
+	source     string         // where the program's source is
 	trusted    []netip.Prefix // the programs in front whose X-Forwarded-For counts
 	beat       time.Duration  // how often live connections are checked
 	silence    time.Duration  // after which a computer's connection counts as lost
@@ -65,10 +66,10 @@ type server struct {
 
 // New connects every address in the API description to the code that answers it.
 // It refuses changes that another website tries to make through a signed-in person's browser.
-func New(db Pinger, accounts *accounts.Service, workspaces *workspaces.Service, channels *channels.Service, messages *messages.Service, files *files.Service, exports *export.Service, projects *projects.Service, tickets *tickets.Service, runs *runs.Service, answers *answers.Service, computers *computers.Service, agents *agents.Service, skills *skills.Service, ai *ai.Services, connected *connected.Service, events *events.Log, version string, trusted []netip.Prefix) http.Handler {
+func New(db Pinger, accounts *accounts.Service, workspaces *workspaces.Service, channels *channels.Service, messages *messages.Service, files *files.Service, exports *export.Service, projects *projects.Service, tickets *tickets.Service, runs *runs.Service, answers *answers.Service, computers *computers.Service, agents *agents.Service, skills *skills.Service, ai *ai.Services, connected *connected.Service, events *events.Log, version, source string, trusted []netip.Prefix) http.Handler {
 	return server{
 		db: db, accounts: accounts, workspaces: workspaces, channels: channels, messages: messages, files: files, exports: exports, projects: projects, tickets: tickets, runs: runs, answers: answers, computers: computers, agents: agents, skills: skills, ai: ai, connected: connected, events: events,
-		version: version, trusted: trusted, beat: 25 * time.Second, silence: time.Minute, patience: 5 * time.Second,
+		version: version, source: source, trusted: trusted, beat: 25 * time.Second, silence: time.Minute, patience: 5 * time.Second,
 	}.handler()
 }
 
@@ -107,7 +108,7 @@ func (s server) GetHealth(w http.ResponseWriter, r *http.Request) {
 		slog.Error("health check: database unavailable", "error", err) // for us, never for the browser
 		status, database = http.StatusServiceUnavailable, api.Unavailable
 	}
-	writeJSON(w, status, api.HealthResponse{Version: s.version, Database: database})
+	writeJSON(w, status, api.HealthResponse{Version: s.version, Source: s.source, Database: database})
 }
 
 func writeJSON(w http.ResponseWriter, status int, body any) {

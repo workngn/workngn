@@ -59,18 +59,18 @@ func TestHealth(t *testing.T) {
 		"working": {
 			ping: func(context.Context) error { return nil },
 			code: 200,
-			body: `{"database":"ok","version":"1.2.3"}`,
+			body: `{"database":"ok","source":"https://example.com/source","version":"1.2.3"}`,
 		},
 		"down": {
 			ping: func(context.Context) error { return errors.New("secret detail") },
 			code: 503,
-			body: `{"database":"unavailable","version":"1.2.3"}`, // no detail for the browser
-			log:  "secret detail",                                // but we can find it in the log
+			body: `{"database":"unavailable","source":"https://example.com/source","version":"1.2.3"}`, // no detail for the browser
+			log:  "secret detail",                                                                      // but we can find it in the log
 		},
 		"never answers": {
 			ping: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() },
 			code: 503,
-			body: `{"database":"unavailable","version":"1.2.3"}`,
+			body: `{"database":"unavailable","source":"https://example.com/source","version":"1.2.3"}`,
 			log:  "deadline exceeded",
 		},
 	}
@@ -82,7 +82,7 @@ func TestHealth(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 			defer cancel()
 			start := time.Now()
-			New(fakeDB{tt.ping}, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "1.2.3", nil).ServeHTTP(rec,
+			New(fakeDB{tt.ping}, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "1.2.3", "https://example.com/source", nil).ServeHTTP(rec,
 				httptest.NewRequestWithContext(ctx, "GET", "/api/v1/health", nil))
 
 			if took := time.Since(start); took >= 3*time.Second {

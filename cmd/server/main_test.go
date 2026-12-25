@@ -104,7 +104,7 @@ func TestServeAnswersAndStops(t *testing.T) {
 	}
 	body, _ := io.ReadAll(reply.Body)
 	reply.Body.Close()
-	if reply.StatusCode != 200 || strings.TrimSpace(string(body)) != `{"database":"ok","version":"dev"}` {
+	if reply.StatusCode != 200 || strings.TrimSpace(string(body)) != `{"database":"ok","source":"https://github.com/workngn/workngn","version":"dev"}` {
 		t.Fatalf("%d %s", reply.StatusCode, body)
 	}
 	// "go test" builds without the page, so this shows only that the page's part answers.

@@ -778,6 +778,20 @@ textarea {
   order: -1;
   padding: var(--w-gap-small) 0.625rem;
 }
+.about,
+.about-link {
+  color: var(--w-on-side-quiet);
+}
+.about-version {
+  flex-basis: 100%;
+}
+.about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--w-gap);
+  margin: 0;
+  font-size: var(--w-size-small);
+}
 .account-more[hidden] {
   display: none;
 }

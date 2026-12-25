@@ -3039,6 +3039,8 @@ export interface components {
         HealthResponse: {
             /** @description The server's version, or "dev" */
             version: string;
+            /** @description Where the source of this program is */
+            source: string;
             /** @enum {string} */
             database: "ok" | "unavailable";
         };

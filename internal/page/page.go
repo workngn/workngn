@@ -35,11 +35,13 @@ var types = map[string]string{
 	".webp":  "image/webp",
 	".png":   "image/png",
 	".woff2": "font/woff2",
+	".txt":   "text/plain; charset=utf-8",
 }
 
 const (
 	home   = "/index.html"
-	assets = "/assets/" // files with a hash of their content in the name
+	assets = "/assets/"      // files with a hash of their content in the name
+	others = "/licenses.txt" // of the software of others inside the program, from cmd/licenses
 )
 
 type file struct {
@@ -71,6 +73,9 @@ func Handler(built fs.FS, api http.Handler) (http.Handler, error) {
 		name, keep := home, "no-cache" // the browser asks each time, so an update shows at once
 		if strings.HasPrefix(r.URL.Path, assets) {
 			name, keep = r.URL.Path, "public, max-age=31536000, immutable" // another content has another name
+		}
+		if r.URL.Path == others {
+			name = others
 		}
 		found, ok := files[name]
 		switch {
@@ -105,6 +110,9 @@ func read(built fs.FS) (map[string]file, error) {
 	}
 	files := map[string]file{}
 	err := fs.WalkDir(built, ".", func(name string, entry fs.DirEntry, err error) error {
+		if err == nil && name == ".vite" {
+			return fs.SkipDir // what Vite says about its work, for other programs
+		}
 		if err != nil || entry.IsDir() {
 			return err
 		}

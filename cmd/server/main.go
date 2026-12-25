@@ -2,6 +2,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -274,7 +275,7 @@ func serve(ctx context.Context, settings config.Config, out io.Writer) error {
 	questions := answers.New(pool, log)
 	go checkOften(ctx, queue.Check, questions.Check, connections.Sweep)
 	go cleanUpHourly(ctx, people.CleanUp, places.CleanUp, machines.CleanUp, log.CleanUp, uploads.CleanUp, queue.CleanUp, func(ctx context.Context) error { return inbox.CleanUp(ctx, pool) })
-	requests := httpapi.New(pool, people, places, channels.New(pool, log), messages.New(pool, log), uploads, export.New(pool, uploads), projects.New(pool, log), tickets.New(pool, log, queue), queue, questions, machines, agents.New(pool, log, machines), skills.New(pool, log), services, connections, log, buildinfo.Version, settings.TrustedProxies)
+	requests := httpapi.New(pool, people, places, channels.New(pool, log), messages.New(pool, log), uploads, export.New(pool, uploads), projects.New(pool, log), tickets.New(pool, log, queue), queue, questions, machines, agents.New(pool, log, machines), skills.New(pool, log), services, connections, log, buildinfo.Version, cmp.Or(settings.SourceURL, buildinfo.Source()), settings.TrustedProxies)
 	handler, err := page.Handler(web.Built(), requests)
 	if err != nil {
 		return err

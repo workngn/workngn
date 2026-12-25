@@ -16,6 +16,7 @@ while read -r file; do
 	desktop/*) ;; # its own check starts by hand: .github/workflows/desktop.yml
 	internal/api/*) go=true generated=true browser=true ;;
 	cmd/*_test.go | internal/*_test.go | web/*_test.go) go=true ;; # not part of the programs that the browser tests start
+	cmd/licenses/*) go=true generated=true web=true website=true ;; # which licenses are allowed
 	cmd/* | internal/* | web/*.go) go=true browser=true ;;
 	web/src/api/*) generated=true web=true browser=true ;;
 	web/src/design/* | web/e2e/*) web=true website=true browser=true ;; # the website uses both

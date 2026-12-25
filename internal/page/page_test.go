@@ -21,6 +21,8 @@ func files() fstest.MapFS {
 		"assets/font-c3.woff2": {Data: []byte("font")},
 		"assets/desk-d4.webp":  {Data: []byte("picture")},
 		"assets/logo-e5.svg":   {Data: []byte("<svg/>")},
+		"licenses.txt":         {Data: []byte("MIT")},
+		".vite/licenses.json":  {Data: []byte("[]")},
 	}
 }
 
@@ -58,6 +60,8 @@ func TestAddresses(t *testing.T) {
 		{"GET", "/assets/font-c3.woff2", 200, "font", "font/woff2", forever},
 		{"GET", "/assets/desk-d4.webp", 200, "picture", "image/webp", forever},
 		{"GET", "/assets/logo-e5.svg", 200, "<svg/>", "image/svg+xml", forever},
+		{"GET", "/licenses.txt", 200, "MIT", "text/plain; charset=utf-8", "no-cache"},
+		{"GET", "/.vite/licenses.json", 200, index, "text/html; charset=utf-8", "no-cache"},
 		// From an older page, after an update. The page itself would be a wrong answer here.
 		{"GET", "/assets/index-old.js", 404, "This file doesn't exist.\n", "text/plain; charset=utf-8", "no-store"},
 		{"GET", "/assets/", 404, "This file doesn't exist.\n", "text/plain; charset=utf-8", "no-store"},

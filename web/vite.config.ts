@@ -12,6 +12,8 @@ const agent = new Agent({ keepAlive: true, timeout: 10_000 });
 
 export default defineConfig({
   plugins: [react()],
+  // The packages inside the page, with their licenses. cmd/licenses reads it, and the server never sends it.
+  build: { license: { fileName: ".vite/licenses.json" } },
   server: {
     host: "127.0.0.1", // only this computer can connect
     port: Number(PAGE_PORT),

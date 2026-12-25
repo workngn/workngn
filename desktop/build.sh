@@ -29,6 +29,8 @@ paths=("$HOME=/home" "$PWD=/app" "$(pwd -P)=/app" "$CARGO_TARGET_DIR=/target")
 flags=
 for path in "${paths[@]}"; do flags+=${flags:+$'\x1f'}--remap-path-prefix=$path; done # this sign parts them, so a path may have spaces
 export CARGO_ENCODED_RUSTFLAGS=$flags
+mkdir -p programs
+(cd .. && go run ./cmd/licenses app "$version" desktop/programs/LICENSES-OF-OTHERS.txt) # goes into the app
 mkdir -p built # Tauri's tool looks for it before build.rs can create it
 case ${1:-app} in
 app | installer)

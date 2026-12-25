@@ -8498,10 +8498,13 @@ components:
   schemas:
     HealthResponse:
       type: object
-      required: [version, database]
+      required: [version, source, database]
       properties:
         version:
           description: The server's version, or "dev"
+          type: string
+        source:
+          description: Where the source of this program is
           type: string
         database:
           type: string
