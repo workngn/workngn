@@ -46,6 +46,7 @@ var knownSecrets = []secret{
 	looks(`\bxox[abeoprs]-[A-Za-z0-9-]{10,}`, "xox"),                      // Slack
 	looks(`\b(?:AKIA|ASIA)[A-Z0-9]{16}\b`, "akia", "asia"),                // AWS
 	looks(`\bAIza[A-Za-z0-9_-]{35}`, "aiza"),                              // Google
+	looks(`\bAQ\.[A-Za-z0-9_.-]{20,}`, "aq."),                             // Google, since 2026
 	looks(`\b[rs]k_(?:live|test)_[A-Za-z0-9]{16,}`, "k_live_", "k_test_"), // Stripe
 	looks(`\bnpm_[A-Za-z0-9]{30,}`, "npm_"),
 	looks(`\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[\w-]{8,}`, "eyj"), // signed sessions

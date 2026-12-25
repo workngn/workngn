@@ -38,10 +38,11 @@ type Runner struct {
 	find    func(name string) (string, error) // where a program is
 	checked time.Time                         // when keepTools last looked
 
-	wake     chan struct{} // the server has something to do for us
-	keys     apikey.Place  // where the person's API key lies. Nil until there is a real place
-	usedKeys *usedKeys
-	codexOn  bool // see tool.CodexIsOn
+	wake      chan struct{} // the server has something to do for us
+	keys      apikey.Place  // where the person's API key lies. Nil until there is a real place
+	otherKeys apikey.Place  // where their key of OpenAI or Google lies, for OpenCode. Nil too
+	usedKeys  *usedKeys
+	codexOn   bool // see tool.CodexIsOn
 
 	openCodeOn bool // see tool.OpenCodeIsOn
 

@@ -1,10 +1,13 @@
 package runner
 
 import (
+	"context"
 	"errors"
 	"strings"
 
 	"workbench/internal/api"
+	"workbench/internal/runner/codex"
+	"workbench/internal/runner/opencode"
 	"workbench/internal/runner/tool"
 )
 
@@ -61,15 +64,28 @@ func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error
 var errNoAIService = errors.New("the owner of this computer hasn't chosen an AI service for OpenCode yet. To choose one, type there: workbench-runner opencode <address> <model>")
 
 // madeUpKey is all that the pretend Codex gets. The person's own key is one of Anthropic, so it must never go to
-// OpenAI. Before the real Codex can start, a computer must be able to keep a second key.
+// OpenAI. The key in company_key.go is only for OpenCode so far.
 const madeUpKey = "pretend-key-that-opens-nothing"
 
-// keyFor returns the key that a coding tool gets, or nil. OpenCode never gets one, so it can only ask a program on this
-// computer: for the address of a company, it refuses to start without a key.
-func (r *Runner) keyFor(coding tool.Tool) func() string {
-	if coding.Name() != tool.Codex {
-		return nil
+// keyFor returns the key that a run with this tool needs, or nil. A company gets only a key of its own, and a program on
+// this computer gets none. Without the right key, nothing starts.
+func (r *Runner) keyFor(ctx context.Context, coding tool.Tool) (func() string, error) {
+	key := ""
+	switch coding := coding.(type) {
+	case codex.Tool:
+		key = madeUpKey
+		r.usedKeys.add(key) // so it's hidden and looked for everywhere, as a real one
+	case opencode.Tool:
+		company := coding.Company()
+		if company == "" {
+			return nil, nil
+		}
+		var err error
+		if key, err = r.keyOf(ctx, company); err != nil {
+			return nil, err
+		}
+	default:
+		return nil, nil
 	}
-	r.usedKeys.add(madeUpKey) // so it's hidden and looked for everywhere, as a real one
-	return func() string { return madeUpKey }
+	return func() string { return key }, nil
 }

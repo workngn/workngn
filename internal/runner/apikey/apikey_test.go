@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"workbench/internal/prices"
 	"workbench/internal/runner/apikey"
 	"workbench/internal/runner/apikey/pretend"
 )
@@ -69,5 +70,60 @@ func TestABrokenPlace(t *testing.T) {
 	}
 	if _, err := apikey.Read(t.Context(), nil); !errors.Is(err, apikey.ErrNoKey) {
 		t.Errorf("without a place: %v", err)
+	}
+}
+
+const (
+	openAIKey = "sk-proj-made-up_KEY-0123456789"
+	googleKey = "AIzaMadeUp_KEY-0123456789012345678901-x"
+)
+
+func TestTheKeyOfAnotherCompany(t *testing.T) {
+	t.Parallel()
+	place := &pretend.Place{}
+	reads := func(of prices.Company, key string) {
+		t.Helper()
+		if gotOf, got, err := apikey.ReadOther(t.Context(), place); gotOf != of || got != key || err != nil {
+			t.Errorf("%q %q %v", gotOf, got, err)
+		}
+	}
+	for _, one := range []struct {
+		of  prices.Company
+		key string
+	}{{prices.OpenAI, openAIKey}, {prices.OpenAI, "sk-" + strings.Repeat("a", 48)}, {prices.OpenAI, "sk-svcacct-" + strings.Repeat("a", 150)}, {prices.Google, googleKey}, {prices.Google, "AQ.made-up_KEY-0123456789"}} {
+		if err := apikey.SaveFor(t.Context(), place, one.of, one.key); err != nil {
+			t.Fatal(one.of, err)
+		}
+		reads(one.of, one.key)
+	}
+	last := "AQ.made-up_KEY-0123456789"
+	for _, strange := range []struct {
+		of  prices.Company
+		key string
+	}{
+		{prices.OpenAI, googleKey}, {prices.Google, openAIKey}, {prices.OpenAI, key}, {prices.Anthropic, key}, {"openai ", openAIKey}, {"", openAIKey}, {prices.OpenAI, ""},
+		{prices.OpenAI, "sk-admin-" + strings.Repeat("a", 60)}, {prices.OpenAI, openAIKey + "\nX: y"}, {prices.OpenAI, openAIKey + " "}, {prices.Google, googleKey + "\r"}, {prices.Google, googleKey + "é"},
+	} {
+		if err := apikey.SaveFor(t.Context(), place, strange.of, strange.key); !errors.Is(err, apikey.ErrOtherKey) || strange.key != "" && strings.Contains(err.Error(), strange.key) {
+			t.Errorf("%q %q: %v", strange.of, strange.key, err)
+		}
+	}
+	reads(prices.Google, last)
+
+	place.Forgetful = true
+	if err := apikey.SaveFor(t.Context(), place, prices.OpenAI, openAIKey); !errors.Is(err, apikey.ErrUnread) {
+		t.Errorf("the old key stayed, but: %v", err)
+	}
+	place.Forgetful = false
+	for _, text := range []string{openAIKey, key, "google " + openAIKey, "anthropic " + key, "openai  " + openAIKey} { // somebody else wrote it
+		if err := place.Save(t.Context(), text); err != nil {
+			t.Fatal(err)
+		}
+		if of, got, err := apikey.ReadOther(t.Context(), place); of != "" || got != "" || !errors.Is(err, apikey.ErrUnread) {
+			t.Errorf("%q: %q %q %v", text, of, got, err)
+		}
+	}
+	if _, _, err := apikey.ReadOther(t.Context(), nil); !errors.Is(err, apikey.ErrNoKey) {
+		t.Error(err)
 	}
 }

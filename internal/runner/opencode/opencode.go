@@ -54,6 +54,16 @@ type Tool struct {
 	listen    func(network, address string) (net.Listener, error) // nil means net.Listen
 }
 
+// Company says whose key a run needs. It's empty for a program on this computer.
+func (t Tool) Company() prices.Company { return t.known()[strings.TrimRight(t.Address, "/")] }
+
+func (t Tool) known() map[string]prices.Company {
+	if t.companies != nil {
+		return t.companies
+	}
+	return companies
+}
+
 func (Tool) Name() tool.Name { return tool.OpenCode }
 
 func (Tool) ProjectFiles() []string { return []string{"AGENTS.md"} }
@@ -209,11 +219,7 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 	if asked.Level != "" {
 		return nil, fmt.Errorf("%w yet: a thinking level", tool.ErrCannot)
 	}
-	known := t.companies
-	if known == nil {
-		known = companies
-	}
-	service, err := serviceFor(t.Address, cmp.Or(asked.Model, t.Model), known, time.Now())
+	service, err := serviceFor(t.Address, cmp.Or(asked.Model, t.Model), t.known(), time.Now())
 	if err != nil {
 		return nil, err
 	}

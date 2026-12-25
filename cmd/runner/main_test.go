@@ -92,3 +92,17 @@ func TestNothingAboutOpenCode(t *testing.T) {
 		t.Errorf("code=%d err=%q", code, errOut.String())
 	}
 }
+
+// Whatever stands after "opencode key" could be a key, so only three words go on.
+func TestNoCompanyKeyInACommand(t *testing.T) {
+	for _, args := range [][]string{{"key"}, {"key", "hunter2"}, {"key", "openai", "hunter2"}, {"key", "anthropic"}, {"key", "--delete", "openai"}} {
+		if goodOpenCodeKey(args) {
+			t.Errorf("%v goes on", args)
+		}
+	}
+	for _, word := range []string{"openai", "google", "--delete"} {
+		if !goodOpenCodeKey([]string{"key", word}) {
+			t.Errorf("%s is refused", word)
+		}
+	}
+}

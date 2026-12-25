@@ -178,14 +178,10 @@ func TestATicketWithOpenCode(t *testing.T) {
 	}
 }
 
-// Neither the person's key nor one for Codex reaches OpenCode, so a company as the AI service is refused.
-func TestOpenCodeGetsNoKey(t *testing.T) {
+// A company can't be chosen yet, also not by hand.
+func TestNoCompanyForOpenCodeYet(t *testing.T) {
 	w, _ := openCodeProject(t)
 	w.allowOpenCode()
-	company := aiService{Address: "https://api.openai.com/v1", Model: "gpt-6.1-sol"}
-	if w.runner.keyFor(w.runner.openCode(company)) != nil {
-		t.Error("it gets a key")
-	}
 	write(t, w.runner.openCodeAIPath(), `{"address":"https://api.openai.com/v1","model":"gpt-6.1-sol"}`) // by hand
 	if _, err := w.runner.codingFor(withOpenCode(aRun), rules{OpenCode: true}); err == nil || !strings.Contains(err.Error(), "a program on this computer") {
 		t.Error(err)
