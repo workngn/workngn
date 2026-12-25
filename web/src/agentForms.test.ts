@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { createAgentForms, newAgent } from "./agentForms";
+import { changedAgent, createAgentForms, newAgent } from "./agentForms";
 import type { Agent, AgentResult } from "./agents";
 import { createUnsaved, onLateSave } from "./unsaved";
 
@@ -234,4 +234,16 @@ test("what someone begins during a save is compared with what they saw, not with
   expect(api.change).toHaveBeenLastCalledWith("7", {
     instructions: { from: "Run the tests.", to: "Mine." },
   });
+});
+
+test("cancelling asks only while an agent field differs from its saved value", () => {
+  const { forms } = setup();
+  const changed = () => changedAgent(forms.read(newAgent).typed, claude);
+  expect(changed()).toBe(false);
+  forms.edit(newAgent, "level", "high", "");
+  expect(changed()).toBe(true);
+  forms.edit(newAgent, "level", "", "");
+  expect(changed()).toBe(false);
+  forms.edit(newAgent, "instructions", "", claude.instructions);
+  expect(changed()).toBe(true);
 });

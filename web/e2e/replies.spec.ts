@@ -60,6 +60,7 @@ test("replies that Bo couldn't send, or didn't finish, never vanish", async ({
   await unsent.click();
   await expect(bos.panel.getByText("Lost?")).toBeVisible();
   await bo.button("Discard").click();
+  await bo.button("Discard message").click();
   await close(bo);
   await expect(bos.panel).toHaveCount(0);
   await expect(unsent).toHaveCount(0);

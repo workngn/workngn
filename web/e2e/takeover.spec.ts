@@ -58,6 +58,11 @@ test("Bo's old tab says who signed in, and gives Bo's texts back only to Bo", as
   await expect(bo.writeBox).toHaveValue("Half a thought");
   await expect(bo.button("Discard text")).toBeInViewport(); // also in a long channel
   await bo.button("Discard text").click();
+  await expect(bo.page.getByText("Discard 1 unsaved text?")).toBeVisible();
+  await bo.button("Keep text").click();
+  await expect(bo.page.getByLabel("Edit message")).toHaveValue("Hello, edited");
+  await bo.button("Discard text").click();
+  await bo.button("Discard text").click();
   await expect(bo.page.getByLabel("Text you didn't save")).toHaveCount(0);
 });
 

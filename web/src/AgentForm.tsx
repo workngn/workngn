@@ -14,9 +14,10 @@ import {
   useAgents,
   useOwnComputers,
 } from "./AgentsPage";
-import { newAgent } from "./agentForms";
+import { changedAgent, newAgent } from "./agentForms";
 import type { Agent } from "./agents";
 import { type CodingTool, type Computer, toolNames } from "./computers";
+import { CancelChanges, Discard } from "./Discard";
 import {
   Button,
   Buttons,
@@ -349,13 +350,11 @@ function AgentForm(props: FormProps) {
           <Button ref={button} type="submit" kind="main" aria-disabled={busy}>
             {agent ? "Save changes" : "Create agent"}
           </Button>
-          <Link
-            className="w-button"
+          <CancelChanges
+            changed={changedAgent(typed, saved)}
             to={agent ? `${base}/agents/${agent.id}` : `${base}/agents`}
-            onClick={() => forms.discard(key)}
-          >
-            Cancel
-          </Link>
+            onDiscard={() => forms.discard(key)}
+          />
         </Buttons>
       </form>
     </>
@@ -382,7 +381,12 @@ function Conflict(props: {
       </Fact>
       <Buttons>
         <Button onClick={props.onKeep}>Keep my {what}</Button>
-        <Button onClick={props.onUse}>Use the saved {what}</Button>
+        <Discard
+          label={`Use the saved ${what}`}
+          question={`Replace your unsaved ${what} with the saved ${what}?`}
+          keep="Keep editing"
+          onDiscard={props.onUse}
+        />
       </Buttons>
     </fieldset>
   );

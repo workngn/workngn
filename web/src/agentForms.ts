@@ -209,3 +209,12 @@ function excess(text = "", what: string, limit: number) {
   if (length <= limit) return undefined;
   return `That's ${length.toLocaleString("en")} characters. ${what} can have ${limit.toLocaleString("en")}.`;
 }
+
+export function changedAgent(
+  typed: AgentFormState["typed"],
+  saved: Record<FieldName, string>,
+) {
+  return (Object.keys(typed) as FieldName[]).some(
+    (field) => typed[field] && typed[field].to !== saved[field],
+  );
+}

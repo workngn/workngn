@@ -18,6 +18,13 @@ test("retry and discard return to the box where Ana wrote", {
     await box.press("Enter");
     for (const name of ["Try again", "Discard"]) {
       await ana.button(name).press("Enter");
+      if (name === "Discard") {
+        await expect(ana.button("Keep message")).toBeFocused();
+        await ana.button("Keep message").press("Escape");
+        await expect(ana.button("Discard")).toBeFocused();
+        await ana.button("Discard").press("Enter");
+        await ana.button("Discard message").press("Enter");
+      }
       await expect(box).toBeFocused();
     }
   }

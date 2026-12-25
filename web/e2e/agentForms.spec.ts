@@ -100,8 +100,15 @@ test("a draft waits while someone looks at other pages", async ({
   await link(ana, "See your changes").click();
   await expect(textOf(ana)).toHaveValue("Be kind.");
   await link(ana, "Cancel").click(); // the one way to throw it away
+  await ana.button("Keep editing").click();
+  await expect(textOf(ana)).toHaveValue("Be kind.");
+  await link(ana, "Cancel").click();
+  await ana.button("Discard changes").click();
   await expect(ana.heading("Claude Agent")).toBeVisible();
   await expect(main(ana)).not.toContainText("aren't saved");
+  await link(ana, "Edit agent").click();
+  await link(ana, "Cancel").click();
+  await expect(ana.heading("Claude Agent")).toBeVisible();
   await openNew(ana);
   await expect(nameOf(ana)).toHaveValue("");
 });
@@ -179,6 +186,10 @@ test("an old tab doesn't overwrite what a newer one saved", async ({
   });
   await expect(versions).toContainText("Newer");
   await expect(textOf(ana)).toHaveValue("From this tab");
+  await ana.button("Use the saved instructions").click();
+  await ana.button("Keep editing").click();
+  await expect(textOf(ana)).toHaveValue("From this tab");
+  await ana.button("Use the saved instructions").click();
   await ana.button("Use the saved instructions").click();
   await expect(textOf(ana)).toHaveValue("Newer");
   await expect(ana.button("Save changes")).toBeFocused();

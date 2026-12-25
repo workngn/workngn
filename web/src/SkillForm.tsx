@@ -5,14 +5,20 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import { Navigate, useNavigate, useParams } from "react-router";
+import { CancelChanges, Discard } from "./Discard";
 import { Button, Buttons, Disclosure, Field, LongField, Note } from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { CantShow, Loading } from "./NotLoaded";
 import { skillWarning } from "./SkillPage";
 import { type SkillProps, SkillsProblem, useSkills } from "./SkillsPage";
 import { SkillTexts, useVersion } from "./SkillTexts";
-import { emptyContent, newSkill } from "./skillForms";
+import {
+  changedFile,
+  changedSkill,
+  emptyContent,
+  newSkill,
+} from "./skillForms";
 import type { Skill, SkillFile, SkillVersion } from "./skills";
 
 export const nameHint =
@@ -178,14 +184,17 @@ function SkillForm(props: FormProps) {
               spellCheck={false}
             />
             <Buttons>
-              <Button
-                onClick={() => {
+              <Discard
+                key={content.files.length}
+                label={`Remove file ${i + 1}`}
+                question={`Remove file ${i + 1} and discard its unsaved changes?`}
+                keep="Keep file"
+                when={changedFile(file, draft?.saved ?? now.content)}
+                onDiscard={() => {
                   setFiles(content.files.filter((_, at) => at !== i));
                   add.current?.focus();
                 }}
-              >
-                Remove file {i + 1}
-              </Button>
+              />
             </Buttons>
           </fieldset>
         ))}
@@ -215,14 +224,17 @@ function SkillForm(props: FormProps) {
               >
                 Keep my text
               </Button>
-              <Button
-                onClick={() => {
+              <Discard
+                key={newer.from}
+                label={`Use version ${newer.from}`}
+                question={`Discard your changes and use version ${newer.from}?`}
+                keep="Keep editing"
+                when={changedSkill(draft)}
+                onDiscard={() => {
                   forms.discard(key);
                   button.current?.focus();
                 }}
-              >
-                Use version {newer.from}
-              </Button>
+              />
             </Buttons>
           </fieldset>
         )}
@@ -234,13 +246,11 @@ function SkillForm(props: FormProps) {
           <Button ref={button} type="submit" kind="main" aria-disabled={busy}>
             {skill ? "Save new version" : "Save skill"}
           </Button>
-          <Link
-            className="w-button"
+          <CancelChanges
+            changed={changedSkill(draft)}
             to={skill ? `${base}/skills/${skill.id}` : `${base}/skills`}
-            onClick={() => forms.discard(key)}
-          >
-            Cancel
-          </Link>
+            onDiscard={() => forms.discard(key)}
+          />
         </Buttons>
       </form>
     </>

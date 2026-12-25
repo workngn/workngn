@@ -1,4 +1,5 @@
-import { Button, Buttons, LongField, Note } from "./design";
+import { Discard } from "./Discard";
+import { Buttons, LongField, Note } from "./design";
 import type { Typed } from "./unsaved";
 
 type Props = { texts: readonly Typed[]; onDiscard: () => void };
@@ -17,7 +18,13 @@ export function KeptText({ texts, onDiscard }: Props) {
         <LongField key={index} label={label} readOnly value={text} rows={2} />
       ))}
       <Buttons>
-        <Button onClick={onDiscard}>Discard text</Button>
+        <Discard
+          key={texts.length}
+          label="Discard text"
+          question={`Discard ${texts.length} unsaved ${texts.length === 1 ? "text" : "texts"}?`}
+          keep="Keep text"
+          onDiscard={onDiscard}
+        />
       </Buttons>
     </section>
   );
