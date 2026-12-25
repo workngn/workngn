@@ -44,6 +44,7 @@ import {
   sentWords,
   stateWords,
 } from "./runWords";
+import { sentWhen } from "./sentWhen";
 import { saidBy, seenWords } from "./summaryWords";
 import type {
   Run,
@@ -415,10 +416,11 @@ function OneRun({ run, now, open, reason, action, children }: OneRunProps) {
         {children}
       </>
     );
+  const at = run.endedAt ?? run.createdAt;
   return (
     <RunFold
       {...head}
-      detail={timeFormat.format(new Date(run.endedAt ?? run.createdAt))}
+      detail={<time dateTime={at}>{sentWhen(new Date(at))}</time>}
       reason={reason}
       more={took ? `${started}. It ended ${took}.` : started}
     >
@@ -426,13 +428,6 @@ function OneRun({ run, now, open, reason, action, children }: OneRunProps) {
     </RunFold>
   );
 }
-
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 function Summary(props: { run: Run; summary: NonNullable<Run["summary"]> }) {
   const { run, summary } = props;

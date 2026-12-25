@@ -16,6 +16,7 @@ import type { Live } from "./live";
 import { RunTalk, useTalk } from "./RunTalk";
 import { runAnchor } from "./runWords";
 import { NothingToSend, SendBack } from "./SendBack";
+import { sentWhen } from "./sentWhen";
 import type { Run, Ticket, Tickets } from "./tickets";
 import "./changes.css";
 
@@ -68,7 +69,9 @@ export function RunDecision(props: Props) {
             Accepted by {run.accepted.person.name}
           </h2>
           <p className="changes-hint">
-            {timeFormat.format(new Date(run.accepted.acceptedAt))}
+            <time dateTime={run.accepted.acceptedAt}>
+              {sentWhen(new Date(run.accepted.acceptedAt))}
+            </time>
           </p>
           <Merging
             run={run}
@@ -296,10 +299,3 @@ function Merging(props: { run: Run; accountId: string; wentOn: boolean }) {
     </>
   );
 }
-
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-});
