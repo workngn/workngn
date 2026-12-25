@@ -3,7 +3,7 @@ import { Link, useLocation } from "react-router";
 import { BrandSide } from "./BrandSide";
 import { Button, Note } from "./design";
 import { codeFromHash, createInvitations, type LookUp } from "./invitations";
-import { SignUp } from "./SignInPages";
+import { InvitedBy, SignUp } from "./SignInPages";
 import type { Account, Session } from "./session";
 import { useAnswer } from "./useAnswer";
 import { useSubmit } from "./useSubmit";
@@ -53,7 +53,7 @@ export function JoinAsNewPerson(props: NewPersonProps) {
     <SignUp
       session={session}
       notice={notice}
-      invitation={{ code, workspaceName: found.workspaceName }}
+      invitation={{ ...found, code }}
       onDone={async (account) => {
         // The account already belongs to the workspace. This only finds its address.
         const own = createInvitations(origin, account.id, nothing);
@@ -95,6 +95,9 @@ export function JoinAsMyself({
     <div className="stack">
       <title>{`Join ${found.workspaceName} – Workngn`}</title>
       <h1>Join {found.workspaceName}</h1>
+      {found.invitedBy && (
+        <InvitedBy name={found.invitedBy} to={found.workspaceName} />
+      )}
       <p>
         You'll join as {account.name} ({account.email}). To use another account,
         sign out first.

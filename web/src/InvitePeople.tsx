@@ -4,6 +4,7 @@ import {
   createInvitations,
   type InvitationList,
   inviteLink,
+  opensOnlyHere,
 } from "./invitations";
 import type { Live } from "./live";
 import { keepsTrying } from "./NotLoaded";
@@ -103,6 +104,13 @@ export function InvitePeople(props: Props) {
         Anyone who has the link can join as a member. A link works for 7 days,
         and you can cancel it at any time.
       </p>
+      {opensOnlyHere(window.location.hostname) && (
+        <Note kind="warning">
+          Only this computer can open a link made here, because Workngn is open
+          at {window.location.host}. To invite others, open Workngn at an
+          address that they can reach, and make the link there.
+        </Note>
+      )}
       <form onSubmit={submit}>
         <Button type="submit" kind="main" aria-disabled={busy}>
           Create invite link

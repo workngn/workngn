@@ -98,18 +98,28 @@ func (s *Service) CancelInvitation(ctx context.Context, workspace Workspace, use
 	return nil
 }
 
-// LookUp returns the name of the workspace a link is for.
-func (s *Service) LookUp(ctx context.Context, code string) (name string, err error) {
-	err = s.db.QueryRow(ctx, `
-		SELECT w.name FROM invitations AS i JOIN workspaces AS w ON w.id = i.workspace_id
-		WHERE i.code_hash = $1 AND i.expires_at > now()`, hashCode(code)).Scan(&name)
+// InvitedTo is what everyone who has a link may know before they join.
+type InvitedTo struct {
+	WorkspaceName string
+	InvitedBy     string // a person's name, or "" once they have left the workspace
+}
+
+// LookUp says which workspace a link is for, and who made it.
+func (s *Service) LookUp(ctx context.Context, code string) (InvitedTo, error) {
+	var to InvitedTo
+	err := s.db.QueryRow(ctx, `
+		SELECT w.name, coalesce(u.name, '')
+		FROM invitations AS i JOIN workspaces AS w ON w.id = i.workspace_id
+		LEFT JOIN members AS m ON m.workspace_id = i.workspace_id AND m.user_id = i.created_by AND m.removed_at IS NULL
+		LEFT JOIN users AS u ON u.id = m.user_id
+		WHERE i.code_hash = $1 AND i.expires_at > now()`, hashCode(code)).Scan(&to.WorkspaceName, &to.InvitedBy)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return "", ErrInvitationEnded
+		return InvitedTo{}, ErrInvitationEnded
 	}
 	if err != nil {
-		return "", fmt.Errorf("look up invitation: %w", err)
+		return InvitedTo{}, fmt.Errorf("look up invitation: %w", err)
 	}
-	return name, nil
+	return to, nil
 }
 
 // Join makes a person a member. Someone who already belongs to the workspace keeps their role.

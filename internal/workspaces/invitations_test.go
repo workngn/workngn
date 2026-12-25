@@ -24,8 +24,8 @@ func TestInvitationsLetPeopleJoin(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM invitations WHERE code_hash = $1", []byte(code)).Scan(&stored); err != nil || stored != 0 {
 		t.Errorf("the secret code itself is stored: %d %v", stored, err)
 	}
-	if name, err := service.LookUp(t.Context(), code); err != nil || name != "Acme" {
-		t.Errorf("%q %v", name, err)
+	if to, err := service.LookUp(t.Context(), code); err != nil || to != (InvitedTo{"Acme", "ana"}) {
+		t.Errorf("%+v %v", to, err)
 	}
 	for _, person := range []string{bo, cy, bo} { // one link works for many, and twice changes nothing
 		if got, err := service.Join(t.Context(), code, person); err != nil || got != (Workspace{ID: acme.ID, Name: "Acme", Role: Member}) {
@@ -37,6 +37,25 @@ func TestInvitationsLetPeopleJoin(t *testing.T) {
 	}
 	if got, err := service.Join(t.Context(), code, ana); err != nil || got.Role != Owner {
 		t.Errorf("an owner who opens their own link became %+v %v", got, err)
+	}
+}
+
+// A removal ends the links, but one that was made at the same moment can stay. It doesn't name the person any more.
+func TestALinkNamesOnlySomeoneWhoIsStillThere(t *testing.T) {
+	t.Parallel()
+	service, pool := newService(t)
+	ana := addUser(t, pool, "ana")
+	acme, other := create(t, service, ana, "Acme"), create(t, service, ana, "Other")
+	_, code := invite(t, service, acme, ana)
+	_, elsewhere := invite(t, service, other, ana)
+	if _, err := pool.Exec(t.Context(), "UPDATE members SET removed_at = now() WHERE workspace_id = $1 AND user_id = $2", acme.ID, ana); err != nil {
+		t.Fatal(err)
+	}
+	if to, err := service.LookUp(t.Context(), code); err != nil || to != (InvitedTo{"Acme", ""}) {
+		t.Errorf("%+v %v", to, err)
+	}
+	if to, err := service.LookUp(t.Context(), elsewhere); err != nil || to != (InvitedTo{"Other", "ana"}) {
+		t.Errorf("in the other workspace: %+v %v", to, err)
 	}
 }
 
@@ -245,8 +264,8 @@ func TestARemovalEndsAllLinksOfTheWorkspace(t *testing.T) {
 	if err := service.Remove(t.Context(), acme, ana, ana); !errors.Is(err, ErrLastOwner) {
 		t.Fatalf("err=%v, want ErrLastOwner", err)
 	}
-	if name, err := service.LookUp(t.Context(), first); err != nil || name != "Acme" {
-		t.Errorf("after refused removals: %q %v", name, err)
+	if to, err := service.LookUp(t.Context(), first); err != nil || to.WorkspaceName != "Acme" {
+		t.Errorf("after refused removals: %+v %v", to, err)
 	}
 
 	if err := service.Remove(t.Context(), acme, ana, bo); err != nil {

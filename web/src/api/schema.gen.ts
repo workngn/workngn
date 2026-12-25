@@ -3029,7 +3029,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Which workspace is this link for? Works without signing in */
+        /** Which workspace is this link for, and who made it? Works without signing in */
         post: operations["lookUpInvitation"];
         delete?: never;
         options?: never;
@@ -3550,6 +3550,8 @@ export interface components {
         };
         InvitedTo: {
             workspaceName: string;
+            /** @description The name of the person who made the link. Missing once they have left the workspace */
+            invitedBy?: string;
         };
         Channel: {
             id: string;

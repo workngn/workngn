@@ -8473,7 +8473,7 @@ paths:
   /api/v1/invitations/look-up:
     post:
       operationId: lookUpInvitation
-      summary: Which workspace is this link for? Works without signing in
+      summary: Which workspace is this link for, and who made it? Works without signing in
       requestBody:
         required: true
         content:
@@ -9591,6 +9591,9 @@ components:
       properties:
         workspaceName:
           type: string
+        invitedBy:
+          type: string
+          description: The name of the person who made the link. Missing once they have left the workspace
 
     Channel:
       type: object
