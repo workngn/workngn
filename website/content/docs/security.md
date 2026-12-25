@@ -6,7 +6,7 @@ group: server
 order: 5
 ---
 
-Workngn runs on your own server. Everything below happens there. The server sends no usage data to us or to anyone.
+Workngn runs on your own server. The server sends no usage data to us or to anyone.
 
 ## What the server stores
 
@@ -17,6 +17,15 @@ Workngn runs on your own server. Everything below happens there. The server send
 - **Keys of AI services** that an owner connected. They are encrypted with a key that only the server has.
 
 The person who runs the server can read its database and files. Choose that person as you would for your team's email.
+
+## What the browser remembers
+
+**On a shared computer, use a private window and close all private windows when you finish.** Signing out leaves some things behind.
+
+- **Sign-in.** A cookie keeps you signed in for 30 days after your last use. Choosing "Sign out" removes the cookie and clears your drafts from that tab's memory.
+- **Local storage.** Workngn keeps the IDs of your last 20 places per workspace until you sign out. Your theme and your preferred view of code changes stay until you change them or clear site data. Up to 200 inbox item IDs also stay until newer ones replace them or you clear site data. They keep tabs from showing the same notification twice.
+- **Cache.** Signing out leaves the browser's cache alone. It can reuse the site's scripts, styles, fonts and pictures for a year. It can keep the page and attachments you open until it clears them, but must check with the server before using them again. Workngn tells the browser not to cache messages or tickets and uses no service worker.
+- **History.** The browser's history keeps the address and title of each page you opened, also after you sign out. A title can hold the name of a channel, project or person, or the title of a ticket. What you searched for isn't in the address. It stays with the tab until you close it.
 
 ## Who sees what
 
