@@ -1,0 +1,61 @@
+# Builds the installers of the desktop app for the Mac. release.yml starts it for a version, and a person can start it by
+# hand to try it, under "Actions" on GitHub. It publishes nothing and signs nothing: the installers wait beside the run.
+name: Desktop app for the Mac
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      kinds: # a list, such as '["apple"]'
+        type: string
+        default: '["apple","intel"]'
+      cache: # a release takes nothing from other runs
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The number of the release, such as 0.1.0. It must stand in desktop/tauri.conf.json and desktop/Cargo.toml
+        required: true
+
+# It can read the code and change nothing.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  mac:
+    name: Mac with ${{ matrix.kind }}
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(inputs.kinds || '["apple","intel"]') }}
+    runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        with:
+          go: desktop-mac-${{ matrix.kind }}
+          web: true
+          cache: ${{ inputs.cache || false }}
+      - run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
+      - run: pnpm install --frozen-lockfile --ignore-workspace
+        working-directory: desktop/tool
+      - run: WORKNGN_VERSION=${VERSION#v} desktop/build.sh installer
+        env:
+          VERSION: ${{ inputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-mac-${{ matrix.kind }}
+          path: desktop/target/installer/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
