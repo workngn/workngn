@@ -8,17 +8,23 @@ order: 9
 
 AI help writes summaries and drafts tickets. It's off until an owner of the workspace turns it on, and everything else works without it. It has nothing to do with [agents](/docs/agents/): they work on a computer, with a key of their own.
 
+We have built and tested AI help with pretend services only. Nobody has tried it with a real one yet, so start with a small limit and look at the first answers closely.
+
 ## Turn it on
 
 Only owners can do this. You need an API key from the AI company, and every request costs money on it.
 
-1. Open "AI help" in the menu and choose "Connect a service". Anthropic, OpenAI, Google and services that accept the OpenAI format are possible.
+1. Open "AI help" in the menu and choose "Connect a service". Anthropic, OpenAI, Google and services that accept the OpenAI format are possible. The page says what each company does with the text. With Google, use a key from a paid account: what a free key sends improves Google's products, and people there may read it.
 2. Paste the key. It's stored encrypted, and nobody can see it again.
 3. Choose the "Test" button of the service. If the key works, the models appear. Pick one and choose "Ask this model", to see whether it answers. If we don't know what a model costs, the page asks for its price first.
 4. AI help stops at an estimated US$50 a month. For another amount, choose "Change limit" under "Use of AI help".
 5. Under "Summaries" or "Ticket drafts", choose the button that sets it up with your service. Pick a model, read what it means, and turn it on. The cheapest model is first.
 
 Each kind has its own switch and can use another service. A message in #general tells everyone when you turn one on. For another model, choose "Change model": private channels keep their choice.
+
+To use a model in your own network, choose "Compatible service" and enter its address. The person who runs the server must allow that address first, with `AI_LOCAL_SERVICES` in the [settings](/docs/settings/). If the model costs nothing, enter 0 as its price.
+
+To change a key, choose "Replace key". AI help stays on, except with a new address: then an owner has to turn it on again.
 
 If the page says that a `SECRETS_KEY` is missing, the person who runs the server has to add one first. With Docker, the first start creates it.
 
@@ -27,14 +33,16 @@ If the page says that a `SECRETS_KEY` is missing, the person who runs the server
 - **A thread:** open it in a channel and choose "Summarize".
 - **A channel:** when at least five messages are new, choose "Summarize new messages".
 
-The page asks before it sends anything, and names the company. The summary says what it's about, what was decided and what is still open. Each point leads to its messages. Only you can see the summary, and it can be wrong, so check what matters.
+The page asks first, and names the company. Your yes also counts for other threads, and in the same way for other channels, until you reload the page or an owner chooses another service. The summary says what it's about, what was decided and what is still open. Each point leads to its messages. Only you can see the summary, and it can be wrong, so check what matters. If the text is too long, the newest messages count, and the summary says how many.
+
+Nothing stores the summary. It's gone when you reload the page, or when someone deletes a message that it was made from.
 
 ## Draft a ticket
 
 The thread needs a project whose home is a public channel. In a private channel, the project's home must be that channel.
 
 1. Open a thread in a channel and choose "Draft with AI".
-2. Read what is sent, and say yes.
+2. Read what is sent, and say yes. That also counts for drafts from other threads, until you reload the page.
 3. Change the title, the description, the priority and the labels as you like.
 4. Choose "Create ticket". Before that, nothing is created.
 
@@ -49,7 +57,7 @@ Private channels are left out until both of these are done:
 
 A message in the channel then tells everyone in it, and "AI help is on" stays at the top. From then on, everyone there can ask for summaries and drafts, also about earlier messages. Everyone there can also turn it off again. Whenever it goes off, also because of an owner, a message in the channel says so and who did it.
 
-If an owner changes the service or turns on another kind of help, someone in the channel has to say yes again. If an owner chooses "Leave private channels out", AI help goes off in all of them.
+If an owner chooses another service, or turns a kind of help off and on again, someone in the channel has to turn it on again too. A new kind of help also needs a yes there. If an owner chooses "Leave private channels out", AI help goes off in all of them.
 
 Owners don't see which private channels use AI help, unless they are in them. Under "Use of AI help" they see who asked and what it cost, but not where.
 
@@ -61,7 +69,7 @@ Only when somebody asks, and only from public channels and from private channels
 
 Under "Use of AI help", owners see what AI help cost by person, service and model. Everyone else sees their own use.
 
-All of AI help shares one limit for each month, at first an estimated US$50. "Change limit" changes it. Owners are told at 80%. A request that could go over the limit isn't sent, so AI help stops a little before it, until the next month or until an owner raises the limit. If the connection breaks and we don't know what a request cost, it counts with its highest possible cost. These are estimates, and only the company knows the real bill, so set a limit there too.
+All of AI help shares one limit for each month, at first an estimated US$50. "Change limit" changes it. Owners are told at 80%. A request that could go over the limit isn't sent, so AI help stops a little before it, until the next month or until an owner raises the limit. If the connection breaks and we don't know what a request cost, it counts with its highest possible cost. These are estimates, and only the company knows the real bill, so set a limit there too. A new month starts at midnight in UTC. Tests of a model count as well.
 
 ## Turn it all off
 
