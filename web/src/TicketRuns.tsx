@@ -66,7 +66,11 @@ export function useAgents(api: Agents, live: Live): Agent[] {
   useEffect(
     () =>
       live.subscribe((news) => {
-        if (["agents", "computers", "members", "reload"].includes(news.kind))
+        if (
+          ["agents", "computers", "members", "reload", "back"].includes(
+            news.kind,
+          )
+        )
           reload();
       }),
     [live, reload],
@@ -80,7 +84,7 @@ export function useComputers(api: Pick<Computers, "list">, live: Live) {
   useEffect(
     () =>
       live.subscribe((news) => {
-        if (["computers", "reload"].includes(news.kind)) reload();
+        if (["computers", "reload", "back"].includes(news.kind)) reload();
       }),
     [live, reload],
   );
@@ -272,7 +276,7 @@ export function TicketRuns(props: Props) {
                       )}
                       {run.connectedTools && <RunCalls run={run} api={api} />}
                       <Log run={run} api={api} />
-                      <Sent run={run} api={api} />
+                      <Sent run={run} api={api} live={live} home={home} />
                     </>
                   )}
                 </OneRun>
@@ -485,19 +489,47 @@ function Log({ run, api }: { run: Run; api: Tickets }) {
   );
 }
 
+type SentProps = Pick<Props, "api" | "live" | "home"> & { run: Run };
+
 /** What the agent got to read. It's asked for each time someone opens it, because texts can go away. */
-function Sent({ run, api }: { run: Run; api: Tickets }) {
-  const [result, setResult] = useState<SentResult>();
+function Sent(props: SentProps) {
+  const [open, setOpen] = useState(false);
   return (
     <Disclosure
-      name={`What ${run.agent.name} received`}
-      onToggle={async (event) => {
-        if (event.currentTarget.open) setResult(await api.sent(run.id));
-      }}
+      name={`What ${props.run.agent.name} received`}
+      onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      {result?.ok && <AgentTextView text={result.text} tool={run.tool} />}
-      {result && !result.ok && <p role="alert">{result.message}</p>}
+      {open && <SentText {...props} />}
     </Disclosure>
+  );
+}
+
+function SentText({ run, api, live, home }: SentProps) {
+  const ask = useCallback(() => api.sent(run.id), [api, run.id]);
+  const [result, , reload] = useAnswer<SentResult>(ask, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (news.kind === "tickets" && news.home !== home) return;
+        if (
+          [
+            "sent",
+            "changed",
+            "deleted",
+            "tickets",
+            "channels",
+            "reload",
+          ].includes(news.kind)
+        )
+          reload();
+      }),
+    [live, home, reload],
+  );
+  if (!result) return null;
+  return result.ok ? (
+    <AgentTextView text={result.text} tool={run.tool} />
+  ) : (
+    <p role="alert">{result.message}</p>
   );
 }
 

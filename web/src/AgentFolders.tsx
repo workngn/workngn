@@ -49,7 +49,11 @@ export function AgentFolders(props: AgentProps & { agent: Agent }) {
   useEffect(
     () =>
       live.subscribe((news) => {
-        if (["computers", "projects", "reload", "back"].includes(news.kind))
+        if (
+          ["computers", "projects", "channels", "reload", "back"].includes(
+            news.kind,
+          )
+        )
           reload();
       }),
     [live, reload],

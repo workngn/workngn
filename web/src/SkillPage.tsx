@@ -91,7 +91,10 @@ function SkillView(props: ViewProps) {
   useEffect(
     () =>
       live.subscribe((news) => {
-        if (["skills", "reload", "back"].includes(news.kind)) reload();
+        if (
+          ["skills", "agents", "members", "reload", "back"].includes(news.kind)
+        )
+          reload();
       }),
     [live, reload],
   );
