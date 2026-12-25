@@ -152,18 +152,29 @@ test("the last of two quick choices wins, and a failed one goes back", async ({
   let running = 0;
   let most = 0;
   const sent: unknown[] = [];
+  let release!: () => void;
+  const choicesMade = new Promise<void>((done) => {
+    release = done;
+  });
   await onlyChanges(ana, async (route) => {
     most = Math.max(most, ++running);
     sent.push(route.request().postDataJSON());
+    const first = sent.length === 1;
     const response = await route.fetch();
-    await new Promise((done) => setTimeout(done, 400));
+    if (first) await choicesMade;
     running--;
     await route.fulfill({ response });
   });
-  await status(ana).selectOption("Done");
-  await status(ana).selectOption("In review");
-  await status(ana).selectOption("Backlog");
-  await expect(status(ana)).toHaveValue("backlog");
+  try {
+    await status(ana).selectOption("Done");
+    await expect(status(bo)).toHaveValue("done");
+    await status(ana).selectOption("In review");
+    await status(ana).selectOption("Backlog");
+    await expect(status(ana)).toHaveValue("backlog");
+  } finally {
+    release();
+  }
+  await expect.poll(() => sent.length).toBe(2);
   await expect(status(bo)).toHaveValue("backlog");
   await expect.poll(() => running).toBe(0);
   await expect(status(ana)).toHaveValue("backlog");

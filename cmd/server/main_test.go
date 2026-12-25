@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -397,6 +398,8 @@ func TestServeNamesAnAddressInUse(t *testing.T) {
 
 func TestStoppingFinishesOpenRequests(t *testing.T) {
 	arrived, finish := make(chan struct{}), make(chan struct{})
+	release := sync.OnceFunc(func() { close(finish) })
+	defer release()
 	slow := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		close(arrived)
 		<-finish
@@ -407,11 +410,24 @@ func TestStoppingFinishesOpenRequests(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	served := make(chan error, 1)
-	go func() { served <- serveUntilStopped(ctx, listener, slow, events.New(nil)) }()
+	log := events.New(nil)
+	stopping, done := log.Subscribe("acme")
+	done = sync.OnceFunc(done)
+	defer done()
+	go func() {
+		served <- serveUntilStopped(ctx, listener, slow, log, func(context.Context) error {
+			select {
+			case <-finish:
+				return nil
+			default:
+				return errors.New("shutdown passed an unfinished request")
+			}
+		})
+	}()
 
 	answer := make(chan string, 1)
 	go func() {
-		reply, err := http.Get("http://" + address)
+		reply, err := (&http.Client{Timeout: 2 * stopLimit}).Get("http://" + address)
 		if err != nil {
 			answer <- err.Error()
 			return
@@ -421,23 +437,39 @@ func TestStoppingFinishesOpenRequests(t *testing.T) {
 		answer <- string(body)
 	}()
 
-	<-arrived
-	stop()
 	select {
-	case err := <-served:
-		t.Fatalf("it stopped before the request was finished: %v", err)
-	case <-time.After(300 * time.Millisecond):
+	case <-arrived:
+	case got := <-answer:
+		t.Fatalf("request never arrived: %s", got)
 	}
-	if conn, err := net.Dial("tcp", address); err == nil {
+	stop()
+	// Shutdown closes the listener before telling live connections to stop.
+	select {
+	case <-stopping:
+		done()
+	case <-time.After(stopLimit):
+		t.Fatal("shutdown never started")
+	}
+	if conn, err := net.DialTimeout("tcp", address, stopLimit); err == nil {
 		conn.Close()
 		t.Error("it still accepts new visitors while stopping")
 	}
-	close(finish)
+	select {
+	case err := <-served:
+		t.Fatalf("it stopped before the request was finished: %v", err)
+	default:
+	}
+	release()
 	if got := <-answer; got != "finished" {
 		t.Errorf("answer %q", got)
 	}
-	if err := <-served; err != nil {
-		t.Error(err)
+	select {
+	case err := <-served:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(stopLimit):
+		t.Fatal("server never stopped")
 	}
 }
 

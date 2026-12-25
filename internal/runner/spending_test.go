@@ -135,20 +135,24 @@ func TestTwoRunsAtOnceAndPlaceForOne(t *testing.T) {
 // no other run, and tells the server until when.
 func TestAReachedLimitStartsNothing(t *testing.T) {
 	t.Parallel()
+	now := func() time.Time { return time.Date(2026, 12, 24, 15, 0, 0, 0, time.UTC) }
+	midnight := time.Date(2026, 12, 25, 0, 0, 0, 0, time.UTC)
 	folder := t.TempDir()
 	path := filepath.Join(folder, "spending.json")
-	if err := (&spending{path: path, now: time.Now}).create(); err != nil {
+	spent := &spending{path: path, now: now}
+	if err := spent.create(); err != nil {
 		t.Fatal(err)
 	}
-	if fits, err := (&spending{path: path, now: time.Now}).reserve("before", 35); err != nil || !fits {
+	if fits, err := spent.reserve("before", 35); err != nil || !fits {
 		t.Fatal(fits, err)
 	}
 	q := &queue{run: oneRun, open: true}
 	w, started := newWorker(t, q, folder)
+	w.spent.now = now
 	during := make(chan float64, 1)
 	begin := w.begin
 	w.begin = func(ctx context.Context, home string, run api.RunForRunner, log *journal) (agent, error) {
-		d, _ := (&spending{path: path, now: time.Now}).load()
+		d, _ := spent.load()
 		during <- d.from("") // the limit is on the disk before anything starts
 		return begin(ctx, home, run, log)
 	}
@@ -160,7 +164,7 @@ func TestAReachedLimitStartsNothing(t *testing.T) {
 		t.Errorf("at the start it counted %v", sum)
 	}
 	a.finish(tool.Finished) // with an unknown cost
-	q.until(t, "it says that it pauses", func() bool { return len(q.ended) == 1 && q.paused != nil && q.paused.After(time.Now()) })
+	q.until(t, "it says that it pauses", func() bool { return len(q.ended) == 1 && q.paused != nil && q.paused.Equal(midnight) })
 	if err := os.Rename(path, path+"-away"); err != nil { // while the runner is online
 		t.Fatal(err)
 	}
@@ -177,12 +181,13 @@ func TestAReachedLimitStartsNothing(t *testing.T) {
 
 	again := &queue{run: oneRun, open: true}
 	w, started = newWorker(t, again, folder)
+	w.spent.now = now
 	ctx, stop = context.WithCancel(t.Context())
 	go func() { done <- w.work(ctx) }()
 	again.until(t, "it asks what there is to do", func() bool { return again.asked > 3 })
 	stop()
 	<-done
-	if len(started) != 0 || len(again.claims) != 0 || again.paused == nil {
+	if len(started) != 0 || len(again.claims) != 0 || again.paused == nil || !again.paused.Equal(midnight) {
 		t.Errorf("after a restart it started %d, asked %d times for a run, paused until %v", len(started), len(again.claims), again.paused)
 	}
 }

@@ -424,7 +424,7 @@ func TestStateAfterARecovery(t *testing.T) {
 	var loads atomic.Int64
 	ana.log.LoadStateWith(func(context.Context, string, string) (any, error) {
 		n := loads.Add(1)
-		if n <= 2 || n == 5 {
+		if n <= 3 || n == 6 || n == 7 {
 			return nil, errors.New("broken")
 		}
 		return map[string]int{"count": int(n)}, nil
@@ -439,19 +439,15 @@ func TestStateAfterARecovery(t *testing.T) {
 	}
 	page := bo.watch(acme, "")
 	page.wantKind(api.Ready)
-	page.wantCount(3)
-	start := time.Now()
-	change()
+	// Three failures take at most 1 + 2 + 4 seconds. A change after recovery
+	// must be heard without another signal.
 	page.wantCount(4)
-	if took := time.Since(start); took > 400*time.Millisecond {
-		t.Errorf("after the recovery, a change took %v", took)
-	}
-	start = time.Now()
 	change()
-	page.wantCount(6)
-	if took := time.Since(start); took > 1700*time.Millisecond {
-		t.Errorf("after a new failure, the state took %v. The pause must be short again", took)
-	}
+	page.wantCount(5)
+	// With a fresh backoff, two failures take at most 1 + 2 seconds.
+	// Keeping the old pause takes at least 4 + 8, past the page's 10-second limit.
+	change()
+	page.wantCount(8)
 }
 
 func TestPausesGrowUpToALimit(t *testing.T) {
