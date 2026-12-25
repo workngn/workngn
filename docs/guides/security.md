@@ -74,7 +74,7 @@ Removing someone from a workspace ends their access at once. It also disconnects
 - Your password is never saved. The database only holds a hash of it, made with Argon2id and a random salt of its own, so whoever steals the database can't read it and guessing is slow.
 - After several wrong passwords, the next tries are slowed down.
 - Only the newest password reset link works. You can use it once, within 1 hour. A new password signs out every device and disconnects the person's computers.
-- With open sign-up (`OPEN_SIGN_UP=true`), anyone can create an account without an invitation or a setup code. Otherwise, the first person needs the setup code and everyone after that needs an invite link from an owner.
+- With open sign-up (`OPEN_SIGN_UP=true`), anyone can create an account without an invitation or a setup code. Otherwise, the first person needs the link or the setup code from the server's log, and everyone after that needs an invite link from an owner.
 
 ## Uploaded files
 
