@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +20,7 @@ import (
 
 	"workbench/internal/database"
 	"workbench/internal/local"
+	"workbench/internal/porttest"
 )
 
 // inApp is the command with this test in the place of the app.
@@ -233,6 +235,54 @@ func TestLocalForTheApp(t *testing.T) {
 	if code := early.end(); code != 0 {
 		t.Error(code, early.output())
 	}
+}
+
+// The app closes its page at "stopping", so that comes before "ended" on every way out. A new start that comes then
+// must wait, and not be sent to the page that goes away.
+func TestLocalSaysThatThePageGoes(t *testing.T) {
+	t.Parallel()
+	folder := aHome(t)
+	place, err := local.Open(folder, porttest.Free(t), func() (func(), error) { return func() {}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer place.Close()
+	for name, work := range map[string]func(context.Context) error{
+		"crashed": func(context.Context) error { return errors.New("the database is gone") },
+		"stopped": func(ctx context.Context) error { <-ctx.Done(); return nil },
+	} {
+		for range 100 {
+			in, to := io.Pipe()
+			said := &heard{folder: folder}
+			a := newLocalApp(in, said)
+			a.run(t.Context(), func(ctx context.Context) error {
+				a.opens(place)
+				a.tell("ready", nil)
+				if name == "stopped" {
+					to.Close()
+				}
+				return work(ctx)
+			})
+			to.Close()
+			if got := strings.Join(said.lines, ", "); got != "starting, ready serves, stopping, ended" {
+				t.Fatalf("%s: %s", name, got)
+			}
+		}
+	}
+}
+
+// heard keeps the kind of each line, and whether another start would have been sent to the page at that moment.
+type heard struct {
+	folder string
+	lines  []string
+}
+
+func (h *heard) Write(line []byte) (int, error) {
+	var message struct{ Kind string }
+	err := json.Unmarshal(line, &message)
+	lock, err2 := os.ReadFile(filepath.Join(h.folder, "lock"))
+	h.lines = append(h.lines, strings.TrimSpace(message.Kind+" "+string(lock)))
+	return len(line), errors.Join(err, err2)
 }
 
 func TestLocalReasons(t *testing.T) {
