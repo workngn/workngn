@@ -618,6 +618,24 @@ func (s *Service) StopRun(ctx context.Context, tx pgx.Tx, workspaceID, personID,
 	return changed && run.State == Waiting, changed, err
 }
 
+// StopAfterMove runs before the team server starts. The old computer won't
+// come back for queued work or for the answer to a paused run.
+func StopAfterMove(ctx context.Context, db *pgxpool.Pool) error {
+	return pgx.BeginFunc(ctx, db, func(tx pgx.Tx) error {
+		rows, _ := tx.Query(ctx, "SELECT id::text FROM runs WHERE state IN ('waiting','paused') FOR UPDATE")
+		ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		for _, id := range ids {
+			if _, err := askToStop(ctx, tx, Run{ID: id}, "", ComputerGone); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
 // askToStop ends a waiting or paused run, or asks for the end of a working one. The first one who asks counts.
 // The caller has locked the run. No person means that the server itself wants it.
 func askToStop(ctx context.Context, tx pgx.Tx, run Run, personID, reason string) (changed bool, err error) {

@@ -362,13 +362,15 @@
       </section>
       <section id="backups" hidden>
         <h1 tabindex="-1">Backups</h1>
-        <p>A backup holds all messages, tickets and uploaded files. You can save one at any time and go on working.</p>
+        <p>A backup holds messages, tickets and uploaded files. You can go on working while it saves.</p>
+        <p>Moving to a team server? Add your email address and password first, so you can sign in there. Send what you've only begun to write, because drafts aren't in the backup.</p>
         <div class="w-buttons">
           <button class="w-button w-button-main" id="b-save" type="button">Save a backup</button>
           <button class="w-button" id="b-file" type="button">Show in Finder</button>
         </div>
         <div id="b-result" role="status"></div>
-        <p class="w-quiet">The keys of AI services and connected tools are locked in the backup. What unlocks them, the file <code>secrets-key</code>, isn't in it. So on another computer, you enter those keys again. Everything else is there.</p>
+        <p class="w-quiet">The keys of AI services and connected tools are locked in the backup. What unlocks them, the file <code>secrets-key</code>, isn't in it. On another computer, enter those keys again.</p>
+        <p class="w-quiet">This Mac's connection for agents doesn't move to a team server either. Connect your computer again there, choose it for your agents and allow their folders. Waiting and paused runs are stopped there, so start them again.</p>
         <p class="w-quiet" id="b-loading">Looking for backups…</p>
         <div class="kept" id="b-mine">
           <h2>Saved by you</h2>

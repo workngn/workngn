@@ -114,3 +114,17 @@ test("asks once for all links, and forgets what the person can no longer see", a
   expect(links.current().size).toBe(0);
   vi.useRealTimers();
 });
+
+test("links copied in the Mac app follow the workspace to its server", () => {
+  for (const path of [
+    messagePath(channelId, { id: messageId, threadId }),
+    `p/${id(5)}/t/${id(6)}`,
+  ]) {
+    const local = "http://127.0.0.1:8470";
+    const here = `${base}/${path}`;
+    expect(read(local + here)).toEqual(read(origin + here));
+    expect(read(local + here.replace(base, `/w/${id(9)}`))).toBeUndefined();
+    expect(read(`http://127.0.0.1:9000${here}`)).toBeUndefined();
+    expect(read(`http://127.0.0.1:8470.example.com${here}`)).toBeUndefined();
+  }
+});

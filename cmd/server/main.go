@@ -215,13 +215,28 @@ func restore(ctx context.Context, settings config.Config, out io.Writer) error {
 	if isTerminal(os.Stdin) {
 		return errors.New("say which backup, for example: server restore < backup.tar")
 	}
+	return restoreFrom(ctx, settings, os.Stdin, out)
+}
+
+func restoreFrom(ctx context.Context, settings config.Config, in io.Reader, out io.Writer) error {
 	folder, err := openFolder(settings)
 	if err != nil {
 		return err
 	}
-	report, err := backup.Restore(ctx, settings.DatabaseURL, folder, os.Stdin)
+	report, err := backup.Restore(ctx, settings.DatabaseURL, folder, in)
 	if err != nil {
 		return err
+	}
+	if report.Local {
+		pool, err := database.Open(ctx, settings.DatabaseURL)
+		if err == nil {
+			defer pool.Close()
+			err = runs.StopAfterMove(ctx, pool)
+		}
+		if err != nil {
+			return fmt.Errorf("everything was restored, but waiting runs could not be stopped. Start the server, then stop them there before connecting a computer: %w", err)
+		}
+		fmt.Fprintln(out, "This backup came from the app on somebody's own computer. Enter the keys for AI services and connected tools again, and connect the computer again. Agents' runs that waited or were paused are stopped. Start them again.")
 	}
 	fmt.Fprintf(out, "Restored the database and %s. You can start the server now.\n", uploaded(report.Files))
 	if report.Missing > 0 {
