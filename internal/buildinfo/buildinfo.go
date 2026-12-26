@@ -1,7 +1,10 @@
 // Package buildinfo holds facts about the program that are set when it is built.
 package buildinfo
 
-import "runtime/debug"
+import (
+	"runtime/debug"
+	"strings"
+)
 
 // Version is "dev" unless a release build replaces it:
 //
@@ -26,7 +29,23 @@ func SourceOf(version string) string {
 	if version == "dev" {
 		return project
 	}
+	if _, count, ok := strings.Cut(version, "-canary."); ok {
+		return project + "/tree/canary-" + count
+	}
+	if number, count, ok := strings.Cut(version, "-beta."); ok {
+		return project + "/tree/beta-" + number + "-" + count
+	}
 	return project + "/tree/v" + version
+}
+
+// Channel is "beta" for a version such as 0.1.0-beta.3, "canary" for one such as 0.1.0-canary.812, and otherwise empty.
+func Channel() string {
+	for _, channel := range []string{"beta", "canary"} {
+		if strings.Contains(Version, "-"+channel+".") {
+			return channel
+		}
+	}
+	return ""
 }
 
 // commit is empty if the program wasn't built from exactly one, for example with changes that aren't committed.

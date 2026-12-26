@@ -22,3 +22,20 @@ func TestSource(t *testing.T) {
 		t.Error("a changed copy isn't that commit")
 	}
 }
+
+func TestChannel(t *testing.T) {
+	before := Version
+	defer func() { Version = before }()
+	for version, want := range map[string][2]string{
+		"dev":              {"", "https://github.com/workngn/workngn"},
+		"0.1.0":            {"", "https://github.com/workngn/workngn/tree/v0.1.0"},
+		"0.1.0-rc.1":       {"", "https://github.com/workngn/workngn/tree/v0.1.0-rc.1"},
+		"0.1.0-beta.3":     {"beta", "https://github.com/workngn/workngn/tree/beta-0.1.0-3"},
+		"0.1.0-canary.812": {"canary", "https://github.com/workngn/workngn/tree/canary-812"},
+	} {
+		Version = version
+		if Channel() != want[0] || SourceOf(version) != want[1] {
+			t.Errorf("%s: %q, %s", version, Channel(), SourceOf(version))
+		}
+	}
+}

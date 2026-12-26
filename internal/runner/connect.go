@@ -53,6 +53,15 @@ type Runner struct {
 	transport http.RoundTripper // nil is the normal one. A test uses its own
 }
 
+// settingsFolder is another one for a beta and a canary, so that they share no key, folder, copy or limit with the
+// runner beside them. The package keyplaces knows all of them.
+func settingsFolder() string {
+	if channel := buildinfo.Channel(); channel != "" {
+		return "workbench-runner-" + channel
+	}
+	return "workbench-runner"
+}
+
 // New returns a Runner that keeps its file in the person's settings folder.
 func New(in io.Reader, out io.Writer) (*Runner, error) {
 	folder, err := os.UserConfigDir()
@@ -65,7 +74,7 @@ func New(in io.Reader, out io.Writer) (*Runner, error) {
 	}
 	return &Runner{
 		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), openCodeOn: tool.OpenCodeIsOn(),
-		store: store{filepath.Join(folder, "workbench-runner")}, home: home, apps: appFolders(home), in: in, out: out,
+		store: store{filepath.Join(folder, settingsFolder())}, home: home, apps: appFolders(home), in: in, out: out,
 		every: 2 * time.Second, tries: 15, limit: 10 * time.Second, find: exec.LookPath, wake: make(chan struct{}, 1), Timing: normal,
 	}, nil
 }

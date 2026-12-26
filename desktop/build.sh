@@ -8,15 +8,32 @@ if [ -d "$toolchain" ]; then
 fi
 # A release names its number, such as WORKNGN_VERSION=0.1.0. Then the runner says it, and the app must have the same one.
 version=${WORKNGN_VERSION:-dev}
+unset WORKNGN_CHANNEL # only build.rs sets it, from this number
 if [ "$version" != dev ]; then
-  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc\.[1-9][0-9]*)?$ ]] || { echo "WORKNGN_VERSION isn't a number like 0.1.0 or 0.1.0-rc.1."; exit 1; }
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|canary)\.[1-9][0-9]*)?$ ]] ||
+    { echo "WORKNGN_VERSION isn't a number like 0.1.0, 0.1.0-rc.1, 0.1.0-beta.1 or 0.1.0-canary.1."; exit 1; }
   # A trial such as 0.1.0-rc.1 is made from the files of 0.1.0.
-  number=${version%-rc.*}
+  number=${version%%-*}
   { grep -qxF "  \"version\": \"$number\"," tauri.conf.json && grep -qxF "version = \"$number\"" Cargo.toml; } ||
     { echo "tauri.conf.json and Cargo.toml don't both say $number."; exit 1; }
 fi
 numbered= # for Tauri's settings, so that the app calls itself the same
 [ "$version" = dev ] || numbered="\"version\":\"$version\""
+# The ending of the number decides which app this is. Workngn Beta and Workngn Canary stand beside Workngn, and share
+# nothing with it: another name, other settings, another runner. src/channel.rs has the same names for the app itself.
+app=Workngn program=workngn runner=workbench-runner channel=
+case $version in
+*-beta.*) app="Workngn Beta" channel=beta ;;
+*-canary.*) app="Workngn Canary" channel=canary ;;
+esac
+if [ -n "$channel" ]; then
+  program=workngn-$channel runner=workbench-runner-$channel
+  icons=
+  for icon in 32x32.png 128x128.png 128x128@2x.png icon.icns icon.ico; do icons+="${icons:+,}\"icons/$channel/$icon\""; done
+  numbered+=",\"productName\":\"$app\",\"identifier\":\"ai.workngn.desktop.$channel\",\"mainBinaryName\":\"$program\""
+fi
+# What goes into "bundle". Without a channel, it's all in tauri.conf.json.
+bundled=${channel:+"\"externalBin\":[\"programs/real/$runner\"],\"icon\":[$icons]"}
 # The runner is packed into the app. The test app gets a pretend one, which never touches a real connection.
 command -v nice >/dev/null || nice() { shift 2 && "$@"; } # not every Git Bash has it
 exe= home=$HOME here=$PWD
@@ -24,6 +41,9 @@ if [[ $(uname) == MINGW* ]]; then
   exe=.exe home=$(cygpath -w "$HOME") here=$(cygpath -w "$PWD")
   # Git Bash would turn everything here that looks like a path into one of Windows.
   export MSYS2_ENV_CONV_EXCL="WORKNGN_TEST_FOLDER;CARGO_ENCODED_RUSTFLAGS"
+fi
+if [ -n "$exe" ] && [ -n "$channel" ]; then
+  echo "$app can't be built for Windows yet. Its installer, links and data aren't kept apart from Workngn there."; exit 1
 fi
 command -v go >/dev/null || PATH=$PATH:$HOME/.local/toolchains/go/bin
 runner() {
@@ -35,7 +55,7 @@ runner() {
   MINGW*x86_64) system=x86_64-pc-windows-msvc ;;
   *) echo "The app can't be built on this system yet."; exit 1 ;;
   esac
-  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/workbench-runner-$system$exe" "$2")
+  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/$runner-$system$exe" "$2")
 }
 clean() {
   local program account # "name" is the certificate's
@@ -84,8 +104,28 @@ app | installer)
   if [ "$(uname)" = Linux ]; then
     # Only the package for Debian and Ubuntu. For others, Tauri would download tools without a fixed checksum.
     rm -rf "$CARGO_TARGET_DIR"/release/bundle
-    nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles deb --config "{$numbered}" -- --locked
-    clean "$CARGO_TARGET_DIR"/release/workngn "$CARGO_TARGET_DIR"/release/workbench-runner
+    bundle=
+    if [ -n "$channel" ]; then
+      sed "s/^Name=.*/Name=$app/; s/=x-scheme-handler\/workngn;/=x-scheme-handler\/$program;/; s/^StartupWMClass=.*/StartupWMClass=$program/" linux.desktop >built/linux.desktop
+      bundle=",\"bundle\":{$bundled,\"linux\":{\"deb\":{\"desktopTemplate\":\"built/linux.desktop\"}}}"
+    fi
+    nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles deb --config "{$numbered$bundle}" -- --locked
+    clean "$CARGO_TARGET_DIR/release/$program" "$CARGO_TARGET_DIR/release/$runner"
+    # Debian takes 0.1.0-beta.1 as newer than 0.1.0. With this sign, it's older.
+    if [[ $version == *-* ]]; then
+      older=$(sed 's/-/~/' <<<"$version")
+      for package in "$CARGO_TARGET_DIR"/release/bundle/deb/*.deb; do
+        rm -rf built/package
+        dpkg-deb -R "$package" built/package
+        sed -i "s/^Version: $version\$/Version: $older/" built/package/DEBIAN/control
+        grep -qxF "Version: $older" built/package/DEBIAN/control
+        dpkg-deb -b --root-owner-group built/package "$package" >/dev/null
+        rm -rf built/package
+      done
+    fi
+    if [ -n "$channel" ]; then
+      for package in "$CARGO_TARGET_DIR"/release/bundle/deb/*.deb; do mv "$package" "${package/"$app"/${app/ /-}}"; done # GitHub changes spaces in names
+    fi
     exit
   fi
   if [ -n "$exe" ]; then
@@ -95,9 +135,18 @@ app | installer)
     clean "$CARGO_TARGET_DIR"/release/workngn.exe "$CARGO_TARGET_DIR"/release/workbench-runner.exe
     exit
   fi
-  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{$numbered${numbered:+,}\"bundle\":{\"macOS\":{\"signingIdentity\":\"$name\"}}}" -- --locked
-  clean "$CARGO_TARGET_DIR"/release/bundle/macos/Workngn.app/Contents/MacOS/*
-  [ "${1:-app}" = app ] || ./installer.sh "$CARGO_TARGET_DIR" "$name"
+  mac="\"signingIdentity\":\"$name\""
+  if [ -n "$channel" ]; then
+    # Apple wants only digits and points for the number of the build, and it must only grow: 0.1.0-beta.3 is 100.3, and
+    # 0.2.0-beta.1 is 200.1. People see the whole version.
+    IFS=. read -r one two three <<<"$number"
+    mac+=",\"bundleVersion\":\"$((one * 10000 + two * 100 + three)).${version##*.}\""
+    sed "s/<string>Workngn</<string>$app</; s/<string>workngn</<string>$program</" Info.plist >built/Info.plist
+    mac+=',"infoPlist":"built/Info.plist"'
+  fi
+  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{$numbered${numbered:+,}\"bundle\":{\"macOS\":{$mac}${bundled:+,$bundled}}}" -- --locked
+  clean "$CARGO_TARGET_DIR/release/bundle/macos/$app.app/Contents/MacOS"/*
+  [ "${1:-app}" = app ] || ./installer.sh "$CARGO_TARGET_DIR" "$name" "$app"
   ;;
 # An app with another name for the attack tests, so that they never touch the settings and sign-ins of the real one.
 # It never comes to the front, and nobody sees it: src/quiet.rs. With "front" it does, for test/front.mjs alone.
@@ -116,7 +165,7 @@ attack | front)
   fi
   [ "$1" = front ] || { export WORKNGN_TEST_QUIET=1; quiet=',"macOS":{"infoPlist":"test/quiet.plist"}'; }
   [ "$(uname)" = Darwin ] && pack="--bundles app" || pack=--no-bundle # the tests on Linux and Windows start the program itself
-  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/workbench-runner\"]$quiet}}" -- --locked
+  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/$runner\"]$quiet}}" -- --locked
   ;;
 test)
   unset WORKNGN_TEST_UPDATE_KEY

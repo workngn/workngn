@@ -54,7 +54,11 @@ pub fn listen(app: &AppHandle, text: Option<&str>) -> Result<(), &'static str> {
         // Such a desktop never tells the app about the keys, and the library wouldn't notice.
         #[cfg(target_os = "linux")]
         if std::env::var_os("WAYLAND_DISPLAY").is_some() || std::env::var_os("DISPLAY").is_none() {
-            return Err("Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn.");
+            return Err(crate::channel::of(
+                "Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn.",
+                "Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn-beta.",
+                "Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn-canary.",
+            ));
         }
         const FAILED: &str = "These keys can't be used. Another program may have them already.";
         let manager = GlobalHotKeyManager::new().map_err(|_| FAILED)?;

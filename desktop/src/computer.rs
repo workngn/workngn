@@ -1,7 +1,7 @@
 //! Looks after the runner, the program that connects this computer. The app starts it with fixed words and
 //! talks to it in short messages, one per line. The page of a server can only ask for a code. Whether this
 //! computer gets connected is decided by a click in the app's own window.
-use crate::{folders::Folders, key::Key, shell, updates};
+use crate::{channel, folders::Folders, key::Key, shell, updates};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -210,7 +210,7 @@ fn talk(app: &AppHandle, words: &[&str], hear: impl FnMut(Message)) -> End {
 /// Runs the runner once and returns when it has ended. `keep` gets its input, and nothing at the end. A
 /// closed input means stop.
 pub fn run(words: &[&str], keep: impl Fn(Option<ChildStdin>), mut hear: impl FnMut(Message)) -> End {
-    let program = std::env::current_exe().ok().and_then(|own| Some(own.parent()?.join(format!("workbench-runner{}", std::env::consts::EXE_SUFFIX))));
+    let program = std::env::current_exe().ok().and_then(|own| Some(own.parent()?.join(format!("{}{}", channel::RUNNER, std::env::consts::EXE_SUFFIX))));
     let started = program.ok_or(std::io::ErrorKind::NotFound.into()).and_then(|program| {
         let mut runner = Command::new(program);
         // Otherwise, Windows would open a black window for it.

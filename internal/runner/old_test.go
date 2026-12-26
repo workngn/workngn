@@ -156,7 +156,7 @@ func TestCopiesGoBetweenRuns(t *testing.T) {
 
 func TestTheListOfCopies(t *testing.T) {
 	w, _, old, folder, _ := aCopy(t)
-	write(t, filepath.Join(folder, "big"), strings.Repeat("x", 3_000_000))
+	write(t, filepath.Join(folder, "big"), strings.Repeat("x", 2_950_000)) // the pretend agent writes its settings beside it
 	if err := w.runner.Copies(); err != nil {
 		t.Fatal(err)
 	}

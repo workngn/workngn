@@ -2,7 +2,7 @@
 //! a file that our own key has signed for exactly that version, and only a newer one. It installs nothing before the
 //! person says so. Then it puts the new app in place while quitting, after the runner has ended, so a run is never
 //! interrupted.
-use crate::{bar, computer::Computer, quiet::QUIET, shell};
+use crate::{bar, channel, computer::Computer, quiet::QUIET, shell};
 use base64::{Engine, engine::general_purpose::STANDARD};
 use minisign_verify::{PublicKey, Signature};
 use serde::Serialize;
@@ -19,10 +19,14 @@ use tauri_plugin_updater::{Error, Update, UpdaterExt};
 const BY_ITSELF: bool = true;
 /// The small file on our website that names the newest version. NEVER change this address: every app that somebody has
 /// installed goes on asking here, for good. Nobody has to trust it, because only the signature counts.
-const ADDRESS: &str = "https://workngn.ai/desktop/updates.json";
+const ADDRESS: &str = channel::of(
+    "https://workngn.ai/desktop/updates.json",
+    "https://workngn.ai/desktop/beta/updates.json",
+    "https://workngn.ai/desktop/canary/updates.json",
+);
 /// Where a person finds a new version, if the app can't install it.
 pub const PAGE: &str = "https://workngn.ai/download/";
-/// The line in update-key.pub, see build.rs. Without it, updates are switched off.
+/// The line in update-key.pub, or in the file of a beta or a canary, see build.rs. Without it, updates are switched off.
 const KEY: Option<&str> = option_env!("WORKNGN_UPDATE_KEY");
 const DAY: Duration = Duration::from_secs(24 * 60 * 60);
 const HOUR: Duration = Duration::from_secs(60 * 60);
@@ -174,7 +178,7 @@ fn search(app: &AppHandle, address: Url) -> Result<Found, &'static str> {
     let updater = app
         .updater_builder()
         .version_comparator(move |now, offered| {
-            let newer = offered.version > now; // never back to an older one
+            let newer = offered.version > now && channel::has(offered.version.pre.as_str()); // never back to an older one
             *keep.lock().unwrap_or_else(|broken| broken.into_inner()) = newer.then(|| (offered.version.to_string(), offered.notes));
             newer
         })
@@ -228,7 +232,7 @@ fn search(app: &AppHandle, address: Url) -> Result<Found, &'static str> {
 fn fits(signature: &str, version: &str) -> Option<bool> {
     let (_, file) = signed(signature)?;
     let kind = if cfg!(target_arch = "aarch64") { "apple" } else { "intel" };
-    Some(numbers(file.strip_prefix(&format!("Workngn-{version}-{kind}-macos"))?.strip_suffix(".app.tar.gz")?)? <= system())
+    Some(numbers(file.strip_prefix(&format!("{}{version}-{kind}-macos", channel::FILES))?.strip_suffix(".app.tar.gz")?)? <= system())
 }
 
 /// A signature, and the name of its file. Nothing is checked yet. The old kind of signature doesn't count.
@@ -248,7 +252,7 @@ fn news(signature: Option<&str>) -> Option<(String, (isize, isize))> {
     let (signature, file) = signed(signature?)?;
     let key = String::from_utf8(STANDARD.decode(KEY?).ok()?).ok()?;
     PublicKey::decode(&key).ok()?.verify(file.as_bytes(), &signature, false).ok()?;
-    let (version, needs) = file.strip_prefix("Workngn-")?.split_once("-news-macos")?;
+    let (version, needs) = file.strip_prefix(channel::FILES)?.split_once("-news-macos")?;
     Some((version.into(), numbers(needs)?))
 }
 
@@ -426,7 +430,7 @@ mod tests {
 
     #[test]
     fn a_build_without_a_key_has_no_updates() {
-        let file = include_str!("../update-key.pub");
+        let file = channel::of(include_str!("../update-key.pub"), include_str!("../update-key-beta.pub"), include_str!("../update-key-canary.pub"));
         assert_eq!(KEY.is_some(), file.lines().any(|line| !line.starts_with('#') && !line.trim().is_empty()));
         assert!(ADDRESS.starts_with("https://workngn.ai/") && PAGE.starts_with("https://workngn.ai/"));
     }

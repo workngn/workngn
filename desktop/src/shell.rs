@@ -3,6 +3,7 @@
 //! The page from the server is not trusted. It gets a window with four requests, and only for its
 //! own address. The app's own window has other requests, and no server's page is ever shown in it.
 use crate::{
+    channel,
     address::{self, Link, Links, Way},
     bar,
     computer::{self, Code, Computer, Limits, Rules, Shown},
@@ -507,7 +508,7 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
     let more = links.clone();
     let (offers, opens, own, label) = (server.clone(), server.clone(), app.clone(), name.clone());
     let builder = WebviewWindowBuilder::new(app, &name, WebviewUrl::External(wanted.unwrap_or_else(|| server.clone())))
-        .title("Workngn")
+        .title(channel::NAME)
         .inner_size(1200.0, 800.0)
         .min_inner_size(360.0, 480.0)
         // Messages must arrive while the window is closed.
@@ -669,7 +670,7 @@ fn show_own(app: &AppHandle, view: View) {
 
 fn open_own(app: &AppHandle, height: f64) {
     let builder = WebviewWindowBuilder::new(app, OWN, WebviewUrl::App("index.html".into()))
-        .title("Workngn")
+        .title(channel::NAME)
         .inner_size(560.0, height)
         .min_inner_size(360.0, 400.0)
         .on_page_load(|window, page| {
