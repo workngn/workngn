@@ -45,8 +45,16 @@ test("the page can be skipped, a sentence is never needed, and members don't see
   await ana.page.goto(`${base}/invite`);
   await ana.button("Not now").click();
   await expect(ana.heading("Example: small shop")).toBeVisible();
+  // Members read who can do it instead.
   await bo.page.goto(`${base}/invite`);
-  await expect(bo.heading("# general")).toBeVisible();
+  await expect(bo.heading("Members")).toBeVisible();
+  await expect(bo.page.getByText("Ana can invite people")).toBeVisible();
+  await bo.page.goto(`${base}/settings`);
+  await expect(bo.heading("Workspace settings")).toBeVisible();
+  await expect(bo.page.getByRole("main")).toContainText(
+    /Only owners of Acme can rename, export or delete it.*Ask Ana\./,
+  );
+  await expect(bo.button("Rename workspace")).toHaveCount(0);
 
   await ana.page.getByRole("link", { name: "Members" }).click();
   await ana.button("Create invite link").click();

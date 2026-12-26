@@ -4,7 +4,7 @@ import type { Channel } from "./channels";
 import { ChoiceField, Note, PersonSign, SendButton, SidePanel } from "./design";
 import type { Live } from "./live";
 import { MessagePerson, type PersonChat } from "./MessagePerson";
-import { createMembers, type MemberList } from "./members";
+import { askOwner, createMembers, type MemberList } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
 import {
   type ChannelPeopleApi,
@@ -85,6 +85,7 @@ export function ChannelPeople(props: Props) {
       owner={props.owner}
       people={here.people}
       addable={whoCanBeAdded(all.members, here.people)}
+      whomToAsk={askOwner(all.members)}
       message={message}
       api={api}
       onAdded={({ id, name }) =>
@@ -115,6 +116,8 @@ export type PanelProps = {
   owner: boolean;
   people: Somebody[];
   addable: Somebody[];
+  /** For what only an owner of the workspace can do. */
+  whomToAsk: string;
   /** What the person just did. */
   message: string;
   api: ChannelPeopleApi;
@@ -131,8 +134,7 @@ export function PeoplePanel(props: PanelProps) {
   const [typed, setTyped] = useState("");
   const visible = matchingPeople(people, typed);
   const canRemove = channel.joined && !channel.general;
-  const canHide =
-    canRemove && props.owner && !channel.private && !channel.archived;
+  const couldBePrivate = canRemove && !channel.private && !channel.archived;
 
   const toHeading = useCallback(() => heading.current?.focus(), []);
   useEffect(toHeading, [toHeading]);
@@ -197,7 +199,13 @@ export function PeoplePanel(props: PanelProps) {
         ))}
       </ul>
       <AddPerson {...props} onFocusLost={toHeading} />
-      {canHide && (
+      {couldBePrivate && !props.owner && (
+        <p className="quiet">
+          Only an owner of the workspace who is in this channel can make it
+          private. {props.whomToAsk}
+        </p>
+      )}
+      {couldBePrivate && props.owner && (
         <div>
           <AskFirst
             button="Make channel private"

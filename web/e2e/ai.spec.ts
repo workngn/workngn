@@ -156,7 +156,7 @@ test("an owner connects a service, tests it, replaces its key and removes it", a
 
   // Bo is a member, and sees none of this.
   await openAIHelp(bo);
-  await expect(bo.page.getByText("Owners of Acme can")).toBeVisible();
+  await expect(bo.page.getByText("Only owners of Acme can")).toBeVisible();
   await expect(bo.page.getByText("AI help is off")).toBeVisible();
   await expect(bo.page.getByText(name)).toHaveCount(0);
 
@@ -531,7 +531,9 @@ withoutAI(
     await expect(ana.page.getByRole("alert")).toHaveCount(0); // nothing is broken
     await expect(ana.button("Connect a service")).toHaveCount(0);
     await expect(
-      bo.page.getByText("Owners of Acme can connect an AI service."),
+      bo.page.getByText(
+        "Only owners of Acme can connect an AI service. Ask Ana.",
+      ),
     ).toBeVisible();
     await expect(bo.page.getByText("SECRETS_KEY")).toHaveCount(0);
   },

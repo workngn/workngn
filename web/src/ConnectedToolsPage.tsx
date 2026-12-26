@@ -36,7 +36,9 @@ import {
   SendButton,
 } from "./design";
 import type { Live } from "./live";
+import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
+import { OnlyOwners } from "./OnlyOwners";
 import { useAnswer } from "./useAnswer";
 import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
@@ -44,6 +46,7 @@ import type { Workspace } from "./workspaces";
 
 type Props = {
   workspace: Workspace;
+  members: Members;
   accountId: string;
   live: Live;
   onSessionEnded: () => void;
@@ -70,7 +73,12 @@ export function ConnectedToolsPage(props: Props) {
       ) : (
         <>
           <h1>Connected tools</h1>
-          <p>Owners of {workspace.name} can connect tools here.</p>
+          <OnlyOwners
+            workspace={workspace}
+            members={props.members}
+            live={live}
+            can="connect tools"
+          />
         </>
       )}
     </div>
