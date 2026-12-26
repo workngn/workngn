@@ -94,3 +94,36 @@ test("a lost connection is explained, and doesn't sign anyone out", async () => 
   expect(await api.rename("1", "x")).toEqual(failed);
   expect(onSignedOut).not.toHaveBeenCalled();
 });
+
+test("deciding about the example, and removing it", async () => {
+  const pretend = (reply: Response) => {
+    const fetchFn = vi.fn(async (_request: Request) => reply);
+    const api = createWorkspaces(
+      url,
+      "ana-1",
+      vi.fn(),
+      fetchFn as typeof fetch,
+    );
+    return { api, fetchFn };
+  };
+  const saved = pretend(new Response(null, { status: 204 }));
+  expect(await saved.api.decideExample("1", "sent_back")).toEqual({ ok: true });
+  expect(await sentBy(saved.fetchFn)).toEqual([
+    "PUT",
+    `${url}/api/v1/workspaces/1/example`,
+    { decision: "sent_back" },
+  ]);
+  const removed = pretend(new Response(null, { status: 204 }));
+  expect(await removed.api.removeExample("1")).toEqual({ ok: true });
+  expect(removed.fetchFn.mock.calls[0]?.[0].method).toBe("DELETE");
+  const gone = setup(404, { code: "not_found", message: "No example." });
+  expect(await gone.api.decideExample("1", "accepted")).toEqual({
+    ok: false,
+    message: "No example.",
+  });
+  const broken = setup(500);
+  expect(await broken.api.removeExample("1")).toEqual({
+    ok: false,
+    message: unreachable,
+  });
+});

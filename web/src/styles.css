@@ -824,6 +824,10 @@ textarea {
 .account-more[hidden] {
   display: none;
 }
+/* Its row has room of its own at the sides, as in the lists above. */
+.account-more .w-side-list {
+  margin-inline: -0.625rem;
+}
 /* With a mouse the lines stand closer, so that a laptop shows the whole menu. Fingers keep 44 px. */
 @media (min-width: 48.01rem) and (pointer: fine) {
   .sidebar {

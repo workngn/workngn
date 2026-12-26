@@ -18,6 +18,8 @@ export function AccountMenu(props: {
   account: Account;
   onSignOut: () => void;
   signingOut: boolean;
+  /** Something else that only this person has, such as their example. */
+  own?: ReactNode;
   /** Such as why signing out failed. */
   children: ReactNode;
 }) {
@@ -85,6 +87,7 @@ export function AccountMenu(props: {
         {open && (
           <>
             <ThemePicker />
+            {props.own}
             <SignOut
               signingOut={props.signingOut}
               onSignOut={props.onSignOut}

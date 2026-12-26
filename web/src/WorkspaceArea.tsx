@@ -40,6 +40,7 @@ import {
   isKnown,
   newestFirst,
 } from "./direct";
+import { ExamplePage } from "./ExamplePage";
 import { FilesContext, filesAt } from "./files";
 import { DoneInboxPage, InboxLink, InboxPage } from "./InboxPage";
 import { type InboxState, readInbox } from "./inbox";
@@ -781,6 +782,24 @@ export function WorkspaceArea(props: Props) {
           ) : (
             // An owner who becomes a member while this is open sees their new role instead.
             <Navigate to={`${base}/members`} replace />
+          )
+        }
+      />
+      <Route
+        path="example"
+        element={
+          workspace.example ? (
+            <ExamplePage
+              base={base}
+              workspace={workspace}
+              state={workspace.example}
+              api={props.api}
+              onSaved={props.onSaved}
+              onStale={onStale}
+            />
+          ) : (
+            // It was removed, here or in another window.
+            <Navigate to={base} replace />
           )
         }
       />

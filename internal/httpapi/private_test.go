@@ -15,6 +15,8 @@ import (
 var notAboutAChannel = map[string]bool{
 	"PATCH /api/v1/workspaces/{workspaceId}":                             true,
 	"POST /api/v1/workspaces/{workspaceId}/invitations":                  true,
+	"PUT /api/v1/workspaces/{workspaceId}/example":                       true, // no channel is in it, see TestTheExampleOfAWorkspace
+	"DELETE /api/v1/workspaces/{workspaceId}/example":                    true,
 	"DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}": true,
 	"PATCH /api/v1/workspaces/{workspaceId}/members/{personId}":          true,
 	"DELETE /api/v1/workspaces/{workspaceId}/members/{personId}":         true,

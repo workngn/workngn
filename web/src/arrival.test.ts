@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { justSignedIn, startPage } from "./arrival";
+import { firstPage, justSignedIn, startPage } from "./arrival";
 import type { Workspace } from "./workspaces";
 
 const acme: Workspace = { id: "a", name: "Acme", role: "owner", files: true };
@@ -27,4 +27,10 @@ test("Home opens for someone who chose it, and every other address wins", () => 
   expect(startPage(clicked, [acme])).toBeUndefined();
   for (const pathname of ["/join", "/w/b", "/w/a/p/1", "/nowhere"])
     expect(startPage({ ...opened, pathname }, [acme])).toBeUndefined();
+});
+
+test("a new workspace opens with its example, and any other with its channels", () => {
+  expect(firstPage({ ...acme, example: "open" })).toBe("/w/a/example");
+  expect(firstPage({ ...acme, example: "accepted" })).toBe("/w/a");
+  expect(firstPage(other)).toBe("/w/b"); // someone who joins has none
 });

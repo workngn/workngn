@@ -153,6 +153,26 @@ export interface paths {
         patch: operations["renameWorkspace"];
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/example": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Accept the made-up result in your example, or send it back. It starts nothing */
+        put: operations["decideExample"];
+        post?: never;
+        /** Remove your example for good, and nothing else. It also succeeds if you have none */
+        delete: operations["removeExample"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/invitations": {
         parameters: {
             query?: never;
@@ -3501,6 +3521,16 @@ export interface components {
             files: boolean;
             /** @description Agents can have secrets here. Missing if they can't */
             agentSecrets?: boolean;
+            example?: components["schemas"]["ExampleState"];
+        };
+        /**
+         * @description What you decided about the example in a workspace that you made. The page draws the example, and none of it is a real project, ticket or run. Missing if you have none, as for everybody else in the workspace
+         * @enum {string}
+         */
+        ExampleState: "open" | "accepted" | "sent_back";
+        ExampleDecision: {
+            /** @enum {string} */
+            decision: "accepted" | "sent_back";
         };
         WorkspaceList: {
             workspaces: components["schemas"]["Workspace"][];
@@ -5990,6 +6020,95 @@ export interface operations {
             };
             /** @description Someone else changed the name meanwhile */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decideExample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExampleDecision"];
+            };
+        };
+        responses: {
+            /** @description The decision is kept */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The decision is unknown */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You have no example here, the workspace doesn't exist, or you don't belong to it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeExample: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description You have no example any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The workspace doesn't exist, or you don't belong to it */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

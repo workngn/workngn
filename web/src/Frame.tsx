@@ -9,6 +9,7 @@ import {
   SideList,
   Wordmark,
 } from "./design";
+import { exampleName } from "./ExamplePage";
 import { newsOf } from "./menuFacts";
 import { focusOnTitle, skipToPage, useNewPage } from "./newPage";
 import { unreachable } from "./replies";
@@ -83,7 +84,7 @@ export function Frame(props: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const { place, waiting, unread, unsent } = useMenuFacts(menu);
   const open = useMatch("/w/:workspaceId/*")?.params.workspaceId;
-  const workspace = workspaces.find((one) => one.id === open)?.name;
+  const workspace = workspaces.find((one) => one.id === open);
 
   function closeMenu() {
     setMenuOpen(false);
@@ -150,7 +151,7 @@ export function Frame(props: Props) {
       </a>
       <PhoneBar
         phoneOnly
-        place={place || workspace || "Workngn"}
+        place={place || workspace?.name || "Workngn"}
         waiting={waiting}
         unread={unread}
         unsent={unsent}
@@ -192,6 +193,16 @@ export function Frame(props: Props) {
           account={account}
           onSignOut={signOut}
           signingOut={signingOut}
+          own={
+            // Only the person who made the workspace has one. The menu itself has no room for a line.
+            workspace?.example && (
+              <SideList name="Example">
+                <SideLink to={`/w/${workspace.id}/example`}>
+                  {exampleName}
+                </SideLink>
+              </SideList>
+            )
+          }
         >
           {problem && <Note kind="problem">{problem}</Note>}
         </AccountMenu>

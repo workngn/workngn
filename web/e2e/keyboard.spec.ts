@@ -35,6 +35,9 @@ test("Ana does everything with the keyboard", { tag: "@webkit" }, async ({
 
   await fill("Name", "Acme");
   await keyboard.press("Enter");
+  // A new workspace opens with the example.
+  await moveTo(page.getByRole("link", { name: "Go to # general" }));
+  await keyboard.press("Enter");
 
   await moveTo(ana.writeBox);
   await keyboard.type("First line");

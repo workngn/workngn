@@ -56,6 +56,8 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Without email set up, the server's administrator can create a reset link by command.
 
 **Workspaces (F1.2, F1.3)**
+- A new workspace has a small example for the person who made it: a made-up talk, a ticket, and an agent's result to accept or send back. It opens first. Every part is marked as an example, nothing in it starts an agent or costs anything, and nobody else sees it.
+- The example is no real project, ticket or run, so it is never in the inbox, the search, the costs or a list. One click removes it for good, and nothing else changes. Workspaces from before it have none.
 - A person can belong to several workspaces and switch between them. Each workspace keeps its content private from the others.
 - A workspace that takes longer than half a second to load says so. If it can't be loaded, the page says why, keeps trying, and has a button to try again.
 

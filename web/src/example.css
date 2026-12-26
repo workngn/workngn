@@ -1,0 +1,125 @@
+/* The example in a new workspace. Colors, type and spacing come from the design system. */
+.example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-section);
+  max-width: 44rem;
+}
+.example p {
+  margin: 0;
+}
+.example-about {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap) var(--w-gap-section);
+  align-items: center;
+}
+.example-about > p {
+  flex: 1 1 20rem;
+}
+
+/* One line from the talk to the decision. It ends at the person. */
+.example-line {
+  --sign: 0.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.example-stop {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap);
+  padding: 0 0 var(--w-gap-page) var(--w-gap-section);
+}
+.example-stop:last-child {
+  padding-bottom: 0;
+}
+.example-stop h2 {
+  margin: 0;
+  font-size: var(--w-size-heading);
+  line-height: var(--w-line-heading);
+}
+.example-stop::before,
+.example-stop:not(:last-child)::after {
+  position: absolute;
+  left: 0;
+  content: "";
+}
+.example-stop::before {
+  top: calc((var(--w-line-heading) - var(--sign)) / 2);
+  box-sizing: border-box;
+  width: var(--sign);
+  height: var(--sign);
+  border: 2px solid var(--w-link);
+  border-radius: var(--w-corner-round);
+  background: var(--w-link);
+}
+.example-yours::before {
+  background: var(--w-page); /* open, until the person decides */
+}
+.example-stop:not(:last-child)::after {
+  top: calc((var(--w-line-heading) + var(--sign)) / 2);
+  bottom: calc((var(--sign) - var(--w-line-heading)) / 2);
+  left: calc(var(--sign) / 2 - 1px);
+  width: 2px;
+  background: var(--w-link);
+}
+
+.example-message {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--w-gap);
+}
+.example-message > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-tight);
+}
+.example-who,
+.example-ticket {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight) var(--w-gap-small);
+  align-items: center;
+}
+.example-ticket {
+  padding: var(--w-gap);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+}
+.example-number {
+  display: inline-flex;
+  gap: var(--w-gap-tight);
+  align-items: center;
+  color: var(--w-quiet);
+}
+.example-state {
+  margin-left: auto;
+  color: var(--w-quiet);
+}
+.example-file {
+  margin-block: var(--w-gap-small);
+  overflow: hidden;
+}
+/* Real files scroll sideways on a phone. These five lines wrap, so that the change is in view. */
+.example-file .changes-lines {
+  width: 100%;
+  table-layout: fixed;
+}
+.example-file .changes-lines .changes-text {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.example-decision {
+  display: grid;
+  gap: var(--w-gap);
+}
+.example-decision h3 {
+  margin: 0;
+}
+.example-decision :is(h3, p):focus {
+  outline: none; /* it only marks where reading goes on */
+}
