@@ -10,10 +10,10 @@ Workngn runs on your own server. The server sends no usage data to us or to anyo
 
 ## What the server stores
 
-- **Accounts:** names, up to 19 former names, email addresses, password hashes and the browsers that are signed in. The database never stores the passwords themselves.
+- **Accounts:** names, up to 20 former names, email addresses, password hashes and the browsers that are signed in. The database never stores the passwords themselves.
 - **What people write:** messages, threads, reactions, tickets with their history, and uploaded files.
 - **The workspace:** its members, invite links, channels and projects.
-- **Tries to sign in:** the email address and the network address of each, to slow down guessing. They're deleted about an hour after the last try.
+- **Tries to sign in:** separate counts by email and network address (a /64 for IPv6). An hour without tries resets the count. Hourly cleanup removes old counts.
 - **Agents:** their names and instructions, skills with their versions, the logs and changed lines of their runs, and the connected computers with the last part of each approved folder's path.
 - **Keys of AI services and connected tools** that an owner connected. They are encrypted with a key that only the server has.
 
@@ -27,7 +27,7 @@ Signing out removes what Workngn stored about you in that browser: the places yo
 - **Unsent messages, message drafts, unsaved message edits and the names of waiting files** survive a reload in the same tab. So do **new tickets, tickets started from a thread and unsaved changes to tickets**, and **comments on an agent's result, changes to them and answers to an agent**. Closing the tab clears them. Other unsent text, such as changes to agent settings, stays in the open tab's memory.
 - **Unsent text when you're signed out.** If you sign out in that tab, Workngn asks first and then deletes it. If you sign out in another tab, or your session ends in another way, nothing unsent stays stored. The open tab says who was signed in and keeps the text in its memory until you close or reload it. It only shows the text if you sign in again.
 - **Files.** The server tells the browser not to keep the files, messages and tickets that you open. A file you downloaded is yours to delete.
-- **What stays** says nothing about you: light or dark, how you like to see changes in code, and the parts of the page itself.
+- **What stays** says nothing about you: light or dark, keyboard shortcut preferences, how you like to see changes in code, and the parts of the page itself.
 
 Three things are out of our hands:
 
@@ -52,7 +52,7 @@ Even before an owner turns on AI help, choosing and testing a model contacts the
 
 An owner can turn on summaries and ticket drafts separately. Each may use another company. "AI help" in the menu shows everyone which ones are on and which company gets the text, and a message in #general tells everyone when an owner turns one on or off.
 
-Only then can someone ask to send conversation text:
+Only then can someone ask to send conversation text. Long conversations may be cut short. Notices are left out.
 
 | When someone asks for     | What goes to the company                                                                                                                   |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -71,7 +71,7 @@ Removing someone from a workspace ends their access at once. It also disconnects
 
 ## Signing in
 
-- A password has at least 12 characters.
+- A password has at least 12 characters and at most 1,024 bytes.
 - Your password is never saved. The database only holds a hash of it, made with Argon2id and a random salt of its own, so whoever steals the database can't read it and guessing is slow.
 - After several wrong passwords, the next tries are slowed down. That also counts where you change your password or email address.
 - Only the newest password reset link works. You can use it once, within 1 hour. A new password from such a link signs out every device and disconnects the person's computers. They need a new code then, and their folders have to be approved again.
@@ -82,6 +82,8 @@ Removing someone from a workspace ends their access at once. It also disconnects
   - **If the server can't send email,** the new address counts at once, so check it for typing mistakes. An address that you can't use is refused without a reason, and after 5 tries you have to wait.
 - Nobody can change these for somebody else, not even an owner of the workspace.
 - With open sign-up (`OPEN_SIGN_UP=true`), anyone can create an account without an invitation or a setup code. Otherwise, the first person needs the link or the setup code from the server's log, and everyone after that needs an invite link from an owner.
+
+If a reset link fails, use the newest one or [ask for another](/docs/commands/).
 
 ## Uploaded files
 
