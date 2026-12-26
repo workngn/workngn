@@ -265,6 +265,50 @@ func TestReleaseShowsTheChecksums(t *testing.T) {
 	}
 }
 
+// onlySigns looks at a job that sees a certificate. Beside it runs one script of ours, with files of this run and their checksums.
+func onlySigns(t *testing.T, job string) {
+	t.Helper()
+	uses := regexp.MustCompile(`(?m)^\s*-?\s*uses:\s*([\w./-]+)@`)
+	for _, use := range uses.FindAllStringSubmatch(job, -1) {
+		switch use[1] {
+		case "actions/checkout", "actions/setup-node", "actions/download-artifact", "actions/upload-artifact":
+		default:
+			t.Errorf("%s runs beside the certificate", use[1])
+		}
+	}
+	for _, run := range regexp.MustCompile(`(?m)^\s*-?\s*run:\s*(.*)$`).FindAllStringSubmatch(job, -1) {
+		if run[1] != ".github/sign-mac.sh unsigned signed" && !strings.HasPrefix(run[1], `echo "on=$([ "$WORD" = on ]`) {
+			t.Errorf("%q runs beside the certificate", run[1])
+		}
+	}
+	// A run-id would bring files of another run, and a "ref" other code.
+	for _, never := range []string{"run-id:", "github-token:", "repository:", "ref:", "github.token", "uses: ./"} {
+		if strings.Contains(job, never) {
+			t.Errorf("the job with the certificate has %q", never)
+		}
+	}
+	if !strings.Contains(job, "SUM_APPLE: ${{ needs.") || !strings.Contains(job, "SUM_INTEL: ${{ needs.") {
+		t.Error("the job with the certificate doesn't compare the files with what was built")
+	}
+}
+
+// A repository's variable must never turn something on, because everybody who can write can change it. A job's "if" sees no other.
+func TestNoSwitchForEverybody(t *testing.T) {
+	all, err := filepath.Glob("../.github/workflows/*.yml")
+	if err != nil || len(all) == 0 {
+		t.Fatal(all, err)
+	}
+	for _, name := range all {
+		text, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line := regexp.MustCompile(`(?m)^    if:.*\bvars\..*$`).Find(text); line != nil {
+			t.Errorf("%s: %s", name, line)
+		}
+	}
+}
+
 // Whoever can change these lines can give a stranger's code the right to publish.
 func TestReleaseRights(t *testing.T) {
 	all, err := filepath.Glob("../.github/workflows/*.yml")
@@ -305,6 +349,28 @@ func TestReleaseRights(t *testing.T) {
 				}
 				code = start + strings.Replace(draft, "\n      contents: write", "\n", 1)
 			}
+			// The certificate for Beta and Canary. Only the clock starts it, only main reaches it, and beside it nothing runs that was built.
+			if filepath.Base(name) == "canary.yml" {
+				before, sign, _ := strings.Cut(code, "\n  sign:\n")
+				locks, number, _ := strings.Cut(before, "\n  number:\n")
+				number, build, _ := strings.Cut(number, "\n  build:\n")
+				sign, open, _ := strings.Cut(sign, "\n  open:\n")
+				if !strings.Contains(code, "\non:\n  schedule:\n    - cron: \"41 1 * * *\"\n\npermissions: {}\n") || !strings.Contains(locks, "&& github.ref == 'refs/heads/main'\n") ||
+					!strings.Contains(number, "\n    if: needs.locks.outputs.there == 'true'\n") || !strings.Contains(build, "\n    if: needs.number.outputs.version != ''\n") ||
+					strings.Count(code, "secrets.") != strings.Count(sign, "secrets.") || strings.Count(code, "environment:") != 2 || !strings.Contains(sign, "\n    needs: build\n") || open == "" {
+					t.Error("the certificate for Beta and Canary can be reached in another way")
+				}
+				for _, job := range []string{number, sign} {
+					if strings.Count(job, "\n    environment: signing-channels\n") != 1 || strings.Contains(job, "uses: ./") {
+						t.Error("the certificate for Beta and Canary can reach other code")
+					}
+				}
+				onlySigns(t, sign)
+				code = strings.Replace(strings.Replace(code, sign, "", 1), number, "", 1)
+			}
+			if strings.Contains(code, "secrets.") || strings.Contains(code, "secrets: inherit") || strings.Contains(code, "environment:") {
+				t.Errorf("%s can see a secret", name)
+			}
 			if strings.Contains(code, ": write") {
 				t.Errorf("%s can write", name)
 			}
@@ -317,14 +383,21 @@ func TestReleaseRights(t *testing.T) {
 		code = strings.Replace(code, "\n      - run: .github/release.sh check \"$TAG\"\n        env:\n          GH_TOKEN: ${{ github.token }}\n", "\n", 1)
 		builds, after, _ := strings.Cut(code, "\n  together:\n")
 		together, _, _ := strings.Cut(after, "\n  draft:\n")
-		if strings.Contains(builds, ": write") || strings.Contains(builds, "github.token") || strings.Count(code, ": write") != 5 ||
+		if strings.Contains(builds, ": write") || strings.Contains(strings.Replace(builds, "run: .github/locks.sh signing tag \"v*\"\n        env:\n          GH_TOKEN: ${{ github.token }}", "", 1), "github.token") || strings.Count(code, ": write") != 5 ||
 			strings.Contains(together, "contents: write") || strings.Contains(together, "github.token") || strings.Count(together, ": write") != 2 {
 			t.Error("a job has more rights than it had")
 		}
 		// Only one job may see the certificate, it's off, and a person has to say yes to it.
 		before, sign, _ := strings.Cut(builds, "\n  sign:\n")
-		if strings.Contains(before+after, "secrets.") || !strings.Contains(sign, "\n    if: vars.SIGN_MAC == 'on'\n") || !strings.Contains(sign, "\n    environment: signing\n") {
+		if strings.Contains(before+after, "secrets.") || !strings.Contains(sign, "\n    if: needs.locks.outputs.there == 'true'\n") || !strings.Contains(sign, "\n    environment: signing\n") {
 			t.Error("the certificate can reach a job without its lock")
+		}
+		// The app that the owner publishes has been started once, in a job that doesn't see the certificate.
+		sign, open, _ := strings.Cut(sign, "\n  open:\n")
+		onlySigns(t, sign)
+		if strings.Contains(open, "secrets.") || strings.Contains(open, "environment:") ||
+			!strings.Contains(open, "- run: .github/first-start.sh ") || !strings.Contains(together, "\n    needs: [files, mac, linux, locks, sign, open]\n") {
+			t.Error("the signed app isn't started before the draft, or the certificate lies beside it")
 		}
 	}
 }

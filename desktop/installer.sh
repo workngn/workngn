@@ -30,6 +30,13 @@ finish() {
   rm -rf "$work"
 }
 trap finish EXIT
+# Apple checks the app before it's packed, so that its answer can be attached to the app too. Then a copy in the
+# Applications folder also opens without the internet, and so does an update.
+if [ "$name" != - ]; then
+  ditto -c -k --keepParent "$app" "$work/app.zip"
+  "$here/notarize.sh" "$work/app.zip"
+  xcrun stapler staple -q "$app"
+fi
 mkdir "$work/inside" "$work/look"
 ditto "$app" "$work/inside/$title.app"
 ln -s /Applications "$work/inside/Applications"
@@ -48,11 +55,9 @@ hdiutil convert -quiet -ov -format UDZO -o "$file" "$work/draft.dmg"
 
 if [ "$name" != - ]; then
   codesign --sign "$name" --timestamp "$file"
-  # Apple looks at it. WORKNGN_NOTARY is the name under which the keychain keeps the sign-in for that, and
-  # WORKNGN_KEYCHAIN the keychain, if it isn't the usual one.
-  xcrun notarytool submit "$file" --keychain-profile "$WORKNGN_NOTARY" ${WORKNGN_KEYCHAIN:+--keychain "$WORKNGN_KEYCHAIN"} --wait
-  xcrun stapler staple "$file"
-  spctl --assess --type open --context context:primary-signature "$file"
+  "$here/notarize.sh" "$file"
+  xcrun stapler staple -q "$file"
+  "$here/check-signed.sh" "$file"
 fi
 
 # Looks inside, like a person who opens it, but without a window.

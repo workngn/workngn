@@ -47,7 +47,12 @@ They say that there is no release or no download. The website and its guides are
   diff <(grep -v -e workngn-image- -e '  Workngn' ~/Downloads/SHA256SUMS) bin/release/0.1.0/SHA256SUMS
   ```
 
-- **The apps and the image** are the exception, because they are never the same twice. Their proof says which commit and which run made them, as for all files: `gh attestation verify FILE --repo workngn/workngn`
+- **The apps and the image** are the exception, because they are never the same twice. Their proof says which commit and which run made them, as for all files. Always name the job and the tag too, because every other job of the project could make a proof as well:
+
+  ```bash
+  gh attestation verify FILE --repo workngn/workngn --signer-workflow workngn/workngn/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
+  ```
+
 - **The apps:** install each one and sign in. Under "What isn't signed", the notes name everything that people get a warning about.
 - **The image:** The job has started it for both kinds of processor. To try it yourself, download it and run `docker load -i workngn-image-0.1.0.oci.tar`.
 
@@ -87,13 +92,32 @@ To try only the apps, without a tag, start "Desktop app for the Mac" or "Desktop
 
 ## Sign the Mac app
 
-**This is off, and has never run.** The apps are called `-unsigned` until then, and the notes say so. To turn it on, in this order:
+**This is off, and has never run with a real certificate.** The apps are called `-unsigned` until then, and the notes say so. Once it's on, people open the app like any other: it's signed with a "Developer ID Application" certificate, Apple has checked it, and Apple's answer is attached to the app and to the installer, so it also opens without the internet.
 
-1. In the repository's settings, make the environment `signing`. Name yourself as the required reviewer, don't let administrators go around it, and allow only tags that begin with `v`. Without it, GitHub would make one without any lock.
-2. Give this environment the secrets `MAC_CERTIFICATE` (the "Developer ID Application" certificate with its key, as a `.p12` file in base64) and `MAC_CERTIFICATE_PASSWORD`, and for Apple's check `APPLE_KEY`, `APPLE_KEY_ID` and `APPLE_ISSUER`.
-3. Set the repository's variables: `MAC_SIGN_AS` is the certificate's whole name, and then `SIGN_MAC` is `on`.
+**The certificate lies in two environments,** because Beta and Canary come out by themselves, and a finished version never does:
 
-From then on, a release waits for your yes before it signs. If the signing fails, there is no draft. The certificate is only in that job, and no library of others runs there.
+| | `signing` | `signing-channels` |
+|---|---|---|
+| For | Finished versions | Beta and Canary |
+| Allows only | Tags that begin with `v` | The branch `main` |
+| Waits for the owner's yes | Yes, each time | No |
+| Administrators can go around these rules | No | No |
+| Has to be there first | Only an admin can make such a tag | Only an admin can merge into `main` |
+| Turned on by its own variable, inside the environment | `SIGN_MAC` is `on` | `SIGN_CHANNELS` is `on` |
+
+Both hold the same five secrets: `MAC_CERTIFICATE` (the certificate with its key, as a `.p12` file in base64), `MAC_CERTIFICATE_PASSWORD`, and for Apple's check `APPLE_KEY`, `APPLE_KEY_ID` and `APPLE_ISSUER`. Until an environment exists, nothing is signed. If it exists without its locks, the job stops.
+
+**The word always stands in the environment, also when it's `off`.** Only an admin can change it there. If it's missing, GitHub takes a variable of the repository with the same name, and everybody who can write can change that one. The same counts for the five secrets.
+
+**Each environment gets a certificate and a key of its own.** Apple allows five certificates. An app whose certificate is taken back doesn't open any more, also where it's installed already. So if the one of Beta and Canary ever had to go, the finished versions would go on working.
+
+**Try it before the first real use:** set `SIGN_CHANNELS` to `on`. Then the job "Canary" builds a canary from `main` each night, signs it, and starts it for the first time on both kinds of Mac. It publishes nothing yet, and nobody can start it by hand or choose its number. To try again without waiting, run its last run again under "Actions".
+
+- **What is checked each time:** every program in the app has the signature, a time from Apple, and the hardened runtime. The Mac says that Apple has checked it, and Apple's answer is attached. Then another computer, which never sees the certificate, starts the app with the mark for downloaded files. If something is missing, there is no draft.
+- **What no computer can check for us:** Apple's question whether to open an app from the internet. Download the first one with a browser and open it yourself.
+- **Each certificate is good for one year.** Apps that are signed already go on working after that. Make a new one in time, and replace the secrets.
+- **If the name or the team changes,** make a new certificate and replace the secrets. No code names either. Installed apps go on working and get their updates, because those have a key of their own. But with another team, the Mac takes the app for another one, and may ask people again for what they had allowed.
+- **If somebody else may have a certificate:** delete the five secrets, take back the key under "Users and Access" at App Store Connect, and write to product-security@apple.com, as Apple asks. Apple can also take back single versions.
 
 ## Let the apps update themselves
 

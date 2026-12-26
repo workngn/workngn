@@ -25,6 +25,8 @@ while read -r file; do
 	.github/workflows/test-build.yml | .github/test-build.sh) go=true ;; # its tests
 	.github/workflows/rehearsal.yml | scripts/rehearse-server.*) ;; # it starts by hand and once a week
 	.github/workflows/nightly.yml) ;; # each night
+	.github/workflows/canary.yml | .github/locks.sh | .github/first-start.sh) go=true ;; # each night, and its tests
+	.github/sign-mac.sh | .github/try-sign-mac.sh) go=true app=true ;; # the build of the Mac app tries them
 	.github/workflows/description.yml | .github/workflows/issues.yml) go=true ;; # a Go test looks at their rights
 	scripts/check-description.*) ;; # always checked
 	.github/workflows/postgres.yml | scripts/postgres.sh | cmd/licenses/postgres.txt) go=true ;; # postgres.yml checks them itself

@@ -17,6 +17,11 @@ on:
       cache: # a release takes nothing from other runs
         type: boolean
         default: false
+    outputs: # the checksum of each installer. The job that signs compares them, so nobody can swap a file in between
+      apple:
+        value: ${{ jobs.mac.outputs.apple }}
+      intel:
+        value: ${{ jobs.mac.outputs.intel }}
   workflow_dispatch:
     inputs:
       version:
@@ -40,6 +45,9 @@ jobs:
         kind: ${{ fromJSON(inputs.kinds || '["apple","intel"]') }}
     runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 45
+    outputs:
+      apple: ${{ steps.sum.outputs.apple }}
+      intel: ${{ steps.sum.outputs.intel }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -65,6 +73,11 @@ jobs:
       - run: WORKNGN_VERSION=${VERSION#v} desktop/build.sh installer
         env:
           VERSION: ${{ inputs.version }}
+      - id: sum
+        run: echo "${{ matrix.kind }}=$(shasum -a 256 desktop/target/installer/*.dmg | cut -d ' ' -f 1)" >>"$GITHUB_OUTPUT"
+      # Everything except Apple's own answer, with a certificate made there. A real one never comes here.
+      - if: inputs.check
+        run: .github/try-sign-mac.sh desktop/target/installer
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: app-mac-${{ matrix.kind }}
