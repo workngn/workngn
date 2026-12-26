@@ -87,31 +87,47 @@ test("a version that can't use Claude Code yet asks for nothing about it", () =>
 
 test("a folder that was removed doesn't count", () => {
   for (const folders of [[], [{ ...folder, removed: true }]]) {
-    expect(steps({}, folders)[3]).toBe(
-      "next: Approve a folder for a project: workbench-runner allow PAY .",
+    expect(steps({}, folders)[3]).toMatch(
+      /^next: Approve a folder for a project: .*: workbench-runner allow PAY \.$/,
     );
   }
 });
 
 test("the command names a real project, first one without a folder", () => {
-  expect(folderLines([project], [], "workbench-runner")[0]?.text).toContain(
-    "the top folder of Checkout's main Git copy",
-  );
   const words = (...all: [Parameters<typeof folderLines>[0], Folder[]]) =>
-    folderLines(...all, "workbench-runner").map(
+    folderLines(...all, undefined, false).map(
       (line) => line.command ?? line.text,
     );
-  expect(words([project], [])).toEqual(["workbench-runner allow PAY ."]);
+  const app = (name: string) =>
+    expect.stringMatching(`“This Computer…”.*top folder of ${name}'s main`);
+  expect(words([project], [])).toEqual([
+    app("Checkout"),
+    "workbench-runner allow PAY .",
+  ]);
   expect(words([project, other], [folder])).toEqual([
+    app("Web app"),
     "workbench-runner allow APP .",
   ]);
   expect(words([project], [folder])).toEqual([]);
   expect(words([project, other], [])).toEqual([
+    app("Checkout"),
     "workbench-runner allow PAY .",
     "For another project, use its prefix in the top folder of its main Git copy.",
   ]);
   expect(words([], [])).toEqual(["Create a project first."]);
   expect(words(undefined, []).join()).not.toContain("workbench-runner");
+});
+
+test("inside the app, nobody is sent to a terminal", () => {
+  const [line, ...more] = folderLines(
+    [project, other],
+    [],
+    { channel: "beta" },
+    true,
+  );
+  expect(line?.text).toContain("In the Workngn Beta app");
+  expect(line?.command).toBeUndefined();
+  expect(more).toEqual([]);
 });
 
 test("the key comes last, and only if the runner can keep one", () => {

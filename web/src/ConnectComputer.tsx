@@ -253,7 +253,7 @@ function Wait(props: WaitProps) {
       title: here
         ? "Now answer in the app's window"
         : "Now type yes on the computer",
-      text: `${here ? "It" : "Its window"} shows who wants to connect ${computer} to ${workspace}. ${here ? "Say" : "Type"} yes only if that's your email address.`,
+      text: `${here ? "It" : "Its window"} shows who wants to connect ${computer} to ${workspace}. ${here ? "Say" : "Type"} yes only if that's your email address, or your own name if you have no address here.`,
     },
     connected: {
       title: `${computer} is connected`,

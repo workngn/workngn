@@ -12,6 +12,7 @@ import type { Agent } from "./agents";
 import { folderLines } from "./beforeWork";
 import { WhatToDo } from "./ComputerReadiness";
 import {
+  type Computer,
   type Computers,
   createComputers,
   type Folder,
@@ -19,16 +20,17 @@ import {
 } from "./computers";
 import { removeFolder } from "./confirmationWords";
 import { Button, Card, Note, Question, SendButton } from "./design";
+import { insideApp } from "./desktopApp";
 import { useAnswer } from "./useAnswer";
 
 const isProblem = (result: FolderList) => !result.ok;
 
 /**
  * The folders that agents on this agent's computer may work in. Here the owner can only take one
- * back. Approving needs a command on the computer itself.
+ * back. Approving needs the app or a command on the computer itself.
  */
 export function AgentFolders(
-  props: AgentProps & { agent: Agent; runner: string },
+  props: AgentProps & { agent: Agent; computer: Computer | undefined },
 ) {
   const { agent, workspace, accountId, live, onSessionEnded } = props;
   const { computerId } = agent;
@@ -121,7 +123,8 @@ export function AgentFolders(
           {folderLines(
             props.projects,
             result?.ok ? result.folders : [],
-            props.runner,
+            props.computer,
+            insideApp(),
           ).map((line) => (
             <WhatToDo key={line.text} line={line} />
           ))}
