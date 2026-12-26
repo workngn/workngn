@@ -52,3 +52,25 @@ test("only a retired request asks the page to reload", async () => {
   await old.GET("/api/v1/me");
   expect(staleText()).toContain("This page is out of date.");
 });
+
+test.each([200, 502, 503])(
+  "a proxy page with status %i is a readable failure",
+  async (status) => {
+    const client = connect(
+      "https://example.com",
+      null,
+      vi.fn(),
+      async () =>
+        new Response("<html>Maintenance</html>", {
+          status,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    );
+    const result = await client.GET("/api/v1/workspaces");
+    expect(result.response.ok).toBe(false);
+    expect(result.error).toMatchObject({
+      message:
+        "The proxy sent a page instead of an answer. The server may still be starting. Try again in a moment.",
+    });
+  },
+);

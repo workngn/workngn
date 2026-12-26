@@ -34,6 +34,8 @@ import (
 // pingLimit is how long the health check waits for the database.
 const pingLimit = 2 * time.Second
 
+const liveBeat = 25 * time.Second
+
 // Pinger is the only thing the health check needs from a database.
 type Pinger interface {
 	Ping(ctx context.Context) error
@@ -72,7 +74,7 @@ type server struct {
 func New(db Pinger, accounts *accounts.Service, workspaces *workspaces.Service, channels *channels.Service, messages *messages.Service, files *files.Service, exports *export.Service, projects *projects.Service, tickets *tickets.Service, runs *runs.Service, answers *answers.Service, computers *computers.Service, agents *agents.Service, skills *skills.Service, ai *ai.Services, connected *connected.Service, events *events.Log, version, source string, trusted []netip.Prefix) http.Handler {
 	return server{
 		db: db, accounts: accounts, workspaces: workspaces, channels: channels, messages: messages, files: files, exports: exports, projects: projects, tickets: tickets, runs: runs, answers: answers, computers: computers, agents: agents, skills: skills, ai: ai, connected: connected, events: events,
-		version: version, source: source, trusted: trusted, beat: 25 * time.Second, silence: time.Minute, patience: 5 * time.Second,
+		version: version, source: source, trusted: trusted, beat: liveBeat, silence: time.Minute, patience: 5 * time.Second,
 	}.handler()
 }
 

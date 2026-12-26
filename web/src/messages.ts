@@ -402,8 +402,11 @@ async function messageFrom(
     const { data, error, response } = await request;
     if (isMessage(data)) return { ok: true, message: data };
     // Something in front of the server answers so while the server itself is away.
-    if (!isProblem(error) && [502, 503, 504].includes(response?.status ?? 0))
-      return { ...failure(), unreachable: true };
+    if (
+      [502, 503, 504].includes(response?.status ?? 0) &&
+      (!isProblem(error) || error.code === "server_error")
+    )
+      return { ...failure(error), unreachable: true };
     const filesGone = isProblem(error) && error.code === "file_gone";
     const askRefused = isProblem(error) && error.code === "agent_cannot_answer";
     return {

@@ -346,3 +346,24 @@ test("fifty pages spread their return when the server stops for an update", () =
   expect(Math.max(...back)).toBeLessThan(15);
   for (const page of pages) page.stop();
 });
+
+test("an hour of refused upgrades leaves one warning and paced retries", () => {
+  const { fresh, stop } = setup();
+  const end = Date.now() + 3_600_000;
+  while (Date.now() < end) {
+    const before = Date.now();
+    const socket = newest();
+    socket.onclose?.({ code: 1006 });
+    vi.advanceTimersToNextTimer();
+    if (newest() === socket) vi.advanceTimersToNextTimer(); // the warning came first
+    expect(newest()).not.toBe(socket);
+    expect(Date.now() - before).toBeGreaterThanOrEqual(500);
+    expect(Date.now() - before).toBeLessThanOrEqual(10_000);
+  }
+  expect(fresh().filter((item) => item.kind === "late")).toEqual([
+    { kind: "late", late: true },
+  ]);
+  newest().say({ kind: "ready", number: 1 });
+  expect(fresh()).toEqual([{ kind: "late", late: false }]);
+  stop();
+});

@@ -141,7 +141,8 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
     return (
       <Entrance title="The server can't be reached">
         <p role="alert">
-          This page keeps trying, and opens as soon as the server answers.
+          The server may still be starting. This page keeps trying, and opens as
+          soon as the server answers.
         </p>
         <TryAgain problem={state} onTry={reload} />
       </Entrance>

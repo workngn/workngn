@@ -487,3 +487,43 @@ test.each(["<p>Welcome on board</p>", '{"online": false}'])(
     });
   },
 );
+
+test("a proxy startup page leaves the message queued", async () => {
+  const api = createMessages(
+    url,
+    "1",
+    "ana",
+    vi.fn(),
+    async () =>
+      new Response("<h1>Starting</h1>", {
+        status: 503,
+        headers: { "Content-Type": "text/html" },
+      }),
+  );
+  expect(await api.send({ channelId: "7", id: "a", text: "Hi" })).toMatchObject(
+    {
+      ok: false,
+      unreachable: true,
+      message: expect.stringContaining("still be starting"),
+    },
+  );
+});
+
+test("a message that a proxy refuses doesn't wait for the server", async () => {
+  const api = createMessages(
+    url,
+    "1",
+    "ana",
+    vi.fn(),
+    async () =>
+      new Response("<h1>Blocked</h1>", {
+        status: 403,
+        headers: { "Content-Type": "text/html" },
+      }),
+  );
+  const result = await api.send({ channelId: "7", id: "a", text: "Hi" });
+  expect(result).toEqual({
+    ok: false,
+    message: expect.stringContaining("in front of the server refused this"),
+  });
+});
