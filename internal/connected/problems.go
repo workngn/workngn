@@ -22,7 +22,7 @@ const (
 	SignInNeeded  Problem = "sign_in_needed" // the tool offers one, and got no key
 	SignInEnded   Problem = "sign_in_ended"  // it doesn't take the one that we have
 	NoSignIn      Problem = "no_sign_in"
-	NotKnownThere Problem = "not_known_there"
+	NotKnownThere Problem = "not_known_there" // no person reads it: they get a form instead
 )
 
 // Words explains a problem to an owner: what happened, then what to do. name is what they call the tool.
@@ -57,8 +57,6 @@ func (p Problem) Words(name string) string {
 		return name + " doesn't accept the sign-in any more. Sign in again. Until then, agents can't use it."
 	case NoSignIn:
 		return name + " doesn't offer a sign-in that Workngn can use. If it has keys, use one of those."
-	case NotKnownThere:
-		return name + " only lets programs in that it knows already, and Workngn isn't one of them. If it has keys, use one of those."
 	default:
 		return name + " answered in a way we don't understand. Check that this is its address for MCP. It often ends in /mcp."
 	}

@@ -21,6 +21,7 @@ import {
   type ToolAction,
   type ToolAnswer,
   type ToolList,
+  type UnknownProgram,
   usersOf,
 } from "./connectedTools";
 import {
@@ -28,6 +29,7 @@ import {
   Buttons,
   Card,
   ChoiceField,
+  CopyButton,
   Disclosure,
   EmptyState,
   Field,
@@ -462,11 +464,14 @@ function ToolCard(props: CardProps) {
 function SignIn(props: CardProps & { onCancel?: () => void }) {
   const { tool, api, onCancel } = props;
   const [asking, setAsking] = useState(false);
+  const [entering, setEntering] = useState<UnknownProgram>();
+  const change = useRef<HTMLButtonElement>(null);
+  const { program } = tool;
 
   async function start() {
     setAsking(true);
     const answer = await api.signIn(tool.id);
-    if (!answer.ok) setAsking(false); // otherwise this page is about to go
+    if (!("address" in answer)) setAsking(false); // otherwise this page is about to go
     return answer;
   }
 
@@ -485,15 +490,36 @@ function SignIn(props: CardProps & { onCancel?: () => void }) {
           <strong>{window.location.origin}</strong> there, and go to Connected
           tools.
         </p>
+      ) : entering ? (
+        <ProgramForm
+          key={entering.service}
+          {...props}
+          unknown={entering}
+          onOther={setEntering}
+          onCancel={() => {
+            flushSync(() => setEntering(undefined));
+            change.current?.focus();
+          }}
+        />
       ) : (
         <Buttons>
           <SendButton
             kind="main"
             send={start}
-            onDone={({ address }) => window.location.assign(address)}
+            onDone={(answer) =>
+              "address" in answer
+                ? window.location.assign(answer.address)
+                : setEntering(answer.unknown)
+            }
           >
             {asking ? `Asking ${tool.name}…` : `Sign in to ${tool.name}`}
           </SendButton>
+          {program && (
+            <Button ref={change} onClick={() => setEntering(program)}>
+              Change client ID
+              <span className="w-hidden-text"> for {tool.name}</span>
+            </Button>
+          )}
           {onCancel && <Button onClick={onCancel}>Cancel</Button>}
         </Buttons>
       )}
@@ -503,6 +529,77 @@ function SignIn(props: CardProps & { onCancel?: () => void }) {
         </Buttons>
       )}
     </div>
+  );
+}
+
+type ProgramProps = CardProps & {
+  unknown: UnknownProgram;
+  /** The tool names another service now. What was typed didn't go there. */
+  onOther: (unknown: UnknownProgram) => void;
+  onCancel: () => void;
+};
+
+/** For a service that only lets in programs that somebody registered there. */
+function ProgramForm({ tool, api, unknown, onOther, onCancel }: ProgramProps) {
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => form.current?.querySelector("input")?.focus(), []);
+  const { busy, problem, submit } = useSubmit(
+    (text) =>
+      api.signIn(tool.id, {
+        service: unknown.service,
+        id: text("id"),
+        secret: text("secret"),
+      }),
+    (answer) =>
+      "address" in answer
+        ? window.location.assign(answer.address)
+        : onOther(answer.unknown),
+  );
+  return (
+    <form
+      ref={form}
+      className="tools-form"
+      onSubmit={submit}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return; // picking a Japanese word
+        if (event.key === "Escape") onCancel();
+      }}
+    >
+      <p>
+        People sign in to {tool.name} at <strong>{unknown.service}</strong>. It
+        only lets in programs that somebody registered there. Register Workngn
+        there with this return address, and enter what you get:
+      </p>
+      <p className="tools-return">
+        <code>{unknown.returnTo}</code>
+        <CopyButton button name="return address" text={unknown.returnTo} />
+      </p>
+      <Field
+        label="Client ID"
+        name="id"
+        autoComplete="off"
+        spellCheck={false}
+        required
+        maxLength={2000}
+        defaultValue={tool.program?.id}
+      />
+      <Field
+        label="Client secret, if you got one"
+        name="secret"
+        type="password"
+        autoComplete="new-password" // so the browser doesn't fill in the account's password
+        spellCheck={false}
+        maxLength={2000}
+        hint={`It is stored encrypted, only goes to ${unknown.service}, and nobody can see it again.`}
+      />
+      <Buttons>
+        <Button type="submit" kind="main" aria-disabled={busy}>
+          {busy ? `Asking ${tool.name}…` : `Sign in to ${tool.name}`}
+        </Button>
+        <Button onClick={onCancel}>Cancel</Button>
+      </Buttons>
+      {problem && <Note kind="problem">{problem}</Note>}
+    </form>
   );
 }
 

@@ -84,7 +84,11 @@ func (s server) StartConnectedToolSignIn(w http.ResponseWriter, r *http.Request,
 	if !readJSON(w, r, &body) {
 		return
 	}
-	begun, err := s.connected.StartSignIn(r.Context(), workspaceOf(r), accountOf(r).ID, toolID, body.Page)
+	var program *connected.Program
+	if body.Program != nil {
+		program = &connected.Program{Service: body.Program.Service, ID: body.Program.Id, Secret: secrets.NewText(text(body.Program.Secret))}
+	}
+	begun, err := s.connected.StartSignIn(r.Context(), workspaceOf(r), accountOf(r).ID, toolID, body.Page, program)
 	if errors.Is(err, connected.ErrOtherAddress) {
 		writeJSON(w, http.StatusConflict, api.Problem{Code: api.ToolSignInFailed, Message: "A sign-in at a tool only works if you open Workngn at " + s.connected.Home() + ". If that address is wrong, the server's administrator can correct PUBLIC_URL."})
 		return
@@ -93,8 +97,12 @@ func (s server) StartConnectedToolSignIn(w http.ResponseWriter, r *http.Request,
 		writeToolProblem(w, err)
 		return
 	}
+	if begun.Unknown != "" {
+		writeJSON(w, http.StatusOK, api.ToolSignIn{Unknown: &api.UnknownProgram{Service: begun.Unknown, ReturnTo: s.connected.ReturnTo()}})
+		return
+	}
 	setCookieAt(w, r, signInPath, signInCookie(begun.State), begun.Browser, int(begun.Length.Seconds()))
-	writeJSON(w, http.StatusOK, api.ToolSignIn{Address: begun.Address})
+	writeJSON(w, http.StatusOK, api.ToolSignIn{Address: &begun.Address})
 }
 
 const signInPath = "/api/v1/tool-sign-in"
@@ -194,6 +202,9 @@ func toolToAPI(tool connected.Tool) api.ConnectedTool {
 	if state := signInOf(tool); state != "" {
 		reply.SignIn = &state
 	}
+	if program := tool.Program; program != nil {
+		reply.Program = &api.ToolProgram{Service: program.Service, Id: program.ID, ReturnTo: program.ReturnTo}
+	}
 	if len(tool.UsedBy) > 0 {
 		list := []api.ToolUse{}
 		for _, one := range tool.UsedBy {
@@ -261,6 +272,10 @@ func writeToolProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusBadRequest, api.InvalidRequest, "Give the tool a name with up to 40 characters.")
 	case errors.Is(err, connected.ErrInvalidKey):
 		reply(http.StatusBadRequest, api.InvalidRequest, "That can't be the key of a tool. It has 8 to 4,000 characters, without spaces or line breaks.")
+	case errors.Is(err, connected.ErrInvalidProgram):
+		reply(http.StatusBadRequest, api.InvalidRequest, "Check the client ID and the secret. Neither has spaces, and a secret has at least 8 characters.")
+	case errors.Is(err, connected.ErrProgramShown):
+		reply(http.StatusBadRequest, api.InvalidRequest, "The secret is also in the client ID, the name or the address, where people would see it. Enter it only as the secret.")
 	case errors.Is(err, connected.ErrInvalidHeader):
 		reply(http.StatusBadRequest, api.InvalidRequest, "The key can't go into this header. The tool's own instructions name the right one, such as X-Api-Key.")
 	case errors.Is(err, connected.ErrInvalidLevel):

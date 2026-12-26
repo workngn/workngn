@@ -829,6 +829,7 @@ Some tools want a sign-in in the browser instead of a key. That is OAuth 2.1, as
 
 - **Every address comes from a stranger.** So each one follows the rules for a tool's own address: HTTPS, checked by number when connecting, no redirect, no proxy. One from `TOOLS_LOCAL_ADDRESSES` only counts if the tool itself is at one.
 - **What is stored:** the access, its renewal and the addresses that may get them, encrypted together and tied to the workspace, the tool and its address. None of it is in an address, a log or an answer of the API.
+- **Some services only let in programs that somebody registered there.** Then the owner enters the client ID and the secret, and the page shows the return address to enter at the service. [program.go](../internal/connected/program.go) keeps them encrypted, together with the one service that they were entered for. If the tool names another one later, that one gets nothing, and the owner is asked again. Entering a key for the tool deletes them.
 - **One renewal at a time:** many services end the whole sign-in if the same renewal comes twice. `connected_tools.renewing` says who does it, for 30 seconds at most, and everybody else waits for the result.
 - **If the tool refuses an access,** the server renews it and sends the call once more. Nothing was done the first time, because the tool refused before it looked at the call.
 - **If the service doesn't renew it any more,** owners read that they have to sign in again. Agents hear it too, and go on without the tool.

@@ -5,6 +5,14 @@ import { failure, hasTexts, limit } from "./replies";
 export type ConnectedTool = components["schemas"]["ConnectedTool"];
 export type ToolAction = components["schemas"]["ToolAction"];
 export type ActionLevel = components["schemas"]["ActionLevel"];
+/** What somebody got when they registered Workngn at the service of a tool. */
+export type EnteredProgram = components["schemas"]["NewToolProgram"];
+/** A service that only lets in programs that somebody registered there. */
+export type UnknownProgram = components["schemas"]["UnknownProgram"];
+export type SignInAnswer =
+  | { ok: true; address: string }
+  | { ok: true; unknown: UnknownProgram }
+  | Failure;
 type List = components["schemas"]["ConnectedToolList"];
 type Failure = { ok: false; message: string };
 export type ToolList = ({ ok: true } & List) | Failure;
@@ -75,16 +83,19 @@ export function createConnectedTools(
     /** Where the person signs in at the tool. The server asks the tool first, so it takes as long as a check. */
     async signIn(
       toolId: string,
-    ): Promise<{ ok: true; address: string } | Failure> {
+      program?: EnteredProgram,
+    ): Promise<SignInAnswer> {
       try {
         const { data, error } = await client.POST(`${one}/sign-in`, {
           ...only(toolId),
-          body: { page: baseUrl },
+          body: { page: baseUrl, program },
           signal: AbortSignal.timeout(40_000),
         });
-        return data && /^https?:\/\//.test(data.address)
-          ? { ok: true, address: data.address }
-          : failure(error);
+        if (data?.address && /^https?:\/\//.test(data.address))
+          return { ok: true, address: data.address };
+        if (hasTexts(data?.unknown, ["service", "returnTo"]))
+          return { ok: true, unknown: data?.unknown as UnknownProgram };
+        return failure(error);
       } catch {
         return failure();
       }

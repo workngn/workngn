@@ -5588,6 +5588,7 @@ export interface components {
              * @enum {string}
              */
             signIn?: "offered" | "done" | "ended";
+            program?: components["schemas"]["ToolProgram"];
             /** @description So many actions can't be used here, for example because they are described in a way that hides something */
             leftOut: number;
             /** @description The runs at work that use it. Missing if there is none */
@@ -5598,9 +5599,32 @@ export interface components {
         NewToolSignIn: {
             /** @description The address at which the browser has Workngn open, such as https://chat.example.com */
             page: string;
+            program?: components["schemas"]["NewToolProgram"];
         };
+        /** @description What somebody got when they registered Workngn at the service where people sign in. It's kept for this tool, and only goes to this service. Without it, what is kept already counts */
+        NewToolProgram: {
+            /** @description The one that the server named when it asked for this */
+            service: string;
+            id: string;
+            /** @description Nobody can see it again. Missing if the service gave none */
+            secret?: string;
+        };
+        ToolProgram: {
+            service: string;
+            id: string;
+            /** @description The return address to enter at the service */
+            returnTo: string;
+        };
+        UnknownProgram: {
+            service: string;
+            /** @description The return address to enter at the service */
+            returnTo: string;
+        };
+        /** @description It has one of the two */
         ToolSignIn: {
-            address: string;
+            /** @description Where the person signs in */
+            address?: string;
+            unknown?: components["schemas"]["UnknownProgram"];
         };
         ToolUse: {
             agentName: string;
@@ -15797,7 +15821,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Where the person signs in */
+            /** @description Where the person signs in, or that the service only lets in programs that somebody registered there */
             200: {
                 headers: {
                     [name: string]: unknown;

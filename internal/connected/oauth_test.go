@@ -34,7 +34,7 @@ func TestAServiceLeadsNowhereElse(t *testing.T) {
 					}
 				}}}).Start(t)
 				ask, at := to(tool)
-				open, _, problem := ask.begin(t.Context(), target{address: at.address}, homeAt("http://127.0.0.1:1"))
+				open, _, problem := ask.begin(t.Context(), target{address: at.address}, homeAt("http://127.0.0.1:1"), nil, false)
 				if problem == Works && name == "token_endpoint" { // a name is only looked up when it's asked
 					_, problem = ask.tokens(t.Context(), open.Grant, url.Values{})
 				}

@@ -5,10 +5,15 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
+	"strings"
 	"sync"
 )
+
+// Registered is a program that somebody registered at the service by hand.
+type Registered struct{ ID, Secret, ReturnTo string }
 
 // SignIn plays the service where people sign in for a tool. It says yes to everybody at once. Like strict real ones,
 // it gives a new renewal each time, and ends the whole sign-in if an old one comes again.
@@ -20,7 +25,10 @@ type SignIn struct {
 	Before  func(form url.Values)                    // runs before each answer about tokens
 	Refuse  bool                                     // it renews nothing any more
 	Return  func(back url.Values)                    // changes what the browser brings back
+	Serve   func(path string) (map[string]any, bool) // more answers
+	Only    *Registered                              // if set, it lets in no other program
 	mu      sync.Mutex
+	asked   []string
 	client  map[string]any
 	open    map[string]url.Values // what was asked for, by the code
 	access  string
@@ -64,6 +72,13 @@ func (s *SignIn) Ended() []string {
 	return append([]string(nil), s.ended...)
 }
 
+// Asked returns everything that it was asked, with what stood in it.
+func (s *SignIn) Asked() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.Join(s.asked, "\n")
+}
+
 func (s *SignIn) secret(kind string) string {
 	text := kind + "-recognizable-" + rand.Text()
 	s.all = append(s.all, text)
@@ -77,6 +92,11 @@ func (s *SignIn) serve(w http.ResponseWriter, r *http.Request, root string) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	user, password, _ := r.BasicAuth()
+	s.asked = append(s.asked, fmt.Sprint(r.URL, r.PostForm, user, password))
+	if s.Only != nil {
+		s.client = map[string]any{"client_id": s.Only.ID, "client_secret": s.Only.Secret, "redirect_uris": []any{s.Only.ReturnTo}}
+	}
 	say := func(status int, answer map[string]any) {
 		if s.Change != nil {
 			s.Change(r.URL.Path, answer)
@@ -84,6 +104,12 @@ func (s *SignIn) serve(w http.ResponseWriter, r *http.Request, root string) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		json.NewEncoder(w).Encode(answer)
+	}
+	if s.Serve != nil {
+		if answer, ok := s.Serve(r.URL.Path); ok {
+			say(200, answer)
+			return
+		}
 	}
 	refuse := func(why string) { say(http.StatusBadRequest, map[string]any{"error": why}) }
 	switch r.URL.Path {
@@ -100,6 +126,10 @@ func (s *SignIn) serve(w http.ResponseWriter, r *http.Request, root string) {
 			"scopes_supported": []string{"offline_access"}, "authorization_response_iss_parameter_supported": true,
 		})
 	case "/register":
+		if s.Only != nil {
+			say(http.StatusForbidden, map[string]any{"error": "access_denied"})
+			return
+		}
 		s.client = map[string]any{}
 		json.NewDecoder(r.Body).Decode(&s.client)
 		s.client["client_id"] = "client-" + rand.Text()

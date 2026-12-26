@@ -29,6 +29,16 @@ p + .tools-list {
   align-items: center;
   gap: var(--w-gap-small);
 }
+.tools-return {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--w-gap-small);
+}
+.tools-return code {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 /* A long name or address breaks instead of pushing the page wider. */
 .tools-head h2,
 .tools-address,

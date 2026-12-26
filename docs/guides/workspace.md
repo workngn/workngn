@@ -54,7 +54,7 @@ Like everyone else, owners can see only the private channels they belong to.
 
 "Workspace settings" leads to "Connected tools". Owners choose "Connect a tool" and enter its name, its address for MCP and a key if needed, using "The key goes into another header" if the tool says so. Choose "Connect this tool", then check the tool to see what it can do.
 
-Some tools want you to sign in to them in the browser instead. Leave the key empty for those. After a sign-in, agents use that account at the tool, for everybody in the workspace.
+Some tools want you to sign in to them in the browser instead. Leave the key empty for those. If a tool only lets in programs that somebody registered there, the page asks for the client ID and the secret, and shows the return address to enter there. After a sign-in, agents use that account at the tool, for everybody in the workspace.
 
 ## Export
 

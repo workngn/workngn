@@ -22,11 +22,13 @@ export async function startFakeTool() {
   const calls: string[] = [];
   let access: string | undefined; // set if it wants a sign-in instead of a key
   let renews = true;
+  let known = ""; // set if it lets in only this program, with this secret
 
   /** Plays the service where people sign in. It has one account, and asks before it lets anybody in. */
   function signIn(
     path: string,
     ask: URLSearchParams,
+    credentials: string | undefined,
     response: ServerResponse,
   ) {
     const root = `http://127.0.0.1:${server.address().port}`;
@@ -46,6 +48,7 @@ export async function startFakeTool() {
           code_challenge_methods_supported: ["S256"],
         });
       case "/register":
+        if (known) return say({ error: "access_denied" }, 403);
         return say({ client_id: "workngn" }, 201);
       case "/authorize": {
         // Nothing from the request gets into the page as it came.
@@ -60,6 +63,8 @@ export async function startFakeTool() {
         return;
       }
       case "/token":
+        if (known && credentials !== known)
+          return say({ error: "invalid_client" }, 401);
         if (!renews) return say({ error: "invalid_grant" }, 400);
         access = `an-access-${Math.random()}`;
         return say({
@@ -79,9 +84,9 @@ export async function startFakeTool() {
     });
     request.on("end", () => {
       const { pathname, searchParams } = new URL(`http://x${request.url}`);
-      if (access !== undefined && pathname !== "/mcp")
-        return signIn(pathname, searchParams, response);
       const key = request.headers.authorization;
+      if (access !== undefined && pathname !== "/mcp")
+        return signIn(pathname, searchParams, key, response);
       if (key !== `Bearer ${access ?? goodToolKey}`) {
         response.writeHead(401, { "Content-Type": "text/plain" });
         response.end(`Wrong key: ${key}`);
@@ -129,6 +134,10 @@ export async function startFakeTool() {
     /** From now on, it takes no key, and wants a sign-in. */
     wantSignIn() {
       access = "nobody yet";
+    },
+    /** From now on, it only lets in this program. */
+    onlyLetIn(id: string, secret: string) {
+      known = `Basic ${btoa(`${id}:${secret}`)}`;
     },
     /** Nobody is signed in any more, and nobody can renew it. */
     endSignIn() {

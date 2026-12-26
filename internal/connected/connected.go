@@ -59,9 +59,10 @@ type Tool struct {
 	ID, Name, Address string
 	Header            string // the header that the key goes into. Empty is the usual one
 	HasKey            bool
-	SignedIn          bool   // the key is the access from a sign-in in the browser
-	Readable          bool   // whether SECRETS_KEY opens the key
-	AddedBy           string // the name of who entered the key
+	SignedIn          bool     // the key is the access from a sign-in in the browser
+	Program           *Program // how its service knows us, if somebody registered us there
+	Readable          bool     // whether SECRETS_KEY opens the key
+	AddedBy           string   // the name of who entered the key
 	AddedAt           time.Time
 	CheckedAt         *time.Time // nil until this key was tried
 	Problem           Problem    // of that check. The actions are from the last good one
@@ -116,7 +117,7 @@ func (s *Service) Stop() { s.stop() }
 func (s *Service) SecretsProblem() error { return s.box.Problem() }
 
 const selectTools = `
-	SELECT t.id::text, t.name, t.address, t.header, t.has_key, u.name, t.added_at, t.checked_at, t.problem, t.left_out, t.sealed_key, t.key_id::text, t.signs_in
+	SELECT t.id::text, t.name, t.address, t.header, t.has_key, u.name, t.added_at, t.checked_at, t.problem, t.left_out, t.sealed_key, t.key_id::text, t.signs_in, t.sealed_program
 	FROM connected_tools AS t JOIN users AS u ON u.id = t.added_by
 	WHERE t.workspace_id = $1`
 
@@ -136,7 +137,9 @@ type stored struct {
 
 func (s *Service) scan(workspaceID string) pgx.RowToFunc[stored] {
 	return func(row pgx.CollectableRow) (one stored, err error) {
-		err = row.Scan(&one.ID, &one.Name, &one.Address, &one.Header, &one.HasKey, &one.AddedBy, &one.AddedAt, &one.CheckedAt, &one.Problem, &one.LeftOut, &one.sealed, &one.keyID, &one.SignedIn)
+		var program []byte
+		err = row.Scan(&one.ID, &one.Name, &one.Address, &one.Header, &one.HasKey, &one.AddedBy, &one.AddedAt, &one.CheckedAt, &one.Problem, &one.LeftOut, &one.sealed, &one.keyID, &one.SignedIn, &program)
+		one.Program = s.openProgram(workspaceID, one.Tool, program)
 		_, opening := s.box.Open(placeOf(workspaceID, one.Tool), one.sealed)
 		one.Readable = opening == nil
 		return one, err
@@ -296,7 +299,7 @@ func (s *Service) ReplaceKey(ctx context.Context, workspace workspaces.Workspace
 		}
 		_, err = tx.Exec(ctx, `
 			UPDATE connected_tools SET header = $1, has_key = $2, sealed_key = $3, key_id = uuidv7(), added_by = $4, added_at = now(), checked_at = NULL, problem = '',
-				signs_in = false, renewing = NULL, renewing_until = NULL
+				signs_in = false, sealed_program = NULL, renewing = NULL, renewing_until = NULL
 			WHERE id = $5`, key.Header, key.Text.Reveal() != "", sealed, userID, old.ID)
 		return old.ID, err
 	})
@@ -487,7 +490,7 @@ func (s *Service) look(ctx context.Context, workspaceID string, tool stored) (no
 	if err != nil {
 		return seen{}, fmt.Errorf("open the key of a connected tool: %w", err)
 	}
-	if now.problem == Works && repeats(raw, to.key) {
+	if now.problem == Works && (repeats(raw, to.key) || tool.Program != nil && repeats(raw, tool.Program.Secret)) {
 		now.problem = RepeatsKey
 	}
 	if now.problem == Works {
