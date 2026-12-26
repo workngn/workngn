@@ -21,12 +21,29 @@ const MARK: &str = "workngn-save-";
 /// The same, if the server answers with an error. Otherwise its error page would become the file.
 const NOT: &str = "workngn-not-";
 const MINUTE: Duration = Duration::from_secs(60);
-/// How long the server may take until it begins to send. After that, the person hears that it failed.
-const PATIENCE: Duration = Duration::from_secs(120);
+/// How long nothing may arrive, before the first piece and between two. After that, the person hears that it failed.
+const PATIENCE: Duration = Duration::from_secs(if option_env!("WORKNGN_TEST_FOLDER").is_some() { 24 } else { 120 });
+/// How often the app looks whether more has arrived.
+const LOOKS: u32 = 24;
+/// What a file is called while it's copied to another disk. A note in our own folder has the same name.
+const BESIDE: &str = ".workngn-";
+
+/// What the page's web engine saw right before it fetches the file.
+#[derive(Debug, PartialEq)]
+struct Seen {
+    number: u32,
+    /// How large the file is, if the server says so and the content can't change.
+    size: Option<u64>,
+    /// The server names the file. Then an answer with another name is something else, such as an error page.
+    named: bool,
+}
 
 struct Save {
     window: String,
     address: Url,
+    /// What the server called it when the person was asked.
+    name: String,
+    size: Option<u64>,
     /// Where it lies until it is complete.
     half: PathBuf,
     to: PathBuf,
@@ -34,6 +51,8 @@ struct Save {
     replace: bool,
     since: Instant,
     begun: bool,
+    /// The person has heard that it failed. If more arrives, it's only deleted.
+    over: bool,
 }
 
 #[derive(Default)]
@@ -67,11 +86,18 @@ impl Inside {
     }
 
     /// Where a file goes that the person said yes to. A yes counts once, for this address, and not for long.
-    fn begin(&mut self, number: u32, address: &Url, now: Instant) -> Option<PathBuf> {
-        let save = self.saves.get_mut(&number)?;
+    fn begin(&mut self, seen: &Seen, address: &Url, now: Instant) -> Option<PathBuf> {
+        let save = self.saves.get_mut(&seen.number)?;
         let right = !save.begun && save.address == *address && now.duration_since(save.since) < PATIENCE;
-        save.begun |= right;
+        if right {
+            (save.begun, save.size) = (true, seen.size);
+        }
         right.then(|| save.half.clone())
+    }
+
+    /// Whether the server now sends something else than it offered.
+    fn other(&self, seen: &Seen, address: &Url, name: &str) -> bool {
+        seen.named && self.saves.get(&seen.number).is_some_and(|save| save.address == *address && save.name != name)
     }
 
     /// It can fail before it begins, for example without a connection. It can't succeed then.
@@ -88,6 +114,20 @@ impl Inside {
         }
         waits
     }
+
+    /// Gives up on a file that has stopped arriving, too. Nobody can stop the web engine, so the app remembers it.
+    fn stop(&mut self, number: u32) -> bool {
+        if self.give_up(number) {
+            return true;
+        }
+        let runs = self.saves.get_mut(&number).filter(|save| !save.over);
+        runs.map(|save| save.over = true).is_some()
+    }
+
+    /// Whether the file still comes, and has begun to.
+    fn comes(&self, number: u32) -> Option<bool> {
+        self.saves.get(&number).filter(|save| !save.over).map(|save| save.begun)
+    }
 }
 
 /// The question's window is open as long as this exists.
@@ -98,12 +138,16 @@ impl Drop for Open {
     }
 }
 
-/// Splits an address into the one of the file and the number of the yes.
-fn number(address: &Url, mark: &str) -> (Url, Option<u32>) {
-    let number = address.fragment().and_then(|text| text.strip_prefix(mark)?.parse().ok());
+/// Splits an address into the one of the file, and the number of the yes with what was seen, such as `3-1200-1`.
+fn split(address: &Url, mark: &str) -> (Url, Option<Seen>) {
+    let seen = address.fragment().and_then(|text| {
+        let mut parts = text.strip_prefix(mark)?.split('-');
+        let number = parts.next()?.parse().ok()?;
+        Some(Seen { number, size: parts.next().and_then(|size| size.parse().ok()), named: parts.next() == Some("1") })
+    });
     let mut file = address.clone();
     file.set_fragment(None);
-    (file, number)
+    (file, seen)
 }
 
 /// Signs that look like nothing or like a space. They could push the end of a name out of sight.
@@ -133,18 +177,23 @@ fn question(server: &str, name: &str) -> String {
 pub fn happens(app: &AppHandle, window: &str, server: &Url, event: DownloadEvent) -> bool {
     match event {
         DownloadEvent::Requested { url, destination } => {
-            if let (_, Some(refused)) = number(&url, NOT) {
-                if app.state::<Saves>().with(|i| i.give_up(refused)) {
+            if let (_, Some(refused)) = split(&url, NOT) {
+                if app.state::<Saves>().with(|i| i.give_up(refused.number)) {
                     sorry(app, window);
                 }
                 return false;
             }
-            let (file, number) = number(&url, MARK);
+            let (file, seen) = split(&url, MARK);
             if address::way(&file, server) != Way::Stay {
                 return false;
             }
-            if let Some(number) = number {
-                let half = app.state::<Saves>().with(|i| i.begin(number, &file, Instant::now()));
+            if let Some(seen) = seen {
+                let name = name(destination);
+                if app.state::<Saves>().with(|i| i.other(&seen, &file, &name) && i.give_up(seen.number)) {
+                    sorry(app, window);
+                    return false;
+                }
+                let half = app.state::<Saves>().with(|i| i.begin(&seen, &file, Instant::now()));
                 let Some(half) = half else { return false };
                 *destination = half;
                 return true;
@@ -153,8 +202,8 @@ pub fn happens(app: &AppHandle, window: &str, server: &Url, event: DownloadEvent
             false
         }
         DownloadEvent::Finished { url, success, .. } => {
-            let (file, number) = number(&url, MARK);
-            if let Some(save) = number.and_then(|number| app.state::<Saves>().with(|i| i.end(number, &file, success))) {
+            let (file, seen) = split(&url, MARK);
+            if let Some(save) = seen.and_then(|seen| app.state::<Saves>().with(|i| i.end(seen.number, &file, success))) {
                 let app = app.clone();
                 thread::spawn(move || finish(&app, &save, success));
             }
@@ -175,9 +224,9 @@ fn ask(app: &AppHandle, window: &str, server: &Url, file: Url, name: String) {
         }
         let open = Open(app.clone());
         let _ = app.run_on_main_thread(move || {
-            let own = shown.clone();
+            let (own, offered) = (shown.clone(), name.clone());
             let opened = picker::save(&shown, &message, &name, move |to| {
-                if wanted(&open.0, own.label(), &file, to.into()).is_none() {
+                if wanted(&open.0, own.label(), &file, offered, to.into()).is_none() {
                     failed(&own);
                 }
             });
@@ -189,36 +238,72 @@ fn ask(app: &AppHandle, window: &str, server: &Url, file: Url, name: String) {
 }
 
 /// The person said yes, so the file is fetched under a number of its own.
-fn wanted(app: &AppHandle, window: &str, file: &Url, to: PathBuf) -> Option<()> {
+fn wanted(app: &AppHandle, window: &str, file: &Url, name: String, to: PathBuf) -> Option<()> {
     let folder = folder(app)?;
     fs::create_dir_all(&folder).ok()?;
     let replace = to.symlink_metadata().is_ok();
-    let number = app.state::<Saves>().with(|i| {
+    let (number, half) = app.state::<Saves>().with(|i| {
         i.count += 1;
         let half = folder.join(i.count.to_string());
-        let save = Save { window: window.into(), address: file.clone(), half, to, replace, since: Instant::now(), begun: false };
+        let save = Save { window: window.into(), address: file.clone(), name, size: None, half: half.clone(), to, replace, since: Instant::now(), begun: false, over: false };
         i.saves.insert(i.count, save);
-        i.count
+        (i.count, half)
     });
     let with = |mark: &str| {
         let mut marked = file.clone();
         marked.set_fragment(Some(&format!("{mark}{number}")));
-        click(&marked)
+        serde_json::Value::from(marked.as_str())
     };
-    // Only the beginning of the answer counts, so it stops there. Without an answer, the file itself shows what is wrong.
+    // Without an answer, the file itself shows what is wrong. If one comes after all, it needs the file's name.
+    // Only the beginning of the answer counts, so it stops there. The size counts only for a content that never
+    // changes, which is what an ETag stands for, and only if nobody packs it on the way.
     let look = format!(
-        "{{ const stop = new AbortController(); fetch({}, {{ signal: stop.signal, cache: 'no-store' }}).then((r) => {{ stop.abort(); return r.ok; }}, () => true).then((there) => {{ if (there) {{ {} }} else {{ {} }} }}); }}",
-        serde_json::Value::from(file.as_str()), with(MARK), with(NOT),
+        "{{ const stop = new AbortController();
+        const save = (href) => Object.assign(document.createElement('a'), {{ href, download: '' }}).click();
+        fetch({}, {{ signal: stop.signal, cache: 'no-store' }}).then((r) => {{
+            stop.abort();
+            if (!r.ok) return save({});
+            const size = r.headers.get('ETag') && !r.headers.get('Content-Encoding') && r.headers.get('Content-Length');
+            const named = /filename/i.test(r.headers.get('Content-Disposition') ?? '');
+            save({} + `-${{size || ''}}-${{named ? 1 : 0}}`);
+        }}, () => save({} + '--1')); }}",
+        serde_json::Value::from(file.as_str()),
+        with(NOT),
+        with(MARK),
+        with(MARK),
     );
     run(app, window, look);
     let (app, window) = (app.clone(), window.to_owned());
     thread::spawn(move || {
-        thread::sleep(PATIENCE);
-        if app.state::<Saves>().with(|i| i.give_up(number)) {
+        let (mut before, mut quiet) = ((false, 0), 0);
+        while quiet < LOOKS {
+            thread::sleep(PATIENCE / LOOKS); // not a clock, which could go on while the computer sleeps
+            let Some(begun) = app.state::<Saves>().with(|i| i.comes(number)) else { return };
+            let now = (begun, halves(&half).iter().filter_map(|part| Some(fs::metadata(part).ok()?.len())).sum::<u64>());
+            quiet = if now == before { quiet + 1 } else { 0 };
+            before = now;
+        }
+        if app.state::<Saves>().with(|i| i.stop(number)) {
+            remove(&half);
             sorry(&app, &window);
         }
     });
     Some(())
+}
+
+/// The files that the web engine writes until this one is complete. On Linux and Windows, they have names of their own
+/// for a while, such as `1.wkdownload` or `Unconfirmed 123.crdownload`.
+fn halves(half: &Path) -> Vec<PathBuf> {
+    let (Some(own), Some(folder)) = (half.file_name().and_then(|name| name.to_str()), half.parent()) else { return vec![] };
+    let ours = |name: &str| name == own || name.strip_prefix(own).is_some_and(|rest| rest.starts_with('.')) || name.starts_with("Unconfirmed ");
+    fs::read_dir(folder).into_iter().flatten().flatten().filter(|one| one.file_name().to_str().is_some_and(ours)).map(|one| one.path()).collect()
+}
+
+/// Deletes what has arrived of one file, but not an unnamed one, which can belong to another.
+fn remove(half: &Path) {
+    for part in halves(half).iter().filter(|part| part.file_stem() == half.file_name()) {
+        let _ = fs::remove_file(part);
+    }
 }
 
 /// Lets the page's web engine fetch a file, because only that has the person's sign-in. The page could do the
@@ -242,9 +327,10 @@ fn run(app: &AppHandle, window: &str, script: String) {
 }
 
 fn finish(app: &AppHandle, save: &Save, success: bool) {
-    let moved = success && warn_later(&save.half) && place(&save.half, &save.to, save.replace).is_ok();
-    let _ = fs::remove_file(&save.half);
-    if !moved {
+    let whole = || save.size.is_none_or(|size| fs::metadata(&save.half).is_ok_and(|half| half.len() == size));
+    let moved = success && !save.over && whole() && warn_later(&save.half) && place(&save.half, &save.to, save.replace).is_ok();
+    remove(&save.half);
+    if !moved && !save.over {
         sorry(app, &save.window);
     }
 }
@@ -283,42 +369,143 @@ fn warn_later(file: &Path) -> bool {
 }
 
 /// Puts the whole file where the person wants it. It takes the place of another file only if they were asked.
-/// Otherwise, an empty file holds the name first, and only one can create it.
 fn place(half: &Path, to: &Path, replace: bool) -> io::Result<()> {
-    if !replace {
-        fs::File::create_new(to)?;
-    }
-    let end = match fs::rename(half, to) {
-        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => from_other_disk(half, to),
+    let put = |from: &Path| if replace { fs::rename(from, to) } else { move_new(from, to) };
+    match put(half) {
+        Err(e) if e.kind() == io::ErrorKind::CrossesDevices => {
+            let copy = Beside::copy(half, to)?;
+            put(&copy.file)
+        }
         end => end,
-    };
-    if end.is_err() && !replace {
-        let _ = fs::remove_file(to);
     }
-    end
 }
 
-/// Copies it beside the chosen place first, so that a full disk can't cost the file from before. The copy keeps
-/// the mark.
-fn from_other_disk(half: &Path, to: &Path) -> io::Result<()> {
-    let now = SystemTime::UNIX_EPOCH.elapsed().unwrap_or_default().as_nanos();
-    let beside = to.with_file_name(format!(".workngn-{}-{now}", std::process::id()));
-    let end = fs::copy(half, &beside).and_then(|_| fs::rename(&beside, to));
-    if end.is_err() {
-        let _ = fs::remove_file(&beside);
+/// A copy beside the chosen place. Only a whole one moves there, so a full disk can't cost the file from before. It
+/// keeps the mark. A note says where it is, for the next start of the app if this one ends in the middle.
+struct Beside {
+    file: PathBuf,
+    note: PathBuf,
+}
+
+impl Beside {
+    fn copy(half: &Path, to: &Path) -> io::Result<Beside> {
+        let now = SystemTime::UNIX_EPOCH.elapsed().unwrap_or_default().as_nanos();
+        let name = format!("{BESIDE}{}-{now}", std::process::id());
+        let copy = Beside { file: to.with_file_name(&name), note: half.with_file_name(&name) };
+        fs::write(&copy.note, copy.file.to_str().ok_or(io::ErrorKind::InvalidFilename)?)?;
+        fs::copy(half, &copy.file)?;
+        Ok(copy)
     }
-    end
+}
+
+/// Whether it has moved or not, nothing stays here.
+impl Drop for Beside {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.file);
+        let _ = fs::remove_file(&self.note);
+    }
+}
+
+/// Moves a file to a name that is free, in one step. If somebody has taken the name, theirs stays.
+fn move_new(from: &Path, to: &Path) -> io::Result<()> {
+    match move_free(from, to) {
+        Err(e) if !matches!(e.kind(), io::ErrorKind::AlreadyExists | io::ErrorKind::CrossesDevices) => Held::new(to)?.take(from),
+        end => end,
+    }
+}
+
+#[cfg(unix)]
+fn move_free(from: &Path, to: &Path) -> io::Result<()> {
+    use std::{ffi::CString, os::unix::ffi::OsStrExt};
+
+    let (from, to) = (CString::new(from.as_os_str().as_bytes())?, CString::new(to.as_os_str().as_bytes())?);
+    // Safe, because both texts live until it returns.
+    #[cfg(target_os = "macos")]
+    let end = unsafe { libc::renamex_np(from.as_ptr(), to.as_ptr(), libc::RENAME_EXCL) };
+    #[cfg(target_os = "linux")]
+    let end = unsafe { libc::renameat2(libc::AT_FDCWD, from.as_ptr(), libc::AT_FDCWD, to.as_ptr(), libc::RENAME_NOREPLACE) };
+    if end == 0 { Ok(()) } else { Err(io::Error::last_os_error()) }
+}
+
+#[cfg(target_os = "windows")]
+fn move_free(from: &Path, to: &Path) -> io::Result<()> {
+    use ::windows::{Win32::Storage::FileSystem::{MOVE_FILE_FLAGS, MoveFileExW}, core::HSTRING};
+
+    // Safe, because both texts live until it returns. Without a flag, it replaces nothing.
+    unsafe { MoveFileExW(&HSTRING::from(from), &HSTRING::from(to), MOVE_FILE_FLAGS(0)) }.map_err(|_| io::Error::last_os_error())
+}
+
+/// Some disks, such as most USB sticks, can't move a file only to a free name. There, an empty file holds the name for
+/// the moment before the move. Only one can create it, and only as long as it is still that one does it give way.
+struct Held {
+    name: PathBuf,
+    own: fs::Metadata,
+}
+
+impl Held {
+    fn new(name: &Path) -> io::Result<Held> {
+        let own = fs::File::create_new(name)?.metadata()?;
+        Ok(Held { name: name.into(), own })
+    }
+
+    fn ours(&self) -> bool {
+        #[cfg(unix)]
+        let same = |now: &fs::Metadata| {
+            use std::os::unix::fs::MetadataExt;
+            (now.dev(), now.ino()) == (self.own.dev(), self.own.ino())
+        };
+        #[cfg(not(unix))]
+        let same = |now: &fs::Metadata| now.created().ok() == self.own.created().ok();
+        self.name.symlink_metadata().is_ok_and(|now| now.is_file() && now.len() == 0 && same(&now))
+    }
+
+    fn take(self, from: &Path) -> io::Result<()> {
+        if !self.ours() {
+            return Err(io::ErrorKind::AlreadyExists.into());
+        }
+        let end = fs::rename(from, &self.name);
+        if end.is_err() && self.ours() {
+            let _ = fs::remove_file(&self.name);
+        }
+        end
+    }
 }
 
 fn folder(app: &AppHandle) -> Option<PathBuf> {
     Some(app.path().app_cache_dir().ok()?.join("downloads"))
 }
 
-/// Removes what an app before this one left there, for example when somebody quit in the middle.
+/// Removes what an app before this one left, for example when somebody quit in the middle.
 pub fn clean(app: &AppHandle) {
     if let Some(folder) = folder(app) {
-        let _ = fs::remove_dir_all(folder);
+        let notes = clean_own(&folder);
+        // Elsewhere, because a disk in the network can take long to answer.
+        thread::spawn(move || notes.iter().for_each(|note| clean_beside(note)));
     }
+}
+
+/// Empties the app's own folder, except for the notes about copies on other disks.
+fn clean_own(folder: &Path) -> Vec<PathBuf> {
+    let (notes, halves): (Vec<_>, Vec<_>) =
+        fs::read_dir(folder).into_iter().flatten().flatten().map(|one| one.path()).partition(|path| path.file_name().and_then(|name| name.to_str()).is_some_and(|name| name.starts_with(BESIDE)));
+    for half in halves {
+        let _ = fs::remove_file(half);
+    }
+    notes
+}
+
+/// Removes the copy that a note is about, and nothing else. If its folder isn't there, such as on a disk that isn't
+/// connected now, the note waits for another start.
+fn clean_beside(note: &Path) {
+    let file = PathBuf::from(fs::read_to_string(note).unwrap_or_default());
+    let ours = file.is_absolute() && file.file_name() == note.file_name();
+    if ours && !file.parent().is_some_and(Path::is_dir) {
+        return;
+    }
+    if ours && file.symlink_metadata().is_ok_and(|now| now.is_file()) && fs::remove_file(&file).is_err() {
+        return;
+    }
+    let _ = fs::remove_file(note);
 }
 
 #[cfg(test)]
@@ -333,22 +520,39 @@ mod tests {
     fn a_yes_counts_once_and_only_for_its_file() {
         let (now, file) = (Instant::now(), url("https://chat.example.com/a"));
         let mut inside = Inside::default();
-        let save = |since| Save { window: "w".into(), address: file.clone(), half: "/half".into(), to: "/to".into(), replace: false, since, begun: false };
+        let save = |since| Save { window: "w".into(), address: file.clone(), name: "a.txt".into(), size: None, half: "/half".into(), to: "/to".into(), replace: false, since, begun: false, over: false };
+        let seen = |number| Seen { number, size: Some(7), named: true };
         inside.saves.insert(1, save(now));
         inside.saves.insert(2, save(now));
         assert!(inside.end(1, &file, true).is_none(), "it hasn't begun");
-        assert_eq!(inside.begin(3, &file, now), None);
-        assert_eq!(inside.begin(1, &url("https://chat.example.com/b"), now), None);
-        assert_eq!(inside.begin(1, &file, now), Some("/half".into()));
-        assert_eq!(inside.begin(1, &file, now), None);
-        assert_eq!(inside.begin(2, &file, now + PATIENCE), None);
+        assert_eq!(inside.begin(&seen(3), &file, now), None);
+        assert_eq!(inside.begin(&seen(1), &url("https://chat.example.com/b"), now), None);
+        assert_eq!(inside.begin(&seen(1), &file, now), Some("/half".into()));
+        assert_eq!(inside.begin(&seen(1), &file, now), None);
+        assert_eq!(inside.begin(&seen(2), &file, now + PATIENCE), None);
         assert!(!inside.give_up(1) && inside.give_up(2) && !inside.give_up(2));
         assert!(inside.end(1, &file, true).is_some() && inside.end(1, &file, true).is_none());
         inside.saves.insert(4, save(now));
         assert!(inside.end(4, &url("https://chat.example.com/b"), false).is_none());
         assert!(inside.end(4, &file, false).is_some(), "the person must hear that it failed");
-        assert_eq!(number(&url("https://chat.example.com/a?b#workngn-save-12"), MARK), (url("https://chat.example.com/a?b"), Some(12)));
-        assert_eq!(number(&url("https://chat.example.com/a#c"), MARK).1, None);
+        assert_eq!(split(&url("https://chat.example.com/a?b#workngn-save-12-7-1"), MARK), (url("https://chat.example.com/a?b"), Some(seen(12))));
+        assert_eq!(split(&url("https://chat.example.com/a#workngn-save-12--0"), MARK).1, Some(Seen { number: 12, size: None, named: false }));
+        assert_eq!(split(&url("https://chat.example.com/a#c"), MARK).1, None);
+    }
+
+    #[test]
+    fn a_file_that_stands_still_is_given_up_once() {
+        let (now, file) = (Instant::now(), url("https://chat.example.com/a"));
+        let mut inside = Inside::default();
+        for number in [1, 2] {
+            inside.saves.insert(number, Save { window: "w".into(), address: file.clone(), name: "a.txt".into(), size: None, half: "/half".into(), to: "/to".into(), replace: false, since: now, begun: false, over: false });
+        }
+        let seen = Seen { number: 1, size: None, named: true };
+        assert!(inside.other(&seen, &file, "a.json") && !inside.other(&seen, &file, "a.txt") && !inside.other(&Seen { named: false, ..seen }, &file, "a.json"));
+        inside.begin(&Seen { number: 1, size: None, named: true }, &file, now).unwrap();
+        assert_eq!((inside.comes(1), inside.comes(2)), (Some(true), Some(false)));
+        assert!(inside.stop(1) && !inside.stop(1) && inside.stop(2) && inside.comes(1).is_none());
+        assert!(inside.end(1, &file, true).is_some_and(|save| save.over), "what arrives later is only deleted");
     }
 
     #[test]
@@ -389,10 +593,69 @@ mod tests {
         let names: Vec<_> = fs::read_dir(&disk).unwrap().map(|one| one.unwrap().file_name()).filter(|name| name.to_str().is_some_and(|name| name.ends_with(".txt") && !name.starts_with("._") || name.starts_with(".workngn"))).collect();
         fs::write(&half, "new").unwrap();
         let fits = place(&half, &to, true).map(|()| fs::read_to_string(&to).unwrap());
+        // This disk can't move a file only to a free name.
+        let free = place(&half, &disk.join("c.txt"), false).map(|()| fs::read_to_string(disk.join("c.txt")).unwrap());
+        let copy = Beside::copy(&half, &to).unwrap();
+        let taken = (move_free(&copy.file, &disk.join("d.txt")).is_err(), move_new(&copy.file, &to).is_err(), fs::read_to_string(&to).unwrap());
+        drop(copy);
         tool(&["detach", "-force", disk_text]);
         fs::remove_dir_all(folder).unwrap();
         assert!(full.is_err() && new.is_err());
         assert_eq!((kept.unwrap().as_str(), names, fits.unwrap().as_str()), ("older", vec![std::ffi::OsString::from("a.txt")], "new"));
+        assert_eq!((free.unwrap().as_str(), taken), ("new", (true, true, "new".into())));
+    }
+
+    /// A folder of its own for one test.
+    fn place_for(test: &str) -> PathBuf {
+        let folder = std::env::temp_dir().join(format!("workngn-{test}-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        folder
+    }
+
+    #[test]
+    fn a_file_that_somebody_saved_meanwhile_stays() {
+        let folder = place_for("meanwhile");
+        let (half, to) = (folder.join("1"), folder.join("a.txt"));
+        fs::write(&half, "new").unwrap();
+        let copy = Beside::copy(&half, &to).unwrap(); // as if it was for another disk
+        assert!(!to.exists(), "no empty file holds the name for so long");
+        fs::write(&to, "").unwrap(); // even an empty one is theirs
+        assert!(move_new(&copy.file, &to).is_err());
+        assert_eq!(fs::read_to_string(&to).unwrap(), "");
+        drop(copy);
+        fs::remove_file(&to).unwrap();
+        // On a disk that needs the empty file, it gives way only while it is ours.
+        let held = Held::new(&to).unwrap();
+        fs::write(folder.join("theirs"), "theirs").unwrap();
+        fs::rename(folder.join("theirs"), &to).unwrap();
+        assert!(held.take(&half).is_err());
+        assert_eq!(fs::read_to_string(&to).unwrap(), "theirs");
+        fs::remove_file(&to).unwrap();
+        assert!(Held::new(&to).unwrap().take(&folder.join("missing")).is_err() && !to.exists());
+        assert!(Held::new(&to).unwrap().take(&half).is_ok());
+        assert_eq!(fs::read_to_string(&to).unwrap(), "new");
+        assert_eq!(fs::read_dir(&folder).unwrap().count(), 1);
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn the_next_start_removes_only_what_the_app_left() {
+        let (own, there) = (place_for("own"), place_for("there"));
+        fs::write(own.join("1"), "half").unwrap();
+        let copy = Beside::copy(&own.join("1"), &there.join("a.txt")).unwrap();
+        let file = copy.file.clone();
+        std::mem::forget(copy); // the app ended in the middle
+        fs::write(there.join(".workngn-other"), "theirs").unwrap();
+        fs::write(there.join("b.txt"), "theirs").unwrap();
+        fs::write(own.join(".workngn-1"), there.join("b.txt").to_str().unwrap()).unwrap(); // no note of ours
+        let gone = own.join(".workngn-2"); // on a disk that isn't connected
+        fs::write(&gone, there.join("disk/.workngn-2").to_str().unwrap()).unwrap();
+        assert!(file.exists());
+        clean_own(&own).iter().for_each(|note| clean_beside(note));
+        assert!(!file.exists() && there.join(".workngn-other").exists() && there.join("b.txt").exists());
+        assert_eq!(fs::read_dir(&own).unwrap().map(|one| one.unwrap().path()).collect::<Vec<_>>(), [gone]);
+        fs::remove_dir_all(own).unwrap();
+        fs::remove_dir_all(there).unwrap();
     }
 
     #[test]

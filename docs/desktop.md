@@ -72,8 +72,9 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 **A server can put a file on the computer in only one way:**
 
 1. The app refuses the download and opens the Mac's own window for saving. It says which server offers the file and how its name ends. There is one question at a time, at most five in a minute, and none while the window is hidden.
-2. After a yes, the app asks the server whether the file is there, so that an error page never becomes the file. Then the web engine fetches the same address again, with a number that counts once and for two minutes.
-3. The file comes into `~/Library/Caches/ai.workngn.desktop/downloads/`, gets the Mac's mark for files from the internet, and only then moves to the chosen place. A half file is deleted. It replaces a file only if that one was already there when the person said yes.
+2. After a yes, the app asks the server whether the file is there, so that an error page never becomes the file. Then the web engine fetches the same address again, with a number that counts once and for two minutes. If the server fails right between the two, the answer has another name or another size than the file. Then nothing is saved.
+3. The file comes into `~/Library/Caches/ai.workngn.desktop/downloads/`, gets the Mac's mark for files from the internet, and only then moves to the chosen place. A half file is deleted. If nothing arrives for two minutes, the person hears that the file didn't come.
+4. It replaces a file only if that one was already there when the person said yes. Otherwise it moves only to a free name, in one step. On another disk, a copy with the name `.workngn-…` lies beside the place first. A note in `downloads/` says where, so that the next start can remove it if the app ended in the middle.
 
 ## Rules
 
