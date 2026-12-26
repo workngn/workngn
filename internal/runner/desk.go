@@ -85,8 +85,17 @@ func (r *Runner) rightsOf(folder, ticket string) (allowed, shown bool) {
 // noCopy says why there is no copy. The reason can name a path.
 type noCopy struct{ error }
 
+// notPrepared says why the prepare command didn't work. It can name a path too.
+type notPrepared struct{ error }
+
 // prepare makes the copy for a run, as the rules say. tell gets what people can read in the log.
 func (d desk) prepare(ctx context.Context, project string, run api.RunForRunner, chosen rules, tell func(tool.Event)) (copies.Copy, error) {
+	return d.prepareWith(ctx, project, run, chosen, tell, d.install)
+}
+
+type installer func(context.Context, copies.Copy, string, string) error
+
+func (d desk) prepareWith(ctx context.Context, project string, run api.RunForRunner, chosen rules, tell func(tool.Event), install installer) (copies.Copy, error) {
 	note := func(text string, values ...any) {
 		tell(tool.Event{Kind: tool.Note, Text: visible.Text(fmt.Sprintf(text, values...))})
 	}
@@ -112,8 +121,13 @@ func (d desk) prepare(ctx context.Context, project string, run api.RunForRunner,
 		note("The computer's prepare command didn't run, because no branch is chosen in the computer's rules.")
 	default:
 		// The log says only whether it worked. The command and its output stay on this computer.
-		if err := d.install(ctx, made, run.Id, chosen.Prepare); err != nil {
-			note("The command that prepares the copy didn't work. The computer shows why.")
+		note("Preparing the project, which can take some minutes. The agent hasn't started yet.")
+		d.say("Preparing the copy %s: %s\n", quoted(made.Name), chosen.Prepare)
+		if err := install(ctx, made, run.Id, chosen.Prepare); err != nil {
+			if !errors.Is(ctx.Err(), context.Canceled) {
+				note("The command that prepares the project didn't work. The agent never started, and nothing was spent.")
+				err = notPrepared{err}
+			}
 			d.discard(made.Name, run.Id)
 			return made, noCopy{err}
 		}
@@ -143,7 +157,6 @@ func (d desk) install(ctx context.Context, made copies.Copy, run, command string
 	env := slices.DeleteFunc(os.Environ(), func(setting string) bool { return strings.HasPrefix(setting, "GIT_") })
 	// The copies may lie in another project, for example one for the whole home folder.
 	env = append(env, "GIT_CEILING_DIRECTORIES="+filepath.Dir(made.Folder), "PWD="+made.Folder)
-	d.say("Preparing the copy %s: %s\n", quoted(made.Name), command)
 	program, err := process.Start(process.Command{
 		Helper: d.helper, Area: area.Light, Run: run, Record: d.prepareRecord(run), Path: "/bin/sh", Args: []string{"-c", command}, Env: env,
 		Folder: made.Folder, Folders: []string{made.Folder, made.Temp}, Grace: 3 * time.Second, Longest: prepareLimit + time.Minute,
@@ -159,28 +172,45 @@ func (d desk) install(ctx context.Context, made copies.Copy, run, command string
 	reading.Go(func() { io.Copy(&last, program.Stderr) })
 	reading.Wait()
 	end := program.Wait()
-	if len(end.Left) > 0 { // the record stays
-		return prepared(end)
+	if len(end.Left) == 0 {
+		if err := os.Remove(d.prepareRecord(run)); err != nil {
+			return err
+		}
 	}
-	if err := os.Remove(d.prepareRecord(run)); err != nil {
-		return err
-	}
-	switch {
-	case errors.Is(ctx.Err(), context.DeadlineExceeded):
-		return fmt.Errorf("the prepare command took longer than %.0f minutes", prepareLimit.Minutes())
-	case ctx.Err() != nil:
-		return ctx.Err()
+	return d.installResult(ctx.Err(), end, &last)
+}
+
+func (d desk) installResult(stopped error, end process.End, last *tail) error {
+	if len(end.Left) == 0 {
+		switch {
+		case errors.Is(stopped, context.DeadlineExceeded):
+			return d.failed(fmt.Errorf("the prepare command took longer than %.0f minutes. Choose a shorter command", prepareLimit.Minutes()), last)
+		case stopped != nil:
+			return stopped
+		}
 	}
 	if err := prepared(end); err != nil {
-		d.say("The prepare command ended with:\n%s", last.lines())
-		if home, err := os.UserHomeDir(); err == nil {
-			if why := area.Why(home, last.text); why != "" {
-				d.say("%s.\n", why)
-			}
-		}
-		return err
+		return d.failed(err, last)
 	}
 	return nil
+}
+
+// failed shows the owner the last lines of the prepare command, and what they may mean.
+func (d desk) failed(err error, last *tail) error {
+	lines := last.lines()
+	d.say("The prepare command ended with:\n%s", lines)
+	if home, err := os.UserHomeDir(); err == nil {
+		if why := area.Why(home, last.text); why != "" {
+			d.say("%s.\n", why)
+		}
+	}
+	// Nobody can answer it. A question at the end is a clue, not a proof.
+	output := strings.ToLower(strings.TrimSpace(lines))
+	if strings.HasSuffix(output, "?") || strings.Contains(output, "[y/n]") ||
+		strings.Contains(output, "(y/n)") || strings.Contains(output, "yes/no") {
+		return fmt.Errorf("%w. It may need an answer. Choose a command that runs without asking", err)
+	}
+	return err
 }
 
 // prepared says why the prepare command didn't work, or nothing if it did.
@@ -195,11 +225,13 @@ func prepared(end process.End) error {
 	case end.HelperLost:
 		return errors.New("the runner lost contact with the helper and can't tell how the prepare command ended")
 	case end.TooLong:
-		return errors.New("the prepare command exceeded its time limit")
+		return errors.New("the prepare command exceeded its time limit. Choose a shorter command")
 	case end.Code < 0:
 		return errors.New("the prepare command was ended by force")
+	case end.Code == 127:
+		return errors.New("the prepare command ended with the error 127. A program may be missing. Check that it is installed and on the runner's PATH")
 	case end.Code != 0:
-		return fmt.Errorf("the prepare command ended with the error %d", end.Code)
+		return fmt.Errorf("the prepare command ended with the error %d. Run the command in a fresh copy of the chosen branch to check what failed", end.Code)
 	}
 	return nil
 }
