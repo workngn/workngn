@@ -64,7 +64,7 @@ import { AllProjects, homeOf, ProjectPage } from "./ProjectPages";
 import { NotFound } from "./pages";
 import { createChannelPeople } from "./people";
 import { useJump, WorkspaceSwitcher } from "./QuickSwitcher";
-import { CommentDraftsContext } from "./RunTalk";
+import { RunTextsContext } from "./RunTalk";
 import { remembered } from "./remembered";
 import { SafetyNet } from "./SafetyNet";
 import { SearchField, SearchPage } from "./SearchPage";
@@ -979,9 +979,9 @@ export function WorkspaceArea(props: Props) {
           <WhoToNameContext value={whoToName}>
             <LinksContext value={linkPlaces}>
               <TicketCardsContext value={ticketCards}>
-                <CommentDraftsContext
-                  value={(runId) =>
-                    props.unsaved.commentDrafts(workspace.id, runId)
+                <RunTextsContext
+                  value={(runId, kind) =>
+                    props.unsaved.runTexts(workspace.id, runId, kind)
                   }
                 >
                   <PictureConnection value={connection}>
@@ -998,7 +998,7 @@ export function WorkspaceArea(props: Props) {
                       </InboxStrip>
                     </Confirmations>
                   </PictureConnection>
-                </CommentDraftsContext>
+                </RunTextsContext>
               </TicketCardsContext>
             </LinksContext>
           </WhoToNameContext>

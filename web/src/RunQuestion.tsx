@@ -2,6 +2,7 @@ import {
   type FormEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -26,6 +27,7 @@ import {
 } from "./design";
 import { excess } from "./excess";
 import { focusOn, onFocusLost } from "./focus";
+import { choiceOf } from "./keptRunTexts";
 import {
   answerFrom,
   decidedWords,
@@ -34,6 +36,7 @@ import {
   timeLeft,
   whoDecides,
 } from "./questions";
+import { RunTextsContext } from "./RunTalk";
 import { showHidden, unusualSigns } from "./showHidden";
 import type { Run, Tickets } from "./tickets";
 import { useOpen } from "./useOpen";
@@ -54,7 +57,11 @@ type Props = {
 export function RunQuestion(props: Props) {
   const { run, agents, accountId, onChange } = props;
   const question = openQuestion(run);
-  const [typed, setTyped] = useState<Record<number, string>>({});
+  const textsFor = useContext(RunTextsContext);
+  const [answers] = useState(() => textsFor(run.id, "answers"));
+  const [typed, setTyped] = useState<Record<string, string>>(() =>
+    Object.fromEntries(answers.all()),
+  );
   const [refused, setRefused] = useState({ for: 0, why: "" });
   const [mine, setMine] = useState(0); // the question that this person just decided
   // React detaches the old ref before removing its controls, while focus is still there.
@@ -87,15 +94,30 @@ export function RunQuestion(props: Props) {
   const goesOn = ["paused", "working"].includes(run.state);
   const decided =
     latest && goesOn && decidedWords(latest, mine === latest.number);
+  // The answer to a kept text can get lost in a reload. Then the run already has what the person wrote.
+  const number = latest?.number ?? 0;
+  const choice = latest?.choices[Number(typed[choiceOf(number)] || NaN)] ?? "";
+  const mineToo = answerFrom(choice, typed[number] ?? "");
+  const used = mineToo !== "" && latest?.answer?.text === mineToo;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once, when the run has it
+  useEffect(() => {
+    if (used) forget();
+  }, [used]);
+  function forget() {
+    write(number, "");
+    write(choiceOf(number), "");
+  }
   if (!latest) return null;
   const agent = agents.find((one) => one.id === run.agent.id);
   const unanswered = run.state !== "paused" && !latest.answer;
-  function write(number: number, text: string) {
-    setTyped((previous) => ({ ...previous, [number]: text }));
+  function write(name: number | string, text: string) {
+    if (text) answers.set(`${name}`, text);
+    else answers.delete(`${name}`);
+    setTyped((previous) => ({ ...previous, [name]: text }));
   }
   const why = refused.for === latest.number ? refused.why : "";
   function done() {
-    if (latest) write(latest.number, "");
+    forget();
     setRefused({ for: 0, why: "" });
     setMine(latest?.number ?? 0);
     onChange();
@@ -140,7 +162,10 @@ export function RunQuestion(props: Props) {
         </p>
       )}
       {Object.entries(typed).map(([number, text]) =>
-        Number(number) !== question?.number && text.trim() ? (
+        /^\d+$/.test(number) &&
+        Number(number) !== question?.number &&
+        !(used && Number(number) === latest.number) &&
+        text.trim() ? (
           <Note key={number}>
             Your text wasn't used: “{text}”{" "}
             <CopyButton name="text" text={text} />{" "}
@@ -170,6 +195,8 @@ export function RunQuestion(props: Props) {
           key={question.number}
           text={typed[question.number] ?? ""}
           onType={(next) => write(question.number, next)}
+          chosen={typed[choiceOf(question.number)] ?? ""}
+          onChoose={(next) => write(choiceOf(question.number), next)}
         />
       ) : (
         <Card>
@@ -218,11 +245,16 @@ type Shared = Props & {
 const another = "another";
 
 function AnswerForm(
-  props: Shared & { text: string; onType: (text: string) => void },
+  props: Shared & {
+    text: string;
+    onType: (text: string) => void;
+    chosen: string; // the place of a choice, or "another"
+    onChoose: (chosen: string) => void;
+  },
 ) {
   const { run, question, api, text, onType, onDone, onRefuse } = props;
+  const { chosen, onChoose } = props;
   const { choices } = question;
-  const [chosen, setChosen] = useState(""); // the place of a choice, or "another"
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
   const open = useOpen();
@@ -275,7 +307,7 @@ function AnswerForm(
             value={chosen}
             onChange={(next) => {
               if (busy) return;
-              setChosen(next);
+              onChoose(next);
               setProblem("");
             }}
             options={[

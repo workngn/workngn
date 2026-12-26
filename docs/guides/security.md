@@ -20,10 +20,10 @@ The person who runs the server can read its database and files. Choose that pers
 
 ## What the browser remembers
 
-Signing out removes what Workngn stored about you in that browser: the places you used last, your searches, which notifications you have seen, messages you haven't sent, and ticket drafts. The same happens when another person signs in, or when your session ends in another way, such as on another device. Other open tabs do the same as soon as they hear of it, so an offline tab does it once it's connected again. If you lose a workspace, everything stored about that one goes.
+Signing out removes what Workngn stored about you in that browser: the places you used last, your searches, which notifications you have seen, messages, comments and answers you haven't sent, and ticket drafts. The same happens when another person signs in, or when your session ends in another way, such as on another device. Other open tabs do the same as soon as they hear of it, so an offline tab does it once it's connected again. If you lose a workspace, everything stored about that one goes.
 
 - **Sign-in.** A cookie keeps you signed in for about 30 days after your last use. "Sign out" removes it.
-- **Unsent messages, message drafts, unsaved message edits and the names of waiting files** survive a reload in the same tab. So do **new tickets, tickets started from a thread and unsaved changes to tickets**. Closing the tab clears them. Other unsent text, such as changes to agent settings, stays in the open tab's memory.
+- **Unsent messages, message drafts, unsaved message edits and the names of waiting files** survive a reload in the same tab. So do **new tickets, tickets started from a thread and unsaved changes to tickets**, and **comments on an agent's result, changes to them and answers to an agent**. Closing the tab clears them. Other unsent text, such as changes to agent settings, stays in the open tab's memory.
 - **Unsent text when you're signed out.** If you sign out in that tab, Workngn asks first and then deletes it. If you sign out in another tab, or your session ends in another way, nothing unsent stays stored. The open tab says who was signed in and keeps the text in its memory until you close or reload it. It only shows the text if you sign in again.
 - **Files.** The server tells the browser not to keep the files, messages and tickets that you open. A file you downloaded is yours to delete.
 - **What stays** says nothing about you: light or dark, how you like to see changes in code, and the parts of the page itself.

@@ -104,6 +104,38 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
   await expect(asks).toHaveCount(0);
 });
 
+for (const extra of ["", "But ask Bo"])
+  test(`an answer that arrived just before a reload was used: ${extra || "a choice"}`, async ({
+    open,
+    newRunner,
+  }) => {
+    const { ana } = await startTeam(open);
+    const laptop = newRunner();
+    laptop.letAgentAsk();
+    await startClaude(ana, laptop);
+    await card(ana)
+      .getByRole("radio", { name: "The older one" })
+      .check(slowStart);
+    if (extra) await card(ana).getByRole("textbox").fill(extra);
+    let arrived = () => {};
+    const saved = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    await ana.page.route(/\/runs\/[^/]+\/answer$/, async (route) => {
+      await route.fetch();
+      arrived(); // and the page never hears of it
+    });
+    await ana.button("Answer Claude").click();
+    await saved;
+    ana.page.on("dialog", (dialog) => dialog.accept());
+    await ana.page.reload();
+    await expect(main(ana)).toContainText("Ana answered: The older one");
+    await expect(main(ana)).not.toContainText("Your text wasn't used");
+    await expect
+      .poll(() => ana.page.evaluate(() => JSON.stringify(sessionStorage)))
+      .not.toContain(extra || "choice 1");
+  });
+
 test("Ana answers a waiting agent, also with a reply, and decides about a command", {
   tag: "@webkit",
 }, async ({ open, newRunner }) => {
@@ -183,6 +215,13 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   await card(ana).getByRole("radio", { name: "The older one" }).check();
   await expect(choices).toHaveAccessibleDescription("");
   await card(ana).getByRole("textbox").fill("But ask Bo");
+  // An answer that isn't sent yet survives a reload, with the choice that it belongs to.
+  ana.page.once("dialog", (dialog) => dialog.accept());
+  await ana.page.reload();
+  await expect(card(ana).getByRole("textbox")).toHaveValue("But ask Bo");
+  await expect(
+    card(ana).getByRole("radio", { name: "The older one" }),
+  ).toBeChecked();
   await ana.button("Answer Claude").click();
   await expect
     .poll(() => sent)

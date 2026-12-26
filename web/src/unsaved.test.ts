@@ -246,17 +246,19 @@ test("a part that breaks loses no text that was typed in it", () => {
 test("whole and line comments wait in their run until sent, cancelled or signed out", () => {
   const unsaved = createUnsaved();
   const bo = unsaved.of("bo");
-  const drafts = bo.commentDrafts("acme", "run");
+  const drafts = bo.runTexts("acme", "run", "comments");
   drafts.set("whole", "Looks good");
   drafts.set("1 new 2", "Try twice");
   bo.leave([{ label: "Comment", text: "Try twice" }]);
   expect(bo.typed()).toEqual([]);
   expect(bo.isEmpty()).toBe(false);
-  expect(bo.commentDrafts("other", "run").size).toBe(0);
-  expect(bo.commentDrafts("acme", "another").size).toBe(0);
-  expect(unsaved.of("cy").commentDrafts("acme", "run").size).toBe(0);
+  expect(bo.runTexts("other", "run", "comments").all()).toEqual([]);
+  expect(bo.runTexts("acme", "another", "comments").all()).toEqual([]);
+  expect(unsaved.of("cy").runTexts("acme", "run", "comments").all()).toEqual(
+    [],
+  );
 
-  const again = unsaved.of("bo").commentDrafts("acme", "run");
+  const again = unsaved.of("bo").runTexts("acme", "run", "comments");
   expect(again.get("whole")).toBe("Looks good");
   expect(again.get("1 new 2")).toBe("Try twice");
   again.delete("whole");
@@ -264,7 +266,9 @@ test("whole and line comments wait in their run until sent, cancelled or signed 
   expect(bo.isEmpty()).toBe(true);
   again.set("whole", "One more thing");
   unsaved.forget("bo");
-  expect(unsaved.of("bo").commentDrafts("acme", "run").size).toBe(0);
+  expect(unsaved.of("bo").runTexts("acme", "run", "comments").all()).toEqual(
+    [],
+  );
 });
 
 test("an edit counts after leaving the channel and goes with its workspace or account", () => {
