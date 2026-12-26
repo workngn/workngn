@@ -24,6 +24,7 @@ test("Bo catches up on what is new in a channel", async ({ open, fake }) => {
   const { ana, bo } = await startTeam(open);
   await turnOn(ana, fake, "summaries");
   await bo.say("Before");
+  await bo.hasSentAll(); // otherwise it can arrive after what is new
   const channelId = String(new URL(bo.page.url()).pathname.split("/")[4]);
   const { page } = bo;
   const channel = page.locator(".channel");
