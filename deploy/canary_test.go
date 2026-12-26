@@ -32,6 +32,7 @@ case "$*" in
 *name=beta-of-main*) echo "{\"artifacts\":[$BETAS]}" ;;
 */artifacts?*) [ -z "$GITHUB_IS_DOWN" ] || exit 1; echo "{\"artifacts\":[$ARTIFACTS]}" ;;
 */nightly.yml/*) echo "{\"workflow_runs\":[{\"event\":\"schedule\",\"head_sha\":\"$NIGHT\"}${NIGHTS:+,$NIGHTS}]}" ;;
+*/canary.yml/*) echo "{\"workflow_runs\":[${LAST_RUN:-}]}" ;;
 */collaborators/*) case "$2" in */Ana/*) echo '{"permission":"admin"}' ;; */Bo/*) echo '{"permission":"write","role_name":"maintain"}' ;; *) echo '{"message":"Not Found"}'; exit 1 ;; esac ;;
 */check-runs*) sha=${2#*/commits/}; sha=${sha%%/*}; [[ " $GREEN " != *" $sha "* ]] || says=success
 	echo "{\"check_runs\":[{\"id\":1,\"app\":{\"id\":15368},\"conclusion\":\"success\"},{\"id\":2,\"app\":{\"id\":15368},\"conclusion\":\"${says:-failure}\"},{\"id\":3,\"app\":{\"id\":7},\"conclusion\":\"success\"}]}" ;;
@@ -90,6 +91,8 @@ func TestWhichCanary(t *testing.T) {
 	third := c.commit("web/src/App.tsx", "Third")
 	base[3] += " " + third
 	want("the night has checked an older one", "commit="+c.second, append(after, "NIGHT="+c.second)...)
+	want("the last canary went well", "commit="+c.second, append(after, "NIGHT="+c.second, `LAST_RUN={"conclusion":"success"}`)...)
+	want("the last canary failed", "commit="+third, append(after, "NIGHT="+c.second, `LAST_RUN={"conclusion":"failure"}`)...)
 	want("the night's canary is there", "commit="+third, append(c.before(c.second), "NIGHT="+c.second)...)
 	base[3] += " " + c.commit("docs/roadmap.md", "Another text")
 	want("only a text is new", "", c.before(third)...)
