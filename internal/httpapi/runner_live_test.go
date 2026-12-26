@@ -100,7 +100,9 @@ func TestDisconnectedWithinASecond(t *testing.T) {
 			open, other := bos.online(hello), anas.online(hello)
 			start := time.Now()
 			end(ana, bo, acme, bos, open)
-			open.expectClosed(closeDisconnected)
+			if reason := open.expectClosed(closeDisconnected); (reason == notMember) != (name == "by a removal") {
+				t.Errorf("it closed with %q", reason)
+			}
 			if took := time.Since(start); took > time.Second && name != "by a reset" || took > 3*time.Second { // hashing the password takes a while
 				t.Errorf("it took %v", took)
 			}
@@ -108,6 +110,9 @@ func TestDisconnectedWithinASecond(t *testing.T) {
 			var problem api.Problem
 			if err == nil || json.NewDecoder(reply.Body).Decode(&problem) != nil || reply.StatusCode != 403 || problem.Code != api.ComputerDisconnected {
 				t.Errorf("the old key: %v %+v", err, problem)
+			}
+			if said := problem.Message == notMember; said != (name == "by a removal") {
+				t.Errorf("the reason: %q", problem.Message)
 			}
 			for _, one := range ana.computers(acme) {
 				if want := map[string]api.ComputerStatus{bos.id: api.ComputerStatusDisconnected, anas.id: api.ComputerStatusOnline}[one.Id]; one.Status != want {
@@ -371,14 +376,16 @@ func (r *runnerConn) next() api.RunnerMessage {
 	return message
 }
 
-func (r *runnerConn) expectClosed(want websocket.StatusCode) {
+func (r *runnerConn) expectClosed(want websocket.StatusCode) (reason string) {
 	r.t.Helper()
 	for {
 		if _, err := r.read(); err != nil {
 			if code := websocket.CloseStatus(err); code != want {
 				r.t.Errorf("closed with %d (%v), want %d", code, err, want)
 			}
-			return
+			var closed websocket.CloseError
+			errors.As(err, &closed)
+			return closed.Reason
 		}
 	}
 }

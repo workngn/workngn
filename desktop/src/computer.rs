@@ -388,7 +388,7 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
                     End::Said { reason, text } => (reason, text),
                     _ => Default::default(),
                 };
-                if reason == "disconnected" || reason == "notConnected" {
+                if matches!(reason.as_str(), "disconnected" | "notMember" | "notConnected") {
                     return set(app, |s| *s = Shown { state: "none", text, ..Default::default() });
                 }
                 set(app, |s| (s.state, s.text) = ("stopped", text));
@@ -614,7 +614,7 @@ mod tests {
     fn starts_again_only_after_a_crash_and_not_for_ever() {
         let begin = Instant::now();
         let at = |seconds| begin + Duration::from_secs(seconds);
-        for reason in ["stopped", "disconnected", "takenOver", "wrongVersion", "alreadyOpen", "notConnected", "refused", "something new"] {
+        for reason in ["stopped", "disconnected", "notMember", "takenOver", "wrongVersion", "alreadyOpen", "notConnected", "refused", "something new"] {
             assert_eq!(next(&said(reason), &mut Vec::new(), begin), Next::Stop, "{reason}");
         }
         assert_eq!(next(&End::Unsupported, &mut Vec::new(), begin), Next::Stop);

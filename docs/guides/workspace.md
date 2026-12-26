@@ -38,7 +38,7 @@ An owner can also "Step down" to become a member. Only another owner can make th
 
 Anyone can leave: open "Members" and choose "Leave workspace" next to your name. If you're the only owner, make someone else an owner first.
 
-You lose access at once, your computers are disconnected and your agents are archived. Your messages and tickets stay. If you're the only one in a private channel, nobody can open it any more. To come back, you need a new invite link.
+You lose access at once, your computers are disconnected and your agents are archived. A runner that is still open stops and says why. Your messages and tickets stay. If you're the only one in a private channel, nobody can open it any more. To come back, you need a new invite link.
 
 Open tickets stay assigned to whoever left or was removed, with "(left)" after the name. Owners get a link to all of these tickets that they can see: right after they remove someone, or in the inbox when someone leaves. Give each ticket to somebody else. Everyone can also find them in a project: choose the name under "Assignee" in its filters. Do that too for whoever left only the private channel of a project. Their agents are archived, and an agent's open tickets stay with it too, with "(archived)" after its name.
 

@@ -408,6 +408,8 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusUnauthorized, api.UnknownKey, "This server doesn't know this computer.")
 	case errors.Is(err, computers.ErrKeyUsed):
 		reply(http.StatusConflict, api.KeyUsed, "This key was used before. Ask for a code with a new one.")
+	case errors.Is(err, computers.ErrNotMember):
+		reply(http.StatusForbidden, api.ComputerDisconnected, notMember)
 	case errors.Is(err, computers.ErrDisconnected):
 		reply(http.StatusForbidden, api.ComputerDisconnected, "This computer was disconnected. Connect it again with a new code.")
 	case errors.Is(err, computers.ErrNoProject):

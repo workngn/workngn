@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { connectComputer } from "./agentPages";
 import { startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
@@ -386,4 +387,19 @@ test("a list that can't load says so, and comes by itself", async ({
   await ana.page.unroute("**/computers");
   await expect(ana.heading("No computers yet")).toBeVisible();
   await expect(ana.page.getByRole("alert")).toHaveCount(0);
+});
+
+test("Bo's runner says why it stops when Ana removes him", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const runner = newRunner();
+  await connectComputer(bo, runner);
+  await link(ana, "Members").click();
+  await ana.button("Remove Bo").click();
+  await ana.button("Remove Bo").click(); // the question
+  await runner.shows(
+    `because you aren't in the workspace "Acme" any more. To connect it again, join with a new invite link`,
+  );
 });
