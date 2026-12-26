@@ -56,7 +56,7 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 
    The command ends when the server is ready. If it ends with an error, read "If it doesn't start" below.
 
-4. If people outside this computer will use the server, it needs `https`. Follow [Https and settings](/docs/settings/) before you open the address. Set `TRUSTED_PROXIES` in `.env` to your proxy's address as the server sees it. Run `docker compose up -d`. Otherwise visitors behind it share one limit of 20 failed sign-ins.
+4. If people outside this computer will use the server, it needs `https`. Follow [Https and settings](/docs/settings/) before you open the address. Set `TRUSTED_PROXIES` in `.env` to your proxy's address as the server sees it. Run `docker compose up -d --wait`. Otherwise visitors behind it share one limit of 20 failed sign-ins.
 
 5. Find the link for the first account. Skip this step with `OPEN_SIGN_UP=true`. Anyone can then create an account without a code or an invite link.
 

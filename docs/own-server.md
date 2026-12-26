@@ -90,7 +90,7 @@ Then tell the server to believe that program. Otherwise visitors behind it share
 docker network inspect workngn_outside --format '{{(index .IPAM.Config 0).Gateway}}'
 ```
 
-Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d`. Look again after `docker compose down`, because the address can change. Trust only your proxy. Anyone you trust can tell the server which address to count. Do this only while `ADDRESS` is `127.0.0.1`, as it is without a change. [Behind a proxy](settings.md#behind-a-proxy) says why.
+Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d --wait`. Look again after `docker compose down`, because the address can change. Trust only your proxy. Anyone you trust can tell the server which address to count. Do this only while `ADDRESS` is `127.0.0.1`, as it is without a change. [Behind a proxy](settings.md#behind-a-proxy) says why.
 
 ## The runner, for agents
 
@@ -138,7 +138,7 @@ On a new computer, do steps 1 and 2 of [Install](#install). Use your backup's na
 BACKUP=workngn-2026-12-25-0930.tar
 docker compose build &&
 docker compose run --rm -T server restore < "$BACKUP" &&
-docker compose up -d
+docker compose up -d --wait
 ```
 
 Write the name of your backup in the first line. If something fails, the server doesn't start. A damaged or cut-off backup is refused. If the server can't tell whether the database was restored, it leaves the files in place.
@@ -162,7 +162,7 @@ Read the whole result, and go on only if it says "The backup is whole". **Look f
 docker compose down &&
 docker volume rm -f workngn_database workngn_files &&
 docker compose run --rm -T server restore < "$BACKUP" &&
-docker compose up -d
+docker compose up -d --wait
 ```
 
 If you use `TRUSTED_PROXIES`, look at Docker's address again, because it may have changed: [Offer https](#offer-https).
@@ -179,15 +179,16 @@ Upgrade the server first, then the runners. An older server may not understand r
    ```bash
    docker compose build --pull --no-cache &&
    docker compose pull database &&
-   docker compose up -d
+   docker compose up -d --wait
    ```
 
    The first two commands also fetch the newest repairs of the system inside the containers. Without `--no-cache`, Docker reuses what it built before.
 
-   With a finished image, write the new version's name into `.env` first, such as `WORKNGN_IMAGE=ghcr.io/workngn/workngn:0.2.0`. Then run `docker compose pull && docker compose up -d` instead. With the old name, the old version keeps running.
+   With a finished image, write the new version's name into `.env` first, such as `WORKNGN_IMAGE=ghcr.io/workngn/workngn:0.2.0`. Then run `docker compose pull && docker compose up -d --wait` instead. With the old name, the old version keeps running.
 
-5. Check that `docker compose ps` shows the server as "healthy".
-6. Update the runner on each computer to the same version and check that it reconnects.
+   If the server fails its health check, run `docker compose logs server` to see why.
+
+5. Once the server is healthy, update the runner on each computer to the same version and check that it reconnects.
 
 **Do step 4 once a month, also without a new version.** Make a backup first. The system inside the containers gets repairs of security holes more often than Workngn gets a new version.
 
@@ -243,7 +244,7 @@ People can't use the server meanwhile. Do this **with the old files** of the pro
    docker compose down &&
    docker volume rm -f workngn_database workngn_files &&
    docker compose run --rm -T server restore < "$BACKUP" &&
-   docker compose up -d
+   docker compose up -d --wait
    ```
 
    If something fails, the server doesn't start, and nothing after it happens. Repair what it says, and do steps 5 and 6 again.
@@ -264,7 +265,7 @@ Go on only if that worked. **This deletes the current database and uploads.** Wh
 docker compose down &&
 docker volume rm -f workngn_database workngn_files &&
 docker compose run --rm -T server restore < "$BACKUP" &&
-docker compose up -d
+docker compose up -d --wait
 ```
 
 If that fails too, the copies from step 3 still have everything, if you saw "Both copies are complete" and haven't removed them. This way doesn't need the backup. Use the old files here too.
@@ -278,7 +279,7 @@ docker compose down &&
 docker volume rm -f workngn_database workngn_files &&
 docker run --rm -v workngn_database_18:/from:ro -v workngn_database:/to alpine sh -c '[ -z "$(ls -A /to)" ] || { echo "There is something in workngn_database already."; exit 1; }; cp -a /from/. /to/' &&
 docker run --rm -v workngn_files_18:/from:ro -v workngn_files:/to alpine sh -c '[ -z "$(ls -A /to)" ] || { echo "There is something in workngn_files already."; exit 1; }; cp -a /from/. /to/' &&
-docker compose up -d
+docker compose up -d --wait
 ```
 
 **Tried on 2026-12-25** with a small server, on a Mac with Docker Desktop: moving, both ways back, a wrong name of the backup, a damaged backup and a half copy. Moving and both ways back again on 2026-12-26, on Linux (ARM, inside Docker).
