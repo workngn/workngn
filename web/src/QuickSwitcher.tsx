@@ -72,7 +72,7 @@ function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {
-      if (event.isComposing || !isShortcut(event, onMac)) return;
+      if (!isShortcut(event, onMac)) return;
       event.preventDefault(); // some browsers go to their own search
       if (event.repeat) return;
       if (open) close();

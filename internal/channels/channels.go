@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"golang.org/x/text/unicode/norm"
 
 	"workbench/internal/events"
 	"workbench/internal/members"
@@ -230,6 +231,11 @@ func (s *Service) CreateOnce(ctx context.Context, workspaceID, userID, requestID
 			created, err = Find(ctx, tx, workspaceID, id.String(), userID, NoLock) // they may have left it since
 			return err
 		}
+		if !private {
+			if err := checkPublicName(ctx, tx, workspaceID, name, nil); err != nil {
+				return err
+			}
+		}
 		err = tx.QueryRow(ctx, "INSERT INTO channels (workspace_id, id, name, private) VALUES ($1, coalesce($2, uuidv7()), $3, $4) RETURNING id::text",
 			workspaceID, id, name, private).Scan(&created.ID)
 		if err != nil {
@@ -286,6 +292,11 @@ func (s *Service) RenameFrom(ctx context.Context, workspaceID, channelID, userID
 		}
 		if from != nil && *from != channel.Name && name != channel.Name {
 			return ErrChangedMeanwhile
+		}
+		if !channel.Private {
+			if err := checkPublicName(ctx, tx, workspaceID, name, &channel.ID); err != nil {
+				return err
+			}
 		}
 		channel.Name = name
 		_, err := tx.Exec(ctx, "UPDATE channels SET name = $1 WHERE id = $2", name, channel.ID)
@@ -388,6 +399,22 @@ func join(ctx context.Context, tx pgx.Tx, workspaceID, channelID, userID string)
 	return unread.Start(ctx, tx, workspaceID, userID, channelID, "")
 }
 
+// Older channels keep their spelling. The unique index handles concurrent writes in NFC.
+func checkPublicName(ctx context.Context, tx pgx.Tx, workspaceID, name string, except *string) error {
+	var taken bool
+	err := tx.QueryRow(ctx, `SELECT EXISTS (
+		SELECT 1 FROM channels WHERE workspace_id = $1 AND NOT private
+		AND id IS DISTINCT FROM $3::uuid AND normalize(name, NFC) = $2
+	)`, workspaceID, name, except).Scan(&taken)
+	if err != nil {
+		return err
+	}
+	if taken {
+		return ErrNameTaken
+	}
+	return nil
+}
+
 // nameTaken recognises the database's refusal of a repeated name. It only looks at public channels,
 // and at "general", which every workspace has. So it never tells anyone about a private channel.
 func nameTaken(err error) error {
@@ -404,6 +431,7 @@ var allowedName = regexp.MustCompile(`^[\p{L}\p{M}\p{N}_-]+$`) // letters and nu
 func cleanName(name string) (string, error) {
 	name = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(name), "#"))
 	name = strings.ReplaceAll(strings.ToLower(name), " ", "-")
+	name = norm.NFC.String(name)
 	if !allowedName.MatchString(name) || utf8.RuneCountInString(name) > 80 || !names.Visible(name) {
 		return "", ErrInvalidName
 	}

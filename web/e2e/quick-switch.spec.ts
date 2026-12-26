@@ -17,6 +17,27 @@ function switcherOf({ page }: Person) {
   };
 }
 
+test("Jump to leaves character selection and AltGr alone", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const jump = switcherOf(ana);
+  const mac = await ana.page.evaluate(() =>
+    /Mac|iPhone|iPad/.test(navigator.userAgent),
+  );
+  const key = { key: "k", code: "KeyK", metaKey: mac, ctrlKey: !mac };
+  await ana.writeBox.focus();
+  for (const extra of [
+    { isComposing: true },
+    { keyCode: 229 },
+    { modifierAltGraph: true },
+  ]) {
+    await ana.writeBox.dispatchEvent("keydown", { ...key, ...extra });
+    await expect(jump.window).toHaveCount(0);
+    await expect(ana.writeBox).toBeFocused();
+  }
+  await jump.open();
+  await expect(jump.field).toBeFocused();
+});
+
 test("Ana jumps with the keyboard, and her text stays", {
   tag: "@webkit",
 }, async ({ open }) => {
