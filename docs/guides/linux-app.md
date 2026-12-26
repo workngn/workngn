@@ -43,7 +43,9 @@ It can't run a Workngn for you alone, as [the Mac app](/docs/mac-app/) can. You 
 1. At "Where is your workspace?" paste the invite link that somebody sent you, or enter the address that you open in your browser. It must start with `https`, unless the server runs on this computer, for example at `localhost`.
 2. Sign in as you do in the browser. The app remembers the address and keeps you signed in.
 
-"Change Address…" in the "Workngn" menu at the top of the window leads to another server. If you connected this computer for agents, disconnect it on the "Computers" page first. It can belong to only one workspace.
+"Switch Server…" in the "Workngn" menu at the top of the window lists the servers that you have opened before, and you stay signed in on each. "Switch server" in the menu behind your name does the same. "Remove" only takes a server out of the list, and deletes nothing on it.
+
+If you connected this computer for agents and want to use them on another server, disconnect it on the "Computers" page first. It can belong to only one workspace.
 
 **For keys that bring Workngn to the front,** choose "Keyboard Shortcut…" in the same menu. If your desktop uses Wayland, the app can't do that. Add a shortcut with the command `workngn` in your desktop's keyboard settings instead.
 
