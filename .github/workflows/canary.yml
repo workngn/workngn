@@ -1,0 +1,151 @@
+# Workngn Canary. For now it publishes nothing: each night it builds a canary from main, signs it, has Apple check it, and
+# starts it for the first time on both kinds of Mac. docs/release.md says how to turn it on.
+# The files lie beside the run for one day, where everybody who is signed in to GitHub can fetch them.
+# Keep the name of this file, because GitHub's count of its runs is the canary's number.
+name: Canary
+
+# Only the clock starts it, and nobody can give it a number. Never "pull_request_target", "workflow_run" or "issue_comment": they
+# run as main, and could bring a stranger's text or files to the certificate.
+on:
+  schedule:
+    - cron: "41 1 * * *"
+
+# Each job names the little that it needs.
+permissions: {}
+
+concurrency:
+  group: canary
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # The long codes are exact copies of each step. A version name could be moved to other code.
+  locks:
+    name: The locks
+    if: github.repository == 'workngn/workngn' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # what an environment allows
+    outputs:
+      there: ${{ steps.locks.outputs.there }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: locks
+        run: .github/locks.sh signing-channels branch main
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Whether it's on. The word stands in the protected environment, which only an admin can change. A step has to read it: a job's
+  # "if" sees only the repository's variables, and everybody who can write can change those.
+  number:
+    name: The number
+    needs: locks
+    if: needs.locks.outputs.there == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: signing-channels
+    permissions:
+      contents: read
+      checks: read
+    outputs:
+      version: ${{ steps.number.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: number
+        run: |
+          if [ "$WORD" != on ]; then echo "SIGN_CHANNELS isn't \"on\" in \"signing-channels\"."; exit; fi
+          green=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=All%20checks" \
+            --jq 'any(.check_runs[]; .app.id == 15368 and .conclusion == "success")')
+          if [ "$green" != true ]; then echo "::warning::This commit has no green \"All checks\", so there is no canary."; exit; fi
+          echo "version=$(jq -er .version desktop/tauri.conf.json)-canary.$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_OUTPUT"
+        env:
+          WORD: ${{ vars.SIGN_CHANNELS }}
+          GH_TOKEN: ${{ github.token }}
+
+  # It runs the project's code and the libraries of others, so it can only read. It takes nothing from a cache.
+  build:
+    name: Mac app
+    needs: number
+    if: needs.number.outputs.version != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop-mac.yml
+    with:
+      version: ${{ needs.number.outputs.version }}
+
+  # It takes files only from this run, and only those whose checksums the build has said. It never starts what was built,
+  # and no library of others runs beside the certificate.
+  sign:
+    name: Sign the Mac app
+    needs: build
+    runs-on: macos-15
+    timeout-minutes: 150 # most of it waits for Apple
+    environment: signing-channels
+    permissions:
+      contents: read
+    outputs: # the checksums of the two files that update an installed canary, for the job that will sign them
+      apple: ${{ steps.sign.outputs.apple }}
+      intel: ${{ steps.sign.outputs.intel }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pack-update.mjs does nothing with a Node older than 24.2, and doesn't say so.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: app-mac-*
+          path: unsigned
+          merge-multiple: true
+      - id: sign
+        run: .github/sign-mac.sh unsigned signed
+        env:
+          SUM_APPLE: ${{ needs.build.outputs.apple }}
+          SUM_INTEL: ${{ needs.build.outputs.intel }}
+          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
+          APPLE_KEY: ${{ secrets.APPLE_KEY }}
+          APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
+          APPLE_ISSUER: ${{ secrets.APPLE_ISSUER }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-mac
+          path: signed/*
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  # A job of its own, because it starts what was built, and so must not see the certificate.
+  open:
+    name: First start on a Mac with ${{ matrix.kind }}
+    needs: sign
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [apple, intel]
+    runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-mac
+          path: signed
+      - run: desktop/check-signed.sh signed/*-${{ matrix.kind }}.dmg
+      - run: .github/first-start.sh signed/*-${{ matrix.kind }}.dmg

@@ -27,7 +27,6 @@ defaults:
 
 env:
   TAG: ${{ github.event.release.tag_name || github.ref_name }}
-  SIGN_MAC: ${{ vars.SIGN_MAC }}
 
 jobs:
   # The long codes are exact copies of each step. A version name could be moved to other code.
@@ -111,18 +110,44 @@ jobs:
       version: ${{ github.ref_name }}
       check: false
 
-  # OFF until the repository's variable SIGN_MAC is "on". docs/release.md says what must be there before that. Without the
-  # protected environment "signing", GitHub would make an unprotected one. No library of others runs beside the certificate.
+  locks:
+    name: The locks
+    needs: tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # what an environment allows
+    outputs:
+      there: ${{ steps.locks.outputs.there }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: locks
+        run: .github/locks.sh signing tag "v*"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # OFF until the protected environment "signing" exists with its locks, and its word SIGN_MAC is "on". A step reads the word,
+  # because a job's "if" sees only the repository's variables, which everybody who can write can change. It takes files only from
+  # this run, with the checksums that the build has said. No library of others runs beside the certificate.
   sign:
     name: Sign the Mac app
-    needs: mac
-    if: vars.SIGN_MAC == 'on'
+    needs: [mac, locks]
+    if: needs.locks.outputs.there == 'true'
     runs-on: macos-15
-    timeout-minutes: 60 # most of it waits for Apple
+    timeout-minutes: 150 # most of it waits for Apple
     environment: signing
     permissions:
       contents: read
+    outputs:
+      signed: ${{ steps.word.outputs.on }}
     steps:
+      - id: word
+        run: echo "on=$([ "$WORD" = on ] && echo true || echo false)" | tee -a "$GITHUB_OUTPUT"
+        env:
+          WORD: ${{ vars.SIGN_MAC }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -131,15 +156,18 @@ jobs:
           pattern: app-mac-*
           path: unsigned
           merge-multiple: true
-      - run: .github/sign-mac.sh unsigned signed
+      - if: steps.word.outputs.on == 'true'
+        run: .github/sign-mac.sh unsigned signed
         env:
+          SUM_APPLE: ${{ needs.mac.outputs.apple }}
+          SUM_INTEL: ${{ needs.mac.outputs.intel }}
           CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
           CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
           APPLE_KEY: ${{ secrets.APPLE_KEY }}
           APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
           APPLE_ISSUER: ${{ secrets.APPLE_ISSUER }}
-          WORKNGN_SIGN_AS: ${{ vars.MAC_SIGN_AS }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.word.outputs.on == 'true'
         with:
           name: signed-mac
           path: signed/*.dmg
@@ -147,21 +175,50 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  # A job of its own, because it starts what was built, and so must not see the certificate.
+  open:
+    name: First start on a Mac with ${{ matrix.kind }}
+    needs: sign
+    if: needs.sign.outputs.signed == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [apple, intel]
+    runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-mac
+          path: signed
+      - run: desktop/check-signed.sh signed/*-${{ matrix.kind }}.dmg
+      - run: .github/first-start.sh signed/*-${{ matrix.kind }}.dmg
+
   # It can sign a proof in the name of this workflow, so it runs nothing but .github/release.sh and what GitHub itself makes.
   # The proof says which commit and which run made a file. It's public at once and forever, also if the draft is deleted.
   together:
     name: Put them together, with a proof of their origin
-    needs: [files, mac, linux, sign]
-    # Every job has to go well. Only "sign" may be left out, and only while it's off.
+    needs: [files, mac, linux, locks, sign, open]
+    # Every job has to go well. "sign" may be left out only if there is no environment for it, and "open" only if nothing was signed.
     if: >-
       ${{ !cancelled() && needs.files.result == 'success' && needs.mac.result == 'success' && needs.linux.result == 'success' &&
-      (needs.sign.result == 'success' || (needs.sign.result == 'skipped' && vars.SIGN_MAC != 'on')) }}
+      needs.locks.result == 'success' && (needs.locks.outputs.there == 'false' || (needs.sign.result == 'success' &&
+      (needs.sign.outputs.signed == 'false' || needs.open.result == 'success'))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       contents: read
       id-token: write # the proof's signature
       attestations: write # keeping the proof
+    outputs:
+      sign: ${{ env.SIGN_MAC }}
+    env:
+      SIGN_MAC: ${{ needs.sign.outputs.signed == 'true' && 'on' || 'off' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -219,6 +276,7 @@ jobs:
       - run: .github/release.sh draft "$TAG" "files/${TAG#v}"
         env:
           GH_TOKEN: ${{ github.token }}
+          SIGN_MAC: ${{ needs.together.outputs.sign }}
       # In a public repository, everyone who is signed in to GitHub can download the files of a run.
       - name: Delete the files of this run
         if: always()

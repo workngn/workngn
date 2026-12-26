@@ -190,7 +190,7 @@ Without a certificate, the file ends with `-unsigned.dmg`, and the Mac blocks th
 
 For a release, put `WORKNGN_VERSION=0.1.0` in front, so that the runner inside says its number too. The script stops if the app has another one.
 
-The script then signs the app and the file, sends the file to Apple for its automatic check, and attaches the answer. **This part has never run,** because the project has no certificate yet.
+The script then signs the app, sends it to Apple for its automatic check, and attaches the answer. It does the same with the installer. At the end, `desktop/check-signed.sh` stops if a Mac would refuse the file. **This part has never run,** because the project has no certificate yet.
 
 On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished installer with `desktop/sign.sh`, so that the certificate never lies where the libraries of others are built.
 ## Updates

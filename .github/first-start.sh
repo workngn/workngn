@@ -1,0 +1,29 @@
+#!/bin/bash
+# Installs a signed app from its .dmg like a person who downloaded it with a browser, and starts it and its runner for the
+# first time. Only for GitHub's computers, because the app starts with its real settings.
+# Apple's question whether to open something from the internet doesn't come, because nobody could answer it there.
+# Usage: .github/first-start.sh FILE.dmg
+set -euo pipefail
+[ "${GITHUB_ACTIONS:-}" = true ] || { echo "Not on this computer, because it would start the real app."; exit 1; }
+[ "$(spctl --status 2>&1)" = "assessments enabled" ] || sudo spctl --global-enable
+[ "$(spctl --status 2>&1)" = "assessments enabled" ] || { echo "The protection of this Mac is off, so a start would prove nothing."; exit 1; }
+work=$(mktemp -d)
+mkdir "$work/look"
+hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/look" "$1"
+app=$work/$(basename "$work"/look/*.app)
+ditto "$work"/look/*.app "$app"
+hdiutil detach -quiet "$work/look"
+# A browser leaves this mark on a download, and the Mac on everything that comes out of it.
+xattr -r -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$app"
+main=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
+runners=("$app"/Contents/MacOS/workbench-runner*)
+xattr -p com.apple.quarantine "$app/Contents/MacOS/$main" >/dev/null
+echo "The runner says: $(perl -e 'alarm 60; exec @ARGV' "${runners[0]}" version)"
+"$app/Contents/MacOS/$main" &
+started=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do
+  sleep 2
+  kill -0 "$started" 2>/dev/null || { wait "$started" || true; echo "The Mac didn't let the app run, or it ended by itself."; exit 1; }
+done
+kill "$started"
+echo "The app runs, although it's marked as downloaded."
