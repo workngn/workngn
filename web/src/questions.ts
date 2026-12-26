@@ -70,7 +70,7 @@ export function pausedWords(run: Run, agent: Agent | undefined): string {
   const next = () => {
     if (agent?.status === "offline") return `It goes on when ${on} is online.`;
     if (pausedUntil)
-      return `Agents on ${on} have reached the cost limit for today, so it goes on after ${timeOf(pausedUntil)}.`;
+      return `The maximum cost of this run would put ${on} over its cost limit for today, so it goes on after ${timeOf(pausedUntil)}.`;
     if (holdReason)
       return `${holds[holdReason] ?? "Its computer can't go on yet."} It tries again every few minutes.`;
     return "It goes on in a moment.";
