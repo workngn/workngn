@@ -224,28 +224,36 @@ function FieldFrame(props: FrameProps & { id: string; children: ReactNode }) {
   );
 }
 
-function describe(id: string, frame: FrameProps) {
-  const ids = join(
-    frame.hint && `${id}-hint`,
-    frame.problem && `${id}-problem`,
-  );
+export function fieldFeedback(hintId?: string, problemId?: string) {
+  return {
+    "aria-describedby": join(hintId, problemId) || undefined,
+    "aria-invalid": problemId ? (true as const) : undefined,
+  };
+}
+
+function describe(id: string, frame: FrameProps, problemId?: string) {
   return {
     id,
     className: "w-field-input",
-    "aria-describedby": ids || undefined,
-    "aria-invalid": frame.problem ? (true as const) : undefined,
+    ...fieldFeedback(
+      frame.hint && `${id}-hint`,
+      frame.problem ? `${id}-problem` : problemId,
+    ),
   };
 }
 
 /** One line to type in, with its name above and, if needed, a hint or a problem below. */
 export function Field(
-  props: FrameProps & Omit<ComponentProps<"input">, "id" | "className">,
+  props: FrameProps & { problemId?: string } & Omit<
+      ComponentProps<"input">,
+      "id" | "className"
+    >,
 ) {
-  const { label, hint, problem, ...rest } = props;
+  const { label, hint, problem, problemId, ...rest } = props;
   const id = useId();
   return (
     <FieldFrame id={id} label={label} hint={hint} problem={problem}>
-      <input {...rest} {...describe(id, props)} />
+      <input {...rest} {...describe(id, props, problemId)} />
     </FieldFrame>
   );
 }

@@ -12,6 +12,7 @@ type Props<Success> = {
   hint?: string;
   checkName?: (name: string) => string | undefined;
   startName?: string;
+  savedMessage?: string;
   /** "from" is the name that the new one started from. */
   send: (
     name: string,
@@ -23,6 +24,7 @@ type Props<Success> = {
 /** Asks for the name of a workspace or channel, to create or rename one. */
 export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
   const { startName, checkName = nameProblem } = props;
+  const [saved, setSaved] = useState<string>();
   const [first] = useState(startName);
   const box = useRef<HTMLInputElement>(null);
   const [typed, setTyped] = useState<string>(); // only what is different
@@ -31,6 +33,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
     (text) => props.send(text("name"), from ?? startName),
     (result) => {
       props.onDone(result);
+      if (props.savedMessage) setSaved(typed?.trim());
       setFrom(undefined);
       // What they typed in the meantime stays.
       if (startName !== undefined && box.current?.value === typed)
@@ -51,6 +54,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
     from !== undefined &&
     from !== startName &&
     typed.trim() !== startName;
+  const confirmed = saved && saved === startName && !busy && !problem;
   function decide(choice: () => void) {
     choice();
     forget();
@@ -86,6 +90,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
         defaultValue={first}
         onChange={(event) => {
           const text = event.target.value;
+          setSaved(undefined);
           setTyped(text === startName ? undefined : text);
           setFrom(text === startName ? undefined : (from ?? startName));
         }}
@@ -101,6 +106,14 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
       >
         {props.button}
       </Button>
+      {props.savedMessage && (
+        <p
+          role="status"
+          className={confirmed ? "w-quiet w-small" : "w-hidden-text"}
+        >
+          {confirmed && props.savedMessage}
+        </p>
+      )}
     </form>
   );
 }

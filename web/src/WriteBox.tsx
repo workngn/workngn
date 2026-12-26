@@ -1,9 +1,16 @@
-import { type FormEvent, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type FormEvent,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import {
   AddFiles,
   Button,
   chooseFiles,
   DropPlace,
+  fieldFeedback,
   Note,
   WaitingFile,
   WaitingFiles,
@@ -51,6 +58,7 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
   const also = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const [problem, setProblem] = useState("");
+  const problemId = useId();
   const { uploads } = outbox; // missing if this server doesn't keep files
   const waiting = () => uploads?.waiting(place) ?? noFiles;
   const files = useSyncExternalStore(
@@ -169,8 +177,10 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
           ref={box}
           className="w-field-input"
           aria-label={label}
-          aria-describedby={naming.describedBy}
-          aria-invalid={problem ? true : undefined}
+          {...fieldFeedback(
+            naming.describedBy,
+            problem ? problemId : undefined,
+          )}
           placeholder={label}
           defaultValue={draft?.text}
           rows={1}
@@ -203,7 +213,11 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
           {alsoLabel}
         </label>
       )}
-      {problem && <Note kind="problem">{problem}</Note>}
+      {problem && (
+        <Note id={problemId} kind="problem">
+          {problem}
+        </Note>
+      )}
     </form>
   );
   return <DropPlace {...(uploads && { onFiles: addFiles })}>{form}</DropPlace>;

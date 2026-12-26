@@ -4,6 +4,7 @@ import {
   type ReactNode,
   type RefObject,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -18,6 +19,7 @@ import {
   AgentWord,
   Button,
   Buttons,
+  fieldFeedback,
   Icon,
   Label,
   Note,
@@ -666,6 +668,8 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
     return onFocusLost(button, () => box.current?.focus());
   }
   const conflict = !busy && !gone && from !== message.text;
+  const problemId = useId();
+  const visibleProblem = !gone && !conflict && problem;
   function save(event: FormEvent<HTMLFormElement>) {
     if (gone || conflict) return event.preventDefault();
     if (!asked.current && naming.mustAsk()) return event.preventDefault();
@@ -711,7 +715,10 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
           name="text"
           aria-label="Edit message"
           data-edit={edits && editKey(edits.place, message.id)}
-          aria-describedby={naming.describedBy}
+          {...fieldFeedback(
+            naming.describedBy,
+            visibleProblem ? problemId : undefined,
+          )}
           defaultValue={initial.text}
           rows={2}
           enterKeyHint="enter"
@@ -748,7 +755,11 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
             asked.current = true;
             form.current?.requestSubmit();
           })}
-          {problem && !conflict && <Note kind="problem">{problem}</Note>}
+          {visibleProblem && (
+            <Note id={problemId} kind="problem">
+              {problem}
+            </Note>
+          )}
           <Buttons>
             <Button
               ref={backToEdit}

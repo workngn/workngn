@@ -720,3 +720,24 @@ test("a channel's name has a sign in front, and reads as before", () => {
   expect(closed).toContain('<span class="w-hidden-text"> Private</span>');
   expect(open).not.toBe(closed.replace("plans", "general"));
 });
+
+test("a shared problem describes a field alongside its hint", () => {
+  const html = draw(
+    make(Field, {
+      label: "Email",
+      hint: "For signing in",
+      problemId: "failed",
+    }),
+  );
+  const id = /<input[^>]* id="([^"]+)"/.exec(html)?.[1];
+  expect(html).toContain(`aria-describedby="${id}-hint failed"`);
+  expect(html).toContain('aria-invalid="true"');
+  type Props = Parameters<typeof Note>[0];
+  const note = make(Note, { kind: "problem", id: "failed" } as Props, "Retry");
+  expect(draw(note)).toContain('id="failed"');
+});
+
+test("columns directly under the page title have second-level headings", () => {
+  const html = draw(make(BoardColumn, { name: "Todo", count: 0, level: 2 }));
+  expect(html).toMatch(/<h2 class="w-column-name" id="[^"]+">Todo<\/h2>/);
+});
