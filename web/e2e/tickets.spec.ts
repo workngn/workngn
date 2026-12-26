@@ -765,3 +765,30 @@ test("ticket lengths appear while typing", async ({ open }) => {
   await title(ana).press("x");
   await expect(title(ana)).toHaveAccessibleDescription(/202 characters/);
 });
+
+test("Bo follows an open ticket when assigned and gets the first comment", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await expect(ana.button("Stop following")).toBeVisible();
+  await openProject(bo);
+  await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+  await expect(bo.button("Follow thread")).toBeVisible();
+  await ana.page.getByLabel("Assignee").selectOption("Bo");
+  await expect(bo.button("Stop following")).toBeVisible();
+
+  await bo.page.getByRole("link", { name: /^Inbox/ }).click();
+  const inbox = bo.page.getByRole("list", { name: "Your inbox" });
+  await expect(inbox).toContainText("Ana assigned PAY-1 to you: Paying fails");
+  await reply(ana).fill("Please check the key first.");
+  await reply(ana).press("Enter");
+  await bo.button("Show 1 new").click();
+  const comment = inbox.getByRole("listitem").filter({
+    hasText: "Ana replied in PAY-1: Paying fails",
+  });
+  await expect(comment).toContainText("Please check the key first.");
+});

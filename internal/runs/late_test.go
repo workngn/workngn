@@ -79,3 +79,17 @@ func TestALateYesStartsNoSecondRun(t *testing.T) {
 		over()
 	}
 }
+
+func TestAssigningAnAgentAddsNoFollower(t *testing.T) {
+	w := newWorld(t)
+	id := w.ticket(w.app)
+	backlog := tickets.Backlog
+	ticket, err := w.withRuns().Change(t.Context(), w.acme, id, w.bo, tickets.Changes{Status: &backlog, AgentID: &w.claude})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var followers int
+	if err := w.pool.QueryRow(t.Context(), "SELECT count(*) FROM thread_followers WHERE workspace_id=$1 AND thread_id=$2 AND following", w.acme, ticket.ThreadID).Scan(&followers); err != nil || followers != 1 {
+		t.Errorf("only the creator should follow, got %d, %v", followers, err)
+	}
+}

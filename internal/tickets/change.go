@@ -14,6 +14,7 @@ import (
 	"workbench/internal/events"
 	"workbench/internal/inbox"
 	"workbench/internal/members"
+	"workbench/internal/messages"
 	"workbench/internal/projects"
 )
 
@@ -121,7 +122,7 @@ func (s *Service) Change(ctx context.Context, workspaceID, ticketID, userID stri
 
 // change is the only way to change a ticket. So no change can miss the history or the live update.
 func (s *Service) change(ctx context.Context, tx pgx.Tx, workspaceID, userID string, id pgtype.UUID, changes Changes) (Ticket, error) {
-	before, home, err := lock(ctx, tx, workspaceID, userID, id)
+	before, home, err := lockForChange(ctx, tx, workspaceID, userID, id, changes.AssigneeID != nil && *changes.AssigneeID != "")
 	if err != nil {
 		return Ticket{}, err
 	}
@@ -166,6 +167,9 @@ func (s *Service) change(ctx context.Context, tx pgx.Tx, workspaceID, userID str
 	}
 	if after.AssigneeID != before.AssigneeID && after.AssigneeID != "" {
 		if err := checkAssignee(ctx, tx, workspaceID, after.AssigneeID, home, before.ChannelID); err != nil {
+			return Ticket{}, err
+		}
+		if err := messages.FollowTicket(ctx, tx, workspaceID, before.ChannelID, before.ThreadID, after.AssigneeID); err != nil {
 			return Ticket{}, err
 		}
 	}
@@ -296,6 +300,10 @@ func (s *Service) StopRun(ctx context.Context, workspaceID, userID, runID string
 // tickets. Until the change is saved, nobody else can change the ticket, and its channels can't be archived.
 // Today the home channel's lock alone would do. But whoever holds only the project must be safe too.
 func lock(ctx context.Context, tx pgx.Tx, workspaceID, userID string, id pgtype.UUID) (ticket Ticket, home string, err error) {
+	return lockForChange(ctx, tx, workspaceID, userID, id, false)
+}
+
+func lockForChange(ctx context.Context, tx pgx.Tx, workspaceID, userID string, id pgtype.UUID, assigning bool) (ticket Ticket, home string, err error) {
 	// First only to learn the project and the channels, which never change.
 	if ticket, err = look(ctx, tx, workspaceID, userID, id); err != nil {
 		return Ticket{}, "", err
@@ -323,6 +331,11 @@ func lock(ctx context.Context, tx pgx.Tx, workspaceID, userID string, id pgtype.
 	}
 	if archived {
 		return Ticket{}, home, channels.ErrArchived
+	}
+	if assigning { // As in insert, lock the first message before the project.
+		if _, err := messages.LockThread(ctx, tx, workspaceID, ticket.ChannelID, ticket.ThreadID); err != nil {
+			return Ticket{}, "", err
+		}
 	}
 	if err := projects.Lock(ctx, tx, workspaceID, project.ID); err != nil {
 		return Ticket{}, "", err

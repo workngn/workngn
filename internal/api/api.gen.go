@@ -2925,7 +2925,7 @@ type InboxItem struct {
 	// Message The message as it is now. Missing if the item is about none, or if it's gone
 	Message *Message `json:"message,omitempty"`
 
-	// Text The line to show. Missing for the kinds that are about their message
+	// Text The line to show. Missing for the kinds that are about their message, except for a "reply" in the thread of a ticket that you can see: then it's the ticket's number and title, such as "APP-12: Pay by card"
 	Text *string `json:"text,omitempty"`
 }
 

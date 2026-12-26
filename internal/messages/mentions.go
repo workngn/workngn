@@ -103,18 +103,33 @@ func followIfMentioned(ctx context.Context, tx pgx.Tx, in calling, called mentio
 	if threadID == "" {
 		threadID = in.messageID
 	}
+	return addFollowers(ctx, tx, in.workspaceID, in.channelID, threadID, called.people, in.authorID, from)
+}
+
+// FollowTicket starts people at the end of a ticket's thread. The caller holds the channel
+// and the first message. As with a mention, leave an earlier choice alone.
+func FollowTicket(ctx context.Context, tx pgx.Tx, workspaceID, channelID, threadID string, people ...string) error {
+	return addFollowers(ctx, tx, workspaceID, channelID, threadID, people, "", 0)
+}
+
+func addFollowers(ctx context.Context, tx pgx.Tx, workspaceID, channelID, threadID string, candidates []string, except string, from int64) error {
 	rows, _ := tx.Query(ctx, `
 		INSERT INTO thread_followers (workspace_id, thread_id, user_id, following)
 		SELECT m.workspace_id, $2, m.user_id, true FROM members AS m
-		WHERE m.workspace_id = $1 AND m.user_id = ANY($3::uuid[]) AND m.user_id <> $4 AND m.removed_at IS NULL
+		WHERE m.workspace_id = $1 AND m.user_id = ANY($3::uuid[]) AND m.user_id IS DISTINCT FROM NULLIF($4, '')::uuid AND m.removed_at IS NULL
 			AND $5::uuid IN (SELECT channel_id FROM visible_channels($1, m.user_id))
-		ON CONFLICT DO NOTHING RETURNING user_id::text`, in.workspaceID, threadID, called.people, in.authorID, in.channelID) // CollectRows reports the error
+		ON CONFLICT DO NOTHING RETURNING user_id::text`, workspaceID, threadID, candidates, except, channelID) // CollectRows reports the error
 	people, err := pgx.CollectRows(rows, pgx.RowTo[string])
 	if err != nil {
 		return err
 	}
 	for _, personID := range people {
-		if err := unread.StartAt(ctx, tx, in.workspaceID, personID, in.channelID, threadID, from); err != nil {
+		if from == 0 {
+			err = unread.Start(ctx, tx, workspaceID, personID, channelID, threadID)
+		} else {
+			err = unread.StartAt(ctx, tx, workspaceID, personID, channelID, threadID, from)
+		}
+		if err != nil {
 			return err
 		}
 	}

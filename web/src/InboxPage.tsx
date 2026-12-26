@@ -358,15 +358,17 @@ function Item({ ref, row, base, where, send, onDone }: ItemProps) {
   const who = message && speakerOf(message).name;
   const Sign = message?.answer ? AgentSign : PersonSign;
   const doneWords = done ? "Take back" : "Mark as done";
+  const what = whatHappened(row);
+  const action = row.kind === "reply" && row.text ? ` ${what}` : "";
   const about = message
-    ? `, ${who}: ${messageStart(message)}`
-    : `: ${whatHappened(row)}`;
+    ? `, ${who}${action}: ${messageStart(message)}`
+    : `: ${what}`;
   return (
     <Row
       ref={ref}
       sign={who ? <Sign name={who} /> : <Icon name="about" size={20} />}
       who={who ?? ""}
-      what={whatHappened(row)}
+      what={what}
       where={message && where}
       when={
         <>

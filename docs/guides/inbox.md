@@ -10,7 +10,7 @@ order: 3
 
 - A message that mentions you.
 - A direct message.
-- A reply in a thread that you follow.
+- A reply in a thread that you follow. If you can see the ticket for that thread, the reply shows its number and current title, even in Done.
 - A ticket someone else assigned to you.
 - Questions from a run you started. You also hear how it ended unless you stopped it yourself.
 - Requests to run commands on your computer. You also hear when work someone else accepted is ready to merge there.
@@ -20,6 +20,8 @@ The number beside "Inbox" in the menu says how many wait.
 ## Deal with an item
 
 Open it with its link, such as "Open thread" or "Open ticket". Choose "Mark as done" when you have dealt with it, or "Mark all as done" for everything. "Take back" brings a done item back, for 30 days.
+
+You follow a ticket's thread when you create the ticket or someone assigns it to you. Only new replies count. You keep following if the ticket changes hands. If you chose "Stop following", creating or getting the ticket won't start it again.
 
 Reading a thread, channel or conversation marks the messages you read as done. Reading a mention leaves it in your inbox.
 

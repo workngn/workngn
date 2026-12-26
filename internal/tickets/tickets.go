@@ -158,10 +158,7 @@ const fromTickets = `, t.status, t.creator_id::text, u.name, m.channel_id::text,
 		t.status = 'in_progress' AND coalesce((SELECT r.agent_id = t.agent_id AND r.state IN ('failed', 'stopped', 'interrupted')
 			FROM runs AS r WHERE r.workspace_id = t.workspace_id AND r.ticket_id = t.id ORDER BY r.number DESC LIMIT 1), false),
 		coalesce((SELECT string_agg(l.label_id::text, ',' ORDER BY l.label_id) FROM ticket_labels AS l WHERE l.workspace_id = t.workspace_id AND l.ticket_id = t.id), ''),
-		coalesce(k.id::text, ''), coalesce(k.name, ''), coalesce(o.run, 0), coalesce(o.id::text, ''), coalesce(p.prefix || '-' || o.number, '')
-	FROM tickets AS t
-	JOIN projects AS p ON p.workspace_id = t.workspace_id AND p.id = t.project_id
-	JOIN messages AS m ON m.workspace_id = t.workspace_id AND m.id = t.thread_id
+		coalesce(k.id::text, ''), coalesce(k.name, ''), coalesce(o.run, 0), coalesce(o.id::text, ''), coalesce(p.prefix || '-' || o.number, '')` + ticketTables + `
 	JOIN users AS u ON u.id = t.creator_id
 	LEFT JOIN users AS a ON a.id = t.assignee_id
 	LEFT JOIN agents AS g ON g.id = t.agent_id
@@ -170,7 +167,14 @@ const fromTickets = `, t.status, t.creator_id::text, u.name, m.channel_id::text,
 		SELECT r.number AS run, f.id, f.number FROM runs AS r JOIN tickets AS f ON f.id = r.ticket_id
 		JOIN messages AS s ON s.workspace_id = f.workspace_id AND s.id = f.thread_id
 		WHERE r.id = t.made_in AND s.channel_id IN (SELECT channel_id FROM visible_channels($1, $2))
-	) AS o ON true
+	) AS o ON true` + visibleTicket
+
+const ticketTables = `
+	FROM tickets AS t
+	JOIN projects AS p ON p.workspace_id = t.workspace_id AND p.id = t.project_id
+	JOIN messages AS m ON m.workspace_id = t.workspace_id AND m.id = t.thread_id`
+
+const visibleTicket = `
 	WHERE t.workspace_id = $1
 		AND p.home_channel_id IN (SELECT channel_id FROM visible_channels($1, $2))
 		AND m.channel_id IN (SELECT channel_id FROM visible_channels($1, $2))`
@@ -422,11 +426,11 @@ func insert(ctx context.Context, tx pgx.Tx, workspaceID, userID string, project 
 	if err != nil {
 		return err
 	}
+	channel := project.HomeChannelID
+	if wanted.Thread != nil {
+		channel = wanted.Thread.ChannelID
+	}
 	if wanted.AssigneeID != "" {
-		channel := project.HomeChannelID
-		if wanted.Thread != nil {
-			channel = wanted.Thread.ChannelID
-		}
 		if err := checkAssignee(ctx, tx, workspaceID, wanted.AssigneeID, project.HomeChannelID, channel); err != nil {
 			return err
 		}
@@ -454,6 +458,15 @@ func insert(ctx context.Context, tx pgx.Tx, workspaceID, userID string, project 
 	threadID := noticeID // the line starts the thread
 	if wanted.Thread != nil {
 		threadID = wanted.Thread.MessageID
+	}
+	if maker.AgentID == "" {
+		people := []string{userID}
+		if wanted.AssigneeID != "" {
+			people = append(people, wanted.AssigneeID)
+		}
+		if err := messages.FollowTicket(ctx, tx, workspaceID, channel, threadID, people...); err != nil {
+			return err
+		}
 	}
 	top, err := findPlace(ctx, tx, workspaceID, userID, Ticket{ProjectID: project.ID}, wanted.Status, Place{})
 	if err != nil {

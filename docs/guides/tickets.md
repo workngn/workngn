@@ -21,6 +21,8 @@ Go to "All projects" and choose "Create project". The name suggests a prefix unt
 - **In a project,** choose "Create ticket" and give it a title. Open "More" to choose a person, a priority and labels. If you choose someone else, the ticket goes straight to their inbox.
 - **From a thread,** choose "Create ticket" and a project, then open "More" to choose a person, a priority and labels. Only people who can see both the thread and the project are listed. The ticket and the thread then share one conversation: a reply in one is a reply in the other. In a private channel, choose a project whose home is that channel. In a public channel, choose one with a public home channel that isn't archived. You can't create tickets from direct messages or archived channels. If ticket drafts are on for the channel, [AI can suggest the ticket](/docs/ai-help/).
 
+You follow the thread from the moment you create the ticket or become its assignee, even if someone else started the thread. New replies reach your inbox with the ticket number and current title while you can see the ticket. You keep following if someone else takes over or the ticket has no assignee. Choose "Stop following" to stop. Getting the ticket again won't undo that choice.
+
 ## Work on a ticket
 
 If the project's home channel is archived, its tickets are read-only. Otherwise, open a ticket to change these:
