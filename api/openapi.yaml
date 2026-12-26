@@ -3266,6 +3266,54 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /api/v1/workspaces/{workspaceId}/linked:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    post:
+      operationId: listLinked
+      summary: The messages and tickets with these IDs that you may see
+      description: >
+        For addresses of messages and tickets in a message. What doesn't exist is left out, and so is what you
+        can't see. The answer doesn't tell which of the two it was. This changes nothing. It's a POST because the
+        address of a request often ends up in a log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LinkedIds"
+      responses:
+        "200":
+          description: What you can see of them, in no particular order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Linked"
+        "400":
+          description: The request can't be read, or it has more than 100 IDs
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: The workspace doesn't exist, or you don't belong to it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /api/v1/workspaces/{workspaceId}/tickets/{ticketId}:
     parameters:
       - name: workspaceId
@@ -12807,6 +12855,50 @@ components:
         mark:
           description: Another one whenever the list of open items is. It means nothing else
           type: string
+
+    LinkedIds:
+      type: object
+      required: [messages, tickets]
+      description: Up to 100 IDs in both lists together
+      properties:
+        messages:
+          type: array
+          items:
+            type: string
+        tickets:
+          type: array
+          items:
+            type: string
+
+    Linked:
+      type: object
+      required: [messages, tickets]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: "#/components/schemas/LinkedMessage"
+        tickets:
+          description: Without their descriptions
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+
+    LinkedMessage:
+      type: object
+      description: Where a message is. Neither its text nor who wrote it
+      required: [id, channelId]
+      properties:
+        id:
+          type: string
+        channelId:
+          type: string
+        threadId:
+          description: The first message of its thread. Only for a reply
+          type: string
+        deleted:
+          description: Only there if it was deleted
+          type: boolean
 
     TicketNames:
       type: object

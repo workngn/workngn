@@ -9,6 +9,7 @@ export {
   HiddenBlocker,
   LinkedTicket,
   LinkedTickets,
+  MessageLink,
   type MoveChoice,
   MoveMenu,
   Priority,

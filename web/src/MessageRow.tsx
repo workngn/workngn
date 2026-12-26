@@ -3,6 +3,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  useContext,
   useEffect,
   useId,
   useLayoutEffect,
@@ -13,6 +14,7 @@ import { flushSync } from "react-dom";
 import { Link, type LinkProps, useParams } from "react-router";
 import { AgentByline, AnswerBasis } from "./AgentAnswer";
 import { howFar } from "./askingAgents";
+import { BlockedLink, useCopyButton } from "./CopyLink";
 import { deleteMessage } from "./confirmationWords";
 import {
   AgentSign,
@@ -32,12 +34,14 @@ import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
 import { focusOn, followMessage, messageNeighbor, onFocusLost } from "./focus";
 import { KeptEdit } from "./KeptText";
+import { addressFor, messagePath } from "./links";
 import { Meanwhile } from "./Meanwhile";
 import { MessageActions } from "./MessageActions";
 import { EmojiPicker, Reactions, useReacting } from "./MessageReactions";
 import { type Message, type MessageResult, speakerOf } from "./messages";
 import { toBox, toStored } from "./naming";
 import { type Edit, editKey, type Outbox, type Place } from "./outbox";
+import { LinksContext } from "./PlaceLink";
 import { nameInList } from "./people";
 import { withWishes } from "./reactions";
 import { placeOfRun } from "./runWords";
@@ -129,6 +133,7 @@ export function MessageRow(props: Props) {
     | AnswerTarget
     | "expired"
     | "sending"
+    | "linking"
     | undefined
   >(kept ? "editing" : undefined);
   // What they wrote stays, also if the message is deleted meanwhile.
@@ -185,6 +190,11 @@ export function MessageRow(props: Props) {
   const reactButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
   const deleteButton = useRef<HTMLButtonElement>(null);
+  const copyButton = useRef<HTMLButtonElement>(null);
+  const base = useContext(LinksContext)?.base;
+  const address =
+    base && !notice && addressFor(base, messagePath(props.channelId, message));
+  const copying = useCopyButton(address || "", () => start("linking"));
   /** Where a finger is used, the buttons are behind the button for more. */
   function backTo(button: RefObject<HTMLButtonElement | null>) {
     const { current } = more.button;
@@ -255,7 +265,7 @@ export function MessageRow(props: Props) {
   const hasActions =
     (!doing || doing === "reacting") &&
     !message.deleted &&
-    (canDelete || canReply || offersReact);
+    (canDelete || canReply || offersReact || address);
   const showsActions = more.open || doing === "reacting";
   return (
     <li
@@ -358,6 +368,13 @@ export function MessageRow(props: Props) {
         />
       )}
       {doing === "sending" && <SendQuestion message={message} onClose={stop} />}
+      {doing === "linking" && address && (
+        <BlockedLink
+          label="Link to this message"
+          link={address}
+          onClose={() => close(copyButton)}
+        />
+      )}
       {doing === "deleting" && (
         <Question
           text={deleteMessage}
@@ -435,6 +452,11 @@ export function MessageRow(props: Props) {
           )}
           <UseAsAnswer message={message} onOpen={start} />
           <SendToAgent message={message} onOpen={() => start("sending")} />
+          {address && (
+            <button type="button" ref={copyButton} onClick={copying.press}>
+              {copying.word}
+            </button>
+          )}
           {canEdit && (
             <button
               type="button"
@@ -455,6 +477,7 @@ export function MessageRow(props: Props) {
           )}
         </MessageActions>
       )}
+      {copying.status}
     </li>
   );
 }

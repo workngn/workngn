@@ -21,6 +21,7 @@ import {
   statuses,
   withMove,
 } from "./board";
+import { CopyLink } from "./CopyLink";
 import type { Channel } from "./channels";
 import {
   AgentSign,
@@ -39,6 +40,7 @@ import {
 } from "./design";
 import { focusOn } from "./focus";
 import type { TicketLabel } from "./labels";
+import { ticketAddress } from "./links";
 import { CantShow, Loading } from "./NotLoaded";
 import { columnForm, type NewTickets } from "./newTickets";
 import { FindProject } from "./ProjectPages";
@@ -166,6 +168,15 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
       {open.id && (
         <TicketPanel
           title={shown ? nameOf(project, shown) : "Ticket"}
+          actions={
+            shown && (
+              <CopyLink
+                key={shown.id}
+                label="Link to this ticket"
+                link={ticketAddress(base, project.id, shown.id)}
+              />
+            )
+          }
           opened={open.opened}
           bodyRef={open.panelBody}
           onClose={open.close}
@@ -191,6 +202,7 @@ function TicketPanel(props: {
   opened: string;
   bodyRef: ReturnType<typeof useOpenCard>["panelBody"];
   onClose: () => void;
+  actions: ReactNode;
   children: ReactNode;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -203,6 +215,7 @@ function TicketPanel(props: {
       title={props.title}
       onClose={props.onClose}
       titleRef={heading}
+      actions={props.actions}
     >
       <SafetyNet name="a ticket beside the board" place={props.opened}>
         {props.children}

@@ -12,7 +12,7 @@ import {
   withHeld,
 } from "./messages";
 import { type Outbox, wordsOf } from "./outbox";
-import { useTicketCards } from "./TicketText";
+import { useNamedInTexts } from "./PlaceLink";
 import {
   addReply,
   applyThreadNews,
@@ -83,7 +83,7 @@ export function ThreadMessages(props: Props) {
   const newest = waiting.at(-1)?.id ?? thread?.messages.at(-1)?.id;
   const unsent = waiting.filter((entry) => entry.problem).length;
   const keepPlace = useScrolling(newest, waiting.length > 0, unsent, props.box);
-  const cards = useTicketCards();
+  const cards = useNamedInTexts();
 
   const { list, newFrom, bar, marks } = useReading({
     unread: props.unread,

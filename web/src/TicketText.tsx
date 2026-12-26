@@ -49,24 +49,37 @@ function Named({ cards, addressOf, pieces }: Context & { pieces: string[] }) {
     const ticket = place % 2 === 1 ? found.get(piece) : undefined;
     // biome-ignore lint/suspicious/noArrayIndexKey: the pieces of a text never move
     if (!ticket) return <Fragment key={place}>{piece}</Fragment>;
-    const { status, assignee } = ticket;
     return (
-      <TicketLink
+      <TicketCard
         // biome-ignore lint/suspicious/noArrayIndexKey: see above
         key={place}
+        ticket={ticket}
         number={piece}
-        title={titleOf(ticket)}
-        status={statusWords[status]}
-        stage={stages[status]}
-        {...(assignee && {
-          assignee: {
-            name: assignee.name,
-            sign: <PersonSign name={assignee.name} small />,
-          },
-        })}
         href={addressOf(ticket)}
-        link={RowLink}
       />
     );
   });
+}
+
+type CardProps = { ticket: Ticket; number: string; href: string };
+
+/** A ticket inside a text, as it is now. */
+export function TicketCard({ ticket, number, href }: CardProps) {
+  const { status, assignee } = ticket;
+  return (
+    <TicketLink
+      number={number}
+      title={titleOf(ticket)}
+      status={statusWords[status]}
+      stage={stages[status]}
+      {...(assignee && {
+        assignee: {
+          name: assignee.name,
+          sign: <PersonSign name={assignee.name} small />,
+        },
+      })}
+      href={href}
+      link={RowLink}
+    />
+  );
 }

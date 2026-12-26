@@ -43,6 +43,7 @@ import {
   LongField,
   Mention,
   MessageFiles,
+  MessageLink,
   MoveMenu,
   NameList,
   NeedsYouCard,
@@ -420,7 +421,9 @@ export function Parts() {
                 }}
                 href="#long"
               />
-              . We dropped{" "}
+              . Ana explains it in{" "}
+              <MessageLink name="Message in # shop" href="#message" />. We
+              dropped{" "}
               <TicketLink
                 number="APP-9"
                 title="Old sign-in page"

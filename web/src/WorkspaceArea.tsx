@@ -52,6 +52,7 @@ import { InboxStrip } from "./InboxStrip";
 import { InvitePage } from "./InvitePage";
 import { type InboxState, readInbox } from "./inbox";
 import { Confirmations } from "./JustArrived";
+import { createLinked, createLinks } from "./links";
 import { createLive, type Live } from "./live";
 import { MembersPage } from "./MembersPage";
 import { personChat } from "./MessagePerson";
@@ -62,6 +63,7 @@ import { NoticesPage } from "./NoticesPage";
 import { NotLoaded } from "./NotLoaded";
 import { createNoticeChoice, type NoticeChoice, readChoice } from "./notices";
 import { openOutbox } from "./openOutbox";
+import { LinksContext } from "./PlaceLink";
 import { AllProjects, homeOf, ProjectPage } from "./ProjectPages";
 import { NotFound } from "./pages";
 import { createChannelPeople } from "./people";
@@ -267,6 +269,18 @@ export function WorkspaceArea(props: Props) {
     () => ({ cards, addressOf: (ticket: Ticket) => addressOf(base, ticket) }),
     [base, cards],
   );
+  const linked = useMemo(
+    () =>
+      createLinks(
+        createLinked(
+          window.location.origin,
+          workspace.id,
+          accountId,
+          onSessionEnded,
+        ),
+      ),
+    [workspace.id, accountId, onSessionEnded],
+  );
   const visible = projects.result?.ok ? projects.result.projects : undefined;
   useEffect(() => {
     if (visible) cards.setProjects(visible);
@@ -281,6 +295,28 @@ export function WorkspaceArea(props: Props) {
       cards.stop();
     };
   }, [live, cards]);
+  useEffect(() => {
+    const unsubscribe = live.subscribe((news) => {
+      if (news.kind === "tickets") linked.reloadTickets();
+      if (news.kind === "deleted") linked.reloadMessage(news.messageId);
+      if (["channels", "projects", "reload"].includes(news.kind))
+        linked.again();
+    });
+    return () => {
+      unsubscribe();
+      linked.stop();
+    };
+  }, [live, linked]);
+  const linkPlaces = useMemo(
+    () => ({
+      links: linked,
+      base,
+      channels: result?.ok ? result.channels : [],
+      conversations: direct?.ok ? direct.conversations : [],
+      projects: visible ?? [],
+    }),
+    [linked, base, result, direct, visible],
+  );
   const computers = useMemo(
     () =>
       createComputers(
@@ -406,6 +442,7 @@ export function WorkspaceArea(props: Props) {
   useReturn(outbox.wake);
   useMissedDrops();
   useReturn(cards.reload);
+  useReturn(linked.again);
 
   if (!result?.ok) {
     return props.frame(
@@ -890,28 +927,30 @@ export function WorkspaceArea(props: Props) {
       {notice}
       <FilesContext value={filesAt(workspace.id)}>
         <WhoToNameContext value={whoToName}>
-          <TicketCardsContext value={ticketCards}>
-            <CommentDraftsContext
-              value={(runId) =>
-                props.unsaved.commentDrafts(workspace.id, runId)
-              }
-            >
-              <PictureConnection value={connection}>
-                <Confirmations outbox={outbox}>
-                  <InboxStrip
-                    base={base}
-                    workspaceId={workspace.id}
-                    accountId={accountId}
-                    mark={inbox?.mark}
-                    live={live}
-                    onSessionEnded={onSessionEnded}
-                  >
-                    {pages}
-                  </InboxStrip>
-                </Confirmations>
-              </PictureConnection>
-            </CommentDraftsContext>
-          </TicketCardsContext>
+          <LinksContext value={linkPlaces}>
+            <TicketCardsContext value={ticketCards}>
+              <CommentDraftsContext
+                value={(runId) =>
+                  props.unsaved.commentDrafts(workspace.id, runId)
+                }
+              >
+                <PictureConnection value={connection}>
+                  <Confirmations outbox={outbox}>
+                    <InboxStrip
+                      base={base}
+                      workspaceId={workspace.id}
+                      accountId={accountId}
+                      mark={inbox?.mark}
+                      live={live}
+                      onSessionEnded={onSessionEnded}
+                    >
+                      {pages}
+                    </InboxStrip>
+                  </Confirmations>
+                </PictureConnection>
+              </CommentDraftsContext>
+            </TicketCardsContext>
+          </LinksContext>
         </WhoToNameContext>
       </FilesContext>
     </>,

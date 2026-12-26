@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCopy } from "./CopyLink";
 import { Button, Card, Field, Note } from "./design";
 import {
   createInvitations,
@@ -204,22 +205,8 @@ export const Welcome = ({ hint }: { hint: string }) => (
  * the click that made the link copies it too.
  */
 export function NewLink({ link, copyNow }: { link: string; copyNow?: true }) {
-  const field = useRef<HTMLInputElement>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const [message, setMessage] = useState("");
-
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setMessage("Copied.");
-    } catch {
-      // Browsers allow copying only over HTTPS or on this computer.
-      field.current?.select();
-      setMessage(
-        "Your browser blocked copying. The link is selected: copy it.",
-      );
-    }
-  }
+  const { field, said, copy } = useCopy(link);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the click that made the link
   useEffect(() => {
@@ -235,7 +222,7 @@ export function NewLink({ link, copyNow }: { link: string; copyNow?: true }) {
         <Button ref={button} onClick={copy}>
           Copy link
         </Button>
-        <p role="status">{message || "Copy it now. It's shown only once."}</p>
+        <p role="status">{said || "Copy it now. It's shown only once."}</p>
       </div>
     </Card>
   );

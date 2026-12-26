@@ -23,6 +23,7 @@ import { ThreadMessages } from "./Thread";
 import { ThreadPanel } from "./ThreadPanel";
 import { useAddress } from "./useAddress";
 import { useAnswer } from "./useAnswer";
+import { useLinkedMessage } from "./useLinkedMessage";
 import { WriteBox } from "./WriteBox";
 import "./direct.css";
 
@@ -71,7 +72,13 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
   const address = `${base}/c/${id}`;
   const { threadId, opened, goTo, linkTo, close } = useAddress(address);
   // Only once, so coming back from a thread later doesn't jump there again.
-  const [shown] = useState(threadId ? undefined : goTo);
+  const [shown, setShown] = useState(threadId ? undefined : goTo);
+  const { reply, note } = useLinkedMessage({
+    channelId: id,
+    threadId,
+    api: chat.messages,
+    onChannel: setShown,
+  });
   const messages = {
     channelId: id,
     accountId: chat.accountId,
@@ -105,6 +112,7 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
           openThread={threadId}
           linkToThread={(first) => linkTo(`t/${first}`)}
         >
+          {!threadId && note}
           {closed ? (
             <CannotReply place={{ channelId: id }} outbox={chat.outbox}>
               <p>{whyClosed(open)}</p>
@@ -131,8 +139,9 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
               threadId={threadId}
               box={box}
               followPlace={followPlace}
-              goTo={goTo}
+              goTo={reply ?? goTo}
             >
+              {note}
               {closed ? (
                 <CannotReply
                   place={{ channelId: id, threadId }}

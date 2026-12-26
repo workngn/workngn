@@ -177,7 +177,9 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
       )
     );
     // Someone who chose to leave starts at Home, and so does the next person.
-    const from = state.byChoice ? "/" : location.pathname;
+    const { pathname, search } = location;
+    const page = pathname.startsWith("/w/") ? pathname + search : pathname;
+    const from = state.byChoice ? "/" : page;
     // On a new server there is nothing to sign in to.
     const entrance = state.empty ? "/sign-up" : "/sign-in";
     return (

@@ -12,6 +12,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { type Agents, defaultFirst, usableAgents } from "./agents";
 import { putTicket } from "./board";
 import { CannotReply } from "./CannotReply";
+import { CopyLink } from "./CopyLink";
 import type { Channel, ChannelResult, Channels } from "./channels";
 import type { Computers } from "./computers";
 import {
@@ -40,6 +41,7 @@ import {
 import { focusOn } from "./focus";
 import { LinkSection } from "./LinkSection";
 import type { TicketLabel } from "./labels";
+import { ticketAddress } from "./links";
 import type { Live } from "./live";
 import type { Members } from "./members";
 import type { Messages } from "./messages";
@@ -862,9 +864,15 @@ export function OpenTicket(props: OpenProps) {
           }
         >
           {!inPanel && (
-            <p>
-              {projectLink} <span className="ticket-number">{name}</span>
-            </p>
+            <div className="ticket-top">
+              <p>
+                {projectLink} <span className="ticket-number">{name}</span>
+              </p>
+              <CopyLink
+                label="Link to this ticket"
+                link={ticketAddress(base, project.id, id)}
+              />
+            </div>
           )}
         </TicketTexts>
         {!readOnly && (
