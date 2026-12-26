@@ -10,6 +10,8 @@ order: 4
 
 "Search" in the menu finds messages, what agents answered in channels, tickets, and the names of channels, projects and people. You only find what you may see. Accents don't matter: "ubersicht" also finds "Übersicht".
 
+Words are compared from their beginning. So "plan" doesn't find "Fahrplan", and in Japanese, Chinese or Thai, which have no spaces, only the beginning of a sentence or of a part after a comma is found. If a text was written with Arabic or Hebrew vowel marks, type them too.
+
 Narrow it with the fields:
 
 - **Words.** Use whole words or their beginnings. All must appear in the message, in the name of one of its files, or in the ticket's title or description. The name of somebody who is mentioned counts as well, as it is now. What is inside a file isn't searched.

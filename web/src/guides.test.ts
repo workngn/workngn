@@ -25,6 +25,8 @@ const examples = [
   "how we write database changes",
   "Ana added Bo.",
   "ubersicht",
+  "plan",
+  "Fahrplan",
   "Übersicht",
   "you may not see this",
   "About This Mac",

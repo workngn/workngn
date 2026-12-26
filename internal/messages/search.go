@@ -7,6 +7,7 @@ import (
 	"math"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -24,6 +25,7 @@ type Search struct {
 	From, Until time.Time // Until itself is too late
 	Before      int64     // only messages with a lower number
 	Scope       *Scope    // nil for everything that the person can see
+	original    string    // also try the spelling before Clean, for texts stored that way
 }
 
 // Scope makes a search smaller than what the person can see: only public channels, and one private one.
@@ -51,7 +53,56 @@ func (s Search) Clean() (Search, error) {
 	case s.Before < 0:
 		return Search{}, ErrInvalidNumber
 	}
+	if words := strings.TrimSpace(strings.Map(searchRune, s.Words)); words != s.Words && words != "" {
+		s.original, s.Words = s.Words, words
+	}
 	return s, nil
+}
+
+// Keep distinctions such as Japanese voicing and Thai vowels. Only drop optional
+// Arabic vowel marks, kashida and Hebrew points, not every combining sign.
+func searchRune(r rune) rune {
+	switch {
+	case r >= '！' && r <= '～':
+		return r - '！' + '!'
+	case r == 'İ':
+		return 'i'
+	case r == 'ـ' || r >= 0x064b && r <= 0x0652 || r == 0x0670:
+		return -1
+	case r >= 0x0591 && r <= 0x05c7 && unicode.IsMark(r):
+		return -1
+	case unicode.Is(unicode.Pd, r) || r == '−':
+		return '-'
+	case r > 127 && (unicode.IsPunct(r) || unicode.IsSpace(r) || r == 0x200b):
+		return ' '
+	}
+	return r
+}
+
+// Each spelling must match in full. Turkish capital I can also stand for ı.
+func (s Search) spellings() []string {
+	forms := []string{s.Words}
+	if s.original != "" {
+		forms = append(forms, s.original)
+	}
+	if strings.Contains(s.Words, "I") {
+		forms = append(forms, strings.ReplaceAll(s.Words, "I", "ı"))
+	}
+	// The index lowercases an uppercase Turkish I to i, even in a word like KAPI.
+	if strings.Contains(s.Words, "ı") {
+		forms = append(forms, strings.ReplaceAll(s.Words, "ı", "i"))
+	}
+	// A number in the text may itself have been typed with wide digits.
+	wide := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r + ('０' - '0')
+		}
+		return r
+	}, s.Words)
+	if wide != s.Words && wide != s.original {
+		forms = append(forms, wide)
+	}
+	return forms
 }
 
 // Empty says that nobody asked for anything. Then nothing is found.
@@ -70,7 +121,12 @@ func (s Search) Prepare(ctx context.Context, tx pgx.Tx) (query *string, err erro
 	if s.Words == "" {
 		return nil, nil
 	}
-	err = tx.QueryRow(ctx, "SELECT coalesce(string_agg(quote_literal(lexeme) || ':*', ' & '), '') FROM unnest(search_words($1))", s.Words).Scan(&query)
+	err = tx.QueryRow(ctx, `
+		SELECT coalesce(string_agg(q, ' | '), '') FROM (
+			SELECT string_agg(quote_literal(lexeme) || ':*', ' & ') AS q
+			FROM unnest($1::text[]) AS forms(spelling) CROSS JOIN LATERAL unnest(search_words(spelling))
+			GROUP BY spelling
+		) AS queries`, s.spellings()).Scan(&query)
 	return query, err
 }
 
@@ -83,10 +139,13 @@ const withNames = `
 		UNION ALL
 		SELECT id, search_words(name) FROM agents WHERE workspace_id = $1
 	)
-	SELECT string_agg('(' || quote_literal(w.lexeme) || ':*' || coalesce(n.ids, '') || ')', ' & ')
-	FROM unnest(search_words($2)) AS w CROSS JOIN LATERAL (
-		SELECT string_agg(' | ' || quote_literal('@' || id), '') AS ids FROM named WHERE words @@ (quote_literal(w.lexeme) || ':*')::tsquery
-	) AS n`
+	SELECT string_agg(q, ' | ') FROM (
+		SELECT string_agg('(' || quote_literal(w.lexeme) || ':*' || coalesce(n.ids, '') || ')', ' & ') AS q
+		FROM unnest($2::text[]) AS forms(spelling) CROSS JOIN LATERAL unnest(search_words(spelling)) AS w
+		CROSS JOIN LATERAL (
+			SELECT string_agg(' | ' || quote_literal('@' || id), '') AS ids FROM named WHERE words @@ (quote_literal(w.lexeme) || ':*')::tsquery
+		) AS n GROUP BY spelling
+	) AS queries`
 
 // Result is a message that was found, and where it is.
 type Result struct {
@@ -160,7 +219,7 @@ func SearchIn(ctx context.Context, tx pgx.Tx, workspaceID, userID string, search
 	everything, privateID := search.Limits()
 	inText := query
 	if query != nil && everything {
-		if err := tx.QueryRow(ctx, withNames, workspaceID, search.Words).Scan(&inText); err != nil {
+		if err := tx.QueryRow(ctx, withNames, workspaceID, search.spellings()).Scan(&inText); err != nil {
 			return SearchPage{}, err
 		}
 	}
