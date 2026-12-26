@@ -109,6 +109,21 @@ func (s server) SignOut(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// ChangeName takes the person from the session alone.
+func (s server) ChangeName(w http.ResponseWriter, r *http.Request) {
+	account, ok := s.signedIn(w, r)
+	var body api.ChangeNameRequest
+	if !ok || !readJSON(w, r, &body) {
+		return
+	}
+	saved, err := s.accounts.ChangeName(r.Context(), account, body.Name, s.events)
+	if err != nil {
+		writeProblem(w, err)
+		return
+	}
+	writeAccount(w, http.StatusOK, saved)
+}
+
 // GetMe says who is signed in.
 func (s server) GetMe(w http.ResponseWriter, r *http.Request) {
 	if err := s.accounts.CheckAnyAccount(r.Context()); err != nil {

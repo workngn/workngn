@@ -7,8 +7,9 @@ import {
   useState,
 } from "react";
 import { Link, useLocation } from "react-router";
-import { Button, Icon, PersonSign, Question } from "./design";
+import { Button, Icon, PersonSign, Question, SideList } from "./design";
 import { UnsentContext } from "./SafetyNet";
+import { SideLink } from "./SideLink";
 import type { Account } from "./session";
 import { ThemePicker } from "./ThemePicker";
 import { useHealth } from "./useHealth";
@@ -87,6 +88,9 @@ export function AccountMenu(props: {
         {open && (
           <>
             <ThemePicker />
+            <SideList name="Account">
+              <SideLink to="/account/name">Change name</SideLink>
+            </SideList>
             {props.own}
             {account.email ? (
               <SignOut

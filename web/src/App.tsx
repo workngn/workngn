@@ -220,6 +220,13 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
       session={session}
       unsaved={unsaved.of(state.account.id)}
       onSessionEnded={onSessionEnded}
+      onNameSaved={(account) =>
+        setState((old) =>
+          old?.kind === "signed-in" && old.account.id === account.id
+            ? { ...old, account }
+            : old,
+        )
+      }
       onSignedOut={onSignedOut}
       onChanged={(account) =>
         setState((old) =>

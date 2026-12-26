@@ -277,3 +277,24 @@ test("while a page asks who is signed in now, it says nothing yet", () => {
     before: ana,
   });
 });
+
+test("change only the signed-in person's name and show a refused name", async () => {
+  const saved = server(200, ana);
+  expect(await session(saved).changeName(ana.id, () => {}, " Ana ")).toEqual({
+    ok: true,
+    account: ana,
+  });
+  const request = saved.mock.calls[0]?.[0] as Request;
+  expect(request.method).toBe("PUT");
+  expect(request.url).toBe(`${url}/api/v1/me/name`);
+  expect(request.headers.get("Workbench-Account")).toBe(ana.id);
+  expect(await request.json()).toEqual({ name: " Ana " });
+  const refused = server(
+    400,
+    problem("invalid_request", "Choose a visible name."),
+  );
+  expect(await session(refused).changeName(ana.id, () => {}, " ")).toEqual({
+    ok: false,
+    message: "Choose a visible name.",
+  });
+});

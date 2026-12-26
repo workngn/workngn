@@ -2512,6 +2512,12 @@ type ChangeForTicket struct {
 	Title *string `json:"title,omitempty"`
 }
 
+// ChangeNameRequest defines model for ChangeNameRequest.
+type ChangeNameRequest struct {
+	// Name 1 to 80 characters after trimming, with at least one visible character
+	Name string `json:"name"`
+}
+
 // ChangePart defines model for ChangePart.
 type ChangePart struct {
 	// Hidden Which of the lines have a hidden place, counted from 0. Trust only this, because an agent can write the same words itself
@@ -5262,6 +5268,9 @@ type AcceptInvitationJSONRequestBody = InvitationCode
 // LookUpInvitationJSONRequestBody defines body for LookUpInvitation for application/json ContentType.
 type LookUpInvitationJSONRequestBody = InvitationCode
 
+// ChangeNameJSONRequestBody defines body for ChangeName for application/json ContentType.
+type ChangeNameJSONRequestBody = ChangeNameRequest
+
 // AddPasswordJSONRequestBody defines body for AddPassword for application/json ContentType.
 type AddPasswordJSONRequestBody = SignInRequest
 
@@ -5534,6 +5543,9 @@ type ServerInterface interface {
 	// GetMe Who is signed in?
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// ChangeName Change your own name in every workspace
+	// (PUT /api/v1/me/name)
+	ChangeName(w http.ResponseWriter, r *http.Request)
 	// AddPassword Add an email address and a password to your account that has only a name
 	// (POST /api/v1/me/password)
 	AddPassword(w http.ResponseWriter, r *http.Request)
@@ -6182,6 +6194,20 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeName operation middleware
+func (siw *ServerInterfaceWrapper) ChangeName(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeName(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11270,6 +11296,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/accounts", wrapper.SignUp)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/name", wrapper.ChangeName)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/session", wrapper.SignOut)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/session", wrapper.SignIn)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/password-resets", wrapper.RequestPasswordReset)

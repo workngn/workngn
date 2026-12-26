@@ -64,6 +64,7 @@ test("an account with only a name opens by itself, and gets a password later", {
 
   await menu.click();
   await expect(ana.button("Sign out")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Change name" })).toBeVisible();
   if (pictures) await page.screenshot({ path: `${pictures}/menu.png` });
   await page.getByRole("link", { name: "Add an email and a password" }).click();
   await expect(ana.heading("Email address and password")).toBeVisible();

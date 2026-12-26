@@ -148,6 +148,17 @@ export function createSession(
       return accountFrom(own.POST("/api/v1/me/password", { body, ...limit() }));
     },
 
+    changeName(
+      accountId: string,
+      onSignedOut: () => void,
+      name: string,
+    ): Promise<SignInResult> {
+      const own = connect(baseUrl, accountId, onSignedOut, fetchFn);
+      return accountFrom(
+        own.PUT("/api/v1/me/name", { body: { name }, ...limit() }),
+      );
+    },
+
     /** It never signs out someone else. onSignedOut hears when this person already is. */
     async signOut(
       accountId: string,

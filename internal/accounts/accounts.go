@@ -19,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"workbench/internal/events"
 	"workbench/internal/names"
 )
 
@@ -375,4 +376,40 @@ func checkPassword(password string) error {
 func validEmail(email string) bool {
 	parsed, err := mail.ParseAddress(email)
 	return err == nil && parsed.Address == email && len(email) <= 254 && !strings.ContainsFunc(email, unicode.IsControl)
+}
+
+// ChangeName saves the signed-in person's name and tells every workspace they belong to.
+func (s *Service) ChangeName(ctx context.Context, account Account, name string, log *events.Log) (Account, error) {
+	name = strings.TrimSpace(name)
+	if err := checkName(name); err != nil {
+		return Account{}, err
+	}
+	var workspaces []string
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := tx.QueryRow(ctx, "UPDATE users SET name = $2 WHERE id = $1 RETURNING name, coalesce(email, '')", account.ID, name).Scan(&account.Name, &account.Email); err != nil {
+			return err
+		}
+		// Record locks each workspace until commit. Always take those locks in the same order.
+		rows, err := tx.Query(ctx, "SELECT workspace_id::text FROM members WHERE user_id = $1 AND removed_at IS NULL ORDER BY workspace_id", account.ID)
+		if err != nil {
+			return err
+		}
+		workspaces, err = pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			return err
+		}
+		for _, id := range workspaces {
+			if _, err := events.Record(ctx, tx, id, events.Event{Kind: events.MembersChanged}); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		return Account{}, fmt.Errorf("change name: %w", err)
+	}
+	for _, id := range workspaces {
+		log.Announce(id)
+	}
+	return account, nil
 }
