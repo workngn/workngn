@@ -8,7 +8,7 @@ import {
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router";
 import { AgentTextView } from "./AgentText";
-import { newestOf, nextOf, resultOf } from "./accept";
+import { newestOf, nextOf, resultOf, turnWords } from "./accept";
 import {
   type Agent,
   type AgentList,
@@ -252,7 +252,11 @@ export function TicketRuns(props: Props) {
                     ) : (
                       <>
                         {runWords(run, agent, name, accountId, computers)}
-                        {index === 0 && leftBehind(run, agent, props.status)}
+                        {index === 0 &&
+                          leftBehind(run, agent, props.status, accountId)}
+                        {!old &&
+                          index === 0 &&
+                          turnWords(run, props.status, agents, accountId)}
                         {canWake(run, agent, accountId, computers) && (
                           <>
                             {" "}

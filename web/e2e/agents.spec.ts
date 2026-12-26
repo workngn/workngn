@@ -10,9 +10,10 @@ import {
   openAgents,
   warning,
 } from "./agentPages";
+import { agentTeam, work } from "./agentRuns";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
-import { startProject, title } from "./ticketing";
+import { openProject, startProject, title } from "./ticketing";
 
 test("Bo prepares an agent, and Ana sees its state change", async ({
   open,
@@ -245,6 +246,34 @@ test("Bo shares his agent with Ana, and takes it back", async ({
   await others.getByRole("button", { name: "Leave workspace" }).click();
   await expect(main(bo)).toContainText("Nobody else is in this workspace yet");
   await expect(choice).toHaveCount(0);
+});
+
+test("Bo reads why Claude stopped after Ana took it back, and who can go on", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana, bo } = await agentTeam(open, laptop);
+  await openAgents(ana);
+  await link(ana, "Claude").click();
+  await ana.page.getByLabel("Share with").selectOption("Bo");
+  await ana.button("Share agent").click();
+  await expect(main(ana)).toContainText("Bo can use Claude now.");
+  await laptop.run();
+  await openProject(bo);
+  await title(bo).fill("Refund twice");
+  await bo.button("Create ticket").click();
+  await bo.page.getByLabel("Assignee").selectOption("Claude");
+  await bo.button("Start Claude").click();
+  await expect(work(bo)).toContainText("It works on this ticket now.");
+  await ana.button("Stop sharing with Bo").click();
+  await expect(work(bo)).toContainText(
+    "It was stopped, because you may no longer use Claude. Ana can let it continue or start again. To go on without it, choose somebody else as the assignee.",
+  );
+  await openProject(ana);
+  await main(ana).getByRole("link", { name: "PAY-1 Refund twice" }).click();
+  await expect(work(ana)).toContainText("because Bo may no longer use Claude.");
+  await expect(ana.button("Retry with Claude")).toBeVisible();
 });
 
 test("Ana's default agent is suggested on a ticket, and another one helps this time", async ({
