@@ -1,6 +1,8 @@
 import type { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
+import { neighborOf } from "./focus";
 import { failure, hasTexts, limit } from "./replies";
+import { showHidden } from "./showHidden";
 import type { Priority, Run, Status, TicketResult } from "./tickets";
 import { priorityWords, statusWords } from "./ticketWords";
 
@@ -128,4 +130,25 @@ export function outdatedWords({ agent, changes }: Suggestion) {
     return "A label in this suggestion was deleted, so it can't be accepted.";
   const names = fields.map((one) => one.field).join(" and the ");
   return `The ${names} changed after ${agent.name} suggested this, so it can't be accepted.`;
+}
+
+export function nextSuggestion(list: Suggestion[], id: string) {
+  return neighborOf(
+    list.map((one) => one.id),
+    id,
+  );
+}
+
+export function decisionWords(one: Suggestion, decision: SuggestionDecision) {
+  const fields = one.changes.map((change) => {
+    const { name, suggested } = changeWords(change);
+    if (change.field === "description") return "description";
+    if (change.field === "labels") {
+      if (!change.from && !change.to) return "a deleted label";
+      return `${change.to ? "adding" : "removing"} the label “${showHidden(change.to || change.from)}”`;
+    }
+    return `${name.toLowerCase()} “${showHidden(suggested)}”`;
+  });
+  const action = decision === "accept" ? "Accepted" : "Declined";
+  return `${action} ${one.agent.name}’s suggestion for ${new Intl.ListFormat("en").format(fields)}.`;
 }

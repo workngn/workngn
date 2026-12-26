@@ -47,7 +47,7 @@
 .suggestion-long .suggestion-new {
   background: var(--w-action-soft);
 }
-.projects .suggestions .w-buttons {
+.projects .suggestions :is(.w-note, .w-buttons) {
   margin-top: var(--w-gap);
 }
 @media (max-width: 40rem) {
