@@ -40,3 +40,24 @@ test("a lost connection or an unversioned build cannot signal an update", () => 
     expect(notice.check(answer)).toBeUndefined();
   }
 });
+
+test("a stale list brings back a dismissed update until the list recovers", () => {
+  const notice = createVersionNotice();
+  notice.check(ok("1"));
+  notice.dismiss("2");
+  expect(notice.check(ok("2"), true)).toBe("2");
+  expect(notice.check(ok("2"), false)).toBeUndefined();
+});
+
+test("a successful refresh clears only its own warning", async () => {
+  const { markStale, staleText } = await import("./versionNotice");
+  const first = markStale("list");
+  const second = markStale("list");
+  const messages = markStale("messages");
+  first();
+  expect(staleText()).toContain("Messages and lists");
+  messages();
+  expect(staleText()).toContain("A list could not be refreshed");
+  second();
+  expect(staleText()).toBe("");
+});

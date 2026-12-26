@@ -90,7 +90,7 @@ export function createOutbox(
     fileApi && createUploads(fileApi, isOpen, before?.waiting, save);
   let entries: readonly Outgoing[] = (before?.entries ?? []).map(asLeft);
   const listeners = new Set<() => void>();
-  const sentListeners = new Set<() => void>();
+  const sentListeners = new Set<(check?: Place) => void>();
   const busy = new Set<string>(); // the channels where something is on its way
   let failures = 0; // attempts since the server last answered
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -165,7 +165,13 @@ export function createOutbox(
         uploads?.forget(message.files ?? []);
         // A live update can have confirmed and removed it already.
         if (entries.some((one) => one.id === next.id))
-          for (const listener of sentListeners) listener();
+          for (const listener of sentListeners)
+            listener(result.message ? undefined : next);
+        if (!result.message) {
+          change(entries.filter((one) => one.id !== next.id));
+          if (failures > 0) wake();
+          continue;
+        }
       }
       const news = result.ok
         ? { sent: result.message, problem: undefined }
@@ -278,7 +284,7 @@ export function createOutbox(
       });
     },
     entries: () => entries,
-    onSent(listener: () => void) {
+    onSent(listener: (check?: Place) => void) {
       sentListeners.add(listener);
       return () => {
         sentListeners.delete(listener);

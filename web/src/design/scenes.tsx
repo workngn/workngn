@@ -1,3 +1,4 @@
+import { useState } from "react";
 import clearDesk from "./scenes/clear-desk.webp";
 import closedToolbox from "./scenes/closed-toolbox.webp";
 import deskByWindow from "./scenes/desk-by-window.webp";
@@ -47,6 +48,8 @@ type SceneProps = {
 /** A painted scene. Its paper stays light in dark colors, so it has a frame. */
 export function Scene({ name, text = "", size, wideOnly }: SceneProps) {
   const { file, width, height } = scenes[name];
+  const [missing, setMissing] = useState<SceneName>();
+  if (missing === name) return null;
   const classes = ["w-scene"];
   if (size) classes.push(`w-scene-${size}`);
   if (wideOnly) classes.push("w-scene-wide-only");
@@ -58,6 +61,7 @@ export function Scene({ name, text = "", size, wideOnly }: SceneProps) {
       height={height}
       alt={text}
       decoding="async"
+      onError={() => setMissing(name)}
     />
   );
 }

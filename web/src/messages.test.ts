@@ -435,3 +435,38 @@ test("who couldn't be told stays there, whichever comes first", () => {
   expect(applyNews(addNewest(history([1]), sent), echo)).toEqual(both);
   expect(addNewest(applyNews(history([1]), echo), sent)).toEqual(both);
 });
+
+test("success without a readable message never asks the outbox to retry", async () => {
+  const entry = { channelId: "7", id: "a", text: "Hi" };
+  const api = setup(201, { ...message(1), sentAt: undefined }).api;
+  expect(await api.send(entry)).toEqual({ ok: true, message: undefined });
+  const broken = createMessages(
+    url,
+    "1",
+    "ana",
+    () => {},
+    async () => new Response("{", { status: 201 }),
+  );
+  expect(await broken.send({ ...entry, threadId: "b" })).toEqual({
+    ok: true,
+    message: undefined,
+  });
+});
+
+test.each(["<p>Welcome on board</p>", '{"online": false}'])(
+  "an answer of another network isn't a yes to a message: %s",
+  async (body) => {
+    const api = createMessages(
+      url,
+      "1",
+      "ana",
+      () => {},
+      async () => new Response(body),
+    );
+    const entry = { channelId: "7", id: "a", text: "Hi" };
+    expect(await api.send(entry)).toMatchObject({
+      ok: false,
+      unreachable: true,
+    });
+  },
+);

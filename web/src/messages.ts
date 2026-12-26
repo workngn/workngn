@@ -30,7 +30,10 @@ export type MessageResult = { ok: true; message: Message } | Failure;
  * Also says whether the server had cleared a file of the message away, doesn't let the agent
  * answer any more, or never answered. Then the message may be saved or not.
  */
-export type SendResult = MessageResult & {
+export type SendResult = (
+  | { ok: true; message: Message | undefined }
+  | Failure
+) & {
   filesGone?: true;
   askRefused?: true;
   unreachable?: true;
@@ -119,8 +122,9 @@ export function createMessages(
     send({ channelId, threadId, id, text, ...more }: NewMessage) {
       const { alsoInChannel, files, ask } = more;
       if (threadId === undefined) {
-        return messageFrom(
+        return sentFrom(
           client.POST(all, {
+            parseAs: "stream",
             params: { path: { workspaceId, channelId } },
             body: { id, text, ...(files && { files }), ...(ask && { ask }) },
             ...limit(),
@@ -128,8 +132,9 @@ export function createMessages(
         );
       }
       const path = { workspaceId, channelId, messageId: threadId };
-      return messageFrom(
+      return sentFrom(
         client.POST(replies, {
+          parseAs: "stream",
           params: { path },
           body: {
             id,
@@ -362,9 +367,28 @@ function addInOrder<H extends History>(old: H, message: Message): H {
   return { ...old, messages: old.messages.toSpliced(place, 0, message) };
 }
 
+/**
+ * The server says 201 to a new message, so that alone is a yes, also if the page can't read the
+ * rest. Another network can say 200 with a page of its own, and then the message hasn't arrived.
+ */
+async function sentFrom(
+  request: Promise<{ response: Response; error?: unknown }>,
+): Promise<SendResult> {
+  try {
+    const result = await request;
+    if (!result.response.ok) return messageFrom(Promise.resolve(result));
+    const data: unknown = await result.response.json().catch(() => undefined);
+    if (isMessage(data)) return { ok: true, message: data };
+    if (result.response.status === 201) return { ok: true, message: undefined };
+    return { ...failure(), unreachable: true };
+  } catch {
+    return { ...failure(), unreachable: true };
+  }
+}
+
 async function messageFrom(
   request: Promise<{ data?: unknown; error?: unknown; response?: Response }>,
-): Promise<SendResult> {
+): Promise<SendResult & MessageResult> {
   try {
     const { data, error, response } = await request;
     if (isMessage(data)) return { ok: true, message: data };

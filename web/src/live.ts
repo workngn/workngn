@@ -46,6 +46,7 @@ export function createLive(
 ) {
   const address = `${baseUrl.replace(/^http/, "ws")}/api/v1/workspaces/${workspaceId}/live`;
   const listeners = new Set<(news: News) => void>();
+  const missed = new Set<(channelId: string) => void>();
   let socket: WebSocket | undefined;
   let number: number | undefined; // the page has seen everything up to here
   let state: News | undefined; // the person's own state, once the server has sent it
@@ -140,18 +141,25 @@ export function createLive(
       setLate(false);
       if (back) tell({ kind: "back" });
     }
-    const news = newsFrom(update);
+    const news = newsFrom(update, (channelId) => {
+      for (const reload of missed) reload(channelId);
+    });
     if (news?.kind === "state") state = news;
     if (news) tell(news);
   }
 
   return {
     /** Calls the listener with all news from now on, and at once with the person's own state. */
-    subscribe(listener: (news: News) => void) {
+    subscribe(
+      listener: (news: News) => void,
+      onMissed?: (channelId: string) => void,
+    ) {
+      if (onMissed) missed.add(onMissed);
       listeners.add(listener);
       if (state) listener(state);
       return () => {
         listeners.delete(listener);
+        if (onMissed) missed.delete(onMissed);
       };
     },
     /** Opens the connection. The result ends it. */
@@ -182,7 +190,10 @@ function read(data: unknown): LiveUpdate | undefined {
   }
 }
 
-function newsFrom(update: LiveUpdate): News | undefined {
+function newsFrom(
+  update: LiveUpdate,
+  missed: (channelId: string) => void,
+): News | undefined {
   const { channelId, messageId, message } = update;
   switch (update.kind) {
     case "ready":
@@ -212,7 +223,11 @@ function newsFrom(update: LiveUpdate): News | undefined {
       return { kind: "ai" };
     case "message_sent":
     case "message_changed":
-      if (!channelId || !isMessage(message)) return undefined;
+      if (!channelId) return undefined;
+      if (!isMessage(message)) {
+        missed(channelId);
+        return undefined;
+      }
       return {
         kind: update.kind === "message_sent" ? "sent" : "changed",
         channelId,
@@ -221,9 +236,10 @@ function newsFrom(update: LiveUpdate): News | undefined {
     case "message_deleted":
       if (!channelId || !messageId) return undefined;
       // It only comes along if it still has replies.
-      return isMessage(message)
-        ? { kind: "deleted", channelId, messageId, message }
-        : { kind: "deleted", channelId, messageId };
+      if (isMessage(message))
+        return { kind: "deleted", channelId, messageId, message };
+      if (message !== undefined) missed(channelId);
+      return { kind: "deleted", channelId, messageId };
     default:
       return undefined; // a sign of life, or something newer than this page
   }
