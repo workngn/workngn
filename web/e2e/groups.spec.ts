@@ -56,3 +56,33 @@ test("messages of one person stand together, and each can still do everything", 
   await expect(names(ana).first()).toHaveText("Ana");
   await expect(bo.page.getByText("One", { exact: true })).toHaveCount(0);
 });
+
+test("the buttons never cover the text of their own message", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const words = "The printer needs the final files by Wednesday evening, or ";
+  await ana.sayAll(["First", `One: ${words}`, `Two: ${words}`]);
+  await ana.message("First").hover();
+  await ana.message("First").getByRole("link", { name: "Reply" }).click();
+  await expect(page.getByRole("heading", { name: /^Thread/ })).toBeVisible();
+  const channel = page.locator(".history").first();
+  for (const start of ["First", "One: ", "Two: "]) {
+    const row = channel.locator(".message", { hasText: start });
+    await row.hover();
+    const bar = row.getByRole("toolbar");
+    await expect(bar).toHaveCSS("opacity", "1");
+    const room = await row.evaluate((one) => {
+      const text = one.querySelector(".text")?.getBoundingClientRect().top ?? 0;
+      const buttons = one.querySelector("[role=toolbar]");
+      return text - (buttons?.getBoundingClientRect().bottom ?? 0);
+    });
+    // The letters begin a little below the top of their line.
+    expect(room, start).toBeGreaterThan(-4);
+    // A mouse gets from the text to them, on the straight way.
+    await bar.getByRole("button", { name: "Copy link" }).hover();
+    await expect(bar).toHaveCSS("opacity", "1");
+  }
+});

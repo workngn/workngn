@@ -530,6 +530,19 @@ h3 {
     opacity: 0;
   }
 }
+/* The buttons never cover the text of their own message. Beside a name, they move up into the gap above.
+   A message without a name begins with its text, so there they stand above it. They still touch the
+   message, so that a mouse gets to them. Hidden ones stay inside, or they'd catch the mouse on the
+   message above. */
+:root:not([data-touch]) .message:is(:hover, :focus-within) > .message-actions {
+  top: -0.375rem;
+}
+:root:not([data-touch])
+  .w-message-row-follows:is(:hover, :focus-within)
+  > .message-actions {
+  top: auto;
+  bottom: calc(100% - 0.125rem);
+}
 .unsent,
 .confirm {
   display: flex;
