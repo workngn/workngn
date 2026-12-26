@@ -69,6 +69,7 @@ async function finishedRun(open: Open, laptop: Runner, name = "Paying fails") {
   ).toContain("Allowed.");
   await title(ana).fill(name);
   await ana.button("Create ticket").click();
+  await expect(ana.heading(name)).toBeVisible();
   await ana.page.getByLabel("Assignee").selectOption("Claude");
   await ana.button("Start Claude").click();
   laptop.letAgentFinish();
@@ -76,10 +77,9 @@ async function finishedRun(open: Open, laptop: Runner, name = "Paying fails") {
   return { ana, bo };
 }
 
-test("Bo reads what an agent changed, on a wide and a narrow window", async ({
-  open,
-  newRunner,
-}) => {
+test("Bo reads what an agent changed, on a wide and a narrow window", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
   const { bo } = await finishedRun(open, newRunner());
   await inventChanges(bo);
   await openProject(bo);
@@ -105,8 +105,51 @@ test("Bo reads what an agent changed, on a wide and a narrow window", async ({
 
   // Side by side is remembered.
   await expect(lines.getByRole("row")).toHaveCount(6); // with the names of the columns
+  const line = (number: string) =>
+    lines.getByRole("button", {
+      name: `Comment on line ${number}`,
+      exact: true,
+    });
+  await line("9").focus();
+  await expect(line("9")).toHaveAccessibleDescription(/^Unchanged: func find/);
+  await bo.page.keyboard.press("ArrowDown");
+  const old = line("10 before the change");
+  await expect(old).toBeFocused();
+  await expect(old).toHaveAccessibleDescription('Removed: return "a"');
+  await bo.page.keyboard.press("ArrowDown");
+  await expect(line("10")).toBeFocused();
+  await expect(line("10")).toHaveAccessibleDescription(
+    'Added: return "<b>b</b>[U+202E]" // [hidden]',
+  );
+  for (const button of [old, line("10")]) {
+    await button.press("Enter");
+    await expect(lines.getByRole("textbox")).toBeFocused();
+    await bo.page.keyboard.press(tabKey(bo.page));
+    await bo.page.keyboard.press(tabKey(bo.page));
+    await expect(lines.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await bo.page.keyboard.press("Enter");
+    await expect(button).toBeFocused();
+  }
+  // Whoever copies lines gets the lines only.
+  const copied = await lines.evaluate((table) => {
+    getSelection()?.selectAllChildren(table);
+    const text = getSelection()?.toString();
+    getSelection()?.removeAllRanges();
+    return text;
+  });
+  expect(copied).toContain('return "a"');
+  expect(copied).not.toMatch(/Unchanged:|Added:|Removed:/);
   await bo.button("Side by side").click();
   await expect(lines.getByRole("row")).toHaveCount(5);
+  const before = line("9 before the change");
+  await expect(before).toHaveAccessibleDescription(/^Unchanged: func find/);
+  await before.press("Enter");
+  await bo.button("Inline").click();
+  // This line has one number now, so the keyboard goes on there.
+  await lines.getByRole("button", { name: "Cancel" }).press("Enter");
+  await expect(line("9")).toBeFocused();
+  await bo.button("Side by side").click();
+  await expect(old).toHaveAccessibleDescription('Removed: return "a"');
   await bo.page.reload();
   await expect(lines.getByRole("row")).toHaveCount(5);
 
@@ -127,6 +170,25 @@ test("Bo reads what an agent changed, on a wide and a narrow window", async ({
   const hidden = () =>
     lines.locator("..").evaluate((box) => box.scrollWidth - box.clientWidth);
   expect(await hidden()).toBeGreaterThan(100);
+  const box = lines.locator("..");
+  await main(bo)
+    .locator('[data-file="1"]')
+    .getByRole("button", { name: "Mark as read" })
+    .focus();
+  await bo.page.keyboard.press(tabKey(bo.page));
+  await expect(box).toBeFocused();
+  await expect(box).toHaveAccessibleName("login.go");
+  await expect
+    .poll(
+      async () => {
+        await bo.page.keyboard.press("ArrowRight");
+        return box.evaluate(
+          (node) => node.scrollWidth - node.clientWidth - node.scrollLeft,
+        );
+      },
+      { intervals: [100] },
+    )
+    .toBeLessThan(2);
   await bo.page.setViewportSize({ width: 320, height: 800 });
   await expect.poll(hidden).toBe(0);
   await fits(bo);
@@ -263,6 +325,34 @@ async function manyChanges(person: Person, size = 35) {
     .press("Enter");
   return asked;
 }
+
+test("Ana can reach eight files without stepping through every line", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const { ana } = await finishedRun(open, newRunner());
+  await manyChanges(ana, 8);
+  await expect(ana.heading("What Claude changed")).toBeVisible();
+  const index = main(ana).locator(".changes-index");
+  for (let number = 1; number <= 8; number++) {
+    await index
+      .getByRole("button", { name: new RegExp(`part-${number}\\.txt`) })
+      .press("Enter");
+    const file = main(ana).locator(`[data-file="${number}"]`);
+    await expect(
+      file.locator(".changes-toggle, .changes-name-fixed"),
+    ).toBeFocused();
+    await ana.page.keyboard.press(tabKey(ana.page));
+    await expect(
+      file.getByRole("button", { name: "Mark as read" }),
+    ).toBeFocused();
+    await ana.page.keyboard.press("Enter");
+    await expect(
+      main(ana)
+        .getByRole("status")
+        .filter({ hasText: `${number} of 8 files read` }),
+    ).toHaveCount(1);
+  }
+});
 
 test("Ana reviews 35 files by keyboard and resumes after a reload and a ticket visit", {
   tag: "@webkit",

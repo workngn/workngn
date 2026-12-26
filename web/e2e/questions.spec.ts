@@ -34,6 +34,7 @@ async function startClaude(
   await prepare();
   await title(person).fill("Paying fails");
   await person.button("Create ticket").click();
+  await expect(person.heading("Paying fails")).toBeVisible();
   await person.page.getByLabel("Assignee").selectOption("Claude");
   await person.button("Start Claude").click();
 }
@@ -76,13 +77,15 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
     .getByRole("listitem")
     .filter({ hasText: "Claude needs you on PAY-1" });
   await asks.getByRole("link", { name: "Open question" }).click();
-  // A screen reader doesn't read the whole old log out, only what comes from now on.
+  // The run announces state changes. Its log stays quiet.
   const log = main(ana).getByRole("log", { name: "Log of run 1" });
   await expect(log).toContainText("I'm looking at it.");
-  await expect(log).not.toHaveAttribute("aria-live", "off");
+  await expect(log).toHaveAttribute("aria-live", "off");
   await expect(ana.page.locator("html")).not.toHaveAttribute("data-heard");
-  await card(ana).getByRole("radio", { name: "The older one" }).check();
-  await ana.button("Answer Claude").click();
+  const older = card(ana).getByRole("radio", { name: "The older one" });
+  await older.press("Space");
+  await expect(older).toBeChecked();
+  await ana.button("Answer Claude").press("Enter");
   await expect(card(ana)).toHaveCount(0);
   await expect(thread(ana)).toContainText("Ana answered. “The older one”");
   await expect(main(ana)).toContainText("It works on this ticket now.");
@@ -91,11 +94,20 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
   );
   const line = main(ana).getByText("You answered: The older one");
   await expect(line).toBeFocused();
+  const news = main(ana)
+    .getByRole("region", { name: "Work by agents" })
+    .getByRole("status");
+  await expect(
+    news.filter({ hasText: "Run 1 by Claude: it works now" }),
+  ).toHaveCount(1);
   // What it said before the answer is old now.
   await expect(main(ana)).not.toContainText("The last words of Claude");
   laptop.letAgentFinish();
   await expect(main(ana)).toContainText("It says that it has finished.");
   await expect(main(ana)).toContainText("Claude says");
+  await expect(
+    news.filter({ hasText: "Run 1 by Claude: it has finished" }),
+  ).toHaveCount(1);
   await expect(line).toHaveCount(0);
   // The keyboard goes on at the run, not at the top of the page.
   await expect(main(ana).locator(".ticket-runs > li")).toBeFocused();

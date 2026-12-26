@@ -23,23 +23,16 @@ function Log({ run, api }: { run: Run; api: Tickets }) {
   const start = (end ?? total) - steps.length;
   const [problem, setProblem] = useState("");
   const [loaded, setLoaded] = useState(false);
-  // What was there before must not be read out from the start, only what comes from now on.
-  const [upToDate, setUpToDate] = useState(false);
-  const [speaks, setSpeaks] = useState(false);
-  useEffect(() => {
-    if (!upToDate || end !== undefined || problem) return;
-    const timer = setTimeout(() => setSpeaks(true), 500); // after the old lines are drawn
-    return () => clearTimeout(timer);
-  }, [upToDate, end, problem]);
+  const log = useRef<HTMLDivElement>(null);
   const working = run.state === "working";
   function show(until: number) {
-    setSpeaks(false);
     setEnd(until < total ? until : undefined);
     setSteps(history.current.slice(Math.max(0, until - pageSize), until));
   }
 
   useEffect(() => {
     let current = true;
+    let until = end;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function read() {
       while (current) {
@@ -47,19 +40,28 @@ function Log({ run, api }: { run: Run; api: Tickets }) {
         if (!current) return;
         if (!result.ok) {
           setProblem(result.message);
-          setSpeaks(false);
           break;
         }
         setProblem("");
         setLoaded(true);
         if (result.lines.length > 0) {
+          const before = history.current.length;
           const all = joinOutputs(result.lines, history.current);
           last.current = result.lines.at(-1)?.number;
           setTotal(all.length);
-          if (end === undefined) setSteps(all.slice(-pageSize));
+          // Whoever uses the keyboard on a line keeps it. "Later lines" goes on. A click doesn't stop the log.
+          if (
+            until === undefined &&
+            all.length > pageSize &&
+            all.length > before &&
+            log.current?.querySelector(":focus-visible")
+          ) {
+            until = before;
+            setEnd(before);
+          }
+          if (until === undefined) setSteps(all.slice(-pageSize));
           if (result.more) continue;
         }
-        setUpToDate(true);
         break;
       }
       if (working) timer = setTimeout(read, askEvery);
@@ -97,7 +99,7 @@ function Log({ run, api }: { run: Run; api: Tickets }) {
           </Button>
         </div>
       )}
-      <RunLog name={`Log of run ${run.number}`} quiet={!speaks}>
+      <RunLog name={`Log of run ${run.number}`} ref={log} quiet>
         {steps.map((step) => (
           <Line key={step.line.number} step={step} />
         ))}

@@ -27,6 +27,7 @@ async function workingRun(open: Open, laptop: Runner, largeReview = false) {
   await laptop.showChanges("PAY");
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
   await ana.page.getByLabel("Assignee").selectOption("Claude");
   await ana.button("Start Claude").click();
   await expect(work(ana)).toContainText("It works on this ticket now.");
@@ -218,7 +219,7 @@ test("Bo comments on a line, and Ana sends the result back with it", async ({
   const lines = main(bo).getByRole("table", { name: "retry.txt" });
   await expect(
     lines.getByRole("button", { name: "Comment on line 1", exact: true }),
-  ).toHaveAccessibleDescription("Try again");
+  ).toHaveAccessibleDescription("Added: Try again");
   await lines.getByRole("button", { name: "Comment on line 1" }).click();
   const field = lines.getByRole("textbox", { name: "Comment on line 1" });
   await expect(field).toBeFocused();
@@ -307,7 +308,8 @@ test("Bo comments on a line, and Ana sends the result back with it", async ({
   await ana.page.setViewportSize({ width: 375, height: 800 });
   await fits(ana);
   await comments(bo).getByRole("textbox").fill("Bo still writes this");
-  await question.getByRole("button", { name: "Send back" }).click();
+  await question.getByRole("button", { name: "Send back" }).press("Enter");
+  await expect(main(ana).locator(".changes-went-on")).toBeFocused();
   for (const person of [ana, bo])
     await expect(main(person)).toContainText("Ana sent this back to Claude.");
   // Nobody can comment any more, but what Bo has typed isn't lost.

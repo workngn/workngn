@@ -200,6 +200,9 @@
   direction: ltr;
   unicode-bidi: isolate; /* one line can't turn another around */
 }
+.changes-text > .w-hidden-text {
+  user-select: none; /* people copy the text, not what is said about it */
+}
 .changes-lines code {
   padding: 0;
   background: none;
