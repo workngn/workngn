@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { useCloseWithBack } from "./closeWithBack";
 import { Button } from "./design";
 import { useJump } from "./QuickSwitcher";
 import {
@@ -111,6 +112,7 @@ export function ShortcutWindow({ menuOpen }: { menuOpen: boolean }) {
     singleKeys.on,
   );
   const [open, setOpen] = useOpenOverPage();
+  useCloseWithBack(open, () => setOpen(false));
   const jump = useJump();
   const go = useRef(jump);
   useEffect(() => {

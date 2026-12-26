@@ -12,6 +12,7 @@ import {
 import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import type { Channel } from "./channels";
+import { useCloseWithBack } from "./closeWithBack";
 import { asTyped, Button, GroupSign, Icon, Note, PersonSign } from "./design";
 import type { Conversation, Direct } from "./direct";
 import { limitInput } from "./excess";
@@ -75,6 +76,7 @@ function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
     flushSync(() => setOpen(false));
     goBack.current();
   }, [setOpen]);
+  useCloseWithBack(open, close);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {

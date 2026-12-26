@@ -6,6 +6,7 @@ import { describeBreak } from "./breaking";
 import { focusOnClick } from "./clickFocus";
 import { SafetyNet, UnsentContext } from "./SafetyNet";
 import "./styles.css";
+import { watchBack } from "./closeWithBack";
 import { applyTheme, readTheme } from "./theme";
 import { watchTouch } from "./touch";
 import { createUnsaved } from "./unsaved";
@@ -17,6 +18,7 @@ applyTheme(readTheme()); // before anything is drawn
 watchTouch();
 focusOnClick();
 
+watchBack();
 // Reloading closes the picture. Remove its Back step too.
 if (window.history.state?.largePicture) window.history.back();
 
