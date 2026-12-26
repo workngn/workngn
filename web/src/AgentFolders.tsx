@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { Link } from "react-router";
 import type { AgentProps } from "./AgentsPage";
 import type { Agent } from "./agents";
 import { folderLines } from "./beforeWork";
@@ -63,6 +64,14 @@ export function AgentFolders(
     [live, reload],
   );
 
+  /** Its owner can give the agent work in this project now. */
+  const leadsOn = (folder: Folder) =>
+    mine &&
+    !agent.archived &&
+    agent.status !== "needs_computer" &&
+    !folder.removed &&
+    props.projects?.some((one) => one.id === folder.projectId);
+
   function removed(folder: Folder) {
     setMessage(`No new work starts in ${folder.name}.`);
     reload();
@@ -103,6 +112,11 @@ export function AgentFolders(
                     {folder.removed &&
                       ". Removed. The computer confirms it when it's online."}
                   </span>
+                  {leadsOn(folder) && (
+                    <Link to={`${props.base}/p/${folder.projectId}`}>
+                      Open {folder.prefix} tickets
+                    </Link>
+                  )}
                 </div>
                 {mine && !folder.removed && (
                   <RemoveFolder
@@ -117,6 +131,11 @@ export function AgentFolders(
             ))}
           </ul>
         </Card>
+      )}
+      {result?.ok && result.folders.some(leadsOn) && (
+        <p>
+          To give {agent.name} work, choose it under “Assignee” on a ticket.
+        </p>
       )}
       {mine && agent.status !== "needs_computer" && (
         <div>

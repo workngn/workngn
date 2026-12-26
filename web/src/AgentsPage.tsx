@@ -140,7 +140,7 @@ export function agentGroups(
 export function AgentsPage(props: AgentProps) {
   const { base, workspace, accountId } = props;
   const { result } = useAgents(props);
-  const { computers } = useOwnComputers(props);
+  const { computers, problem } = useOwnComputers(props);
   // Without a computer of their own, nobody can create an agent. So that comes first.
   const noComputer = computers?.length === 0;
   const [place, keep] = useSavedList({ accountId, workspaceId: workspace.id });
@@ -168,6 +168,7 @@ export function AgentsPage(props: AgentProps) {
   const inUse = matches.filter((agent) => !agent.archived);
   const filtered = !!search || choice !== "all";
   const active = agents.some((agent) => !agent.archived);
+  const empty = result?.ok && !filtered && !active;
   function change(text: string, filter: string) {
     setSearch(text);
     setChoice(filter);
@@ -242,7 +243,11 @@ export function AgentsPage(props: AgentProps) {
           </ChoiceField>
         </FindRows>
       )}
-      {result?.ok && !filtered && !active && (
+      {empty && !computers && !problem && <Loading />}
+      {empty && problem && (
+        <CantShow title="Your computers can't be shown" message={problem} />
+      )}
+      {empty && computers && (
         <EmptyState
           align="left"
           title={archived.length > 0 ? "No agents in use" : "No agents yet"}
