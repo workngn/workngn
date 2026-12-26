@@ -45,7 +45,7 @@ Choose "Reply" on a message to answer beside the channel. The channel shows how 
 
 ## What is new
 
-A channel with new messages is bold in the menu unless you muted it. The channel opens at the first new message if it has loaded, with a line above it. If it's out of view, choose "Go to new messages". What you read on one device is read on the others. "Mark channel as read" skips unread messages in the channel. Threads have their own "Mark thread as read" button.
+A channel with new messages is bold in the menu unless you muted it. The channel opens at the first new message if it has loaded, with a line above it. If it's out of view, choose "Go to new messages". "Go to newest" takes you to the end, and what you skip stays unread. What you read on one device is read on the others. "Mark channel as read" skips unread messages in the channel. Threads have their own "Mark thread as read" button.
 
 ## Search and jump
 
