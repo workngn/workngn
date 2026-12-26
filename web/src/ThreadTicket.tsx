@@ -13,6 +13,7 @@ import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import type { ChosenService } from "./ai";
 import type { Channel } from "./channels";
+import { Discard } from "./Discard";
 import {
   Button,
   Buttons,
@@ -477,6 +478,7 @@ export function TicketForm(props: FormProps) {
   function onKeyDown(event: KeyboardEvent) {
     // Escape while picking a Japanese word belongs to the word.
     if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+    if (event.defaultPrevented) return; // it answered a question in the form
     event.preventDefault(); // so that it doesn't close the thread too
     onCancel();
   }
@@ -559,14 +561,13 @@ export function TicketForm(props: FormProps) {
           {busy ? "Creating…" : "Create ticket"}
         </Button>
         <Button onClick={onCancel}>{drafted ? "Close draft" : "Cancel"}</Button>
-        {drafted && (
-          <Button
-            kind="quiet"
-            aria-disabled={busy}
-            onClick={() => !busy && props.onDiscard()}
-          >
-            Discard draft
-          </Button>
+        {drafted && !busy && (
+          <Discard
+            label="Discard draft"
+            question="Discard this draft, with all your changes to it? A new one is another request to the AI service."
+            keep="Keep draft"
+            onDiscard={props.onDiscard}
+          />
         )}
       </Buttons>
     </form>

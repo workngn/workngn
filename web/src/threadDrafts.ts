@@ -57,6 +57,8 @@ const changedWords =
   "The thread has changed since this draft. Check it before you create the ticket.";
 const missedWords =
   "This page was offline, so the thread may have changed since this draft. Check it before you create the ticket.";
+const reloadedWords =
+  "This page was loaded again, so the thread may have changed since this draft. Check it before you create the ticket.";
 
 /**
  * Keeps the tickets that somebody started from threads.
@@ -94,7 +96,7 @@ export function createThreadDrafts(ask: Ask, kept?: KeptTickets) {
     warning(threadId: string): string | undefined {
       const read = reads.get(threadId);
       if (!read?.messageIds)
-        return tickets.get(threadId)?.drafted ? missedWords : undefined;
+        return tickets.get(threadId)?.drafted ? reloadedWords : undefined;
       const { deleted, edited, sent, missed } = read.since;
       const isIn = (id: string) => read.messageIds?.includes(id);
       const changed =
@@ -155,12 +157,18 @@ export function createThreadDrafts(ask: Ask, kept?: KeptTickets) {
       read.messageIds = messageIds;
       read.outdated = outdated;
       const { title, description, priority, labelIds, ...from } = draft;
+      // What the person chose before stays. The AI only fills in the rest.
+      const { priority: ownPriority, labelIds: ownLabels, ...own } = start;
       keep(messageId, {
-        id: start.id,
-        projectId: start.projectId,
-        ownTitle: start.ownTitle,
+        ...own,
         title: start.ownTitle ? start.title : title,
-        drafted: { description, priority, labelIds, from },
+        drafted: {
+          description,
+          priority:
+            ownPriority && ownPriority !== "none" ? ownPriority : priority,
+          labelIds: ownLabels?.length ? ownLabels : labelIds,
+          from,
+        },
       });
       show(messageId, { arrived: true });
     },
