@@ -14,6 +14,7 @@ import (
 	"workbench/internal/computers"
 	"workbench/internal/events"
 	"workbench/internal/files"
+	"workbench/internal/inbox"
 	"workbench/internal/tickets"
 )
 
@@ -76,7 +77,10 @@ func (s *Service) ChangeRole(ctx context.Context, workspace Workspace, userID, p
 		if changed, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Person]); err != nil || before == role {
 			return err
 		}
-		return recordMembers(ctx, tx, workspace.ID)
+		if err := recordMembers(ctx, tx, workspace.ID); err != nil || role == Owner {
+			return err
+		}
+		return inbox.LoseOwner(ctx, tx, workspace.ID, personID) // the last step, because of its locks
 	})
 	if err != nil {
 		return Person{}, fmt.Errorf("change role: %w", err)

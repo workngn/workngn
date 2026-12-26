@@ -75,7 +75,7 @@ All of AI help shares one limit for each month, at first an estimated US$50. "Ch
 
 You read what happened, whether it may have cost money, and what to do next. Workngn never tries again by itself, because each try can cost money.
 
-- **The key is refused, the money there is used up, or the model is gone.** The person who asked reads it, and "AI help" then shows owners "Doesn't work" with the reason. That goes away with the next answer that works.
+- **The key is refused, the money there is used up, or the model is gone.** The person who asked reads it, and each owner gets one message in the inbox. It leads to "AI help", which shows "Doesn't work" with the reason. Both go away with the next answer that works.
 - **The service is busy or slow, or breaks off in the middle.** Try again later. We wait 2 minutes for an answer. If nobody knows what a failed request cost, it counts with its highest possible cost.
 - **The answer can't be used, or it's too long.** Try again. If it happens again, an owner should choose another model under "Change model", because some models can't answer in the form that we need.
 - **The monthly limit is reached.** Nothing is sent. An owner can raise the limit.

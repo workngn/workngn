@@ -227,6 +227,14 @@ test("an owner reads what went wrong, what it may have cost, and what to do", as
   await expect(alert).toContainText(
     "has no money left or reached a limit. There is no summary. Check the account there.",
   );
+  const inbox = ana.page.getByRole("link", { name: /^Inbox/ });
+  await inbox.click();
+  const news = ana.page.getByRole("listitem").filter({ hasText: fake.address });
+  await expect(news).toContainText(
+    "the money is used up or a limit is reached. Check your account there.",
+  );
+  await news.getByRole("link", { name: "Open AI help" }).press("Enter");
+  await expect(ana.page).toHaveURL(help);
   await ana.page.goto(help);
   const services = ana.page.getByRole("region", { name: "Services" });
   await expect(services.getByText("Doesn't work")).toBeVisible();
@@ -266,6 +274,9 @@ test("an owner reads what went wrong, what it may have cost, and what to do", as
   );
   await services.getByRole("button", { name: /^Keep/ }).click();
   await expect(services.getByRole("group")).toHaveCount(0);
+  await inbox.click();
+  await expect(ana.heading("Inbox")).toBeVisible();
+  await expect(news).toHaveCount(0);
 });
 
 test("a point leads to an old message that isn't loaded yet", async ({
