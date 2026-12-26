@@ -185,10 +185,16 @@ export function RunDecision(props: Props) {
  * going on after a run that didn't finish is always here, beside Retry.
  */
 export function DecisionOnTicket(
-  props: Omit<Props, "hasComments"> & { live: Live; home: string },
+  props: Omit<Props, "hasComments"> & {
+    live: Live;
+    home: string;
+    old: boolean; // from memory, so nobody can decide on it
+  },
 ) {
   const { accepted, work, state } = props.run;
-  if (work?.saved && work.files === 0) return <TalkOnTicket {...props} />;
+  if (props.old && !accepted) return null;
+  if (work?.saved && work.files === 0 && !props.old)
+    return <TalkOnTicket {...props} />;
   if (state === "finished" && !accepted)
     return props.latest && !props.newest ? (
       <p className="changes-hint">

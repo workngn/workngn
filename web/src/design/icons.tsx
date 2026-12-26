@@ -19,6 +19,10 @@ const drawings = {
       <path d="M8 2.5a5.5 5.5 0 0 1 0 11z" {...full} />
     </>
   ),
+  // One more, for a run from memory.
+  unknown: (
+    <circle cx="8" cy="8" r="5.5" {...line} strokeDasharray="2.3 2.02" />
+  ),
   "needs-you": <path d="M2 2h12v9H8l-3 3.5V11H2z" {...full} />,
   finished: <path d="M2.5 8.5l3.5 4 7.5-9" {...line} strokeWidth={2.25} />,
   failed: <path d="M3.5 3.5l9 9M12.5 3.5l-9 9" {...line} strokeWidth={2.25} />,

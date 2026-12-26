@@ -1,35 +1,49 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
-import { expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import type { Agent } from "./agents";
+import { createLastSeen, type Kept, type LastSeen } from "./lastSeen";
 import type { Live } from "./live";
 import { sentWhen } from "./sentWhen";
 import { TicketRuns } from "./TicketRuns";
-import type { Tickets } from "./tickets";
+import type { RunList, Tickets } from "./tickets";
+import { LastSeenContext } from "./useKept";
 
 const answer = vi.hoisted(() => vi.fn());
 vi.mock("./useAnswer", () => ({ useAnswer: answer }));
 
-function render(result: unknown, agents: Agent[] = []) {
-  answer.mockReturnValue([result]);
+/** "since" is up to when a copy from memory was right. */
+function render(
+  result: unknown,
+  agents: Agent[] = [],
+  since?: number,
+  seen?: LastSeen,
+) {
+  answer.mockReturnValue([result, undefined, undefined, undefined, since]);
   return renderToStaticMarkup(
     createElement(
       MemoryRouter,
       null,
-      createElement(TicketRuns, {
-        ticketId: "1",
-        address: "/tickets/1",
-        status: "todo",
-        name: "APP-1",
-        base: "/",
-        home: "2",
-        agents,
-        computers: [],
-        accountId: "3",
-        api: {} as Tickets,
-        live: {} as Live,
-      }),
+      createElement(
+        LastSeenContext,
+        { value: seen },
+        createElement(TicketRuns, {
+          ticketId: "1",
+          projectId: "4",
+          channelId: "2",
+          address: "/tickets/1",
+          status: "todo",
+          name: "APP-1",
+          base: "/",
+          home: "2",
+          agents,
+          computers: [],
+          accountId: "3",
+          api: {} as Tickets,
+          live: {} as Live,
+        }),
+      ),
     ),
   );
 }
@@ -117,4 +131,113 @@ test.each([
   } finally {
     vi.useRealTimers();
   }
+});
+
+describe("runs from memory, while the server can't be reached", () => {
+  // The person owns the agent and the computer, so with the server they could do everything.
+  const agent = {
+    ...runForToday.agent,
+    ownerId: "3",
+    ownerName: "Ana",
+    status: "online",
+    computerName: "Laptop",
+    users: [],
+  } as unknown as Agent;
+  const run = {
+    ...runForToday,
+    computerName: "Laptop",
+    computerOwner: { id: "3", name: "Ana" },
+    takenAt: runForToday.createdAt,
+    workingSince: runForToday.createdAt,
+  };
+  const question = {
+    number: 1,
+    kind: "question",
+    text: "Which one?",
+    choices: ["The older one"],
+    askedAt: run.createdAt,
+  };
+  const command = { ...question, kind: "command", text: "make", choices: [] };
+  const message = {
+    number: 1,
+    messageId: "m",
+    author: "Ana",
+    text: "Use blue",
+    state: "late",
+  };
+  const ended = { ...run, endedAt: run.createdAt };
+
+  test.each([
+    ["works", { ...run, state: "working" }, "It was working on this ticket."],
+    ["waits", { ...run, state: "waiting" }, "It was waiting to start."],
+    [
+      "was asked to stop",
+      { ...run, state: "working", stopping: true },
+      "It had been asked to stop.",
+    ],
+    [
+      "asks",
+      { ...run, state: "paused", question },
+      "It was waiting for an answer.",
+    ],
+    [
+      "wants a yes",
+      { ...run, state: "paused", question: command },
+      "It was waiting for an answer.",
+    ],
+  ])(
+    "one that %s isn't followed, and nobody can act on it",
+    (_, one, words) => {
+      const now = render({ ok: true, runs: [one] }, [agent]);
+      const old = render({ ok: true, runs: [one] }, [agent], Date.now());
+      expect(now).not.toContain("Unknown");
+      expect(old).toContain("There may be newer runs.");
+      expect(old).toContain("Unknown");
+      expect(old).toContain(words);
+      for (const gone of [
+        "Working",
+        "Waiting",
+        "Needs you",
+        "<button",
+        "<form",
+      ])
+        expect(old).not.toContain(gone);
+      if ("question" in one) {
+        expect(now).toContain("<button");
+        expect(old).toContain(one.question.text);
+        expect(old).toContain("Nobody can answer it here");
+      }
+    },
+  );
+
+  test("one that ended says how, without anything to press", () => {
+    const one = {
+      ...ended,
+      state: "failed",
+      reason: "time-limit",
+      messages: [message],
+    };
+    const now = render({ ok: true, runs: [one] }, [agent]);
+    const old = render({ ok: true, runs: [one] }, [agent], Date.now());
+    expect(now).toContain("Add as a comment");
+    expect(old).toContain("Failed");
+    expect(old).toContain("It reached the time limit.");
+    expect(old).toContain("Use blue");
+    expect(old).not.toContain("<button");
+  });
+});
+
+test.each([
+  ["channels", "2"], // the ticket's channel, and the project's home
+  ["projects", "4"],
+] as const)("runs leave the memory with a lost one of the %s", (kind, id) => {
+  const owner = { accountId: "3", workspaceId: "1" };
+  const seen = createLastSeen(Date.now, new EventTarget()).of(owner);
+  seen.sees(kind, [{ id }]);
+  render({ ok: true, runs: [] }, [], undefined, seen);
+  const kept: Kept<RunList> = answer.mock.lastCall?.[4];
+  kept.keep({ ok: true, runs: [] });
+  expect(kept.find()).toBeDefined();
+  seen.sees(kind, []);
+  expect(kept.find()).toBeUndefined();
 });

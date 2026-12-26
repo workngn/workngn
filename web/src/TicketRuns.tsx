@@ -24,6 +24,7 @@ import {
   RunFold,
   RunHead,
   RunResult,
+  type RunStateName,
   RunSummary,
   SendButton,
 } from "./design";
@@ -41,6 +42,7 @@ import { runnerName } from "./runnerName";
 import {
   canWake,
   leftBehind,
+  oldRunWords,
   runAnchor,
   runWords,
   sentWords,
@@ -59,6 +61,7 @@ import type {
 } from "./tickets";
 import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
+import { useKept } from "./useKept";
 import { workWords } from "./workWords";
 
 const isProblem = (result: { ok: boolean }) => !result.ok;
@@ -103,6 +106,8 @@ export function useComputers(api: Pick<Computers, "list">, live: Live) {
 
 type Props = {
   ticketId: string;
+  projectId: string;
+  channelId: string; // the ticket's. Together with "home" and the project, it decides who sees the runs
   address: string; // of the ticket's page
   status: Ticket["status"];
   name: string; // such as APP-12
@@ -113,8 +118,8 @@ type Props = {
   accountId: string;
   api: Tickets;
   live: Live;
-  /** Gets the runs whenever they change, and a way to load them again. */
-  onRuns?: (runs: Run[], reload: () => void) => void;
+  /** Gets the runs whenever they change, and a way to load them again. Never those from memory. */
+  onRuns?: (runs: Run[] | undefined, reload: () => void) => void;
   /** Moves the ticket back to Todo, which asks before the agent starts. Only if the newest run needs it. */
   retry?: () => Promise<TicketResult>;
 };
@@ -125,7 +130,19 @@ export function TicketRuns(props: Props) {
   const { ticketId, name, base, home, agents, accountId, api, live } = props;
   const { retry, computers } = props;
   const ask = useCallback(() => api.runs(ticketId), [api, ticketId]);
-  const [result, , reload] = useAnswer<RunList>(ask, isProblem);
+  const { projectId, channelId } = props;
+  const needs = useCallback(
+    (list: RunList) => (list.ok ? [projectId, home, channelId] : undefined),
+    [projectId, home, channelId],
+  );
+  const [result, , reload, , since] = useAnswer<RunList>(
+    ask,
+    isProblem,
+    undefined,
+    undefined,
+    useKept(`ticket/${ticketId}#runs`, needs),
+  );
+  const old = since !== undefined;
   useEffect(
     () =>
       live.subscribe((news) => {
@@ -145,8 +162,8 @@ export function TicketRuns(props: Props) {
   );
   const { onRuns } = props;
   useEffect(() => {
-    if (result?.ok) onRuns?.(result.runs, reload);
-  }, [result, reload, onRuns]);
+    if (result?.ok) onRuns?.(old ? undefined : result.runs, reload);
+  }, [result, old, reload, onRuns]);
   const { hash, key: visit } = useLocation();
   const linked = useRef<HTMLLIElement>(null); // the run that a link leads to, such as #run-2
   const loaded = result !== undefined;
@@ -157,7 +174,7 @@ export function TicketRuns(props: Props) {
   const list = useRef<HTMLOListElement>(null);
   const news = useStateNews(result?.ok ? stateNews(result.runs[0]) : undefined);
   const works =
-    result?.ok && result.runs.some((run) => run.state === "working");
+    !old && result?.ok && result.runs.some((run) => run.state === "working");
   const now = useNow(works === true);
   // It must be there before the first run starts. Otherwise a screen reader doesn't say it.
   const spoken = (
@@ -182,6 +199,11 @@ export function TicketRuns(props: Props) {
     <section aria-labelledby="ticket-runs">
       {spoken}
       <h2 id="ticket-runs">Work by agents</h2>
+      {old && (
+        <p className="w-run-more">
+          {`As it was at the last contact, ${sentWhen(new Date(since))}. There may be newer runs.`}
+        </p>
+      )}
       {(total || result.runs.some((run) => run.cost)) && (
         <p className="w-run-more">
           {total && `${total}. `}These costs are estimates. The bill can be
@@ -192,6 +214,7 @@ export function TicketRuns(props: Props) {
         <ol className="ticket-runs" ref={list}>
           {result.runs.map((run, index) => {
             const agent = agents.find((one) => one.id === run.agent.id);
+            const unknown = old && isActive(run); // what it does now
             const isLinked = hash === `#${runAnchor(run.number)}`;
             return (
               <li
@@ -201,7 +224,7 @@ export function TicketRuns(props: Props) {
               >
                 <OneRun
                   run={run}
-                  look={lookOf(run, agents, accountId)}
+                  look={unknown ? "unknown" : lookOf(run, agents, accountId)}
                   now={now}
                   open={
                     index === 0 ||
@@ -211,20 +234,24 @@ export function TicketRuns(props: Props) {
                     (run === resultOf(result.runs) && !run.accepted)
                   }
                   reason={
-                    <>
-                      {runWords(run, agent, name, accountId, computers)}
-                      {index === 0 && leftBehind(run, agent, props.status)}
-                      {canWake(run, agent, accountId, computers) && (
-                        <>
-                          {" "}
-                          <code>{`${runnerName(computers.find((one) => one.id === agent?.computerId))} run`}</code>{" "}
-                          <Link to={`${base}/computers`}>See Computers</Link>
-                        </>
-                      )}
-                    </>
+                    unknown ? (
+                      oldRunWords(run)
+                    ) : (
+                      <>
+                        {runWords(run, agent, name, accountId, computers)}
+                        {index === 0 && leftBehind(run, agent, props.status)}
+                        {canWake(run, agent, accountId, computers) && (
+                          <>
+                            {" "}
+                            <code>{`${runnerName(computers.find((one) => one.id === agent?.computerId))} run`}</code>{" "}
+                            <Link to={`${base}/computers`}>See Computers</Link>
+                          </>
+                        )}
+                      </>
+                    )
                   }
                   action={
-                    canStop(run, agents, accountId) ? (
+                    old ? undefined : canStop(run, agents, accountId) ? (
                       <SendButton
                         send={() => api.stop(run.id)}
                         onDone={() => {
@@ -257,14 +284,19 @@ export function TicketRuns(props: Props) {
                     )
                   }
                 >
-                  <RunQuestion {...props} run={run} onChange={reload} />
+                  <RunQuestion
+                    {...props}
+                    old={old}
+                    run={run}
+                    onChange={reload}
+                  />
                   {run.messages && (
                     <Messages
                       run={run}
                       sent={run.messages}
                       api={api}
                       address={props.address}
-                      open={canTalk(run, run === newestOf(result.runs))}
+                      open={!old && canTalk(run, run === newestOf(result.runs))}
                     />
                   )}
                   <ReadChanges run={run} address={props.address} />
@@ -275,6 +307,7 @@ export function TicketRuns(props: Props) {
                   {run.work && <Result work={run.work} on={run.computerName} />}
                   <DecisionOnTicket
                     run={run}
+                    old={old}
                     newest={run === newestOf(result.runs)}
                     latest={run === resultOf(result.runs)}
                     status={props.status}
@@ -292,11 +325,13 @@ export function TicketRuns(props: Props) {
                   />
                   {run.takenAt && (
                     <>
-                      {run.workspace && (
+                      {!old && run.workspace && (
                         <RunRequests run={run} api={api} base={base} />
                       )}
-                      {run.connectedTools && <RunCalls run={run} api={api} />}
-                      <Log run={run} api={api} />
+                      {!old && run.connectedTools && (
+                        <RunCalls run={run} api={api} />
+                      )}
+                      <Log run={run} api={api} old={old} />
                       <Sent run={run} api={api} live={live} home={home} />
                     </>
                   )}
@@ -415,7 +450,7 @@ function useNow(works: boolean): Date {
 
 type OneRunProps = {
   run: Run;
-  look: ReturnType<typeof lookOf>;
+  look: RunStateName;
   now: Date;
   open: boolean; // the newest one, and each that still waits or works
   reason: ReactNode;
@@ -426,7 +461,7 @@ type OneRunProps = {
 /** A run, whole or closed to one line. The result names the computer too, so it's named only once. */
 function OneRun(props: OneRunProps) {
   const { run, look, now, open, reason, action, children } = props;
-  const took = costWords(run, now);
+  const took = look === "unknown" ? undefined : costWords(run, now);
   const head = {
     agent: run.agent.name,
     number: run.number,
@@ -487,9 +522,10 @@ function Result({ work, on }: { work: Work; on: string | undefined }) {
  * The log is open while the agent works, because that's when people want to follow it. Afterwards the
  * result counts, so it closes, unless the keyboard is inside or the person chose otherwise.
  */
-function Log({ run, api }: { run: Run; api: Tickets }) {
+function Log(props: { run: Run; api: Tickets; old: boolean }) {
+  const { run, api, old } = props;
   const [chosen, setChosen] = useState<boolean>();
-  const works = run.state === "working" || run.state === "paused"; // a question doesn't end it
+  const works = !old && (run.state === "working" || run.state === "paused"); // a question doesn't end it
   const [inside, setInside] = useState(false);
   const open = chosen ?? (works || inside);
   return (

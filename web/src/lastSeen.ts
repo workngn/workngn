@@ -2,6 +2,9 @@ import { connection } from "./api/client";
 import type { Owner } from "./remembered";
 
 const limit = 20; // places
+/** Parts of one place have the same words before "#", such as a ticket and its runs. */
+const placeOf = ({ key, owner }: Copy) =>
+  [owner.accountId, owner.workspaceId, key.split("#")[0]].join(" ");
 /** Whoever decides what a person can see: channels, conversations and projects, by their IDs. */
 type Kind = "channels" | "direct" | "projects";
 type Copy = {
@@ -100,9 +103,10 @@ export function createLastSeen(now = Date.now, news: EventTarget = connection) {
             // An answer can come after the news that the person lost the channel.
             if (!ids || ids.some(isLost)) return drop();
             const copy = { owner, key, needs: ids, value, at: away ?? now() };
-            copies = [...copies.filter((one) => !isMine(one)), copy].slice(
-              -limit,
-            );
+            copies = [...copies.filter((one) => !isMine(one)), copy];
+            const newest = new Set(copies.map(placeOf).reverse());
+            const stay = new Set([...newest].slice(0, limit));
+            copies = copies.filter((one) => stay.has(placeOf(one)));
           },
           leave() {
             copies = copies.map((copy) =>

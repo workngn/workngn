@@ -749,11 +749,13 @@ export const runStates = {
   failed: { word: "Failed", kind: "problem" },
   stopped: { word: "Stopped", kind: "plain" },
   interrupted: { word: "Interrupted", kind: "problem" },
+  // The server can't be reached, and it hadn't ended when the page last heard of it.
+  unknown: { word: "Unknown", kind: "plain" },
 } as const satisfies Record<string, { word: string; kind: LabelKind }>;
 
 export type RunStateName = keyof typeof runStates;
 
-/** The state of an agent's run: one word and one shape for each of the seven states. */
+/** The state of an agent's run: one word and one shape for each of the seven states, and for not knowing it. */
 export function RunState(props: { state: RunStateName }) {
   const { word, kind } = runStates[props.state];
   return (
