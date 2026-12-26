@@ -231,3 +231,33 @@ test("how many messages are new in a channel", () => {
   // The page hasn't loaded the first new ones.
   expect(newMessages({ from: 2, history }).count).toBe("all new messages");
 });
+
+test("a second click while a summary is coming sends only one paid request", async () => {
+  let calls = 0;
+  const summaries = createSummaries(async () => {
+    calls++;
+    return { ok: true, summary };
+  });
+  await Promise.all([
+    summaries.ask(what, service),
+    summaries.ask(what, service),
+  ]);
+  expect(calls).toBe(1);
+  expect(summaries.of(what.id).summary).toEqual(summary);
+});
+
+test("a failed first request still counts as consent until reload", async () => {
+  const { get, summaries } = setup();
+  await get({ ok: false, message: "Overloaded." });
+  expect(summaries.mayAsk(service)).toBe(true);
+  expect(setup().summaries.mayAsk(service)).toBe(false);
+});
+
+test("only eligible messages count toward five unless some are still loading", () => {
+  const messages = ["2", "3", "4", "5", "6"].map((id) =>
+    message(id, { deleted: id === "4" }),
+  );
+  const history = { ok: true as const, messages, earlier: true };
+  expect(newMessages({ from: 2, history }).isMuch).toBe(false);
+  expect(newMessages({ from: 1, history }).isMuch).toBe(true);
+});

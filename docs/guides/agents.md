@@ -23,9 +23,11 @@ You don't need a key yet, and this version can't save one. Never write the key i
 ## Connect a computer
 
 1. In your browser, open "Computers" in the menu and choose "Connect a computer".
-2. On your own computer, run the command that the page shows, in a terminal. It starts the program `workngn-runner` and prints a code. [The runner](/docs/runner/) says where to get it.
+2. On your own computer, run the command that the page shows, in a terminal. It starts the program `workngn-runner` and prints a code that works for 10 minutes. [The runner](/docs/runner/) says where to get it.
 3. Enter the code on the page and choose "Check code". Enter only a code from your own computer, never one that somebody sent you.
-4. The page shows the computer's name and system. If it is yours, choose "Connect computer". Check your email address in the terminal before you type yes.
+4. The page shows the computer's name and system. If it is yours, choose "Connect computer". Check the workspace and your email address in the terminal before you type yes.
+
+If the code has expired, run the command again for a new one.
 
 If the page shows a command that begins with `workngn-runner-beta` or `workngn-runner-canary`, use that name in all commands of these guides.
 
@@ -45,9 +47,9 @@ Choose "Create agent". The agent's page then lists what is done and what is miss
 
 ## Who may use it
 
-At first only you can use your agent. On the agent's page, "Share with" adds a person from the workspace, and "Stop sharing" takes that back. Their runs with this agent stop then. Everyone can see who may use an agent.
+At first only you can use your agent. On the agent's page, choose a person under "Share with" and then "Share agent". "Stop sharing" takes that back. Their runs with this agent stop then. Everyone can see who may use an agent.
 
-**Do you use one agent most?** Choose "Make it your default" on its page. On a ticket in Todo that nobody has, you can then choose it and confirm the start. The question before the start also offers "Use another agent this time". Only you see your default. If you may no longer use that agent, nothing is suggested.
+**Do you use one agent most?** Choose "Make it your default" on its page. On a ticket in Todo that nobody has, you can then choose it and confirm the start. If you may use others too, the question before the start offers "Use another agent this time". Only you see your default. If you may no longer use that agent, nothing is suggested.
 
 ## Approve a folder
 
@@ -58,7 +60,9 @@ Agents on your computer may work only in copies of folders that you approved. Ch
 3. Type the command that the agent's page shows, such as `workngn-runner allow APP .`, where APP is the project's prefix.
 4. Read what it asks, and type yes.
 
-For project rules, the runner checks files committed in the project's top folder. It looks for `CLAUDE.md` first, then `AGENTS.md`. Everyone who can see the ticket can read the text the agent gets.
+If the runner refuses the folder, check the prefix, and that you are in the top folder of the main copy.
+
+For project rules, the runner checks files committed in the project's top folder. It looks for `CLAUDE.md` first, then `AGENTS.md`, and sends at most 40,000 characters. Everyone who can see the ticket can read the text the agent gets.
 
 ## While an agent works
 
@@ -66,19 +70,21 @@ If your browser loses its connection, "Work by agents" shows runs as they were a
 
 Keep the computer awake and the runner's window open. The run ends if you close the window, or if the computer sleeps or can't reach the server for about 4 minutes. What the agent has changed until then stays on the computer, and the ticket offers to continue from there.
 
+If the agent asks you something, waiting for your answer doesn't count towards its time limit. After 24 hours without an answer, the run stops, and you can continue it later.
+
 ## Choose rules for the project
 
-By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workngn-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. It also asks about:
+By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workngn-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. The command that prepares a copy runs with all your rights. It also asks about:
 
 - **Commands** it may run without asking, such as `go test *`. Even without any, it can create, move and remove files in its copy, and Codex can run any command in its sandbox. An allowed command can start other programs.
 - **Show changes**, so that people can read the changed lines on the page.
-- **Approve on the page**, so that it can ask you for one more command, and you decide in Workngn. Without this, the runner refuses requests for extra commands and tool actions that need approval.
+- **Approve on the page**, so that it can ask you for one more command, and you decide in Workngn. Without this, the runner refuses requests for extra commands and tool actions that need approval. After 30 minutes without a decision, the answer is no.
 
 Before you type yes, it says what these rules mean. New rules count when a run starts, or goes on after a question. “Show changes” counts at once, also for a run that works now.
 
 ## Read the changes
 
-On the ticket, choose **Read the changes**. From five files on, **Files by folder** lets you jump to a file. From 10 on, you can also search by name.
+If **Show changes** is on for the project, choose **Read the changes** on the ticket. Otherwise people see only the names of the files. From five files on, **Files by folder** lets you jump to a file. From 10 on, you can also search by name.
 
 **Mark as read** closes the file. **Mark as unread** opens it again. **Next unread file** goes through the files and starts again at the top if you missed one. You can accept a result without marking any files.
 
@@ -87,6 +93,8 @@ This browser remembers your marks, the open files and your place for each run un
 ## Let it use more
 
 On the agent's page, "Let it use the workspace" allows it to search and read public channels and their tickets, comment on its ticket, create others and suggest changes to them. If its ticket and the ticket's thread are in the same private channel, it can read that one too. "Programs on your computer" lists [the programs that you added](/docs/runner/). What it reads goes to its AI company.
+
+**Agent secrets are not in the first version.** No computer can use a secret yet, so the page doesn't offer them.
 
 ## Choose the limits
 
