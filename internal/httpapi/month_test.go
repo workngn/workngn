@@ -32,6 +32,12 @@ type idleServer struct {
 	total, borrowed            int32
 }
 
+// onlyLess says that nothing is more than in before, and that the pool is the same and at rest.
+func (s idleServer) onlyLess(before idleServer) bool {
+	return s.sockets <= before.sockets && s.files <= before.files && s.goroutines <= before.goroutines &&
+		s.total == before.total && s.borrowed == 0
+}
+
 func idleCounts(t *testing.T, pool *pgxpool.Pool, limit int) idleServer {
 	t.Helper()
 	stat := pool.Stat()
@@ -150,9 +156,22 @@ func TestOneServerForAMonth(t *testing.T) {
 		check := func(where string) {
 			t.Helper()
 			ana.client.CloseIdleConnections()
+			var last idleServer
+			var since time.Time // got hasn't changed
 			for start := time.Now(); ; time.Sleep(5 * time.Millisecond) {
 				got := idleCounts(t, ana.pool, short)
 				if got == baseline && got.borrowed == 0 {
+					return
+				}
+				if got != last {
+					last, since = got, time.Now()
+				}
+				// Less than before is no leak: something of an earlier test has ended only now. From here on, count without it.
+				if got.onlyLess(baseline) && time.Since(since) > 300*time.Millisecond {
+					first.sockets -= baseline.sockets - got.sockets
+					first.files -= baseline.files - got.files
+					first.goroutines -= baseline.goroutines - got.goroutines
+					baseline = got
 					return
 				}
 				if time.Since(start) > 2*time.Second || ctx.Err() != nil {
