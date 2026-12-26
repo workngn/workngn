@@ -43,7 +43,7 @@ For yourself alone, choose "Use it on this computer" and follow [Workngn on your
 2. Sign in as you do in the browser. The app remembers the address and keeps you signed in.
 3. At the first notification, the Mac asks whether Workngn may show them. Allow it if you want them.
 
-"Switch Server…" in the "Workngn" menu lists this computer and the servers that you have opened before, and you stay signed in on each. "Switch server" in the menu behind your name does the same. "Remove" only takes a server out of the list, and deletes nothing on it.
+"Switch Server…" in the "Workngn" menu lists this computer and the servers that you have opened before, and you stay signed in on each. "Switch server" in the menu behind your name does the same. "Remove" only takes a server out of the list, and deletes nothing on it. You stay signed in there, so sign out first if others use this computer.
 
 If you connected this Mac for agents and want to use them on another server, disconnect it on the "Computers" page first. It can belong to only one workspace.
 
