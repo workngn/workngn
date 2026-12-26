@@ -53,7 +53,7 @@ From then on, the app no longer signs you in by itself. You stay signed in until
 
 In the Workngn menu, choose "Backups…" and then "Save a backup". You can keep working. You'll find the backup under "Saved by you". It stays until you delete it.
 
-It holds all messages and tickets, and the uploaded files that are still in Workngn's folder. If a file had gone missing there before, this backup doesn't have it either. Perhaps an older one does, so don't delete that one too soon.
+It holds all messages and tickets, and the uploaded files that are still in Workngn's folder. If a file had gone missing there before, this backup doesn't have it either, and the app says how many are missing. Perhaps an older one has them, so don't delete that one too soon.
 
 Workngn doesn't save backups on a schedule. By itself it saves one only before it changes all your data: before some updates, before it opens another backup, and before it goes back to an older version.
 

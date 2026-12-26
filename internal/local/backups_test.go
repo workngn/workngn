@@ -3,6 +3,7 @@
 package local
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -41,6 +42,26 @@ func TestABackupOfOnesOwnStays(t *testing.T) {
 	h.expect("save", 0)
 	if from, err := os.ReadFile(mine.Path); err != nil || int64(len(from)) != mine.Size {
 		t.Error("the first one has changed", err)
+	}
+}
+
+// A file whose content is gone from the disk is in no backup, and whoever saves or chooses one has to know that.
+func TestABackupSaysWhichFilesWereMissing(t *testing.T) {
+	t.Parallel()
+	h := aWorkngn(t)
+	h.expect("save", 0, "Files:2 Missing:0")
+	uploads, _ := filepath.Glob(filepath.Join(h.folder, "files", "*-*"))
+	if err := os.Remove(uploads[0]); err != nil {
+		t.Fatal(err)
+	}
+	h.expect("save", 0, "Files:1 Missing:1")
+	h.expect("newer", 0, updated)
+	count := map[string]int{}
+	for _, one := range h.list() {
+		count[fmt.Sprint(one.Why, one.Files, one.Missing)]++
+	}
+	if len(count) != 3 || count["saved2 0"] != 1 || count["saved1 1"] != 1 || count["update1 1"] != 1 {
+		t.Error(count)
 	}
 }
 

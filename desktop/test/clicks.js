@@ -304,7 +304,7 @@ setInterval(() => {
     document.getElementById("t-again").click();
 }, 500);
 
-// Somebody saves a backup, and opens the one whose size says so: 1.1 MB. They change their mind once.
+// Somebody saves a backup, and opens the one whose size says so: 1.1 MB. The page also has to say what isn't in it. They change their mind once.
 let minds = 0;
 setInterval(() => {
   const seen = (id) => !document.getElementById(id).hidden;
@@ -313,11 +313,14 @@ setInterval(() => {
   if (!seen("backups")) return;
   // With the real server, the size is another one. There, they open what they have just saved.
   const real = document.querySelector("#b-result .path")?.textContent;
+  const saved = document.getElementById("b-result").textContent;
   const row = [...document.querySelectorAll("#backups li")].find(
     (one) =>
-      one.textContent.includes("1.1 MB") ||
+      (one.textContent.includes("1.1 MB, 2 uploaded files") &&
+        one.textContent.includes("3 uploaded files aren't in it.") &&
+        (!saved || saved.includes("3 uploaded files aren't in it."))) ||
       real?.includes("/Workngn Local/backups/saved-"),
   );
   if (row) return row.querySelector("button").click();
-  if (!document.getElementById("b-result").textContent) click("b-save");
+  if (!saved) click("b-save");
 }, 200);

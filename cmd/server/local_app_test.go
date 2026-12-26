@@ -314,7 +314,7 @@ func TestLocalBackupsForTheApp(t *testing.T) {
 	type kept struct {
 		Name, Path, Why string
 		Made, Size      int64
-		Files           int
+		Files, Missing  int
 		Opens, Newer    bool
 	}
 	read := func(text string, into any) {
@@ -354,8 +354,23 @@ func TestLocalBackupsForTheApp(t *testing.T) {
 		t.Errorf("%+v, %v", one, err)
 	}
 	first.next("backups")
-	if all := list(first); len(all) != 1 || all[0] != one {
+	if all := list(first); len(all) != 1 || all[0] != one || one.Files != 0 || one.Missing != 0 {
 		t.Errorf("%+v", all)
+	}
+	inDatabase(t, folder, `WITH acme AS (INSERT INTO workspaces (name) VALUES ('Acme') RETURNING id),
+		ana AS (INSERT INTO members (workspace_id, user_id, role) SELECT acme.id, users.id, 'owner' FROM acme, users RETURNING workspace_id, user_id)
+		INSERT INTO files (workspace_id, uploader_id, name, size, type) SELECT workspace_id, user_id, 'gone.pdf', 1, 'application/pdf' FROM ana`)
+	first.send(`{"kind":"saveBackup"}`)
+	var less kept
+	if read(first.next("backupSaved")["backup"], &less); less.Files != 0 || less.Missing != 1 {
+		t.Errorf("a file that isn't there any more: %+v", less)
+	}
+	first.next("backups")
+	if all := list(first); !slices.Contains(all, less) {
+		t.Errorf("%+v", all)
+	}
+	if err := os.Remove(less.Path); err != nil {
+		t.Fatal(err)
 	}
 
 	// Somebody at a terminal, while the app runs.

@@ -420,7 +420,7 @@ func (p *Place) newest() (path string, made time.Time) {
 }
 
 func madeAt(path string) (made time.Time, version int64, err error) {
-	first, err := look(path)
+	first, _, err := look(path)
 	return first.Made, first.Database, err
 }
 

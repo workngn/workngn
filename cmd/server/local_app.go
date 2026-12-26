@@ -276,7 +276,7 @@ func (a *localApp) lookAfterBackups(ctx context.Context, place *local.Place, dat
 }
 
 func forApp(b local.Backup) fields {
-	return fields{"name": b.Name, "path": b.Path, "why": b.Why, "made": b.Made.UnixMilli(), "size": b.Size, "files": b.Files, "opens": b.Opens, "newer": b.Newer}
+	return fields{"name": b.Name, "path": b.Path, "why": b.Why, "made": b.Made.UnixMilli(), "size": b.Size, "files": b.Files, "missing": b.Missing, "opens": b.Opens, "newer": b.Newer}
 }
 
 func (a *localApp) signIn(ctx context.Context, people *accounts.Service, address, name string) {

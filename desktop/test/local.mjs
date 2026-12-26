@@ -433,6 +433,7 @@ const backup = (more) => ({
   made: Date.UTC(2026, 11, 24, 18),
   size: 1_100_000,
   files: 2,
+  missing: 3,
   opens: true,
   ...more,
 });
