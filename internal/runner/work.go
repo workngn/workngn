@@ -181,7 +181,7 @@ func (w *worker) work(ctx context.Context) error {
 	w.chat.free() // files of an answer that was cut off go now, also without a server
 	for ctx.Err() == nil {
 		if err := w.look(ctx); err != nil && ctx.Err() == nil && !isLost(err) {
-			w.say("The server refused something about a run: %s.\n", visible.Text(err.Error()))
+			w.say("The server refused something about a run: %s.\n", strings.TrimSuffix(visible.Text(err.Error()), "."))
 		} else if err == nil && w.now == nil && w.memory.Run == "" && !w.chat.working() {
 			w.tidy(ctx)
 		}

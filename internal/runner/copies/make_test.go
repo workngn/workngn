@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -152,7 +153,6 @@ func TestRefusesWhatItCantCopy(t *testing.T) {
 		"branch like a formula": {func(w *world, o *Order) { o.From = "main~0" }, []string{"no branch"}},
 		"empty branch":          {func(w *world, o *Order) { o.From = "" }, []string{"no branch"}},
 		"a hash":                {func(w *world, o *Order) { o.From = w.gitIn(w.project, "rev-parse", "main") }, []string{"no branch"}},
-		"taken branch":          {func(w *world, o *Order) { w.gitIn(w.project, "branch", "agent/APP-12-1") }, []string{"agent/APP-12-1", "already"}},
 		"a branch in the way":   {func(w *world, o *Order) { w.gitIn(w.project, "branch", "agent") }, []string{"named agent"}},
 		"submodule": {func(w *world, o *Order) {
 			w.gitIn(w.home, "clone", "-q", w.project, w.home+"/other")
@@ -612,4 +612,73 @@ func TestLargeFilesKeptElsewhereAreClosedToo(t *testing.T) {
 	w.gitIn(w.project, "config", "lfs.storage", w.home+"/large")
 	w.remember()
 	same(t, "closed", w.make().Closed, []string{w.project, w.project + "/.git", w.runs, w.home + "/large"})
+}
+
+// Whoever goes back to a backup starts runs with the same number once more. The earlier copies and branches still have
+// the names of those, and they stay as they are.
+func TestNamesThatAreTaken(t *testing.T) {
+	w := newWorld(t)
+	made := w.ready()
+	w.write(made.Folder+"/src/login.go", "package login // earlier\n")
+	w.save()
+	tip := w.gitIn(w.project, "rev-parse", "agent/APP-12-1")
+	w.gitIn(w.project, "branch", "agent/APP-12-2") // of a copy that is gone
+	w.remember()
+
+	again := w.order()
+	if _, err := w.copies.Make(t.Context(), again); err == nil || !strings.Contains(err.Error(), "already has a copy") {
+		t.Errorf("the same run got a second copy: %v", err)
+	}
+	again.RunID = "copies-again"
+	next, err := w.copies.Make(t.Context(), again)
+	if err != nil || next.Name != "APP-12-3" || next.Branch != "agent/APP-12-3" || next.Run != 1 || filepath.Base(next.Folder) != "APP-12-3" {
+		t.Fatalf("%+v, %v", next, err)
+	}
+	if w.gitIn(w.project, "rev-parse", "agent/APP-12-1") != tip || w.read(made.Folder+"/src/login.go") != "package login // earlier\n" {
+		t.Error("the earlier work has changed")
+	}
+	if _, err := w.copies.Make(t.Context(), again); err == nil || !strings.Contains(err.Error(), "already has a copy") {
+		t.Errorf("the same run got a second copy under another name: %v", err)
+	}
+	list, err := w.copies.List()
+	if err != nil || len(list) != 2 {
+		t.Errorf("the list has %v, %v", list, err)
+	}
+	if err := w.copies.Prepare(t.Context(), next.Name, "", time.Minute, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.copies.Save(t.Context(), next.Name, gone("copies-again"), nil); err != nil {
+		t.Fatal(err)
+	}
+	w.remember()
+}
+
+// A run that went on with earlier work was killed while its folder was made again. Then the branch holds that work,
+// although the list says that the copy is only being made. A new run with the same number must not take it.
+func TestAKilledFollowUpKeepsItsBranch(t *testing.T) {
+	for _, step := range []string{"make: branch", "make: files", "make: done"} {
+		t.Run(step, func(t *testing.T) {
+			w := newWorld(t)
+			made := w.firstRun()
+			w.write(made.Folder+"/sam.txt", "from Sam\n")
+			w.gitIn(made.Folder, "add", "-A")
+			w.gitIn(made.Folder, "commit", "-qm", "Sam's own")
+			tip := w.gitIn(w.project, "rev-parse", "agent/APP-12-1")
+			os.RemoveAll(made.Folder)
+			further := w.further()
+			var exit *exec.ExitError
+			if err := w.start(work{KillAt: step, Further: &further}).Wait(); !errors.As(err, &exit) || exit.Exited() {
+				t.Fatalf("it wasn't killed: %v", err)
+			}
+			again := w.order()
+			again.RunID = "copies-again"
+			next, err := w.copies.Make(t.Context(), again)
+			if err != nil || next.Name != "APP-12-2" {
+				t.Errorf("%q, %v", next.Name, err)
+			}
+			if now := w.gitIn(w.project, "rev-parse", "agent/APP-12-1"); now != tip {
+				t.Error("the earlier work is on no branch any more")
+			}
+		})
+	}
 }

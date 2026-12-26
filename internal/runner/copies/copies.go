@@ -147,8 +147,13 @@ const (
 
 var ticketName = regexp.MustCompile(`^[A-Z]{2,6}-[1-9][0-9]{0,8}$`)
 
+// errTaken means that an earlier run has this name, so another one can still be free.
+var errTaken = errors.New("another run has this name")
+
 // Make makes the branch and the copy. If it fails, nothing is left behind. After a Make that was
 // killed, it begins again. If a person put something into that folder, it returns a ChangedError.
+// Its name has the run's number, or the next one that is free: whoever goes back to a backup starts runs with the same
+// numbers once more, and the work of the earlier ones stays.
 func (c *Copies) Make(ctx context.Context, order Order) (Copy, error) {
 	// The name becomes a part of paths and of a branch, so nothing unexpected may get through.
 	if !ticketName.MatchString(order.Ticket) {
@@ -160,7 +165,15 @@ func (c *Copies) Make(ctx context.Context, order Order) (Copy, error) {
 	if order.RunID == "" {
 		return Copy{}, errors.New("a copy needs the ID of its run")
 	}
-	name := order.Ticket + "-" + strconv.Itoa(order.Run)
+	for number := order.Run; ; number++ {
+		made, err := c.makeNamed(ctx, order.Ticket+"-"+strconv.Itoa(number), order)
+		if !errors.Is(err, errTaken) {
+			return made, err
+		}
+	}
+}
+
+func (c *Copies) makeNamed(ctx context.Context, name string, order Order) (Copy, error) {
 	r, err := c.open(ctx, name, true)
 	if err != nil {
 		return Copy{}, err
@@ -168,6 +181,10 @@ func (c *Copies) Make(ctx context.Context, order Order) (Copy, error) {
 	defer r.close()
 	var earlier []string // where a killed try may have left our branch
 	if r.Name != "" {
+		// A follow-up run that was killed while its folder was made again is Making too, and its branch holds work.
+		if (r.Stage != Making || r.Before != "") && r.RunID != order.RunID && !slices.Contains(r.Runs, order.RunID) {
+			return Copy{}, errTaken
+		}
 		if r.Stage != Making {
 			return Copy{}, fmt.Errorf("%s already has a copy", name)
 		}
@@ -181,6 +198,11 @@ func (c *Copies) Make(ctx context.Context, order Order) (Copy, error) {
 		return Copy{}, explain(err)
 	}
 	found.First = found.Start
+	if tip, err := r.hash(found.Common, "refs/heads/agent/"+name); err != nil {
+		return Copy{}, err
+	} else if tip != "" && !slices.Contains(earlier, tip) {
+		return Copy{}, errTaken
+	}
 	return r.create(found, name, order.Ticket, order.Run, order.RunID, earlier)
 }
 
