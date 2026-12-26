@@ -180,6 +180,31 @@ test("nothing moves when something new comes, and clearing leaves it alone", asy
   await expect(inbox.done("Third")).toHaveCount(0);
 });
 
+test("something new still waits if the answer to clearing comes late", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "First", "Second");
+  await inbox.open();
+  await expect(inbox.items).toHaveCount(2);
+  await mention(ana, "Third");
+  await expect(bo.button("Show 1 new")).toBeVisible();
+  // The live news arrives first, and the list loads again without the two.
+  await bo.page.route("**/inbox/done", async (route) => {
+    const answer = await route.fetch();
+    await inbox.counts(1);
+    await expect(inbox.item("First")).toHaveCount(0);
+    await route.fulfill({ response: answer });
+  });
+  await inbox.all.click();
+  await expect(inbox.done("First")).toBeVisible();
+  await expect(inbox.done("Second")).toBeVisible();
+  await expect(inbox.item("Third")).toHaveCount(0);
+  await bo.button("Show 1 new").click();
+  await expect(inbox.items).toHaveCount(1);
+  await expect(inbox.item("Third")).toBeVisible();
+});
+
 test("an edited message changes, and a deleted one goes", async ({ open }) => {
   const { ana, inbox } = await startInbox(open);
   await mention(ana, "One", "Two");
