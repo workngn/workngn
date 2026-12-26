@@ -24,7 +24,9 @@ info)
 		printf 'image-path      : /our installer.dmg\nwriteable       : %s\n/dev/disk4\tGUID\t\n/dev/disk4s1\tHFS\t%s\n' "$WRITEABLE" "$place"
 	elif [ -n "$NEXT" ]; then
 		printf 'image-path      : /next.dmg\nwriteable       : false\n/dev/disk4\tGUID\t\n'
-	fi ;;
+	fi
+	sleep 0.05 # whoever stops reading before the end would stop this program too
+	printf 'image-path      : /last.dmg\nwriteable       : TRUE\n/dev/disk5\tGUID\t\n' ;;
 *)
 	echo "$*" >>"$ASKED"
 	[ "$((tries + 1))" -ge "$WORKS" ] && [ -z "$NEXT" ] || { echo 'hdiutil: couldn'"'"'t eject "disk4" - Resource busy' >&2; exit 16; } ;;
