@@ -6,6 +6,22 @@ group: workspace
 order: 5
 ---
 
+Press ? to see the shortcuts in a window. "Keyboard shortcuts" in your account's menu opens it too.
+
+| Keys                                     | What they do                                                                                   |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| G, then I                                | Go to the inbox                                                                                |
+| G, then M                                | Go to "My work"                                                                                |
+| /                                        | Search                                                                                         |
+| Alt+Shift+Down or Alt+Shift+Up           | Go to the next or previous conversation with something unread. On a Mac, Alt is the Option key |
+| Escape, in a conversation                | Mark it as read, if you haven't written anything and no window, panel or list is open          |
+| C, in a project                          | Create a ticket                                                                                |
+| I, in a ticket                           | Assign it to yourself                                                                          |
+| A, S or P, in a ticket                   | Go to the assignee, the status or the priority                                                 |
+| L, in a ticket                           | Open the labels                                                                                |
+
+Single keys do nothing while you write, or while a window or a list is open. If you speak to your computer or press them by accident, untick "Use single keys on this device" in that window. Those with Cmd, Ctrl or Alt still work.
+
 Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space presses a button. The buttons on a message are one stop for Tab. Use Left and Right to move between them.
 
 Tab to a menu heading and press Enter or Space to fold or open the group. In "All channels", joining leaves the keyboard on the channel name. If you open a channel and go back, the list remembers your filters and puts the keyboard back on that row.
@@ -41,5 +57,3 @@ When you change columns or press Home or End, a screen reader says the column an
 On a phone or tablet used by touch alone, Return starts a new line in a message, reply or edit. Tap Send to send a message or reply, or Save changes to finish an edit. If the list of names is open, Return picks the highlighted name.
 
 In the Mac app, Cmd+R reloads the page, Cmd+= zooms in, Cmd+- zooms out and Cmd+0 returns to actual size. Choose "Keyboard Shortcut…" in the "Workngn" menu to bring the app to the front with keys of your choice.
-
-There are no single-letter shortcuts.

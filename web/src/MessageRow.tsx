@@ -47,6 +47,7 @@ import { withWishes } from "./reactions";
 import { placeOfRun } from "./runWords";
 import { SafetyNet } from "./SafetyNet";
 import { sentWhen } from "./sentWhen";
+import { hint } from "./shortcuts";
 import { showHidden } from "./showHidden";
 import {
   type AnswerTarget,
@@ -789,6 +790,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
             <Button
               ref={backToEdit}
               type="submit"
+              {...hint("send", "Save changes")}
               aria-disabled={busy || conflict}
             >
               Save changes

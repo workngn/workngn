@@ -124,7 +124,9 @@ test("the box to write in looks like the other fields, with one main button", ()
     }),
   );
   expect(html).toMatch(/<textarea[^>]*class="w-field-input"/);
-  expect(html).toMatch(/type="submit" class="w-button w-button-main">Send</);
+  expect(html).toMatch(
+    /type="submit" [^>]*class="w-button w-button-main">Send</,
+  );
 });
 
 test("retry and discard name each failed message by its start or files", () => {

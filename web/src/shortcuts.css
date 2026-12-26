@@ -1,0 +1,111 @@
+/* The window with all shortcuts: two columns, so that it fits on one screen. */
+.shortcuts {
+  width: min(50rem, 100vw - 2rem);
+  max-width: none;
+  max-height: calc(100dvh - 2rem);
+  margin: auto;
+  padding: 0;
+  overflow-y: auto;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner-large);
+  background: var(--w-page);
+  color: var(--w-text);
+  box-shadow: var(--w-shadow-above);
+}
+.shortcuts::backdrop {
+  background: color-mix(in srgb, var(--w-side) 60%, transparent);
+}
+.shortcuts-inside {
+  padding: var(--w-gap-section);
+}
+.shortcuts-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--w-gap);
+}
+.shortcuts-head h2 {
+  margin: 0;
+  outline: none; /* it only starts here, and nothing happens on it */
+}
+.shortcuts-groups {
+  columns: 2;
+  column-gap: 2.5rem;
+}
+.shortcuts-groups section {
+  break-inside: avoid;
+  padding-top: var(--w-gap-large);
+}
+.shortcuts-groups h3 {
+  margin: 0 0 var(--w-gap-tight);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+.shortcuts-groups ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shortcuts-groups li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--w-gap);
+  min-height: 2rem;
+}
+.shortcut-keys {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--w-gap-tight);
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
+.shortcut-keys kbd {
+  min-width: 1.625rem;
+  padding: 0.125rem 0.375rem;
+  border: var(--w-border-width) solid var(--w-border);
+  border-bottom-width: 2px;
+  border-radius: var(--w-corner-small);
+  background: var(--w-soft);
+  color: var(--w-text);
+  font-family: inherit;
+  font-weight: var(--w-weight-strong);
+  text-align: center;
+}
+.shortcut-off,
+.shortcut-off kbd {
+  color: var(--w-quiet);
+}
+.shortcut-off kbd {
+  text-decoration: line-through;
+}
+.shortcuts-switch {
+  margin-top: var(--w-gap-section);
+  padding-top: var(--w-gap-large);
+  border-top: var(--w-border-width) solid var(--w-border);
+}
+.shortcuts-switch label {
+  display: flex;
+  align-items: center;
+  gap: var(--w-gap-small);
+  min-height: var(--w-target);
+  font-weight: var(--w-weight-strong);
+}
+.shortcuts-switch .w-field-hint {
+  margin: 0;
+}
+@media (max-width: 44rem) {
+  .shortcuts-inside {
+    padding: var(--w-gap-large);
+  }
+  .shortcuts-groups {
+    columns: 1;
+  }
+}
+/* Where nobody has a keyboard, it would only puzzle. */
+@media (hover: none) and (pointer: coarse) {
+  .shortcuts-opener {
+    display: none;
+  }
+}

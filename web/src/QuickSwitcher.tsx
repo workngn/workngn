@@ -21,7 +21,6 @@ import type { MemberList, Members } from "./members";
 import type { Project } from "./projects";
 import {
   findPlaces,
-  isShortcut,
   type Jump,
   lastPlaces,
   placeAt,
@@ -36,12 +35,11 @@ import {
   readSearch,
   type TicketsView,
 } from "./search";
+import { hint, isShortcut, keyText, onMac } from "./shortcuts";
 import type { Ticket, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
 import type { Workspace } from "./workspaces";
 import "./quickSwitch.css";
-
-const onMac = /Mac|iPhone|iPad/.test(globalThis.navigator?.userAgent ?? "");
 
 type WindowProps = {
   /** Closes the window, and the keyboard goes back to where it was. */
@@ -90,12 +88,12 @@ function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
       <Button
         ref={button}
         aria-haspopup="dialog"
-        aria-keyshortcuts={onMac ? "Meta+K" : "Control+K"}
+        {...hint("jump")}
         onClick={() => show(button.current)}
       >
         Jump to…
         <span className="jump-keys" aria-hidden="true">
-          {onMac ? "⌘K" : "Ctrl+K"}
+          {keyText("jump")}
         </span>
       </Button>
       {open &&

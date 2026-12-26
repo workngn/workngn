@@ -60,6 +60,7 @@ import {
   updateFound,
 } from "./search";
 import { sentWhen } from "./sentWhen";
+import { hint } from "./shortcuts";
 import { FilterControls } from "./TicketFilters";
 import { addressOf, nameOf, StatusLabel } from "./TicketPages";
 import type { Ticket } from "./tickets";
@@ -86,6 +87,7 @@ export function SearchField(props: Owner & { base: string }) {
       >
         <Field
           label="Search"
+          {...hint("search")}
           type="search"
           name="words"
           enterKeyHint="search"

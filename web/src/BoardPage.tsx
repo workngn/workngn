@@ -49,6 +49,7 @@ import { FindProject } from "./ProjectPages";
 import type { Project } from "./projects";
 import { SafetyNet } from "./SafetyNet";
 import { TicketQuestion, useTicketQuestion } from "./StartQuestion";
+import { hint } from "./shortcuts";
 import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
 import { LabelTags, useLabels } from "./TicketLabels";
 import {
@@ -481,7 +482,7 @@ function Cards(props: CardsProps) {
     <>
       <div className="ticket-tools">
         {!readOnly && (
-          <Button kind="main" onClick={create}>
+          <Button kind="main" {...hint("create")} onClick={create}>
             Create ticket
           </Button>
         )}

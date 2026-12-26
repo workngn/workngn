@@ -9,6 +9,7 @@ import {
 import { Link, useLocation } from "react-router";
 import { Button, Icon, PersonSign, Question, SideList } from "./design";
 import { UnsentContext } from "./SafetyNet";
+import { ShortcutWindow } from "./ShortcutWindow";
 import { SideLink } from "./SideLink";
 import type { Account } from "./session";
 import { ThemePicker } from "./ThemePicker";
@@ -40,6 +41,7 @@ export function AccountMenu(props: {
     const onClick = ({ target }: MouseEvent) => {
       // What was pressed can be gone already, because the question took its place.
       if (!(target instanceof Node && target.isConnected)) return;
+      if (target instanceof Element && target.closest("dialog")) return;
       if (!whole.current?.contains(target)) setOpen(false);
     };
     const onKey = (event: KeyboardEvent) => {
@@ -95,6 +97,11 @@ export function AccountMenu(props: {
               )}
               <SideLink to="/account/delete">Delete account</SideLink>
             </SideList>
+          </>
+        )}
+        <ShortcutWindow menuOpen={open} />
+        {open && (
+          <>
             {props.own}
             {account.email ? (
               <SignOut

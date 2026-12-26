@@ -7,12 +7,12 @@ import { sayAfterPause } from "./QuickSwitcher";
 import {
   createLastPlaces,
   findPlaces,
-  isShortcut,
   placeAt,
   placesOf,
   ticketPlace,
 } from "./quickSwitch";
 import { createRemembered } from "./remembered";
+import { isShortcut } from "./shortcuts";
 import type { Ticket } from "./tickets";
 
 const channel = (id: string, name: string, change: Partial<Channel> = {}) =>
