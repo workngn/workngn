@@ -736,14 +736,19 @@ fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
         }
     };
     let _ = window.destroy();
-    // The name is free again only when the window is really gone.
+    gone(app, CHECK);
+    result
+}
+
+/// Waits a moment until a destroyed window is really gone. Only then its name is free again. And a new window can get the
+/// old one's place in memory: on a Mac, Tauri would then take the late end of the old one for the end of the new one.
+fn gone(app: &AppHandle, name: &str) {
     for _ in 0..100 {
-        if app.get_webview_window(CHECK).is_none() {
+        if app.get_webview_window(name).is_none() {
             break;
         }
         thread::sleep(Duration::from_millis(10));
     }
-    result
 }
 
 /// Asks a page for a text. The app asks here, not the page.
@@ -779,6 +784,7 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
             return Ok(name);
         }
         window.destroy()?;
+        gone(app, window.label());
     }
     let name = shell.with(|i| {
         i.count += 1;
