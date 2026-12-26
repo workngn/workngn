@@ -277,3 +277,28 @@ test("Ana can retry from Show people and continue the same conversation", async 
   await ana.sees("See you at noon.");
   expect(attempts).toBe(2);
 });
+
+test("an open direct message waits for the window to have focus", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const from = directOf(ana);
+  const link = directOf(bo).link("Ana");
+  await from.start("Bo");
+  await from.write("Bo", "Ready?");
+  await link.click();
+  await bo.sees("Ready?");
+  await expect(link).not.toHaveAccessibleName(/new/i);
+  await bo.page.evaluate(() => {
+    document.hasFocus = () => false;
+    window.dispatchEvent(new Event("blur"));
+  });
+  await from.write("Bo", "Here it is");
+  await bo.sees("Here it is");
+  await expect(link).toHaveAccessibleName(/new/i);
+  await bo.page.evaluate(() => {
+    document.hasFocus = () => true;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(link).not.toHaveAccessibleName(/new/i);
+});

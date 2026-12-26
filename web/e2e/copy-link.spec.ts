@@ -284,3 +284,34 @@ test("on a phone, and in a browser that refuses to copy", async ({ open }) => {
   await row.getByRole("button", { name: "Close" }).tap();
   await expect(field).toHaveCount(0);
 });
+
+test("a linked reply keeps focus when the channel loads later", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("Plans");
+  const thread = threadsOf(ana);
+  await thread.open("Plans");
+  await thread.reply("Start here");
+  await ana.hasSentAll();
+  const link = await copyLinkOf(ana, thread.inThread("Start here"));
+  let release = () => {};
+  const held = new Promise<void>((go) => {
+    release = go;
+  });
+  await bo.page.route("**/channels/*/messages", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const other = threadsOf(bo);
+  try {
+    await bo.page.goto(link);
+    await expect(other.inThread("Start here")).toBeFocused();
+    await expect(other.inChannel("Plans")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(other.inChannel("Plans")).toBeVisible();
+  await expect(other.inThread("Start here")).toBeFocused();
+  await expect(other.inThread("Start here")).toBeInViewport();
+});

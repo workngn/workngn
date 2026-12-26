@@ -27,6 +27,7 @@ type Options = {
   place: Place;
   me: string; // the ID of the person who reads
   history: History | undefined;
+  linked?: boolean; // a link to a particular reply takes precedence
   /** Whether messages may be missing in the middle. Nothing is read until they are there. */
   hasGap: () => boolean;
   loading: boolean; // whether earlier messages are on their way
@@ -51,6 +52,7 @@ export function useReading(options: Options) {
   const [jump, setJump] = useState<{ focus: boolean }>();
   const [seeking, setSeeking] = useState(false);
   const opened = useRef(false);
+  const paging = useRef(false);
   const shownAt = useRef<number>(undefined); // when the messages were first there
   const readAll = useRef(true);
   const seen = useRef(new Set<number>());
@@ -79,17 +81,31 @@ export function useReading(options: Options) {
     if (!opened.current) {
       const first = now && firstNew(history, now, me);
       if (first && first.number === undefined) return; // it's on its way
+      // Only start while the unread mark is fresh. Stop if the reader moved.
+      const early =
+        paging.current || performance.now() - shownAt.current < grace;
+      const canJump = early && !options.linked && isAtEnd(box);
+      if (first?.missing && place.threadId && canJump && !problem) {
+        paging.current = true;
+        if (!loading) options.loadEarlier();
+        return;
+      }
       opened.current = true;
       if (first) {
         readAll.current = false;
-        // What is unread can come later than the messages. Then somebody reads already.
-        const early = performance.now() - shownAt.current < grace;
-        if (!first.missing && early && isAtEnd(box))
-          return jumpTo(first.number, false); // then it looks again
+        if (!first.missing && canJump) return jumpTo(first.number, false); // then it looks again
         setNewFrom(first.number);
       }
     }
-    const view = viewOf(list.current);
+    // Deleting the first loaded row can leave the line outside the page.
+    if (
+      now &&
+      newFrom !== undefined &&
+      now.readTo < newFrom &&
+      now.first > newFrom
+    )
+      setNewFrom(now.first);
+    const view = viewOf(list.current, history);
     // The buttons cover a part of the list. So first they come or go, and only then something
     // counts as read. After that, this runs again.
     const needed = needsButtons(now, view);
@@ -235,7 +251,7 @@ type View = {
 };
 
 /** The part of a list that people can see, between the name on top and the box to write in. */
-function viewOf(list: HTMLElement): View | undefined {
+function viewOf(list: HTMLElement, history: History): View | undefined {
   // On a phone, a thread covers its channel.
   if (getComputedStyle(list).visibility !== "visible") return undefined;
   const area = list.closest(".channel, .thread");
@@ -247,7 +263,13 @@ function viewOf(list: HTMLElement): View | undefined {
     0,
     body?.getBoundingClientRect().top ?? edge("header")?.bottom ?? 0,
   );
-  const rows = list.querySelectorAll(":scope > .message");
+  // An edit can keep a deleted row between two messages. It counts for neither.
+  const shown = list.querySelectorAll<HTMLElement>(":scope > .message");
+  let rows: ArrayLike<HTMLElement | undefined> = shown;
+  if (shown.length !== history.messages.length) {
+    const byId = new Map([...shown].map((row) => [row.dataset.messageId, row]));
+    rows = history.messages.map(({ id }) => byId.get(id));
+  }
   const until = (end: number | undefined): Shows => {
     const bottom = Math.min(window.innerHeight, end ?? Infinity);
     return (index, part) => {

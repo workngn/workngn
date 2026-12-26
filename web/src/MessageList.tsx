@@ -60,7 +60,7 @@ export function MessageList(props: Props) {
   const { history, waiting, outbox, loading, problem } = props;
   const nothing =
     history && !history.earlier && history.messages.length + waiting.length < 1;
-  const line = lineBefore(history, props.newFrom);
+  const line = lineBefore(history, props.newFrom, props.me);
   // What is still being sent stands where it will be once it's sent.
   const now = new Date().toISOString();
   const author = { id: props.me, name: props.myName };
@@ -188,10 +188,18 @@ export function MessageList(props: Props) {
 }
 
 /** The message that the line is above. It may be a later one, if the first new one was deleted. */
-function lineBefore(history?: History, newFrom?: number) {
+function lineBefore(
+  history: History | undefined,
+  newFrom: number | undefined,
+  me: string,
+) {
   if (!history || newFrom === undefined) return undefined;
   const { messages, earlier } = history;
-  const place = messages.findIndex(({ number }) => number >= newFrom);
-  const further = earlier && place === 0 && messages[0]?.number !== newFrom;
-  return further ? undefined : messages[place]?.id;
+  if (earlier && messages[0] && messages[0].number > newFrom) return undefined;
+  return messages.find(
+    ({ number, deleted, author, answer }) =>
+      number >= newFrom &&
+      !deleted &&
+      (author.id !== me || answer !== undefined),
+  )?.id;
 }

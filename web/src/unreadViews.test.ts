@@ -195,3 +195,31 @@ test("300 channels show the same marks as small menus in one pass over places", 
   expect(links(channels, places)).toBe(small);
   expect(reads).toBe(places.length);
 });
+
+test("the new line skips a deleted thread starter and my own message", () => {
+  const one = message(4, "2027-01-02T09:12:00Z");
+  const html = renderToStaticMarkup(
+    createElement(MessageList, {
+      history: {
+        ok: true,
+        earlier: false,
+        messages: [
+          { ...one, deleted: true, replyCount: 1 },
+          { ...one, number: 5, id: "mine", author: { id: "2", name: "Bo" } },
+          { ...one, number: 6, id: "next" },
+        ],
+      },
+      waiting: [],
+      me: "2",
+      myName: "Bo",
+      outbox: emptyOutbox(),
+      loading: false,
+      problem: "",
+      onEarlier: () => {},
+      earlierLabel: "Earlier",
+      newFrom: 4,
+      row: ({ number }: Message) => createElement("li", null, number),
+    }),
+  );
+  expect(html).toMatch(/<li>5<\/li>.*New messages.*<li>6<\/li>/);
+});

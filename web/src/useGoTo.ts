@@ -23,9 +23,10 @@ export function useGoTo(options: Options) {
   const tried = useRef<GoTo>(undefined);
   useEffect(() => {
     if (!goTo || !messages || loading || done.current === goTo) return;
-    const place = messages.findIndex(({ id }) => id === goTo.messageId);
+    // An edit can keep a deleted row on screen outside the saved list.
     const rows = history.current?.querySelectorAll<HTMLElement>(".message");
-    const row = rows?.[place];
+    const row =
+      rows && [...rows].find((one) => one.dataset.messageId === goTo.messageId);
     const failed = problem !== "" && tried.current === goTo;
     if (!row && !failed && earlier) {
       tried.current = goTo;
