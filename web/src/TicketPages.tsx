@@ -96,6 +96,7 @@ import { useAnswer } from "./useAnswer";
 import { useKept } from "./useKept";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useNarrow } from "./useNarrow";
+import { useRowFocus } from "./useRowFocus";
 import { WriteBox } from "./WriteBox";
 import "./projects.css";
 import { More } from "./TicketMore";
@@ -221,10 +222,8 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
     live,
     place?.older,
   );
-  useReturnToRow(place, !!result);
   const { labels } = useLabels(api, live, id);
   const [filter, setFilter] = useFilter(labels);
-  const heading = useRef<HTMLHeadingElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   // Back restores the expanded list. Changing filters starts a fresh list.
@@ -251,6 +250,20 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
   const limit = Math.max(
     depth,
     Math.ceil((position + 1) / ticketsAtOnce) * ticketsAtOnce,
+  );
+  function leftList(id: string) {
+    const ticket = tickets.find((one) => one.id === id);
+    setNotice(
+      ticket
+        ? `${nameOf(project, ticket)} is in ${statusWords[ticket.status]} and no longer appears in this list.`
+        : "The ticket is no longer in this list.",
+    );
+  }
+  useReturnToRow(place, !!result, leftList);
+  const { heading, rowRef } = useRowFocus(
+    shown.slice(0, limit).map((ticket) => ticket.id),
+    (row) => row.querySelector("a")?.focus(),
+    leftList,
   );
   const list = useRef<HTMLUListElement>(null);
   const focusNext = useRef<number>(undefined);
@@ -355,7 +368,7 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
             })}
           >
             {shown.slice(0, limit).map((ticket, index) => (
-              <li key={ticket.id}>
+              <li key={ticket.id} ref={rowRef(ticket.id)}>
                 <TicketRowEditor
                   ticket={ticket}
                   name={nameOf(project, ticket)}

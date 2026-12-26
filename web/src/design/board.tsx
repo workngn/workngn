@@ -6,6 +6,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -403,6 +404,7 @@ export function MoveMenu(props: {
   card: string;
   groups: { name: string; choices: MoveChoice[] }[];
   onMove: (id: string) => void;
+  onOpenChange?: (open: boolean) => void;
   /** Open at the start, for a picture of it. */
   startOpen?: boolean;
 }) {
@@ -412,6 +414,15 @@ export function MoveMenu(props: {
   const button = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const [where, setWhere] = useState<CSSProperties>();
+
+  const report = useEffectEvent((value: boolean) =>
+    props.onOpenChange?.(value),
+  );
+  useLayoutEffect(() => {
+    if (!open) return;
+    report(true);
+    return () => report(false);
+  }, [open]);
 
   // The list is placed on the window, so that a board that scrolls doesn't cut it off.
   useLayoutEffect(() => {

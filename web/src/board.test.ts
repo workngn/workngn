@@ -222,3 +222,22 @@ test("moving out of review clears the decision label before the server replies",
   expect(move("todo")?.awaitingDecision).toBeFalsy();
   expect(before.in_review[0]?.awaitingDecision).toBe(true);
 });
+
+test("when the last filtered card leaves, return to the previous survivor", () => {
+  const left = inColumns(
+    tickets.filter((one) => one.id !== "c"),
+    [],
+  );
+  expect(returnCard(left, "c", cardOrder(columns, "c"))).toBe("b");
+});
+
+test("a live move leaves an open Move menu at its old position until close", () => {
+  const changed = tickets.map((one) =>
+    one.id === "b" ? ticket("b", "done", "a") : one,
+  );
+  const menu = { id: "b", status: "todo", index: 1 } as const;
+  expect(read(inColumns(changed, [], menu))).toBe("todo a,b,c | done x");
+  expect(read(inColumns(changed, []))).toBe("todo a,c | done b,x");
+  const removed = changed.filter((one) => one.id !== "b");
+  expect(read(inColumns(removed, [], menu))).toBe("todo a,c | done x");
+});

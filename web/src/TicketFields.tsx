@@ -455,15 +455,17 @@ export function TicketTexts(props: TextsProps) {
   const [open, setOpen] = useState(() => isTyped(edits.read(ticket.id)));
   const opener = useRef<HTMLButtonElement>(null);
   const closed = useRef(false);
+  const [saved, setSaved] = useState(false);
   const editing = open && !readOnly;
   useEffect(() => {
     if (editing || !closed.current) return;
     closed.current = false;
     opener.current?.focus(); // the button that had the focus is gone
   }, [editing]);
-  function close() {
+  function close(saved = false) {
     closed.current = true;
     setOpen(false);
+    setSaved(saved);
   }
   return (
     <>
@@ -479,6 +481,9 @@ export function TicketTexts(props: TextsProps) {
         {props.navigation}
       </header>
       {middle}
+      <span className="w-hidden-text" role="status">
+        {saved && !editing && "Title and description saved."}
+      </span>
       {editing ? (
         <EditTexts {...props} onClose={close} />
       ) : (
@@ -538,7 +543,7 @@ function Description({ ticket }: { ticket: Ticket }) {
   );
 }
 
-function EditTexts(props: TextsProps & { onClose: () => void }) {
+function EditTexts(props: TextsProps & { onClose: (saved?: boolean) => void }) {
   const { ticket, edits, onSaved, onRefused, onClose } = props;
   const read = () => edits.read(ticket.id);
   const edit = useSyncExternalStore(edits.subscribe, read);
@@ -563,7 +568,7 @@ function EditTexts(props: TextsProps & { onClose: () => void }) {
     if (!here.current) return; // someone else may be using the page by now
     if (saved) onSaved(saved);
     else if (read().problems.other) onRefused();
-    if (saved && !isTyped(read())) onClose();
+    if (saved && !isTyped(read())) onClose(true);
   }
   function decide(choice: () => void) {
     choice();

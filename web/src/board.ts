@@ -17,6 +17,7 @@ export const statuses = Object.keys(statusWords) as Status[];
 export function inColumns(
   tickets: Ticket[],
   moves: Iterable<readonly [string, Spot]>,
+  menu?: { id: string; status: Status; index: number },
 ): Columns {
   const columns = Object.fromEntries(
     statuses.map((status) => [status, [] as Ticket[]]),
@@ -28,6 +29,16 @@ export function inColumns(
   for (const ticket of sorted) columns[ticket.status].push(ticket);
   let all = columns;
   for (const [id, spot] of moves) all = withMove(all, id, spot);
+  // Keep the menu mounted while live updates move the ticket, but never restore a missing ticket.
+  if (menu) {
+    const at = findCard(all, menu.id);
+    if (at && (at.status !== menu.status || at.index !== menu.index))
+      return withMove(
+        all,
+        menu.id,
+        spotAt(all, menu.id, menu.status, menu.index),
+      );
+  }
   return all;
 }
 
@@ -62,9 +73,11 @@ export function returnCard(columns: Columns, id: string, order?: TicketOrder) {
   if (findCard(columns, id)) return id;
   if (!order?.column) return;
   const remaining = new Set(columns[order.column].map((card) => card.id));
-  return order.ids
-    .slice(order.ids.indexOf(id) + 1)
-    .find((row) => remaining.has(row));
+  const index = order.ids.indexOf(id);
+  return (
+    order.ids.slice(index + 1).find((row) => remaining.has(row)) ??
+    order.ids.slice(0, index).findLast((row) => remaining.has(row))
+  );
 }
 
 /** Moves a card by the same rule as the server, see place.go. */
