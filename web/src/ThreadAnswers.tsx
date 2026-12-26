@@ -122,6 +122,17 @@ function useCloseWhenGone(open: boolean, onClose: () => void) {
   }, [open, onClose]);
 }
 
+function MessagePreview({ message }: { message: Message }) {
+  return (
+    <Card soft>
+      <p className="run-question-text">
+        {showHidden(toBox(message.text, message.mentions).text)}
+      </p>
+      <p className="run-question-hint">By {message.author.name}</p>
+    </Card>
+  );
+}
+
 /** Shows exactly what the agent would get, before the person sends it. */
 export function SendQuestion(props: { message: Message; onClose: () => void }) {
   const { message, onClose } = props;
@@ -149,16 +160,7 @@ export function SendQuestion(props: { message: Message; onClose: () => void }) {
           ? "Read it again before you send it."
           : `${when} It's only text, and doesn't permit any command.`
       }
-      detail={
-        !changed && (
-          <Card soft>
-            <p className="run-question-text">
-              {showHidden(toBox(saw, message.mentions).text)}
-            </p>
-            <p className="run-question-hint">By {message.author.name}</p>
-          </Card>
-        )
-      }
+      detail={!changed && <MessagePreview message={message} />}
       keep={changed ? "Close" : "Don't send it"}
       onKeep={onClose}
     >
@@ -214,6 +216,7 @@ export function UseQuestion(props: {
           ? "Read it again before you use it."
           : `${name} gets the text and the name ${message.author.name}, and goes on.`
       }
+      detail={!changed && <MessagePreview message={message} />}
       keep={changed ? "Close" : "Don't use it"}
       onKeep={onClose}
     >

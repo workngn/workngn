@@ -570,8 +570,9 @@ test("a question can say what to know before answering", () => {
       make(Button, { kind: "main" }, "Start"),
     ),
   );
+  const detail = html.match(/aria-describedby="([^"]+)"/)?.[1];
   expect(html).toContain(
-    '<div class="w-question-detail">It costs money.</div><div class="w-buttons">',
+    `<div class="w-question-detail" id="${detail}">It costs money.</div><div class="w-buttons">`,
   );
   expect(html).toMatch(/Start<\/button><button[^>]*>Cancel<\/button>/);
 });

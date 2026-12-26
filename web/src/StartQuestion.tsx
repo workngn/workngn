@@ -216,6 +216,10 @@ function StartQuestion({
           <p>{getsWords(preview.text)}</p>
           {preview.start.workspace && <p>{workspaceWords(preview)}</p>}
           {preview.text.tools && <p>{toolWords(preview.text)}</p>}
+        </>
+      }
+      afterDetail={
+        <>
           <RunModel
             tool={preview.start.tool}
             own={preview.start.model}

@@ -165,7 +165,13 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   await expect(thread(ana)).toContainText("Which account should win?");
   await ana.button("Answer Claude").click();
   await expect(card(ana)).toContainText("Choose an answer.");
+  const choices = card(ana).getByRole("group", {
+    name: "Which account should win? <b>Old</b> ones exist twice.",
+    exact: true,
+  });
+  await expect(choices).toHaveAccessibleDescription(/Choose an answer\./);
   await card(ana).getByRole("radio", { name: "The older one" }).check();
+  await expect(choices).toHaveAccessibleDescription("");
   await card(ana).getByRole("textbox").fill("But ask Bo");
   await ana.button("Answer Claude").click();
   await expect
@@ -188,6 +194,13 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   await reply(ana).hover();
   await reply(ana).getByRole("button", { name: "Use as answer" }).click();
   await expect(reply(ana)).toContainText("Give this reply to Claude");
+  const confirmation = reply(ana).getByRole("group", {
+    name: "Give this reply to Claude as the answer?",
+  });
+  await expect(confirmation.getByText("Keep the newest")).toBeVisible();
+  await expect(confirmation).toHaveAccessibleDescription(
+    /Claude gets the text and the name Bo, and goes on\. Keep the newest By Bo/,
+  );
   await reply(ana)
     .getByRole("group")
     .getByRole("button", { name: "Use as answer" })

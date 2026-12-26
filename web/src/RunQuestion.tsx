@@ -250,7 +250,8 @@ function AnswerForm(
         <p className="run-question-text">{showHidden(question.text)}</p>
         {choices.length > 0 && (
           <OneOf
-            name="Answer"
+            name={showHidden(question.text)}
+            problem={writes ? undefined : problem}
             value={chosen}
             onChange={(next) => {
               if (busy) return;
@@ -266,7 +267,7 @@ function AnswerForm(
             ]}
           />
         )}
-        {writes ? (
+        {writes && (
           <div className={choice ? "run-question-short" : undefined}>
             <LongField
               label={choice ? "Add something, if you like" : "Your answer"}
@@ -277,8 +278,6 @@ function AnswerForm(
               problem={problem}
             />
           </div>
-        ) : (
-          problem && <Note kind="problem">{problem}</Note>
         )}
       </NeedsYouCard>
     </form>
