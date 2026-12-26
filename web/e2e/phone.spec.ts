@@ -2,6 +2,44 @@ import { expect } from "@playwright/test";
 import { numbered } from "./conversation";
 import { startTeam, test } from "./journey";
 import { openMore } from "./more";
+import { threadsOf } from "./thread";
+
+test("Return adds a line in messages, edits and replies on a phone", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  const { writeBox, page } = bo;
+  await writeBox.fill("Lunch");
+  await writeBox.press("Enter");
+  await expect(writeBox).toHaveValue("Lunch\n");
+  await expect(writeBox).toHaveAttribute("enterkeyhint", "enter");
+  await writeBox.pressSequentially("today");
+  await bo.button("Send").tap();
+  await ana.sees("Lunch today");
+
+  const row = bo.message("Lunch today");
+  await openMore(row);
+  await row.getByRole("button", { name: "Edit", exact: true }).tap();
+  const edit = page.getByLabel("Edit message");
+  await expect(edit).toHaveAttribute("enterkeyhint", "enter");
+  await edit.fill("Lunch");
+  await edit.press("Enter");
+  await expect(edit).toHaveValue("Lunch\n");
+  await edit.pressSequentially("tomorrow");
+  await bo.button("Save changes").tap();
+  await ana.sees("Lunch tomorrow");
+
+  const edited = bo.message("Lunch tomorrow");
+  await openMore(edited);
+  await edited.getByRole("link", { name: "Reply" }).tap();
+  const { box } = threadsOf(bo);
+  await box.pressSequentially("@a");
+  await expect(page.getByRole("option", { name: /Ana/ })).toBeVisible();
+  await box.press("Enter");
+  await expect(box).toHaveValue("@Ana ");
+  await box.press("Enter");
+  await expect(box).toHaveValue("@Ana \n");
+});
 
 test("Bo joins and answers on a phone", { tag: "@webkit" }, async ({
   open,

@@ -133,7 +133,13 @@ async function openPerson(
   closers.push(() => context.close());
   watchRequests(context, unsigned);
   if (cable) closers.push(cable.close);
-  return createPerson(name, await context.newPage(), cable, server.setupCode);
+  return createPerson(
+    name,
+    await context.newPage(),
+    cable,
+    server.setupCode,
+    phone,
+  );
 }
 
 /**

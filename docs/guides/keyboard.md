@@ -20,4 +20,6 @@ Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space 
 | Enter, on a card                 | Open the ticket, or put down a card you picked up                                                             |
 | Space, on a card                 | Pick it up unless the home channel is archived. Move with the arrows. Space or Enter drops it. Escape cancels |
 
+On a phone or tablet used by touch alone, Return starts a new line in a message, reply or edit. Tap Send to send a message or reply, or Save changes to finish an edit. If the list of names is open, Return picks the highlighted name.
+
 There are no single-letter shortcuts.

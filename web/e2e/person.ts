@@ -10,6 +10,7 @@ export function createPerson(
   page: Page,
   cable?: Cable,
   setupCode: () => string | undefined = () => undefined,
+  phone = false,
 ) {
   const heading = (text: string) =>
     page.getByRole("heading", { name: text, exact: true });
@@ -48,7 +49,8 @@ export function createPerson(
 
   async function say(text: string) {
     await writeBox.fill(text);
-    await writeBox.press("Enter");
+    if (phone) await button("Send").tap();
+    else await writeBox.press("Enter");
   }
 
   return {
