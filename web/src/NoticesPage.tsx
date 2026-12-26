@@ -86,7 +86,10 @@ export function ThisBrowser(props: {
           </Note>
         )}
         {props.permission === "missing" && (
-          <Note>Notifications don’t work here yet.</Note>
+          <Note>
+            This browser can’t show notifications. To get them, use a browser on
+            a computer or the desktop app.
+          </Note>
         )}
       </div>
       {props.permission === "ask" && (
@@ -142,7 +145,7 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
 
   return (
     <div className="stack">
-      <h2>On all your devices</h2>
+      <h2>Settings for all your devices</h2>
       <p role="status">
         {choice.off && "Notifications from this workspace are off."}
         {!choice.off &&

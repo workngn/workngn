@@ -35,6 +35,8 @@ In a channel you've joined, open "Channel settings". "Notifications" has three c
 
 "Notification settings" at the end of the inbox has them. In a browser, choose "Allow notifications" and give permission when asked. Notifications work only while the workspace is open in a tab or the app. Even in another window, you can hear about mentions, direct messages and ticket assignments. You also hear when a run needs an answer or ends.
 
-- "Pause for a time" keeps them quiet, for example until tomorrow at 8:00. Your inbox still fills.
+- "Pause for a time" keeps them quiet on all your devices, for example until tomorrow at 8:00. Your inbox still fills.
 - You can hide the message's text, so a notification says only that there is a new message.
-- On an insecure connection, the page tells you that browser notifications need HTTPS. They don't work in Android browsers yet.
+- On an insecure connection, the page tells you that browser notifications need HTTPS.
+
+Some phone browsers, including those on Android, can't show notifications from Workngn. Your inbox still keeps everything on your phone. To get notifications, use a browser on a computer or the desktop app.
