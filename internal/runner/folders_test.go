@@ -242,6 +242,23 @@ func TestFoldersWithKeys(t *testing.T) {
 	}
 }
 
+// On Linux, a person can move the folder with the settings of all programs, also out of the home folder.
+func TestFoldersWithMovedKeys(t *testing.T) {
+	w, _ := withFolders(t)
+	moved := filepath.Join(filepath.Dir(w.runner.home), "moved")
+	gitProject(t, filepath.Join(moved, "nvim"))
+	if err := w.allow("APP", filepath.Join(moved, "nvim"), "yes"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("XDG_CONFIG_HOME", moved)
+	if err := w.allow("APP", filepath.Join(moved, "nvim"), "yes"); err == nil || !strings.Contains(err.Error(), "place for keys or passwords") {
+		t.Errorf("%v", err)
+	}
+	if path, err := w.runner.Folder(appID); err == nil {
+		t.Errorf("still allowed: %s", path)
+	}
+}
+
 // On a Mac, one folder can be written in several ways. The list has the way of the disk.
 func TestTheSpellingOfTheDisk(t *testing.T) {
 	t.Parallel()
