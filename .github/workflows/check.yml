@@ -72,8 +72,8 @@ jobs:
         if: always() && github.event_name == 'pull_request'
         run: |
           last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?branch=main&status=completed&per_page=1" \
-            --jq '.workflow_runs[0] | select(.conclusion == "failure" or .conclusion == "timed_out") | .html_url') || exit 0
-          [ -z "$last" ] || echo "::warning title=The nightly check of main is red::This pull request isn't to blame. Somebody should look at $last"
+            --jq '.workflow_runs[0] // empty | select(.conclusion != "success") | .html_url') || exit 0
+          [ -z "$last" ] || echo "::warning title=The nightly check of main is not green::This pull request isn't to blame. Somebody should look at $last"
         env:
           GH_TOKEN: ${{ github.token }}
 
@@ -242,7 +242,8 @@ jobs:
       check: ${{ github.event_name != 'pull_request' && github.event_name != 'push' }} # the attacks take longer
       cache: true
 
-  # Green only if nothing failed and nothing was stopped. A job that was skipped, because the change can't affect it, is fine.
+  # Green only if every job went well, or was skipped because the change can't affect it. Every other word is red, also one that
+  # GitHub's guide doesn't name: a job that found no free computer is "abandoned". Without the first job, nobody knows what to check.
   all:
     name: All checks
     needs: [affected, quick, go-tests, browser, mac, linux]
@@ -252,7 +253,8 @@ jobs:
     steps:
       - run: |
           echo "$RESULTS"
-          ! grep -qE '"result": "(failure|cancelled)"' <<<"$RESULTS"
+          jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "::error::\(.key) didn\u0027t go well: \(.value.result)"' <<<"$RESULTS"
+          jq -e '.affected.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<<"$RESULTS"
         env:
           RESULTS: ${{ toJSON(needs) }}
       # For main after the merge. Only from our own branches: a pull request from outside could change this file, so main
