@@ -103,6 +103,7 @@ setInterval(() => {
     const note = document.getElementById("s-note").textContent;
     // Only this person left before they could read it.
     if (person.includes(" hasty ") && note.startsWith("This isn't")) {
+      if (!button) return; // while the app still looks, "Check again" does nothing
       if (last === "sent") click("s-again");
       last = "done";
       return;
