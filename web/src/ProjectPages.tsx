@@ -7,9 +7,11 @@ import {
 } from "react";
 import {
   Link,
+  Navigate,
   useLocation,
   useMatch,
   useNavigate,
+  useNavigationType,
   useOutlet,
   useParams,
 } from "react-router";
@@ -65,7 +67,7 @@ import type { Tickets } from "./tickets";
 import { useAlone } from "./useAlone";
 import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
-import { ViewSwitch } from "./ViewSwitch";
+import { prefersBoard, ViewSwitch } from "./ViewSwitch";
 import { WorkspaceTitle } from "./WorkspaceTitle";
 import "./projects.css";
 
@@ -387,7 +389,8 @@ type OpenProps = Omit<PageProps, "channels" | "result"> & {
 
 function OpenProject(props: OpenProps) {
   const { base, project, home, api, onSaved, changes } = props;
-  const { search, state } = useLocation();
+  const { pathname, search, state } = useLocation();
+  const navigation = useNavigationType();
   const typed = useSyncExternalStore(changes.subscribe, () =>
     changes.read(project.id),
   );
@@ -416,6 +419,15 @@ function OpenProject(props: OpenProps) {
       <ChannelName channel={home} />
     </Link>
   );
+  const owner = { accountId: props.accountId, workspaceId: props.workspaceId };
+  // Only a link inside the page leads on. Back, a filter and a saved address show the list that they name.
+  if (
+    navigation === "PUSH" &&
+    pathname === address &&
+    !search &&
+    prefersBoard(owner, project.id)
+  )
+    return <Navigate to={`${address}/board`} state={{ ledOn: true }} replace />;
   return (
     <div
       className={
@@ -444,7 +456,7 @@ function OpenProject(props: OpenProps) {
           )}
         </div>
         <div className="project-views">
-          <ViewSwitch address={address} />
+          <ViewSwitch address={address} owner={owner} projectId={project.id} />
           <Link
             className="w-button"
             to={settingsLink}

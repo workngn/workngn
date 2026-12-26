@@ -257,6 +257,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Board and list (F3.5, F3.6, F3.7)**
 - The board has one column for each status. Cards move by dragging or by keyboard, and the order is shared by everyone.
 - "Create ticket" above the board starts a ticket in Todo, and "Add" does so in any column. On a phone, which shows one column, the board opens on one with tickets in it, work before what is over.
+- A project opens as the board or the list, whichever the person chose last in this browser. A saved address shows what it names.
 - The board and list share filters for status, assignee, priority and label. Filters are part of the page address, so they can be shared. On the board, the columns take the place of the filter for the status.
 - Choose several labels to find tickets with any of them. You can also find tickets that nobody has.
 - The list starts with the newest ticket. It can also start with the oldest, or with the highest priority. The address keeps that too.
