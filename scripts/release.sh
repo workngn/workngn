@@ -2,6 +2,7 @@
 # Makes everything that belongs to a version, and tries the upgrade to it. It publishes nothing.
 # Usage: scripts/release.sh 0.1.0 [commit]
 # A number such as 0.1.0-rc.1 makes a trial version, to rehearse 0.1.0, and 0.1.0-beta.3 a beta of it. The desktop app's number stays 0.1.0 for that.
+# 0.1.0-rc.0 is only for the checks of each night. It never becomes a real version.
 # The files go to bin/release/0.1.0. The same commit always gives the same files, on a Mac and on Linux.
 # UPGRADE_FROM is an earlier commit to try the upgrade from. Without it, that is the version before, and also the newest beta.
 set -euo pipefail
@@ -13,7 +14,7 @@ fail() {
 }
 
 version=${1:-}
-[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(rc|beta)\.[1-9][0-9]*)?$ ]] || fail "say which version, such as: scripts/release.sh 0.1.0"
+[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(rc|beta)\.[1-9][0-9]*|-rc\.0)?$ ]] || fail "say which version, such as: scripts/release.sh 0.1.0"
 commit=$(git rev-parse --verify --quiet "${2:-HEAD}^{commit}") || fail "there is no commit ${2:-HEAD}"
 [ -z "$(git status --porcelain)" ] || fail "some changes in this folder aren't committed"
 git cat-file -e "$commit:scripts/release.sh" 2>/dev/null || fail "this commit is from before scripts/release.sh"

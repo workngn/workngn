@@ -151,7 +151,7 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 ## Rehearse it
 
-A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `docs/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later.
+A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `docs/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later. The first trial is `rc.1`. Our checks build `rc.0` each night, and a tag with it is refused.
 
 - **As a draft,** only people who can change the repository see it. Delete it afterwards, and its tag. This can't be undone:
 
