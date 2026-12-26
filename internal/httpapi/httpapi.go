@@ -86,6 +86,14 @@ type requestWriter struct {
 	request      *http.Request
 	mux          *http.ServeMux
 	change, pack bool
+	unavailable  *atomic.Bool // whether the answer was 503
+}
+
+func (w requestWriter) WriteHeader(status int) {
+	if status == http.StatusServiceUnavailable && w.unavailable != nil {
+		w.unavailable.Store(true)
+	}
+	w.ResponseWriter.WriteHeader(status)
 }
 
 func (w requestWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
@@ -109,14 +117,15 @@ func (s server) handler() http.Handler {
 		// Answers are for one person, so no browser and no proxy may keep them. A request can choose otherwise.
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", "Accept-Encoding")
-		reply := requestWriter{ResponseWriter: w, request: r, mux: mux, lastFull: lastFull, pack: mayPack(r)}
+		reply := requestWriter{ResponseWriter: w, request: r, mux: mux, lastFull: lastFull, pack: mayPack(r), unavailable: new(atomic.Bool)}
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 			reply.change = true
 		}
 		start := time.Now()
 		checked.ServeHTTP(reply, r)
-		if took := time.Since(start); took >= time.Second {
+		// Whoever waited for a database that doesn't answer isn't slow. The log already says what is wrong.
+		if took := time.Since(start); took >= time.Second && !reply.unavailable.Load() {
 			if method, pattern := requestRoute(reply); !waitsForOthers(pattern) {
 				slog.Warn("slow request", "method", method, "pattern", pattern, "duration", took)
 			}

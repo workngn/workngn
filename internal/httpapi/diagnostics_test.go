@@ -24,6 +24,7 @@ import (
 	"workbench/internal/accounts"
 	"workbench/internal/ai"
 	"workbench/internal/computers"
+	"workbench/internal/database"
 	"workbench/internal/files"
 	"workbench/internal/workspaces"
 )
@@ -207,12 +208,15 @@ func TestServerLogUpload(t *testing.T) {
 	}
 }
 
-func TestServerLogHealth(t *testing.T) {
+// internal/database says once that the database is away, and once that it's back. Both lines keep what they say.
+func TestServerLogOutage(t *testing.T) {
 	log := diagnostics(t)
-	s := server{db: fakeDB{func(context.Context) error { return errors.New(marked) }}}
-	s.handler().ServeHTTP(httptest.NewRecorder(), httptest.NewRequest("GET", "/api/v1/health", nil))
-	if line := log.String(); strings.Contains(line, "MARK") || !strings.Contains(line, "database unavailable") || !strings.Contains(line, "check the database") {
-		t.Error("missing safe database diagnosis")
+	slog.Error("database unavailable", "cause", database.Cause("it doesn't answer"))
+	slog.Info("database available again")
+	for _, want := range []string{`msg="database unavailable" kind=database cause="it doesn't answer" next="check the database`, `msg="database available again" kind=database`} {
+		if !strings.Contains(log.String(), want) {
+			t.Errorf("missing %s in %s", want, log)
+		}
 	}
 }
 
