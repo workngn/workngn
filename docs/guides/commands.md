@@ -10,7 +10,7 @@ order: 3
 
 ## Commands
 
-Run them in the project's folder. On Linux, put `sudo` in front.
+Run them in the folder with `compose.yaml`. On Linux, put `sudo` in front.
 
 | What                         | Command                                      |
 | ---------------------------- | -------------------------------------------- |
@@ -23,7 +23,7 @@ Run them in the project's folder. On Linux, put `sudo` in front.
 
 ## Reset a password
 
-The server needs `PUBLIC_URL`, the address where people open Workngn. Set it in `.env` in the project's folder. If you skipped this file for a local test, create it with the line `PUBLIC_URL=http://localhost:8080`. Run `docker compose up -d --wait` to apply the change.
+The server needs `PUBLIC_URL`, the address where people open Workngn. Set it in the file `.env`, in the same folder. If you skipped this file for a local test, create it with the line `PUBLIC_URL=http://localhost:8080`. Run `docker compose up -d --wait` to apply the change.
 
 Replace `ana@example.com` with the person's email address.
 
