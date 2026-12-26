@@ -20,7 +20,38 @@ chat.example.com {
 
 Then run `sudo systemctl reload caddy`. Caddy gets the certificate by itself, if your address leads to this computer and the ports 80 and 443 are open to the internet. If the page doesn't open after a minute, `sudo journalctl -u caddy --since -10min` says why.
 
-With another program, let it pass on live connections (WebSocket), set `X-Forwarded-Proto`, and add the visitor's address at the end of `X-Forwarded-For`.
+Caddy does the rest by itself. Set up another program, also called a proxy, so that it:
+
+- passes on live connections (WebSocket), and leaves a quiet one open for at least 60 seconds. The server gives a sign of life every 25 seconds
+- passes on the host exactly as the browser sent it (`Host`), without adding or removing a port. Otherwise the page opens, but new messages come late
+- allows uploads of at least 25 MB, the most that one file can have
+- sets `X-Forwarded-Proto`, and adds the visitor's address at the end of `X-Forwarded-For`
+
+For nginx, this does all of it. Replace the name, the two paths of your certificate, and the port if you changed it:
+
+```
+server {
+	listen 443 ssl;
+	server_name chat.example.com;
+	ssl_certificate /path/to/certificate.pem;
+	ssl_certificate_key /path/to/key.pem;
+
+	client_max_body_size 25m;
+
+	location / {
+		proxy_pass http://127.0.0.1:8080;
+		proxy_http_version 1.1;
+		proxy_set_header Upgrade $http_upgrade;
+		proxy_set_header Connection "upgrade";
+		proxy_set_header Host $http_host;
+		proxy_set_header X-Forwarded-Proto $scheme;
+		proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+		proxy_read_timeout 60s;
+	}
+}
+```
+
+**Not tried yet:** this example with a real nginx. It follows nginx's own guide. `sudo nginx -t` checks the file, and `sudo systemctl reload nginx` starts using it.
 
 Then tell the server to believe that program. Otherwise everyone behind it shares one limit: after 20 failed sign-ins, all of them have to wait. In Docker, the program appears under an address of Docker's own. This command shows the gateway IP.
 
