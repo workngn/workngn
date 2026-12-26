@@ -121,7 +121,11 @@ impl Links {
 
 /// A fixed name for the place where the sign-in for one server is kept, apart from other servers.
 pub fn storage(server: &Url) -> [u8; 16] {
-    let whole = Sha256::digest(server.origin().ascii_serialization().as_bytes());
+    storage_for(server, channel::APART)
+}
+
+fn storage_for(server: &Url, app: &str) -> [u8; 16] {
+    let whole = Sha256::digest((server.origin().ascii_serialization() + app).as_bytes());
     std::array::from_fn(|i| whole[i])
 }
 
@@ -235,7 +239,7 @@ mod tests {
             assert_eq!(link(harmful, &home), Link::Nowhere, "{harmful}");
         }
         assert_eq!(link(&format!("workngn://chat.example.com/w/{}", "x".repeat(2000)), &home), Link::Nowhere);
-        for other in ["workngn", "workngn-beta", "workngn-canary"].into_iter().filter(|kind| *kind != channel::LINK) {
+        for other in ["workngn", "workngn-beta", "workngn-canary", "workngn-pull"].into_iter().filter(|kind| *kind != channel::LINK) {
             assert_eq!(super::link(&format!("{other}://chat.example.com/w/1"), &home), Link::Nowhere, "{other}");
         }
     }
@@ -251,6 +255,9 @@ mod tests {
     #[test]
     fn keeps_servers_apart() {
         let one = storage(&url("https://a.example/w/1"));
+        // Without this place, everybody would have to sign in again after an update.
+        assert_eq!(storage_for(&url("https://a.example/"), "")[..], Sha256::digest(b"https://a.example")[..16]);
+        assert_ne!(storage_for(&url("https://a.example/"), "Workngn Pull Request 1"), storage_for(&url("https://a.example/"), "Workngn Pull Request 2"));
         assert_eq!(one, storage(&url("https://a.example/")));
         assert_ne!(one, storage(&url("https://b.example/")));
         assert_ne!(one, storage(&url("https://a.example:444/")));

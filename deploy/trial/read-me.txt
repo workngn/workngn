@@ -51,8 +51,10 @@ again. The version before goes into the folder "Earlier versions".
 TRY ONE PULL REQUEST
 Double-click "Update Workngn Trial" and type its number. It gets a folder and data of its own, beside
 this one, and runs at 127.0.0.1:8481. You begin with an empty workspace, and yours isn't touched.
-That counts only for the browser. The app in that folder opens the same data as your usual app, and can
-change it so that your usual app can't open it any more. So don't open it if you need what is there.
+The app in that folder is another one too, such as "Workngn Pull Request 549". Its window says so. It
+keeps its data in "Workngn Local Pull", in a folder with that number, and never opens what is in your
+usual app. Only one app of a pull request can run at a time.
+Write nothing secret there. Agents of an older Workngn on this Mac don't know that they have to stay away.
 
 GO BACK TO AN EARLIER VERSION
 This is only for the workspace in the browser. What you wrote since the update isn't in the earlier

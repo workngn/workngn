@@ -1,5 +1,5 @@
 // Package area keeps the programs that the runner starts away from every Workngn that runs on this same
-// computer: its database, files, backups and key, and the port of its page. There can be three, one for each app. Only a Mac can have one so far.
+// computer: its database, files, backups and key, and the port of its page. There can be several, one for each app. Only a Mac can have one so far.
 // As long as there is none, nothing changes.
 //
 // Every program names its area, or it doesn't start, see process.Command. So nobody can forget it.

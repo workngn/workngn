@@ -14,6 +14,7 @@ func TestRunnerNameByChannel(t *testing.T) {
 	for _, build := range []struct{ version, name string }{
 		{"0.1.0-beta.1", "workbench-runner-beta"},
 		{"0.1.0-canary.1", "workbench-runner-canary"},
+		{"0.1.0-pull.549", "workbench-runner-pull"},
 		{"0.1.0", "workbench-runner"},
 	} {
 		t.Run(build.version, func(t *testing.T) {

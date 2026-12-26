@@ -57,8 +57,8 @@ type Runner struct {
 	transport http.RoundTripper // nil is the normal one. A test uses its own
 }
 
-// ProgramName is also the settings folder, so Beta and Canary each keep their own settings.
-// The package keyplaces knows all three folders.
+// ProgramName is also the settings folder, so Beta, Canary and the test builds of pull requests keep their own settings.
+// The package keyplaces knows all of these folders.
 func ProgramName() string {
 	if channel := buildinfo.Channel(); channel != "" {
 		return "workbench-runner-" + channel

@@ -2,7 +2,7 @@
 # Packs the built app into the file that people download: a disk image with the app and a link to the
 # Applications folder. build.sh and sign.sh call it. Not Tauri's own packer, because that one moves windows in the Finder.
 set -euo pipefail
-target=$1 name=$2 title=${3:-Workngn} # "Workngn Beta" and "Workngn Canary" are apps of their own
+target=$1 name=$2 title=${3:-Workngn} # "Workngn Beta" and "Workngn Canary" are apps of their own, and so is "Workngn Pull Request 549"
 here=$(cd "$(dirname "$0")" && pwd)
 app=$target/release/bundle/macos/$title.app
 info() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
@@ -10,6 +10,8 @@ case $title in
 Workngn) id=ai.workngn.desktop end= ;;
 "Workngn Beta") id=ai.workngn.desktop.beta end=-beta ;;
 "Workngn Canary") id=ai.workngn.desktop.canary end=-canary ;;
+"Workngn Pull Request "*) id=ai.workngn.desktop.pull end=-pull ;;
+*) echo "This isn't one of our apps."; exit 1 ;;
 esac
 [ "$(info CFBundleIdentifier)" = "$id" ] || { echo "This isn't the real app."; exit 1; }
 codesign --verify --deep --strict "$app"
@@ -20,7 +22,7 @@ done
 case $kind in arm64) kind=apple ;; x86_64) kind=intel ;; *) kind=mac ;; esac
 [ "$name" = - ] && end=-unsigned || end=
 mkdir -p "$target/installer"
-ready=$target/installer/${title/ /-}-$(info CFBundleShortVersionString)-$kind$end.dmg
+ready=$target/installer/${title// /-}-$(info CFBundleShortVersionString)-$kind$end.dmg
 rm -f "$ready"
 
 # Only the finished file gets its name, because the name says whether it's signed.

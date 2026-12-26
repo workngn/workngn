@@ -29,6 +29,9 @@ func SourceOf(version string) string {
 	if version == "dev" {
 		return project
 	}
+	if number := PullOf(version); number != "" {
+		return project + "/pull/" + number
+	}
 	if _, count, ok := strings.Cut(version, "-canary."); ok {
 		return project + "/tree/canary-" + count
 	}
@@ -38,17 +41,27 @@ func SourceOf(version string) string {
 	return project + "/tree/v" + version
 }
 
-// Channel is the one of this program: "beta", "canary" or empty.
+// Channel is the one of this program: "beta", "canary", "pull" or empty.
 func Channel() string { return ChannelOf(Version) }
 
-// ChannelOf is "beta" for a version such as 0.1.0-beta.3, "canary" for one such as 0.1.0-canary.812, and otherwise empty.
+// ChannelOf is "beta" for a version such as 0.1.0-beta.3, "canary" for one such as 0.1.0-canary.812, "pull" for the test
+// build of a pull request, such as 0.1.0-pull.549, and otherwise empty.
 func ChannelOf(version string) string {
-	for _, channel := range []string{"beta", "canary"} {
+	for _, channel := range []string{"beta", "canary", "pull"} {
 		if strings.Contains(version, "-"+channel+".") {
 			return channel
 		}
 	}
 	return ""
+}
+
+// PullOf is the number of the pull request that a test build was made from, and otherwise empty.
+func PullOf(version string) string {
+	_, number, _ := strings.Cut(version, "-pull.")
+	if strings.Trim(number, "0123456789") != "" {
+		return "" // it becomes the name of a folder
+	}
+	return number
 }
 
 // commit is empty if the program wasn't built from exactly one, for example with changes that aren't committed.

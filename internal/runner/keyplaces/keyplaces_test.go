@@ -10,7 +10,7 @@ import (
 // other way round.
 func TestEveryAppIsClosedInEveryBuild(t *testing.T) {
 	all := In("/home/ana")
-	for _, ending := range []string{"", "-beta", "-canary"} {
+	for _, ending := range []string{"", "-beta", "-canary", "-pull"} {
 		for _, folder := range []string{".config", "Library/Application Support"} {
 			for _, place := range []string{"workbench-runner" + ending, "workbench-runner" + ending + "/computer.json"} {
 				if path := filepath.Join("/home/ana", folder, place); !slices.Contains(all, path) {
@@ -19,7 +19,7 @@ func TestEveryAppIsClosedInEveryBuild(t *testing.T) {
 			}
 		}
 	}
-	for _, ending := range []string{"", ".beta", ".canary"} {
+	for _, ending := range []string{"", ".beta", ".canary", ".pull"} {
 		for _, folder := range []string{"Library/WebKit", "Library/HTTPStorages", ".local/share"} {
 			if path := filepath.Join("/home/ana", folder, "ai.workngn.desktop"+ending); !slices.Contains(all, path) {
 				t.Error("open:", path)
@@ -31,7 +31,7 @@ func TestEveryAppIsClosedInEveryBuild(t *testing.T) {
 // Whoever can write into an app's or a runner's settings could approve folders, also those of another of our apps.
 func TestOurOwnPlacesAreThoseOfEveryApp(t *testing.T) {
 	own := OurOwn("/home/ana")
-	for _, ending := range []string{"", "beta", "canary"} {
+	for _, ending := range []string{"", "beta", "canary", "pull"} {
 		app, runner := "ai.workngn.desktop", "workbench-runner"
 		if ending != "" {
 			app, runner = app+"."+ending, runner+"-"+ending
@@ -45,8 +45,8 @@ func TestOurOwnPlacesAreThoseOfEveryApp(t *testing.T) {
 	}
 }
 
-// Three apps, three folders, three ports, and every list closes all of them.
-func TestAllThreeAreClosed(t *testing.T) {
+// Four apps, four folders, four ports, and every list closes all of them.
+func TestAllFourAreClosed(t *testing.T) {
 	t.Parallel()
 	const home = "/Users/ana"
 	folders, ports := map[string]bool{}, map[int]bool{}
@@ -56,8 +56,8 @@ func TestAllThreeAreClosed(t *testing.T) {
 			t.Errorf("%s stays open", place.Folder)
 		}
 	}
-	if len(folders) != 3 || len(ports) != 3 || len(locals) != 3 {
-		t.Errorf("not three: %v, %v", folders, ports)
+	if len(folders) != 4 || len(ports) != 4 || len(locals) != 4 {
+		t.Errorf("not four: %v, %v", folders, ports)
 	}
 	if beta := Local(home, "beta"); beta.Folder != filepath.Join(home, "Library/Application Support/Workngn Local Beta") || beta.Port != 8471 {
 		t.Errorf("%v", beta)

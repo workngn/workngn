@@ -3494,10 +3494,10 @@ export interface components {
             channel?: components["schemas"]["RunnerChannel"];
         };
         /**
-         * @description Only for a runner of Workngn Beta or Canary, whose program has another name, such as workbench-runner-beta. Missing for every other one
+         * @description Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workbench-runner-beta. Missing for every other one
          * @enum {string}
          */
-        RunnerChannel: "beta" | "canary";
+        RunnerChannel: "beta" | "canary" | "pull";
         RunnerTools: {
             git: components["schemas"]["GitState"];
             /** @description Only if Git is too old */
