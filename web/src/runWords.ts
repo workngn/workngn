@@ -131,6 +131,10 @@ export function runWords(
   accountId: string,
   computers: Computer[],
 ): string {
+  const notice =
+    run.textChanged && !run.stopping
+      ? ` The ticket changed since ${run.agent.name} started, and ${run.agent.name} doesn't know that. To tell it, write in the thread and choose “Send to ${run.agent.name}” there.`
+      : "";
   switch (run.state) {
     case "waiting":
       if (run.computerChanged)
@@ -145,12 +149,11 @@ export function runWords(
         ? folderWords(agent.computerName, agent.ownerName, ticket)
         : waitingWords(run, agent, accountId, computers);
     case "working":
-      if (isAway(run, agent)) return awayWords(run, agent, ticket);
-      return run.stopping
-        ? "It was asked to stop, and ends in a moment."
-        : "It works on this ticket now.";
+      if (isAway(run, agent)) return awayWords(run, agent, ticket) + notice;
+      if (run.stopping) return "It was asked to stop, and ends in a moment.";
+      return `It works on this ticket now.${notice}`;
     case "paused":
-      return pausedWords(run, agent);
+      return pausedWords(run, agent) + notice;
     case "finished":
       return "It says that it has finished.";
     default:

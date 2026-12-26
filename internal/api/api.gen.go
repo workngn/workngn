@@ -2148,7 +2148,7 @@ type AgentRun struct {
 	Summary *RunSummary `json:"summary,omitempty"`
 	TakenAt *time.Time  `json:"takenAt,omitempty"`
 
-	// TextChanged It waits, because someone changed the title or the description after the starter's yes
+	// TextChanged Someone changed the title or the description after the starter's yes. A run that waits doesn't start because of it. One that has begun works with the earlier text
 	TextChanged bool `json:"textChanged"`
 
 	// Tool What the agent worked with. Missing for Claude Code

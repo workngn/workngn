@@ -4005,7 +4005,7 @@ export interface components {
             needsFolder: boolean;
             /** @description It waits, because the agent moved to another computer after the starter's yes */
             computerChanged: boolean;
-            /** @description It waits, because someone changed the title or the description after the starter's yes */
+            /** @description Someone changed the title or the description after the starter's yes. A run that waits doesn't start because of it. One that has begun works with the earlier text */
             textChanged: boolean;
             /**
              * Format: date-time

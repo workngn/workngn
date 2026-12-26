@@ -389,3 +389,14 @@ test("after its agent was archived, a run says how another one can take over", (
     "",
   );
 });
+
+test("a changed ticket says how to tell the agent until the run ends", () => {
+  const words = (state: Run["state"], textChanged: boolean) =>
+    runWords({ ...run, state, textChanged }, agent, "PAY-1", "me", []);
+  const notice =
+    "The ticket changed since Claude started, and Claude doesn't know that. To tell it, write in the thread and choose “Send to Claude” there.";
+  for (const state of ["working", "paused"] as const) {
+    expect(words(state, true)).toBe(`${words(state, false)} ${notice}`);
+  }
+  expect(words("finished", true)).toBe("It says that it has finished.");
+});
