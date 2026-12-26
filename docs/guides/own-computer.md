@@ -84,7 +84,7 @@ Your email address and password are those of that date too. If you had none yet,
 
 ## When an update changes your data
 
-At "Updating your data…" leave Workngn open. This can take a while. Workngn saves and checks a backup first. It changes a copy and uses it only if the update succeeds. If a new version doesn't have to change your data, it makes no backup.
+At "Updating your data…" leave Workngn open. With a lot of data, this can take ten minutes. Workngn saves and checks a backup first. It changes a copy and uses it only if the update succeeds. If a new version doesn't have to change your data, it makes no backup.
 
 Workngn keeps the last three backups from before updates and the last three from before going back to an older version.
 
