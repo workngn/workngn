@@ -10,6 +10,7 @@ export type TicketOrder = ReturnType<typeof ticketOrder> & {
   read?: string; // the ticket that is open, which stays open even if it leaves My work
   column?: Status;
   search?: string;
+  find?: string; // what was typed on My work, which never stands in an address
   older?: boolean;
   limit?: number;
 };

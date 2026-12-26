@@ -6,6 +6,7 @@ import type { Live } from "./live";
 import { MyWorkRoute } from "./MyWorkPage";
 import type { Members } from "./members";
 import type { Project } from "./projects";
+import { remembered } from "./remembered";
 import { step, workOrder } from "./ticketOrder";
 import type { Tickets } from "./tickets";
 
@@ -39,18 +40,23 @@ vi.mock("./useAnswer", () => ({
     ask === api.mine ? { ok: true, tickets } : { ok: true, runs: waiting() },
   ],
 }));
-function page(query: string) {
+const me = { accountId: "me", workspaceId: "1" };
+function page(query: string, words?: string) {
+  const find = words && remembered.savePage(me, words);
   return renderToStaticMarkup(
     createElement(
       MemoryRouter,
-      { initialEntries: [`/my-work${query}`] },
+      {
+        initialEntries: [
+          { pathname: "/my-work", search: query, state: { find } },
+        ],
+      },
       createElement(MyWorkRoute, {
         base: "/w/1",
         members: {} as Members,
         inside: vi.fn(),
         channels: [],
-        accountId: "me",
-        workspaceId: "1",
+        ...me,
         live: {} as Live,
         api,
         projects: { ok: true, projects },
@@ -58,16 +64,16 @@ function page(query: string) {
     ),
   );
 }
-test("nine tickets stay visible even if the address has an old filter", () => {
+test("nine tickets stay visible even if an old filter is kept", () => {
   waiting.mockReturnValueOnce([]);
-  const html = page("?q=missing");
+  const html = page("", "missing");
   expect(html).not.toContain("Find a ticket");
   expect(html).not.toContain("Clear filters");
   expect(html).toContain("Todo (8)");
   expect(html).toContain("Backlog (1)");
 });
 test("My work counts waiting runs with tickets and filters both by project, priority and folded text", () => {
-  const html = page("?q=CAFE&project=PAY&priority=urgent");
+  const html = page("?project=PAY&priority=urgent", "CAFE");
   expect(html).toContain("Find a ticket");
   expect(html).toContain("PAY (2)");
   expect(html).toContain("CAT (8)");
@@ -77,11 +83,11 @@ test("My work counts waiting runs with tickets and filters both by project, prio
   expect(html).toContain("Change PAY-1");
   expect(html).not.toContain("Change PAY-12");
   expect(html).not.toContain("Other");
-  expect(page("?q=pay-12")).not.toContain("Backlog");
+  expect(page("", "pay-12")).not.toContain("Backlog");
   expect(page("?project=CAT")).not.toContain("Ready?");
   expect(page("?priority=low")).toContain("Todo (8)");
   expect(page("?priority=low")).not.toContain("Ready?");
-  expect(page("?q=missing")).toContain("Clear filters");
+  expect(page("", "missing")).toContain("Clear filters");
 });
 test("My work saves only the filtered tickets, in group order across projects", () => {
   page("");
@@ -98,7 +104,7 @@ test("My work saves only the filtered tickets, in group order across projects", 
     "8",
     "0",
   ]);
-  page("?q=CAFE");
+  page("", "CAFE");
   expect(keep.mock.lastCall?.[0].work).toEqual([tickets[0]]);
   const order = workOrder(work.slice(-3), "7");
   const middle = step(order, 1);
