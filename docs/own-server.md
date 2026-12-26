@@ -42,7 +42,7 @@ You need a computer with [Docker](https://docs.docker.com/engine/install/) and i
 
 6. Open the last link after "Open this link to create the first one", fill in the form, and choose "Create account". The link works for one account. If you restart the server before that, use the new link. You can also open the address by hand and type the "Setup code" that stands below the link.
 
-7. Name your workspace and choose "Create workspace". With a real address, the page then offers an invite link. Otherwise open "Members" and choose "Create invite link". By default, a new person needs an invite link.
+7. Name your workspace and choose "Create workspace". An example opens, and you can go on from there. At an address only this computer can reach, such as `localhost`, Workngn skips the invite page. Otherwise choose "Copy link" and then "Go on", or "Not now". You can make a link later under "Members", with "Create invite link". By default, a new person needs one.
 
 Whoever can run the server commands can administer it. The first account has no special rights on the page. Whoever creates a workspace owns it.
 
@@ -157,7 +157,7 @@ docker compose run --rm -T server restore < "$BACKUP" &&
 docker compose up -d --wait
 ```
 
-Write the name of your backup in the first line. If something fails, the server doesn't start. A damaged or cut-off backup is refused. If the server can't tell whether the database was restored, it leaves the files in place.
+Write the name of your backup in the first line. With the small file, `docker compose build` says "No services to build", here and below. That's fine. If something fails, the server doesn't start. A damaged or cut-off backup is refused. If the server can't tell whether the database was restored, it leaves the files in place.
 
 **On the same computer,** make another backup of the current data, even if something is wrong with it. Keep the older backups too. If the new backup reports missing uploads, look for them in the older ones before deleting anything. If it fails, don't rely on it.
 
@@ -314,6 +314,8 @@ docker compose up -d --wait
 | What did the server say? | `docker compose logs server` |
 | Help someone who forgot their password | `docker compose exec server workngn reset-link ana@example.com` |
 | Stop it, and keep everything | `docker compose down` |
+
+The link for a new password needs `PUBLIC_URL` in `.env`. If you left the file out for a try on this computer, create it with the line `PUBLIC_URL=http://localhost:8080` and run `docker compose up -d --wait`. Send the link only to that person. It works once, for an hour.
 
 **Never add `-v` to `docker compose down`.** It deletes every message and file.
 
