@@ -326,29 +326,29 @@ The code is in [files.go](../internal/files/files.go), and the requests are in [
 - **Who can open one:** whoever can see its message at that moment, by the rule in "Who can see a channel". An unsent file is only for its uploader. Everyone else gets the same answer as for a file that doesn't exist, so a copied link gives nothing away. API responses use `Cache-Control: no-store`. The file ID serves as the `ETag` so an interrupted download can resume.
 - **Nothing uploaded runs in our site:** the server looks at the content, never at the name. PNG, JPEG, GIF, WebP and PDF may open in the browser. Everything else, web pages and SVG included, is only downloaded. A PDF only opens in its own tab, never inside our page, because its script could ask for a password there. If you add a type, make sure that it can't contain a script.
 - **The size of a picture** comes with it, as people see it, so the page can keep its place free. [pictures.go](../internal/files/pictures.go) reads it from the header and never unpacks the picture. A picture without a usable size is only downloaded.
-- **A picture forgets its place:** after the upload and before anyone can open the file, [place.go](../internal/files/place.go) writes zeros or spaces over the place where it was taken. The file keeps its length and nothing in it moves, so a damaged or unusual picture is never cut. What it can't read, it doesn't change. [features.md](features.md) says which files are covered. The check runs only on upload.
+- **A picture forgets its place:** after the upload and before anyone can open the file, [place.go](../internal/files/place.go) writes zeros or spaces over the place where it was taken. The file keeps its length and nothing in it moves, so a damaged or unusual picture is never cut. A note in a JPEG, PNG or WebP that it can't read for certain goes as a whole, apart from the turn. [features.md](features.md) says which files are covered. The check runs only on upload.
 - **Nothing is left over:** the line is written before the content, and deleted after it. Deleting a message closes its files in the same step, and then deletes the contents. If that fails, the hourly clean-up does it. It also deletes uploads that nobody sent within a day. Someone who is removed from the workspace loses their unsent files, and what they sent stays.
 - **The limit:** an upload counts from its start, with the size that the browser announced. So many at once can't pass the limit together. Each person can have 20 unsent files. After that, those older than an hour give way.
 - **A message can have files and no text.** Whatever shows or sends on a message's text must also use the names of its files. A summary gets the names, never the contents.
 
 ## How an export is made
 
-An owner downloads the public part of a workspace as one zip file ([export.go](../internal/export/export.go)). It's made to be passed on, so these rules matter:
+An owner downloads the public part of a workspace as one zip file ([export.go](../internal/export/export.go)). It's made to be passed on:
 
-- **It never asks what the owner can see.** Owners are in private channels too. So it doesn't use `visible_channels`. Each query says itself that the channel must be public, and for a ticket both its project's channel and the one of its thread.
+- **It never asks what the owner can see.** Owners can be in private channels too. So it doesn't use `visible_channels`. Each query says itself that the channel must be public, and for a ticket both its project's channel and the one of its thread.
 - **It doesn't tell that something private exists.** What it leaves out is always the same sentence, without a number. A link to a hidden ticket is just missing.
-- **The texts are from one moment** and wait in a temporary file, so a slow download doesn't keep the database busy. The files follow one by one. Before each one, the server looks again whether it's still public and the person is still an owner.
-- **Half an export never looks complete:** after an error the server breaks the connection, and the browser says that the download failed.
+- **The texts are from one moment** and wait in a temporary file, so a slow download doesn't keep the database busy. The files follow one by one. Before each one, the server looks again whether the person is still an owner, which otherwise ends the download, and whether the file is still public. `missing-files.txt` lists the skipped ones.
+- **Half an export never looks complete:** once the download has begun, an error breaks the connection, and the browser says that the download failed.
 
 If you add something that belongs to a channel or a ticket, decide whether it belongs in here too.
 
 ## How a workspace is deleted
 
-- **Deleting removes everybody at one moment.** Every member's `removed_at` gets the same time as the workspace's `deleted_at`. So the checks that keep a removed person out also close the workspace, for requests, live connections and computers. There is no second check that a new request could forget.
-- **Computers, invite links, keys and secrets go at once,** in the same transaction, and runs stop.
+- **Deleting removes everybody at one moment.** Every present member's `removed_at` gets the same time as the workspace's `deleted_at`. So the checks that keep a removed person out also close the workspace, for requests, live connections and computers. There is no second check that a new request could forget.
+- **Connections of computers, invite links, keys and secrets go at once,** in the same transaction. The next check of the runs stops them.
 - **Bringing it back** lets in only the people who were removed at exactly that moment. Whoever had left before stays out.
-- **After 30 days it is erased.** The hourly clean-up, which also runs at each start, first marks the workspace, so that nobody can bring it back any more. Then it deletes the contents of the files, and last everything in the database at once. After a stop in the middle, it goes on where it was.
-- **A new table goes with its workspace** through `ON DELETE CASCADE`. A foreign key without it has to be `DEFERRABLE`, because the tables point at each other. `TestEveryTableGoesWithItsWorkspace` fails when a table is forgotten.
+- **After 30 days it is erased.** The hourly clean-up, which also runs at each start, first marks the workspace, so that nobody can bring it back any more. Then it deletes each file's content and its line, and once no file is left, everything else in the database at once. After a stop in the middle, it goes on where it was.
+- **A new table goes with its workspace** through `ON DELETE CASCADE`. A foreign key to such a table without any `ON DELETE` has to be `DEFERRABLE`, because the tables point at each other. `TestEveryTableGoesWithItsWorkspace` fails when a table is forgotten.
 
 The code is in [delete.go](../internal/workspaces/delete.go).
 
@@ -690,7 +690,7 @@ The tabs of a browser share the same session cookies. So when Bo signs out and C
 - **A late answer can't sign out the next person.** Every session has a cookie with a name of its own ([sessions.go](../internal/httpapi/sessions.go)), so an answer to Bo's old page can only change Bo's cookie. On the page, an answer to a form that is gone is ignored ([useSubmit.ts](../web/src/useSubmit.ts)).
 - **A browser has one session.** Signing in ends the one before, on the server too, and its live connections close at once. A wrong password ends nothing.
 - **A new page can't forget it.** `connect` in [client.ts](../web/src/api/client.ts) needs the account ID, or `null` for a public request. `sendFile` in the same file adds the header to uploads. A test finds code that goes around it. [journey.ts](../web/e2e/journey.ts) checks the ID on requests that need it.
-- **Nothing of Bo stays in the browser.** What the page stores about a person goes through [remembered.ts](../web/src/remembered.ts) and has their ID and the workspace's in its key. [App.tsx](../web/src/App.tsx) deletes it in every open tab as soon as that tab knows that Bo is out, and [SignedIn.tsx](../web/src/SignedIn.tsx) when Bo loses a workspace. The history of the browser can't be cleaned, so names of people and searches don't belong into an address, a title or the state of a page. Files are sent with `no-store`, like every other answer, so only the server decides who sees one. `Clear-Site-Data` wouldn't do: it needs HTTPS, and only reaches the browser that sends the request.
+- **Nothing of Bo stays stored in the browser.** What the page stores about a person goes through [remembered.ts](../web/src/remembered.ts) and has their ID and the workspace's in its key. [App.tsx](../web/src/App.tsx) deletes it in every open tab as soon as that tab knows that Bo is out, and [SignedIn.tsx](../web/src/SignedIn.tsx) when Bo loses a workspace. The history of the browser can't be cleaned, so names of people and searches don't belong into an address, a title or the state of a page. Files are sent with `no-store`, like every other answer, so only the server decides who sees one. `Clear-Site-Data` wouldn't do: it needs HTTPS, and only reaches the browser that sends the request.
 - **Bo's old tab** closes Bo's page and says that Cy signed in. Cy can go on as Cy, or Bo can sign in again. What Bo hadn't sent stays in that tab's memory, and only Bo sees it again: [unsaved.ts](../web/src/unsaved.ts). Closing or reloading the tab ends it, so the browser asks first if anything there isn't sent or saved. Signing out in that tab ends it too, after a question. It finds what is typed in a form's fields only if React doesn't control them. So a form whose fields have a `value` keeps its text there itself, as [projectChanges.ts](../web/src/projectChanges.ts) and [newTickets.ts](../web/src/newTickets.ts) do.
 
 ## Workngn on one computer
@@ -710,7 +710,7 @@ None opens, moves or updates the data of another one. If another program has the
 
 | In the folder | What it is |
 |---|---|
-| `port` | The port of the page. It's there before everything else. With the port of another app in it, nothing starts |
+| `port` | The port of the page. Only `lock` is there before it. With the port of another app in it, nothing starts |
 | `lock` | Held while it runs. It says `serves` while the page answers. A second start reads that, names the address and ends. It never asks at the port, because another program can have it while the first one still saves |
 | `secrets-key` | Encrypts keys in the database. Without it, people enter them again |
 | `data`, `postgres.log` | The database and its log |
@@ -721,25 +721,25 @@ None opens, moves or updates the data of another one. If another program has the
 - **One program and its Postgres:** the server runs inside the command. If either ends, the other one stops too, and the command says why.
 - **A killed command leaves its Postgres running.** The next start ends that one first. It looks at how the program was started, because the number in Postgres's lock file can belong to another program after a restart of the computer. It also asks at the socket in `run`, and never removes the lock while somebody answers there: two Postgres on the same data can destroy it.
 - **A new database gets a folder with a name of its own,** and becomes `data` when it's complete. So a start that was cut off never harms the next one.
-- **The first start waits for agents:** it refuses while the runner of Workngn, Workngn Beta or Workngn Canary is open, because an agent that already works wouldn't know that it has to stay away.
-- **A full disk** has its own sentence, in the command and on the page. Reading still works.
+- **The first start waits for agents:** it refuses while the runner of any Workngn app is open, because an agent that already works wouldn't know that it has to stay away.
+- **A full disk** has its own sentence, in the command and on the page. Reading still works while Postgres runs.
 
 **An update** is a start with a newer version that has to change the database. [update.go](../internal/local/update.go) does it in this order:
 
 1. It looks whether there is enough space: three times the database, the uploaded files and 100 MB. If not, it says how much is missing.
-2. It saves a complete backup and reads it once more from the disk. Without a good one, the update doesn't begin.
-3. It loads this backup into a second database, `workngn_new`, and changes that one. So the backup has shown that it can be loaded, and the first database is still untouched.
+2. It saves a backup and reads it once more from the disk. Without a good one, the update doesn't begin. Uploads that were already missing only get a warning.
+3. It loads this backup into a second database, `workngn_new`, and changes that one. So the backup can surely be loaded, and the first database is still untouched.
 4. In one step, the second database takes the place of the first. Whatever fails before that, also a power cut, the version from before still finds everything as it was.
 
 A backup keeps `unused-` before its name until step 4 is done. The next try replaces such a backup, so failed tries never push out one that people may need for the way back. In step 4, the database also notes the name of the backup that has what was there before. If the power goes right after that, the next start sees that this backup is in use, and gives it its lasting name. A database without such a note was made by a program from before it. There, a backup with another version of the database is in use.
 
 A Workngn in which nobody has an account yet, or a version that changes nothing in the database, makes no backup.
 
-**The way back:** an older version refuses the changed database, and names the command `server local-back POSTGRES-FOLDER`. Run with the older version, it saves what is there now, and then brings back the backup from before the update, in the same way as above. What people wrote since the update is only in the backup that it just made, which only the newer version can open. Uploaded files stay in their folder all the time, and missing ones come back from the backup. `secrets-key` is in no backup, but it stays in the folder.
+**The way back:** an older version refuses the changed database, and names the command `server local-back POSTGRES-FOLDER`. Run with the older version, it saves what is there now, and then brings back the newest backup from before an update that it can open, in the same way as above. What people wrote since the update is only in the backup that it just made, which only the newer version can open. Uploaded files stay in their folder all the time, and missing ones come back from the backup. `secrets-key` is in no backup, but it stays in the folder.
 
-**Opening a backup:** `server local-open-backup POSTGRES-FOLDER BACKUP` puts any backup of the folder `backups` in the place of everything that is there now, for example the one from before the way back. `server local-back` names the command with the right backup, for the newer version. It works like an update: it saves what is there now, loads the chosen backup into a second database, changes that one if it's from an older version, and exchanges the two in one step. If anything fails, nothing has changed. The two are never mixed, and the same command brings back what was there before. What it saves before opening is never deleted by itself, so whoever looks into several backups still finds what was there at first. People can delete those files when they don't need them any more. If the data that it replaces is from an older version, that is an update too: its backup is named `before-update-…`, and `server local-back` finds it. Workngn has to be stopped for both commands. On a new computer, the folder may hold only `backups` before the first start: Workngn starts as new and leaves them there.
+**Opening a backup:** `server local-open-backup POSTGRES-FOLDER BACKUP` puts a backup of the folder `backups` that this version can open in the place of everything that is there now. `server local-back` names the command with the right backup, for the newer version. It works like an update: it saves what is there now, loads the chosen backup into a second database, changes that one if it's from an older version, and exchanges the two in one step. If anything fails, the database is as it was. The two are never mixed, and the same command brings back what was there before. A `before-opening-…` backup is never deleted by itself. If the data that it replaces is from an older version, that is an update too: its backup is named `before-update-…`, and `server local-back` finds it. Workngn has to be stopped for both commands. On a new computer, the folder may hold only `backups` before the first start: Workngn starts as new and leaves them there.
 
-**Saving a backup at any time:** `server local-save-backup POSTGRES-FOLDER`, or "Backups…" in the desktop app. [backups.go](../internal/local/backups.go) writes it like the one before an update, but Workngn goes on running: the database gives one state of everything, and nobody has to wait. It needs as much space as the database and the uploaded files, and 100 MB. If anything fails, no half file is left. An uploaded file whose content is gone from the disk doesn't stop it: the backup is saved without it, and counts it. The app says so after saving and in its list, which reads that number from the end of each file. `Backups` lists all that a person can open, also those that only a newer version opens and those that are damaged.
+**Saving a backup at any time:** `server local-save-backup POSTGRES-FOLDER`, or "Backups…" in the desktop app. [backups.go](../internal/local/backups.go) writes it like the one before an update, but Workngn goes on running: the database gives one state of everything. It needs as much space as the database and the uploaded files, and 100 MB. If it fails, no half file is left. An uploaded file whose content is gone from the disk doesn't stop it: the backup is saved without it, and counts it. The app says so after saving and in its list. `Backups` also lists those that only a newer version opens and those that are damaged. Only opening one checks all of it.
 
 The tests in [local_test.go](../cmd/server/local_test.go) kill the real program at several moments, and those in [update_test.go](../internal/local/update_test.go) cut off an update. They need Postgres in the `PATH`, or its folder in `TEST_LOCAL_POSTGRES`.
 
@@ -758,19 +758,19 @@ The app starts `server local --app POSTGRES-FOLDER`. As with [the runner](#how-t
 | `account` | The account with only a name got a password. `account` is `password` |
 | `forgotten` | The answer to `openAccount` or `newPassword`. `link` works once: within a minute it opens the account, or within an hour it sets a new password |
 | `notForgotten` | `text` for people, and the `reason` `noAccount` if no account with a password belongs to this computer |
-| `backups` | The answer to `backups`, and after each saved one. `backups` is the list, the newest first: `name`, `path`, `why` (`saved`, `update`, `back`, `opening`), `made` in milliseconds, `size` in bytes, `files` that it holds, `missing`, `opens` with this version, and `newer` if only a newer one can. `kept` is how many stay from before an update, and as many from before going back |
+| `backups` | The answer to `backups`, and after each saved one. `backups` is the list, the newest first: `name`, `path`, `why` (`saved`, `update`, `back`, `opening`), `made` in milliseconds, `size` in bytes, `files` that it holds, `missing`, `opens` if its beginning fits this version, and `newer` if only a newer one can. `kept` is how many stay from before an update, and as many from before going back |
 | `backupSaved`, `backupNotSaved` | `backup`, as in the list, or `reason` and `text` |
 | `opening` | Only after a start with `--open-backup`. It saves what is there now, and opens the backup |
-| `backupOpened`, `backupNotOpened` | `reason` and `text` if it failed. Then nothing was changed, and `ready` follows all the same |
+| `backupOpened`, `backupNotOpened` | `reason` and `text` if it failed. Then the start goes on with the data from before |
 | `running`, a last line | Another command serves already, at `address`. The app opens it and never stops it |
-| `stopping` | At once, also if the database crashes. From now on, nobody of ours answers at `address`, so the app closes the page. Saving can take over a minute, so the app must not end the command by force |
+| `stopping` | At once, also if the database crashes. Soon another program can answer at `address`, so the app closes the page. Saving can take over a minute, so the app must not end the command by force |
 | `ended`, otherwise the last line | `reason`, and `text` for people |
 
 - **To the command:** `{"kind":"signIn","name":"Ana"}`, without a name if there is an account, `{"kind":"openAccount"}`, `{"kind":"newPassword"}`, `{"kind":"backups"}`, `{"kind":"saveBackup"}` and `{"kind":"stop"}`. A line longer than 8 KB doesn't count.
 - **To open a backup,** the app stops the command and starts it once with `local --app --open-backup BACKUP POSTGRES-FOLDER`. The name is that of the list.
 - **If the app is gone**, also after a crash, the pipe closes. That counts as `stop`. No other program holds an end of the pipe, so if the command is killed, the app notices at once too.
 - **Why it ended:** `stopped`, `diskFull`, `noRights`, `portsTaken`, `agentsWork` (only at a first start), `busy`, `tooNew`, `crashed` (the database ended by itself, and the next start repairs it), `broken` (something is wrong with the folder) or `error`. If the output closes without a last line, the command was killed, and the next start repairs what is left.
-- **An update that fails** ends with `diskFull` or `error`, and the text says that nothing was changed. Restoring the earlier version uses the separate `local-back` command.
+- **An update that fails** ends with a reason such as `diskFull`, `noRights` or `error`, and the text says that nothing was changed.
 - **`signIn` never opens an account with a password,** because the app also sends it by itself. `openAccount` and `newPassword` do, so the app sends them only after a click in its own window. No request over the network leads there: being signed in on a page isn't enough for a new password, it always needs the present one or such a link. Whoever can open the app as this person of the Mac can use it, and could read the data in the folder anyway.
 - **Each link is a secret.** It goes only through this pipe. Logs go to the error output, and nobody is told the setup code.
 
@@ -793,30 +793,30 @@ A new panel or a new area that works by itself gets its own net.
 
 ## How an AI service is asked
 
-An owner connects a service on the page `/w/<workspace>/ai`, which is "AI help" in the menu. A test only asks a model to reply with "OK". The conversation text sent through AI help is a thread that someone asks to summarize or to draft a ticket from, and what is new in a channel if someone asks for a summary of it.
+An owner connects a service on the page `/w/<workspace>/ai`, which is "AI help" in the menu. A test only asks a model to reply with "OK". Text of conversations goes out only when someone asks to summarize a thread or what is new in a channel, or to draft a ticket from a thread.
 
 | Step | Where | What happens |
 |---|---|---|
-| 1 | [AIHelpPage.tsx](../web/src/AIHelpPage.tsx) | Sends the key once. The page never gets it back |
+| 1 | [AIHelpPage.tsx](../web/src/AIHelpPage.tsx) | Sends the key once, if the service needs one. The page never gets it back |
 | 2 | [services.go](../internal/ai/services.go) | Checks that the person is an owner before saving a new service |
 | 3 | [secrets.go](../internal/secrets/secrets.go) | Encrypts the key with `SECRETS_KEY`, tied to its workspace, service, company and address. Changing any of those four things prevents the key from opening |
 | 4 | [services.go](../internal/ai/services.go) | Stores the encrypted key. For a test, checks ownership again and opens the key. No transaction stays open while a company answers |
 | 5 | [spending.go](../internal/ai/spending.go) | Before asking a model, reserves the highest possible cost. If that doesn't fit under the monthly limit, nothing is sent |
-| 6 | [addresses.go](../internal/addresses/addresses.go) | Checks the numeric address at the moment of connecting, also after the name's address changed. Private addresses are refused unless `AI_LOCAL_SERVICES` lists them |
+| 6 | [connection.go](../internal/addresses/connection.go) | Checks the numeric address at the moment of connecting, also after the name's address changed. Private addresses are refused unless `AI_LOCAL_SERVICES` lists them |
 | 7 | [client.go](../internal/ai/client.go) | Asks, and turns every failure into one of the known problems. The company's error text stays out of the reply, because it can contain the key |
-| 8 | [spending.go](../internal/ai/spending.go) | Replaces the highest cost with the real one |
+| 8 | [spending.go](../internal/ai/spending.go) | Replaces the highest cost with the real one, if the service reports it and it isn't higher |
 
 - **Limits:** for each person, one running test and one answer, which is a summary or a draft. For each workspace, 2 tests and 5 answers. For the whole server, 4 tests and 20 answers. An answer is read up to 2 MB for a list of models, 256 KB for a text and 64 KB for an error.
 - **Locks:** the member, then the channel, then the workspace's line in `ai_limits`, then all its AI services in the order of their IDs, then the workspace's counter. No change needs all of them. A request takes the limit before it reads the service, because it can wait there.
-- **Money** is a whole number of billionths of a dollar, never a floating-point number. The page gets the same whole numbers.
-- **If the real cost isn't known,** the highest one counts: after a broken connection, a timeout, an answer that makes no sense, or a stop of the server. Only a request that never went out or was clearly refused costs nothing. `refused` in [client.go](../internal/ai/client.go) lists those statuses, and only an empty body, a web page or a plain error counts as a refusal. If a failure reports what it used, that counts.
+- **Money** is a whole number of billionths of a dollar, never a floating-point number.
+- **If the real cost isn't known,** the highest one counts: after a broken connection, a timeout, an answer that makes no sense, or a stop of the server. Only a request that never went out or was clearly refused costs nothing. `refused` in [client.go](../internal/ai/client.go) lists those statuses, and only an empty body, a web page or a plain error in JSON counts as a refusal. If a failure reports what it used, that counts.
 - **The month** changes at midnight in UTC. A request counts in the month in which it started, at the price from that moment. The use of someone who was removed still counts.
 - **Prices** come from [prices.go](../internal/prices/prices.go), with the date and the companies' own pages. An owner's price for a model comes first. Without any price, the model can't be used.
-- **It stays an estimate.** The highest cost counts one token for each byte, which is several times too much, so AI help can stop a little before the limit. If a service says that it used more than was possible, the highest cost counts too, and the page tells the owner to check the bill. So a wrong number can't use up the month, but a service that ignores our limit for the length of an answer can charge more than the page shows. Taxes, discounts and extra charges, such as 10% for regional processing, aren't known. An owner can enter a higher price for that.
-- **Names of models** are shown to owners when they choose a model. A name that shares 6 letters or digits with the key is left out. A bad service can still hide the key in a name, for example backwards. It has the key anyway, and only owners see the names.
+- **It stays an estimate.** The highest cost counts one token for each byte, which is several times too much, so AI help can stop a little before the limit. If a service reports more than the highest cost, the highest cost counts too, and the page tells the owner to check the bill. So a wrong number can't use up the month, but a service that ignores our limit for the length of an answer can charge more than the page shows. Taxes, discounts and extra charges aren't known. An owner can enter a higher price for that.
+- **The list of models** is only for owners. A name that shares 6 letters or digits with the key is left out. A bad service can still hide the key in a name, for example backwards. It has the key anyway.
 - **A name that leads inside our network** gets the same words as one that doesn't exist, after at least 2 seconds. Two things still show: a lookup that itself takes longer than 2 seconds, and a service that the administrator listed, because it answers.
 
-The server accepts `SECRETS_KEY` or `SECRETS_KEY_FILE` ([config.go](../internal/config/config.go)). An invalid setting stops startup. Without either, the server can start, but features that require stored credentials are unavailable. The AI help page explains the setup.
+The server accepts `SECRETS_KEY` or `SECRETS_KEY_FILE` ([config.go](../internal/config/config.go)). An invalid setting stops startup. Without either, the server starts, but nothing that needs a stored key works.
 
 ## How a connected tool is asked
 
@@ -826,11 +826,11 @@ Owners connect tools on the page `/w/<workspace>/tools`.
 |---|---|---|
 | 1 | [connected.go](../internal/connected/connected.go) | Checks that the person is an owner. Encrypts the key, tied to its workspace, tool, address and header. The address never changes |
 | 2 | [connection.go](../internal/addresses/connection.go) | Connects like an AI service: checked by number at that moment, without a redirect or a proxy. Private addresses must be in `TOOLS_LOCAL_ADDRESSES` |
-| 3 | [client.go](../internal/connected/client.go) | Asks for the actions in the newest version of MCP, and greets an older tool first. A failure becomes one of our own problems, and the tool's words go nowhere |
-| 4 | [actions.go](../internal/mcp/actions.go) | Refuses the whole list if the key is in it. Writes out hidden characters, leaves out what can't be shown, and makes a fingerprint of each action |
+| 3 | [client.go](../internal/connected/client.go) | Asks for the actions in the newest version of MCP. If the tool is older, it greets it and asks again. A failure becomes one of our own problems, and the tool's words go nowhere |
+| 4 | [connected.go](../internal/connected/connected.go), [actions.go](../internal/mcp/actions.go) | Refuses the whole list if the key is in it. Writes out hidden characters, leaves out what can't be shown, and makes a fingerprint of each action |
 | 5 | [connected.go](../internal/connected/connected.go) | Saves the actions. A changed one needs approval again, and a blocked one stays blocked, also if it was gone for a while |
 
-- **Limits:** 20 tools in a workspace, 200 actions of each. One running check for each person, 2 for a workspace and 8 for the server. A check takes at most 30 seconds and reads 2 MB.
+- **Limits:** 20 tools in a workspace, 200 actions of each. One running check for each person, 2 for a workspace and 8 for the server. Asking for the list takes at most 30 seconds and reads 2 MB, and once more after a renewed sign-in.
 - **Locks:** the member, then the tools, then the workspace.
 
 ## How an owner signs in to a tool
@@ -866,17 +866,17 @@ No agent and no computer ever has the key of a tool. A call to a workspace tool 
 | 3 | [connected.go](../internal/runner/connected.go) | Before the agent starts, the runner opens each tool. The server asks the tool again, and the run keeps its actions and their levels |
 | 4 | [connected.go](../internal/runner/workspace/connected.go) | The helper offers each action as a tool of ours. Known keys in the fields are hidden before they leave the computer, and then the call is refused |
 | 5 | [tools.go](../internal/runs/tools.go) | `NoteCall` decides and writes the call down. It asks every right again, so losing one counts at once |
-| 6 | [call.go](../internal/connected/call.go) | Sends it once, or once more after a refused access, for up to 60 seconds, and hides the key in the answer. The answer is stored nowhere, and stops at 40,000 characters |
+| 6 | [call.go](../internal/connected/call.go) | Sends it once, or once more after a refused access, each for up to 60 seconds, and hides the key in the answer. The answer is stored nowhere, and stops at 40,000 characters |
 
-- **Never twice:** the computer counts the calls. The same number again gets the known result, and nothing is sent. If the server crashed in between, the result is "unknown".
+- **Never twice:** the computer counts the calls. The same number again gets how the call ended, without the tool's text, and nothing is sent. If the server crashed in between, the result is "unknown".
 - **Two levels count:** the one from the start and today's, always the stricter one. So a stricter level counts at once, and a less strict one from the next start.
 - **Removing:** the tool is gone for everyone at once, but runs that have opened it keep it. `Sweep` deletes the key after the last one. With `now=true` it goes at once.
 - **Limits:** 200 calls in a run, and 64 KB for the fields of each.
 
 **An action that needs approval** waits for the computer's owner:
 
-1. `NoteCall` stores the exact call as "asked", and sends nothing. The agent is told to end and say why it needs it. Nobody is asked if the fields are over 2,000 characters, hold a known key, or if another call waits already. A run can ask 10 times.
-2. When the agent has ended, the runner pauses the run with only the number of the call and the agent's reason. The tool, the action and the fields on the page come from our own row ([pause.go](../internal/runs/pause.go)). If the agent also asked a question, the call goes first.
+1. `NoteCall` stores the exact call as "asked", and sends nothing. The agent is told to end and say why it needs it. Nobody is asked if the fields are over 2,000 characters, hold a known key, or if another call waits already. A run can ask 10 times, its other questions included.
+2. When the agent has ended by itself, the runner pauses the run with only the number of the call and the agent's reason. The tool, the action and the fields on the page come from our own row ([pause.go](../internal/runs/pause.go)). If the agent also asked a question, the call goes first.
 3. Only the computer's owner decides, within 30 minutes, and only "Allow once" or "Refuse" ([approve.go](../internal/runs/approve.go)).
 4. Before the agent goes on, the runner opens the tools again and asks the server to make the allowed call. It doesn't say which one. `TakeAllowed` asks every right again, and refuses if the yes is older than 24 hours, or if the tool changed the action after the question.
 5. The call is marked as "sending" before it leaves. So a second request never sends it again, also after a crash. The agent hears the result as text from outside.
@@ -902,12 +902,12 @@ The button is at the top of a thread. Owners turn summaries on and off on the AI
 1. **An owner turns summaries on** and chooses a service and a model. A notice in `#general` names the company, because everyone's text can go there. Another service posts a new notice, and another model doesn't. A compatible service is named by its host and path, because at one host each path can belong to someone else. If the service is removed or gets a new address, summaries are off. Whenever they go off, another notice says so, because the one before still names the company.
 2. **Someone asks,** and sends the ID and the name of the service that they agreed to. If either is different by now, nothing is sent. The ID alone isn't enough, because an owner can give a service another address. They agree to a service and not to a model, so another model at the same service doesn't stop the request.
 3. **One transaction** checks that the person can see the channel, and that it's public or its people turned summaries on, reads the thread and reserves the highest cost. The channel can't become private until that is saved.
-4. **The service gets** our orders, and for each message a number, the writer's name and the current text. Notices are left out, because they aren't the words of the person that they name. The whole request has a budget of 100,000 bytes, including the instructions. The first message and the newest replies that fit go along unless the first message was deleted or was a notice. In that case only the replies go.
-5. **Right before the text leaves,** when the service is reached and the connection is encrypted, the server looks again: at the person, the channel, the chosen service and the messages. After an edit, a deletion or any other change that matters, nothing is sent and nothing is paid. Reaching a service can take 10 seconds, so this is as late as possible.
+4. **The service gets** our orders, and for each message a number, the writer's name, the current text and the names of its files. Notices are left out, because they aren't the words of the person that they name. The whole request has a budget of 100,000 bytes, including the instructions. The newest replies that fit go along, and the first message unless it was deleted or is a notice. Without a reply that fits, nothing is sent.
+5. **Right before the text leaves,** when the connection to the service stands, the server looks again: at the person, the channel, the chosen service and the messages. After an edit, a deletion or any other change that matters, nothing is sent and nothing is paid. Reaching a service can take 10 seconds, so this is as late as possible.
 6. **The answer is checked** like text from a stranger. A point without a message that was really sent is dropped, and so is one that shares 12 letters or digits with the key, or in which nobody could see anything. The rest is plain text: at most 10 points of 300 characters. A malformed point or number doesn't spoil the others, because the answer is paid.
-7. **Before the person gets it,** the server looks again. If they can't see the channel any more, or a message that was sent is deleted, there is no summary. After an edit or a new reply, it's marked as outdated. The money is spent in every case, and the person hears that it may have cost some. Only someone who can't see the channel any more gets the same answer as for a missing one.
+7. **Before the person gets it,** the server looks again. Someone who can't see the channel any more gets the same answer as for a missing one. If a message that was sent is deleted, there is no summary, and the person hears that it may have cost money. After an edit or a new reply, it's marked as outdated. What it cost counts in every case.
 
-**What is left:** no lock waits for another company's computer. So a message that is deleted in the short moment between the last look and the first byte still goes out. While the text is on its way, nobody can call it back. If an owner replaces the key in these seconds, the request still uses the old key, at the same address. Replacing the key alone doesn't stop the person from getting the summary.
+**What is left:** no lock waits for another company's computer. So a message that is deleted in the short moment between the last look and the first byte still goes out. If an owner replaces the key in these seconds, the request still uses the old one, at the same address, and the person gets the summary.
 
 **On the page,** [summaries.ts](../web/src/summaries.ts) keeps the summary in memory until the page is loaded again, and [ThreadSummary.tsx](../web/src/ThreadSummary.tsx) shows it. The page asks before the first thread goes to a service, and again after a reload or when the service changes. When live updates say that a message in the summary was deleted, the whole summary disappears. The same happens if the page missed updates, because then nobody knows. After an edit or a new reply, it says that it is out of date.
 
@@ -915,9 +915,9 @@ The server stores the summary nowhere, not even in a log. A message can still ta
 
 ## How what is new in a channel is summarized
 
-"Summarize new messages" stands beside "Show people" at the top of a channel, when at least 5 new messages can go to the service or the page hasn't loaded all the new messages yet. It goes the same way as the summary of a thread and has the same switch. `CatchUp` in [summaries.go](../internal/ai/summaries.go) and `ReadChannel` in [read_thread.go](../internal/messages/read_thread.go) have what differs:
+"Summarize new messages with …" stands beside "Show people" at the top of a channel, when at least 5 new messages can go to the service or the page hasn't loaded all the new messages yet. It goes the same way as the summary of a thread and has the same switch. `CatchUp` in [summaries.go](../internal/ai/summaries.go) and `ReadChannel` in [read_thread.go](../internal/messages/read_thread.go) have what differs:
 
-- **The page says where it starts,** by the number of the last message that wasn't new. The server's own mark can't be used, because it moves while the person reads. A wrong number does no harm: everyone who can ask can read the whole channel.
+- **The page says where it starts,** by the number right before the first new message. The server's own mark can't be used, because it moves while the person reads. A wrong number does no harm: everyone who can ask can read the whole channel.
 - **What goes out** is what the channel shows from there on, so also the person's own messages, and replies that were also sent to the channel. The names of attached files go along, as with a thread, but never what is in them. Other replies stay out, and the question says so. If it's too much, the newest messages go. A channel summary can have up to 12 points.
 - **A yes to threads doesn't count here,** because this can be much more text.
 - **On the page,** the same [summaries.ts](../web/src/summaries.ts) keeps the summary, also after everything is read. `useNewSummary` in [ThreadSummary.tsx](../web/src/ThreadSummary.tsx) shows it.
@@ -936,14 +936,14 @@ It takes two decisions. An owner who belongs to the channel can make both. [priv
 
 ## How a ticket is drafted from a thread
 
-"Draft with AI" stands beside "Summarize" at the top of a thread. It goes the same way as a summary, through `send` in [threads.go](../internal/ai/threads.go), so the checks, the last look and the limits are the same. [drafts.go](../internal/ai/drafts.go) has only what differs:
+"Draft with AI" stands beside "Create ticket" at the top of a thread. It goes the same way as a summary, through `send` in [threads.go](../internal/ai/threads.go), with the same checks, last look and limits, but it needs no reply. [drafts.go](../internal/ai/drafts.go) has only what differs:
 
 - **Its own switch.** Owners turn drafts on by themselves, with their own service and model. A yes to summaries doesn't count for drafts, on the server or on the page.
 - **More text goes out:** besides the messages and the names of their writers and of attached files, also the names of the labels of the project that the ticket is for. The person must be able to create a ticket from this thread in that project. Otherwise nothing is sent. A draft for a private channel includes the labels of the chosen project in that channel.
 - **The answer** is a title, a description, a priority and labels. The service gets the labels as numbers. A number or a priority that doesn't exist is dropped.
 - **It creates nothing.** The server returns the draft and stores it nowhere. The page puts it into the form, where the person changes it and presses "Create ticket". That is the normal request for a ticket, with the normal checks. So a message that talks the AI into something can only change words that a person reads first.
 
-[threadDrafts.ts](../web/src/threadDrafts.ts) keeps the draft in the page's memory, also when the thread is closed while the AI writes, because it is paid. A title that the person typed isn't replaced. If the thread changes after the AI got it, a note above the form says so. What stands in the form stays, because the person may have changed it.
+[threadDrafts.ts](../web/src/threadDrafts.ts) keeps the draft, also when the thread is closed while the AI writes, because it is paid. In the same tab, it also survives a reload. A title that the person typed isn't replaced. If the thread changes after the AI got it, a note above the form says so. What stands in the form stays, because the person may have changed it.
 
 ## Where do I put...?
 
