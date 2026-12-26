@@ -459,3 +459,16 @@ test("Back restores the open and done lists without bringing back finished items
   await expect(again).toBeFocused();
   await expect(again).toBeInViewport();
 });
+
+test("done and take back name the message after the visible words", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "First", "Second");
+  await inbox.open();
+  for (const text of ["First", "Second"]) {
+    const about = `Ana: @channel ${text}`;
+    await bo.button(`Mark as done, ${about}`).click();
+    await expect(bo.button(`Take back, ${about}`)).toBeVisible();
+  }
+});

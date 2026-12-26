@@ -14,8 +14,14 @@ export function createPerson(
 ) {
   const heading = (text: string) =>
     page.getByRole("heading", { name: text, exact: true });
-  const button = (text: string) =>
-    page.getByRole("button", { name: text, exact: true });
+  const button = (text: string) => {
+    const exact = page.getByRole("button", { name: text, exact: true });
+    if (!["Try again", "Discard", "Discard message"].includes(text))
+      return exact;
+    // Only an unsent message adds its first words after these buttons.
+    const name = new RegExp(`^${text}: .+`);
+    return exact.or(page.locator(".unsent").getByRole("button", { name }));
+  };
   const writeBox = page.getByRole("textbox", { name: "Message #general" });
   const sending = page.getByText("Sending…");
   const tryAgain = button("Try again");

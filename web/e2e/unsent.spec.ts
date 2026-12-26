@@ -126,3 +126,20 @@ test("the menu shows where a message wasn't sent, until it is", async ({
   await ana.hasSentAll();
   await expect(channel).not.toContainText("Not sent");
 });
+
+test("each unsent message names its retry and discard buttons", async ({
+  open,
+}) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await ana.page.route("**/messages", refuse);
+  await ana.sayAll(["First", "Second"]);
+  for (const text of ["First", "Second"]) {
+    const button = (action: string) =>
+      ana.page.getByRole("button", { name: `${action}: ${text}`, exact: true });
+    await expect(button("Try again")).toBeVisible();
+    await button("Discard").click();
+    await expect(button("Discard message")).toBeVisible();
+  }
+});

@@ -5,6 +5,7 @@ import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
 import { focusOn, followSent, onFocusLost } from "./focus";
 import { firstOfGroups } from "./groups";
+import { messageStart } from "./inbox";
 import { JustArrived } from "./JustArrived";
 import { LargePicture } from "./LargePicture";
 import { Byline, focusAtEnd, HiddenName, rowClass } from "./MessageRow";
@@ -156,12 +157,14 @@ export function MessageList(props: Props) {
                 </Note>
                 <Button
                   ref={backToWriter}
+                  aria-label={`Try again: ${messageStart(entry)}`}
                   onClick={() => outbox.retry(entry.id)}
                 >
                   Try again
                 </Button>
                 <Discard
                   label="Discard"
+                  about={messageStart(entry)}
                   question="Discard this unsent message?"
                   keep="Keep message"
                   confirm="Discard message"

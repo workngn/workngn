@@ -30,6 +30,7 @@ import {
   markAllDone,
   markDone,
   mergeInbox,
+  messageStart,
   newItems,
   placeOf,
   preview,
@@ -351,6 +352,10 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
   const place = placeOf(row);
   const who = message && speakerOf(message).name;
   const Sign = message?.answer ? AgentSign : PersonSign;
+  const doneWords = done ? "Take back" : "Mark as done";
+  const about = message
+    ? `, ${who}: ${messageStart(message)}`
+    : `: ${whatHappened(row)}`;
   return (
     <Row
       sign={who ? <Sign name={who} /> : <Icon name="about" size={20} />}
@@ -394,8 +399,13 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
             </Link>
           )}
           {/* The same button, so the keyboard keeps its place. */}
-          <SendButton kind="quiet" send={send} onDone={onDone}>
-            {done ? "Take back" : "Mark as done"}
+          <SendButton
+            kind="quiet"
+            send={send}
+            onDone={onDone}
+            label={`${doneWords}${about}`}
+          >
+            {doneWords}
           </SendButton>
         </>
       }

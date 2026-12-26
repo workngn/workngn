@@ -81,6 +81,8 @@ type SendProps<Success> = {
   send: () => Promise<Success | { ok: false; message: string }>;
   onDone: (result: Success) => void;
   kind?: ButtonProps["kind"];
+  /** What a screen reader says, if the words on the button don't tell it from others. It begins with them. */
+  label?: string;
   children: ReactNode;
 };
 
@@ -115,6 +117,7 @@ export function SendButton<Success extends { ok: true }>(
         type="submit"
         kind={props.kind}
         aria-disabled={busy}
+        aria-label={props.label}
       >
         {props.children}
       </Button>
