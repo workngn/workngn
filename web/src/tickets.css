@@ -129,7 +129,7 @@
 }
 .projects .ticket-text :is(ul, ol) {
   margin: 0;
-  padding-left: var(--w-gap-section);
+  padding-inline-start: var(--w-gap-section);
 }
 .projects .ticket-text ul {
   list-style: disc;
@@ -139,8 +139,8 @@
 }
 .projects .ticket-text blockquote {
   margin: 0;
-  padding-left: var(--w-gap);
-  border-left: var(--w-focus-width) solid var(--w-border);
+  padding-inline-start: var(--w-gap);
+  border-inline-start: var(--w-focus-width) solid var(--w-border);
 }
 .projects .ticket-text code {
   border-radius: var(--w-corner-small);

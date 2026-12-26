@@ -11,6 +11,7 @@ const html = (text: string) =>
 const show = (text: string) =>
   html(text)
     .replaceAll('<p class="text">', "<p>")
+    .replaceAll(/ dir="(auto|ltr)"/g, "") // see formatting.spec.ts
     .replaceAll(/<ol style="[^"]*">/g, "<ol>");
 /** How React writes text that is only text. Signs that nobody could see are written out. */
 const asTyped = (text: string) => {
@@ -94,8 +95,12 @@ describe("what people can write", () => {
   });
 
   test("a list has room for its longest number", () => {
-    expect(html("1. a\n2024. b")).toContain("padding-left:max(1.75rem, 6ch)");
-    expect(html("123456789. a")).toContain("padding-left:max(1.75rem, 11ch)");
+    expect(html("1. a\n2024. b")).toContain(
+      "padding-inline-start:max(1.75rem, 6ch)",
+    );
+    expect(html("123456789. a")).toContain(
+      "padding-inline-start:max(1.75rem, 11ch)",
+    );
   });
 
   test("quotes, with other parts inside", () => {
@@ -606,7 +611,8 @@ describe("names of people", () => {
       }),
     )
       .replace('<p class="text">', "")
-      .replace("</p>", "");
+      .replace("</p>", "")
+      .replaceAll(/ dir="(auto|ltr)"/g, "");
   const name = '<span class="w-mention">@Bo &lt;b&gt;</span>';
 
   test.each([

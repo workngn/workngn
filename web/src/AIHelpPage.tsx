@@ -649,6 +649,7 @@ function PriceForm(props: PriceProps) {
         return submit(event);
       }}
       onKeyDown={(event: KeyboardEvent) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return; // picking a Japanese word
         if (event.key === "Escape" && price) onCancel();
       }}
     >
@@ -817,6 +818,7 @@ function KeyForm(props: KeyProps) {
       className="ai-form"
       onSubmit={submit}
       onKeyDown={(event: KeyboardEvent) => {
+        if (event.nativeEvent.isComposing || event.keyCode === 229) return; // picking a Japanese word
         if (event.key === "Escape") props.onCancel();
       }}
     >

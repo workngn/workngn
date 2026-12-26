@@ -637,7 +637,9 @@ function TicketRow(props: Props & { ticket: Ticket; search: Search }) {
             {project && (
               <span className="ticket-number">{nameOf(project, ticket)}</span>
             )}{" "}
-            <Marked pieces={markMatches(titleOf(ticket), search.words)} />
+            <bdi>
+              <Marked pieces={markMatches(titleOf(ticket), search.words)} />
+            </bdi>
           </span>
           {around.length > 0 && (
             <span className="quiet">

@@ -502,7 +502,7 @@ function TicketRow({ base, ticket, projects, waits }: RowProps) {
         {project && (
           <span className="ticket-number">{nameOf(project, ticket)}</span>
         )}{" "}
-        {titleOf(ticket)}
+        <bdi>{titleOf(ticket)}</bdi>
         {waits?.question && (
           <span className="ticket-asks">{showHidden(waits.question)}</span>
         )}

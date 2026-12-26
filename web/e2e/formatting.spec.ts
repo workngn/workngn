@@ -86,3 +86,46 @@ test("pasted bullets stay under their number and a dash stays in its cell", asyn
     "four",
   ]);
 });
+
+test("Arabic runs from right to left, also around a name and while writing", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  const main = bo.page.getByRole("main");
+  const text = main.locator("p.text");
+  /** Where a part of the paragraph with these words is, from the left. */
+  const at = (words: string, part: string) =>
+    text.filter({ hasText: words }).evaluate((shown, part) => {
+      const all = document.createTreeWalker(shown, NodeFilter.SHOW_TEXT);
+      for (let node = all.nextNode(); node; node = all.nextNode()) {
+        const start = node.textContent?.lastIndexOf(part) ?? -1;
+        if (start < 0) continue;
+        const range = document.createRange();
+        range.setStart(node, start);
+        range.setEnd(node, start + part.length);
+        return range.getBoundingClientRect().left;
+      }
+      throw new Error(`There is no ${part}`);
+    }, part);
+
+  await ana.say("الزر لا يعمل!");
+  await expect(text.filter({ hasText: "الزر لا يعمل!" })).toBeVisible();
+  expect(await at("الزر", "!")).toBeLessThan(await at("الزر", "الزر"));
+
+  // It begins with a name in Latin letters, and has code in the middle.
+  await ana.writeBox.pressSequentially("@Bo");
+  await ana.page.keyboard.press("Enter");
+  await ana.writeBox.pressSequentially("هل فشل `npm test` اليوم؟");
+  await ana.page.keyboard.press("Enter");
+  await expect(text.filter({ hasText: "npm test" })).toBeVisible();
+  const places = [];
+  for (const part of ["Bo", "هل", "npm", "اليوم", "؟"])
+    places.push(await at("اليوم", part));
+  expect(places).toEqual([...places].sort((a, b) => b - a));
+
+  await ana.say("- افتح الصفحة!");
+  await expect(main.locator("ul[dir=auto] > li")).toHaveCSS("direction", "rtl");
+  await ana.say("It works!");
+  await expect(text.filter({ hasText: "It works!" })).toBeVisible();
+  expect(await at("It works", "!")).toBeGreaterThan(await at("It works", "It"));
+});
