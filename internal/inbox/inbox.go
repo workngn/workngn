@@ -56,6 +56,7 @@ type Item struct {
 	Count    int
 	OldestID string
 	Mentions int    // how many of them are mentions
+	ThreadID string // the thread of a reply, for the current ticket title
 	FirstID  string // the oldest message among them that the person hasn't read, or the oldest one of all
 }
 
@@ -189,9 +190,9 @@ func takeCounter(ctx context.Context, tx pgx.Tx, workspaceID string) error {
 // they are one if they became done at the same moment, because taking it back brings back those.
 func List(ctx context.Context, tx pgx.Tx, workspaceID, personID string, done bool, before string, limit int) ([]Item, error) {
 	rows, _ := tx.Query(ctx, `
-		SELECT id::text, kind, coalesce(channel_id::text, ''), coalesce(message_id::text, ''), about, text, created_at, count, oldest::text, mentions, coalesce(first::text, '')
+		SELECT id::text, kind, coalesce(channel_id::text, ''), coalesce(message_id::text, ''), about, text, created_at, count, oldest::text, mentions, coalesce(thread_id::text, ''), coalesce(first::text, '')
 		FROM (
-			SELECT i.*, count(*) OVER same, first_value(i.id) OVER (same ORDER BY i.id) AS oldest, row_number() OVER (same ORDER BY i.id DESC) AS place,
+			SELECT i.*, m.thread_id, count(*) OVER same, first_value(i.id) OVER (same ORDER BY i.id) AS oldest, row_number() OVER (same ORDER BY i.id DESC) AS place,
 				count(*) FILTER (WHERE i.kind = 'mention') OVER same AS mentions,
 				first_value(i.message_id) OVER (same ORDER BY m.number <= coalesce(r.read_to, 0), m.number) AS first
 			FROM (SELECT * FROM inbox_items WHERE `+theirs+` AND (done_at IS NOT NULL) = $5) AS i

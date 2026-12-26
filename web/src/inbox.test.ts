@@ -583,3 +583,39 @@ test("the inbox never adds the preview dots to a link", () => {
     expect(row(text)).toContain(`href="${short}"`);
   }
 });
+
+test("a reply that is gone doesn't show only the name of its ticket", () => {
+  const { message: _, ...row } = item("1", {
+    kind: "reply",
+    text: "PAY-2: Second",
+  });
+  const html = drawList({
+    ok: true,
+    rows: [{ ...row, done: false }],
+    earlier: false,
+  });
+  expect(html).toContain("This message can");
+  expect(html).not.toContain("PAY-2");
+});
+
+test("ticket replies name the ticket in grouped and done rows", () => {
+  const reply = item("1", {
+    kind: "reply",
+    message: { ...message, threadId: "m0" },
+    text: "PAY-2: Second",
+  });
+  const group = { count: 2, mentions: 0, oldest: "1", first: "m1" };
+  for (const row of [
+    { ...reply, done: false, group },
+    { ...reply, done: true },
+  ]) {
+    const html = drawList({ ok: true, rows: [row], earlier: false });
+    expect(html.split(/<[^>]*>/).join("")).toContain(
+      "Bo replied in PAY-2: Second",
+    );
+    expect(html).not.toContain("#app");
+    expect(html).toContain(
+      `aria-label="${row.done ? "Take back" : "Mark as done"}, Bo replied in PAY-2: Second: Can you look?"`,
+    );
+  }
+});

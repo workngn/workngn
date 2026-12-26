@@ -93,6 +93,9 @@ export function useMessages<H extends History>(
       live.subscribe((news) => {
         if (news.kind === "reload") {
           reloadChannel(place.channelId);
+        } else if (news.kind === "tickets" && place.threadId) {
+          // A ticket can start a follow even when its home is another channel.
+          reload();
         } else if ("channelId" in news && news.channelId === place.channelId) {
           heard.current?.push(news);
           const id = news.kind === "deleted" ? news.messageId : news.message.id;

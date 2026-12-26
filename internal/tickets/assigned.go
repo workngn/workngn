@@ -70,8 +70,14 @@ func tellAssignees(ctx context.Context, tx pgx.Tx, workspaceID, userID, home str
 // ticket any more, its line stays without one.
 func (s *Service) WithTitles(ctx context.Context, workspaceID, userID string, items []*inbox.Item) error {
 	of := map[string][]*inbox.Item{} // several runs can be about one ticket
-	var ids []string
+	byThread := map[string][]*inbox.Item{}
+	var ids, threads []string
 	for _, item := range items {
+		if item.Kind == inbox.Reply && item.ThreadID != "" {
+			byThread[item.ThreadID] = append(byThread[item.ThreadID], item)
+			threads = append(threads, item.ThreadID)
+			continue
+		}
 		parts := strings.Split(item.About, "/")
 		if len(parts) > 1 && (item.Kind == assigned || item.Kind == RunEnded || item.Kind == RunAsks || item.Kind == RunAccepted) {
 			id := parts[1]
@@ -79,15 +85,23 @@ func (s *Service) WithTitles(ctx context.Context, workspaceID, userID string, it
 			ids = append(ids, id)
 		}
 	}
-	if len(ids) == 0 {
+	if len(ids) == 0 && len(threads) == 0 {
 		return nil
 	}
-	rows, _ := s.db.Query(ctx, selectForLists+" AND t.id = ANY($3::uuid[])", workspaceID, userID, ids) // CollectRows reports the error
-	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Ticket])
+	rows, _ := s.db.Query(ctx, `SELECT t.id::text, t.thread_id::text, p.prefix, t.number, t.title`+
+		ticketTables+visibleTicket+" AND (t.id = ANY($3::uuid[]) OR t.thread_id = ANY($4::uuid[]))", workspaceID, userID, ids, threads) // CollectRows reports the error
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
+		ID, ThreadID, Prefix string
+		Number               int
+		Title                string
+	}])
 	if err != nil {
 		return fmt.Errorf("read the titles for the inbox: %w", err)
 	}
 	for _, ticket := range list {
+		for _, item := range byThread[ticket.ThreadID] {
+			item.Text = fmt.Sprintf("%s-%d: %s", ticket.Prefix, ticket.Number, ticket.Title)
+		}
 		for _, item := range of[ticket.ID] {
 			line, end := item.Text, ""
 			if item.Kind == RunAccepted {

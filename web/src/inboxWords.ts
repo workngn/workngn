@@ -4,9 +4,14 @@ import type { InboxItem } from "./inbox";
 
 /** Says what someone did. Kinds that this page doesn't know bring their own line. */
 export function whatHappened({ kind, message, text }: InboxItem): string {
-  if (!message) return text ?? "This message can't be shown any more.";
+  // The text of a reply is only the name of its ticket.
+  if (!message)
+    return (
+      (kind !== "reply" && text) || "This message can't be shown any more."
+    );
   if (kind === "mention") return "mentioned you";
-  if (kind === "reply") return "replied in a thread";
+  if (kind === "reply")
+    return text ? `replied in ${text}` : "replied in a thread";
   return kind === "direct" ? "wrote to you" : (text ?? "wrote");
 }
 
@@ -22,10 +27,11 @@ export function howMany({ kind, group }: InboxItem): string {
 
 /** The name of the place. Who writes to one person alone needs none. */
 export function whereIs(
-  { kind, channelId }: InboxItem,
+  { kind, channelId, text }: InboxItem,
   channels: Channel[],
   conversations: Conversation[],
 ): string | undefined {
+  if (kind === "reply" && text) return undefined;
   const channel = channels.find(({ id }) => id === channelId);
   if (channel) return `#${channel.name}`;
   const direct = conversations.find(({ id }) => id === channelId);
