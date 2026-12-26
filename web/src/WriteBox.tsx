@@ -107,7 +107,7 @@ export function WriteBox(props: Props) {
     send(false);
   }
   function send(asked: boolean) {
-    const { text: typed, names } = naming.written();
+    const { text: typed, names } = naming.toSend();
     const { text, tooLong } = checkMessage(toStored(typed, names));
     if (!box.current || (!text && files.length === 0)) return;
     const failed = files.find(({ state }) => state === "failed");
@@ -135,6 +135,11 @@ export function WriteBox(props: Props) {
       setProblem("Nothing was sent. Choose a project first.");
       return;
     }
+    const unknown = () =>
+      setProblem(
+        'Nothing was sent. The page can\'t load whom "@" would tell. Send again if it should go without telling anybody by name.',
+      );
+    if (!asked && naming.mustWait(() => send(false), unknown)) return;
     if (!asked && naming.mustAsk()) return;
     const { people, agents } = toldBy(names);
     outbox.add(

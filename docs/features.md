@@ -129,6 +129,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Mentions (F2.3)**
 - `@name` notifies one person, and `@channel` notifies everyone in the channel after a confirmation.
+- A name typed in full by hand counts like a chosen one, whatever its capitals, but not in code or in an address. If it can mean two people, it notifies nobody, and the page says so before sending. An agent's name typed by hand is only a name: only choosing it from the list asks the agent.
 - Mentioning someone who isn't in a private channel or conversation doesn't notify them. The sender is told, also while they type the name by hand.
 - Adding a mention to a sent message notifies that person, and taking it out takes the mention from their inbox. The message stays there if it reaches them for another reason, such as a thread that they follow.
 

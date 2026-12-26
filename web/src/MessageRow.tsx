@@ -687,7 +687,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   const from = own ? message.text : seen;
   const { busy, problem, submit, forget } = useSubmit(
     async () => {
-      const { text, names } = naming.written();
+      const { text, names } = naming.toSend();
       const { text: stored, tooLong } = checkMessage(toStored(text, names));
       if (tooLong) return { ok: false as const, message: tooLong };
       setSent(stored);
@@ -709,6 +709,9 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   const visibleProblem = !gone && !conflict && problem;
   function save(event: FormEvent<HTMLFormElement>) {
     if (gone || conflict) return event.preventDefault();
+    const again = () => form.current?.requestSubmit();
+    if (!asked.current && naming.mustWait(again, again))
+      return event.preventDefault();
     if (!asked.current && naming.mustAsk()) return event.preventDefault();
     asked.current = false;
     submit(event);
