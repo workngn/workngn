@@ -108,6 +108,19 @@ test("finds beginnings first, in any order, and without accents", () => {
   ]);
 });
 
+test("an exact name comes before eight longer names, with recent places first within ties", () => {
+  const places = placesOf({
+    ...here,
+    channels: Array.from({ length: 8 }, (_, i) =>
+      channel(String(i), `ann-${i}`),
+    ),
+    people: [person("a", "Ánn"), person("b", "Ann")],
+  });
+  const found = findPlaces(places, "ANN", ["c/7", "person/b"]);
+  expect(found).toHaveLength(8);
+  expect(names(found).slice(0, 3)).toEqual(["Ann", "Ánn", "ann-7"]);
+});
+
 test("a ticket has its number in its name", () => {
   const ticket = { id: "t1", projectId: "p1", number: 12, title: "Slow" };
   expect(ticketPlace("/w/1", ticket as Ticket, here.projects)).toMatchObject({

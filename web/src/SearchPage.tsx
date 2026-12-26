@@ -33,7 +33,7 @@ import { CantShow } from "./NotLoaded";
 import { skipToPage } from "./newPage";
 import type { Project } from "./projects";
 import { Sign } from "./QuickSwitcher";
-import { findPlaces, type Jump, placesOf } from "./quickSwitch";
+import { findPlaces, type Jump, lastPlaces, placesOf } from "./quickSwitch";
 import { RowLink } from "./RowLink";
 import { type Owner, remembered } from "./remembered";
 import {
@@ -330,9 +330,12 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
   const ready = found && tickets && people;
   // A place has no writer and no day. Everything here came from the server for this person.
   const { words, ...others } = search;
+  const [last] = useState(() =>
+    lastPlaces.of(props.accountId, props.workspaceId),
+  );
   const places =
     people && Object.values(others).every((text) => text === "")
-      ? findPlaces(placesOf({ ...props, people, workspaces: [] }), words, [])
+      ? findPlaces(placesOf({ ...props, people, workspaces: [] }), words, last)
       : [];
   const counts = [
     countOf(places, false, "place"),

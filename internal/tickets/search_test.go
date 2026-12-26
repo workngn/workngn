@@ -25,6 +25,18 @@ func (s setup) finds(t *testing.T, person string, search messages.Search) string
 	return strings.Join(all, "|")
 }
 
+func TestTicketNumberWithoutHyphenComesFirst(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	s.create(t, s.ana, "Refund fails")
+	s.create(t, s.bo, "See WEB1")
+	for _, words := range []string{"WEB1", "web1"} {
+		if got := s.finds(t, s.bo, messages.Search{Words: words}); got != "Refund fails|See WEB1" {
+			t.Errorf("%q finds %q", words, got)
+		}
+	}
+}
+
 func TestSearchFindsTickets(t *testing.T) {
 	t.Parallel()
 	s := setUp(t)

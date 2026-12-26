@@ -155,6 +155,8 @@ test("tickets are found by number and words, above the messages", async ({
   await expect(ana.heading("Paying fails")).toBeVisible();
 
   const search = searchOf(bo);
+  await search.find("PAY1");
+  await expect(search.tickets.first()).toContainText("PAY-1 Paying fails");
   await search.find("pay-1");
   await expect(search.tickets).toHaveCount(1);
   await expect(search.tickets).toContainText("PAY-1 Paying fails");
