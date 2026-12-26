@@ -240,3 +240,6 @@ bdi {
 .news .w-fact-name {
   color: inherit;
 }
+#menu-problem {
+  margin-top: 0.75rem;
+}

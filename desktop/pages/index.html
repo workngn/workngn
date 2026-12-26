@@ -390,7 +390,7 @@
         <p class="w-field-problem" id="restore-problem" role="alert"></p>
         <div class="w-buttons">
           <button class="w-button" id="restore-yes" type="button">Open backup</button>
-          <button class="w-button w-button-main" id="restore-no" type="button">Cancel</button>
+          <button class="w-button w-button-main" id="restore-no" type="button" aria-describedby="restore-text">Cancel</button>
         </div>
       </section>
       <section id="forgotten" hidden>
@@ -453,6 +453,7 @@
           <button class="w-button w-button-main" id="x-no" type="button">Don't quit</button>
         </div>
       </section>
+      <p class="w-field-problem" id="menu-problem" role="alert" hidden></p>
     </main>
     <script src="own.js"></script>
   </body>

@@ -103,3 +103,82 @@ test("Backups explains the move before saving", async ({ page }) => {
   const save = page.getByRole("button", { name: "Save a backup" });
   await expect(save).toBeFocused();
 });
+
+for (const width of [360, 960]) {
+  test(`desktop questions keep what they are about at ${width}px @webkit`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 620 });
+    await page.route("**/*", (route) => {
+      const file = new URL(route.request().url()).pathname.slice(1);
+      if (["index.html", "own.js", "own.css"].includes(file))
+        return route.fulfill({ path: `../desktop/pages/${file}` });
+      if (["fonts.css", "base.css", "tokens.css", "parts.css"].includes(file))
+        return route.fulfill({ path: `src/design/${file}` });
+      return route.abort();
+    });
+    await page.addInitScript(() => {
+      const backup = {
+        made: 1700000000000,
+        why: "saved",
+        opens: true,
+        size: 1,
+        files: 1,
+        name: "first",
+      };
+      Object.assign(window, {
+        __TAURI_INTERNALS__: {
+          async invoke(request: string) {
+            if (request === "own_view")
+              return {
+                page: "backups",
+                backups: {
+                  runs: true,
+                  kept: 3,
+                  list: [
+                    backup,
+                    { ...backup, name: "second", made: backup.made + 7000 },
+                  ],
+                },
+              };
+            throw Error(request);
+          },
+        },
+      });
+    });
+    await page.goto("https://desktop.example.com/index.html");
+    const enter = () => page.keyboard.press("Enter");
+    const button = (name: string) => page.getByRole("button", { name });
+    await page
+      .getByRole("button", { name: /Open the backup.*:27 / })
+      .press("Enter");
+    await expect(page.locator("#restore-text")).toContainText(":27 ");
+    await expect(button("Cancel")).toBeFocused();
+    await enter();
+    await expect(page.getByRole("heading", { name: "Backups" })).toBeFocused();
+
+    const show = (coding: object) =>
+      page.evaluate((coding) => {
+        const app = window as unknown as { show(view: object): void };
+        app.show({ page: "coding", coding });
+      }, coding);
+    const tool = { name: "Example", tool: "example", connected: true };
+    await show({ state: "done", list: [tool], others: [] });
+    await button("Disconnect Example").press("Enter");
+    await show({ state: "done", list: [], others: [] });
+    await expect(
+      page.getByRole("heading", { name: "Disconnect Example?" }),
+    ).toBeVisible();
+    await button("Keep connected").press("Enter");
+    await expect(button("Back")).toBeVisible();
+    await show({
+      state: "question",
+      number: 1,
+      question: { name: "Another" },
+      risks: ["The company reads your project."],
+    });
+    await expect(
+      page.getByRole("heading", { name: "use Another?" }),
+    ).toBeFocused();
+  });
+}
