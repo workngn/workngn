@@ -51,6 +51,8 @@ type memory struct {
 	// Pause is what the server has to hear about a run that can go on later. It's here before the server
 	// hears it. So after a crash, the run isn't taken for an interrupted one.
 	Pause *api.RunPause `json:"pause,omitempty"`
+	// Tokens says that the server keeps the tokens of this run. One from before would refuse the whole result.
+	Tokens bool `json:"tokens,omitempty"`
 	// Counts is true once this computer has a file with what agents cost. From then on it must be there.
 	Counts bool `json:"counts"`
 }
@@ -380,7 +382,7 @@ func (w *worker) take(ctx context.Context) error {
 		run.Open = err == nil
 	}
 	// From here on, a crash means that it has perhaps started.
-	w.memory.Run, w.memory.Claim, w.memory.Stretch = run.Id, "", 0
+	w.memory.Run, w.memory.Claim, w.memory.Stretch, w.memory.Tokens = run.Id, "", 0, run.Tokens != nil && *run.Tokens
 	if run.Stretch != nil {
 		w.memory.Stretch = run.Stretch.Number
 	}
@@ -388,12 +390,12 @@ func (w *worker) take(ctx context.Context) error {
 		return err
 	}
 	if !run.Open {
-		w.result = &api.RunResult{State: api.RunResultStateStopped, Reason: "person", CostKnown: true}
+		w.result = &api.RunResult{State: api.RunResultStateStopped, Reason: "person", CostKnown: true, Tokens: &api.RunTokens{}}
 		return w.tell(ctx)
 	}
 	name := visible.Text(run.Ticket)
 	if !(run.Cost >= leastCost) && w.memory.Stretch < 2 { // Claude Code gets the limit in whole cents, and 0 could mean none
-		w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", Detail: "a run needs a cost limit", CostKnown: true}
+		w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", Detail: "a run needs a cost limit", CostKnown: true, Tokens: &api.RunTokens{}}
 		return w.tell(ctx)
 	}
 	most, err := w.spent.limits()
@@ -407,7 +409,7 @@ func (w *worker) take(ctx context.Context) error {
 		return w.tell(ctx)
 	}
 	if err != nil || !fits {
-		w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "day-limit", CostKnown: true}
+		w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "day-limit", CostKnown: true, Tokens: &api.RunTokens{}}
 		return errors.Join(err, w.tell(ctx))
 	}
 	// Exactly what was counted just now, also if the owner chooses others in this moment.
@@ -416,13 +418,13 @@ func (w *worker) take(ctx context.Context) error {
 		over, err := w.takeOff(run, most)
 		if err != nil {
 			w.settle(0)
-			w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", CostKnown: true}
+			w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", CostKnown: true, Tokens: &api.RunTokens{}}
 			return errors.Join(err, w.tell(ctx))
 		}
 		if over != "" {
 			w.say("Nothing is left of a limit for the run on %s, so its agent doesn't go on.\n", name)
 			w.settle(0)
-			w.result = &api.RunResult{State: api.RunResultStateStopped, Reason: string(over), CostKnown: true}
+			w.result = &api.RunResult{State: api.RunResultStateStopped, Reason: string(over), CostKnown: true, Tokens: &api.RunTokens{}}
 			return w.tell(ctx)
 		}
 	}
@@ -434,7 +436,7 @@ func (w *worker) take(ctx context.Context) error {
 	if err != nil {
 		w.say("The agent couldn't start on %s: %s.\n", name, err)
 		w.settle(0)
-		w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", Detail: line(err.Error()), CostKnown: true}
+		w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", Detail: line(err.Error()), CostKnown: true, Tokens: &api.RunTokens{}}
 		if errors.As(err, new(noFolder)) {
 			w.result.Reason, w.result.Detail = "no-folder", "" // why can name a path, and the server never learns one
 		}
@@ -501,6 +503,9 @@ func (w *worker) ended(end tool.End) {
 	w.result = &api.RunResult{
 		State: api.RunResultState(end.State), Reason: string(end.Reason), Detail: line(end.Detail),
 		Version: end.Version, Model: end.Model, Cost: end.Cost, CostKnown: end.Known(),
+	}
+	if used := end.Tokens; used != nil {
+		w.result.Tokens = &api.RunTokens{Input: used.Input, Cached: used.Cached, Output: used.Output}
 	}
 	if end.Known() {
 		w.settle(end.Cost)
@@ -585,6 +590,9 @@ func (w *worker) tell(ctx context.Context) error {
 		if w.memory.Stretch > 0 {
 			result.Stretch = &w.memory.Stretch
 		}
+		if !w.memory.Tokens {
+			result.Tokens = nil
+		}
 	}
 	path := "/api/v1/runner/runs/" + w.memory.Run
 	var err error
@@ -602,7 +610,7 @@ func (w *worker) tell(ctx context.Context) error {
 		return err
 	}
 	w.result, w.log = nil, nil
-	w.memory.Run, w.memory.Stretch, w.memory.Pause = "", 0, nil
+	w.memory.Run, w.memory.Stretch, w.memory.Pause, w.memory.Tokens = "", 0, nil, false
 	return errors.Join(err, w.save())
 }
 
@@ -788,7 +796,7 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 			}
 			started, err := tool.Start(coding, tool.Job{
 				Program: pretend, Helper: []string{self, HelperCommand}, Run: localName(run),
-				Session: number, GoesOn: remembers, SessionOf: coding.Name(), Spent: earlier.Spent, APIKey: key,
+				Session: number, GoesOn: remembers, SessionOf: coding.Name(), Spent: earlier.Spent, Used: earlier.Used, APIKey: key,
 				Folder: filepath.Join(home, "own"), Copy: copy.Folder, Temp: copy.Temp, Skills: skills,
 				Commands: commands, Once: may.Once, Read: chosen.Read, Websites: chosen.Websites,
 				Model: run.Model, Level: string(run.Level),
@@ -805,7 +813,7 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 			return remembering{waiting{started, others}, func(end tool.End) { // Codex and OpenCode choose the number of the session themselves
 				mine.close() // first, because a call can hold up the rest
 				done()
-				if err := desk.copies.Remember(context.WithoutCancel(ctx), copy.Name, copies.Session{ID: end.Session, Spent: end.Spent, Tool: string(coding.Name())}); err != nil {
+				if err := desk.copies.Remember(context.WithoutCancel(ctx), copy.Name, copies.Session{ID: end.Session, Spent: end.Spent, Used: end.Used, Tool: string(coding.Name())}); err != nil {
 					r.say("Couldn't note what the agent's memory has cost, so it counts again next time: %s.\n", visible.Text(err.Error()))
 				}
 			}}, nil

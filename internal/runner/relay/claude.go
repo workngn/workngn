@@ -466,6 +466,10 @@ func (c *claudeCount) add(u *claudeUsage) {
 	c.different = c.different || u.Speed == "fast" || u.Tier == "priority" || u.Place == "us"
 }
 
+func (c *claudeCount) tokens() tool.Tokens {
+	return tool.Tokens{Input: c.used.Input(), Cached: c.used.Known, Output: c.used.Output}
+}
+
 func (c *claudeCount) cost(to Service) (*prices.Money, bool) {
 	u := c.used
 	if !c.in || !c.out || !c.stopped || min(u.New, u.Short, u.Long, u.Known, u.Output) < 0 || max(u.New, u.Short, u.Long, u.Known, u.Output) > mostTokens || u.Input() < 1 {

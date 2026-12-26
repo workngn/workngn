@@ -161,6 +161,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		l.relay.Close(wait)
 		cost, known, answered := l.relay.Sum()
 		seen.Did, seen.How, seen.Free, seen.Worked = t.did, tool.Unknown, job.service.Free, answered
+		seen.Tokens = l.relay.Tokens()
 		if seen.Cost = cost; known {
 			seen.How, seen.Spent = tool.Estimated, cost
 			if job.GoesOn {

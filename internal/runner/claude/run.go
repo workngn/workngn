@@ -73,6 +73,15 @@ func (l language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		if seen.Cost, seen.Spent = cost, cost; l.job.GoesOn && l.job.Spent >= 0 && cost >= l.job.Spent {
 			seen.Cost -= l.job.Spent
 		}
+		if last != nil {
+			if seen.Used = last.tokens(); seen.Used != nil {
+				before := &tool.Tokens{}
+				if l.job.GoesOn {
+					before = l.job.Used
+				}
+				seen.Tokens = seen.Used.Since(before)
+			}
+		}
 		if settle != nil {
 			settle(&seen, good)
 		}

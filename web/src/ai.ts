@@ -485,7 +485,16 @@ function isUse(value: unknown): value is AIUse {
 
 const isAgentLine = (value: unknown): value is AgentUseLine =>
   hasTexts(value, ["name"]) &&
-  hasNumbers(value, ["runs", "unknownCost", "seconds", "cost"]);
+  hasNumbers(value, [
+    "runs",
+    "unknownCost",
+    "seconds",
+    "cost",
+    "unknownTokens",
+    "input",
+    "cached",
+    "output",
+  ]);
 
 function isAgentUse(value: unknown): value is AgentUse {
   if (!hasTexts(value, ["month"])) return false;

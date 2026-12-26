@@ -12102,6 +12102,9 @@ components:
         workspace:
           description: The agent may look things up in the workspace. Missing if it may not
           type: boolean
+        tokens:
+          description: The server keeps the tokens of a run. Missing from an older server, which would refuse a result with them
+          type: boolean
         messages:
           description: What people sent to the agent while it waited for the answer
           type: array
@@ -12480,6 +12483,27 @@ components:
           format: double
         costKnown:
           type: boolean
+        tokens:
+          description: Of this stretch alone. Missing if nobody knows them, and never 0 then
+          allOf:
+            - $ref: "#/components/schemas/RunTokens"
+
+    RunTokens:
+      description: How much the model read and wrote, as the coding tool or the runner's relay counted it
+      type: object
+      required: [input, cached, output]
+      properties:
+        input:
+          description: All that went to the model, with the part from the cache
+          type: integer
+          format: int64
+        cached:
+          description: The part of the input that the AI service still had from an earlier request
+          type: integer
+          format: int64
+        output:
+          type: integer
+          format: int64
 
     TicketHistory:
       type: object
@@ -14475,7 +14499,7 @@ components:
 
     AgentUseLine:
       type: object
-      required: [name, runs, unknownCost, seconds, cost]
+      required: [name, runs, unknownCost, seconds, cost, unknownTokens, input, cached, output]
       properties:
         name:
           description: The person, the agent, the coding tool such as claude, or the model. Empty for the total, and for a model that nobody knows
@@ -14499,6 +14523,22 @@ components:
           format: int64
         cost:
           description: The known part, in billionths of a dollar
+          type: integer
+          format: int64
+        unknownTokens:
+          description: How many of the runs have tokens that nobody knows, at least in part. They aren't in the three numbers below
+          type: integer
+          format: int64
+        input:
+          description: Known tokens that went to a model, with those from the cache
+          type: integer
+          format: int64
+        cached:
+          description: The part of the input that the AI service still had from an earlier request
+          type: integer
+          format: int64
+        output:
+          description: Known tokens that a model wrote
           type: integer
           format: int64
 

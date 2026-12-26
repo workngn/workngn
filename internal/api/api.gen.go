@@ -2521,14 +2521,23 @@ type AgentUse struct {
 
 // AgentUseLine defines model for AgentUseLine.
 type AgentUseLine struct {
+	// Cached The part of the input that the AI service still had from an earlier request
+	Cached int64 `json:"cached"`
+
 	// Cost The known part, in billionths of a dollar
 	Cost int64 `json:"cost"`
 
 	// Gone The person isn't in the workspace any more, or the agent is archived
 	Gone *bool `json:"gone,omitempty"`
 
+	// Input Known tokens that went to a model, with those from the cache
+	Input int64 `json:"input"`
+
 	// Name The person, the agent, the coding tool such as claude, or the model. Empty for the total, and for a model that nobody knows
 	Name string `json:"name"`
+
+	// Output Known tokens that a model wrote
+	Output int64 `json:"output"`
 
 	// Owner Only for an agent. Whose it is
 	Owner *string `json:"owner,omitempty"`
@@ -2539,6 +2548,9 @@ type AgentUseLine struct {
 
 	// UnknownCost How many of the runs have a cost that nobody knows, at least in part. It isn't in "cost"
 	UnknownCost int64 `json:"unknownCost"`
+
+	// UnknownTokens How many of the runs have tokens that nobody knows, at least in part. They aren't in the three numbers below
+	UnknownTokens int64 `json:"unknownTokens"`
 }
 
 // AgentUser defines model for AgentUser.
@@ -4284,6 +4296,9 @@ type RunForRunner struct {
 	// Ticket Its name, such as APP-12
 	Ticket string `json:"ticket"`
 
+	// Tokens The server keeps the tokens of a run. Missing from an older server, which would refuse a result with them
+	Tokens *bool `json:"tokens,omitempty"`
+
 	// Tool What the agent works with. Missing for Claude Code
 	Tool *CodingTool `json:"tool,omitempty"`
 
@@ -4466,6 +4481,9 @@ type RunResult struct {
 	// Summary What to know first about a run that ended
 	Summary *RunSummary `json:"summary,omitempty"`
 
+	// Tokens Of this stretch alone. Missing if nobody knows them, and never 0 then
+	Tokens *RunTokens `json:"tokens,omitempty"`
+
 	// Version Of the coding tool
 	Version string `json:"version"`
 
@@ -4570,6 +4588,16 @@ type RunToContinue struct {
 
 // RunToStop The ID of the run that the person agreed to stop. Without it, a change that would stop an agent at work, or one that has a question, changes nothing, and the problem is "stop_needs_yes". The same if another run is open by now. A run that only waits needs no yes
 type RunToStop = string
+
+// RunTokens How much the model read and wrote, as the coding tool or the runner's relay counted it
+type RunTokens struct {
+	// Cached The part of the input that the AI service still had from an earlier request
+	Cached int64 `json:"cached"`
+
+	// Input All that went to the model, with the part from the cache
+	Input  int64 `json:"input"`
+	Output int64 `json:"output"`
+}
 
 // RunTool defines model for RunTool.
 type RunTool struct {

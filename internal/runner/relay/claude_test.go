@@ -205,6 +205,9 @@ func TestClaudeCountsEachModel(t *testing.T) {
 	if status, text, _ := askClaude(t, r, claudePath, strings.Replace(claudeAsks, "opus-5-6", "haiku-5-5", 1)); status != 200 {
 		t.Fatalf("%d %s", status, text)
 	}
+	if used := r.Tokens(); used == nil || used.Input <= used.Output {
+		t.Errorf("%+v", used)
+	}
 	if cost, known, _ := r.Sum(); cost != 0.00235 || !known {
 		t.Errorf("%v %v", cost, known)
 	}

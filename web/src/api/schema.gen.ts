@@ -4787,6 +4787,8 @@ export interface components {
             stretch?: components["schemas"]["RunStretch"];
             /** @description The agent may look things up in the workspace. Missing if it may not */
             workspace?: boolean;
+            /** @description The server keeps the tokens of a run. Missing from an older server, which would refuse a result with them */
+            tokens?: boolean;
             /** @description What people sent to the agent while it waited for the answer */
             messages?: components["schemas"]["RunMessageForAgent"][];
         };
@@ -4991,6 +4993,23 @@ export interface components {
              */
             cost: number;
             costKnown: boolean;
+            /** @description Of this stretch alone. Missing if nobody knows them, and never 0 then */
+            tokens?: components["schemas"]["RunTokens"];
+        };
+        /** @description How much the model read and wrote, as the coding tool or the runner's relay counted it */
+        RunTokens: {
+            /**
+             * Format: int64
+             * @description All that went to the model, with the part from the cache
+             */
+            input: number;
+            /**
+             * Format: int64
+             * @description The part of the input that the AI service still had from an earlier request
+             */
+            cached: number;
+            /** Format: int64 */
+            output: number;
         };
         TicketHistory: {
             changes: components["schemas"]["TicketChange"][];
@@ -6097,6 +6116,26 @@ export interface components {
              * @description The known part, in billionths of a dollar
              */
             cost: number;
+            /**
+             * Format: int64
+             * @description How many of the runs have tokens that nobody knows, at least in part. They aren't in the three numbers below
+             */
+            unknownTokens: number;
+            /**
+             * Format: int64
+             * @description Known tokens that went to a model, with those from the cache
+             */
+            input: number;
+            /**
+             * Format: int64
+             * @description The part of the input that the AI service still had from an earlier request
+             */
+            cached: number;
+            /**
+             * Format: int64
+             * @description Known tokens that a model wrote
+             */
+            output: number;
         };
         AINotice: {
             show: boolean;

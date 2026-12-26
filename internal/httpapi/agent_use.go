@@ -58,6 +58,7 @@ func useLinesToAPI(lines []runs.UseLine) []api.AgentUseLine {
 func useLineToAPI(line runs.UseLine) api.AgentUseLine {
 	reply := api.AgentUseLine{
 		Name: line.Name, Runs: line.Runs, UnknownCost: line.Unknown, Seconds: int64(line.Worked.Seconds()), Cost: line.Billions,
+		UnknownTokens: line.UnknownTokens, Input: line.Tokens.Input, Cached: line.Tokens.Cached, Output: line.Tokens.Output,
 	}
 	if line.Owner != "" {
 		reply.Owner = &line.Owner

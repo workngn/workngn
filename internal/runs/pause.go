@@ -159,7 +159,7 @@ func (s *Service) Pause(ctx context.Context, computer computers.Known, runID str
 // has unsaved work in the copy. The agent didn't start. The run stays paused, and the computer tries again
 // a little later.
 func (s *Service) Hold(ctx context.Context, computer computers.Known, runID string, stretch int, reason string) (Run, error) {
-	run, err := s.report(ctx, computer, runID, Result{Stretch: stretch, State: Failed, Reason: reason, CostKnown: true}, func(ctx context.Context, tx pgx.Tx, run Run) (State, string, error) {
+	run, err := s.report(ctx, computer, runID, Result{Stretch: stretch, State: Failed, Reason: reason, CostKnown: true, Tokens: &Tokens{}}, func(ctx context.Context, tx pgx.Tx, run Run) (State, string, error) {
 		if stretch < 2 {
 			return Failed, "", nil // it never asked anything
 		}
@@ -194,9 +194,14 @@ func (s *Service) report(ctx context.Context, computer computers.Known, runID st
 		if now, err = one(ctx, tx, "WHERE id = $1 AND computer_id = $2 FOR UPDATE", id, computer.ID); err != nil {
 			return err
 		}
+		var in, cached, out *int64
+		if used := result.Tokens; used != nil {
+			in, cached, out = &used.Input, &used.Cached, &used.Output
+		}
 		known, err := tx.Exec(ctx, `
-			UPDATE run_stretches SET reported = true, cost = $3, cost_known = $4, ended_at = coalesce(ended_at, statement_timestamp())
-			WHERE run_id = $1 AND number = $2 AND NOT reported`, id, result.Stretch, result.Cost, result.CostKnown)
+			UPDATE run_stretches SET reported = true, cost = $3, cost_known = $4, ended_at = coalesce(ended_at, statement_timestamp()),
+				tokens_in = $5, tokens_cached = $6, tokens_out = $7
+			WHERE run_id = $1 AND number = $2 AND NOT reported`, id, result.Stretch, result.Cost, result.CostKnown, in, cached, out)
 		if err != nil || known.RowsAffected() == 0 || result.Stretch != now.Stretch {
 			return err // we know it already
 		}

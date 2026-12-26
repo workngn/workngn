@@ -286,6 +286,14 @@ func TestCosts(t *testing.T) {
 				aSession(t, codex.Home, job.Session)
 			}
 			_, end := run(t, codex, job)
+			want := map[string]*tool.Tokens{
+				"two requests": {Input: 20_000, Cached: 8_000, Output: 4_000}, "goes on": {Input: 10_000, Cached: 4_000, Output: 2_000},
+				"nobody knows": {Input: 10_000, Cached: 4_000, Output: 2_000}, "a long request": {Input: 100_001, Output: 1},
+				"rerouted": {Input: 10_000, Cached: 4_000, Output: 2_000},
+			}[name]
+			if (end.Tokens == nil) != (want == nil) || want != nil && *end.Tokens != *want {
+				t.Errorf("tokens: %+v", end.Tokens)
+			}
 			near := func(a, b float64) bool { return a-b < 1e-9 && b-a < 1e-9 }
 			if end.State != tool.Finished || !near(end.Cost, test.cost) || end.Known() != test.known || !near(end.Spent, test.all) {
 				t.Errorf("%+v", end)

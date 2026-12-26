@@ -1,6 +1,6 @@
 import { type Ref, useCallback, useEffect, useState } from "react";
 import { MonthField, monthName } from "./AIUse";
-import { sumWords, unknownWords, workWords } from "./agentUseWords";
+import { sumWords, tokenWords, unknownWords, workWords } from "./agentUseWords";
 import type { AgentUseAnswer, AgentUseLine, AI } from "./ai";
 import { toolNames } from "./computers";
 import { Card, Note } from "./design";
@@ -72,6 +72,9 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
                   {monthName(use.month)}: {workWords(use.total)},{" "}
                   {sumWords(use.total)}
                 </p>
+                <p className="w-quiet w-small">
+                  {tokenWords(use.total).replace(/^./, (a) => a.toUpperCase())}
+                </p>
                 {use.people && <Lines title="By person" lines={use.people} />}
                 <Lines title="By agent" lines={use.agents} />
                 <Lines
@@ -90,9 +93,10 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
             )}
             <p className="w-quiet w-small">
               {unknownWords(use.total)}
-              These are estimates by the coding tool. The real bill goes to the
-              owner of the agent's computer. Work that is still going on and
-              answers in channels aren't counted.
+              Text from the cache is what the AI service still had from an
+              earlier request. The costs are estimates by the coding tool. The
+              real bill goes to the owner of the agent's computer. Work that is
+              still going on and answers in channels aren't counted.
               {!owner &&
                 " Only you and the owners see these sums. The cost of a single run is on its ticket."}
             </p>
@@ -124,6 +128,9 @@ function Lines({ title, lines, nameOf = ({ name }) => name }: LinesProps) {
               <span className="w-quiet w-small"> {workWords(line)}</span>
             </span>
             <span>{sumWords(line)}</span>
+            <span className="ai-tokens w-quiet w-small">
+              {tokenWords(line)}
+            </span>
           </li>
         ))}
       </ul>
