@@ -25,6 +25,8 @@ type Tool struct {
 	Reply  http.HandlerFunc                               // if set, it answers everything instead
 	Does   func(action string, fields map[string]any) any // the result of a call. Without it, a short text
 
+	SignIn *SignIn // if set, it wants a sign-in in the browser, and no key works
+
 	Address netip.AddrPort // where it listens
 
 	mu      sync.Mutex
@@ -92,6 +94,10 @@ func (s *Tool) Requests() []Request {
 }
 
 func (s *Tool) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s.SignIn != nil && r.URL.Path != "/mcp" {
+		s.SignIn.serve(w, r, "http://"+s.Address.String())
+		return
+	}
 	body, _ := io.ReadAll(r.Body)
 	s.mu.Lock()
 	s.seen = append(s.seen, Request{r.Method, r.Header.Clone(), string(body)})
@@ -104,11 +110,16 @@ func (s *Tool) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		s.Reply(w, r)
 		return
 	}
+	if s.SignIn != nil && !s.SignIn.knows(strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")) {
+		w.Header().Set("WWW-Authenticate", `Bearer error="invalid_token", scope="errors:read", resource_metadata="http://`+s.Address.String()+`/about"`)
+		w.WriteHeader(http.StatusUnauthorized)
+		return
+	}
 	header, want := s.Header, s.Key
 	if header == "" {
 		header, want = "Authorization", "Bearer "+s.Key
 	}
-	if s.Key != "" && r.Header.Get(header) != want {
+	if s.SignIn == nil && s.Key != "" && r.Header.Get(header) != want {
 		w.WriteHeader(http.StatusUnauthorized)
 		fmt.Fprintf(w, "bad key %s", r.Header.Get(header)) // like some real ones, it repeats the key
 		return

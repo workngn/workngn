@@ -10,11 +10,13 @@ import "./ConnectedToolsPage.css";
 import { ActionWords } from "./ActionWords";
 import {
   type ActionLevel,
+  arrivalFrom,
   type ConnectedTool,
   type ConnectedTools,
   createConnectedTools,
   type EnteredKey,
   levels,
+  problemOf,
   stateOf,
   type ToolAction,
   type ToolAnswer,
@@ -35,6 +37,7 @@ import {
   Scene,
   SendButton,
 } from "./design";
+import { insideApp } from "./desktopApp";
 import type { Live } from "./live";
 import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
@@ -100,6 +103,19 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
   const opener = useRef<HTMLButtonElement>(null);
   const [adding, setAdding] = useState(false);
   const [message, setMessage] = useState("");
+  // Someone who comes back from a tool. It counts once, so it leaves the address.
+  const [arrival, setArrival] = useState(() =>
+    arrivalFrom(window.location.hash),
+  );
+  useEffect(() => {
+    if (arrivalFrom(window.location.hash))
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+  }, []);
+  const [fresh, setFresh] = useState(""); // a tool that was just added without a key
   const tools = result?.ok ? result.tools : [];
 
   /** Shows a tool as it is now, without waiting for the list. */
@@ -129,10 +145,11 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
           : old,
       ),
     );
+    const what = signedIn(tool) ? "sign-in" : "key";
     setMessage(
       now || !usersOf(tool)
-        ? `You removed ${tool.name}. Its key is deleted here.`
-        : `You removed ${tool.name}. Its key is deleted here when the runs that use it have ended.`,
+        ? `You removed ${tool.name}. Its ${what} is deleted here.`
+        : `You removed ${tool.name}. Its ${what} is deleted here when the runs that use it have ended.`,
     );
     // The button that had the focus is gone, unless the person went on to something else.
     if (document.activeElement === document.body) heading.current?.focus();
@@ -179,7 +196,17 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
                   tool={tool}
                   usable={usable === true}
                   api={api}
+                  problem={
+                    arrival?.toolId === tool.id
+                      ? problemOf(arrival, tool.name)
+                      : ""
+                  }
+                  checksNow={
+                    fresh === tool.id ||
+                    (arrival?.toolId === tool.id && arrival.how === "done")
+                  }
                   onChanged={(changed) => {
+                    setArrival(undefined);
                     put(changed);
                     setMessage("");
                   }}
@@ -208,6 +235,7 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
             onDone={(tool) => {
               setMessage(`You connected ${tool.name}.`);
               put(tool);
+              if (!tool.hasKey) setFresh(tool.id); // it may want a sign-in
               closeForm();
             }}
             onLate={(tool) => {
@@ -226,7 +254,8 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
           picture={<Scene name="closed-toolbox" size="small" />}
           action={usable && add}
         >
-          You need the address of a tool that speaks MCP, and usually a key.
+          You need the address of a tool that speaks MCP, and usually a key or
+          an account there.
         </EmptyState>
       )}
       <p className="w-quiet w-small" aria-live="polite">
@@ -242,8 +271,13 @@ const timeFormat = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 
+const signedIn = ({ signIn }: ConnectedTool) =>
+  signIn === "done" || signIn === "ended";
+
 type CardProps = {
   tool: ConnectedTool;
+  problem: string; // of a sign-in that just ended
+  checksNow: boolean; // without a click, because the person waits for it
   usable: boolean; // whether the server can store keys
   api: ConnectedTools;
   onChanged: (tool: ConnectedTool) => void;
@@ -257,10 +291,13 @@ type CardProps = {
 function ToolCard(props: CardProps) {
   const { tool, usable, api, onChanged } = props;
   const { name } = tool;
-  const [doing, setDoing] = useState<"replace" | "remove">();
+  const [doing, setDoing] = useState<"replace" | "remove" | "signIn">();
   const [asking, setAsking] = useState(false);
   const replace = useRef<HTMLButtonElement>(null);
   const remove = useRef<HTMLButtonElement>(null);
+  const again = useRef<HTMLButtonElement>(null);
+  const checked = useRef(false);
+  const [problem, setProblem] = useState("");
   const state = stateOf(tool);
   const users = usersOf(tool);
 
@@ -272,9 +309,19 @@ function ToolCard(props: CardProps) {
     return answer;
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, whatever else changes
+  useEffect(() => {
+    if (!props.checksNow || checked.current) return;
+    checked.current = true;
+    check().then((answer) => {
+      if (answer.ok) onChanged(answer.tool);
+      else setProblem(answer.message);
+    });
+  }, [props.checksNow]);
+
   /** Closes what is open, and puts the focus back on the button that opened it. */
   function stop() {
-    const opener = doing === "remove" ? remove : replace;
+    const opener = { remove, replace, signIn: again }[doing ?? "replace"];
     flushSync(() => setDoing(undefined));
     opener.current?.focus();
   }
@@ -292,7 +339,12 @@ function ToolCard(props: CardProps) {
       </div>
       <p className="tools-address">{tool.address}</p>
       <p className="w-quiet w-small">
-        {tool.keyAddedBy} {tool.hasKey ? "added the key" : "added it, no key,"}{" "}
+        {tool.keyAddedBy}{" "}
+        {signedIn(tool)
+          ? "signed in"
+          : tool.hasKey
+            ? "added the key"
+            : "added it, no key,"}{" "}
         on {dayFormat.format(new Date(tool.keyAddedAt))}.
         {tool.checkedAt &&
           ` Last checked on ${timeFormat.format(new Date(tool.checkedAt))}.`}
@@ -300,18 +352,30 @@ function ToolCard(props: CardProps) {
       {users && <p className="w-small">Used right now by {users}.</p>}
       {usable && !tool.keyReadable && (
         <Note kind="problem">
-          The server's SECRETS_KEY has changed, so it can't read this key any
-          more. Enter the key again.
+          The server's SECRETS_KEY has changed, so it can't read this{" "}
+          {signedIn(tool) ? "sign-in" : "key"} any more.{" "}
+          {signedIn(tool) ? "Sign in again." : "Enter the key again."}
         </Note>
       )}
-      {tool.keyReadable && tool.problem && (
+      {tool.keyReadable && tool.problem && tool.signIn !== "offered" && (
         <Note kind="problem">{tool.problem}</Note>
       )}
+      {(problem || props.problem) && (
+        <Note kind="problem">{problem || props.problem}</Note>
+      )}
+      {usable &&
+        !doing &&
+        (tool.signIn === "offered" || tool.signIn === "ended") && (
+          <SignIn {...props} />
+        )}
+      {doing === "signIn" && <SignIn {...props} onCancel={stop} />}
       {doing === "replace" && (
         <KeyForm
           header={tool.header}
-          action={`Replace key of ${name}`}
-          cancel="Keep old key"
+          action={
+            tool.signIn ? `Use this key for ${name}` : `Replace key of ${name}`
+          }
+          cancel={tool.signIn ? "Cancel" : "Keep old key"}
           send={(entered) => api.replaceKey(tool.id, entered)}
           onCancel={stop}
           onDone={(changed) => {
@@ -325,12 +389,16 @@ function ToolCard(props: CardProps) {
       )}
       {doing === "remove" && (
         <Question
-          text={`Remove ${name}? Workngn deletes its key and what you set for its actions. The key itself still works until you delete it at ${name}.`}
+          text={
+            signedIn(tool)
+              ? `Remove ${name}? Workngn deletes its sign-in and what you set for its actions, and asks ${name} to end the access.`
+              : `Remove ${name}? Workngn deletes its key and what you set for its actions. The key itself still works until you delete it at ${name}.`
+          }
           detail={
             users && (
               <p>
                 {users} can still use it until the work there has ended. To stop
-                that too, delete the key now.
+                that too, delete the {signedIn(tool) ? "sign-in" : "key"} now.
               </p>
             )
           }
@@ -348,7 +416,7 @@ function ToolCard(props: CardProps) {
               send={() => api.remove(tool.id, true)}
               onDone={() => props.onRemoved(true)}
             >
-              Remove and delete key now
+              Remove and delete {signedIn(tool) ? "sign-in" : "key"} now
             </SendButton>
           )}
         </Question>
@@ -365,7 +433,13 @@ function ToolCard(props: CardProps) {
           )}
           {usable && (
             <Button ref={replace} onClick={() => setDoing("replace")}>
-              Replace key<span className="w-hidden-text"> of {name}</span>
+              {tool.signIn ? "Use a key instead" : "Replace key"}
+              <span className="w-hidden-text"> of {name}</span>
+            </Button>
+          )}
+          {usable && tool.signIn === "done" && (
+            <Button ref={again} onClick={() => setDoing("signIn")}>
+              Sign in again<span className="w-hidden-text"> to {name}</span>
             </Button>
           )}
           <Button ref={remove} onClick={() => setDoing("remove")}>
@@ -373,13 +447,61 @@ function ToolCard(props: CardProps) {
           </Button>
         </Buttons>
       )}
-      {!tool.checkedAt && tool.actions.length === 0 && (
+      {!tool.checkedAt && !asking && tool.actions.length === 0 && (
         <p className="w-quiet w-small">
           Nobody has asked {name} yet. Check it to see whether the key works and
           what the tool can do.
         </p>
       )}
       {tool.actions.length > 0 && <Actions {...props} />}
+    </div>
+  );
+}
+
+/** Says whose account the agents will use, before anybody goes there. */
+function SignIn(props: CardProps & { onCancel?: () => void }) {
+  const { tool, api, onCancel } = props;
+  const [asking, setAsking] = useState(false);
+
+  async function start() {
+    setAsking(true);
+    const answer = await api.signIn(tool.id);
+    if (!answer.ok) setAsking(false); // otherwise this page is about to go
+    return answer;
+  }
+
+  return (
+    <div className="tools-sign-in">
+      <p>
+        {tool.signIn === "offered" &&
+          `${tool.name} wants a sign-in in the browser, or a key. `}
+        Agents will use the account that you sign in with at {tool.name}, for
+        everybody in this workspace, and can do there what the account may do.
+        An account only for Workngn, with few rights, is best.
+      </p>
+      {insideApp() ? (
+        <p>
+          The sign-in only works in your browser. Open{" "}
+          <strong>{window.location.origin}</strong> there, and go to Connected
+          tools.
+        </p>
+      ) : (
+        <Buttons>
+          <SendButton
+            kind="main"
+            send={start}
+            onDone={({ address }) => window.location.assign(address)}
+          >
+            {asking ? `Asking ${tool.name}…` : `Sign in to ${tool.name}`}
+          </SendButton>
+          {onCancel && <Button onClick={onCancel}>Cancel</Button>}
+        </Buttons>
+      )}
+      {insideApp() && onCancel && (
+        <Buttons>
+          <Button onClick={onCancel}>Close</Button>
+        </Buttons>
+      )}
     </div>
   );
 }
@@ -478,7 +600,7 @@ function ActionRow(props: CardProps & { action: ToolAction }) {
       {asking && (
         <div className="tools-ask">
           <Question
-            text={`Allow ${action.name} without asking? Then agents can use it at any time, with the full rights of the key, and nobody looks at it first.`}
+            text={`Allow ${action.name} without asking? Then agents can use it at any time, with the full rights of the ${signedIn(tool) ? "account" : "key"}, and nobody looks at it first.`}
             detail={
               <>
                 <p className="tools-words">
@@ -574,7 +696,11 @@ function KeyForm(props: KeyProps) {
         type="password"
         autoComplete="new-password" // so the browser doesn't fill in the account's password
         spellCheck={false}
-        hint="Make a key only for Workngn, with as few rights as possible, best only to read. It is stored encrypted, and nobody can see it again."
+        hint={
+          props.isNew
+            ? "Make a key only for Workngn, with as few rights as possible, best only to read. It is stored encrypted, and nobody can see it again. Leave this empty if the tool offers a sign-in in the browser."
+            : "Make a key only for Workngn, with as few rights as possible, best only to read. It is stored encrypted, and nobody can see it again."
+        }
       />
       <Disclosure
         name="The key goes into another header"

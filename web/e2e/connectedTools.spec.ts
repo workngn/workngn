@@ -6,6 +6,7 @@ import { startTeam, test as withoutTool } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { openProject, title } from "./ticketing";
+import { pageAddress } from "./worker";
 
 const test = withoutTool.extend<{ fake: FakeTool }>({
   // biome-ignore lint/correctness/noEmptyPattern: Playwright insists on it
@@ -18,6 +19,7 @@ const test = withoutTool.extend<{ fake: FakeTool }>({
     use({
       SECRETS_KEY: "A".repeat(43), // a key of zeros, only for these tests
       TOOLS_LOCAL_ADDRESSES: fake.address,
+      PUBLIC_URL: pageAddress, // where a tool sends people back to
     }),
 });
 
@@ -139,6 +141,51 @@ test("another owner's page follows, and an old page allows nothing new", async (
   await expect(page.getByText("Changed by the tool")).toBeVisible();
   await expect(button("Allow list_errors")).toHaveCount(0);
   await expect(page.getByLabel(level)).toHaveValue("approval");
+});
+
+test("an owner signs in to a tool in the browser, and again when it ends", async ({
+  open,
+  fake,
+}) => {
+  fake.wantSignIn();
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await openTools(ana);
+  const { page, button } = ana;
+  await button("Connect a tool").click();
+  await page.getByLabel("Name").fill("Sentry");
+  await page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
+  await button("Connect this tool").click();
+  await expect(page.getByText("Sign-in needed")).toBeVisible(); // without a click on "Check"
+  await expect(
+    page.getByText("Agents will use the account that you sign in with"),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await fits(ana);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  await button("Sign in to Sentry").click();
+  await page.getByRole("link", { name: "No" }).click();
+  await expect(page.getByRole("alert")).toContainText("didn't let you in");
+  await expect(page).toHaveURL(/\/tools$/);
+  await button("Sign in to Sentry").click();
+  await page.getByRole("link", { name: "Yes" }).click();
+  await expect(page.getByText("Works", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ana signed in on")).toBeVisible();
+  await expect(
+    page.getByLabel("What agents may do with list_errors"),
+  ).toHaveValue("approval");
+  await expect(page).toHaveURL(/\/tools$/);
+
+  fake.endSignIn();
+  await button("Check Sentry").click();
+  await expect(page.getByRole("alert")).toContainText("Sign in again");
+  await expect(button("Sign in to Sentry")).toBeVisible();
+  await button("Remove Sentry").click();
+  await expect(page.getByText("asks Sentry to end the access")).toBeVisible();
+  await button("Remove Sentry").click();
+  await expect(page.getByText("Its sign-in is deleted here")).toBeVisible();
 });
 
 test("an agent uses a connected tool, and people see every call", async ({

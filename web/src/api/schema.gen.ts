@@ -2963,6 +2963,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                toolId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin to sign in at a tool, instead of giving it a key. This can take 30 seconds
+         * @description The browser gets a cookie, and goes to the address in the answer. Only this browser and this person can finish the sign-in, once and within 10 minutes. The tool keeps what it had until then
+         */
+        post: operations["startConnectedToolSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tool-sign-in/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Where the service of a tool sends a person back to. The page never asks this itself */
+        get: operations["finishConnectedToolSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tool-sign-in/client.json": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What Workngn says about itself to the services of tools. Everybody can read it */
+        get: operations["describeToolClient"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level": {
         parameters: {
             query?: never;
@@ -3397,7 +3454,7 @@ export interface components {
         /** @description Why a request was refused. Programs use the code, and people read the message */
         Problem: {
             /** @enum {string} */
-            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "opens_in_app" | "has_password" | "no_password" | "email_refused" | "email_link_ended" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
+            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "opens_in_app" | "has_password" | "no_password" | "email_refused" | "email_link_ended" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "tool_sign_in_failed" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
             message: string;
         };
         PairingCode: {
@@ -5526,12 +5583,24 @@ export interface components {
             checkedAt?: string;
             /** @description What went wrong then, and what to do. Missing if it worked */
             problem?: string;
+            /**
+             * @description "offered" means that the tool wants a sign-in in the browser, or a key. "done" means that somebody signed in, and that keyAddedBy is who and keyAddedAt is when. "ended" is the same, but somebody has to sign in again. Missing for a tool with a key, and for one that needs none
+             * @enum {string}
+             */
+            signIn?: "offered" | "done" | "ended";
             /** @description So many actions can't be used here, for example because they are described in a way that hides something */
             leftOut: number;
             /** @description The runs at work that use it. Missing if there is none */
             usedBy?: components["schemas"]["ToolUse"][];
             /** @description What the tool could do at the last check that worked, sorted by name */
             actions: components["schemas"]["ToolAction"][];
+        };
+        NewToolSignIn: {
+            /** @description The address at which the browser has Workngn open, such as https://chat.example.com */
+            page: string;
+        };
+        ToolSignIn: {
+            address: string;
         };
         ToolUse: {
             agentName: string;
@@ -15703,6 +15772,170 @@ export interface operations {
             };
             /** @description The server is stopping */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    startConnectedToolSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                toolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NewToolSignIn"];
+            };
+        };
+        responses: {
+            /** @description Where the person signs in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolSignIn"];
+                };
+            };
+            /** @description Something in the request isn't allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You're a member, not an owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The workspace or the tool doesn't exist, or you don't belong to the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody can sign in at this tool now, and the message says why. Or the server's SECRETS_KEY is missing or broken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many checks are running */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The server is stopping */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    finishConnectedToolSignIn: {
+        parameters: {
+            query?: {
+                /** @description What the server gave to the service */
+                state?: string;
+                /** @description What the server can exchange for an access */
+                code?: string;
+                /** @description The service, if it says who it is */
+                iss?: string;
+                /** @description Why there is no code. Nobody sees it */
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Back to the page with the connected tools. The part after "#" says how it went */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description This sign-in isn't open any more, or someone else began it */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Nobody is signed in to Workngn */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+        };
+    };
+    describeToolClient: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A client ID metadata document of OAuth */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            /** @description No service could read it at this server's address */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

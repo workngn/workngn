@@ -10,10 +10,7 @@ import (
 	"time"
 	"workbench/internal/mcp"
 
-	"github.com/jackc/pgx/v5"
-
 	"workbench/internal/known"
-	"workbench/internal/secrets"
 )
 
 const (
@@ -40,34 +37,62 @@ const (
 // Call makes one call, and never a second time. The caller has written it down and checked every right. The
 // text is for the agent: what the tool said, without the key.
 func (s *Service) Call(ctx context.Context, workspaceID string, call Call) (End, string) {
-	var tool stored
-	var key secrets.Text
-	rows, _ := s.db.Query(ctx, selectTools+" AND t.id = $2", workspaceID, call.ToolID) // CollectExactlyOneRow reports the error
-	tool, err := pgx.CollectExactlyOneRow(rows, s.scan(workspaceID))
-	if err == nil {
-		key, err = s.box.Open(placeOf(workspaceID, tool.Tool), tool.sealed)
-	}
-	if err != nil {
-		return Failed, "The tool can't be used any more. Go on without it."
-	}
 	// If the computer hangs up, we still want to know how it ended.
 	asking, cancel := context.WithCancel(context.WithoutCancel(ctx))
 	defer cancel()
 	defer context.AfterFunc(s.running, cancel)()
-	return s.client.call(asking, target{address: tool.Address, header: tool.Header, key: key}, call)
+	tool, err := s.read(asking, workspaceID, call.ToolID)
+	if err != nil {
+		return Failed, notUsable
+	}
+	key, problem, err := s.keyOf(asking, workspaceID, tool, "")
+	if err != nil {
+		return Failed, notUsable
+	}
+	if problem != Works {
+		return Failed, withoutKey(problem)
+	}
+	end, text, refused := s.client.call(asking, target{address: tool.Address, header: tool.Header, key: key}, call)
+	if !refused || !tool.SignedIn {
+		return end, text
+	}
+	// The tool refused the access before it looked at the call, so nothing was done. This is the only case in which
+	// a call goes out again: once, with a new access.
+	key, problem, err = s.keyOf(asking, workspaceID, tool, key.Reveal())
+	if err != nil {
+		return Failed, notUsable
+	}
+	if problem == Works {
+		if end, text, refused = s.client.call(asking, target{address: tool.Address, header: tool.Header, key: key}, call); !refused {
+			return end, text
+		}
+		problem = SignInEnded
+		if err := s.endSignIn(asking, workspaceID, tool); err != nil {
+			return Failed, notUsable
+		}
+	}
+	return Failed, withoutKey(problem)
 }
 
-func (c client) call(ctx context.Context, to target, call Call) (End, string) {
+func withoutKey(problem Problem) string {
+	if problem == SignInEnded {
+		return "An owner of the workspace has to sign in to this tool again. Nothing was done. Go on without it."
+	}
+	return notReached
+}
+
+// call also says whether the tool refused the key.
+func (c client) call(ctx context.Context, to target, call Call) (end End, text string, refused bool) {
 	limit := callLimit
 	if c.callLimit > 0 {
 		limit = c.callLimit
 	}
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
-	t := &talk{client: c, to: to, left: answerLimit, version: mcp.Newest}
+	t := c.talkTo(to)
 	if call.Older {
 		if problem := t.greet(ctx); problem != Works {
-			return Failed, notReached
+			return Failed, notReached, problem == KeyRefused
 		}
 		defer t.leave()
 	} else {
@@ -77,29 +102,30 @@ func (c client) call(ctx context.Context, to target, call Call) (End, string) {
 	hide := known.New(to.key.Reveal())
 	switch {
 	case problem == KeyRefused || problem == NotPermitted:
-		return Failed, "The tool didn't permit this. Go on without it."
+		return Failed, "The tool didn't permit this. Go on without it.", problem == KeyRefused
 	case problem == Busy:
-		return Failed, "The tool is busy. Go on without it."
+		return Failed, "The tool is busy. Go on without it.", false
 	case problem == Moved, problem != Works && !t.sent.Load():
-		return Failed, notReached
+		return Failed, notReached, false
 	case problem != Works:
-		return Unknown, notKnown
+		return Unknown, notKnown, false
 	case got.Error != nil:
-		return Failed, "The tool answered with an error: " + mcp.ForAgent(hide, got.Error.Message)
+		return Failed, "The tool answered with an error: " + mcp.ForAgent(hide, got.Error.Message), false
 	case status >= 400:
-		return Failed, notReached
+		return Failed, notReached, false
 	}
 	text, ok, clear := mcp.Read(hide, got.Result)
 	if !clear {
-		return Unknown, notKnown
+		return Unknown, notKnown, false
 	}
 	if !ok {
-		return Failed, "The tool says that it didn't work: " + text
+		return Failed, "The tool says that it didn't work: " + text, false
 	}
-	return Done, text
+	return Done, text, false
 }
 
 const (
+	notUsable  = "The tool can't be used any more. Go on without it."
 	notReached = "The tool can't be reached. Nothing was done. Go on without it."
 	notKnown   = "There was no clear answer, so nobody knows if this happened. Don't try it again. Go on with your work."
 )

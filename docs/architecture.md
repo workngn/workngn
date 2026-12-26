@@ -815,6 +815,26 @@ Owners connect tools on the page `/w/<workspace>/tools`.
 - **Limits:** 20 tools in a workspace, 200 actions of each. One running check for each person, 2 for a workspace and 8 for the server. A check takes at most 30 seconds and reads 2 MB.
 - **Locks:** the member, then the tools, then the workspace.
 
+## How an owner signs in to a tool
+
+Some tools want a sign-in in the browser instead of a key. That is OAuth 2.1, as MCP describes it in its [chapter on authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization), version 2026-07-28. Only the server talks to the tool's service. The browser only shows its page.
+
+| Step | Where | What happens |
+|---|---|---|
+| 1 | [connected.go](../internal/connected/connected.go) | A check without a key is refused, and the tool names a service. The page then offers the sign-in, and says whose account the agents will use |
+| 2 | [oauth.go](../internal/connected/oauth.go) | Asks the service for its addresses. It either reads who we are at `/api/v1/tool-sign-in/client.json`, or we register there, once for each sign-in |
+| 3 | [signin.go](../internal/connected/signin.go) | Keeps what is needed to finish, encrypted, for 10 minutes. The browser gets a cookie, and goes to the service |
+| 4 | [signin.go](../internal/connected/signin.go) | The person comes back to `/api/v1/tool-sign-in/callback`. That works once, for the same person, with the same cookie. The server exchanges the code for an access |
+| 5 | [signin.go](../internal/connected/signin.go) | Renews the access a minute before it ends, or if the tool refuses it |
+
+- **Every address comes from a stranger.** So each one follows the rules for a tool's own address: HTTPS, checked by number when connecting, no redirect, no proxy. One from `TOOLS_LOCAL_ADDRESSES` only counts if the tool itself is at one.
+- **What is stored:** the access, its renewal and the addresses that may get them, encrypted together and tied to the workspace, the tool and its address. None of it is in an address, a log or an answer of the API.
+- **One renewal at a time:** many services end the whole sign-in if the same renewal comes twice. `connected_tools.renewing` says who does it, for 30 seconds at most, and everybody else waits for the result.
+- **If the tool refuses an access,** the server renews it and sends the call once more. Nothing was done the first time, because the tool refused before it looked at the call.
+- **If the service doesn't renew it any more,** owners read that they have to sign in again. Agents hear it too, and go on without the tool.
+- **Removing a tool or entering a key** deletes the sign-in, and asks the service to end the access. Nobody waits for that. Deleting a whole workspace only deletes it here.
+- **People must open Workngn at `PUBLIC_URL`,** with HTTPS, or on this computer. The service sends them back there.
+
 ## How an agent calls a connected tool
 
 No agent and no computer ever has the key of a tool. A call goes from the agent to our helper, the runner, our server and then the tool.
@@ -826,7 +846,7 @@ No agent and no computer ever has the key of a tool. A call goes from the agent 
 | 3 | [connected.go](../internal/runner/connected.go) | Before the agent starts, the runner opens each tool. The server asks the tool again, and the run keeps its actions and their levels |
 | 4 | [connected.go](../internal/runner/workspace/connected.go) | The helper offers each action as a tool of ours. Known keys in the fields are hidden before they leave the computer, and then the call is refused |
 | 5 | [tools.go](../internal/runs/tools.go) | `NoteCall` decides and writes the call down. It asks every right again, so losing one counts at once |
-| 6 | [call.go](../internal/connected/call.go) | Sends it once, for up to 60 seconds, and hides the key in the answer. The answer is stored nowhere, and stops at 40,000 characters |
+| 6 | [call.go](../internal/connected/call.go) | Sends it once, or once more after a refused access, for up to 60 seconds, and hides the key in the answer. The answer is stored nowhere, and stops at 40,000 characters |
 
 - **Never twice:** the computer counts the calls. The same number again gets the known result, and nothing is sent. If the server crashed in between, the result is "unknown".
 - **Two levels count:** the one from the start and today's, always the stricter one. So a stricter level counts at once, and a less strict one from the next start.

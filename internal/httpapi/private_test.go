@@ -71,18 +71,18 @@ var notAboutAChannel = map[string]bool{
 	"POST /api/v1/workspaces/{workspaceId}/connected-tools":                            true,
 	"DELETE /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}":                 true,
 	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/key":                true,
-	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/check":             true,
-	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level":              true,
-	"PUT /api/v1/workspaces/{workspaceId}/ai/summaries":                                true,
-	"PUT /api/v1/workspaces/{workspaceId}/ai/private-channels":                         true, // TestOwnersLearnNothingFromAIHelp
-	"DELETE /api/v1/workspaces/{workspaceId}/ai/private-channels":                      true,
-	"PUT /api/v1/workspaces/{workspaceId}/ai/drafts":                                   true,
-	"DELETE /api/v1/workspaces/{workspaceId}/ai/summaries":                             true,
-	"DELETE /api/v1/workspaces/{workspaceId}/ai/drafts":                                true,
-	"PUT /api/v1/workspaces/{workspaceId}/inbox/done":                                  true, // only their own, and losing a channel ends its items
-	"PUT /api/v1/workspaces/{workspaceId}/inbox/undone":                                true, // only their own, and losing a channel ends its items
-	"PUT /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done":                         true,
-	"DELETE /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done":                      true,
+	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/check":             true, "POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in": true,
+	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level": true,
+	"PUT /api/v1/workspaces/{workspaceId}/ai/summaries":                   true,
+	"PUT /api/v1/workspaces/{workspaceId}/ai/private-channels":            true, // TestOwnersLearnNothingFromAIHelp
+	"DELETE /api/v1/workspaces/{workspaceId}/ai/private-channels":         true,
+	"PUT /api/v1/workspaces/{workspaceId}/ai/drafts":                      true,
+	"DELETE /api/v1/workspaces/{workspaceId}/ai/summaries":                true,
+	"DELETE /api/v1/workspaces/{workspaceId}/ai/drafts":                   true,
+	"PUT /api/v1/workspaces/{workspaceId}/inbox/done":                     true, // only their own, and losing a channel ends its items
+	"PUT /api/v1/workspaces/{workspaceId}/inbox/undone":                   true, // only their own, and losing a channel ends its items
+	"PUT /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done":            true,
+	"DELETE /api/v1/workspaces/{workspaceId}/inbox/{itemId}/done":         true,
 }
 
 // The most important test of private channels. Ana has one, and Bo belongs to the workspace but isn't

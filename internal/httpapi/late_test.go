@@ -21,6 +21,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/channels"
 	"workbench/internal/computers"
+	"workbench/internal/connectedtest"
 	"workbench/internal/database"
 	"workbench/internal/dbtest"
 	"workbench/internal/messages"
@@ -123,6 +124,7 @@ var changes = map[string]struct {
 	"DELETE /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}":                                    {"", true},
 	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/key":                                   {`{"key":"` + toolSecret + `"}`, true},
 	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/check":                                {"", true},
+	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in":                              {`{"page":"{home}"}`, true},
 	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level":                                 {`{"action":"list_errors","print":"x","level":"blocked"}`, true},
 	"POST /api/v1/workspaces/{workspaceId}/ai/services":                                                   {newAIService("openai"), true},
 	"PUT /api/v1/workspaces/{workspaceId}/ai/services/{serviceId}":                                        {`{"key":"` + goodAIKey + `"}`, true},
@@ -238,11 +240,14 @@ func TestEveryChangeChecksAgain(t *testing.T) {
 			tool := ""
 			if strings.Contains(request, "{toolId}") {
 				tool = ana.askTool("POST", acme+"/connected-tools", newTool(ana, "Sentry"), "201").Id
+				if strings.HasSuffix(request, "/sign-in") {
+					ana.tool.SignIn = &connectedtest.SignIn{}
+				}
 				if _, err := ana.pool.Exec(t.Context(), "INSERT INTO connected_tool_actions (tool_id, name, description, fields, print) VALUES ($1, 'list_errors', '', '{}', 'x')", tool); err != nil {
 					t.Fatal(err)
 				}
 			}
-			fill := strings.NewReplacer(append([]string{"{toolId}", tool, "{messageId}", message, "{fileId}", bo.upload(acme, "a", "a").Id}, filled...)...)
+			fill := strings.NewReplacer(append([]string{"{toolId}", tool, "{home}", ana.address, "{messageId}", message, "{fileId}", bo.upload(acme, "a", "a").Id}, filled...)...)
 			path, body := fill.Replace(path), fill.Replace(change.body)
 			if strings.HasSuffix(request, "/runs/{runId}/messages") {
 				bo.inThread(ticket.Id, messageID(8), "x")
@@ -792,7 +797,7 @@ func (b *browser) pastTheCheck(account accounts.Account, workspace workspaces.Wo
 // everything returns all that the database holds about workspaces, to see whether it changed.
 func (b *browser) everything() (all string) {
 	b.t.Helper()
-	for _, table := range []string{"workspaces", "examples", "members", "invitations", "channels", "channel_members", "messages", "files", "thread_followers", "reactions", "read_marks", "inbox_items", "projects", "tickets", "ticket_changes", "ticket_suggestions", "ticket_links", "labels", "ticket_labels", "connected_tools", "connected_tool_actions", "ai_services", "ai_limits", "ai_prices", "ai_requests", "ai_notices", "ai_uses", "ai_channels", "events", "pairings", "computers", "agents", "agent_users", "agent_secrets", "agent_tools", "agent_tool_limits", "computer_programs", "agent_programs", "run_tools", "run_tool_actions", "run_calls", "skills", "skill_versions", "skill_files", "agent_skills", "runs", "run_parts", "run_log"} {
+	for _, table := range []string{"workspaces", "examples", "members", "invitations", "channels", "channel_members", "messages", "files", "thread_followers", "reactions", "read_marks", "inbox_items", "projects", "tickets", "ticket_changes", "ticket_suggestions", "ticket_links", "labels", "ticket_labels", "connected_tools", "connected_tool_actions", "ai_services", "ai_limits", "ai_prices", "ai_requests", "ai_notices", "ai_uses", "ai_channels", "events", "pairings", "computers", "agents", "agent_users", "agent_secrets", "agent_tools", "agent_tool_limits", "computer_programs", "agent_programs", "run_tools", "run_tool_actions", "run_calls", "skills", "skill_versions", "skill_files", "agent_skills", "runs", "run_parts", "run_log", "tool_sign_ins"} {
 		var lines string
 		if err := b.pool.QueryRow(b.t.Context(), "SELECT coalesce(string_agg(t::text, E'\\n' ORDER BY t::text), '') FROM "+table+" AS t").Scan(&lines); err != nil {
 			b.t.Fatal(err)

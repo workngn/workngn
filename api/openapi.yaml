@@ -7916,6 +7916,148 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+      - name: toolId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    post:
+      operationId: startConnectedToolSignIn
+      summary: Begin to sign in at a tool, instead of giving it a key. This can take 30 seconds
+      description: >
+        The browser gets a cookie, and goes to the address in the answer. Only this browser and this person can finish
+        the sign-in, once and within 10 minutes. The tool keeps what it had until then
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewToolSignIn"
+      responses:
+        "200":
+          description: Where the person signs in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolSignIn"
+        "400":
+          description: Something in the request isn't allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: You're a member, not an owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: The workspace or the tool doesn't exist, or you don't belong to the workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: Nobody can sign in at this tool now, and the message says why. Or the server's SECRETS_KEY is missing or broken
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many checks are running
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "503":
+          description: The server is stopping
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+  /api/v1/tool-sign-in/callback:
+    get:
+      operationId: finishConnectedToolSignIn
+      summary: Where the service of a tool sends a person back to. The page never asks this itself
+      parameters:
+        - name: state
+          in: query
+          description: What the server gave to the service
+          content:
+            text/plain:
+              schema:
+                type: string
+        - name: code
+          in: query
+          description: What the server can exchange for an access
+          content:
+            text/plain:
+              schema:
+                type: string
+        - name: iss
+          in: query
+          description: The service, if it says who it is
+          content:
+            text/plain:
+              schema:
+                type: string
+        - name: error
+          in: query
+          description: Why there is no code. Nobody sees it
+          content:
+            text/plain:
+              schema:
+                type: string
+      responses:
+        "303":
+          description: Back to the page with the connected tools. The part after "#" says how it went
+        "400":
+          description: This sign-in isn't open any more, or someone else began it
+          content:
+            text/html:
+              schema:
+                type: string
+        "401":
+          description: Nobody is signed in to Workngn
+          content:
+            text/html:
+              schema:
+                type: string
+  /api/v1/tool-sign-in/client.json:
+    get:
+      operationId: describeToolClient
+      summary: What Workngn says about itself to the services of tools. Everybody can read it
+      responses:
+        "200":
+          description: A client ID metadata document of OAuth
+          content:
+            application/json:
+              schema:
+                type: object
+        "404":
+          description: No service could read it at this server's address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level:
     parameters:
       - name: workspaceId
@@ -9428,6 +9570,7 @@ components:
             - tool_changed
             - too_many_tools
             - tool_check_busy
+            - tool_sign_in_failed
             - ai_busy
             - ai_no_price
             - ai_limit_reached
@@ -13375,6 +13518,13 @@ components:
         problem:
           description: What went wrong then, and what to do. Missing if it worked
           type: string
+        signIn:
+          description: >
+            "offered" means that the tool wants a sign-in in the browser, or a key. "done" means that somebody signed in, and
+            that keyAddedBy is who and keyAddedAt is when. "ended" is the same, but somebody has to sign in again. Missing for
+            a tool with a key, and for one that needs none
+          type: string
+          enum: [offered, done, ended]
         leftOut:
           description: So many actions can't be used here, for example because they are described in a way that hides something
           type: integer
@@ -13388,6 +13538,21 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/ToolAction"
+
+    NewToolSignIn:
+      type: object
+      required: [page]
+      properties:
+        page:
+          description: The address at which the browser has Workngn open, such as https://chat.example.com
+          type: string
+
+    ToolSignIn:
+      type: object
+      required: [address]
+      properties:
+        address:
+          type: string
 
     ToolUse:
       type: object

@@ -103,10 +103,14 @@ func keepSession(w http.ResponseWriter, r *http.Request, code string) {
 
 // setCookie removes the cookie if the age is negative.
 func setCookie(w http.ResponseWriter, r *http.Request, name, value string, age int) {
+	setCookieAt(w, r, "/", name, value, age)
+}
+
+func setCookieAt(w http.ResponseWriter, r *http.Request, path, name, value string, age int) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     name,
 		Value:    value,
-		Path:     "/",
+		Path:     path,
 		MaxAge:   age,
 		HttpOnly: true,                 // the page's scripts can't read it
 		SameSite: http.SameSiteLaxMode, // other websites can't send it with their requests

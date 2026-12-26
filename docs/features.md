@@ -412,7 +412,8 @@ The two never share keys. Everything outside these two uses works with no AI con
 
 **Connected tools, or MCP (F6.7)**
 - MCP is a common standard for giving AI agents access to other software, such as Figma, Sentry or a database.
-- A workspace owner adds a shared tool once. Its keys are stored like agent secrets.
+- A workspace owner adds a shared tool once, with a key or by signing in to it in the browser. Both are stored like agent secrets.
+- After a sign-in, agents use that person's account at the tool, for everybody in the workspace. The page says so before.
 - A new tool is assigned to no agent. The computer's owner chooses which of their agents get it.
 - Each tool action can be allowed, need approval or be blocked. Actions start as needing approval.
 - Tools already set up on the computer aren't used unless its owner turns them on.

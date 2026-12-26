@@ -111,6 +111,8 @@ function watchRequests(context: BrowserContext, unsigned: string[]) {
     if (forEveryone.includes(what)) return;
     // The browser loads pictures and downloads by itself. It can't say more than its cookie.
     if (/^GET \/workspaces\/[^/]+\/(files\/[^/]+|export)$/.test(what)) return;
+    // Here a browser comes from another website, not from our page.
+    if (path === "/tool-sign-in/callback") return;
     if (!request.headers()["workbench-account"]) unsigned.push(what);
   });
   context.on("page", (page) =>
