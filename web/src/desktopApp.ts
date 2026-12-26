@@ -23,6 +23,21 @@ export async function canConnectHere(): Promise<boolean> {
   }
 }
 
+const links = ["workngn", "workngn-beta", "workngn-canary"] as const;
+export type AppLinks = (typeof links)[number];
+
+/** The first part of the links that open this app. An older app doesn't say it. */
+export async function appLinks(): Promise<AppLinks | undefined> {
+  try {
+    const about = (await app()?.invoke("about")) as
+      | { links?: unknown }
+      | undefined;
+    return links.find((one) => one === about?.links);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * Asks the app for this computer's code. Call it only after a click, because the app allows only a
  * few tries.

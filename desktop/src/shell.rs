@@ -1040,6 +1040,8 @@ pub struct About {
     /// Whether this computer is connected to the page's own server. About other servers, the page learns nothing.
     connected: bool,
     can_connect: bool,
+    /// The first part of the links that open this app. A sign-in in the person's browser comes back with one.
+    links: &'static str,
 }
 
 /// The server that a page belongs to, if it may ask for something.
@@ -1053,7 +1055,7 @@ fn page_of(window: &WebviewWindow, shell: &Shell) -> Result<Url, &'static str> {
 #[tauri::command(async)]
 pub fn about(window: WebviewWindow, shell: State<Shell>, computer: State<Computer>) -> Result<About, &'static str> {
     let (connected, can_connect) = computer.seen_from(&page_of(&window, &shell)?);
-    Ok(About { version: window.package_info().version.to_string(), connected, can_connect })
+    Ok(About { version: window.package_info().version.to_string(), connected, can_connect, links: channel::LINK })
 }
 
 /// Gets a code for connecting this computer. The page enters it, and then the app's own window asks the person.

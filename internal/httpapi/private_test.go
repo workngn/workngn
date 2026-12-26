@@ -71,7 +71,7 @@ var notAboutAChannel = map[string]bool{
 	"POST /api/v1/workspaces/{workspaceId}/connected-tools":                            true,
 	"DELETE /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}":                 true,
 	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/key":                true,
-	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/check":             true, "POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in": true,
+	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/check":             true, "POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in": true, "POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in/finish": true,
 	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level": true,
 	"PUT /api/v1/workspaces/{workspaceId}/ai/summaries":                   true,
 	"PUT /api/v1/workspaces/{workspaceId}/ai/private-channels":            true, // TestOwnersLearnNothingFromAIHelp

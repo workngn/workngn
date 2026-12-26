@@ -1,5 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
+import type { AppLinks } from "./desktopApp";
 import { failure, hasTexts, limit } from "./replies";
 
 export type ConnectedTool = components["schemas"]["ConnectedTool"];
@@ -83,14 +84,21 @@ export function createConnectedTools(
     /** Where the person signs in at the tool. The server asks the tool first, so it takes as long as a check. */
     async signIn(
       toolId: string,
+      app?: AppLinks,
       program?: EnteredProgram,
     ): Promise<SignInAnswer> {
       try {
         const { data, error } = await client.POST(`${one}/sign-in`, {
           ...only(toolId),
-          body: { page: baseUrl, program },
+          body: { page: baseUrl, app, program },
           signal: AbortSignal.timeout(40_000),
         });
+        // The app opens no other addresses in the browser.
+        if (app && data?.address?.startsWith("http:"))
+          return {
+            ok: false,
+            message: `The app can't open this tool's page, because its address starts with http://. Open ${baseUrl} in your browser, and sign in to the tool there.`,
+          };
         if (data?.address && /^https?:\/\//.test(data.address))
           return { ok: true, address: data.address };
         if (hasTexts(data?.unknown, ["service", "returnTo"]))
@@ -98,6 +106,21 @@ export function createConnectedTools(
         return failure(error);
       } catch {
         return failure();
+      }
+    },
+    /** Ends a sign-in that began in this app, with the word that the browser gave it. */
+    async finishSignIn({ toolId, word }: Handover): Promise<Arrival> {
+      try {
+        const { data, error } = await client.POST(`${one}/sign-in/finish`, {
+          ...only(toolId),
+          body: { word },
+          signal: AbortSignal.timeout(40_000),
+        });
+        const how = outcomes.find((one) => one === data?.outcome);
+        if (how) return { toolId, how };
+        return { toolId, how: "failed", words: failure(error).message };
+      } catch {
+        return { toolId, how: "failed", words: failure().message };
       }
     },
     /** The server refuses if the tool changed the action since this page showed it. */
@@ -139,7 +162,20 @@ export function usersOf({ usedBy = [] }: ConnectedTool): string {
 }
 
 const outcomes = ["done", "refused", "failed", "changed"] as const;
-export type Arrival = { toolId: string; how: (typeof outcomes)[number] };
+export type Arrival = {
+  toolId: string;
+  how: (typeof outcomes)[number];
+  words?: string; // from the server, if it said more
+};
+
+/** What the person's browser gives to the app after a sign-in at a tool. */
+export type Handover = { toolId: string; word: string };
+
+/** It comes in a link that opens the app. Any website can make one, so the server decides whether it counts. */
+export function handoverFrom(hash: string): Handover | undefined {
+  const [, toolId, word] = /^#sign-in-app=([\w-]+)\.(\w+)$/.exec(hash) ?? [];
+  return toolId && word ? { toolId, word } : undefined;
+}
 
 /** How a sign-in went. The server writes it behind the "#" when a person comes back from a tool. */
 export function arrivalFrom(hash: string): Arrival | undefined {
@@ -149,7 +185,8 @@ export function arrivalFrom(hash: string): Arrival | undefined {
 }
 
 /** What to say about a sign-in that didn't work. Empty if it did. */
-export function problemOf({ how }: Arrival, name: string): string {
+export function problemOf({ how, words }: Arrival, name: string): string {
+  if (words) return words;
   switch (how) {
     case "done":
       return "";

@@ -2,11 +2,13 @@ package httpapi
 
 import (
 	"crypto/sha256"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"fmt"
 	"html"
 	"net/http"
+	"strings"
 
 	"workbench/internal/accounts"
 	"workbench/internal/addresses"
@@ -88,7 +90,11 @@ func (s server) StartConnectedToolSignIn(w http.ResponseWriter, r *http.Request,
 	if body.Program != nil {
 		program = &connected.Program{Service: body.Program.Service, ID: body.Program.Id, Secret: secrets.NewText(text(body.Program.Secret))}
 	}
-	begun, err := s.connected.StartSignIn(r.Context(), workspaceOf(r), accountOf(r).ID, toolID, body.Page, program)
+	app := ""
+	if body.App != nil {
+		app = string(*body.App)
+	}
+	begun, err := s.connected.StartSignIn(r.Context(), workspaceOf(r), accountOf(r).ID, toolID, body.Page, app, program)
 	if errors.Is(err, connected.ErrOtherAddress) {
 		writeJSON(w, http.StatusConflict, api.Problem{Code: api.ToolSignInFailed, Message: "A sign-in at a tool only works if you open Workngn at " + s.connected.Home() + ". If that address is wrong, the server's administrator can correct PUBLIC_URL."})
 		return
@@ -101,11 +107,41 @@ func (s server) StartConnectedToolSignIn(w http.ResponseWriter, r *http.Request,
 		writeJSON(w, http.StatusOK, api.ToolSignIn{Unknown: &api.UnknownProgram{Service: begun.Unknown, ReturnTo: s.connected.ReturnTo()}})
 		return
 	}
-	setCookieAt(w, r, signInPath, signInCookie(begun.State), begun.Browser, int(begun.Length.Seconds()))
+	if app != "" { // the app doesn't learn the state, and a tool has only one sign-in of a person at a time
+		setCookieAt(w, r, r.URL.Path, appCookie, begun.Browser, int(begun.Length.Seconds()))
+	} else {
+		setCookieAt(w, r, signInPath, signInCookie(begun.State), begun.Browser, int(begun.Length.Seconds()))
+	}
 	writeJSON(w, http.StatusOK, api.ToolSignIn{Address: &begun.Address})
 }
 
-const signInPath = "/api/v1/tool-sign-in"
+// FinishConnectedToolSignInInApp is for the app that began a sign-in, after the person's browser has come back.
+func (s server) FinishConnectedToolSignInInApp(w http.ResponseWriter, r *http.Request, _, toolID string) {
+	var body api.ToolHandover
+	if !readJSON(w, r, &body) {
+		return
+	}
+	browser := ""
+	if cookie, err := r.Cookie(appCookie); err == nil {
+		browser = cookie.Value
+	}
+	outcome, err := s.connected.FinishInApp(r.Context(), workspaceOf(r), accountOf(r).ID, toolID, body.Word, browser)
+	if errors.Is(err, connected.ErrSignInUnknown) {
+		writeJSON(w, http.StatusConflict, api.Problem{Code: api.ToolSignInFailed, Message: "This sign-in isn't open any more, or it didn't begin in this app. Nothing was connected. Begin again."})
+		return
+	}
+	if err != nil {
+		writeToolProblem(w, err)
+		return
+	}
+	setCookieAt(w, r, strings.TrimSuffix(r.URL.Path, "/finish"), appCookie, "", -1)
+	writeJSON(w, http.StatusOK, api.ToolSignInOutcome{Outcome: api.ToolSignInOutcomeOutcome(outcome)})
+}
+
+const (
+	signInPath = "/api/v1/tool-sign-in"
+	appCookie  = "workngn_tool_sign_in_app"
+)
 
 // signInCookie has another name for each sign-in, so two at once don't disturb each other. It doesn't tell the state.
 func signInCookie(state string) string {
@@ -117,6 +153,15 @@ func signInCookie(state string) string {
 // and the session, and shows nothing of what stands in the address.
 func (s server) FinishConnectedToolSignIn(w http.ResponseWriter, r *http.Request, params api.FinishConnectedToolSignInParams) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	back := connected.Return{State: text(params.State), Code: text(params.Code), Issuer: params.Iss, Refused: params.Error != nil}
+	// The browser doesn't have to be signed in here for that.
+	if to, fromApp, err := s.connected.KeepForApp(r.Context(), back); fromApp {
+		s.writeHandover(w, to, err)
+		return
+	} else if err != nil {
+		writeToolProblem(w, err)
+		return
+	}
 	account, err := s.whoAsks(w, r)
 	if errors.Is(err, accounts.ErrNotSignedIn) {
 		s.writeSignInPage(w, http.StatusUnauthorized, "You were signed out of Workngn in the meantime. Sign in, then begin again at Connected tools.")
@@ -126,7 +171,6 @@ func (s server) FinishConnectedToolSignIn(w http.ResponseWriter, r *http.Request
 		writeProblem(w, err)
 		return
 	}
-	back := connected.Return{State: text(params.State), Code: text(params.Code), Issuer: params.Iss, Refused: params.Error != nil}
 	name := signInCookie(back.State)
 	if cookie, err := r.Cookie(name); err == nil {
 		back.Browser = cookie.Value
@@ -143,13 +187,39 @@ func (s server) FinishConnectedToolSignIn(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// writeHandover sends the person from their browser back to the app. Nothing is connected yet.
+func (s server) writeHandover(w http.ResponseWriter, to connected.Handover, err error) {
+	if errors.Is(err, connected.ErrSignInUnknown) {
+		s.writeSignInPage(w, http.StatusBadRequest, "This sign-in isn't open any more. If the app doesn't show the tool as connected, begin again there.")
+		return
+	}
+	if err != nil {
+		writeToolProblem(w, err)
+		return
+	}
+	_, host, _ := strings.Cut(s.connected.Home(), "://")
+	link := html.EscapeString(to.App + "://" + host + "/w/" + to.WorkspaceID + "/tools#sign-in-app=" + to.ToolID + "." + to.Word)
+	writeOwnPage(w, http.StatusOK, `<meta http-equiv="refresh" content="0;url=`+link+`"><p>One step is left: go back to the Workngn app, and it finishes the sign-in.</p><p><a href="`+link+`">Open the Workngn app</a></p><p>Never send this link to anybody. If you didn't begin this in the app on this computer, close this page. Then nothing is connected.</p>`)
+}
+
 // writeSignInPage is for a person whose browser isn't on our page. The words are our own, and always the same.
 func (s server) writeSignInPage(w http.ResponseWriter, status int, words string) {
+	writeOwnPage(w, status, "<p>"+html.EscapeString(words)+`</p><p><a href="`+html.EscapeString(s.connected.Home())+`/">Open Workngn</a></p>`)
+}
+
+const ownPageStyle = `:root{color-scheme:light dark}body{max-width:32rem;margin:15vh auto;padding:0 1.5rem;font:1rem/1.5 system-ui,sans-serif}`
+
+var ownPageRules = func() string {
+	hash := sha256.Sum256([]byte(ownPageStyle))
+	return "default-src 'none'; style-src 'sha256-" + base64.StdEncoding.EncodeToString(hash[:]) + "'; frame-ancestors 'none'"
+}()
+
+// writeOwnPage writes a small page without scripts. The caller has escaped everything in it.
+func writeOwnPage(w http.ResponseWriter, status int, inside string) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+	w.Header().Set("Content-Security-Policy", ownPageRules)
 	w.WriteHeader(status)
-	fmt.Fprintf(w, `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Workngn</title><p>%s</p><p><a href="%s/">Open Workngn</a></p></html>`,
-		html.EscapeString(words), html.EscapeString(s.connected.Home()))
+	fmt.Fprint(w, `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Workngn</title><style>`+ownPageStyle+`</style>`+inside+`</html>`)
 }
 
 func text(given *string) string {
@@ -268,6 +338,8 @@ func writeToolProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusConflict, api.ToolSignInFailed, signIn.Problem.Words(signIn.Tool))
 	case errors.Is(err, connected.ErrNotEncrypted):
 		reply(http.StatusConflict, api.ToolSignInFailed, "A sign-in at a tool needs a Workngn address that starts with https://. Ask the server's administrator.")
+	case errors.Is(err, connected.ErrUnknownApp):
+		reply(http.StatusBadRequest, api.InvalidRequest, "This app isn't known here.")
 	case errors.Is(err, connected.ErrInvalidName):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Give the tool a name with up to 40 characters.")
 	case errors.Is(err, connected.ErrInvalidKey):

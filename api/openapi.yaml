@@ -8002,6 +8002,71 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
+  /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in/finish:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+      - name: toolId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    post:
+      operationId: finishConnectedToolSignInInApp
+      summary: Finish a sign-in that began in the desktop app. This can take 30 seconds
+      description: >
+        The browser that comes back from the service gives a word to the app on the same computer. Only the app that
+        began the sign-in can use it, with its cookie, for the same person
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ToolHandover"
+      responses:
+        "200":
+          description: How it went
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ToolSignInOutcome"
+        "400":
+          description: Something in the request isn't allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: You're a member, not an owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: The workspace or the tool doesn't exist, or you don't belong to the workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: This sign-in isn't open any more, or it began somewhere else
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
   /api/v1/tool-sign-in/callback:
     get:
       operationId: finishConnectedToolSignIn
@@ -8036,6 +8101,12 @@ paths:
               schema:
                 type: string
       responses:
+        "200":
+          description: The sign-in began in the desktop app. This page opens the app, which finishes it
+          content:
+            text/html:
+              schema:
+                type: string
         "303":
           description: Back to the page with the connected tools. The part after "#" says how it went
         "400":
@@ -13574,8 +13645,33 @@ components:
         page:
           description: The address at which the browser has Workngn open, such as https://chat.example.com
           type: string
+        app:
+          description: >
+            The first part of the links that open the desktop app, if the person has Workngn open there. Then they sign in
+            with their own browser, and the app finishes the sign-in
+          type: string
+          enum: [workngn, workngn-beta, workngn-canary]
         program:
           $ref: "#/components/schemas/NewToolProgram"
+
+    ToolHandover:
+      type: object
+      required: [word]
+      properties:
+        word:
+          description: What the browser gave to the app. It works once
+          type: string
+
+    ToolSignInOutcome:
+      type: object
+      required: [outcome]
+      properties:
+        outcome:
+          description: >
+            "refused" means that the person or the service said no, and "changed" that somebody else changed the tool
+            meanwhile. Then, and after "failed", the tool has what it had before
+          type: string
+          enum: [done, refused, failed, changed]
 
     NewToolProgram:
       description: >

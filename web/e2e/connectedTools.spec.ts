@@ -188,6 +188,84 @@ test("an owner signs in to a tool in the browser, and again when it ends", async
   await expect(page.getByText("Its sign-in is deleted here")).toBeVisible();
 });
 
+test("in the app, the person's own browser signs in, and the app finishes it", async ({
+  open,
+  fake,
+  browser,
+}) => {
+  fake.wantSignIn();
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  const { page, button } = ana;
+  await page.addInitScript(() => {
+    (
+      window as unknown as { __TAURI_INTERNALS__: unknown }
+    ).__TAURI_INTERNALS__ = { invoke: async () => ({ links: "workngn" }) };
+  });
+  // The app opens only https addresses in the browser, and the pretend tool has none. The page itself never goes there.
+  const left: string[] = [];
+  await page.route("**/sign-in", async (route) => {
+    const response = await route.fetch();
+    const text = (await response.text()).replace("http://", "https://");
+    await route.fulfill({ response, body: text });
+  });
+  await page.route(`https://${fake.address}/**`, (route) => {
+    left.push(route.request().url().replace("https:", "http:"));
+    return route.abort("aborted");
+  });
+  await page.reload();
+  await openTools(ana);
+  await button("Connect a tool").click();
+  await page.getByLabel("Name").fill("Sentry");
+  await page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
+  await button("Connect this tool").click();
+
+  /** Goes on in the person's browser, which isn't signed in here. Then the link opens the app, as desktop/src/shell.rs does it. */
+  async function inBrowser(answer: "Yes" | "No") {
+    await expect(
+      page.getByText("Sentry is open in your browser"),
+    ).toBeVisible();
+    const other = await browser.newContext();
+    const tab = await other.newPage();
+    await tab.goto(`${left.pop()}`);
+    await tab.getByRole("link", { name: answer }).click();
+    const link = tab.getByRole("link", { name: "Open the Workngn app" });
+    const to = `${await link.getAttribute("href")}`;
+    await other.close();
+    expect(to).toMatch(/^workngn:\/\/127\.0\.0\.1:\d+\/w\//);
+    const place = new URL(to.replace("workngn:", "http:"));
+    await page.evaluate((path) => {
+      history.pushState(null, "", path);
+      dispatchEvent(new PopStateEvent("popstate"));
+    }, place.pathname + place.hash);
+  }
+  await button("Sign in to Sentry").click();
+  await inBrowser("No");
+  await expect(page.getByRole("alert")).toContainText("didn't let you in");
+  await expect(page).toHaveURL(/\/tools$/);
+  await button("Sign in to Sentry").click();
+  await inBrowser("Yes");
+  await expect(page.getByText("Works", { exact: true })).toBeVisible();
+  await expect(page.getByText("Ana signed in on")).toBeVisible();
+  await button("Sign in again to Sentry").click();
+  await button("Sign in to Sentry").click();
+  await inBrowser("Yes");
+  await expect(button("Sign in again to Sentry")).toBeVisible();
+
+  // Any website can open the app with a made up link.
+  await page.evaluate(() => {
+    history.pushState(
+      null,
+      "",
+      "#sign-in-app=01a2b114-875e-7212-b35f-5e102c9163de.MADEUP",
+    );
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(page).toHaveURL(/\/tools$/);
+  await expect(page.getByText("Works", { exact: true })).toBeVisible();
+});
+
 test("an owner enters what they got when they registered Workngn at a tool", async ({
   open,
   fake,
