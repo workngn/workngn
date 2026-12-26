@@ -387,6 +387,22 @@ func TestAllChecksIsOnlyGreenIfAllWentWell(t *testing.T) {
 			t.Errorf("the result %s: green is %v", result, got)
 		}
 	}
+	// Only a Mac that never came may be made up for, and only by a second try that went well.
+	for _, one := range []struct {
+		mac, again string
+		want       bool
+	}{
+		{"success", "skipped", true}, {"abandoned", "success", true},
+		{"abandoned", "skipped", false}, {"abandoned", "failure", false}, {"abandoned", "abandoned", false}, {"abandoned", "cancelled", false},
+		{"failure", "success", false}, {"cancelled", "success", false}, {"success", "failure", false},
+	} {
+		if got := green(others + `"` + one.mac + `"}, "mac-again": {"result": "` + one.again + `"}}`); got != one.want {
+			t.Errorf("%+v: green is %v", one, got)
+		}
+	}
+	if green(others + `"success"}, "mac-again": {"result": "skipped"}, "linux": {"result": "abandoned"}}`) {
+		t.Error("another job without a computer is green")
+	}
 	for _, results := range []string{"", "{}", `{"affected": {"result": "skipped"}, "mac": {"result": "skipped"}}`} {
 		if green(results) {
 			t.Errorf("%q is green", results)

@@ -232,6 +232,19 @@ jobs:
       check: true
       cache: true
 
+  # GitHub sometimes has no free Mac with an Apple chip, and gives up after 15 minutes. Those with Intel are another group, and
+  # one kind is enough for a change. The night never does this, because it has to build both.
+  mac-again:
+    name: Mac app, because no Mac was free
+    needs: [affected, mac]
+    if: ${{ !cancelled() && needs.mac.result == 'abandoned' && (github.event_name == 'pull_request' || github.event_name == 'push') }}
+    uses: ./.github/workflows/desktop-mac.yml
+    with:
+      version: ${{ needs.affected.outputs.trial }}
+      kinds: '["intel"]'
+      check: true
+      cache: true
+
   linux:
     name: Linux app
     needs: affected
@@ -244,16 +257,18 @@ jobs:
       cache: true
 
   # Green only if every job went well, or was skipped because the change can't affect it. Every other word is red, also one that
-  # GitHub's guide doesn't name: a job that found no free computer is "abandoned". Without the first job, nobody knows what to check.
+  # GitHub's guide doesn't name: a job that found no free computer is "abandoned". Only for the Mac, the second try then counts.
+  # Without the first job, nobody knows what to check.
   all:
     name: All checks
-    needs: [affected, quick, go-tests, browser, mac, linux]
+    needs: [affected, quick, go-tests, browser, mac, mac-again, linux]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
       - run: |
           echo "$RESULTS"
+          RESULTS=$(jq 'if .mac.result == "abandoned" and .["mac-again"].result == "success" then .mac.result = "success" else . end' <<<"$RESULTS")
           jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "::error::\(.key) didn\u0027t go well: \(.value.result)"' <<<"$RESULTS"
           jq -e '.affected.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<<"$RESULTS"
         env:
