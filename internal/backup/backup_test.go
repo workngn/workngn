@@ -1,9 +1,12 @@
 package backup
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -150,13 +153,11 @@ func TestBrokenBackups(t *testing.T) {
 		damaged[place+3] ^= 1
 		restore("damaged at "+text, damaged)
 	}
-	// One wrong bit in the database's last piece. The name of an entry stands 512 bytes before its content.
-	last := bytes.LastIndex(copied, []byte(databaseName))
-	if last < 0 || bytes.Count(copied, []byte(databaseName)) < 3 {
-		t.Fatal("the database needs several pieces for this test")
-	}
-	damaged := bytes.Clone(copied)
-	damaged[last+512+10] ^= 1
+	// One wrong bit in the database's last piece, which can be as short as one byte. Behind it, the tar file is filled up with
+	// zeros that belong to nothing, and there a wrong bit changes nothing.
+	short, last := shortLastPiece(t, copied)
+	damaged := bytes.Clone(short)
+	damaged[last] ^= 1
 	restore("damaged in the last piece", damaged)
 
 	// The whole database has arrived, but the line is slow, and only the end shows that a file is damaged.
@@ -173,6 +174,52 @@ func TestBrokenBackups(t *testing.T) {
 
 	if _, err := Restore(t.Context(), fresh.address, fresh.folder, bytes.NewReader(copied)); err != nil {
 		t.Errorf("the whole one doesn't work afterwards: %v", err)
+	}
+}
+
+// shortLastPiece writes the same backup again, with only one byte in the database's last piece, and says where that byte is.
+func shortLastPiece(t *testing.T, copied []byte) (short []byte, at int) {
+	t.Helper()
+	var out bytes.Buffer
+	to := &writer{tar: tar.NewWriter(&out), sum: sha256.New()}
+	var data []byte
+	add := func(name string, content []byte) {
+		if err := to.add(name, int64(len(content)), bytes.NewReader(content)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	from := tar.NewReader(bytes.NewReader(copied))
+	for {
+		entry, err := from.Next()
+		if err != nil {
+			t.Fatal(err)
+		}
+		content, err := io.ReadAll(from)
+		if err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case strings.HasPrefix(entry.Name, databaseName):
+			data = append(data, content...)
+		case entry.Name != lastName:
+			add(entry.Name, content)
+		default:
+			end := len(data) - 1
+			add(databaseName+"000001", data[:end/2])
+			add(databaseName+"000002", data[end/2:end])
+			add(databaseName+"000003", data[end:])
+			at = out.Len() - 1
+			if err := to.addJSON(lastName, trailer{SHA256: hex.EncodeToString(to.sum.Sum(nil))}); err != nil {
+				t.Fatal(err)
+			}
+			if err := to.tar.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := Check(bytes.NewReader(out.Bytes())); err != nil {
+				t.Fatalf("the backup with a short last piece: %v", err)
+			}
+			return out.Bytes(), at
+		}
 	}
 }
 
