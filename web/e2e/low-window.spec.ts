@@ -81,6 +81,8 @@ test("messages and replies stay readable in a low window with large text", async
   await ana.sayAll(["First", "Second", "Third"]);
 
   async function read(area: string, text: string) {
+    // The row is drawn anew once the server has the message, and scrolling to the old one does nothing.
+    await ana.hasSentAll();
     const words = page.locator(area).getByText(text, { exact: true });
     await words.evaluate((node) => node.scrollIntoView({ block: "center" }));
     await expect(page.locator(`${area} header`).first()).not.toBeInViewport();
@@ -131,6 +133,7 @@ test("long lines wrap, and a notice scrolls away with large text", async ({
     await reply.press("Enter");
     await expect(thread.getByText(text, { exact: true })).toBeVisible();
   }
+  await ana.hasSentAll();
   const second = thread.getByText("Second", { exact: true });
   await second.evaluate((node) => node.scrollIntoView({ block: "center" }));
   await second.click({ trial: true });
