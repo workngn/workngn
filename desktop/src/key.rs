@@ -7,8 +7,18 @@ use crate::{
     shell,
 };
 use serde::Serialize;
-use std::{io::Write, process::ChildStdin, sync::Mutex, thread};
+use std::{
+    io::Write,
+    process::ChildStdin,
+    sync::Mutex,
+    thread,
+    time::{Duration, Instant},
+};
 use tauri::{AppHandle, Manager};
+
+/// How long the runner may need for one step. The system can ask the person something before it opens its place for keys.
+const PATIENCE: Duration = Duration::from_secs(if option_env!("WORKNGN_TEST_FOLDER").is_some() { 10 } else { 90 });
+const UNSURE: &str = "The app couldn't find out how this ended. Look below whether there is a key now, or check again.";
 
 /// What the app's own window shows. The key itself is never in it.
 #[derive(Serialize, Clone, Default, Debug, PartialEq)]
@@ -30,7 +40,30 @@ struct Inside {
     number: u32,
     /// The runner is at work on this right now. There is never a second one.
     busy: bool,
+    /// Since when the person has been waiting for the runner.
+    since: Option<Instant>,
+    /// They waited too long, so the window went on without it.
+    late: bool,
 }
+
+impl Inside {
+    /// The person waits for the runner from now on.
+    fn wait(&mut self) {
+        (self.shown, self.since) = (Shown { state: "working", ..Default::default() }, Some(Instant::now()));
+    }
+
+    /// Whether the person has waited too long. It says so once, and asks the runner to stop.
+    fn gives_up(&mut self, now: Instant) -> bool {
+        let long = self.busy && !self.late && self.since.is_some_and(|since| now.duration_since(since) >= PATIENCE);
+        if long {
+            self.late = true;
+            tell(self, STOP);
+        }
+        long
+    }
+}
+
+const STOP: &str = "{\"kind\":\"stop\"}";
 
 #[derive(Default)]
 pub struct Key(Mutex<Inside>);
@@ -48,14 +81,20 @@ impl Key {
         self.with(|i| i.shown.state == "form")
     }
 
+    /// Whether the runner is still at work on the key.
+    pub fn busy(&self) -> bool {
+        self.with(|i| i.busy)
+    }
+
     /// Reserves the runner for `enter` or `delete`.
-    pub fn reserve(&self) -> bool {
+    pub fn reserve(&self) -> Result<(), &'static str> {
         self.with(|i| {
             if i.busy {
-                return false;
+                return Err(if i.late { "The last try hasn't ended yet. Quit Workngn, open it again, and try once more." } else { "One moment. Then try it again." });
             }
-            (i.busy, i.shown) = (true, Shown { state: "working", ..Default::default() });
-            true
+            (i.busy, i.late) = (true, false);
+            i.wait();
+            Ok(())
         })
     }
 }
@@ -72,6 +111,8 @@ pub fn enter(app: &AppHandle) {
                 }
             });
             match end {
+                // Whoever has gone away meanwhile isn't asked again. They must read that nothing was saved.
+                End::Said { reason, text } if reason == "badKey" && !shell::key_seen(app) => return text,
                 End::Said { reason, text } if reason == "badKey" => problem = text,
                 _ if !shown_in_full => return "What you must know about the key can't be shown in full, so nothing was changed.".into(),
                 end => return said(end, "The key is saved on this computer."),
@@ -102,14 +143,15 @@ fn ask(app: &AppHandle, message: &Message, problem: String) -> bool {
     if whole {
         app.state::<Key>().with(|i| {
             i.number += 1;
+            i.since = None; // the person may take as long as they like
             i.shown = Shown { state: "form", number: i.number, saved: message.saved == "there", text: message.text.clone(), problem };
         });
     }
     // Nobody can answer a question that nobody sees.
     if !whole || !shell::key_changed(app) {
         app.state::<Key>().with(|i| {
-            i.shown = Shown { state: "working", ..Default::default() };
-            tell(i, "{\"kind\":\"stop\"}");
+            i.wait();
+            tell(i, STOP);
         });
     }
     whole
@@ -121,7 +163,7 @@ pub fn save(app: &AppHandle, number: u32, key: Option<String>) {
         if i.shown.state != "form" || i.shown.number != number {
             return false;
         }
-        i.shown = Shown { state: "working", ..Default::default() };
+        i.wait();
         tell(i, &serde_json::json!({ "kind": "key", "key": key.unwrap_or_default() }).to_string());
         true
     });
@@ -134,19 +176,32 @@ pub fn save(app: &AppHandle, number: u32, key: Option<String>) {
 pub fn closed(app: &AppHandle) {
     app.state::<Key>().with(|i| {
         if i.shown.state == "form" {
-            i.shown = Shown { state: "working", ..Default::default() };
-            tell(i, "{\"kind\":\"stop\"}");
+            i.wait();
+            tell(i, STOP);
         }
     });
 }
 
-/// Does it in the background, and then goes back to the programs with a sentence about how it ended.
+/// Does it in the background, and then goes back to the programs with a sentence about how it ended. If that takes too
+/// long, the person goes back earlier, and the programs change once the runner has ended.
 fn work(app: &AppHandle, what: impl FnOnce(&AppHandle) -> String + Send + 'static) {
-    let app = app.clone();
+    let (own, app) = (app.clone(), app.clone());
+    thread::spawn(move || {
+        while own.state::<Key>().busy() {
+            if own.state::<Key>().with(|i| i.gives_up(Instant::now())) {
+                return shell::key_done(&own, UNSURE.into());
+            }
+            thread::sleep(Duration::from_millis(200));
+        }
+    });
     thread::spawn(move || {
         let text = what(&app);
-        app.state::<Key>().with(|i| i.busy = false);
-        shell::key_done(&app, text);
+        let late = app.state::<Key>().with(|i| {
+            i.busy = false;
+            i.late
+        });
+        // After our stop, nobody knows more than before. Then only what lies there now counts.
+        shell::key_done(&app, if late && text.is_empty() { UNSURE.into() } else { text });
     });
 }
 
@@ -164,6 +219,23 @@ fn tell(inside: &mut Inside, line: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn waits_only_for_the_runner_and_not_for_ever() {
+        let key = Key::default();
+        assert!(key.reserve().is_ok() && key.reserve() == Err("One moment. Then try it again."));
+        let later = Instant::now() + PATIENCE;
+        key.with(|i| {
+            assert!(!i.gives_up(i.since.unwrap()));
+            i.since = None; // the form is open
+            assert!(!i.gives_up(later));
+            i.wait();
+            assert!(i.gives_up(later + PATIENCE) && !i.gives_up(later + PATIENCE), "once");
+        });
+        assert!(key.reserve().is_err_and(|text| text.contains("Quit Workngn")), "never two at the same time");
+        key.with(|i| i.busy = false);
+        assert!(key.reserve().is_ok());
+    }
 
     #[test]
     fn says_how_it_ended() {

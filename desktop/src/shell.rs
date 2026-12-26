@@ -281,6 +281,14 @@ pub fn show_computer(app: &AppHandle) {
     show_own(app, View { page: "computer", computer, ..Default::default() });
 }
 
+/// Shows it because something went wrong, but never in the place of a form or a question. Whatever the person typed there
+/// would be lost. The icon and the page about this computer say it, too.
+pub fn warn_computer(app: &AppHandle) {
+    if !computer::other_asks(app) {
+        show_computer(app);
+    }
+}
+
 /// Quitting would stop an agent, so the person decides. Asking twice shows the same question again.
 pub fn ask_to_quit(app: &AppHandle) {
     let computer = Some(app.state::<Computer>().shown());
@@ -337,6 +345,11 @@ pub fn key_changed(app: &AppHandle) -> bool {
     serde_json::to_string(&view).is_ok_and(|view| own.eval(format!("show({view})")).is_ok())
 }
 
+/// Whether the window still shows the key.
+pub fn key_seen(app: &AppHandle) -> bool {
+    app.state::<Shell>().with(|i| i.view.page == "key") && app.get_webview_window(OWN).is_some()
+}
+
 pub fn key_done(app: &AppHandle, note: String) {
     done(app, "key", note);
 }
@@ -369,12 +382,17 @@ pub fn coding_seen(app: &AppHandle) -> bool {
     app.state::<Shell>().with(|i| i.view.page == "coding") && app.get_webview_window(OWN).is_some()
 }
 
-/// Goes back to the programs and looks again, unless the person has gone somewhere else.
+/// Goes back to the programs and looks again. If the person has closed the window or gone somewhere else, they read the
+/// note when they come to the programs the next time.
 fn done(app: &AppHandle, page: &str, note: String) {
-    if app.state::<Shell>().with(|i| i.view.page == page) && app.get_webview_window(OWN).is_some() {
-        show_own(app, View { page: "setup", ..Default::default() });
-        setup::look(app, note);
+    let now = app.state::<Shell>().with(|i| i.view.page);
+    if app.get_webview_window(OWN).is_none() || (now != page && now != "setup") {
+        return app.state::<Setup>().keep(note);
     }
+    if now == page {
+        show_own(app, View { page: "setup", ..Default::default() });
+    }
+    setup::changed(app, note);
 }
 
 /// Which version runs, whether there is a newer one, and the switch for looking.
@@ -1243,7 +1261,9 @@ pub fn own_setup(window: WebviewWindow, shell: State<Shell>) -> Result<(), &'sta
     if shell.with(|i| i.view.page != "setup") {
         show_own(app, View { page: "setup", ..Default::default() });
     }
-    setup::look(app, String::new());
+    let unheard = app.state::<Setup>().unheard();
+    let busy = app.state::<Key>().busy();
+    setup::look(app, if unheard.is_empty() && busy { "The last change of the key isn't finished yet.".into() } else { unheard });
     Ok(())
 }
 
@@ -1263,9 +1283,7 @@ fn show_key(window: &WebviewWindow, what: &str) -> Result<AppHandle, &'static st
     if !app.state::<Shell>().with(|i| i.view.page == "setup") || !app.state::<Setup>().can(what) {
         return Err("not possible now");
     }
-    if !app.state::<Key>().reserve() {
-        return Err("One moment. Then try it again.");
-    }
+    app.state::<Key>().reserve()?;
     show_own(app, View { page: "key", key: Some(app.state::<Key>().shown()), ..Default::default() });
     Ok(app.clone())
 }

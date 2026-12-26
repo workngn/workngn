@@ -374,7 +374,7 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
                     _ => "The part of the app that connects this computer stopped several times.".into(),
                 };
                 set(app, |s| (s.state, s.text) = ("stopped", text));
-                return shell::show_computer(app);
+                return shell::warn_computer(app);
             }
             Next::Stop => {
                 let (reason, text) = match end {
@@ -387,7 +387,7 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
                 set(app, |s| (s.state, s.text) = ("stopped", text));
                 // The person must know about these two. Another runner in a terminal is no problem.
                 if reason == "takenOver" || reason == "wrongVersion" {
-                    shell::show_computer(app);
+                    shell::warn_computer(app);
                 }
                 if reason == "wrongVersion" {
                     updates::needed(app);
@@ -471,6 +471,11 @@ fn hear(app: &AppHandle, message: Message, connecting: Option<(&Url, &Waiting)>)
     }
 }
 
+/// Whether the app's own window has a form or a question open that isn't about connecting this computer.
+pub fn other_asks(app: &AppHandle) -> bool {
+    app.state::<Folders>().asks() || app.state::<Key>().asks() || app.state::<Service>().asks() || app.state::<Coding>().asks()
+}
+
 /// The page asks for a code. This connects nothing yet. The page learns only that it isn't possible, and
 /// the person reads the reason in the app's own window.
 pub fn connect(app: &AppHandle, server: Url) -> Result<Code, &'static str> {
@@ -495,7 +500,7 @@ pub fn connect(app: &AppHandle, server: Url) -> Result<Code, &'static str> {
     }
     if !reserve(app) {
         // An open question stays where it is. Otherwise, a page could push it under a click that was meant for the page.
-        if computer.shown().state != "question" && !app.state::<Folders>().asks() && !app.state::<Key>().asks() && !app.state::<Service>().asks() && !app.state::<Coding>().asks() {
+        if computer.shown().state != "question" && !other_asks(app) {
             shell::show_computer(app);
         }
         return Err(NO);
@@ -525,7 +530,7 @@ pub fn connect(app: &AppHandle, server: Url) -> Result<Code, &'static str> {
             set(&own, |s| *s = Shown { state: "none", text, ..Default::default() });
             // Nobody needs to hear that they said no, or that a code ended which nobody used.
             if !(reason == "refused" || reason == "stopped" || reason == "codeExpired" && !asked) {
-                shell::show_computer(&own);
+                shell::warn_computer(&own);
             }
         }
         let _ = waiting.send(None);

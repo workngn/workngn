@@ -540,7 +540,7 @@ test("what changed elsewhere is shown before a second yes can replace it", async
 // Not in one piece, see pretend/main.go.
 const madeUp = ["sk-ant-api03", "made", "up", "0123456789"].join("-");
 /** A connected computer whose person looks at the programs, and then does with the key what the workspace's name says. */
-const key = (person, state, script = "", question = {}) =>
+const key = (person, state, script = "", question = {}, more = {}) =>
   begin(
     {
       connected: true,
@@ -573,6 +573,7 @@ const key = (person, state, script = "", question = {}) =>
           text: "Done. It still works at Anthropic.",
         },
       ],
+      ...more,
     },
     `await pause(500); await ask("connect"); ${script}`, // brings up the app's own window
   );
@@ -625,6 +626,60 @@ test("a key goes to the runner and is shown and written nowhere, also after a wr
     await stop();
     searchForTheKey();
   }
+});
+
+const right = { kind: "ended", reason: "done", text: "Done." };
+const asksForKey = {
+  kind: "keyQuestion",
+  saved: "missing",
+  text: "Every run costs money.",
+};
+
+test("somebody who goes away before the key is saved hears how it ended when they come back", async () => {
+  const steps = [asksForKey, "key", "slow", right];
+  // Back at once, the programs change by themselves once the runner has ended.
+  await key("away", "missing", "", {}, { key: steps });
+  await until("the fourth check", () => checks() === 4);
+  await key("gone", "missing", "", {}, { key: steps });
+  await until("the third check", () => checks() === 3);
+});
+
+test("somebody who goes away after a wrong key hears that nothing was saved", async () => {
+  const wrong = {
+    kind: "ended",
+    reason: "badKey",
+    text: "This isn't an API key. Nothing was changed.",
+  };
+  const steps = [asksForKey, "hear", "slow", wrong];
+  for (const when of ["away", "gone"]) {
+    await key(`hasty ${when}`, "there", "", {}, { key: steps });
+    const all = when === "away" ? 4 : 3; // back at once, the programs change by themselves
+    await until("the last check", () => checks() === all);
+  }
+});
+
+test("a runner that never answers doesn't keep the person waiting", async () => {
+  await key("late", "missing", "", {}, { key: [asksForKey, "key", "stay"] });
+  // They click there only if the window says that it couldn't find out.
+  await until("the click", () => log().includes("[coding-tools --app]"));
+  await until("the end", () => log().includes("stopped in order"));
+});
+
+test("trouble with the connection doesn't take the form for the key away", async () => {
+  const end = join(folder, "local.end");
+  rmSync(end, { force: true });
+  const run = [
+    { kind: "online" },
+    "until the link",
+    { kind: "ended", reason: "takenOver", text: "Used somewhere else." },
+  ];
+  await key("patient", "missing", "", {}, { run });
+  await until("the form", () => log().includes("[key --app]"));
+  await pause(500);
+  writeFileSync(end, "");
+  await until("the third check", () => checks() === 3);
+  assert.equal(keySteps().at(-1), "the right key");
+  rmSync(end);
 });
 
 test("deleting the key asks first", async () => {
