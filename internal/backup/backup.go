@@ -420,6 +420,9 @@ func connection(address string) (withoutPassword, environment string, err error)
 	if err != nil || (to.Scheme != "postgres" && to.Scheme != "postgresql") {
 		return "", "", errors.New("DATABASE_URL must start with postgres://")
 	}
+	// Postgres and our server take a + for a plus sign, and only %20 for a space. Go's settings read and write a + as a
+	// space, so it's changed before and after.
+	to.RawQuery = strings.ReplaceAll(to.RawQuery, "+", "%2B")
 	settings := to.Query()
 	password, given := to.User.Password()
 	if !given {
@@ -431,7 +434,7 @@ func connection(address string) (withoutPassword, environment string, err error)
 			settings.Del(name)
 		}
 	}
-	to.RawQuery = settings.Encode()
+	to.RawQuery = strings.ReplaceAll(settings.Encode(), "+", "%20")
 	if to.User != nil {
 		to.User = url.User(to.User.Username())
 	}
