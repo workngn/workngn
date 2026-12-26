@@ -4,6 +4,7 @@ import { startTeam, test } from "./journey";
 import { openMore } from "./more";
 import { threadsOf } from "./thread";
 import { main, openProject, startProject, title } from "./ticketing";
+import { afterPaint } from "./wait";
 
 test("ticket announcements and channel panels fit on a phone", {
   tag: "@webkit",
@@ -175,7 +176,10 @@ test("nothing sticks out beside the parts that stay in place", async ({
         },
         [middle, focus] as const,
       );
-      await page.waitForTimeout(100);
+      await afterPaint(page);
+      await react.evaluate((button) =>
+        Promise.all(button.getAnimations().map((one) => one.finished)),
+      );
       const strip = { y, width: 7, height };
       const picture = async (x: number) =>
         (await page.screenshot({ clip: { ...strip, x } })).toString("base64");

@@ -9,7 +9,7 @@ const topOf = async (row: Locator) => (await row.boundingBox())?.y ?? 0;
 
 /** Taps something, and checks that a message stays in its place meanwhile. */
 async function tapStill(row: Locator, tap: () => Promise<void>, seen: Locator) {
-  await row.page().waitForTimeout(100); // the scrolling before it has ended
+  await (await row.elementHandle()).waitForElementState("stable");
   const before = await topOf(row);
   await tap();
   await expect(seen).toBeVisible();

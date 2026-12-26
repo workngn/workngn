@@ -11,6 +11,7 @@ import {
 import { type NewRunner, type Open, startTeam, test } from "./journey";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
+import { afterAnswer } from "./wait";
 
 // What someone types about an agent is never lost, cut or silently replaced.
 
@@ -270,8 +271,14 @@ test("a refusal waits for someone who left during the save", async ({
   await ana.button("Create agent").click();
   await again.held;
   await openAgents(ana);
-  again.release("answer");
-  await ana.page.waitForTimeout(500); // time to do something wrong
+  await afterAnswer(
+    ana.page,
+    ana.page.waitForResponse(
+      (reply) =>
+        reply.request().method() === "POST" && reply.url().endsWith("/agents"),
+    ),
+    () => again.release("answer"),
+  );
   await expect(ana.heading("Agents")).toBeVisible();
   await link(ana, "Reviewer").click();
 

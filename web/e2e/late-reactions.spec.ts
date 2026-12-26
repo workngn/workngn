@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
 import { threadsOf } from "./thread";
+import { afterAnswer, afterMessage } from "./wait";
 
 /**
  * The server does at once what the person asks, but the page hears so only when the test says
@@ -21,8 +22,8 @@ async function holdAnswers(page: Page) {
   });
   async function answer() {
     await expect.poll(() => held.length).toBeGreaterThan(0);
-    held.shift()?.();
-    await page.waitForTimeout(200); // for the page to do something wrong with it
+    const reply = page.waitForResponse("**/reactions/*");
+    await afterAnswer(page, reply, () => held.shift()?.());
   }
   return { sent, answer };
 }
@@ -48,9 +49,7 @@ test("a late answer doesn't bring back what is gone", async ({ open }) => {
   await choose(bo, "Lunch?", "👍");
   await other.getByRole("button", { name: "👍 You" }).click();
   await expect(other.getByRole("button", { name: "👍 You" })).toHaveCount(0);
-  // Whoever sees the next message has heard everything before it.
-  await ana.say("Next");
-  await bo.sees("Next");
+  await afterMessage(ana, bo, "Next");
   await answer();
   await expect(mine).toHaveCount(0);
 

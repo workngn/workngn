@@ -3,6 +3,7 @@ import { startTeam, test } from "./journey";
 import { accountButton, openAccount, openHome } from "./menu";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
+import { afterAnswer, afterPaint } from "./wait";
 
 // The tabs of a browser share one sign-in. When someone else signs in in one tab, the others
 // still show the person before. They say so, do nothing as the new person, and lose no text.
@@ -148,10 +149,9 @@ async function holdAnswer(page: Page, which: (request: Request) => boolean) {
     await released;
     await route.fulfill({ response }).catch(() => {}); // the page may be gone
   });
-  /** Lets the answer arrive, and gives the page time to do something wrong. */
-  const arrive = async () => {
-    release();
-    await page.waitForTimeout(500);
+  const arrive = () => {
+    const answer = page.waitForResponse((reply) => which(reply.request()));
+    return afterAnswer(page, answer, release);
   };
   return { held, arrive };
 }
@@ -367,7 +367,7 @@ test("a page that closes by itself is read aloud once, from its heading", async 
   await bo.say("From Bo");
   await expect(bo.page.getByText(signedIn)).toBeVisible();
   await expect(bo.heading("Sign in")).toBeFocused();
-  await bo.page.waitForTimeout(300);
+  await afterPaint(bo.page);
   const read = await bo.page.evaluate(
     () => (window as { read?: string[] }).read,
   );

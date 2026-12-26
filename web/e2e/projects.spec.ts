@@ -4,6 +4,7 @@ import { tabKey } from "./keys";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
+import { slowList } from "./slowList";
 import { openForm, title } from "./ticketing";
 
 const sidebar = (person: Person) =>
@@ -408,24 +409,25 @@ test("a busy list keeps up on a slow line, without a load for each change", asyn
       }
     }, names);
   await expect(ana.heading("Web app")).toBeVisible();
-  let loads = 0;
-  await bo.page.route(/\/projects$/, async (route: Route) => {
-    loads++;
-    const response = await route.fetch();
-    await new Promise((done) => setTimeout(done, 700));
-    await route.fulfill({ response });
-  });
-  // A new name always arrives before the last load is done.
+  const list = await slowList(bo.page, /\/projects$/);
+  // Change the name while each of the first two answers is on its way.
   for (let n = 1; n <= 8; n++) {
     await rename([`Busy ${n}`]);
-    await bo.page.waitForTimeout(300);
+    if (n === 1 || n === 5) await list.held();
+    if (n === 4) {
+      list.next();
+      await expect(link).toContainText("Busy");
+    }
   }
   expect(await link.textContent()).toContain("Busy"); // while it's still busy
+  list.release();
   await expect(link).toHaveText("APP Busy 8"); // and it doesn't stop too early
-  loads = 0;
+  list.reset();
   await rename(Array.from({ length: 40 }, (_, n) => `Fast ${n + 1}`));
+  await list.held();
+  list.release();
   await expect(link).toHaveText("APP Fast 40");
-  expect(loads).toBeLessThan(10);
+  expect(list.loads()).toBeLessThan(10);
 });
 
 test("a changed name that isn't saved waits for Bo while Ana uses the browser", async ({

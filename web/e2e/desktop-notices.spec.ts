@@ -6,7 +6,12 @@ type Call = {
   request: string;
   values: { count?: number; page?: string };
 };
-type InApp = Window & { calls: Call[]; most: number; browser: number };
+type InApp = Window & {
+  calls: Call[];
+  most: number;
+  browser: number;
+  release: () => void;
+};
 
 /**
  * Pretends that the page runs inside the desktop app, and writes down what it asks for. Nothing
@@ -19,6 +24,9 @@ async function startApp(page: Page) {
     own.most = 0;
     own.browser = 0;
     let waiting = 0;
+    const second = new Promise<void>((done) => {
+      own.release = done;
+    });
     Object.assign(window, {
       __TAURI_INTERNALS__: {
         invoke: async (request: string, values: Call["values"]) => {
@@ -26,7 +34,7 @@ async function startApp(page: Page) {
           own.calls.push({ request, values });
           if (request !== "unread") return null;
           own.most = Math.max(own.most, ++waiting);
-          await new Promise((done) => setTimeout(done, 100));
+          if (values.count === 2) await second;
           waiting--;
           return null;
         },
@@ -117,9 +125,12 @@ test("inside the app, Bo gets notifications and the icon's number from the page"
   await link("All channels").click();
   await write("plans", "<@channel> More");
   await expect.poll(app.told).toHaveLength(2);
+  await expect.poll(app.numbers).toEqual([0, 1, 2]);
   await ana.page.getByRole("link", { name: "# general" }).click();
   await write("general", "<@channel> For all");
   await expect.poll(app.told).toHaveLength(3);
+  // The third notice came while the second count was still on its way.
+  await page.evaluate(() => (window as unknown as InApp).release());
   await expect.poll(app.numbers).toEqual([0, 1, 2, 3]);
   await ana.page.getByRole("link", { name: /^# plans/ }).click();
   await ana.page.getByRole("link", { name: "Show people" }).click();

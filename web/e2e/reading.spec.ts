@@ -3,6 +3,13 @@ import { startTeam, test } from "./journey";
 import { accountButton, openAccount, openMenu } from "./menu";
 import type { Person } from "./person";
 import { threadsOf } from "./thread";
+import {
+  afterAnswer,
+  afterMessage,
+  afterPaint,
+  pastReadWindow,
+  wheel,
+} from "./wait";
 
 // What counts as read, and that marks never move what someone reads. unread.spec.ts has the
 // ordinary ways through unread messages.
@@ -37,8 +44,24 @@ const firstNewOf = async ({ page }: Person) => {
   const texts = await rows.allInnerTexts();
   return texts[texts.findIndex((text) => text.trim() === "New") + 1] ?? "";
 };
-/** Marks can wait a second, and a wrong one needs time to arrive. */
-const wait = ({ page }: Person) => page.waitForTimeout(1500);
+/** The local mark can disappear before the server has saved the last message. */
+function savedMarks({ page, ask }: Person) {
+  const saved = new Set<number>();
+  page.on("response", (reply) => {
+    if (reply.ok() && reply.url().endsWith("/read"))
+      saved.add(reply.request().postDataJSON().upTo);
+  });
+  return async (text: string) => {
+    const [, , workspace, , channel] = new URL(page.url()).pathname.split("/");
+    const { messages } = await ask(
+      "GET",
+      `/workspaces/${workspace}/channels/${channel}/messages`,
+    );
+    const message = messages.find((one: { text: string }) => one.text === text);
+    await expect.poll(() => saved.has(message.number), text).toBe(true);
+    return message.number;
+  };
+}
 
 /** Stands between a page and its live updates. "change" returns what the page gets instead. */
 async function standBetween(page: Page) {
@@ -96,8 +119,8 @@ test("what Bo read isn't marked for the next person", async ({ open }) => {
   await bo.page.getByLabel("Password").fill("a few random words");
   await bo.button("Sign in").click();
   await expect(accountButton(bo.page)).toBeVisible();
-  answer();
-  await wait(bo);
+  await afterAnswer(bo.page, bo.page.waitForResponse("**/read"), answer);
+  await pastReadWindow(bo.page);
   expect(marks).toHaveLength(1);
 });
 
@@ -105,30 +128,33 @@ test("a page that missed messages marks nothing until it has them", async ({
   open,
 }) => {
   const { ana, bo } = await startTeam(open);
+  const saved = savedMarks(bo);
   await ana.sayAll(many(30, "Before"));
   await bo.sees("Before 30");
   await expect(read(bo)).toBeVisible();
-  await wait(bo); // the next step loads the page again, and the mark must be saved before
+  await saved("Before 30");
   const live = await standBetween(bo.page);
   await expect(bo.message("Before 30")).toBeInViewport();
   await expect(read(bo)).toBeVisible();
 
   let number = 0;
   live.use((frame) => {
-    number = JSON.parse(frame).number;
+    const update = JSON.parse(frame);
+    if (update.kind === "message_sent" && update.message?.text === "Ana 30")
+      number = update.number;
     return undefined; // lost
   });
   await ana.sayAll(many(30));
   await ana.hasSentAll();
   await expect(ana.message("Ana 30")).toHaveCount(1);
-  await bo.page.waitForTimeout(300);
+  await expect.poll(() => number).toBeGreaterThan(0);
   const answer = await hold(bo.page, /\/messages$/, "GET");
   live.pass();
   live.say({ kind: "ready", number, reload: true });
   await ana.say("One more");
   await bo.sees("One more");
   await bo.doesNotSee("Ana 30");
-  await wait(bo);
+  await pastReadWindow(bo.page);
   await expect(unread(bo)).toBeVisible();
   await expect(line(bo)).toHaveCount(0); // it would be in the wrong place
 
@@ -159,12 +185,10 @@ test("a new message doesn't move what Bo reads, though the line moves", {
   // He reads everything, and goes back to somewhere below the line.
   for (let i = 0; i < 40; i++) {
     await bo.page.mouse.move(600, 300);
-    await bo.page.mouse.wheel(0, 150);
-    await bo.page.waitForTimeout(20);
+    await wheel(bo.page, 150);
   }
   await expect(read(bo)).toBeVisible();
-  await bo.page.mouse.wheel(0, -600);
-  await bo.page.waitForTimeout(300);
+  await wheel(bo.page, -600);
   await expect(line(bo)).not.toBeInViewport();
   const before = await placeOf(bo, "Later 30");
 
@@ -181,10 +205,11 @@ test("a new message doesn't move what Bo reads, though the line moves", {
 
 test("what is unread can come late, and moves nothing", async ({ open }) => {
   const { ana, bo } = await startTeam(open);
+  const saved = savedMarks(bo);
   await ana.say("Before");
   await expect(bo.message("Before")).toHaveCount(1);
   await expect(read(bo)).toBeVisible();
-  await wait(bo);
+  await saved("Before");
   await leave(bo);
   await ana.sayAll(many(30));
   await ana.hasSentAll();
@@ -198,7 +223,8 @@ test("what is unread can come late, and moves nothing", async ({ open }) => {
   await bo.page.reload();
   await read(bo).click();
   await expect(bo.message("Ana 30")).toBeInViewport();
-  await wait(bo);
+  await expect.poll(() => state).not.toBe("");
+  await pastReadWindow(bo.page);
   const before = await placeOf(bo, "Ana 25");
   live.say(JSON.parse(state));
   await expect(bo.button("Go to new messages")).toBeVisible();
@@ -249,7 +275,7 @@ test("nothing is read in a hidden tab", async ({ open }) => {
   await ana.say("One");
   await bo.sees("One");
   await expect(unread(bo)).toBeVisible();
-  await wait(bo);
+  await pastReadWindow(bo.page);
   await expect(unread(bo)).toBeVisible();
 });
 
@@ -266,7 +292,7 @@ test("a message taller than the screen is read at its end", {
   await ana.hasSentAll();
   await unread(bo).click();
   await expect(line(bo)).toBeInViewport();
-  await wait(bo);
+  await pastReadWindow(bo.page);
   await expect(unread(bo), "its end isn't in view").toBeVisible();
   await expect(bo.button("Go to new messages")).toHaveCount(0); // he is there
   await toTheEnd(bo);
@@ -288,12 +314,13 @@ test("scrolling in a thread reads its replies", { tag: "@webkit" }, async ({
   await expect(newReplies).toBeVisible();
   await newReplies.click();
   await expect(bos.panel.getByRole("separator")).toBeVisible();
-  await wait(bo);
+  await bos.standsStill();
+  await pastReadWindow(bo.page);
   await expect(newReplies, "most are further down").toBeVisible();
   const height = await bos.body.evaluate((box) => box.scrollHeight);
   for (let y = 0; y < height; y += 150) {
     await bos.body.evaluate((box, by) => box.scrollTo(0, by), y);
-    await bo.page.waitForTimeout(30);
+    await afterPaint(bo.page);
   }
   await expect(newReplies).toHaveCount(0);
 });
@@ -333,10 +360,8 @@ test("a slow new channel doesn't pull Bo back", async ({ open }) => {
   await bo.button("Create channel").click();
   await read(bo).click();
   await expect(bo.heading("# general")).toBeVisible();
-  answer();
-  await created;
+  await afterAnswer(bo.page, created, answer);
   await expect(channelLink(bo, "# slow")).toBeVisible();
-  await bo.page.waitForTimeout(300);
   await expect(bo.heading("# general")).toBeVisible();
 
   // Whoever waits for it does get there.
@@ -350,6 +375,15 @@ test("a slow new channel doesn't pull Bo back", async ({ open }) => {
 test("a message that the buttons cover isn't read", async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   const phone = await open("Bo", { phone: true });
+  let readTo = 0;
+  phone.page.on("websocket", (socket) => {
+    if (!socket.url().includes("/live")) return;
+    socket.on("framereceived", ({ payload }) => {
+      const update = JSON.parse(String(payload));
+      if (update.kind === "own_state")
+        readTo = update.state.unread[0]?.readTo ?? 0;
+    });
+  });
   await phone.signIn("some other random words");
   await leave(phone);
   await ana.sayAll(many(20, "Before"));
@@ -362,6 +396,7 @@ test("a message that the buttons cover isn't read", async ({ open }) => {
 
   // The screen ends right between two messages. Exactly the messages above the buttons are read.
   await bo.page.setViewportSize({ width: 1280, height: 706 });
+  const saved = savedMarks(bo);
   await unread(bo).click();
   await expect(bo.button("Go to new messages")).toBeVisible();
   const bar = await bo.page.locator(".new-bar").boundingBox();
@@ -372,7 +407,8 @@ test("a message that the buttons cover isn't read", async ({ open }) => {
   }
   expect(inView).toBeGreaterThan(2);
   expect(inView).toBeLessThan(24);
-  await wait(bo);
+  const last = await saved(`Ana ${inView}\nsecond line`);
+  await expect.poll(() => readTo).toBe(last);
   await openMenu(phone.page);
   await unread(phone).click();
   await expect(line(phone)).toBeVisible();
@@ -381,7 +417,7 @@ test("a message that the buttons cover isn't read", async ({ open }) => {
   // He sees the rest at the end, and nothing is left.
   for (let y = 0; y < 3000; y += 150) {
     await bo.page.evaluate((by) => scrollTo(0, by), y);
-    await bo.page.waitForTimeout(20);
+    await afterPaint(bo.page);
   }
   await expect(read(bo)).toBeVisible();
   await expect(bo.page.locator(".new-bar")).toBeHidden();
@@ -401,15 +437,22 @@ test("the buttons come once and don't flicker, whatever they cover", async ({
     await bo.page.setViewportSize({ width: 1280, height });
     await unread(bo).click();
     await expect(line(bo)).toBeInViewport();
-    const changes = await bo.page.evaluate(async () => {
+    const observer = await bo.page.evaluateHandle(() => {
       let count = 0;
       const below = document.querySelector(".channel .below") as Element;
-      new MutationObserver((list) => {
+      const watch = new MutationObserver((list) => {
         count += list.length;
-      }).observe(below, { childList: true });
-      await new Promise((resolve) => setTimeout(resolve, 300));
-      return count;
+      });
+      watch.observe(below, { childList: true });
+      return () => {
+        watch.disconnect();
+        return count;
+      };
     });
+    await afterMessage(ana, bo, `After ${height}`);
+    await afterPaint(bo.page);
+    const changes = await observer.evaluate((stop) => stop());
+    await observer.dispose();
     expect(changes, `at ${height} pixels`).toBe(0);
     await toTheEnd(bo);
     await bo.button("Mark channel as read").click();
@@ -431,7 +474,8 @@ test("the channel's name never covers the line for new messages on a phone", {
   await openMenu(page);
   await unread(bo).click();
   await expect(line(bo)).toBeVisible();
-  await wait(bo);
+  await expect(line(bo)).toBeInViewport();
+  await afterPaint(page);
   const name = await page.locator(".channel > header").boundingBox();
   const place = await line(bo).boundingBox();
   expect(place?.y).toBeGreaterThanOrEqual((name?.y ?? 0) + (name?.height ?? 0));
@@ -453,14 +497,14 @@ for (const phone of [false, true]) {
     await expect(line(bo)).toBeInViewport();
     // The buttons come and go here. If that moved the messages, it could go on without end.
     for (let left = 2000; left >= 0; left -= left > 200 ? 200 : 5) {
-      const moved = await bo.page.evaluate(async (pixels) => {
+      const before = await bo.page.evaluate((pixels) => {
         const { scrollHeight } = document.documentElement;
         const end = scrollHeight - innerHeight;
         if (end - pixels > scrollY) scrollTo(0, end - pixels);
-        const before = scrollY;
-        await new Promise((next) => setTimeout(next, 30));
-        return Math.abs(scrollY - before);
+        return scrollY;
       }, left);
+      await afterPaint(bo.page);
+      const moved = Math.abs((await bo.page.evaluate(() => scrollY)) - before);
       expect(problems, `${left} pixels before the end`).toEqual([]);
       expect(moved, `${left} pixels before the end`).toBeLessThan(1);
     }
