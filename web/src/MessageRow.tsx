@@ -55,6 +55,7 @@ import {
 import { TicketText } from "./TicketText";
 import { replySummary } from "./threads";
 import { sameText } from "./tickets";
+import { useLocalDay } from "./useCalendar";
 import { useMore } from "./useMore";
 import { useNaming } from "./useNaming";
 import { showAboveBox } from "./useScrolling";
@@ -115,6 +116,7 @@ export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
 }
 
 export function MessageRow(props: Props) {
+  useLocalDay();
   const { message, mine, me, thread, edits } = props;
   const canEdit = !props.readOnly && !message.notice && mine;
   const kept = canEdit

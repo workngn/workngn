@@ -61,6 +61,7 @@ import { addressOf, nameOf, StatusLabel } from "./TicketPages";
 import type { Ticket } from "./tickets";
 import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { useLocalDay } from "./useCalendar";
 import { useListPlace } from "./useListPlace";
 import "./search.css";
 
@@ -570,6 +571,7 @@ function Marked({ pieces }: { pieces: Piece[] }) {
 }
 
 function Row(props: Props & { found: Found; search: Search }) {
+  useLocalDay();
   const { message, channelId } = props.found;
   const { author, sentAt } = message;
   const thread = message.threadId ?? message.id;

@@ -57,6 +57,7 @@ import type {
   Work,
 } from "./tickets";
 import { useAnswer } from "./useAnswer";
+import { useLocalDay } from "./useCalendar";
 import { workWords } from "./workWords";
 
 const isProblem = (result: { ok: boolean }) => !result.ok;
@@ -112,6 +113,7 @@ type Props = {
 
 /** What agents did for a ticket, the newest run first. Without any run, nothing is shown. */
 export function TicketRuns(props: Props) {
+  useLocalDay();
   const { ticketId, name, base, home, agents, accountId, api, live } = props;
   const { retry, computers } = props;
   const ask = useCallback(() => api.runs(ticketId), [api, ticketId]);

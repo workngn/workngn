@@ -43,6 +43,7 @@ import { CantShow, Loading } from "./NotLoaded";
 import { SideLink } from "./SideLink";
 import { sentWhen } from "./sentWhen";
 import { useAnswer } from "./useAnswer";
+import { useLocalDay } from "./useCalendar";
 import { useListPlace } from "./useListPlace";
 import "./inbox.css";
 
@@ -305,6 +306,7 @@ type ItemsProps = ListProps & {
 
 /** The rows, and the button for the ones below. */
 function Items(props: ItemsProps) {
+  useLocalDay();
   const { base, view, api, onChange } = props;
   const [said, setSaid] = useState<{ id: string; text: string }>();
   return (
