@@ -54,7 +54,7 @@ import { Confirmations } from "./JustArrived";
 import { createLive, type Live } from "./live";
 import { MembersPage } from "./MembersPage";
 import { personChat } from "./MessagePerson";
-import { MyWorkPage } from "./MyWorkPage";
+import { MyWorkRoute } from "./MyWorkPage";
 import { createMembers } from "./members";
 import { createMessages } from "./messages";
 import { NoticesPage } from "./NoticesPage";
@@ -525,6 +525,7 @@ export function WorkspaceArea(props: Props) {
   };
   const forSkills = { base, workspace, live, api: skills, forms: skillForms };
   const ticketProps = {
+    workspaceId: workspace.id,
     base,
     projects: projects.result,
     channels,
@@ -638,7 +639,9 @@ export function WorkspaceArea(props: Props) {
       <Route
         path="my-work"
         element={
-          <MyWorkPage
+          <MyWorkRoute
+            accountId={accountId}
+            workspaceId={workspace.id}
             base={base}
             projects={projects.result}
             api={tickets}
@@ -686,6 +689,8 @@ export function WorkspaceArea(props: Props) {
         path="p/:projectId"
         element={
           <ProjectPage
+            accountId={accountId}
+            workspaceId={workspace.id}
             members={members}
             inside={people.list}
             {...projectProps}

@@ -2,6 +2,7 @@ import {
   type FormEvent,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
@@ -30,6 +31,7 @@ import {
   Note,
   PersonSign,
   Priority,
+  type RowLinkProps,
   Scene,
   SendButton,
 } from "./design";
@@ -43,7 +45,7 @@ import { CantShow, Loading } from "./NotLoaded";
 import { hasChoices, type NewTickets } from "./newTickets";
 import type { Outbox } from "./outbox";
 import type { Project, ProjectList } from "./projects";
-import { RowLink } from "./RowLink";
+import { type Owner, remembered } from "./remembered";
 import { placeOfRun } from "./runWords";
 import { TicketQuestion, useTicketQuestion } from "./StartQuestion";
 import { ThreadMessages } from "./Thread";
@@ -61,6 +63,7 @@ import { TicketSuggestions } from "./TicketSuggestions";
 import type { TicketEdits } from "./ticketEdits";
 import { matches, sorted } from "./ticketFilter";
 import type { TicketLinks } from "./ticketLinks";
+import { step, type TicketOrder } from "./ticketOrder";
 import {
   newer,
   type Run,
@@ -81,13 +84,14 @@ import {
 } from "./ticketWords";
 import type { Unread } from "./unread";
 import { useAnswer } from "./useAnswer";
+import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useNarrow } from "./useNarrow";
 import { WriteBox } from "./WriteBox";
 import "./projects.css";
 import { More } from "./TicketMore";
 import "./tickets.css";
 
-export type InProject = {
+export type InProject = Owner & {
   base: string; // the workspace's address, such as "/w/123"
   project: Project;
   api: Tickets;
@@ -120,8 +124,13 @@ export const addressOf = (base: string, ticket: Ticket) =>
   `${base}/${ticketPath(ticket.projectId, ticket.id)}`;
 
 /** Keep the recent tickets in place while asking for the rest. */
-export function useProjectTickets(api: Tickets, project: Project, live: Live) {
-  const [attempt, setAttempt] = useState(0);
+export function useProjectTickets(
+  api: Tickets,
+  project: Project,
+  live: Live,
+  older = false,
+) {
+  const [attempt, setAttempt] = useState(older ? 1 : 0);
   const ask = useCallback(
     () => api.list(project.id, attempt > 0),
     [api, project.id, attempt],
@@ -132,6 +141,7 @@ export function useProjectTickets(api: Tickets, project: Project, live: Live) {
   );
   useTicketNews(live, project.homeChannelId, reload);
   const moreTickets = {
+    older: attempt > 0,
     loading: attempt > 0 && !failed,
     problem: attempt > 0 && failed && !failed.ok ? failed.message : undefined,
     show: () => setAttempt((n) => n + 1),
@@ -170,19 +180,47 @@ export function OlderTickets({
   );
 }
 
+function ProjectTicketLink({ href, ...rest }: RowLinkProps) {
+  return <Link to={href} data-list-row={href.split("/").at(-1)} {...rest} />;
+}
+
 /** The tickets of a project, kept up to date. Without "create", nobody can add one. */
 export function ProjectTickets(props: InProject & { create?: Creation }) {
   const { base, project, api, live, create } = props;
   const { id } = project;
   const narrow = useNarrow();
-  const { result, moreTickets } = useProjectTickets(api, project, live);
+  const [place, keep] = useSavedList(props);
+  const { result, moreTickets } = useProjectTickets(
+    api,
+    project,
+    live,
+    place?.older,
+  );
+  useReturnToRow(place, !!result);
   const { labels } = useLabels(api, live, id);
   const [filter, setFilter] = useFilter(labels);
   const heading = useRef<HTMLHeadingElement>(null);
   const location = useLocation();
   const navigate = useNavigate();
   // Back restores the expanded list. Changing filters starts a fresh list.
-  const limit: number = location.state?.ticketLimit ?? ticketsAtOnce;
+  const depth: number =
+    location.state?.ticketLimit ?? place?.limit ?? ticketsAtOnce;
+  const tickets = result?.ok ? result.tickets : [];
+  const shown = sorted(
+    tickets.filter((one) => matches(one, filter)),
+    filter,
+  );
+  // Next can reach beyond the last batch that was drawn.
+  const position = place
+    ? Math.max(
+        place.index ?? 0,
+        shown.findIndex(({ id }) => id === place.row),
+      )
+    : -1;
+  const limit = Math.max(
+    depth,
+    Math.ceil((position + 1) / ticketsAtOnce) * ticketsAtOnce,
+  );
   const list = useRef<HTMLUListElement>(null);
   const focusNext = useRef<number>(undefined);
   useEffect(() => {
@@ -191,11 +229,6 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
     focusNext.current = undefined;
     list.current?.children[index]?.querySelector("a")?.focus();
   }, [limit]);
-  const tickets = result?.ok ? result.tickets : [];
-  const shown = sorted(
-    tickets.filter((one) => matches(one, filter)),
-    filter,
-  );
   const older: Partial<Record<Status, number>> =
     (result?.ok && result.older) || {};
   const more = filter.status
@@ -245,12 +278,19 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
       )}
       {shown.length > 0 && (
         <Card>
-          <ul ref={list}>
+          <ul
+            ref={list}
+            onClickCapture={keep({
+              rows: shown,
+              older: moreTickets.older,
+              limit,
+            })}
+          >
             {shown.slice(0, limit).map((ticket) => (
               <li key={ticket.id}>
                 <ListRow
                   href={addressOf(base, ticket)}
-                  link={RowLink}
+                  link={ProjectTicketLink}
                   end={
                     <>
                       {ticket.assignee && (
@@ -338,7 +378,7 @@ export function useTicketNews(
 }
 
 type Creation = { forms: NewTickets; assignees: Members["list"] };
-type CreateProps = Omit<InProject, "api"> &
+type CreateProps = Omit<InProject, "api" | keyof Owner> &
   Creation & { labels: TicketLabel[] | undefined };
 
 /** What is typed and how a save ended is kept in "forms", so it's still there after a look at another page. */
@@ -453,6 +493,7 @@ function CreateTicket(props: CreateProps & { onClose: () => void }) {
 }
 
 export type TicketPageProps = {
+  workspaceId: string;
   base: string;
   projects: ProjectList | undefined; // nothing until the first answer
   channels: Channel[];
@@ -500,6 +541,90 @@ type OpenProps = Omit<TicketPageProps, "projects"> & {
   inPanel?: boolean;
 };
 
+/** Both history entries point at the same place. Only the ticket entry changes as we go. */
+function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
+  const { accountId, workspaceId, id, project, base } = props;
+  const { state } = useLocation();
+  const key = !props.inPanel && state?.ticketList;
+  const navigate = useNavigate();
+  const order = useMemo(() => {
+    if (!key) return;
+    const saved = remembered.page(
+      { accountId, workspaceId },
+      key,
+    ) as TicketOrder | null;
+    if (!Array.isArray(saved?.ids)) return;
+    const index = saved.ids.indexOf(id);
+    if (index >= 0) return { ...saved, index, row: id };
+  }, [accountId, workspaceId, key, id]);
+  const loaded = result?.ok;
+  const missing = result && !result.ok && result.missing;
+  // A ticket that goes away while somebody reads or writes in it stays put. Otherwise their next words would land in another one.
+  const [seen, setSeen] = useState(false);
+  if (loaded && !seen) setSeen(true);
+  const path = `${base}/p/${project.id}`;
+  const direction = state?.direction === -1 ? -1 : 1;
+  const skip = order && missing && !seen && order.ids.length > 1;
+  useEffect(() => {
+    if (!order) return;
+    if (skip) {
+      const next = step(order, direction, true);
+      if (!next) return;
+      remembered.savePage({ accountId, workspaceId }, next, key);
+      navigate(`${path}/t/${next.row}`, {
+        replace: true,
+        state: { ticketList: key, direction },
+      });
+    } else if (loaded) {
+      remembered.savePage({ accountId, workspaceId }, order, key);
+    }
+  }, [
+    order,
+    loaded,
+    skip,
+    accountId,
+    workspaceId,
+    key,
+    direction,
+    navigate,
+    path,
+  ]);
+  function link(direction: 1 | -1) {
+    const next = order && step(order, direction);
+    return (
+      next && (
+        <Link
+          replace
+          to={`${path}/t/${next.row}`}
+          state={{ ticketList: key, direction }}
+        >
+          {direction === 1 ? "Next ticket" : "Previous ticket"}
+        </Link>
+      )
+    );
+  }
+  return {
+    skip,
+    projectLink: (
+      <Link
+        to={path + (order?.search ?? "")}
+        state={order ? { listPlace: key } : undefined}
+      >
+        {project.name}
+      </Link>
+    ),
+    navigation: order && (
+      <nav className="ticket-order" aria-label="Tickets">
+        {link(-1)}
+        <span id="ticket-position">
+          {order.index + 1} of {order.ids.length}
+        </span>
+        {link(1)}
+      </nav>
+    ),
+  };
+}
+
 const none: Run[] = [];
 
 export function OpenTicket(props: OpenProps) {
@@ -530,7 +655,8 @@ export function OpenTicket(props: OpenProps) {
     () => (result?.ok ? result.ticket : undefined),
     show,
   );
-  if (!result) return <Loading />;
+  const { skip, projectLink, navigation } = useTicketOrder(props, result);
+  if (!result || skip) return <Loading />;
   if (!result.ok && !result.missing)
     return <LoadProblem message={result.message} />;
   if (!result.ok || result.ticket.projectId !== project.id)
@@ -552,6 +678,7 @@ export function OpenTicket(props: OpenProps) {
       <title>{`${name} ${titleOf(ticket)} – Workngn`}</title>
       <div className="projects">
         <TicketTexts
+          navigation={navigation}
           ticket={ticket}
           edits={edits}
           readOnly={readOnly}
@@ -610,8 +737,7 @@ export function OpenTicket(props: OpenProps) {
         >
           {!inPanel && (
             <p>
-              <Link to={`${base}/p/${project.id}`}>{project.name}</Link>{" "}
-              <span className="ticket-number">{name}</span>
+              {projectLink} <span className="ticket-number">{name}</span>
             </p>
           )}
         </TicketTexts>

@@ -260,6 +260,12 @@ test("Back restores both groups and focuses the result that opened", async ({
   const ticket = search.tickets.last().getByRole("link");
   await ticket.click();
   await expect(bo.heading("Parcel ticket 1")).toBeVisible();
+  await expect(bo.page.getByRole("link", { name: "Next ticket" })).toHaveCount(
+    0,
+  );
+  await expect(
+    bo.page.getByRole("link", { name: "Previous ticket" }),
+  ).toHaveCount(0);
   await bo.page.goBack();
   await expect(search.results).toHaveCount(53);
   await expect(search.tickets).toHaveCount(12);

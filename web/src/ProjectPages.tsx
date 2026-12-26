@@ -46,6 +46,7 @@ import type { ProjectChanges, Typed } from "./projectChanges";
 import { projectPrefix } from "./projectPrefix";
 import type { Project, ProjectList, Projects } from "./projects";
 import { RowLink } from "./RowLink";
+import type { Owner } from "./remembered";
 import { ProjectLabels } from "./TicketLabels";
 import { useAssignees } from "./TicketMore";
 import { ProjectTickets } from "./TicketPages";
@@ -304,14 +305,15 @@ function CreateProject(
   );
 }
 
-type PageProps = Props & {
-  changes: ProjectChanges;
-  tickets: Tickets;
-  newTickets: NewTickets;
-  members: Members;
-  inside: ChannelPeopleApi["list"];
-  live: Live;
-};
+type PageProps = Props &
+  Owner & {
+    changes: ProjectChanges;
+    tickets: Tickets;
+    newTickets: NewTickets;
+    members: Members;
+    inside: ChannelPeopleApi["list"];
+    live: Live;
+  };
 
 export function ProjectPage(props: PageProps) {
   const { channels, result, ...rest } = props;
@@ -441,6 +443,8 @@ function OpenProject(props: OpenProps) {
       </header>
       {board ?? (
         <ProjectTickets
+          accountId={props.accountId}
+          workspaceId={props.workspaceId}
           base={base}
           project={project}
           api={props.tickets}

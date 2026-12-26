@@ -28,6 +28,18 @@ export function createRemembered(
     }
   }
 
+  /** What people wrote matters more than their place in a list, which then only lasts until a reload. */
+  function makeRoom() {
+    const store = ofTab();
+    const keys = Array.from({ length: store.length }, (_, n) => store.key(n));
+    for (const key of keys) {
+      if (!key?.startsWith("page.")) continue;
+      const value = store.getItem(key);
+      if (value !== null && !own.has(key)) own.set(key, value);
+      store.removeItem(key);
+    }
+  }
+
   return {
     /** A list of IDs that all tabs share. */
     list(kind: "places" | "told", owner: Owner): string[] {
@@ -44,11 +56,15 @@ export function createRemembered(
       }
     },
     /** Keeps something for a page of this tab, also after a reload. The page's state gets the ID. */
-    savePage(owner: Owner, value: unknown): string {
-      const id = crypto.getRandomValues(new Uint32Array(3)).join("-");
+    savePage(
+      owner: Owner,
+      value: unknown,
+      id = crypto.getRandomValues(new Uint32Array(3)).join("-"),
+    ): string {
       const key = keyOf("page", owner, id);
       try {
         ofTab().setItem(key, JSON.stringify(value));
+        own.delete(key);
       } catch {
         own.set(key, JSON.stringify(value));
       }
@@ -64,11 +80,18 @@ export function createRemembered(
       read(ofTab, keyOf("unsent", owner, part)),
     saveUnsent(owner: Owner, value: unknown, part?: "tickets") {
       const key = keyOf("unsent", owner, part);
-      try {
+      const save = () => {
         if (value === undefined) ofTab().removeItem(key);
         else ofTab().setItem(key, JSON.stringify(value));
+      };
+      try {
+        save();
       } catch {
-        // Without the storage, or if it's full, the page itself still has everything.
+        // Without the storage, or if it's still full, the page itself has everything.
+        try {
+          makeRoom();
+          save();
+        } catch {}
       }
     },
     /** Deletes what belongs to these owners. */

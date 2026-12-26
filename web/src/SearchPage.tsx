@@ -65,7 +65,7 @@ import type { Ticket } from "./tickets";
 import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
-import { useListPlace } from "./useListPlace";
+import { useReturnToRow, useSavedList } from "./useListPlace";
 import "./search.css";
 
 /** The field at the top of the menu. It opens the page of the search. */
@@ -360,7 +360,7 @@ function Results(
   },
 ) {
   const { api, search, live } = props;
-  const [place, keep] = useListPlace(props);
+  const [place, keep] = useSavedList(props);
   const initial = useRef(place);
   const find = useCallback(
     () => api.find(search, undefined, initial.current?.messages),
@@ -393,6 +393,7 @@ function Results(
   }, [found, tickets]);
   const { people } = props;
   const ready = found && tickets && people;
+  useReturnToRow(place, !!ready);
   // A place has no writer and no day. Everything here came from the server for this person.
   const { words, ...others } = search;
   const [last] = useState(() =>

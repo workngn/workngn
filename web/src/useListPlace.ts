@@ -1,35 +1,67 @@
 import { type MouseEvent, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
+import { focusOn } from "./focus";
 import { type Owner, remembered } from "./remembered";
+import { type TicketOrder, ticketOrder } from "./ticketOrder";
 
 type Depth = { messages?: number; tickets?: number; last?: string };
-type Place = Depth & { row: string };
+type Place = Depth & {
+  row: string;
+  index?: number;
+  limit?: number;
+  older?: boolean;
+};
+type ProjectList = {
+  rows: { id: string }[];
+  limit: number;
+  older: boolean;
+};
+
+export function useListPlace(owner: Owner) {
+  const saved = useSavedList(owner);
+  useReturnToRow(saved[0]);
+  return saved;
+}
+
+/** Only choose a replacement once all groups have arrived. */
+export function useReturnToRow(place: Place | null, ready?: boolean) {
+  const focused = useRef(false);
+  useEffect(() => {
+    if (!place?.row || focused.current || ready === false) return;
+    let row = document.querySelector(
+      `[data-list-row="${CSS.escape(place.row)}"]`,
+    );
+    if (!row && ready && place.index !== undefined) {
+      const rows = document.querySelectorAll("main [data-list-row]");
+      row = rows[Math.min(place.index, rows.length - 1)] ?? null;
+    }
+    const link =
+      row instanceof HTMLAnchorElement ? row : row?.querySelector("a");
+    const target =
+      link ?? (ready && document.querySelector<HTMLElement>("main h1"));
+    if (!target) return;
+    focused.current = true;
+    if (link) link.focus({ preventScroll: true });
+    else focusOn(target);
+    target.scrollIntoView({ block: "center" });
+  });
+}
 
 /** Keep only an ID in history. The rows themselves always come from the server. */
-export function useListPlace({ accountId, workspaceId }: Owner) {
+export function useSavedList({ accountId, workspaceId }: Owner) {
   const location = useLocation();
   const navigate = useNavigate();
   const id = location.state?.listPlace;
   const place = useMemo(
-    () => remembered.page({ accountId, workspaceId }, id) as Place | null,
+    () =>
+      id
+        ? (remembered.page({ accountId, workspaceId }, id) as Place | null)
+        : null,
     [accountId, workspaceId, id],
   );
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!place?.row || focused.current) return;
-    const row = document.querySelector(
-      `[data-list-row="${CSS.escape(place.row)}"]`,
-    );
-    const link =
-      row instanceof HTMLAnchorElement ? row : row?.querySelector("a");
-    if (!link) return;
-    focused.current = true;
-    link.focus({ preventScroll: true });
-    link.scrollIntoView({ block: "center" });
-  });
 
   // Save this entry before the link pushes the next one.
-  const keep = (depth: Depth) => (event: MouseEvent) => {
+  const keep = (depth: Depth | ProjectList) => (event: MouseEvent) => {
     if (
       event.button !== 0 ||
       event.ctrlKey ||
@@ -39,18 +71,34 @@ export function useListPlace({ accountId, workspaceId }: Owner) {
     )
       return;
     if (!(event.target instanceof Element)) return;
-    const row = event.target
-      .closest("a")
-      ?.closest<HTMLElement>("[data-list-row]")?.dataset.listRow;
-    if (!row) return;
-    const listPlace = remembered.savePage(
-      { accountId, workspaceId },
-      { ...depth, row },
-    );
+    const link = event.target.closest("a");
+    const item = link?.closest<HTMLElement>("[data-list-row]");
+    const row = item?.dataset.listRow;
+    if (!link || !item || !row) return;
+    const saved =
+      "rows" in depth
+        ? ({
+            ...ticketOrder(depth.rows, row),
+            limit: depth.limit,
+            older: depth.older,
+            search: location.search,
+          } satisfies TicketOrder)
+        : {
+            ...depth,
+            row,
+            index: [
+              ...event.currentTarget.querySelectorAll("[data-list-row]"),
+            ].indexOf(item),
+          };
+    const listPlace = remembered.savePage({ accountId, workspaceId }, saved);
     navigate(location, {
       replace: true,
       state: { ...location.state, listPlace },
     });
+    if ("rows" in depth) {
+      event.preventDefault();
+      navigate(link.pathname, { state: { ticketList: listPlace } });
+    }
   };
   return [place, keep] as const;
 }
