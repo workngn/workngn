@@ -78,11 +78,15 @@ func help() string {
 }
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	if home, err := os.UserHomeDir(); err == nil && runtime.GOOS != "windows" {
 		os.Setenv("PATH", programs.WiderPath(os.Getenv("PATH"), home))
 	}
+	// Before we catch Ctrl+C. Here our program turns into the agent's, and a stop in that moment must end it: it comes only once.
+	if slices.Equal(os.Args[1:], []string{runner.HelperCommand}) {
+		os.Exit(runner.Helper())
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
 
@@ -92,9 +96,6 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	wrongUse := func(problem string) int {
 		fmt.Fprintln(stderr, problem+help())
 		return 2
-	}
-	if len(args) == 1 && args[0] == runner.HelperCommand {
-		return runner.Helper()
 	}
 	if len(args) == 2 && args[0] == workspace.Command {
 		return workspace.Pass(args[1], stdin, stdout)
