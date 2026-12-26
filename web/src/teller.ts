@@ -41,6 +41,17 @@ const quiet = [
 ]; // they reach the inbox only
 
 /**
+ * What a row tells. The newest reply stands for its thread in the list, and says nothing by itself. But
+ * a mention above it still waits, and still has to be told.
+ */
+function toldBy(row: InboxItem): InboxItem {
+  const { mention } = row.group ?? {};
+  if (!mention || !quiet.includes(row.kind)) return row;
+  const { id, message } = mention;
+  return { ...row, id, message, kind: "mention", group: undefined };
+}
+
+/**
  * Decides what deserves a notification: every new item of the inbox, except replies in threads,
  * the other messages of a channel, accepted work, finished tickets and lost channels. The table in
  * docs/features.md says so.
@@ -68,11 +79,12 @@ export function createTeller(ways: Ways) {
       }
       seen = mark;
       // Items go when they're read or done, and when the person loses the channel.
-      const open = new Set(page.rows.map(({ id }) => id));
+      const rows = page.rows.map(toldBy);
+      const open = new Set(rows.map(({ id }) => id));
       for (const [close, ids] of onScreen)
         if (!ids.some((id) => open.has(id))) takeAway(close);
       const before = told;
-      const fresh = page.rows.filter(
+      const fresh = rows.filter(
         ({ id }) => before !== undefined && id > before,
       );
       // The IDs are text. An empty one comes before all others.
@@ -104,7 +116,7 @@ export function createTeller(ways: Ways) {
   async function listNow(last: string | undefined): Promise<InboxItem[]> {
     for (let attempt = 0; attempt < mostAttempts && !stopped; attempt++) {
       const page = await listDownTo(ways.list, last);
-      if (page.ok) return page.rows;
+      if (page.ok) return page.rows.map(toldBy);
       await ways.wait();
     }
     return [];

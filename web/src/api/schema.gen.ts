@@ -5475,6 +5475,12 @@ export interface components {
             mentions: number;
             /** @description The ID of the oldest message among them that you haven't read, or of the oldest one if you have read all */
             first: string;
+            mention?: components["schemas"]["InboxMention"];
+        };
+        /** @description The newest item among them that mentions you. Missing if there's none, or if the row itself is that item */
+        InboxMention: {
+            id: string;
+            message: components["schemas"]["Message"];
         };
         InboxCleared: {
             /**

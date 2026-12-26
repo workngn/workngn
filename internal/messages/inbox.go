@@ -19,6 +19,7 @@ var ErrNoItem = errors.New("no such item in this inbox")
 type InboxItem struct {
 	inbox.Item
 	Message *Message
+	Mention *Message // the one of MentionID
 }
 
 // InboxPage is a part of someone's inbox, newest first.
@@ -46,6 +47,9 @@ func (s *Service) Inbox(ctx context.Context, workspaceID, userID string, done bo
 			if item.MessageID != "" {
 				ids = append(ids, item.MessageID)
 			}
+			if item.MentionMessageID != "" {
+				ids = append(ids, item.MentionMessageID)
+			}
 		}
 		rows, _ := tx.Query(ctx, selectMessages+" AND m.id = ANY($2::uuid[])", workspaceID, ids) // CollectRows reports the error
 		list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Message])
@@ -57,7 +61,7 @@ func (s *Service) Inbox(ctx context.Context, workspaceID, userID string, done bo
 			found[list[i].ID] = &list[i]
 		}
 		for _, item := range items {
-			page.Items = append(page.Items, InboxItem{item, found[item.MessageID]})
+			page.Items = append(page.Items, InboxItem{item, found[item.MessageID], found[item.MentionMessageID]})
 		}
 		return nil
 	})

@@ -124,7 +124,10 @@ function isItem(value: unknown): value is InboxItem {
     (group === undefined ||
       (typeof group.count === "number" &&
         typeof group.mentions === "number" &&
-        hasTexts(group, ["oldest", "first"])))
+        hasTexts(group, ["oldest", "first"]) &&
+        (group.mention === undefined ||
+          (hasTexts(group.mention, ["id"]) &&
+            isMessage(group.mention.message)))))
   );
 }
 

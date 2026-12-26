@@ -89,6 +89,25 @@ func TestTheInboxIsLiveOnEveryDevice(t *testing.T) {
 	}
 }
 
+// A reply that comes after a mention stands for both, so the row says which message mentions Bo.
+func TestTheInboxNamesTheMentionBelowAReply(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, general := twoInAcme(t)
+	mention := "<@person:" + ana.members(acme)["Bo"].Id + "> look"
+	ana.expect("POST", general+"/messages", newMessage(1, mention), 201, "")
+	alone := bo.inbox(acme).Items[0]
+	replies := general + "/messages/" + messageID(1) + "/replies"
+	ana.expect("POST", replies, newMessage(2, "It's red"), 201, "")
+	row := bo.inbox(acme).Items[0]
+	if row.Kind != "reply" || row.Group == nil || row.Group.Mention == nil || row.Group.Mention.Id != alone.Id || row.Group.Mention.Message.Id != messageID(1) {
+		t.Errorf("%+v", row)
+	}
+	ana.expect("POST", replies, newMessage(3, mention+" again"), 201, "")
+	if row = bo.inbox(acme).Items[0]; row.Kind != "mention" || row.Group == nil || row.Group.Mention != nil {
+		t.Errorf("the row is the mention itself: %+v", row)
+	}
+}
+
 func TestTheWriterLearnsWhoWasNotTold(t *testing.T) {
 	t.Parallel()
 	ana, bo, acme, _ := twoInAcme(t)
