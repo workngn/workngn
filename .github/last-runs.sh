@@ -10,7 +10,7 @@ last() { # FILE: how the last run on main ended, whether that is more than two d
 }
 warn() { echo "::warning title=$1::This pull request isn't to blame. Somebody should look at $2"; }
 
-for one in "nightly.yml The nightly check of main" "browsers.yml The nightly run in WebKit and Firefox" "canary.yml The last canary" "beta.yml The last beta"; do
+for one in "nightly.yml The nightly check of main" "browsers.yml The nightly run in WebKit and Firefox" "canary.yml The last canary" "beta.yml The last beta" "stable.yml The last look for a stable version"; do
 	file=${one%% *} name=${one#* }
 	read -r ended old address <<<"$(last "$file" 2>/dev/null || true)"
 	[ -n "$address" ] || continue

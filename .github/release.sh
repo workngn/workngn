@@ -8,6 +8,8 @@
 #                      there later. The owner compares the draft with them
 #   draft TAG FOLDER   makes the draft on GitHub, and says in its notes what isn't signed. Only people who can change the
 #                      repository see it
+#   new TAG            says new=false if a person has published this version already. Its tag then came with the release
+#   notes TAG FOLDER   says the notes of the draft. .github/stable.sh takes them
 #   files TAG FOLDER   looks once more whether these are exactly the files of the version
 #   image TAG          after the owner has published: sends the image of that release to the registry
 # A beta has a tag such as beta-0.1.0-3. .github/beta.sh makes its release, and "image TAG FOLDER" takes its image from the run.
@@ -170,16 +172,33 @@ unsigned() {
 	echo "Every file has a proof on GitHub that it was made from this project's public code. The checksums only show that a download is complete."
 }
 
+# A person who publishes a draft of .github/stable.sh makes its tag with that. Then nothing is left to build.
+new() {
+	local says
+	if says=$(gh api "repos/${GITHUB_REPOSITORY:?}/releases/tags/$tag" --jq .draft 2>&1); then
+		[ "$says" != false ] || { echo "new=false"; return; }
+	else
+		grep -q "HTTP 404" <<<"$says" || fail "GitHub didn't say whether $tag is public already"
+	fi
+	echo "new=true"
+}
+
+notes() {
+	# The first lines between the dashes are for the website.
+	local text
+	text=$(awk 'dashes >= 2 { print } /^---$/ { dashes++ }' "$folder/NOTES.md")
+	grep -q '^## ' <<<"$text" || fail "NOTES.md has no notes"
+	echo "$text"
+	unsigned
+}
+
 draft() {
 	files
 	local there notes kind=()
 	there=$(gh release list --limit 1000 --json tagName --jq '.[].tagName')
 	! grep -qxF -- "$tag" <<<"$there" || fail "GitHub already has a release or a draft for $tag. Delete the draft first. Never use the number of a published version again"
 	notes=$(mktemp)
-	# The first lines between the dashes are for the website.
-	awk 'dashes >= 2 { print } /^---$/ { dashes++ }' "$folder/NOTES.md" >"$notes"
-	grep -q '^## ' "$notes" || fail "NOTES.md has no notes"
-	unsigned >>"$notes"
+	notes >"$notes"
 	if [[ "$version" == *-rc.* ]]; then
 		kind=(--prerelease)
 		{
@@ -233,10 +252,10 @@ image() {
 }
 
 case "$step" in
-check | image) "$step" ;;
-together | draft | files)
+check | new | image) "$step" ;;
+together | draft | files | notes)
 	[ -d "$folder" ] || fail "there is no folder \"$folder\""
 	"$step"
 	;;
-*) fail "usage: release.sh check|together|draft|files|image TAG [FOLDER] [APPS]" ;;
+*) fail "usage: release.sh check|new|together|draft|notes|files|image TAG [FOLDER] [APPS]" ;;
 esac

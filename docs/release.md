@@ -2,6 +2,8 @@
 
 For the owner. A tag makes a **draft** on GitHub with the server, the runner, the Docker image and the desktop apps for the Mac and Linux, which only people who can change the repository see. Nothing is public until you press "Publish release".
 
+Later, [a draft can also come by itself](#a-draft-that-came-by-itself), from a beta that ran for a week. The way with a tag stays, and the first version takes it if there is no beta yet.
+
 ## Before
 
 1. Everything for the version is on `main`, and a whole "Nightly" is green on exactly the commit that you choose. "All checks" alone isn't enough, because after a merge it leaves out much of the desktop app. This prints the newest commit that has passed a night:
@@ -149,6 +151,44 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 - **Never change the name of `beta.yml`** without a higher version. The count would begin at 1 again, and installed betas would take no update any more.
 
+## A draft that came by itself
+
+**This is off, and has never run.** Its switch is the word `SIGN_STABLE` in the environment `signing-channels`: `on` turns it on, and anything else does nothing. No word publishes. Each day, a job looks whether the newest [beta](#workngn-beta) is ready to become the finished version. If it is, the job builds the same commit again with the plain number, such as `0.1.0`, signs it, and makes a hidden draft. An issue then says that it waits, and what was checked. **It never publishes, and never makes a tag. Only you do, with "Publish release".**
+
+**A beta is ready if all of this is true.** Otherwise the run says what is missing, under [Stable](https://github.com/workngn/workngn/actions/workflows/stable.yml):
+
+- It has been public for seven days. A new beta begins the seven days again, also if it's hidden or was taken back.
+- "Nightly" and "All checks" have passed on its commit.
+- No open issue has the label `blocks-release`. That label is for a fault through which somebody loses work, sees what they shouldn't, pays for something, or can't go on. Only people of the team can set it. It has to exist, so make it once under "Labels".
+- The text of the version was on `main` before the beta was made, as [Before](#before) says, and `deploy/notes.md` in it names nothing that is only in a trial.
+- The number isn't used yet, and no draft of it waits.
+
+**What you do with it:**
+
+1. Look whether an issue has the label `blocks-release` by now. If so, don't publish.
+2. Check it like [every draft](#check-a-draft), with three differences. The run is called "Stable" and not "Release". There's no tag yet, so take the commit that the issue names:
+
+   ```bash
+   scripts/release.sh 0.1.0 COMMIT
+   ```
+
+   ```bash
+   diff <(grep -v -e workngn-image- -e '  Workngn' -e -macos- ~/Downloads/SHA256SUMS) <(grep -v -e -macos- bin/release/0.1.0/SHA256SUMS)
+   ```
+
+   The runners for the Mac are signed, so they are never the same twice either. For them, for the apps and for the image, the proof names another job:
+
+   ```bash
+   gh attestation verify FILE --repo workngn/workngn --signer-workflow workngn/workngn/.github/workflows/stable.yml --source-ref refs/heads/main
+   ```
+
+3. Look whether the draft still has the tag `v0.1.0` and the commit that the issue names. Whoever may write to the repository can change both. Then go on with step 4 of [Release](#release). When you publish, GitHub makes the tag on that commit. "Release" then starts twice: once for the tag, where it builds nothing, and once for the image.
+4. Close the issue.
+
+- **You don't want this one?** Delete the draft and close the issue. As long as the issue is open, no other draft of this number is made. If a fault is the reason, first give its issue the label `blocks-release`. Otherwise the same draft comes again the next day.
+- **To stop it,** set `SIGN_STABLE` to `off`. Canary and Beta go on.
+- **To look at once,** an admin presses "Run workflow" at [Stable](https://github.com/workngn/workngn/actions/workflows/stable.yml). It follows the same rules, and nobody can choose a commit or a number.
+
 ## Rehearse it
 
 A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `docs/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later. The first trial is `rc.1`. Our checks build `rc.0` each night, and a tag with it is refused.
@@ -173,22 +213,22 @@ To try only the apps, without a tag, start "Desktop app for the Mac" or "Desktop
 
 **The runners that people download without the app** are signed in the same job, and Apple checks both at once. A single program can't carry Apple's answer, so its first start needs the internet. The signed files take the place of the unsigned ones before the checksums and the proof of origin are made. As long as signing is off, the notes say that macOS refuses the runner.
 
-**The certificate lies in two environments,** because Beta and Canary come out by themselves, and a finished version never does:
+**The certificate lies in two environments,** because Beta and Canary come out by themselves, and a finished version never does. A draft made from a beta takes the one of Beta, which has signed the same commit before:
 
 | | `signing` | `signing-channels` |
 |---|---|---|
-| For | Finished versions | Beta and Canary |
+| For | Finished versions that begin with a tag | Beta and Canary, and [the hidden draft](#a-draft-that-came-by-itself) of a finished version |
 | Allows only | Tags that begin with `v` | The branch `main` |
 | Waits for the owner's yes | Yes, each time | No |
 | Administrators can go around these rules | No | No |
 | Has to be there first | Only an admin can make such a tag | Only an admin can merge into `main` |
-| Turned on by its own variable, inside the environment | `SIGN_MAC` is `on` | `SIGN_CHANNELS` is `on` or `public` |
+| Turned on by its own variable, inside the environment | `SIGN_MAC` is `on` | `SIGN_CHANNELS` is `on` or `public`, and `SIGN_STABLE` is `on` for the draft |
 
 Both hold the same five secrets: `MAC_CERTIFICATE` (the certificate with its key, as a `.p12` file in base64), `MAC_CERTIFICATE_PASSWORD`, and for Apple's check `APPLE_KEY`, `APPLE_KEY_ID` and `APPLE_ISSUER`. Until an environment exists, nothing is signed. If it exists without its locks, the job stops.
 
-**The word always stands in the environment, also when it's `off`.** Only an admin can change it there. If it's missing, GitHub takes a variable of the repository with the same name, and everybody who can write can change that one. The same counts for the five secrets.
+**Each word always stands in the environment, also when it's `off`.** Only an admin can change it there. If it's missing, GitHub takes a variable of the repository with the same name, and everybody who can write can change that one. The same counts for the five secrets.
 
-**Each environment gets a certificate and a key of its own.** Apple allows five certificates. An app whose certificate is taken back doesn't open any more, also where it's installed already. So if the one of Beta and Canary ever had to go, the finished versions would go on working.
+**Each environment gets a certificate and a key of its own.** Apple allows five certificates. An app whose certificate is taken back doesn't open any more, also where it's installed already. So if the one of Beta and Canary ever had to go, the finished versions that began with a tag would go on working. Those made from a beta wouldn't.
 
 **Try it before the first real use:** set `SIGN_CHANNELS` to `on`. Then the job "Canary" signs, and everything waits in a hidden draft: [Workngn Canary](#workngn-canary).
 
@@ -204,7 +244,7 @@ Both hold the same five secrets: `MAC_CERTIFICATE` (the certificate with its key
 
 Do this with the draft, after "Nobody changed them" and before "Publish release":
 
-1. Check out the tag, run `pnpm install --frozen-lockfile --ignore-workspace` in `desktop/tool`, and download both `.dmg` files of the draft.
+1. Check out the tag, or the commit that the issue names if [the draft came by itself](#a-draft-that-came-by-itself). Run `pnpm install --frozen-lockfile --ignore-workspace` in `desktop/tool`, and download both `.dmg` files of the draft.
 2. Sign them. For the checksums, take the lines from the summary of the run again, not from the draft:
 
    ```bash
@@ -224,22 +264,32 @@ People with Workngn on one computer get repairs of the database only with a new 
 
 ## Take a bad version back
 
-**Still a draft:** delete the draft, then the tag with `git push https://github.com/workngn/workngn.git :v0.1.0` and `git tag -d v0.1.0`. Correct the problem on `main`, and use the same number again.
+**A canary or a beta** goes back like this. No number is ever used twice, and the repair is always the next one.
 
-**Already published:** people may have it, so **never use its number again**. The files and the tag of a published version can be locked on GitHub, and then nobody can change them. These steps work with and without that lock.
+| | How to take it back | What people do who have it |
+|---|---|---|
+| A canary | `gh release delete canary-812 --cleanup-tag --repo workngn/workngn`. If the next one would be bad too, set `SIGN_CHANNELS` to `off` first | Wait for the next canary and install it. Until then, close the app. If their server doesn't work any more: [restore the backup](own-server.md#restore) with the app from before |
+| A beta | Write at the top of its page what is wrong. If it's dangerous, `gh release delete beta-0.1.0-3 --repo workngn/workngn`, and delete its image under the package's versions. Its tag stays | Install the next beta. If they can't wait: put back the version before, with the [backup](own-server.md#restore) from before the update |
+| Both | Give the fault an issue with the label `blocks-release`. Then this beta doesn't become a finished version | |
+
+Whoever has a canary or a beta keeps it, and nobody can take it from their computer. So always say on the page, or in the issue if the page is gone, what they should do.
+
+**A finished version that is still a draft:** delete the draft, and close its issue if it came by itself. If it came from a tag, delete that too, with `git push https://github.com/workngn/workngn.git :v0.1.0` and `git tag -d v0.1.0`. Correct the problem on `main`, and use the same number again.
+
+**A finished version that is public:** people may have it, so **never use its number again**. The files and the tag of a published version can be locked on GitHub, and then nobody can change them. These steps work with and without that lock.
 
 1. Open the release, choose "Edit", and write at the top what is wrong and what people should do.
 2. If it's dangerous, delete the release: `gh release delete v0.1.0 --repo workngn/workngn`. Its page, its notes and its files are gone for good, and the tag stays. Delete the image under the package's versions too, and publish the website again, so that it doesn't offer the version any more.
 3. Correct the problem, and release the next number, such as `0.1.1`. Say in its notes what was wrong.
-4. Going back to an older version needs the backup from before the upgrade: [Upgrade](own-server.md#upgrade).
+4. **Who has it already** should install that next number. If they can't wait, they go back to the version before. That needs the backup from before the upgrade: [Upgrade](own-server.md#upgrade). The app and the runner go back by installing the older file.
 
 ## Why it works like this
 
 - **The image waits as a file in the draft,** because the registry has no drafts. Once its page is public, each new image there is public at once. So the job sends it only after you publish. It sends what is in the release then, so compare the checksum right before.
 - **There is no image called `latest`.** It would move people to a new version without a backup, and to a bad one too.
-- **Rights:** the jobs that build can only read. The one that puts the files together can sign the proof of their origin, and changes nothing in the project. The one that makes the draft can write, and builds nothing. Only the last one reaches the registry. No pull request can start any of them.
+- **Rights:** the jobs that build can only read. The one that puts the files together can sign the proof of their origin, and changes nothing in the project. The one that makes the draft can write, and builds nothing. Only the last one reaches the registry. No pull request can start any of them. The same counts for the draft that comes by itself: GitHub has no right that is only for drafts, but its job asks for nothing else, and only an admin can make a tag that begins with `v`, without which no version is public.
 - **Whoever may write to the repository can publish a version.** So give "write" only to those whom you trust with a release. Others work in a fork.
-- **While a draft is made,** its files are in the run for a few minutes. Everyone signed in to GitHub could download them there. The job deletes them at the end.
+- **While a draft is made,** its files are in the run for a few minutes. Everyone signed in to GitHub could download them there. The job deletes them at the end. A draft that came by itself keeps them there for one day, because its job has no right to delete anything of a run.
 
 ## The keys of Beta and Canary
 

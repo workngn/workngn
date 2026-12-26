@@ -1,4 +1,4 @@
-# What the steps of canary.yml and beta.yml have in common. canary.sh and beta.sh load it. It does nothing by itself.
+# What the steps of canary.yml, beta.yml and stable.yml have in common. canary.sh, beta.sh and stable.sh load it. It does nothing by itself.
 # shellcheck shell=bash
 : "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}" "${GH_TOKEN:?}"
 here="repos/$GITHUB_REPOSITORY"
@@ -22,10 +22,14 @@ green() {
 }
 
 # What earlier runs on main left under this name, the newest first. Only a job that may write sees a draft, so each run leaves
-# its commit in a file.
+# its commit in a file. A tag can be called main too, so the commit of the run has to be on main.
 runs_left() { # NAME
-	gh api "$here/actions/artifacts?name=$1&per_page=100" | jq -r '.artifacts[] | select((.expired | not)
-		and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | .id' || fail "GitHub didn't say what runs left as $1"
+	local all id from
+	all=$(gh api "$here/actions/artifacts?name=$1&per_page=100" | jq -r '.artifacts[] | select((.expired | not)
+		and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | "\(.id) \(.workflow_run.head_sha)"') || fail "GitHub didn't say what runs left as $1"
+	while read -r id from; do
+		if [[ "$from" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$from" "$GITHUB_SHA" 2>/dev/null; then echo "$id"; fi
+	done <<<"$all"
 }
 commit_of() { # ID
 	local file commit
@@ -113,27 +117,33 @@ number_is_new() { # NUMBER RELEASES
 	[ "$1" -gt "$newest" ] || fail "number $newest is there already, so there can't be a number $1 any more"
 }
 
-# Makes a pre-release: a hidden draft, or for everybody if PUBLIC is true. It never opens or starts a file.
-make_release() { # NAME TAG TEXT FILE...
-	local name=$1 tag=$2 text=$3 id file sum there
-	shift 3
+# Makes a hidden draft, and publishes nothing. It never opens or starts a file. Its number is in "draft" afterwards. Until the caller
+# says "trap - EXIT", it goes away again if something stops.
+make_draft() { # NAME TAG TEXT PRERELEASE FILE...
+	local name=$1 tag=$2 text=$3 pre=$4 file sum there
+	shift 4
 	# A tag that somebody made before would lead to other code.
 	there=$(gh api "$here/git/matching-refs/tags/$tag" | jq -r --arg ref "refs/tags/$tag" '.[] | select(.ref == $ref) | .ref') || fail "GitHub didn't say which tags there are"
 	[ -z "$there" ] || fail "the tag $tag is there already"
-	id=$(jq -n --arg name "$name" --arg tag "$tag" --arg commit "$COMMIT" --arg text "$text" \
-		'{name: $name, tag_name: $tag, target_commitish: $commit, body: $text, draft: true, prerelease: true, make_latest: "false"}' |
+	draft=$(jq -n --argjson pre "$pre" --arg name "$name" --arg tag "$tag" --arg commit "$COMMIT" --arg text "$text" \
+		'{name: $name, tag_name: $tag, target_commitish: $commit, body: $text, draft: true, prerelease: $pre} + if $pre then {make_latest: "false"} else {} end' |
 		gh api --method POST "$here/releases" --input - | jq -er 'select(.draft == true) | .id') || fail "GitHub made no draft"
 	# If something stops from here on, only this one goes.
 	# shellcheck disable=SC2064
-	trap "gh api --method DELETE '$here/releases/$id' >/dev/null" EXIT
+	trap "gh api --method DELETE '$here/releases/$draft' >/dev/null" EXIT
 	for file in "$@"; do
 		sum=$(shasum -a 256 "$file" | cut -d ' ' -f 1)
 		there=$(gh api --method POST -H "Content-Type: application/octet-stream" --input "$file" \
-			"https://uploads.github.com/$here/releases/$id/assets?name=${file##*/}" | jq -r .digest)
+			"https://uploads.github.com/$here/releases/$draft/assets?name=${file##*/}" | jq -r .digest)
 		[ "$there" = "sha256:$sum" ] || fail "GitHub got another file than ${file##*/}: $there"
 	done
+}
+# Makes a pre-release: a hidden draft, or for everybody if PUBLIC is true.
+make_release() { # NAME TAG TEXT FILE...
+	local name=$1
+	make_draft "$1" "$2" "$3" true "${@:4}"
 	if [ "${PUBLIC:-}" = true ]; then
-		jq -n '{draft: false, prerelease: true, make_latest: "false"}' | gh api --method PATCH "$here/releases/$id" --input - |
+		jq -n '{draft: false, prerelease: true, make_latest: "false"}' | gh api --method PATCH "$here/releases/$draft" --input - |
 			jq -e '.draft == false and .prerelease == true' >/dev/null || fail "GitHub didn't publish it as a pre-release"
 	fi
 	trap - EXIT
