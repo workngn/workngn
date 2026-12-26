@@ -1,6 +1,7 @@
 package channels_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -193,15 +194,17 @@ func TestJoiningWaitsForArchiving(t *testing.T) {
 		_, err := s.Join(t.Context(), s.acme, app, s.bo)
 		result <- err
 	}()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
 	for waiting := false; !waiting; time.Sleep(10 * time.Millisecond) {
 		select {
 		case err := <-result:
 			t.Fatalf("it didn't wait: %v", err)
 		default:
 		}
-		if err := s.pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
 			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
-			t.Fatal(err)
+			t.Fatalf("waiting for the database lock: %v", err)
 		}
 	}
 	if err := archiving.Commit(t.Context()); err != nil {

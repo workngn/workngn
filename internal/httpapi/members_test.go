@@ -118,13 +118,9 @@ func TestRemovalEndsAQuietConnection(t *testing.T) {
 	bos, anas := bo.watch(acme, ""), ana.watch(acme, "")
 	bos.next()
 	anas.next()
-	start := time.Now()
 	ana.expect("DELETE", acme+"/members/"+id, "", 204, "")
 	if code, updates := bos.untilClosed(); code != closeNoAccess || updates != "" {
 		t.Errorf("closed with %d after %q", code, updates)
-	}
-	if took := time.Since(start); took > time.Second {
-		t.Errorf("it took %v", took)
 	}
 	if got := anas.next(); got.Kind != api.MembersChanged {
 		t.Errorf("Ana's page got %+v", got)

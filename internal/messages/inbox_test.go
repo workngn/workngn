@@ -706,7 +706,7 @@ func TestSomeoneNewTellsWhoIsBeingRemoved(t *testing.T) {
 				select {
 				case err := <-removed:
 					removed <- err
-				case <-time.After(300 * time.Millisecond):
+				case <-time.After(300 * time.Millisecond): // Without an event, removal may finish or wait for this transaction.
 				}
 				return nil
 			}))

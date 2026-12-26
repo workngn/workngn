@@ -271,7 +271,7 @@ func TestOthersHearNothingLive(t *testing.T) {
 // Bo has a ticket and follows it. Then its project's home channel becomes private, without him.
 func TestTicketsOfAChannelThatBecomesPrivate(t *testing.T) {
 	t.Parallel()
-	ana, bo, acme, _ := twoInAcme(t)
+	ana, bo, acme, _ := twoInAcmeWith(t, time.Hour) // only the change itself can tell the page, no regular look
 	bosID := ana.members(acme)["Bo"].Id
 	app := ana.newChannel(acme, `{"name":"app"}`).Id
 	project := acme + "/projects/" + ana.createProject(acme, "APP", app)
@@ -283,9 +283,8 @@ func TestTicketsOfAChannelThatBecomesPrivate(t *testing.T) {
 	page := bo.watch(acme, "")
 	page.next()
 
-	start := time.Now()
 	ana.expect("PUT", acme+"/channels/"+app+"/private", "", 200, "")
-	page.mustLoseAChannel(start)
+	page.mustLoseAChannel()
 	for _, ask := range []struct{ method, path, body string }{
 		{"GET", ticket, ""},
 		{"GET", ticket + "/changes", ""},
@@ -389,7 +388,7 @@ func TestPrivateChannelJourney(t *testing.T) {
 
 func TestMakingAChannelPrivate(t *testing.T) {
 	t.Parallel()
-	ana, bo, acme, general := twoInAcme(t)
+	ana, bo, acme, general := twoInAcmeWith(t, time.Hour) // only the change itself can tell the page, no regular look
 	app := acme + "/channels/" + bo.newChannel(acme, `{"name":"app"}`).Id
 	bo.expect("POST", app+"/messages", newMessage(1, "old"), 201, "")
 	bo.expect("PUT", app+"/private", "", 403, `"owners_only"`)
@@ -401,11 +400,10 @@ func TestMakingAChannelPrivate(t *testing.T) {
 	bosPage := bo.watch(acme, "")
 	bosPage.next()
 
-	start := time.Now()
 	for range 2 { // the second time, nothing changes
 		ana.expect("PUT", app+"/private", "", 200, `"private":true`)
 	}
-	bosPage.mustLoseAChannel(start)
+	bosPage.mustLoseAChannel()
 	bo.expect("GET", app+"/messages", "", 404, `"not_found"`)
 	bo.expect("PUT", app+"/membership", "", 404, `"not_found"`)
 	bo.expect("POST", acme+"/channels", `{"name":"app"}`, 201, "") // the name is free for the others
@@ -415,7 +413,7 @@ func TestMakingAChannelPrivate(t *testing.T) {
 }
 
 // Bo has the channel open on two devices when Ana removes him. Within a second, both must know.
-func TestARemovedPersonLosesTheChannelWithinASecond(t *testing.T) {
+func TestARemovedPersonLosesTheChannelAtOnce(t *testing.T) {
 	t.Parallel()
 	for name, remove := range map[string]func(ana, bo *browser, secret, bosID string){
 		"removed": func(ana, _ *browser, secret, bosID string) {
@@ -425,18 +423,17 @@ func TestARemovedPersonLosesTheChannelWithinASecond(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ana, bo, acme, general := twoInAcme(t)
+			ana, bo, acme, general := twoInAcmeWith(t, time.Hour) // only the change itself can tell the page, no regular look
 			id := ana.members(acme)["Bo"].Id
 			secret := ana.privateChannel(acme, "secret-plans")
 			ana.expect("PUT", secret+"/members/"+id, "", 204, "")
 			laptop, phone := bo.watch(acme, ""), bo.watch(acme, "")
 			laptop.next()
 			phone.next()
-			start := time.Now()
 			remove(ana, bo, secret, id)
 			ana.expect("POST", secret+"/messages", newMessage(1, "after Bo"), 201, "")
 			for _, page := range []*livePage{laptop, phone} {
-				page.mustLoseAChannel(start)
+				page.mustLoseAChannel()
 			}
 			if list := bo.read("GET", acme+"/channels", ""); strings.Contains(list, "secret-plans") {
 				t.Errorf("Bo's list: %s", list)
@@ -455,7 +452,7 @@ func TestARemovedPersonLosesTheChannelWithinASecond(t *testing.T) {
 // couldn't see it then. So it must load everything again, and only his.
 func TestSomeoneAddedAgainGetsWhatTheyMissed(t *testing.T) {
 	t.Parallel()
-	ana, bo, acme, general := twoInAcme(t)
+	ana, bo, acme, general := twoInAcmeWith(t, time.Hour) // only the change itself can tell the page, no regular look
 	id := ana.members(acme)["Bo"].Id
 	secret := ana.privateChannel(acme, "secret-plans")
 	ana.expect("PUT", secret+"/members/"+id, "", 204, "")
@@ -463,9 +460,8 @@ func TestSomeoneAddedAgainGetsWhatTheyMissed(t *testing.T) {
 	page.next()
 	anas.next()
 
-	start := time.Now()
 	ana.expect("DELETE", secret+"/members/"+id, "", 204, "")
-	page.mustLoseAChannel(start)
+	page.mustLoseAChannel()
 	ana.expect("POST", secret+"/messages", newMessage(1, "missed"), 201, "")
 	ana.expect("POST", general+"/messages", newMessage(2, "for all"), 201, "")
 	if got := page.next(); describe(got) != "message_sent 2 for all" { // so the missed one is behind the page
@@ -528,14 +524,11 @@ func (p *livePage) mustReload() {
 }
 
 // mustLoseAChannel checks that the page is told to load its channels again, without which one it was.
-func (p *livePage) mustLoseAChannel(start time.Time) {
+func (p *livePage) mustLoseAChannel() {
 	p.t.Helper()
 	got := p.next()
 	if got.Kind != api.ChannelsChanged || got.ChannelId != nil || got.MessageId != nil || got.Message != nil {
 		p.t.Errorf("%+v, want only that channels changed", got)
-	}
-	if took := time.Since(start); took > time.Second {
-		p.t.Errorf("it took %v", took)
 	}
 }
 

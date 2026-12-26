@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -285,17 +286,24 @@ func TestFileLimits(t *testing.T) {
 // A slow line may take longer than the server's usual limit, as long as something arrives.
 func TestASlowUploadGoesOn(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, checkASlowUploadGoesOn)
+}
+
+func checkASlowUploadGoesOn(t *testing.T) {
 	server, browser := net.Pipe()
 	defer browser.Close()
 	control := &deadlines{Conn: server}
 	reader := &patientReader{body: server, control: http.NewResponseController(control), end: time.Now().Add(uploadTime)}
 	go browser.Write([]byte("ab"))
-	for range 2 {
+	for i := range 2 {
+		if i == 1 {
+			time.Sleep(uploadSilence / 2) // Advance the test clock between reads.
+		}
 		if _, err := reader.Read(make([]byte, 1)); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(control.set) != 2 || time.Until(control.set[1]) < uploadSilence-5*time.Second {
+	if len(control.set) != 2 || time.Until(control.set[1]) != uploadSilence {
 		t.Errorf("deadlines %v", control.set)
 	}
 	reader.end = time.Now() // but not forever

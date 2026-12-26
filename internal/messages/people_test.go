@@ -232,7 +232,7 @@ func TestABusyPersonIsRemovedFromAPrivateChannel(t *testing.T) {
 			},
 		} {
 			busy.Go(func() {
-				for n := 0; ; n++ {
+				for n := 0; !t.Failed(); n++ {
 					late := removed.Load()
 					page, err := do(n)
 					if strings.Contains(texts(page), "secret") {
@@ -253,7 +253,12 @@ func TestABusyPersonIsRemovedFromAPrivateChannel(t *testing.T) {
 				}
 			})
 		}
-		for done.Load() < 20 && !t.Failed() {
+		for end := time.Now().Add(20 * time.Second); done.Load() < 20 && !t.Failed(); {
+			if time.Now().After(end) {
+				t.Errorf("waiting for 20 channel operations, saw %d", done.Load())
+				busy.Wait()
+				return
+			}
 			time.Sleep(time.Millisecond)
 		}
 		if err := s.channels.RemovePerson(t.Context(), s.acme, app.ID, s.ana, s.bo); err != nil {

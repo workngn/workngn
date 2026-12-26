@@ -639,25 +639,46 @@ func TestLosingTheChannelAtTheSameMoment(t *testing.T) {
 		sent, question := w.taken()
 		var both sync.WaitGroup
 		var ended, lost error
-		// From 10 ms before the other to 9 ms after it, so that each side is first sometimes, on a fast and on a busy computer.
-		ahead := time.Duration(round/2-10) * time.Millisecond
-		both.Go(func() {
-			time.Sleep(-ahead) // a time below zero waits for nothing
-			ended = w.End(t.Context(), w.laptop, question.ID, good)
-		})
-		both.Go(func() {
-			time.Sleep(ahead)
+		// Hold the event counter until both changes have reached a lock.
+		gate, err := w.pool.Begin(t.Context())
+		w.must(err)
+		t.Cleanup(func() { gate.Rollback(context.Background()) })
+		_, err = gate.Exec(t.Context(), "SELECT 1 FROM workspaces WHERE id = $1 FOR NO KEY UPDATE", w.acme)
+		w.must(err)
+		end := func() { ended = w.End(t.Context(), w.laptop, question.ID, good) }
+		lose := func() {
 			if round%2 == 0 {
 				lost = w.messages.Delete(t.Context(), w.acme, w.room, sent.ID, w.ana)
 			} else {
 				lost = w.channels.RemovePerson(t.Context(), w.acme, w.room, w.cy, w.ana)
 			}
-		})
+		}
+		answerFirst := round%4 < 2
+		if !answerFirst {
+			end, lose = lose, end
+		}
+		for i, change := range []func(){end, lose} {
+			both.Go(change)
+			for until := time.Now().Add(15 * time.Second); ; time.Sleep(time.Millisecond) {
+				if w.text("SELECT count(*)::text FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") == fmt.Sprint(i+1) {
+					break
+				}
+				if time.Now().After(until) {
+					gate.Rollback(context.Background())
+					both.Wait()
+					t.Fatalf("round %d: waiting for change %d to reach a lock: %v, %v", round, i+1, ended, lost)
+				}
+			}
+		}
+		w.must(gate.Rollback(t.Context()))
 		both.Wait()
 		w.must(errors.Join(ended, lost))
 		posted := w.text("SELECT coalesce(max(m.number), 0)::text FROM messages AS m WHERE m.thread_id = $1 AND m.answer_id IS NOT NULL", sent.ID)
 		state := w.text("SELECT state FROM agent_answers WHERE question_id = $1", sent.ID)
 		seen[state]++
+		if (state == "answered") != answerFirst {
+			t.Fatalf("round %d: answer first = %t, got %s", round, answerFirst, state)
+		}
 		if (posted != "0") != (state == "answered") {
 			t.Fatalf("round %d: number %s, but it's %s", round, posted, state)
 		}

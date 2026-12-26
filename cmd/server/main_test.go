@@ -604,6 +604,7 @@ func TestSlowVisitorsAreCutOff(t *testing.T) {
 // for just as long, must stay.
 func TestTheTimeLimitSparesLiveConnections(t *testing.T) {
 	bodies := make(chan error, 1)
+	timedOut := make(chan struct{})
 	server := newServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/live" {
 			_, err := io.ReadAll(r.Body)
@@ -615,7 +616,11 @@ func TestTheTimeLimitSparesLiveConnections(t *testing.T) {
 			return
 		}
 		defer conn.CloseNow()
-		time.Sleep(600 * time.Millisecond)
+		select {
+		case <-timedOut:
+		case <-t.Context().Done():
+			return
+		}
 		conn.Write(conn.CloseRead(r.Context()), websocket.MessageText, []byte("still here"))
 	}))
 	server.ReadTimeout = 200 * time.Millisecond
@@ -637,13 +642,17 @@ func TestTheTimeLimitSparesLiveConnections(t *testing.T) {
 	io.WriteString(slow, "POST / HTTP/1.1\r\nHost: test\r\nContent-Length: 10\r\n\r\n{")
 	select {
 	case err := <-bodies:
-		if err == nil {
-			t.Error("the unfinished request counted as finished")
+		var timeout net.Error
+		if !errors.As(err, &timeout) || !timeout.Timeout() {
+			t.Errorf("wanted the unfinished request to time out, got %v", err)
 		}
 	case <-time.After(5 * time.Second):
-		t.Error("the request was held open")
+		t.Fatal("the request was held open")
 	}
-	if _, text, err := live.Read(t.Context()); err != nil || string(text) != "still here" {
+	close(timedOut)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	if _, text, err := live.Read(ctx); err != nil || string(text) != "still here" {
 		t.Errorf("the live connection: %q %v", text, err)
 	}
 }
@@ -668,7 +677,8 @@ func TestStoppingWaitsForLiveConnections(t *testing.T) {
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	served := make(chan error, 1)
-	go func() { served <- serveUntilStopped(ctx, listen(t), http.NotFoundHandler(), log) }()
+	listener := listen(t)
+	go func() { served <- serveUntilStopped(ctx, listener, http.NotFoundHandler(), log) }()
 
 	stop()
 	select {
@@ -679,11 +689,16 @@ func TestStoppingWaitsForLiveConnections(t *testing.T) {
 	select {
 	case err := <-served:
 		t.Fatalf("it stopped before the live connection was finished: %v", err)
-	case <-time.After(300 * time.Millisecond):
+	case <-time.After(300 * time.Millisecond): // No completion signal is due while the live subscriber is still open.
 	}
 	done()
-	if err := <-served; err != nil {
-		t.Fatal(err)
+	select {
+	case err := <-served:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(stopLimit):
+		t.Fatal("waiting for shutdown after the live connection finished")
 	}
 }
 
@@ -695,22 +710,32 @@ func TestStoppingWaitsForEmailsWithinTheSameLimit(t *testing.T) {
 	defer stop()
 	deadlines := make(chan time.Time, 1)
 	served := make(chan error, 1)
+	listener := listen(t)
 	go func() {
-		served <- serveUntilStopped(ctx, listen(t), http.NotFoundHandler(), log, func(ctx context.Context) error {
+		served <- serveUntilStopped(ctx, listener, http.NotFoundHandler(), log, func(ctx context.Context) error {
 			deadline, _ := ctx.Deadline()
 			deadlines <- deadline
 			return errors.New("an email is stuck")
 		})
 	}()
 	stop()
-	<-signals // stopping has begun, and so has its limit
+	select {
+	case <-signals: // stopping has begun, and so has its limit
+	case <-time.After(stopLimit):
+		t.Fatal("waiting for the shutdown signal before checking the email deadline")
+	}
 	begun := time.Now()
 	done()
 	if err := <-served; err == nil || !strings.Contains(err.Error(), "an email is stuck") {
 		t.Fatalf("err=%v", err)
 	}
-	if deadline := <-deadlines; deadline.IsZero() || !deadline.Before(begun.Add(stopLimit)) {
-		t.Errorf("the limit is %v after stopping began", deadline.Sub(begun))
+	select {
+	case deadline := <-deadlines:
+		if deadline.IsZero() || !deadline.Before(begun.Add(stopLimit)) {
+			t.Errorf("the limit is %v after stopping began", deadline.Sub(begun))
+		}
+	default:
+		t.Fatal("the server stopped without waiting for emails")
 	}
 }
 

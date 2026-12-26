@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -45,17 +46,7 @@ func TestDisconnectedAlthoughTheBrowserLeft(t *testing.T) {
 			page := ana.watch(acme, "")
 			page.next()
 			method, path, body := end(ana, bo, acme, bos)
-			// Saving takes a second. Someone who cancels it is too late, but only learns that it failed.
-			ana.exec(`
-				CREATE FUNCTION slow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
-					PERFORM pg_sleep(1);
-					RETURN NULL;
-				EXCEPTION WHEN query_canceled THEN
-					PERFORM pg_sleep(0.3);
-					RETURN NULL;
-				END $$;
-				CREATE CONSTRAINT TRIGGER slow AFTER UPDATE OF disconnected_at ON computers
-				DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION slow()`)
+			release := ana.holdDisconnect()
 			ctx, leave := context.WithCancel(t.Context())
 			defer leave()
 			request, err := http.NewRequestWithContext(ctx, method, ana.address+path, strings.NewReader(body))
@@ -72,14 +63,15 @@ func TestDisconnectedAlthoughTheBrowserLeft(t *testing.T) {
 				}
 				answered <- err
 			}()
-			ana.waitUntil("SELECT count(*) > 0 FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep'")
+			ana.waitUntil(disconnectWaiting)
 			leave()
 			if err := <-answered; err == nil {
 				t.Fatal("the browser got an answer")
 			}
+			release()
 			start := time.Now()
 			open.expectClosed(closeDisconnected)
-			if took := time.Since(start); took > 3*time.Second { // one of them is the slow saving
+			if took := time.Since(start); took > 3*time.Second {
 				t.Errorf("it took %v", took)
 			}
 			if news := page.next(); news.Kind != api.ComputersChanged && news.Kind != api.MembersChanged {
@@ -170,11 +162,17 @@ func TestGoingOfflineIsSavedLater(t *testing.T) {
 	one, two := first.online(hello), second.online(hello)
 	page := bo.watch(acme, "")
 	page.next()
+	// A sequence records even an update that rolls back.
+	ana.exec(`CREATE SEQUENCE attempts;
+		CREATE FUNCTION attempted() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN PERFORM nextval('attempts'); RETURN NEW; END $$;
+		CREATE TRIGGER attempted BEFORE UPDATE OF last_seen_at ON computers
+		FOR EACH ROW EXECUTE FUNCTION attempted()`)
 	const broken = "ALTER TABLE computers ADD CONSTRAINT broken CHECK (last_seen_at < '2000-01-01') NOT VALID"
 	ana.exec(broken)
 	one.CloseNow()
 	ana.waitForStatus(acme, first.id, api.ComputerStatusOffline)
-	time.Sleep(300 * time.Millisecond) // the first try is over
+	ana.waitUntil("SELECT is_called FROM attempts")
 	ana.exec("ALTER TABLE computers DROP CONSTRAINT broken")
 	if news := page.next(); news.Kind != api.ComputersChanged {
 		t.Errorf("%+v", news)
@@ -182,10 +180,11 @@ func TestGoingOfflineIsSavedLater(t *testing.T) {
 	page.conn.CloseNow() // it would only answer a goodbye while someone reads
 
 	// If the server stops, it gives up.
+	ana.exec("ALTER SEQUENCE attempts RESTART")
 	ana.exec(broken)
 	two.CloseNow()
 	ana.waitForStatus(acme, second.id, api.ComputerStatusOffline)
-	time.Sleep(300 * time.Millisecond)
+	ana.waitUntil("SELECT is_called FROM attempts")
 	ana.log.Stop()
 	limit, cancel := context.WithTimeout(t.Context(), 3*time.Second)
 	defer cancel()
@@ -210,7 +209,9 @@ func TestStoppingDoesNotWaitForAGreeting(t *testing.T) {
 	defer late.CloseNow()
 	ana.createWorkspace("Elsewhere")
 	ana.expect("POST", acme+"/channels", `{"name":"news"}`, 201, "") // a signal is no reason to stop
-	time.Sleep(100 * time.Millisecond)
+	// Neither silent connection may close on a workspace signal.
+	const quietAfterSignal = 100 * time.Millisecond
+	time.Sleep(quietAfterSignal)
 	open := &runnerConn{late, t}
 	open.write(hello)
 	if message := open.next(); message.Kind != api.Welcome {
@@ -263,20 +264,20 @@ func TestAResetWhoseAnswerIsLost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ana.exec(`
-		CREATE FUNCTION slow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN PERFORM pg_sleep(0.5); RETURN NULL; END $$;
-		CREATE CONSTRAINT TRIGGER slow AFTER UPDATE OF disconnected_at ON computers
-		DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION slow()`)
+	release := ana.holdDisconnect()
 	answered := make(chan string, 1)
 	go func() {
 		answer, _ := ana.try("POST", "/api/v1/password-resets/use", `{"code":"`+code+`","password":"a brand new password"}`)
 		answered <- answer
 	}()
-	ana.waitUntil("SELECT count(*) > 0 FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'PgSleep'")
+	ana.waitUntil(disconnectWaiting)
 	database.freeze()
+	unfreeze := sync.OnceFunc(database.unfreeze)
+	defer unfreeze()
+	release()
 	ana.waitUntil("SELECT count(*) > 0 FROM computers WHERE disconnected_at IS NOT NULL")
 	database.cut()
-	database.unfreeze()
+	unfreeze()
 	if answer := <-answered; !strings.HasPrefix(answer, "500 ") {
 		t.Fatalf("the answer wasn't lost: %s", answer)
 	}
@@ -382,7 +383,7 @@ func TestANewConnectionThatIsNotSaved(t *testing.T) {
 	const waits = "FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'"
 	ana.waitUntil("SELECT count(*) > 0 " + waits)
 	ana.exec("SELECT pg_cancel_backend(pid) " + waits)
-	time.Sleep(300 * time.Millisecond)
+	ana.waitForStatus(acme, computer.id, api.ComputerStatusOffline)
 	if err := lock.Rollback(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -394,9 +395,45 @@ func TestANewConnectionThatIsNotSaved(t *testing.T) {
 
 func (b *browser) waitUntil(sql string) {
 	b.t.Helper()
-	for start, yes := time.Now(), false; !yes; time.Sleep(5 * time.Millisecond) {
-		if err := b.pool.QueryRow(b.t.Context(), sql).Scan(&yes); err != nil || time.Since(start) > 20*time.Second {
-			b.t.Fatalf("it never happened: %v", err)
+	ctx, cancel := context.WithTimeout(b.t.Context(), 20*time.Second)
+	defer cancel()
+	for {
+		var yes bool
+		if err := b.pool.QueryRow(ctx, sql).Scan(&yes); err != nil {
+			b.t.Fatalf("waiting for %s: %v", sql, err)
+		}
+		if yes {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+const disconnectWaiting = "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'advisory')"
+
+// Hold the commit until the browser has gone or the relay has stopped forwarding replies.
+func (b *browser) holdDisconnect() func() {
+	b.t.Helper()
+	b.exec(`CREATE FUNCTION slow() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+			PERFORM pg_advisory_xact_lock(790);
+			RETURN NULL;
+		EXCEPTION WHEN query_canceled THEN
+			PERFORM pg_advisory_xact_lock(790);
+			RETURN NULL;
+		END $$;
+		CREATE CONSTRAINT TRIGGER slow AFTER UPDATE OF disconnected_at ON computers
+		DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION slow()`)
+	lock, err := b.pool.Begin(b.t.Context())
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.t.Cleanup(func() { lock.Rollback(context.Background()) })
+	if _, err := lock.Exec(b.t.Context(), "SELECT pg_advisory_xact_lock(790)"); err != nil {
+		b.t.Fatal(err)
+	}
+	return func() {
+		if err := lock.Rollback(b.t.Context()); err != nil {
+			b.t.Fatal(err)
 		}
 	}
 }

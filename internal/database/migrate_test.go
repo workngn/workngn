@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"errors"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -235,7 +236,7 @@ func TestMigrateWaitsForAnotherServer(t *testing.T) {
 	select {
 	case err := <-done:
 		t.Fatalf("it didn't wait: err=%v", err)
-	case <-time.After(500 * time.Millisecond):
+	case <-time.After(500 * time.Millisecond): // The other server holds the migration lock. A retry may be asleep between attempts.
 	}
 
 	if _, err := other.Exec(t.Context(), "SELECT pg_advisory_unlock($1)", lock.DefaultLockID); err != nil {
@@ -263,7 +264,7 @@ func TestOpen(t *testing.T) {
 
 func TestErrorsAreQuickAndHideThePassword(t *testing.T) {
 	addresses := map[string]string{
-		"nothing is listening": "postgres://someone:hunter2@127.0.0.1:1/x?sslmode=disable",
+		"nothing is listening": "postgres://someone:hunter2@localhost/x?sslmode=disable&host=" + url.QueryEscape(t.TempDir()),
 		"address is malformed": "postgres://someone:hunter2@127.0.0.1:notaport/x",
 		"malformed password":   "postgres://someone:hunter2%zz@127.0.0.1:1/x",
 	}

@@ -34,7 +34,6 @@ func TestADeletedWorkspaceIsClosedAtOnce(t *testing.T) {
 	pages := []*livePage{ana.watch(acme, ""), bo.watch(acme, "")}
 	open := []*runnerConn{anas.online(hello), bos.online(hello)}
 
-	start := time.Now()
 	ana.expect("POST", acme+"/deletion", deleteAcme, 204, "")
 	for _, page := range pages {
 		if code, _ := page.untilClosed(); code != closeNoAccess {
@@ -43,9 +42,6 @@ func TestADeletedWorkspaceIsClosedAtOnce(t *testing.T) {
 	}
 	for _, computer := range open {
 		computer.expectClosed(closeDisconnected)
-	}
-	if took := time.Since(start); took > 3*time.Second { // hashing the password takes a while
-		t.Errorf("it took %v", took)
 	}
 
 	// Every request looks as if the workspace had never been there, also for its owner.

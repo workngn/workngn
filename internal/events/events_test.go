@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -381,6 +382,10 @@ func TestOwnStateChangesOnlyInsideSave(t *testing.T) {
 
 func TestWaitingForTheLastConnections(t *testing.T) {
 	t.Parallel()
+	synctest.Test(t, checkWaitingForTheLastConnections)
+}
+
+func checkWaitingForTheLastConnections(t *testing.T) {
 	log := events.New(nil)
 	_, first := log.Subscribe("acme")
 	_, second := log.SubscribeState("other", "bo")

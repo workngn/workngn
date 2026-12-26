@@ -30,9 +30,13 @@ const (
 	wrongAIKey = "wrong-recognizable-9876543210"
 )
 
+// Keep all requests in one billing month, even across midnight UTC.
+func billingTime() time.Time { return time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC) }
+
 // fakeServices sends everything meant for an AI company to the fake one.
 func fakeServices(pool *pgxpool.Pool, log *events.Log, fake *aitest.Server, key secrets.Text) *ai.Services {
 	return ai.New(pool, log, ai.Settings{
+		Now:     billingTime,
 		Secrets: secrets.NewBox(key), Local: []netip.AddrPort{fake.Address},
 		Bases: map[ai.Company]string{ai.Anthropic: fake.URL(), ai.OpenAI: fake.URL() + "/v1", ai.Google: fake.URL()},
 		Prices: func(company ai.Company, model string, at time.Time) (ai.Price, bool) {

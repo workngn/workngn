@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -82,7 +83,7 @@ func TestHealth(t *testing.T) {
 		},
 	}
 	for name, tt := range tests {
-		t.Run(name, func(t *testing.T) {
+		check := func(t *testing.T) {
 			log := captureLog(t)
 			rec := httptest.NewRecorder()
 			// Without its own limit, "never answers" would end here after 3 seconds, and fail.
@@ -104,7 +105,8 @@ func TestHealth(t *testing.T) {
 			if (tt.log == "" && log.Len() > 0) || !strings.Contains(log.String(), tt.log) {
 				t.Errorf("log=%q, want %q", log, tt.log)
 			}
-		})
+		}
+		t.Run(name, func(t *testing.T) { synctest.Test(t, check) })
 	}
 }
 

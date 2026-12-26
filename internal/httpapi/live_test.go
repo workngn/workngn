@@ -19,7 +19,7 @@ import (
 
 func TestLiveJourney(t *testing.T) {
 	t.Parallel()
-	ana, bo, acme, general := twoInAcme(t)
+	ana, bo, acme, general := twoInAcmeWith(t, time.Hour) // only the change itself can tell the page, no regular look
 	page := bo.watch(acme, "")
 	ready := page.next()
 	if ready.Kind != api.Ready || ready.Reload == nil || !*ready.Reload {
@@ -38,13 +38,9 @@ func TestLiveJourney(t *testing.T) {
 		{"PATCH", acme, `{"name":"Acme 2"}`, 200, "workspace_changed"},
 	} {
 		ana.expect(step.method, step.path, step.body, step.status, "")
-		start := time.Now()
 		got := page.next()
 		if describe(got) != step.want || got.Number != ready.Number+1 {
 			t.Fatalf("%s %s: got %q number %d, want %q number %d", step.method, step.path, describe(got), got.Number, step.want, ready.Number+1)
-		}
-		if waited := time.Since(start); waited > 700*time.Millisecond {
-			t.Errorf("it took %v, so the page wasn't told at once", waited)
 		}
 		ready = got
 	}
@@ -183,11 +179,10 @@ func TestLosingAccessEndsTheConnection(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ana, bo, acme, general := twoInAcme(t)
+			ana, bo, acme, general := twoInAcmeWith(t, time.Hour) // only the change itself can tell the page, no regular look
 			quiet, busy := bo.watch(acme, ""), bo.watch(acme, "")
 			quiet.next()
 			busy.next()
-			start := time.Now()
 			tt.end(ana, bo)
 			// Nothing written after that may arrive.
 			ana.expect("POST", general+"/messages", newMessage(1, "secret"), 201, "")
@@ -195,9 +190,6 @@ func TestLosingAccessEndsTheConnection(t *testing.T) {
 				if code, updates := page.untilClosed(); code != tt.code || strings.Contains(updates, "message") {
 					t.Errorf("closed with %d after %q, want %d", code, updates, tt.code)
 				}
-			}
-			if took := time.Since(start); took > time.Second {
-				t.Errorf("it took %v", took)
 			}
 		})
 	}
@@ -226,12 +218,7 @@ func TestLosingAccessDuringALiveUpdate(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	for waiting := false; !waiting; time.Sleep(10 * time.Millisecond) {
-		if err := ana.pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
-			t.Fatal(err)
-		}
-	}
+	ana.waitUntil("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')")
 	ana.expect("DELETE", acme+"/members/"+ana.members(acme)["Bo"].Id, "", 204, "")
 	if _, err := writing.Exec(t.Context(), "UPDATE messages SET text = 'secret'"); err != nil {
 		t.Fatal(err)

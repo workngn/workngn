@@ -135,11 +135,14 @@ func TestWhoSeesWhatAgentsUsed(t *testing.T) {
 	project := acme + "/projects/" + bo.createProject(acme, "HUSH", private)
 	ticket := bo.createTicket(project, `{"id":"`+newID()+`","title":"Secret plan"}`).Id
 	ana.expect("GET", acme+"/tickets/"+ticket, "", 404, "")
-	now := time.Now()
+	// Use a completed month. The current month is always listed as well.
+	today := time.Now().UTC()
+	now := time.Date(today.Year(), today.Month()-1, 15, 12, 0, 0, 0, time.UTC)
+	month := "?month=" + now.Format("2006-01")
 	bo.oldRun(ticket, claude.Id, laptop.id, "finished", "opus-5", stretch{now, 10, 2, []int64{300, 200, 30}})
 
 	// She sees that he used something, and nothing about for what.
-	reply := ana.read("GET", acme+"/agent-use", "")
+	reply := ana.read("GET", acme+"/agent-use"+month, "")
 	if !strings.Contains(reply, `"cost":2000000000,"input":300,"name":"Bo"`) {
 		t.Error(reply)
 	}
@@ -157,12 +160,12 @@ func TestWhoSeesWhatAgentsUsed(t *testing.T) {
 	hers := ana.createTicket(open, `{"id":"`+newID()+`","title":"Hers"}`).Id
 	ana.oldRun(hers, claude.Id, laptop.id, "finished", "opus-5", stretch{now.AddDate(0, -2, 0), 1, 1, nil}, stretch{now, 1, 1, []int64{5, 0, 1}})
 	seen := func(person *browser) (runs int64, months int, people bool) {
-		use := person.agentUse(acme, "")
+		use := person.agentUse(acme, month)
 		return use.Total.Runs, len(use.Months), use.People != nil
 	}
 	check := func(who string, person *browser, runs int64, months int, people bool) {
 		t.Helper()
-		if input := map[int64]int64{0: 0, 1: 300, 2: 305}[runs]; person.agentUse(acme, "").Total.Input != input {
+		if input := map[int64]int64{0: 0, 1: 300, 2: 305}[runs]; person.agentUse(acme, month).Total.Input != input {
 			t.Errorf("%s doesn't see %d tokens", who, input)
 		}
 		if gotRuns, gotMonths, gotPeople := seen(person); gotRuns != runs || gotMonths != months || gotPeople != people {
@@ -172,17 +175,17 @@ func TestWhoSeesWhatAgentsUsed(t *testing.T) {
 	// All at once, so nobody gets the answer of someone else.
 	var together sync.WaitGroup
 	for range 10 {
-		together.Go(func() { check("Ana", ana, 2, 2, true) })
-		together.Go(func() { check("Bo", bo, 1, 1, false) })
+		together.Go(func() { check("Ana", ana, 2, 3, true) })
+		together.Go(func() { check("Bo", bo, 1, 2, false) })
 		together.Go(func() { check("Cy", cy, 0, 1, false) })
 	}
 	together.Wait()
 
 	// The role counts at the moment of the question.
 	bo.exec("UPDATE members SET role = 'owner' WHERE user_id = '" + people["Bo"].Id + "'")
-	check("Bo as an owner", bo, 2, 2, true)
+	check("Bo as an owner", bo, 2, 3, true)
 	bo.exec("UPDATE members SET role = 'member' WHERE user_id = '" + people["Bo"].Id + "'")
-	check("Bo as a member again", bo, 1, 1, false)
+	check("Bo as a member again", bo, 1, 2, false)
 
 	// Nobody else sees anything: someone in another workspace, someone signed out, someone removed.
 	other := "/api/v1/workspaces/" + ana.createWorkspace("Other")
@@ -195,7 +198,7 @@ func TestWhoSeesWhatAgentsUsed(t *testing.T) {
 	}
 	ana.expect("DELETE", acme+"/members/"+people["Bo"].Id, "", 204, "")
 	bo.expect("GET", acme+"/agent-use", "", 404, "")
-	left := ana.agentUse(acme, "")
+	left := ana.agentUse(acme, month)
 	for _, line := range append(*left.People, left.Agents...) {
 		if gone := line.Gone != nil && *line.Gone; gone != (line.Name != "Ana") {
 			t.Errorf("after Bo left: %+v", line)
