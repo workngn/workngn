@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,6 +26,8 @@ func TestAnAgentUsesConnectedTools(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := newKey()
+	// After a lost answer, the next request can arrive while this one still ends.
+	var mu sync.Mutex
 	var got []string
 	calls := 0
 	web := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
@@ -43,6 +46,8 @@ func TestAnAgentUsesConnectedTools(t *testing.T) {
 		var call api.NewToolCall
 		json.NewDecoder(r.Body).Decode(&call)
 		text, _ := json.Marshal(call)
+		mu.Lock()
+		defer mu.Unlock()
 		got = append(got, path+" "+string(text))
 		if calls++; calls == 1 {
 			panic(http.ErrAbortHandler) // the first answer gets lost
@@ -96,9 +101,12 @@ func TestAnAgentWaitsForAPersonsYes(t *testing.T) {
 	if err := w.allow("APP", project, "yes"); err != nil {
 		t.Fatal(err)
 	}
+	var mu sync.Mutex
 	var got []string
 	web := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
 		path := strings.TrimPrefix(r.URL.Path, "/api/v1/runner/runs/"+oneRun)
+		mu.Lock()
+		defer mu.Unlock()
 		got = append(got, path)
 		switch {
 		case path == "/tools/sentry":
