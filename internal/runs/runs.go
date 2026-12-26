@@ -340,7 +340,9 @@ func (s *Service) Preview(ctx context.Context, workspaceID, userID, ticketID, ag
 		}
 		var projectID string
 		var seen tickets.Seen
-		err := tx.QueryRow(ctx, "SELECT project_id::text, status, coalesce(agent_id::text, '') FROM tickets WHERE workspace_id = $1 AND id = $2", workspaceID, id).Scan(&projectID, &seen.Status, &seen.AgentID)
+		err := tx.QueryRow(ctx, `
+			SELECT project_id::text, status, coalesce(agent_id::text, ''), (SELECT coalesce(max(number), 0) FROM runs WHERE workspace_id = $1 AND ticket_id = $2)
+			FROM tickets WHERE workspace_id = $1 AND id = $2`, workspaceID, id).Scan(&projectID, &seen.Status, &seen.AgentID, &seen.Run)
 		if err != nil {
 			return err
 		}

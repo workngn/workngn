@@ -24,7 +24,7 @@ var (
 	ErrInvalidAssignee = errors.New("a ticket can only be assigned to someone who can see it")
 	// ErrChangedMeanwhile protects a title that the person hasn't seen yet.
 	ErrChangedMeanwhile = errors.New("someone else changed the title in the meantime")
-	// ErrNoStart means that somebody said yes to a start, but the ticket has another status or agent now.
+	// ErrNoStart means that somebody said yes to a start, but the ticket has another status, agent or run now.
 	ErrNoStart = errors.New("the ticket was moved in the meantime, so no agent can start on it")
 	// ErrDescriptionChanged protects a description that the person hasn't seen yet.
 	ErrDescriptionChanged = errors.New("someone else changed the description in the meantime")
@@ -154,8 +154,15 @@ func (s *Service) change(ctx context.Context, tx pgx.Tx, workspaceID, userID str
 	}
 	// The yes was for the ticket that the person saw. Now it could stop an agent that someone else has just
 	// started, or pay for the same work twice.
-	if changes.Yes != nil && (changes.Seen != Seen{before.Status, before.AgentID} || !starts(before, after)) {
-		return Ticket{}, ErrNoStart
+	if changes.Yes != nil {
+		now := Seen{Status: before.Status, AgentID: before.AgentID}
+		// The project is locked, so no run can begin until this is saved.
+		if err := tx.QueryRow(ctx, "SELECT coalesce(max(number), 0) FROM runs WHERE workspace_id = $1 AND ticket_id = $2", workspaceID, id).Scan(&now.Run); err != nil {
+			return Ticket{}, fmt.Errorf("find the newest run: %w", err)
+		}
+		if changes.Seen != now || !starts(before, after) {
+			return Ticket{}, ErrNoStart
+		}
 	}
 	if after.AssigneeID != before.AssigneeID && after.AssigneeID != "" {
 		if err := checkAssignee(ctx, tx, workspaceID, after.AssigneeID, home, before.ChannelID); err != nil {

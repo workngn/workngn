@@ -116,6 +116,7 @@ type Yes struct {
 type Seen struct {
 	Status  Status
 	AgentID string // empty for none
+	Run     int    // the number of its newest run, or 0. A whole run can pass and leave the other two as they were
 }
 
 // Runs is the queue of agent runs. All of these are steps of a change to a ticket. That change has locked

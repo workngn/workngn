@@ -174,7 +174,7 @@ func (s server) ChangeTicket(w http.ResponseWriter, r *http.Request, _, ticketID
 		if yes.Comments != nil {
 			changes.Yes.Comments = strings.Join(*yes.Comments, ",")
 		}
-		changes.Seen = tickets.Seen{Status: tickets.Status(yes.TicketStatus), AgentID: yes.TicketAgentId}
+		changes.Seen = tickets.Seen{Status: tickets.Status(yes.TicketStatus), AgentID: yes.TicketAgentId, Run: yes.TicketRun}
 		changes.Yes.Workspace = yes.Workspace != nil && *yes.Workspace
 	}
 	changed, err := s.tickets.Change(r.Context(), workspaceOf(r).ID, ticketID, accountOf(r).ID, changes)
