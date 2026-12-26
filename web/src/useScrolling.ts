@@ -108,7 +108,7 @@ type StillProps = {
   beside?: string | undefined;
   /** The line above the new messages, and the buttons below. They come and go too. */
   marks?: string;
-  /** The tickets in the messages. They come a moment later, and change by themselves. */
+  /** The tickets and questions in the messages. They come a moment later, and change by themselves. */
   cards?: unknown;
   /** The part that scrolls, if it isn't the whole page. */
   box?: HTMLElement | undefined;

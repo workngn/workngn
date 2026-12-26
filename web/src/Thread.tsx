@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { SendButton } from "./design";
 import type { Live } from "./live";
@@ -13,6 +20,7 @@ import {
 } from "./messages";
 import { type Outbox, wordsOf } from "./outbox";
 import { useNamedInTexts } from "./PlaceLink";
+import { ThreadAnswersContext } from "./ThreadAnswers";
 import {
   addReply,
   applyThreadNews,
@@ -83,7 +91,10 @@ export function ThreadMessages(props: Props) {
   const newest = waiting.at(-1)?.id ?? thread?.messages.at(-1)?.id;
   const unsent = waiting.filter((entry) => entry.problem).length;
   const keepPlace = useScrolling(newest, waiting.length > 0, unsent, props.box);
-  const cards = useNamedInTexts();
+  const named = useNamedInTexts();
+  // A question of an agent stands in the thread too, and comes with the runs, after the messages.
+  const runs = useContext(ThreadAnswersContext)?.runs;
+  const cards = useMemo(() => ({ named, runs }), [named, runs]);
 
   const { list, newFrom, bar, marks } = useReading({
     unread: props.unread,
