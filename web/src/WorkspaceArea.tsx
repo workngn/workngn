@@ -878,12 +878,19 @@ export function WorkspaceArea(props: Props) {
         path="agents/:agentId/edit"
         element={<EditAgent {...forAgents} />}
       />
-      <Route path="skills" element={<SkillsPage {...forSkills} />} />
+      <Route
+        path="skills"
+        element={<SkillsPage {...forSkills} accountId={accountId} />}
+      />
       <Route path="skills/new" element={<CreateSkill {...forSkills} />} />
       <Route path="skills/import" element={<SkillImport {...forSkills} />} />
       <Route path="skills/:skillId" element={<SkillPage {...forSkills} />} />
       <Route
         path="skills/:skillId/versions/:number"
+        element={<SkillPage {...forSkills} />}
+      />
+      <Route
+        path="skills/:skillId/versions/:number/compare/:other"
         element={<SkillPage {...forSkills} />}
       />
       <Route

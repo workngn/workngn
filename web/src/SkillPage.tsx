@@ -6,6 +6,7 @@ import {
   Button,
   Buttons,
   Card,
+  ChoiceField,
   Label,
   Note,
   Question,
@@ -13,6 +14,7 @@ import {
 } from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { CantShow, Loading } from "./NotLoaded";
+import { SkillChanges } from "./SkillChanges";
 import { type SkillProps, SkillsProblem, useSkills } from "./SkillsPage";
 import { SkillTexts, useVersion } from "./SkillTexts";
 import type { Skill, SkillHistory, SkillStep } from "./skills";
@@ -23,16 +25,20 @@ const historyProblem = (result: SkillHistory) => !result.ok;
 /** One skill, in its newest version or an earlier one. */
 export function SkillPage(props: SkillProps) {
   const { base, workspace } = props;
-  const { skillId = "", number } = useParams();
+  const { skillId = "", number, other } = useParams();
+  const listPlace = useLocation().state?.listPlace;
+  const against = other === undefined ? undefined : Number(other);
   const { result, reload } = useSkills(props);
   const skill = result?.ok && result.skills.find((one) => one.id === skillId);
   const wanted = number === undefined ? undefined : Number(number);
   const exists =
     skill &&
+    (against === undefined ||
+      (Number.isInteger(against) && against > 0 && against <= skill.version)) &&
     (wanted === undefined ||
       (Number.isInteger(wanted) && wanted > 0 && wanted <= skill.version));
   return (
-    <div className="stack">
+    <div className="stack skill-page">
       <title>{`${skill ? skill.name : "Skill"} – ${workspace.name} – Workngn`}</title>
       {!result && <Loading />}
       {result && !result.ok && <SkillsProblem message={result.message} />}
@@ -41,7 +47,17 @@ export function SkillPage(props: SkillProps) {
           {skill ? "This version doesn't exist" : "This skill doesn't exist"}
         </FocusHeading>
       )}
-      {exists && (
+      {exists && against !== undefined && wanted !== undefined && (
+        <Comparison
+          key={skill.id}
+          api={props.api}
+          skill={skill}
+          page={`${base}/skills/${skill.id}`}
+          number={wanted}
+          against={against}
+        />
+      )}
+      {exists && against === undefined && (
         <SkillView
           {...props}
           key={skill.id}
@@ -51,11 +67,107 @@ export function SkillPage(props: SkillProps) {
         />
       )}
       <p>
-        <Link className="w-button w-button-quiet" to={`${base}/skills`}>
+        <Link
+          className="w-button w-button-quiet"
+          state={{ listPlace }}
+          to={`${base}/skills`}
+        >
           See all skills
         </Link>
       </p>
     </div>
+  );
+}
+
+function Comparison({
+  api,
+  skill,
+  page,
+  number,
+  against,
+}: {
+  api: SkillProps["api"];
+  skill: Skill;
+  page: string;
+  number: number;
+  against: number;
+}) {
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  const target = `${page}/versions/${number}`;
+  const before = useVersion(api, skill.id, against);
+  const after = useVersion(api, skill.id, number);
+  const problem = [before, after].find((answer) => answer && !answer.ok);
+  const newest = Math.max(number, against);
+  return (
+    <>
+      <FocusHeading>
+        {skill.name}, version {number} compared with version {against}
+      </FocusHeading>
+      <ChoiceField
+        label="Compare with"
+        value={against}
+        onChange={(e) =>
+          navigate(`${target}/compare/${e.target.value}`, {
+            replace: true,
+            state,
+          })
+        }
+      >
+        {Array.from({ length: skill.version }, (_, i) => skill.version - i).map(
+          (n) =>
+            n !== number && (
+              <option key={n} value={n}>
+                Version {n}
+              </option>
+            ),
+        )}
+      </ChoiceField>
+      <div role="status">
+        {skill.version > newest && (
+          <Note>
+            There is a newer version.{" "}
+            <Link state={state} to={page}>
+              See version {skill.version}
+            </Link>
+            .
+          </Note>
+        )}
+      </div>
+      {problem && !problem.ok ? (
+        <CantShow
+          title="This version can't be shown"
+          message={problem.message}
+        />
+      ) : before?.ok &&
+        after?.ok &&
+        before.version.step.number === against &&
+        after.version.step.number === number ? (
+        <>
+          {[before.version.step, after.version.step].map(
+            (step) =>
+              step.restoredFrom && (
+                <p key={step.number}>
+                  Version {step.number} has the same content as version{" "}
+                  {step.restoredFrom}.
+                </p>
+              ),
+          )}
+          <SkillChanges
+            key={against}
+            before={before.version.content}
+            after={after.version.content}
+          />
+        </>
+      ) : (
+        <Loading />
+      )}
+      <p>
+        <Link state={state} to={target}>
+          Back to version {number}
+        </Link>
+      </p>
+    </>
   );
 }
 
@@ -208,6 +320,8 @@ function SkillView(props: ViewProps) {
 
 function Step(props: { step: SkillStep; page: string; shown: number }) {
   const { step, page, shown } = props;
+  const { state, pathname } = useLocation();
+  const navigate = useNavigate();
   const name = `Version ${step.number}`;
   const how = step.restoredFrom
     ? `Same content as version ${step.restoredFrom}`
@@ -218,11 +332,34 @@ function Step(props: { step: SkillStep; page: string; shown: number }) {
         {step.number === shown ? (
           <strong aria-current="page">{name}</strong>
         ) : (
-          <Link to={`${page}/versions/${step.number}`}>{name}</Link>
+          <Link state={state} to={`${page}/versions/${step.number}`}>
+            {name}
+          </Link>
         )}
         <p className="skills-small quiet">
           {step.authorName}, {timeOf(step.createdAt, new Date())}
         </p>
+        {step.number > 1 && (
+          <Link
+            state={state}
+            onClick={(event) => {
+              // Back should still show this version if someone saves another one.
+              if (
+                pathname === page &&
+                event.button === 0 &&
+                !event.ctrlKey &&
+                !event.metaKey &&
+                !event.altKey &&
+                !event.shiftKey
+              )
+                navigate(`${page}/versions/${shown}`, { replace: true, state });
+            }}
+            to={`${page}/versions/${step.number}/compare/${step.number - 1}`}
+          >
+            See what changed
+            <span className="w-hidden-text"> in version {step.number}</span>
+          </Link>
+        )}
         {how && <p className="skills-small quiet">{how}</p>}
       </div>
     </li>
