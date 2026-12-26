@@ -1,5 +1,5 @@
-import { fileNames, preview } from "./inbox";
 import type { Message } from "./messages";
+import { messageWords, shorten } from "./messageWords";
 
 const most = 3;
 
@@ -7,7 +7,9 @@ const most = 3;
 export function inWords(messages: Message[]): string[] {
   if (messages.length > most) return [`${messages.length} new messages`];
   return messages.map((message) => {
-    const text = preview(message) || fileNames(message);
+    // Only the first lines, because nobody can skip through what is read out.
+    const lines = messageWords(message, { lines: "keep" });
+    const text = shorten(lines, 400, "…", 6).replace(/\s+/g, " ").trim();
     if (message.answer)
       return `${message.answer.agent.name}, an agent: ${text}`;
     return message.notice ? text : `${message.author.name}: ${text}`;

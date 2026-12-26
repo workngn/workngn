@@ -8,7 +8,8 @@ import {
   type SendResult,
 } from "./messages";
 
-import { type Chosen, toBox, type Written } from "./naming";
+import { messageWords, type PreviewMessage } from "./messageWords";
+import type { Chosen, Written } from "./naming";
 import type { Somebody } from "./people";
 import {
   createUploads,
@@ -390,13 +391,15 @@ export function hiddenReplies(
   const found = new Map<string, HiddenReply>();
   function look(
     { channelId: channel, threadId }: Place,
-    text: string,
+    message: PreviewMessage,
     unsent: boolean,
     edit = false,
   ) {
     if (channel !== channelId || threadId === undefined) return;
     if (threadId === openThread || shown.has(threadId)) return;
-    if ((edit || text.trim()) && !found.has(threadId))
+    if (found.has(threadId)) return;
+    const text = messageWords(message, { longest: 400 });
+    if (edit || text.trim())
       found.set(threadId, {
         threadId,
         text,
@@ -405,17 +408,10 @@ export function hiddenReplies(
       });
   }
   for (const entry of outbox.entries())
-    if (entry.problem)
-      look(
-        entry,
-        wordsOf({
-          text: toBox(entry.text, entry.mentions).text,
-          files: entry.files?.map(({ name }) => name),
-        }),
-        true,
-      );
-  for (const { place, ...draft } of outbox.drafts())
-    look(place, wordsOf(draft), false);
-  for (const { place, text } of outbox.edits()) look(place, text, false, true);
+    if (entry.problem) look(entry, entry, true);
+  for (const { place, text, files } of outbox.drafts())
+    look(place, { text, files: files?.map((name) => ({ name })) }, false);
+  for (const { place, text } of outbox.edits())
+    look(place, { text }, false, true);
   return [...found.values()];
 }

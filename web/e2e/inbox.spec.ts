@@ -741,3 +741,22 @@ test("taking back a thread restores one inbox row and its unread mention", async
   await expect(inbox.items).toHaveCount(1);
   await expect(inbox.items).toContainText("2 messages, 1 mentions you");
 });
+
+test("the inbox and its Done button use the words of a formatted message", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(
+    ana,
+    "**Check** [the plan](https://example.com/plan) with `Bo`",
+  );
+  await inbox.open();
+  const row = inbox.item("Check the plan with Bo");
+  await expect(row.getByRole("link", { name: "the plan" })).toHaveAttribute(
+    "href",
+    "https://example.com/plan",
+  );
+  await expect(
+    bo.button("Mark as done, Ana: @channel Check the plan with Bo"),
+  ).toBeVisible();
+});

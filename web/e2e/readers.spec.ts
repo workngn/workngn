@@ -19,7 +19,7 @@ test("a screen reader hears what others write, and nothing twice", async ({
   await bo.say("My own");
   await ana.sees("My own");
   await ana.say("Can you **look**?");
-  await expect(news).toHaveText("Ana: Can you **look**?");
+  await expect(news).toHaveText("Ana: Can you look?");
 
   // A reply that is also in the channel is in both lists, but only the open thread says it.
   await bo.message("My own").getByRole("link", { name: "Reply" }).click();

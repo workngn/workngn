@@ -1,17 +1,10 @@
 import type { Channel } from "./channels";
 import type { Conversation } from "./direct";
-import { type Block, type Inline, readMessage } from "./formatting";
-import {
-  fileNames,
-  type Inbox,
-  type InboxItem,
-  listDownTo,
-  placeOf,
-  preview,
-} from "./inbox";
+import { type Inbox, type InboxItem, listDownTo, placeOf } from "./inbox";
 import { whatHappened, whereIs } from "./inboxWords";
 import { namedPlace } from "./menuFacts";
 import { speakerOf } from "./messages";
+import { messageWords } from "./messageWords";
 
 /** A system notification: short, without formatting, and with the page that a click opens. */
 export type Notice = { id: string; title: string; text: string; page: string };
@@ -176,17 +169,7 @@ export function noticeFor(
   if (!message) return { id, title: whatHappened(item), text: "", page };
   const where = whereIs(item, channels, conversations);
   const title = `${speakerOf(message).name} ${whatHappened(item)}${where ? ` in ${where}` : ""}`;
-  const words = message.text
-    ? plain(readMessage(preview(message)))
-    : fileNames(message);
-  const text = words.replace(/\s+/g, " ").trim();
-  const signs = [...text];
-  if (signs.length <= longest) return { id, title, text, page };
-  const start = signs
-    .slice(0, longest - 1)
-    .join("")
-    .replace(/\s+\S*$/, "");
-  return { id, title, text: `${start}…`, page };
+  return { id, title, text: messageWords(message, { longest }), page };
 }
 
 export const manyNotice = (count: number, base: string): Notice => ({
@@ -212,27 +195,6 @@ export function workspaceNotice(
   if (hideText)
     return notice.id.startsWith("many:") ? notice : withoutText(notice);
   return { ...notice, title: namedPlace(notice.title, name) };
-}
-
-/** The words of a message without its formatting. */
-function plain(blocks: Block[]): string {
-  return blocks
-    .map((block) => {
-      if (block.kind === "text") return block.parts.map(words).join("");
-      if (block.kind === "code") return block.text;
-      if (block.kind === "quote") return plain(block.blocks);
-      if (block.kind === "list") return block.items.map(plain).join(" ");
-      return block.items
-        .map(({ number, blocks }) => `${number} ${plain(blocks)}`)
-        .join(" ");
-    })
-    .join(" ");
-}
-
-function words(part: Inline): string {
-  if (typeof part === "string") return part;
-  if (part.kind === "code") return part.text;
-  return part.kind === "mention" ? part.typed : part.parts.map(words).join("");
 }
 
 /** Whether an item is on the page with this path, so that the person sees it there. */
