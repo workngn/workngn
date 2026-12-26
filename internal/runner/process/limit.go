@@ -5,6 +5,7 @@ package process
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"slices"
 	"strings"
@@ -31,7 +32,11 @@ var enough = func(room int) int { return room * 4 / 5 }
 var ErrTooMany = errors.New("too many programs are running on this computer. Close some and try again")
 
 func programLimit(mine, allowed uint64) (uint64, error) {
-	limit := min(mine+mostPrograms, allowed-min(allowed, reserved))
+	// Closing programs can't help here.
+	if allowed < reserved+fewest+1 {
+		return 0, fmt.Errorf("this system lets you run only %d programs at once, and an agent needs a limit of at least %d here. That is a setting of the system, for example ulimit -u", allowed, mine+reserved+fewest)
+	}
+	limit := min(mine+mostPrograms, allowed-reserved)
 	if limit < mine+fewest {
 		return 0, ErrTooMany
 	}

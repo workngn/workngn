@@ -57,8 +57,6 @@ const usage = `usage: workbench-runner <command>
   copies             list the copies that agents have worked in, and how much room
                      they use. With --remove <copy>, remove one. It asks before
                      anything goes that is on no branch
-  key                save your API key for Claude Code on this computer, or replace it
-  key --delete       delete it from this computer
   status             say which server and workspace this computer belongs to
   disconnect         end the connection for good
   version            print the version

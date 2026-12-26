@@ -662,3 +662,17 @@ func TestRecordIsPrivate(t *testing.T) {
 		t.Errorf("the record: %s", text)
 	}
 }
+
+func TestProgramLimitMessages(t *testing.T) {
+	for _, allowed := range []uint64{200, 250} {
+		_, err := programLimit(10, allowed)
+		want := fmt.Sprintf("only %d programs at once, and an agent needs a limit of at least 260", allowed)
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("limit %d: got %v, want %q", allowed, err, want)
+		}
+	}
+	_, err := programLimit(10, 251)
+	if !errors.Is(err, ErrTooMany) {
+		t.Errorf("busy computer: %v", err)
+	}
+}
