@@ -5,6 +5,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -25,10 +26,17 @@ import {
   withMarks,
   withoutReturns,
 } from "./changes";
-import { commentsIn, commentsOn, numberOn, type Place } from "./comments";
+import {
+  commentsIn,
+  commentsOn,
+  numberOn,
+  type Place,
+  reviewLine,
+} from "./comments";
 import { Button, Icon, Label, LinesChanged, Note } from "./design";
 import { focusOn } from "./focus";
 import { CommentForm, keyOf, OneComment, type Talk } from "./RunTalk";
+import type { Destination } from "./reviewLines";
 
 const kindWords = {
   added: "New",
@@ -39,6 +47,7 @@ const kindWords = {
 
 type Props = {
   file: ChangedFile;
+  target?: Destination;
   runId: string;
   api: Changes;
   view: View;
@@ -113,7 +122,11 @@ export function FileOfRun(props: Props) {
   const canOpen = readable && !file.missing;
   const name = useId();
   return (
-    <div className="changes-file" data-file={file.number}>
+    <div
+      className="changes-file"
+      id={`file-${file.number}`}
+      data-file={file.number}
+    >
       <div className="changes-name">
         {canOpen ? (
           <button
@@ -147,6 +160,7 @@ export function FileOfRun(props: Props) {
       {canOpen && open && (
         <NearLines
           file={file}
+          target={props.target}
           runId={props.runId}
           api={props.api}
           view={props.view}
@@ -157,7 +171,10 @@ export function FileOfRun(props: Props) {
   );
 }
 
-type LineProps = Pick<Props, "file" | "runId" | "api" | "view" | "talk">;
+type LineProps = Pick<
+  Props,
+  "file" | "runId" | "api" | "view" | "talk" | "target"
+>;
 const step = 1000; // lines drawn at once
 
 /** Leave room for unloaded files so opening all doesn't request all their lines. */
@@ -232,9 +249,22 @@ function Lines({
   view,
   talk,
   result,
+  target,
 }: LineProps & { result: Extract<PiecesResult, { ok: true }> }) {
   const [most, setMost] = useState(step);
   const table = useRef<HTMLTableElement>(null);
+  const position =
+    target && reviewLine(result.pieces, target.comment, target.previous);
+  useLayoutEffect(() => {
+    if (!target || !position) return;
+    setMost((n) => Math.max(n, position));
+    const { side, line } = target.comment;
+    const cell = table.current?.querySelector<HTMLElement>(
+      `[data-${side}="${line}"]`,
+    );
+    focusOn(cell);
+    cell?.scrollIntoView({ block: "center" });
+  }, [target, position]);
   if (result.pieces.every((piece) => piece.lines.length === 0))
     return (
       <p className="changes-why">
@@ -245,7 +275,7 @@ function Lines({
     );
   const { shown, left } = firstLines(
     numbered(withoutReturns(result.pieces)),
-    most,
+    Math.max(most, position ?? 0),
   );
   // One side of a new or deleted file would be empty.
   const beside =
@@ -348,6 +378,7 @@ function Lines({
                         <Half
                           line={line}
                           side={line.kind === "removed" ? "old" : "new"}
+                          inline
                           first={place + at === 0}
                           file={file}
                           talk={talk}
@@ -388,6 +419,7 @@ const signs = {
 function Half(props: {
   line?: NumberedLine;
   side: Place["side"];
+  inline?: boolean;
   first: boolean; // in the table
   file: ChangedFile;
   talk?: Talk;
@@ -405,7 +437,13 @@ function Half(props: {
   const number = numberOn(side, line);
   return (
     <>
-      <td className={`changes-number changes-${line.kind}`}>
+      <td
+        className={`changes-number changes-${line.kind}`}
+        data-old={
+          side === "old" || props.inline ? numberOn("old", line) : undefined
+        }
+        data-new={side === "new" ? number : undefined}
+      >
         {talk?.open && number !== undefined ? (
           <button
             type="button"

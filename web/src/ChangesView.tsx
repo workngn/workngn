@@ -25,10 +25,12 @@ import {
   rowsToSearch,
   SendButton,
 } from "./design";
+import { focusOn } from "./focus";
 import type { Live } from "./live";
 import { CantShow, Loading } from "./NotLoaded";
 import type { Talk } from "./RunTalk";
 import type { Owner } from "./remembered";
+import { type Destination, ReviewLines } from "./reviewLines";
 import { useTicketNews } from "./TicketPages";
 import { useAnswer } from "./useAnswer";
 import { useFileReading } from "./useFileReading";
@@ -38,6 +40,8 @@ import "./changes.css";
 
 type Props = {
   owner?: Owner;
+  newer?: ReactNode;
+  before?: ReactNode;
   runId: string;
   api: Changes;
   live: Live;
@@ -94,9 +98,12 @@ export function ChangesView(props: Props) {
   const { state, files } = result.changes;
   if (state === "nothing" || (state === "here" && files.length === 0))
     return (
-      <EmptyState align="left" title="No files changed" level={2}>
-        {props.agent} changed nothing in this run.
-      </EmptyState>
+      <>
+        {props.before}
+        <EmptyState align="left" title="No files changed" level={2}>
+          {props.agent} changed nothing in this run.
+        </EmptyState>
+      </>
     );
   // With the lines there are new files to open at first.
   return (
@@ -120,13 +127,31 @@ function Files(props: FilesProps) {
   const { changes, api, branch } = props;
   const { files, more = 0, state } = changes;
   const [chosen, setChosen] = useState(readView);
-  const { bar, list, read, open, show, next, toggle, setOpen } = useFileReading(
-    files,
-    props.owner,
-    props.runId,
-  );
+  const { bar, list, read, open, visited, show, next, toggle, setOpen } =
+    useFileReading(files, props.owner, props.runId);
   const narrow = useNarrow();
   const readable = state === "here";
+  const [target, setTarget] = useState<Destination>();
+  const waiting = props.talk?.comments.filter(
+    (one) => one.sentWith === undefined,
+  );
+  const unopened = files.filter(
+    ({ number, missing }) =>
+      // The decision already says how many files can't be shown.
+      !missing && !visited.has(number) && !read.has(number),
+  );
+  const load = useCallback(
+    (number: number) => api.file(props.runId, number),
+    [api, props.runId],
+  );
+  const navigation = {
+    files: readable ? files : [],
+    load,
+    go(to: Destination) {
+      show(to.file);
+      setTarget(to);
+    },
+  };
   const view = narrow ? "inline" : chosen;
   const why = readable ? "" : stateWords(props, state);
   const left = [
@@ -141,6 +166,7 @@ function Files(props: FilesProps) {
   }
   return (
     <section className="changes" aria-labelledby="changes-files">
+      <ReviewLines value={navigation}>{props.before}</ReviewLines>
       {why && (
         <div
           role="status"
@@ -200,6 +226,30 @@ function Files(props: FilesProps) {
             <span role="status" aria-atomic="true">
               {read.size} of {count(files.length, "file")} read
             </span>
+            {waiting && (
+              <span role="status">
+                {props.talk?.problem
+                  ? "Comments unavailable"
+                  : props.talk?.loading
+                    ? "Loading comments…"
+                    : `${count(waiting.length, "comment")} ${props.talk?.open ? "waiting" : "not sent"}`}
+              </span>
+            )}
+            {props.newer && <span role="status">{props.newer}</span>}
+            {target && (
+              <Button
+                onClick={() => {
+                  const { origin } = target;
+                  setTarget(undefined);
+                  const details = origin.closest("details");
+                  if (details) details.open = true;
+                  focusOn(origin);
+                  origin.scrollIntoView({ block: "center" });
+                }}
+              >
+                Back to comment
+              </Button>
+            )}
             <Button onClick={next}>Next unread file</Button>
           </div>
           {files.length >= 5 && (
@@ -231,6 +281,7 @@ function Files(props: FilesProps) {
               <li key={file.number}>
                 <FileOfRun
                   file={file}
+                  target={target?.file === file.number ? target : undefined}
                   runId={props.runId}
                   api={api}
                   view={view}
@@ -253,13 +304,38 @@ function Files(props: FilesProps) {
           of keys are hidden, but that can't catch everything.
         </p>
       )}
-      {state !== "coming" &&
-        state !== "unsaved" &&
-        props.foot?.(
-          left,
-          readable,
-          files.length ? files.length - read.size : undefined,
-        )}
+      {state !== "coming" && state !== "unsaved" && props.foot && (
+        <>
+          {readable && unopened.length > 0 && (
+            <details className="changes-left">
+              <summary>
+                {count(unopened.length, "file")} you haven't opened in this
+                browser
+              </summary>
+              <ul>
+                {unopened.map((file) => (
+                  <li key={file.number} className="changes-path">
+                    <button
+                      className="changes-toggle"
+                      type="button"
+                      onClick={() => show(file.number)}
+                    >
+                      Open <Marked text={file.name} />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          <ReviewLines value={navigation}>
+            {props.foot(
+              left,
+              readable,
+              files.length ? files.length - read.size : undefined,
+            )}
+          </ReviewLines>
+        </>
+      )}
       {changes.mayDelete && files.length > 0 && <Remove {...props} />}
     </section>
   );

@@ -41,6 +41,29 @@ export function useFileReading(
   const [open, setOpen] = useState(() =>
     saved ? new Set(saved.open) : openAtFirst(files),
   );
+  const [visited, setVisited] = useState(() => new Set(saved?.visited));
+  // Files can be expanded automatically, far below the reader.
+  useLayoutEffect(() => {
+    if (!list.current) return;
+    const watch = new IntersectionObserver((entries) => {
+      const seen = entries
+        .filter((entry) => entry.isIntersecting)
+        .map((entry) => Number(entry.target.getAttribute("data-file")));
+      if (seen.length) setVisited((before) => new Set([...before, ...seen]));
+    });
+    const rows = list.current.querySelectorAll<HTMLElement>("[data-file]");
+    for (const row of rows) {
+      const number = Number(row.dataset.file);
+      if (
+        open.has(number) &&
+        !visited.has(number) &&
+        row.querySelector(".changes-toggle")
+      )
+        watch.observe(row);
+    }
+    return () => watch.disconnect();
+  }, [open, visited]);
+
   const fileAt = useCallback(
     (number: number) =>
       list.current?.querySelector<HTMLElement>(`[data-file="${number}"]`),
@@ -111,13 +134,14 @@ export function useFileReading(
       remembered.saveReading(owner, run, {
         read: [...read],
         open: [...open],
+        visited: [...visited],
         ...place.current,
       });
     }
     save();
     window.addEventListener("scroll", save);
     return () => window.removeEventListener("scroll", save);
-  }, [owner, run, read, open, top, current]);
+  }, [owner, run, read, open, visited, top, current]);
 
   function show(number: number) {
     flushSync(() => setOpen(changed(open, number, true)));
@@ -150,5 +174,5 @@ export function useFileReading(
     chosen.current = { number, scroll: window.scrollY };
   }
 
-  return { bar, list, read, open, show, next, toggle, setOpen };
+  return { bar, list, read, open, visited, show, next, toggle, setOpen };
 }

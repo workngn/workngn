@@ -11,14 +11,18 @@ import type { Runner } from "./runner";
 import { main, openProject, startProject, title } from "./ticketing";
 
 /** Claude works on PAY-1 on Ana's computer. Bo is in the team, but may not use Claude. */
-async function workingRun(open: Open, laptop: Runner) {
+async function workingRun(open: Open, laptop: Runner, largeReview = false) {
   const { ana, bo } = await startTeam(open);
   await connectComputer(ana, laptop);
   await createAgent(ana, "Claude");
   await letUseWorkspace(ana, "Claude");
   await startProject(ana);
   expect(
-    await laptop.command("allow", "PAY", laptop.newProject("checkout")),
+    await laptop.command(
+      "allow",
+      "PAY",
+      laptop.newProject("checkout", undefined, largeReview),
+    ),
   ).toContain("Allowed.");
   await laptop.showChanges("PAY");
   await title(ana).fill("Paying fails");
@@ -456,4 +460,179 @@ test("a result stays readable after a move and an archive", async ({
   await expect(ana.button("Add comment")).toHaveCount(0);
   await expect(ana.button("Edit your comment")).toHaveCount(0);
   await expect(back).toHaveCount(0);
+});
+
+test("Ana reviews sixty files over two sittings and follows Bo's comment into the next result", async ({
+  open,
+  newRunner,
+}) => {
+  test.setTimeout(120_000);
+  const laptop = newRunner();
+  const { ana, bo } = await workingRun(open, laptop, true);
+  laptop.letAgentFinish();
+  await expect(ana.page.getByLabel("Status")).toHaveValue("in_review");
+  await ana.page.getByRole("link", { name: /^Inbox/ }).click();
+  await ana.page
+    .getByRole("list", { name: "Your inbox" })
+    .getByRole("link", { name: "Open run" })
+    .click();
+  await main(ana).getByRole("link", { name: "Read the changes" }).click();
+  const first = ana.page;
+  const index = first.locator(".changes-index");
+  await expect(main(ana)).toContainText("60 files changed");
+  const address = first.url();
+  await expect(index.locator(".changes-toggle")).toHaveCount(60);
+  await expect(index).toContainText("old-name.txt");
+  await expect(index).toContainText("new-name.txt");
+  await expect(index).toContainText("café au lait.txt");
+  const files = first.locator(".changes-file");
+  await expect(files.filter({ hasText: "obsolete.txt" })).toContainText(
+    "Deleted",
+  );
+  await expect(files.filter({ hasText: "picture.gif" })).toContainText(
+    "isn't text",
+  );
+  await expect(files.filter({ hasText: "large.txt" })).toContainText(
+    "Too large",
+  );
+  for (const name of ["long.txt", "windows.txt"]) {
+    await index.getByRole("button", { name }).click();
+    const table = first.getByRole("table", { name });
+    await expect(table).toContainText(
+      name === "long.txt" ? "x".repeat(20_000) : "Two",
+    );
+    await expect(table).not.toContainText("[U+000D]");
+  }
+
+  const part = (n: number) => `part-${String(n).padStart(2, "0")}.txt`;
+  const progress = first.locator(".changes-progress");
+  await expect(progress).toContainText("0 comments waiting");
+  let written = 0;
+  for (let n = 1; n <= 20; n++) {
+    await index.getByRole("button", { name: part(n) }).click();
+    const row = files.filter({ hasText: part(n) });
+    await expect(row.getByRole("table")).toContainText("Second");
+    const lines = n <= 4 ? 2 : n <= 7 ? 1 : 0;
+    for (let line = 1; line <= lines; line++) {
+      await row
+        .getByRole("button", { name: `Comment on line ${line}` })
+        .click();
+      await row.getByRole("textbox").fill(`Question ${++written}?`);
+      await row.getByRole("button", { name: "Add comment" }).click();
+      await expect(progress).toContainText(
+        `${written} comment${written === 1 ? "" : "s"} waiting`,
+      );
+    }
+    await row.getByRole("button", { name: "Mark as read" }).click();
+    await expect(progress).toContainText(`${n} of 60 files read`);
+  }
+  await index.getByRole("button", { name: part(21) }).click();
+  const context = first.context();
+  await expect(files.filter({ hasText: part(21) })).toBeInViewport();
+  await first.close();
+  const page = await context.newPage();
+  await page.clock.setFixedTime(Date.now() + 24 * 60 * 60 * 1000);
+  await page.goto(address);
+  await expect(
+    page.locator(".changes-file").getByRole("button", { name: part(21) }),
+  ).toBeInViewport();
+  const bar = page.locator(".changes-progress");
+  await expect(bar).toContainText("20 of 60 files read");
+  await expect(bar).toContainText("11 comments waiting");
+
+  await bo.page.goto(address);
+  await main(bo)
+    .locator(".changes-index")
+    .getByRole("button", { name: part(1) })
+    .click();
+  const shared = main(bo).getByRole("table", { name: part(1) });
+  await shared.getByRole("button", { name: "Comment on line 2" }).click();
+  await shared.getByRole("textbox").fill("Bo also wonders");
+  await shared.getByRole("button", { name: "Add comment" }).click();
+  await expect(bar).toContainText("12 comments waiting");
+  const all = page.getByRole("region", { name: "Comments", exact: true });
+  const items = all.getByRole("listitem");
+  await expect(items).toHaveCount(12);
+  const jump = items.filter({ hasText: "Bo also wonders" }).getByRole("link");
+  const second = page
+    .getByRole("table", { name: part(1) })
+    .locator('[data-new="2"]');
+  await jump.press("Enter");
+  await expect(second).toBeFocused();
+  await bar.getByRole("button", { name: "Back to comment" }).press("Enter");
+  await expect(jump).toBeFocused();
+  await items
+    .filter({ hasText: "Question 2?" })
+    .getByRole("button", { name: "Edit your comment" })
+    .click();
+  await all.getByLabel("Your comment").fill("Check the second line");
+  await all.getByRole("button", { name: "Save comment" }).click();
+  await expect(all).toContainText("Check the second line");
+  await items
+    .filter({ hasText: "Question 11?" })
+    .getByRole("button", { name: "Remove your comment" })
+    .click();
+  await all.getByRole("button", { name: "Remove comment" }).click();
+  await expect(items).toHaveCount(11);
+  await expect(bar).toContainText("11 comments waiting");
+  await page.getByRole("button", { name: "Send back to Claude" }).click();
+  const question = page.getByRole("group", { name: /^Send this back/ });
+  for (const n of [9, 10])
+    await question.getByRole("checkbox", { name: `Question ${n}?` }).uncheck();
+  await expect(question).toContainText("9 comments selected");
+  await expect(question.getByRole("checkbox", { checked: true })).toHaveCount(
+    9,
+  );
+  await question.getByText("See the text").click();
+  await expect(
+    question.locator("pre", { hasText: "Bo also wonders" }),
+  ).toBeVisible();
+  await expect(
+    question.locator("pre", { hasText: /Question (9|10|11)\?/ }),
+  ).toHaveCount(0);
+
+  await shared.getByRole("button", { name: "Comment on line 1" }).click();
+  await shared.getByRole("textbox").fill("Still thinking");
+  await question.getByRole("button", { name: "Send back" }).click();
+  const newer = bo.page.getByRole("link", { name: "New result in run 2" });
+  await expect(newer).toBeInViewport();
+  await expect(shared).toBeInViewport();
+  await expect(
+    comments(bo).getByLabel("Your comment that wasn't added"),
+  ).toHaveValue("Still thinking");
+  await expect(bar).toContainText("2 comments not sent");
+  await expect(items.filter({ hasText: "sent back with run 2" })).toHaveCount(
+    9,
+  );
+  await bar.getByRole("link", { name: "New result in run 2" }).click();
+  await expect(bar).toContainText("0 of 60 files read");
+  await expect(bar).toContainText("0 comments waiting");
+  await page.getByText("Sent back with 9 comments").click();
+  const sent = page.locator("details", {
+    hasText: "Sent back with 9 comments",
+  });
+  const gone = sent.getByRole("listitem").filter({ hasText: "Question 1?" });
+  await expect(gone).toContainText("no longer shown");
+  await expect(gone.getByRole("link")).toHaveCount(0);
+  await expect(sent.getByRole("link")).toHaveCount(8);
+  await sent
+    .getByRole("listitem")
+    .filter({ hasText: "Bo also wonders" })
+    .getByRole("link")
+    .click();
+  await expect(second).toBeFocused();
+  await bar.getByRole("button", { name: "Back to comment" }).click();
+  const unopened = page.locator("details", { hasText: "haven't opened" });
+  await unopened.locator("summary").click();
+  await expect(unopened).toContainText(part(52));
+  await expect(unopened).not.toContainText(part(1));
+  await page.getByRole("button", { name: "Accept result" }).click();
+  await page
+    .getByRole("group", { name: /^Accept the result/ })
+    .getByRole("button", { name: "Accept result" })
+    .click();
+  await expect(
+    page.getByRole("heading", { name: "Accepted by Ana" }),
+  ).toBeVisible();
+  await page.close();
 });

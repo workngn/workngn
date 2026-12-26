@@ -3,7 +3,12 @@
 
 import type { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import type { ChangedFile, NumberedLine } from "./changes";
+import {
+  type ChangedFile,
+  type NumberedLine,
+  numbered,
+  type Piece,
+} from "./changes";
 import { done, failure, hasTexts, limit } from "./replies";
 import type { Preview } from "./tickets";
 
@@ -131,4 +136,27 @@ export function offeredComments({ start, text }: Preview): Offered[] {
     const part = parts[at];
     return part ? [{ id, part }] : [];
   });
+}
+
+/** How many diff lines to reveal to reach a comment. A later run can reuse
+ * the same number for different text. The server quotes at most 500 characters. */
+export function reviewLine(
+  pieces: Piece[],
+  comment: RunComment,
+  previous: boolean,
+) {
+  if (!comment.side || !comment.line) return;
+  let position = 0;
+  for (const piece of numbered(pieces)) {
+    for (const line of piece.lines) {
+      position++;
+      if (numberOn(comment.side, line) !== comment.line) continue;
+      if (
+        previous &&
+        (line.text !== comment.quote || [...line.text].length > 500)
+      )
+        return;
+      return position;
+    }
+  }
 }

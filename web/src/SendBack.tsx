@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AgentTextView } from "./AgentText";
+import { count } from "./changes";
 import { type Offered, offeredComments, placeWords } from "./comments";
 import { Disclosure, Note, Question, SendButton } from "./design";
 import { RunModel } from "./ModelFields";
@@ -124,6 +125,9 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
         offered.length > 0 && (
           <fieldset className="talk-choice">
             <legend>{agent} gets these comments</legend>
+            <span role="status">
+              {count(offered.length - left.length, "comment")} selected
+            </span>
             {offered.map(({ id, part }) => (
               <label key={id}>
                 <input
