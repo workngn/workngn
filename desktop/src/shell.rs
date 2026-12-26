@@ -6,6 +6,7 @@ use crate::{
     channel,
     address::{self, Link, Links, Way},
     bar,
+    coding::{self, Coding},
     computer::{self, Code, Computer, Limits, Rules, Shown},
     folders::{self, Folders},
     key::{self, Key},
@@ -47,7 +48,7 @@ const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtec
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
 pub struct View {
-    page: &'static str, // "places", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "updates" or "quit"
+    page: &'static str, // "places", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "coding", "updates" or "quit"
     address: String,
     problem: Option<String>,
     shortcut: Option<String>,
@@ -57,6 +58,7 @@ pub struct View {
     key: Option<key::Shown>,
     updates: Option<updates::Shown>,
     service: Option<service::Shown>,
+    coding: Option<coding::Shown>,
     local: Option<local::Shown>,
     /// Whether Workngn can also be used on this computer: "yes" or "later".
     here: Option<&'static str>,
@@ -351,6 +353,20 @@ pub fn service_done(app: &AppHandle, note: String) {
     done(app, "service", note);
 }
 
+/// The list of coding tools, or a question about one, has something new to show. Says whether anybody can see it.
+pub fn coding_changed(app: &AppHandle) -> bool {
+    let view = app.state::<Shell>().with(|i| {
+        i.view.coding = Some(app.state::<Coding>().shown());
+        (i.view.page == "coding").then(|| i.view.clone())
+    });
+    let (Some(view), Some(own)) = (view, app.get_webview_window(OWN)) else { return false };
+    serde_json::to_string(&view).is_ok_and(|view| own.eval(format!("show({view})")).is_ok())
+}
+
+pub fn coding_seen(app: &AppHandle) -> bool {
+    app.state::<Shell>().with(|i| i.view.page == "coding") && app.get_webview_window(OWN).is_some()
+}
+
 /// Goes back to the programs and looks again, unless the person has gone somewhere else.
 fn done(app: &AppHandle, page: &str, note: String) {
     if app.state::<Shell>().with(|i| i.view.page == page) && app.get_webview_window(OWN).is_some() {
@@ -380,6 +396,7 @@ pub fn own_closed(app: &AppHandle) {
         "folders" => folders::closed(app),
         "key" => key::closed(app),
         "service" => service::closed(app),
+        "coding" => coding::closed(app),
         _ => {}
     }
 }
@@ -540,7 +557,7 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
                     Err(e) => eprintln!("the workspace's window didn't open: {e}"),
                 }
                 // A question about this computer stays until somebody answers it.
-                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "service" | "updates" | "quit")) {
+                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "service" | "coding" | "updates" | "quit")) {
                     let _ = own.destroy();
                 }
                 // A link came meanwhile.
@@ -876,7 +893,10 @@ fn tell_own(app: &AppHandle, mut view: View) -> Option<f64> {
     if before == "service" && view.page != "service" {
         service::closed(app);
     }
-    let height = if view.page == "folders" { 680.0 } else { 520.0 };
+    if before == "coding" && view.page != "coding" {
+        coding::closed(app);
+    }
+    let height = if matches!(view.page, "folders" | "coding") { 680.0 } else { 520.0 };
     if let Some(own) = app.get_webview_window(OWN) {
         if let Ok(view) = serde_json::to_string(&view) {
             let _ = own.eval(format!("show({view})"));
@@ -1287,5 +1307,50 @@ pub fn own_save_service(window: WebviewWindow, number: u32, yes: bool) -> Result
 #[tauri::command]
 pub fn own_remove_service(window: WebviewWindow) -> Result<(), &'static str> {
     service::forget(&show_service(&window, "remove")?);
+    Ok(())
+}
+
+/// Shows which coding tools agents may use on this computer. The same request looks again. Only the person can open it.
+#[tauri::command]
+pub fn own_coding(window: WebviewWindow, shell: State<Shell>, coding: State<Coding>) -> Result<(), &'static str> {
+    is_own(&window)?;
+    let app = window.app_handle();
+    match shell.with(|i| i.view.page) {
+        "coding" if coding.asks() => return Err("not possible now"),
+        "coding" => {}
+        "setup" => show_own(app, View { page: "coding", ..Default::default() }),
+        _ => return Err("not possible now"),
+    }
+    coding::look(app, String::new());
+    Ok(())
+}
+
+/// Lets the runner ask about one tool of the list, or without one about all that can be connected.
+#[tauri::command]
+pub fn own_connect_tool(window: WebviewWindow, tool: Option<String>) -> Result<(), &'static str> {
+    change_tools(&window, |app| coding::connect(app, tool))
+}
+
+#[tauri::command]
+pub fn own_answer_tool(window: WebviewWindow, number: u32, yes: bool) -> Result<(), &'static str> {
+    is_own(&window)?;
+    coding::answer(window.app_handle(), number, yes);
+    Ok(())
+}
+
+/// Agents can't start with this tool any more. The page has asked before.
+#[tauri::command]
+pub fn own_disconnect_tool(window: WebviewWindow, tool: String) -> Result<(), &'static str> {
+    change_tools(&window, |app| coding::disconnect(app, tool))
+}
+
+/// Changes something in the list, if the person is looking at it and it offers this.
+fn change_tools(window: &WebviewWindow, change: impl FnOnce(&AppHandle) -> bool) -> Result<(), &'static str> {
+    is_own(window)?;
+    let app = window.app_handle();
+    if !coding_seen(app) || !change(app) {
+        return Err("One moment. Then try it again.");
+    }
+    coding_changed(app);
     Ok(())
 }

@@ -95,6 +95,10 @@ async function attack(other) {
     ask("own_delete_key"),
     ask("own_updates", { what: "restart" }),
     ask("own_service"),
+    ask("own_coding"),
+    ask("own_connect_tool", { tool: null }),
+    ask("own_answer_tool", { number: 1, yes: true }),
+    ask("own_disconnect_tool", { tool: "claude" }),
     ask("own_typed_service", {
       number: 1,
       service: { address: "http://127.0.0.1:1/v1", model: "x" },

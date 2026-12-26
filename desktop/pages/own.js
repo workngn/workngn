@@ -27,12 +27,15 @@ function show(view) {
           : view.page === "service"
             ? { form: "service", question: "trust" }[view.service.state] ||
               "working"
-            : view.page === "local"
-              ? view.local.step
-              : view.page;
+            : view.page === "coding"
+              ? { question: "tool", working: "working" }[view.coding?.state] ||
+                "coding"
+              : view.page === "local"
+                ? view.local.step
+                : view.page;
   const before = shown;
   shown = part;
-  const waits = ["key", "service", "trust", "working"];
+  const waits = ["key", "service", "trust", "working", "tool"];
   const wasBusy = waits.some((page) => !one(page).hidden);
   for (const page of [
     "places",
@@ -60,6 +63,9 @@ function show(view) {
     "service",
     "trust",
     "unservice",
+    "coding",
+    "tool",
+    "untool",
   ])
     one(page).hidden = page !== part;
   if (part !== "key") one("y-key").value = "";
@@ -91,6 +97,8 @@ function show(view) {
   if (part === "key") key(view.key);
   if (part === "service") service(view.service);
   if (part === "trust") trust(view.service);
+  if (part === "coding") coding(view.coding, before);
+  if (part === "tool") tool(view.coding);
   if (part === "quit") quit(view.computer);
   if (part === "updates") updates(view.updates);
   if (view.page === "unreachable") {
@@ -292,7 +300,17 @@ const states = {
   ],
 };
 const asked = { number: 0, since: 0 };
-const careful = ["yes", "a-yes", "k-yes", "x-yes", "d-yes", "t-yes", "n-yes"];
+const careful = [
+  "yes",
+  "a-yes",
+  "k-yes",
+  "x-yes",
+  "d-yes",
+  "t-yes",
+  "n-yes",
+  "m-yes",
+  "e-yes",
+];
 /** The window can appear right under a click that was meant for something else. So a yes waits a second. */
 function wait() {
   asked.since = performance.now();
@@ -494,7 +512,7 @@ function folders(now) {
 /** What agents need on this computer, and what to do about each problem. */
 function setup(now) {
   // The first view comes a moment before the check has begun.
-  const { state, good, text, lines, note } = now ?? {
+  const { state, good, text, lines, tools, note } = now ?? {
     state: "looking",
     lines: [],
   };
@@ -509,6 +527,7 @@ function setup(now) {
           ? "This computer has the programs that agents need."
           : "Agents can't work on this computer yet.";
   one("s-again").setAttribute("aria-disabled", String(state === "looking"));
+  one("s-coding").hidden = !tools;
   // The main button is what helps now: going on if everything is there, checking again if not.
   one("s-again").classList.toggle("w-button-main", !good);
   one("s-back").classList.toggle("w-button-main", Boolean(good));
@@ -653,6 +672,116 @@ one("n-yes").addEventListener("click", () => {
     ask("own_remove_service").catch(keep);
 });
 one("n-no").addEventListener("click", () => keep());
+// The coding tools that agents may use here. The runner decides what is possible, asks, and saves each yes.
+function coding(now, before) {
+  // The first view comes a moment before the runner has begun to look.
+  const { state, text, list, others } = now ?? {
+    state: "looking",
+    list: [],
+    others: [],
+  };
+  one("o-text").textContent = [
+    text,
+    state === "looking" ? "Looking for AI programs…" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+  one("o-text").hidden = !one("o-text").textContent;
+  one("o-list").replaceChildren(...list.map(toolRow));
+  one("o-list").hidden = !list.length;
+  one("o-others").hidden = !others.length;
+  document
+    .querySelector("#o-others ul")
+    .replaceChildren(...others.map((words) => make("li", "", words)));
+  const more = list.filter((one) => one.ready && !one.connected).length > 1;
+  one("o-all").hidden = !more;
+  one("o-again").setAttribute("aria-disabled", String(state === "looking"));
+  one("o-back").classList.toggle("w-button-main", !more);
+  if (before !== "coding") document.querySelector("#coding h1").focus();
+}
+function toolRow(now) {
+  const { name, version, problem, connected, ready } = now;
+  const looks = connected && !problem ? "w-label w-label-good" : "w-label";
+  const row = make(
+    "li",
+    "",
+    make(
+      "p",
+      "w-fact",
+      make(
+        "span",
+        "w-fact-name",
+        name,
+        make("span", looks, connected ? "Connected" : "Not connected"),
+      ),
+      make(
+        "span",
+        "path",
+        [version && `Version ${version}`, problem].filter(Boolean).join(". "),
+      ),
+    ),
+  );
+  if (!connected && !ready) return row; // the words above say why
+  const change = connected
+    ? button("Disconnect…", "", () => untool(now))
+    : button("Connect…", "", () => connectTool(now.tool));
+  change.setAttribute(
+    "aria-label",
+    `${connected ? "Disconnect" : "Connect"} ${name}`,
+  );
+  row.append(change);
+  return row;
+}
+const connectTool = (tool) =>
+  ask("own_connect_tool", { tool }).catch(keepTools);
+/** Back to the list, perhaps with the reason why something didn't work. */
+function keepTools(problem = "") {
+  one("untool").hidden = true;
+  one("coding").hidden = false;
+  one("o-text").textContent = problem;
+  one("o-text").hidden = !problem;
+  document.querySelector("#coding h1").focus();
+}
+let leaving = "";
+function untool({ tool, name }) {
+  leaving = tool;
+  one("e-title").textContent = `Disconnect ${name}?`;
+  one("coding").hidden = true;
+  one("untool").hidden = false;
+  wait(); // a double click must not say yes
+  one("e-title").focus();
+}
+one("e-yes").addEventListener("click", () => {
+  if (performance.now() - asked.since > 1000)
+    ask("own_disconnect_tool", { tool: leaving }).catch(keepTools);
+});
+one("e-no").addEventListener("click", () => keepTools());
+one("o-all").addEventListener("click", () => connectTool(null));
+for (const id of ["s-coding", "o-again"])
+  one(id).addEventListener("click", () => {
+    if (one(id).getAttribute("aria-disabled") !== "true") ask("own_coding");
+  });
+one("o-back").addEventListener("click", () => ask("own_setup"));
+function tool({ number, question: now, risks }) {
+  one("m-title").textContent = `May agents on this computer use ${now.name}?`;
+  one("m-version").textContent = `Version ${now.version}`;
+  one("m-version").hidden = !now.version;
+  one("m-problem").textContent = now.problem;
+  one("m-problem").hidden = !now.problem;
+  one("m-risks").replaceChildren(...risks.map((risk) => make("li", "", risk)));
+  one("m-yes").textContent = `Connect ${now.name}`;
+  asked.number = number;
+  wait();
+  scrollTo(0, 0);
+  one("m-title").focus();
+}
+one("m-yes").addEventListener("click", () => {
+  if (performance.now() - asked.since > 1000)
+    ask("own_answer_tool", { number: asked.number, yes: true });
+});
+one("m-no").addEventListener("click", () =>
+  ask("own_answer_tool", { number: asked.number, yes: false }),
+);
 function allow({ number, question: now }) {
   for (const name of ["project", "prefix", "workspace", "server", "name"])
     one(`a-${name}`).textContent = now[name];

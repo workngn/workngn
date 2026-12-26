@@ -262,7 +262,41 @@
         <div id="s-lines"></div>
         <div class="w-buttons">
           <button class="w-button w-button-main" id="s-again" type="button">Check again</button>
+          <button class="w-button" id="s-coding" type="button">Coding tools</button>
           <button class="w-button" id="s-back" type="button">Back</button>
+        </div>
+      </section>
+      <section id="coding" hidden>
+        <h1 tabindex="-1">Coding tools for agents</h1>
+        <p>Agents work with these AI programs. On this computer, they can use only the ones that you connect.</p>
+        <p id="o-text" role="status"></p>
+        <ul id="o-list"></ul>
+        <div id="o-others">
+          <h2>Other AI programs here</h2>
+          <ul></ul>
+        </div>
+        <div class="w-buttons">
+          <button class="w-button w-button-main" id="o-all" type="button">Connect all…</button>
+          <button class="w-button" id="o-again" type="button">Check again</button>
+          <button class="w-button" id="o-back" type="button">Back</button>
+        </div>
+      </section>
+      <section id="tool" hidden>
+        <h1 tabindex="-1" id="m-title"></h1>
+        <p id="m-version"></p>
+        <p id="m-problem"></p>
+        <ul id="m-risks"></ul>
+        <div class="w-buttons">
+          <button class="w-button" id="m-no" type="button">Don't connect</button>
+          <button class="w-button w-button-main" id="m-yes" type="button"></button>
+        </div>
+      </section>
+      <section id="untool" hidden>
+        <h1 tabindex="-1" id="e-title"></h1>
+        <p>Agents can't start with it on this computer until you connect it again. A run that already works goes on, and an API key stays saved.</p>
+        <div class="w-buttons">
+          <button class="w-button" id="e-yes" type="button">Disconnect</button>
+          <button class="w-button w-button-main" id="e-no" type="button">Keep connected</button>
         </div>
       </section>
       <form id="key" novalidate hidden>

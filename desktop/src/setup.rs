@@ -17,6 +17,8 @@ pub struct Shown {
     good: bool,
     text: String,
     lines: Vec<Line>,
+    /// Whether agents can work on this system at all, so that the person can choose the coding tools.
+    tools: bool,
     /// How the last change of the key went.
     note: String,
 }
@@ -100,7 +102,7 @@ fn read(found: &Message) -> Shown {
     let mut lines: Vec<Line> = [Some(git), Some(claude), key].into_iter().flatten().collect();
     let good = lines.iter().all(|line| line.good); // nobody needs OpenCode for the other agents
     lines.extend(found.open_code.as_ref().map(service));
-    Shown { state: "done", good, lines, ..Default::default() }
+    Shown { state: "done", good, lines, tools: true, ..Default::default() }
 }
 
 /// Who answers OpenCode. Whether anything listens there is checked only when somebody chooses it.
@@ -165,6 +167,7 @@ mod tests {
         let missing = found("missing", "missing", "unsupported");
         assert_eq!(missing.lines.iter().map(|line| help(line.help).is_some()).collect::<Vec<_>>(), [true, true]);
         assert_eq!(found("ready", "unsupported", "missing").lines.len(), 1);
+        assert!(missing.tools && !found("ready", "unsupported", "missing").tools);
         assert_eq!(found("ready", "found", "unsupported").lines[1].text, "This version can't use Claude Code yet.");
         assert_eq!(help("https://evil.example"), None);
     }

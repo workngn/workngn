@@ -4,6 +4,7 @@
 mod address;
 mod bar;
 mod channel;
+mod coding;
 mod computer;
 mod folders;
 mod key;
@@ -163,7 +164,11 @@ fn main() {
             shell::own_service,
             shell::own_typed_service,
             shell::own_save_service,
-            shell::own_remove_service
+            shell::own_remove_service,
+            shell::own_coding,
+            shell::own_connect_tool,
+            shell::own_answer_tool,
+            shell::own_disconnect_tool
         ])
         .menu(menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -194,6 +199,7 @@ fn main() {
             app.manage(setup::Setup::default());
             app.manage(key::Key::default());
             app.manage(service::Service::default());
+            app.manage(coding::Coding::default());
             app.manage(notices::Limit::default());
             app.manage(saving::Saves::default());
             updates::start(app.handle());

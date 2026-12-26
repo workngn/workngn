@@ -497,6 +497,7 @@ Each coding tool means another company that reads the project, another key and o
 - **Only on the computer:** the choice is in `coding-tools.json` in the runner's folder, for all projects. The server doesn't hear of it yet.
 - **Without a choice, only Claude Code is connected,** as on every computer from before. If the file can't be read, no agent starts.
 - **The runner looks before each start:** when it gets a run, also one that goes on after an answer, and again right before the tool starts, because preparing a copy can take minutes. An answer in a channel needs Claude Code to be connected. A run that isn't allowed ends with the reason.
+- **In the desktop app,** the same choice is under "This Computer…", "Check programs" and "Coding tools". The app shows the runner's list and questions, and has no rules of its own.
 - **Connecting opens no project.** Codex and OpenCode still need a yes in the rules of each one.
 - **Disconnecting** stops new starts. A run that already works goes on, and a key stays saved.
 - **A connected tool stays connected** if its program is gone or too old. The list says what is wrong, and nothing switches to another tool.
