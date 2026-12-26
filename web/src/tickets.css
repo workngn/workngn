@@ -327,9 +327,11 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 48rem) {
+  .ticket-tools .w-tag-menu,
   .my-work .w-tag-menu {
     width: 100%;
   }
+  .ticket-tools .w-tag-list,
   .my-work .w-tag-list {
     position: static;
     min-width: 0;
