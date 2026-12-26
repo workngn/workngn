@@ -206,10 +206,10 @@ jobs:
       fail-fast: false
       matrix:
         part: ${{ fromJSON(needs.affected.outputs.browser_parts) }}
-    # Only here: on our own computers, WebKit is tested too, and more tests run at the same time.
+    # Only here: on our own computers, WebKit is tested too. One test for each of the computer's four processors.
     env:
       E2E_PROJECTS: chromium
-      E2E_WORKERS: 2
+      E2E_WORKERS: 4
     services: *postgres
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
