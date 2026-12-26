@@ -94,7 +94,7 @@ import { useProjects } from "./useProjects";
 import { useReturn } from "./useReturn";
 import { WorkspaceSettings } from "./WorkspaceSettings";
 import { WorkspaceName, WorkspaceTitle } from "./WorkspaceTitle";
-import { createWhoToName, WhoToNameContext } from "./whoToName";
+import { channelReach, createWhoToName, WhoToNameContext } from "./whoToName";
 import type { Workspace, Workspaces } from "./workspaces";
 
 type Props = {
@@ -433,7 +433,10 @@ export function WorkspaceArea(props: Props) {
       }),
     [workspace.id, accountId, onSessionEnded, members, result, people, agents],
   );
-  const naming = useMemo(() => ({ live, whoToName }), [live, whoToName]);
+  const naming = useMemo(
+    () => ({ live, whoToName, reach: channelReach(accountId, people.list) }),
+    [live, whoToName, accountId, people],
+  );
   const [connection, setConnection] = useState(0);
   const [late, setLate] = useState(false);
   useEffect(() => {

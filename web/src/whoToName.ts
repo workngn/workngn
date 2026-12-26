@@ -17,13 +17,18 @@ export type Nameable = {
   agents?: AgentsToAsk | undefined;
   /** All agents of the workspace, if none of them answers in this channel. */
   silent?: Somebody[];
+  /** Who can read the place. Only for somebody who is new and can't know it yet. */
+  readers?: string;
 };
 /** Whom people can name in a channel or conversation. Missing if the server doesn't answer. */
 export type WhoToName = (channelId: string) => Promise<Nameable | undefined>;
 export const WhoToNameContext = createContext<{
   whoToName: WhoToName;
+  reach?: ReturnType<typeof channelReach>;
   live?: Live;
 }>({ whoToName: async () => undefined });
+
+const firstHour = 60 * 60 * 1000;
 
 type Options = {
   me: string;
@@ -46,6 +51,8 @@ export function createWhoToName(options: Options): WhoToName {
       channel && options.allAgents?.(),
     ]);
     if (!all.ok || inside?.ok === false) return undefined;
+    const me = all.members.find(({ id }) => id === options.me);
+    const newHere = me && Date.now() - Date.parse(me.joinedAt) < firstHour;
     const here = inside && new Set(inside.people.map(({ id }) => id));
     const people: Person[] = [];
     const outside: Somebody[] = [];
@@ -61,7 +68,12 @@ export function createWhoToName(options: Options): WhoToName {
     for (const agent of askable) {
       const { id, name } = agent;
       const note = agentNote(agent) ?? "Agent";
-      offered.push({ id, name, agent: true, note });
+      offered.push({
+        id,
+        name,
+        agent: true,
+        note: newHere ? `${note} (AI program)` : note,
+      });
     }
     // Everyone in a conversation is told anyway.
     if (channel)
@@ -75,7 +87,30 @@ export function createWhoToName(options: Options): WhoToName {
       agents && askable.length === 0 && every?.ok
         ? every.agents.filter(({ archived }) => !archived)
         : [];
-    return { offered, outside, agents, silent };
+    return {
+      offered,
+      outside,
+      agents,
+      silent,
+      ...(newHere && { readers: readersOf(channel) }),
+    };
+  };
+}
+
+function readersOf(channel: Channel | undefined) {
+  if (!channel) return "Only the people in this conversation can read this.";
+  return channel.private
+    ? `Only the people in #${channel.name} can read this.`
+    : "Everyone in this workspace can read this.";
+}
+
+/** How many others are in a channel. A public one can have more readers, but "@channel" tells only these. */
+export function channelReach(me: string, inside: Options["inside"]) {
+  return async (channelId: string) => {
+    const result = await inside(channelId);
+    return result.ok
+      ? result.people.filter(({ id }) => id !== me).length
+      : undefined;
   };
 }
 

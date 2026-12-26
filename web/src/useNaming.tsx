@@ -24,6 +24,8 @@ import { type Nameable, WhoToNameContext } from "./whoToName";
 type Options = {
   field: RefObject<HTMLTextAreaElement | null>;
   channelId: string;
+  /** The box is in a thread. */
+  reply?: boolean;
   /** What is in the box at first. */
   start: Written;
   /** Who knows already, from before an edit. The server doesn't tell them again. */
@@ -37,13 +39,13 @@ type Options = {
  * box keeps its own text, so call "changed" whenever it changes.
  */
 export function useNaming(options: Options) {
-  const { field, channelId, start, known = [], asks } = options;
-  const { live, whoToName } = useContext(WhoToNameContext);
+  const { field, channelId, reply, start, known = [], asks } = options;
+  const { live, whoToName, reach } = useContext(WhoToNameContext);
   const written = useRef(start);
   const picked = useRef<Choosable>(undefined);
   const id = useId();
   const [names, setNames] = useState(start.names);
-  const [{ offered: all, outside, agents, silent = [] }, setPeople] =
+  const [{ offered: all, outside, agents, readers, silent = [] }, setPeople] =
     useState<Nameable>(nobody);
   const [text, setText] = useState(start.text);
   const [missed, setMissed] = useState<Somebody[]>([]); // by the message just sent
@@ -123,6 +125,27 @@ export function useNaming(options: Options) {
   const before = toldBy(known);
   const now = toldBy(names, text);
   const everyone = now.everyone && !before.everyone;
+  const [others, setOthers] = useState<number>(); // in the channel, once it's known
+  useEffect(() => {
+    if (!everyone || !reach) return;
+    let stopped = false;
+    const count = async () => {
+      const found = await reach(channelId);
+      if (!stopped) setOthers(found);
+    };
+    void count();
+    const stop = live?.subscribe(({ kind }) => {
+      if (["members", "channels", "reload"].includes(kind)) void count();
+    });
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  }, [everyone, reach, channelId, live]);
+  // At most so many, because whoever muted the channel doesn't hear it. Only they know that.
+  const audience = others
+    ? `up to ${others} ${others === 1 ? "person" : "people"} in this channel`
+    : "everyone in this channel";
   const told = now.people.filter(
     (one) => !before.people.some((other) => other.id === one.id),
   );
@@ -135,7 +158,8 @@ export function useNaming(options: Options) {
   const lines = [
     asked.line,
     namesAgent && "Agents work on tickets, and don't answer in channels yet.",
-    (everyone || told.length > 0) && whoIsTold(everyone, told),
+    (everyone || told.length > 0) &&
+      whoIsTold(everyone ? audience : undefined, told),
     cannotSee.length > 0 &&
       `${namesOf(cannotSee)} can't see this, so this doesn't tell them.`,
   ].filter(Boolean);
@@ -185,22 +209,31 @@ export function useNaming(options: Options) {
     },
     /** Belongs to the box, so that a screen reader reads it there. */
     describedBy: lines.length > 0 ? id : undefined,
-    line:
-      lines.length > 0 ? (
-        <p className="told quiet" id={id}>
-          {lines.join(" ")}
-        </p>
-      ) : (
-        missed.length > 0 && (
-          <p className="told quiet" role="status">
-            {namesOf(missed)} can't see this, so they weren't told.
+    line: (
+      <>
+        {asks && readers && (
+          <p className="told quiet" aria-live="polite">
+            {reply && "Replies here stay together, in a thread. "}
+            {readers}
           </p>
-        )
-      ),
+        )}
+        {lines.length > 0 ? (
+          <p className="told quiet" id={id}>
+            {lines.join(" ")}
+          </p>
+        ) : (
+          missed.length > 0 && (
+            <p className="told quiet" role="status">
+              {namesOf(missed)} can't see this, so they weren't told.
+            </p>
+          )
+        )}
+      </>
+    ),
     question: (send: () => void) =>
       asking && (
         <div className="confirm">
-          <p role="alert">Tell everyone in this channel?</p>
+          <p role="alert">Tell {audience}?</p>
           <Button
             onClick={() => {
               setAsking(false);
@@ -233,9 +266,12 @@ const nobody: Nameable = { offered: [], outside: [] };
 const namesOf = (people: Somebody[]) =>
   words.format(people.map(({ name }) => nameInList(name)));
 
-function whoIsTold(everyone: boolean, people: Omit<Chosen, "start">[]) {
+function whoIsTold(
+  audience: string | undefined,
+  people: Omit<Chosen, "start">[],
+) {
   const each = people.map(({ name, note }) =>
     note ? `${nameInList(name)} (${note})` : nameInList(name),
   );
-  return `This tells ${words.format(everyone ? ["everyone in this channel", ...each] : each)}.`;
+  return `This tells ${words.format(audience ? [audience, ...each] : each)}.`;
 }

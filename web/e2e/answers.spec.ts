@@ -49,6 +49,9 @@ async function nameClaude(who: Person, box = who.writeBox) {
   await loaded;
   await box.pressSequentially("@cla");
   await expect(names(who).getByRole("option")).toHaveText([/Claude/]);
+  await expect(names(who).getByRole("option")).toContainText(
+    "Agent (AI program)",
+  );
   await box.press("Enter");
 }
 
