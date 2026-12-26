@@ -93,8 +93,8 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
           WORKNGN_POSTGRES_SUM: ${{ needs.postgres.outputs[matrix.kind] }}
-      - if: inputs.check
-        run: desktop/test/packed-server.sh desktop/target/release/bundle/macos/*.app
+      # For every build, also one by hand. The installer is made already, so this can't change it.
+      - run: desktop/test/packed-server.sh desktop/target/release/bundle/macos/*.app app
       - id: sum
         run: echo "${{ matrix.kind }}=$(shasum -a 256 desktop/target/installer/*.dmg | cut -d ' ' -f 1)" >>"$GITHUB_OUTPUT"
       # Everything except Apple's own answer, with a certificate made there. A real one never comes here.
