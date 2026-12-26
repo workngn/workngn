@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -168,6 +170,45 @@ func (s *Services) TurnOn(ctx context.Context, workspace workspaces.Workspace, u
 	return nil
 }
 
+// generalPlace is where everyone hears that AI help went off. Get it before endInChannels, which posts
+// notices of its own. Unlike in TurnOn, it doesn't wait for a text from #general that is about to go out:
+// turning off comes first.
+func generalPlace(ctx context.Context, tx pgx.Tx, workspaceID, userID string) (messages.Place, error) {
+	general, err := channels.General(ctx, tx, workspaceID)
+	if err != nil {
+		return messages.Place{}, err
+	}
+	place, _, err := messages.LockHidden(ctx, tx, workspaceID, general, userID) // it's never archived
+	return place, err
+}
+
+// endUses turns off every kind of help that uses a service, and returns those that were on.
+func endUses(ctx context.Context, tx pgx.Tx, serviceID string) ([]Kind, error) {
+	rows, _ := tx.Query(ctx, "DELETE FROM ai_uses WHERE service_id = $1 RETURNING kind", serviceID) // CollectRows reports the error
+	return pgx.CollectRows(rows, pgx.RowTo[Kind])
+}
+
+// sayOff tells everyone in #general that AI help went off, because the last notice there still says that
+// text goes to a company. did is what the owner did, without their name. If nothing was on, nobody needs
+// to hear it.
+func sayOff(ctx context.Context, tx pgx.Tx, general messages.Place, userID, did string, ended []Kind) error {
+	var help []string
+	for _, kind := range kinds {
+		if slices.Contains(ended, kind) {
+			help = append(help, kind.many())
+		}
+	}
+	if len(help) == 0 {
+		return nil
+	}
+	person, err := nameOf(ctx, tx, userID)
+	if err != nil {
+		return err
+	}
+	_, err = general.PostNotice(ctx, fmt.Sprintf("%s %s Nothing more is sent to an AI service for %s.", person, did, strings.Join(help, " or ")))
+	return err
+}
+
 // TurnOff also succeeds if it was already off.
 func (s *Services) TurnOff(ctx context.Context, workspace workspaces.Workspace, userID string, kind Kind) error {
 	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
@@ -178,9 +219,16 @@ func (s *Services) TurnOff(ctx context.Context, workspace workspaces.Workspace, 
 		if err != nil || done.RowsAffected() == 0 {
 			return err
 		}
+		general, err := generalPlace(ctx, tx, workspace.ID, userID)
+		if err != nil {
+			return err
+		}
 		if err := endInChannels(ctx, tx, workspace.ID, userID, ending{kind: kind}, func(person, help string) string {
 			return person + " turned off AI " + help + " in the whole workspace, so also in this private channel."
 		}); err != nil {
+			return err
+		}
+		if err := sayOff(ctx, tx, general, userID, "turned off AI "+kind.many()+".", []Kind{kind}); err != nil {
 			return err
 		}
 		return record(ctx, tx, workspace.ID)

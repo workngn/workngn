@@ -145,20 +145,25 @@ func TestTurningSummariesOn(t *testing.T) {
 	ana.turnOnSummaries(acme, second)
 	notices(2, "Ana changed the service for AI summaries. When someone asks for a summary of a thread or of new messages in a public channel, their text and the names of their writers and of attached files now go to OpenAI.")
 	ana.expect("DELETE", address, "", 204, "")
-	ana.expect("DELETE", address, "", 204, "")
+	ana.expect("DELETE", address, "", 204, "") // nothing new
 	bo.expect("GET", address, "", 200, `{"on":false}`)
+	notices(3, "Ana turned off AI summaries. Nothing more is sent to an AI service for summaries.")
 	ana.turnOnSummaries(acme, second)
-	notices(3, "Ana turned on AI summaries.")
+	notices(4, "Ana turned on AI summaries.")
 
-	// Without its service, it's off.
+	// Without its service, it's off. Nobody hears about a service that nothing used.
+	ana.expect("DELETE", acme+"/ai/services/"+first, "", 204, "")
+	notices(4, "Ana turned on AI summaries.")
+	ana.turnOnDrafts(acme, second)
 	ana.expect("DELETE", acme+"/ai/services/"+second, "", 204, "")
 	bo.expect("GET", address, "", 200, `{"on":false}`)
+	notices(6, "Ana removed the AI service OpenAI. Nothing more is sent to an AI service for summaries or ticket drafts.")
 }
 
 // A new key keeps summaries on. A new address could be another company, so an owner must turn them on again.
 func TestANewAddressTurnsSummariesOff(t *testing.T) {
 	t.Parallel()
-	ana, _, acme, _ := twoInAcme(t)
+	ana, _, acme, general := twoInAcme(t)
 	var service api.AIService
 	reply := ana.read("POST", acme+"/ai/services", `{"company":"compatible","address":"`+ana.fake.URL()+`/v1","key":"`+goodAIKey+`"}`)
 	if err := json.Unmarshal([]byte(strings.TrimPrefix(reply, "201 ")), &service); err != nil {
@@ -170,6 +175,7 @@ func TestANewAddressTurnsSummariesOff(t *testing.T) {
 	ana.expect("GET", acme+"/ai/summaries", "", 200, `"on":true`)
 	ana.expect("PUT", one, `{"address":"`+ana.fake.URL()+`/v2","key":"`+goodAIKey+`"}`, 200, "")
 	ana.expect("GET", acme+"/ai/summaries", "", 200, `{"on":false}`)
+	ana.expect("GET", general+"/messages", "", 200, "Ana gave the AI service another address. Nothing more is sent to an AI service for summaries.")
 }
 
 // This is all that leaves the server, and nothing else.

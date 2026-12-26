@@ -154,7 +154,11 @@ export function KindSection(props: {
               )}
               <SendButton
                 send={api.kinds[kind].turnOff}
-                onDone={() => close(`You turned off ${help}.`)}
+                onDone={() =>
+                  close(
+                    `You turned off ${help}. A message in #general tells everyone.`,
+                  )
+                }
               >
                 Turn off {help}
               </SendButton>
