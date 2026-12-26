@@ -141,7 +141,8 @@ function Choice(props: {
       }
       if (!result || result.ok) result = await props.save(wanted.value);
       saved = result.ok;
-      if (!result.ok && next.current) feedback.refused(result.message);
+      if (!result.ok && !result.unreachable && next.current)
+        feedback.refused(result.message);
       if (!result.ok && !next.current && known.current === before) {
         if (result.unreachable) setRetry(wanted);
         else {
@@ -190,7 +191,7 @@ function Choice(props: {
         }
         problem={
           retry && !problem
-            ? `${retry.word} wasn't saved. The server can't be reached.`
+            ? `No reply from the server. ${retry.word} may have been saved.`
             : problem
         }
         aria-busy={chosen !== undefined}

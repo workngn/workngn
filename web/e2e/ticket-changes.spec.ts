@@ -184,7 +184,9 @@ test("the last of two quick choices wins, and a failed one goes back", async ({
   await ana.page.unrouteAll({ behavior: "wait" });
   await onlyChanges(ana, (route) => route.abort());
   await priority(ana).selectOption("High");
-  await expect(ana.page.getByRole("alert")).toContainText("can't be reached");
+  await expect(ana.page.getByRole("alert")).toContainText(
+    "High may have been saved",
+  );
   await expect(priority(ana)).toHaveValue("none");
 });
 
@@ -364,7 +366,7 @@ for (const noticed of [false, true]) {
     });
     await bo.loseConnection("now", noticed);
     await priority(bo).selectOption("High");
-    const error = page.getByText("High wasn't saved");
+    const error = page.getByText("High may have been saved");
     await expect(error).toBeVisible();
     await expect(priority(bo)).toHaveValue("none");
     await expect(bo.button("Reload page")).toHaveCount(0);
@@ -392,16 +394,16 @@ test("a new choice or another person's change clears only that field's retry", a
   await openTicket(ana, bo);
   await onlyChanges(bo, (route) => route.abort());
   await priority(bo).selectOption("High");
-  await expect(bo.page.getByText("High wasn't saved")).toBeVisible();
+  await expect(bo.page.getByText("High may have been saved")).toBeVisible();
   await priority(bo).selectOption("Low");
-  await expect(bo.page.getByText("Low wasn't saved")).toBeVisible();
-  await expect(bo.page.getByText("High wasn't saved")).toHaveCount(0);
+  await expect(bo.page.getByText("Low may have been saved")).toBeVisible();
+  await expect(bo.page.getByText("High may have been saved")).toHaveCount(0);
   await status(bo).selectOption("Backlog");
   await expect(bo.button("Try again")).toHaveCount(2);
   await priority(ana).selectOption("Urgent");
   await expect(priority(bo)).toHaveValue("urgent");
-  await expect(bo.page.getByText("Low wasn't saved")).toHaveCount(0);
-  await expect(bo.page.getByText("Backlog wasn't saved")).toBeVisible();
+  await expect(bo.page.getByText("Low may have been saved")).toHaveCount(0);
+  await expect(bo.page.getByText("Backlog may have been saved")).toBeVisible();
   await expect(bo.button("Try again")).toHaveCount(1);
 });
 
@@ -412,7 +414,7 @@ test("Try again right after the connection is back keeps what Ana chose meanwhil
   await openTicket(ana, bo);
   await bo.loseConnection("now", false);
   await priority(bo).selectOption("High");
-  await expect(bo.page.getByText("High wasn't saved")).toBeVisible();
+  await expect(bo.page.getByText("High may have been saved")).toBeVisible();
   const saved = ana.page.waitForResponse(
     (response) => response.request().method() === "PATCH",
   );
@@ -483,4 +485,103 @@ test("an owner can open the tickets from the inbox when Bo leaves", async ({
     main(ana).getByRole("link", { name: /PAY-1 Paying fails/ }),
   ).toBeVisible();
   await expect(ana.page.locator(".inbox-strip")).toContainText("1 of 1");
+});
+
+test("a saved status with a lost reply doesn't count as a refusal", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  const sent: unknown[] = [];
+  let release!: () => void;
+  const chosen = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await onlyChanges(ana, async (route) => {
+    sent.push(route.request().postDataJSON());
+    if (sent.length > 1) return route.continue();
+    await route.fetch();
+    await chosen;
+    await route.abort();
+  });
+  try {
+    await status(ana).selectOption("Done");
+    await expect(status(bo)).toHaveValue("done");
+    await status(ana).selectOption("Backlog");
+  } finally {
+    release();
+  }
+  await expect(status(bo)).toHaveValue("backlog");
+  await expect(status(ana)).toHaveAttribute("aria-busy", "false");
+  await expect(status(ana)).toHaveValue("backlog");
+  await expect(ana.page.getByText(/earlier choice wasn't saved/)).toHaveCount(
+    0,
+  );
+  expect(sent).toEqual([{ status: "done" }, { status: "backlog" }]);
+});
+
+test("two labels both stay when the reply to the first gets lost", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  for (const name of ["Bug", "Shop"]) {
+    await ana.button("New label").click();
+    await ana.page.getByLabel("Name of the new label").fill(name);
+    await ana.button("Add label").click();
+    await ana.button(`Remove the label ${name}`).click();
+    await expect(ana.button(`Remove the label ${name}`)).toHaveCount(0);
+  }
+  let sent = 0;
+  let release!: () => void;
+  const chosen = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await onlyChanges(ana, async (route) => {
+    if (++sent > 1) return route.continue();
+    await chosen;
+    await route.abort(); // the server never hears of it
+  });
+  const labels = ana.page.locator("summary", { hasText: "Labels" });
+  try {
+    await labels.click();
+    await ana.page.getByRole("checkbox", { name: "Bug" }).check();
+    await ana.page.getByRole("checkbox", { name: "Shop" }).check();
+  } finally {
+    release();
+  }
+  const tags = bo.page.locator(".ticket-labels");
+  await expect(tags).toContainText("Shop");
+  await expect(tags).toContainText("Bug");
+  await expect(ana.page.getByText(/earlier choice wasn't saved/)).toHaveCount(
+    0,
+  );
+  expect(sent).toBe(2);
+});
+
+test("a label whose reply got lost may have been added, and can be tried again", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await ana.button("New label").click();
+  await ana.page.getByLabel("Name of the new label").fill("Bug");
+  await ana.button("Add label").click();
+  const remove = ana.button("Remove the label Bug");
+  await expect(remove).toBeVisible();
+  let lost = false;
+  await onlyChanges(ana, async (route) => {
+    if (lost) return route.continue();
+    lost = true;
+    await route.abort();
+  });
+  await remove.click();
+  await expect(
+    ana.page.getByText(
+      "No reply from the server. Removing Bug may have worked.",
+    ),
+  ).toBeVisible();
+  await ana.button("Try again").click();
+  await expect(remove).toHaveCount(0);
+  await expect(ana.button("Try again")).toHaveCount(0);
 });

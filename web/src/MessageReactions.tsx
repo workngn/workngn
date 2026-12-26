@@ -151,7 +151,8 @@ export function useReacting(
     for (;;) {
       const { wanted } = mine;
       const result = await send(emoji, wanted);
-      if (result.ok && mine.wanted !== wanted) continue; // clicked again meanwhile
+      // A lost reply can still mean the first choice took effect.
+      if (mine.wanted !== wanted) continue;
       sending.current.delete(emoji);
       show();
       if (!result.ok) setProblem(result.message);

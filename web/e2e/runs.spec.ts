@@ -514,7 +514,7 @@ test("Try again asks once more before an agent starts, and a lost answer starts 
     return route.fallback();
   });
   await status.selectOption("Todo");
-  await expect(ana.page.getByText("Todo wasn't saved")).toBeVisible();
+  await expect(ana.page.getByText("Todo may have been saved")).toBeVisible();
   const question = ana.page.getByRole("group", {
     name: /^Start Claude on PAY-1/,
   });
