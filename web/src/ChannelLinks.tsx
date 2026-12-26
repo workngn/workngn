@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { useMatch } from "react-router";
 import { ChannelName } from "./ChannelName";
 import type { Channel } from "./channels";
 import { NewReplies } from "./NewReplies";
@@ -10,13 +11,21 @@ import { mentionsYou, type UnreadPlace } from "./unread";
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
   channels: Channel[];
+  folded?: boolean;
   /** Where something is new. */
   places: UnreadPlace[];
   outbox: Outbox;
 };
 
 /** The channels of the person, and what is new in them. */
-export function ChannelLinks({ base, channels, places, outbox }: Props) {
+export function ChannelLinks({
+  base,
+  channels,
+  places,
+  outbox,
+  folded,
+}: Props) {
+  const open = useMatch(`${base}/c/:id/*`)?.params.id;
   const unsent = useUnsentPlaces(outbox);
   const byChannel = new Map<string, UnreadPlace[]>();
   for (const place of places) {
@@ -26,15 +35,21 @@ export function ChannelLinks({ base, channels, places, outbox }: Props) {
     else byChannel.set(channelId, [place]);
   }
   return channels
-    .filter((channel) => !channel.archived)
+    .filter((channel) => !channel.archived || channel.id === open)
     .map((channel) => {
       const { id, name, joined } = channel;
       const muted = channel.notify === "muted";
       const here = byChannel.get(id) ?? [];
       const inChannel = here.find((place) => !place.threadId);
+      const show =
+        id === open ||
+        unsent.has(id) ||
+        here.some((place) => place.threadId || !muted || mentionsYou(place));
+      if (folded && !show) return null;
+      const listed = joined || id === open || unsent.has(id);
       return (
         <Fragment key={id}>
-          {joined && (
+          {listed && (
             <SideLink
               to={`${base}/c/${id}`}
               unread={inChannel !== undefined && !muted}
@@ -50,7 +65,7 @@ export function ChannelLinks({ base, channels, places, outbox }: Props) {
             address={`${base}/c/${id}`}
             here={here}
             where={`in #${name}`}
-            shown={!joined}
+            shown={!listed}
           />
         </Fragment>
       );

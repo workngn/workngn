@@ -742,13 +742,90 @@ textarea {
   top: 0;
   display: flex;
   flex-direction: column;
-  gap: 1rem;
   height: 100vh;
-  padding: 1rem 0.75rem;
-  overflow-y: auto;
   border-right: 1px solid var(--w-side-border);
   background: var(--w-side);
   color: var(--w-on-side);
+}
+.menu-scroll {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: 1rem;
+  padding: 1rem 0.75rem;
+  overflow-y: auto;
+}
+.menu-scroll > * {
+  flex-shrink: 0;
+}
+.menu-edge,
+.fold {
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+.menu-edge {
+  padding: var(--w-gap-tight);
+  background: var(--w-side-current);
+  color: var(--w-on-side-current);
+  font-size: var(--w-size-small);
+}
+.menu-edge:focus-visible {
+  outline-offset: -3px;
+}
+.w-side-heading-with-end h2 {
+  flex: 1;
+}
+.fold {
+  display: flex;
+  align-items: center;
+  gap: var(--w-gap-tight);
+  width: 100%;
+  padding: 0;
+}
+.fold:hover {
+  color: var(--w-on-side-current);
+}
+.fold[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  .fold,
+  .menu-edge {
+    min-height: var(--w-target);
+  }
+}
+@media (max-width: 48rem) {
+  .menu-scroll {
+    gap: var(--w-gap-tight);
+    padding-top: var(--w-gap-small);
+  }
+  .menu-scroll .w-side-list[aria-label="Yours"] {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .menu-scroll
+    .w-side-list:has(> h2 .fold[aria-expanded="false"]):has(> a:only-of-type) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+}
+.channel-list > .channel-count {
+  min-height: var(--w-line-text);
+}
+.channel-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: var(--w-gap);
+}
+.channel-filters .w-field,
+.channel-list .rows a,
+.channel-list .w-button {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .sidebar .w-side-list {
   padding: 0;
@@ -762,7 +839,7 @@ textarea {
   padding-left: var(--w-gap-section);
 }
 .sidebar .wordmark,
-.sidebar > .w-field {
+.menu-scroll > .w-field {
   padding: 0 0.625rem;
 }
 .sidebar .wordmark {
@@ -863,7 +940,7 @@ textarea {
 }
 /* With a mouse the lines stand closer, so that a laptop shows the whole menu. Fingers keep 44 px. */
 @media (min-width: 48.01rem) and (pointer: fine) {
-  .sidebar {
+  .menu-scroll {
     gap: var(--w-gap-small);
     padding-top: 0.75rem;
   }
@@ -874,7 +951,7 @@ textarea {
 }
 /* On a screen that is high enough, the foot stays in view and only the list above it scrolls. */
 @media (min-height: 40rem) {
-  .sidebar > .person {
+  .menu-scroll > .person {
     position: sticky;
     bottom: -1rem;
     margin-bottom: -1rem;
@@ -883,7 +960,7 @@ textarea {
     background: var(--w-side);
   }
   /* A soft edge above the foot, only while there is more of the list below. */
-  .sidebar[data-more] > .person::before {
+  .menu-scroll[data-more] > .person::before {
     position: absolute;
     right: 0;
     bottom: 100%;

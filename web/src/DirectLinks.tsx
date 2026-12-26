@@ -1,7 +1,8 @@
 import { Fragment } from "react";
-import { Link } from "react-router";
-import { GroupSign, Icon, PersonSign, SideHeading, SideList } from "./design";
+import { Link, useMatch } from "react-router";
+import { GroupSign, Icon, PersonSign, SideList } from "./design";
 import { type Conversation, namesOf } from "./direct";
+import { type Fold, MenuHeading } from "./MenuHeading";
 import { NewReplies } from "./NewReplies";
 import { NotSent, useUnsentPlaces } from "./NotSent";
 import type { Outbox } from "./outbox";
@@ -11,6 +12,7 @@ import { mentionsYou, type UnreadPlace } from "./unread";
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
   conversations: Conversation[];
+  group?: Fold;
   /** Where something is new. */
   places: UnreadPlace[];
   outbox: Outbox;
@@ -19,15 +21,27 @@ type Props = {
 const most = 8; // more would push the rest of the side out of view
 
 /** The person's newest conversations, and all with something new or unsent in them. */
-export function DirectLinks({ base, conversations, places, outbox }: Props) {
+export function DirectLinks({
+  base,
+  conversations,
+  places,
+  outbox,
+  group,
+}: Props) {
+  const open = useMatch(`${base}/c/:id/*`)?.params.id;
   const unsent = useUnsentPlaces(outbox);
   const newIn = (id: string) => places.filter((one) => one.channelId === id);
   const shown = conversations.filter(
-    ({ id }, place) => place < most || newIn(id).length > 0 || unsent.has(id),
+    ({ id }, place) =>
+      (!group?.folded && place < most) ||
+      id === open ||
+      newIn(id).length > 0 ||
+      unsent.has(id),
   );
   return (
     <SideList name="Direct messages">
-      <SideHeading
+      <MenuHeading
+        group={group}
         end={
           <Link
             className="w-side-add"
@@ -41,7 +55,7 @@ export function DirectLinks({ base, conversations, places, outbox }: Props) {
         }
       >
         Direct messages
-      </SideHeading>
+      </MenuHeading>
       {shown.map((conversation) => {
         const { id, closed } = conversation;
         const here = newIn(id);

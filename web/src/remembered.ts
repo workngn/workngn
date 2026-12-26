@@ -8,11 +8,11 @@ import { createLastSeen } from "./lastSeen";
  * history of the browser.
  */
 export type Owner = { accountId: string; workspaceId: string };
-type Kind = "places" | "told" | "page" | "unsent";
+type Kind = "places" | "told" | "folded" | "page" | "unsent";
 
 const keyOf = (kind: Kind, { accountId, workspaceId }: Owner, id?: string) =>
   [kind, accountId, workspaceId, ...(id ? [id] : [])].join(".");
-const pattern = /^(?:places|told|page|unsent)\.([^.]*)\.([^.]*)/;
+const pattern = /^(?:places|told|folded|page|unsent)\.([^.]*)\.([^.]*)/;
 const before = "workngn-told"; // older versions kept it for everyone together
 
 /** The browser's own stores can be blocked. Then nothing is remembered, except pages in "own". */
@@ -47,13 +47,13 @@ export function createRemembered(
     /** What this tab showed last. It's never in a store. */
     seen,
     /** A list of IDs that all tabs share. */
-    list(kind: "places" | "told", owner: Owner): string[] {
+    list(kind: "places" | "told" | "folded", owner: Owner): string[] {
       const found = read(lasting, keyOf(kind, owner));
       return Array.isArray(found)
         ? found.filter((id) => typeof id === "string")
         : [];
     },
-    saveList(kind: "places" | "told", owner: Owner, ids: string[]) {
+    saveList(kind: "places" | "told" | "folded", owner: Owner, ids: string[]) {
       try {
         lasting().setItem(keyOf(kind, owner), JSON.stringify(ids));
       } catch {

@@ -22,6 +22,11 @@ test("on a laptop the whole menu is in view, and the person's name opens the res
     .locator(".sidebar")
     .evaluate((menu) => menu.scrollHeight - menu.clientHeight);
   expect(hidden).toBe(0);
+  const list = page.locator(".menu-scroll");
+  const more = await list.evaluate(
+    (box) => box.scrollHeight - box.clientHeight,
+  );
+  expect(more).toBe(0);
 
   // With the keyboard: open, choose, and Escape leads back.
   await accountButton(page).focus();
