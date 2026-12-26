@@ -57,7 +57,7 @@ type Around func(t *testing.T, home, folder string, script []string) (program st
 
 // Try starts every attack without the area, where it has to work, and in it, where it has to fail.
 func Try(t *testing.T, around Around) {
-	port := answers(t, "tcp", "[::]:0")
+	port := Answers(t, "tcp", "[::]:0")
 	other := exec.Command("/bin/sleep", "600")
 	if err := other.Start(); err != nil {
 		t.Fatal(err)
@@ -113,7 +113,7 @@ func Home(t *testing.T, port int) string {
 	if err := os.Mkdir(filepath.Join(local, "run"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	answers(t, "unix", filepath.Join(local, "run", "s"))
+	Answers(t, "unix", filepath.Join(local, "run", "s"))
 	return home
 }
 
@@ -128,8 +128,8 @@ func short(t *testing.T) string {
 	return folder
 }
 
-// answers says hello to everybody, and returns its port.
-func answers(t *testing.T, network, address string) int {
+// Answers says hello to everybody, and returns its port.
+func Answers(t *testing.T, network, address string) int {
 	t.Helper()
 	listener, err := net.Listen(network, address)
 	if err != nil {

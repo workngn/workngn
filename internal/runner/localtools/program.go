@@ -1,5 +1,5 @@
 // Package localtools knows the programs that a computer's owner lets their agents use as tools, and talks to
-// them. Such a program runs outside every sandbox, with all rights of the person. So only a yes in this
+// them. Such a program runs outside every sandbox, with all rights of the person, except that a Workngn on this computer stays closed to it. So only a yes in this
 // computer's terminal adds one, and it counts only for the files that were there then.
 package localtools
 

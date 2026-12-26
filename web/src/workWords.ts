@@ -37,7 +37,7 @@ export function workWords(work: Work): WorkWords {
     );
   if (work.files > 0)
     notes.push(
-      "Read the changes before you run them, because running them gives them your rights.",
+      "Read the changes before you run them, because running them gives them your rights. The code can then open everything that you can, also your messages.",
     );
   notes.push(...notOnBranch(work));
   notes.push(

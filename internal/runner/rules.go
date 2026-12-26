@@ -209,7 +209,7 @@ func (now rules) risk(name string) string {
 	case name == "Prepare with" && now.Prepare != "" && now.From == "":
 		return "The prepare command won't run until you also choose a branch. The one that is open could be an agent's work."
 	case name == "Prepare with" && now.Prepare != "":
-		return "The prepare command runs in every new copy with all your rights, outside the sandbox. It also starts the project's own scripts."
+		return "The prepare command runs in every new copy with all your rights, outside the sandbox. It also starts the project's own scripts. Only a Workngn on this same computer stays closed to it, and beside one, it can't use Docker or other programs for containers, or change what your terminal and your sign-in start. It can still change other files that you start later, such as Git hooks or programs in your home folder, and those then reach that Workngn too."
 	case name == "Commands" && len(now.Commands) > 0:
 		return "A permitted command can start any other, because the agent writes the files that it runs, for example the tests. " +
 			"The sandbox limits what they can do, but it isn't a perfect protection. Allow this only for projects and people you trust. " + macRisk

@@ -89,7 +89,7 @@ Agents can't work yet, but you can prepare this. [Connect your computer](/docs/a
 workbench-runner tools add Notes /path/to/program its arguments
 ```
 
-It shows the full path and every argument, and asks before it starts the program. **The program works with all your rights,** so add only what you trust. Everything it can do needs your approval at first.
+It shows the full path and every argument, and asks before it starts the program. **The program works with all your rights,** so add only what you trust. If Workngn itself runs on this same Mac, the program can't open its messages and can't use Docker or other programs for containers. It also can't change what your terminal and your sign-in start, such as `.zshrc`. It can still change other files that you start later, such as Git hooks, and those then reach your messages too. For all of these, run Workngn on [a server of your own](/docs/install/), on another computer. Everything it can do needs your approval at first.
 
 Run `workbench-runner tools` to list programs and `workbench-runner tools show <name>` to see one program's actions. To change one action, run `workbench-runner tools set <name> <action> <level>`. Replace `<name>` and `<action>` with the names from the list. For `<level>`, choose `allowed`, `approval` or `blocked`.
 
