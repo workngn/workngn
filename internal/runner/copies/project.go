@@ -119,6 +119,10 @@ func (r *run) settingsOf(folder string, more []string, args ...string) ([]string
 	return fields(out), err
 }
 
+// ErrNoName means that Git knows no name or email address for the commits. A new computer often has neither. It names
+// no path, so everybody may read it.
+var ErrNoName = errors.New(`Git on this computer doesn't know its owner's name and email address, and every commit needs both. The owner sets them there once: git config --global user.name "Ana Example" and git config --global user.email "ana@example.com"`)
+
 // takeSettings reads the person's own settings once. We take over their name and a few settings that
 // change how files are saved. None of these can start a program. It returns the files with personal
 // attributes.
@@ -147,7 +151,7 @@ func (r *run) takeSettings(found *record) (attributes []string, err error) {
 		}
 	}
 	if strings.TrimSpace(found.Author) == "" || strings.TrimSpace(found.Email) == "" {
-		return nil, errors.New("Git doesn't know who you are, so it can't save the agent's work. Set user.name and user.email first")
+		return nil, ErrNoName
 	}
 	if found.Large == "" {
 		found.Large = "lfs"
