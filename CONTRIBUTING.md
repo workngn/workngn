@@ -121,6 +121,7 @@ These are all the commands:
 | `make check-links` | Finds links to files and headings of this project that don't exist, also in comments. It takes a second |
 | `make check-builds` | Builds the finished server and the runner for every system that they are offered for |
 | `make check-image` | Builds the Docker image, starts it beside anything that runs already, and removes it again. It needs Docker, so `make check` leaves it out |
+| `make check-descriptions` | Tests the rules for the texts of issues and pull requests. `node scripts/check-description.mjs` checks one text, and [AGENTS.md](AGENTS.md#hand-it-in) shows how |
 | `make test` | Runs every Go test |
 | `(cd web && pnpm vitest run)` | Runs the tests of the page |
 | `make e2e` | Tests the whole product in a real browser: two people talk while one loses the connection. It uses the same browsers as `make check` |
@@ -145,7 +146,7 @@ The first line of a commit says what people can do now, such as "Give each visit
 Every change reaches `main` through a pull request:
 
 1. Push your branch, and open a pull request with one topic. Its title becomes the first line of the commit. If people can notice the change, the title and the text say what they notice. The key changes of a release are picked from there.
-2. Look at the job "All checks". If it's red, the names of the other jobs say what failed.
+2. Look at the jobs "Description" and "All checks". The first one says what your text still misses. If the second is red, the names of the other jobs say what failed.
 3. When it's green, the pull request is merged as one commit. Nobody pushes to `main` directly. [How we work](docs/how-we-work.md) says who merges what.
 
 Never name a tool or an AI as author, neither in a commit nor in a pull request. The [team rules](docs/team-rules.md) say the rest.

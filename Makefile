@@ -1,7 +1,7 @@
 # Short names for common commands. Run them from this folder, for example: make test
 
 .PHONY: dev build start stop test e2e desktop-check fmt generate web-libraries \
-	check check-links check-go check-generated check-go-tests check-web check-builds check-browser check-image
+	check check-links check-descriptions check-go check-generated check-go-tests check-web check-builds check-browser check-image
 
 # One after another, also with "make -j", because the parts share a database and folders.
 .NOTPARALLEL:
@@ -29,13 +29,18 @@ stop:
 
 # Run every check, in this order. It stops at the first problem. GitHub calls the same parts, side by side:
 # .github/workflows/check.yml. So put a new check into one of the parts, and both have it.
-check: check-links check-go check-generated check-go-tests check-web check-builds check-browser
+check: check-links check-descriptions check-go check-generated check-go-tests check-web check-builds check-browser
 	@echo "Every check passed."
 
 # Every change can break a link, also one that touches only a page. So GitHub runs this part each time.
 check-links:
 	@echo "== Links between files, guides and notes of versions"
 	@node scripts/check-links.mjs
+
+# The rules for the texts of issues and pull requests, and whether our templates still fit them.
+check-descriptions:
+	@echo "== Rules for issues and pull requests"
+	@node --test --test-reporter=dot scripts/check-description.test.mjs
 
 check-go:
 	@echo "== Versions"

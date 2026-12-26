@@ -1,0 +1,41 @@
+# Looks whether the text of a pull request says what a reader needs. It also runs when somebody changes only the text
+# or a label, takes seconds, and doesn't start the other checks again. scripts/check-description.mjs has the rules.
+name: Description
+
+on:
+  pull_request: # never pull_request_target, which would give more rights to code from outside
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+
+# It can read and change nothing.
+permissions:
+  contents: read
+  pull-requests: read
+
+# No run stops another one, because a stopped run looks like a failed check. Each takes seconds and reads the newest text.
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  description:
+    name: Description
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the commit before is main without the change
+      # The title, the text and the names come from strangers. So they never stand in this file as ${{ }}, but only in
+      # the answer of GitHub's API, as data. It's also the newest text, when somebody starts an old run again.
+      - name: Is everything there?
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/pulls/$NUMBER" >"$RUNNER_TEMP/pull.json"
+          # The rules of main count, so that a change can't loosen them for itself.
+          git show HEAD^1:scripts/check-description.mjs >"$RUNNER_TEMP/check.mjs" 2>/dev/null ||
+            cp scripts/check-description.mjs "$RUNNER_TEMP/check.mjs"
+          node "$RUNNER_TEMP/check.mjs" pr "$RUNNER_TEMP/pull.json" --base HEAD^1 | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.pull_request.number }}

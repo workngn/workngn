@@ -1,0 +1,52 @@
+# GitHub can't refuse an issue. So the label "ready" is the gate: nobody starts without it, and an issue that says too
+# little loses it again, with one comment that says what is missing. scripts/check-description.mjs has the rules.
+name: Issues
+
+on:
+  issues: # GitHub takes this file and the program from main, never from somebody's branch
+    types: [opened, edited, reopened, labeled]
+
+permissions: {}
+
+# One after the other, so that there is never a second comment.
+concurrency:
+  group: issue-${{ github.event.issue.number }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  issue:
+    name: Can somebody start with it?
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    # Besides the release, no other job may change what people see on GitHub. A test in deploy/release_test.go allows
+    # this one right, and only while nothing but an issue starts this file.
+    permissions:
+      contents: read
+      issues: write # for the label and the one comment
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      # The issue comes from strangers. So nothing of it stands here as ${{ }}, except its number. The program's answer
+      # has only two known words, a number, and sentences of ours.
+      - run: |
+          cd "$RUNNER_TEMP"
+          gh api "repos/$GITHUB_REPOSITORY/issues/$NUMBER" >issue.json
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments?per_page=100" >comments.json
+          node "$GITHUB_WORKSPACE/scripts/check-description.mjs" decide issue.json comments.json --comment comment.json | tee answer.txt
+          comment=$(sed -n 's/^comment=//p' answer.txt)
+          case $comment in
+          none) ;;
+          new) gh api --silent "repos/$GITHUB_REPOSITORY/issues/$NUMBER/comments" --input comment.json ;;
+          *) gh api --silent -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$comment" --input comment.json ;;
+          esac
+          if grep -qx remove=true answer.txt; then
+            gh api --silent -X DELETE "repos/$GITHUB_REPOSITORY/issues/$NUMBER/labels/ready"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUMBER: ${{ github.event.issue.number }}

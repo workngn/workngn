@@ -283,6 +283,10 @@ func TestReleaseRights(t *testing.T) {
 			if filepath.Base(name) == "codeql.yml" {
 				code = strings.Replace(code, "\n      security-events: write\n", "\n", 1)
 			}
+			// This one takes a label away and leaves a comment. Only an issue may start it, never a pull request or a comment.
+			if filepath.Base(name) == "issues.yml" && strings.Contains(code, "\non:\n  issues:\n    types: [opened, edited, reopened, labeled]\n\npermissions: {}\n") {
+				code = strings.Replace(code, "\n      issues: write\n", "\n", 1)
+			}
 			if strings.Contains(code, ": write") {
 				t.Errorf("%s can write", name)
 			}
