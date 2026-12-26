@@ -2,7 +2,7 @@
 
 What Workngn stands for, how it speaks, and what every screen must do. Anyone who writes a text or changes a page follows this. The look itself, as code, is in [web/src/design](../web/src/design/README.md).
 
-Write the name "Workngn": one word, with only the first letter as a capital. Names in the code, commands, folders and the database stay `workbench`, the project's older name.
+Write the name "Workngn": one word, with only the first letter as a capital. The command for a computer is `workngn-runner`. Names in the code, of folders and of the database stay `workbench`, the project's older name, and so does the folder with the runner's settings, `workbench-runner`.
 
 ## What we stand for
 

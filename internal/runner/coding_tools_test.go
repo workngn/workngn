@@ -252,7 +252,7 @@ func TestTheAppConnectsCodingTools(t *testing.T) {
 	}
 	all = lines()
 	at := slices.IndexFunc(all, func(one map[string]any) bool { return one["kind"] == "codingTools" })
-	if at < 0 || len(all[at]["list"].([]any)) != 3 || strings.Contains(fmt.Sprint(all[at]), "workbench-runner") {
+	if at < 0 || len(all[at]["list"].([]any)) != 3 || strings.Contains(fmt.Sprint(all[at]), "workngn-runner") {
 		t.Errorf("%v", all)
 	}
 }
@@ -261,7 +261,7 @@ func TestTheAppConnectsCodingTools(t *testing.T) {
 func TestConnectingNamesTheRightRunner(t *testing.T) {
 	original := buildinfo.Version
 	t.Cleanup(func() { buildinfo.Version = original })
-	for version, name := range map[string]string{"0.1.0": "workbench-runner", "0.1.0-beta.1": "workbench-runner-beta", "0.1.0-canary.1": "workbench-runner-canary"} {
+	for version, name := range map[string]string{"0.1.0": "workngn-runner", "0.1.0-beta.1": "workngn-runner-beta", "0.1.0-canary.1": "workngn-runner-canary"} {
 		buildinfo.Version = version
 		w := connected(t)
 		w.install(t, "git", "claude")

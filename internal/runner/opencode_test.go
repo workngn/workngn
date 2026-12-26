@@ -123,7 +123,7 @@ func TestOpenCodeNeedsAYes(t *testing.T) {
 	if _, err := w.rules(true, "main", "", "", "", "", "", "", "yes", "no", "yes"); err != nil { // Codex, and not OpenCode
 		t.Fatal(err)
 	}
-	refused("workbench-runner rules APP --change")
+	refused("workngn-runner rules APP --change")
 	w.runner.codexOn = false
 	w.allowOpenCode()
 	w.runner.openCodeOn = false
@@ -132,7 +132,7 @@ func TestOpenCodeNeedsAYes(t *testing.T) {
 	if err := w.runner.ForgetOpenCodeAI(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	refused("workbench-runner opencode <address> <model>")
+	refused("workngn-runner opencode <address> <model>")
 	if copies, _ := filepath.Glob(filepath.Join(w.runner.home, "workbench-runs", "*")); len(copies) > 0 {
 		t.Error(copies)
 	}

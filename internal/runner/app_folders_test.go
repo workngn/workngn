@@ -30,7 +30,7 @@ func (w *session) ending() (reason, text string) {
 	if last["kind"] != "ended" || (err == nil) != (reason == "done" || reason == "stopped") {
 		w.t.Errorf("err=%v %v", err, all)
 	}
-	if strings.Contains(text, "workbench-runner") || strings.Contains(text, "window") {
+	if strings.Contains(text, "workngn-runner") || strings.Contains(text, "window") {
 		w.t.Errorf("this is for a terminal: %s", text)
 	}
 	return reason, text

@@ -330,7 +330,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Working copy (F4.7)**
 - Each new attempt starts on its own Git branch and in its own folder. A follow-up uses the earlier branch and can reuse its folder. The person's own files are never touched.
 - The agent never pushes or merges.
-- The folder is removed 7 days after the ticket is Done or Cancelled. The branch is kept. A folder with work that is on no branch, or with files that a person changed there, stays. `workbench-runner copies` lists all folders and how much room they use, and with `--remove` it removes one. It asks before work goes that is on no branch.
+- The folder is removed 7 days after the ticket is Done or Cancelled. The branch is kept. A folder with work that is on no branch, or with files that a person changed there, stays. `workngn-runner copies` lists all folders and how much room they use, and with `--remove` it removes one. It asks before work goes that is on no branch.
 - The ticket names the branch. It warns about changed files that Git would start by itself, and says which files aren't on the branch. If the work couldn't be saved, it says on which computer it still is.
 
 **What the agent receives (F4.8, F4.10)**

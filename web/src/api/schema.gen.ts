@@ -3517,7 +3517,7 @@ export interface components {
             channel?: components["schemas"]["RunnerChannel"];
         };
         /**
-         * @description Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workbench-runner-beta. Missing for every other one
+         * @description Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workngn-runner-beta. Missing for every other one
          * @enum {string}
          */
         RunnerChannel: "beta" | "canary" | "pull";

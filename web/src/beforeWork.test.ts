@@ -58,7 +58,7 @@ test("without a computer, that comes first", () => {
 test("a computer that is offline", () => {
   expect(steps({ status: "offline" })).toEqual([
     "done: Connect a computer",
-    "next: Bring the computer online: workbench-runner run",
+    "next: Bring the computer online: workngn-runner run",
     "done: Install Git and Claude Code",
     "done: Approve a folder for a project",
     "done: Save an API key for Claude Code",
@@ -88,7 +88,7 @@ test("a version that can't use Claude Code yet asks for nothing about it", () =>
 test("a folder that was removed doesn't count", () => {
   for (const folders of [[], [{ ...folder, removed: true }]]) {
     expect(steps({}, folders)[3]).toMatch(
-      /^next: Approve a folder for a project: .*: workbench-runner allow PAY \.$/,
+      /^next: Approve a folder for a project: .*: workngn-runner allow PAY \.$/,
     );
   }
 });
@@ -102,20 +102,20 @@ test("the command names a real project, first one without a folder", () => {
     expect.stringMatching(`“This Computer…”.*top folder of ${name}'s main`);
   expect(words([project], [])).toEqual([
     app("Checkout"),
-    "workbench-runner allow PAY .",
+    "workngn-runner allow PAY .",
   ]);
   expect(words([project, other], [folder])).toEqual([
     app("Web app"),
-    "workbench-runner allow APP .",
+    "workngn-runner allow APP .",
   ]);
   expect(words([project], [folder])).toEqual([]);
   expect(words([project, other], [])).toEqual([
     app("Checkout"),
-    "workbench-runner allow PAY .",
+    "workngn-runner allow PAY .",
     "For another project, use its prefix in the top folder of its main Git copy.",
   ]);
   expect(words([], [])).toEqual(["Create a project first."]);
-  expect(words(undefined, []).join()).not.toContain("workbench-runner");
+  expect(words(undefined, []).join()).not.toContain("workngn-runner");
 });
 
 test("inside the app, nobody is sent to a terminal", () => {
@@ -133,7 +133,7 @@ test("inside the app, nobody is sent to a terminal", () => {
 test("the key comes last, and only if the runner can keep one", () => {
   const missing = but({ key: "missing" });
   expect(steps(missing)[4]).toBe(
-    "next: Save an API key for Claude Code: workbench-runner key",
+    "next: Save an API key for Claude Code: workngn-runner key",
   );
   expect(steps(missing, [])[4]).toBe("later: Save an API key for Claude Code");
   expect(steps(but({ key: "unknown" }))[4]).toMatch(/^next/);
@@ -142,8 +142,8 @@ test("the key comes last, and only if the runner can keep one", () => {
 
 test("the commands name the runner that this computer has", () => {
   for (const [channel, name] of [
-    ["beta", "workbench-runner-beta"],
-    ["canary", "workbench-runner-canary"],
+    ["beta", "workngn-runner-beta"],
+    ["canary", "workngn-runner-canary"],
   ] as const) {
     expect(steps({ channel, status: "offline" })[1]).toContain(`: ${name} run`);
     expect(steps({ channel }, [])[3]).toContain(`: ${name} allow PAY .`);

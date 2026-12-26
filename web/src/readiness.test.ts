@@ -80,7 +80,7 @@ test("the API key", () => {
     expect(said(but({ key }))).toBe(`${good}Checked 14:02`);
   }
   expect(said(but({ key: "missing" }))).toBe(
-    `${good}There's no API key for Claude Code yet. To save one, type this on the computer: workbench-runner key Checked 14:02`,
+    `${good}There's no API key for Claude Code yet. To save one, type this on the computer: workngn-runner key Checked 14:02`,
   );
   for (const key of ["unknown", "locked"]) {
     expect(said(but({ key }))).toContain("couldn't check whether");

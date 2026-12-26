@@ -120,7 +120,7 @@ func TestKimiNeedsTwoYeses(t *testing.T) {
 	if err := keys.Delete(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	refused("workbench-runner kimi key")
+	refused("workngn-runner kimi key")
 	if found := w.runner.lookForKimi(t.Context()); found.State != api.ToolFound {
 		t.Errorf("without a key: %+v", found)
 	}

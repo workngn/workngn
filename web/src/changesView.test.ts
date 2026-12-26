@@ -16,7 +16,7 @@ test("the deletion notice can receive focus without adding a Tab stop", () => {
       agent: "Claude",
       computer: "Laptop",
       branch: "",
-      runner: "workbench-runner",
+      runner: "workngn-runner",
       api: { list: vi.fn(), file: vi.fn(), remove: vi.fn() },
       live: createLive("", "1", "2", vi.fn()),
     }),

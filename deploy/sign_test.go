@@ -37,7 +37,7 @@ esac`,
 "notarytool log") echo "the runner has no time" ;;
 esac`,
 		"Workngn.app/Contents/MacOS/workngn":          "",
-		"Workngn.app/Contents/MacOS/workbench-runner": "",
+		"Workngn.app/Contents/MacOS/workngn-runner": "",
 	} {
 		path := filepath.Join(folder, name)
 		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
@@ -67,7 +67,7 @@ func TestSignedAppIsChecked(t *testing.T) {
 		"SPCTL_ENDS=3":                         "the Mac would refuse",
 		"SPCTL=source=Developer ID":            "Apple hasn't checked",
 		"SPCTL=override=security disabled":     "protection of this Mac is off",
-		"RUNNER_FLAGS=adhoc":                   "workbench-runner lacks the hardened runtime",
+		"RUNNER_FLAGS=adhoc":                   "workngn-runner lacks the hardened runtime",
 		"ENTITLEMENTS=get-task-allow":          "lets other programs look into it",
 		"TIME=Signed Time=26 Dec 2026":         "has no time from Apple",
 		"AUTHORITY=Apple Development: Example": "isn't signed with a \"Developer ID Application\"",
@@ -86,7 +86,7 @@ func TestSignedRunnerIsChecked(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(folder, name), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(folder, name, "workbench-runner"), nil, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(folder, name, "workngn-runner"), nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	archive := filepath.Join(folder, name+".tar.gz")
@@ -129,7 +129,7 @@ func TestRunnersAreSigned(t *testing.T) {
 		}
 		for _, file := range files {
 			content, mode := []byte("a text"), os.FileMode(0o644)
-			if file == "workbench-runner" {
+			if file == "workngn-runner" {
 				content, mode = program, 0o755
 			}
 			if err := os.WriteFile(filepath.Join(folder, name, file), content, mode); err != nil {
@@ -150,7 +150,7 @@ func TestRunnersAreSigned(t *testing.T) {
 		out, err := command.CombinedOutput()
 		return string(out), err
 	}
-	texts := []string{"LICENSE", "LICENSES-OF-OTHERS.txt", "README.md", "workbench-runner"}
+	texts := []string{"LICENSE", "LICENSES-OF-OTHERS.txt", "README.md", "workngn-runner"}
 	if said, err := sign(pack(append(texts, "another")...)); err == nil || !strings.Contains(said, "doesn't hold what a runner's archive holds") {
 		t.Errorf("another file was packed too: %s", said)
 	}
@@ -165,7 +165,7 @@ func TestRunnersAreSigned(t *testing.T) {
 	if out, err := exec.Command("tar", "-xzf", signed, "-C", filepath.Join(folder, "signed")).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	program := filepath.Join(folder, "signed", name, "workbench-runner")
+	program := filepath.Join(folder, "signed", name, "workngn-runner")
 	says, err := exec.Command("codesign", "-dvv", program).CombinedOutput()
 	if err != nil || !strings.Contains(string(says), "runtime)") {
 		t.Errorf("no hardened runtime: %v, %s", err, says)

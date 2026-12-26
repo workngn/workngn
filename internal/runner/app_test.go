@@ -192,7 +192,7 @@ func TestTheAppHearsWhyItEnded(t *testing.T) {
 			if last["kind"] != "ended" || last["reason"] != one.reason || text == "" {
 				t.Errorf("%v", all)
 			}
-			if strings.Contains(text, "workbench-runner") || strings.Contains(text, "--") || strings.Contains(text, "window") {
+			if strings.Contains(text, "workngn-runner") || strings.Contains(text, "--") || strings.Contains(text, "window") {
 				t.Errorf("this is for a terminal: %s", text)
 			}
 			if computer, _ := w.runner.store.load(); one.reason == "unfinished" && !strings.Contains(text, computer.Server) {

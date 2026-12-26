@@ -57,13 +57,18 @@ type Runner struct {
 	transport http.RoundTripper // nil is the normal one. A test uses its own
 }
 
-// ProgramName is also the settings folder, so Beta, Canary and the test builds of pull requests keep their own settings.
-// The package keyplaces knows all of these folders.
-func ProgramName() string {
+// ProgramName is what people type. Beta, Canary and the test builds of pull requests have names of their own.
+func ProgramName() string { return ofChannel("workngn-runner") }
+
+// settingsFolder has the project's older name, because computers that are connected keep their settings there. Another
+// name would lose their connection and the work of their agents. The package keyplaces knows all of these folders.
+func settingsFolder() string { return ofChannel("workbench-runner") }
+
+func ofChannel(name string) string {
 	if channel := buildinfo.Channel(); channel != "" {
-		return "workbench-runner-" + channel
+		return name + "-" + channel
 	}
-	return "workbench-runner"
+	return name
 }
 
 // New returns a Runner that keeps its file in the person's settings folder.
@@ -78,7 +83,7 @@ func New(in io.Reader, out io.Writer) (*Runner, error) {
 	}
 	return &Runner{
 		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), kimiOn: tool.KimiIsOn(), openCodeOn: tool.OpenCodeIsOn(),
-		store: store{filepath.Join(folder, ProgramName())}, home: home, apps: appFolders(home), in: in, out: out,
+		store: store{filepath.Join(folder, settingsFolder())}, home: home, apps: appFolders(home), in: in, out: out,
 		every: 2 * time.Second, tries: 15, limit: 10 * time.Second, find: exec.LookPath, wake: make(chan struct{}, 1), Timing: normal,
 	}, nil
 }

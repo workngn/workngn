@@ -102,14 +102,14 @@ for system in darwin linux; do
 		echo "== The runner for $shown, $processor"
 		name="workngn-runner-$version-$shown-$processor"
 		mkdir "$work/$name"
-		build runner "$system" "$processor" "$work/$name/workbench-runner"
+		build runner "$system" "$processor" "$work/$name/workngn-runner"
 		cp "$work/new/LICENSE" "$work/$name/LICENSE"
 		licenses runner "$system" "$processor" "$work/$name/LICENSES-OF-OTHERS.txt"
 		cp "$work/new/deploy/runner.md" "$work/$name/README.md"
-		pack "$name" workbench-runner
+		pack "$name" workngn-runner
 		if [ "$system/$processor" = "$(go env GOOS)/$(go env GOARCH)" ]; then
-			said=$("$work/$name/workbench-runner" version)
-			[ "$said" = "workbench-runner $version" ] || fail "the runner calls itself: $said"
+			said=$("$work/$name/workngn-runner" version)
+			[ "$said" = "workngn-runner $version" ] || fail "the runner calls itself: $said"
 		fi
 	done
 done

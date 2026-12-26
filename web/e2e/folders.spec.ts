@@ -29,7 +29,7 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   await expect(main(bo)).toContainText(
     "the top folder of Web app's main Git copy",
   );
-  await expect(main(bo)).toContainText("workbench-runner allow APP .");
+  await expect(main(bo)).toContainText("workngn-runner allow APP .");
   await expect(bo.button("Copy the command").last()).toBeVisible();
   await openAgents(ana);
   await link(ana, "Claude").click();
@@ -103,15 +103,15 @@ test("on a computer with Workngn Beta, the commands name its runner", async ({
 
   await link(bo, "Computers").click();
   await link(bo, "Connect a computer").click();
-  await expect(main(bo)).toContainText("workbench-runner-beta connect http");
+  await expect(main(bo)).toContainText("workngn-runner-beta connect http");
   await expect(main(bo)).toContainText(
-    "With Workngn or Workngn Canary, the command begins with workbench-runner or workbench-runner-canary.",
+    "With Workngn or Workngn Canary, the command begins with workngn-runner or workngn-runner-canary.",
   );
   const runner = newRunner();
   runner.installClaude("pretend"); // without one, the steps say to install it first
   await connectComputer(bo, runner);
   await createAgent(bo, "Claude");
-  const approve = main(bo).getByText("workbench-runner-beta allow APP .");
+  const approve = main(bo).getByText("workngn-runner-beta allow APP .");
   await expect(approve).toHaveCount(2); // in the steps, and below the folders
-  await expect(main(bo)).not.toContainText("workbench-runner allow");
+  await expect(main(bo)).not.toContainText("workngn-runner allow");
 });

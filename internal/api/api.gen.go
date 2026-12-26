@@ -2808,7 +2808,7 @@ type CodingTool string
 
 // Computer defines model for Computer.
 type Computer struct {
-	// Channel Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workbench-runner-beta. Missing for every other one
+	// Channel Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workngn-runner-beta. Missing for every other one
 	Channel    *RunnerChannel `json:"channel,omitempty"`
 	Id         string         `json:"id"`
 	LastSeenAt time.Time      `json:"lastSeenAt"`
@@ -4385,7 +4385,7 @@ type RunPreview struct {
 	// BlockedBy The open tickets that block a run's ticket, so that it waits. Missing if there are none
 	BlockedBy *RunBlockers `json:"blockedBy,omitempty"`
 
-	// Channel Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workbench-runner-beta. Missing for every other one
+	// Channel Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workngn-runner-beta. Missing for every other one
 	Channel *RunnerChannel `json:"channel,omitempty"`
 
 	// ComputerName Empty if the agent has no computer at the moment
@@ -4634,7 +4634,7 @@ type RunWork struct {
 // RunWorkOnlyInFolder Why the work never gets onto a branch. secrets_lost means that the program on the computer ended after it got the agent's secrets, so it can't look for them in the files any more. Missing if the work is saved, or if the computer tries again
 type RunWorkOnlyInFolder string
 
-// RunnerChannel Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workbench-runner-beta. Missing for every other one
+// RunnerChannel Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose program has another name, such as workngn-runner-beta. Missing for every other one
 type RunnerChannel string
 
 // RunnerChoice defines model for RunnerChoice.

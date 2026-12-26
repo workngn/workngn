@@ -91,8 +91,8 @@ func TestCheckOpenCodeAdvice(t *testing.T) {
 		name, service, want string
 		on                  bool
 	}{
-		{"no service", "", "Found OpenCode. Choose an AI service for it: workbench-runner opencode <address> <model>", true},
-		{"no company key", `{"address":"https://api.openai.com/v1","model":"gpt-6.1-sol"}`, "Found OpenCode. Enter the API key for OpenAI: workbench-runner opencode key openai", true},
+		{"no service", "", "Found OpenCode. Choose an AI service for it: workngn-runner opencode <address> <model>", true},
+		{"no company key", `{"address":"https://api.openai.com/v1","model":"gpt-6.1-sol"}`, "Found OpenCode. Enter the API key for OpenAI: workngn-runner opencode key openai", true},
 		{"off", "", "Found OpenCode, but agents in Workngn can't use it yet.", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

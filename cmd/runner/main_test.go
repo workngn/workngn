@@ -22,7 +22,7 @@ func TestMain(m *testing.M) {
 func TestVersionCommand(t *testing.T) {
 	var out bytes.Buffer
 	code := run(t.Context(), []string{"version"}, nil, &out, io.Discard)
-	if code != 0 || out.String() != "workbench-runner dev\n" {
+	if code != 0 || out.String() != "workngn-runner dev\n" {
 		t.Fatalf("code=%d out=%q", code, out.String())
 	}
 }
@@ -38,7 +38,7 @@ func TestUnknownCommand(t *testing.T) {
 func TestHelp(t *testing.T) {
 	for _, word := range []string{"help", "--help", "-h"} {
 		var out, errOut bytes.Buffer
-		if code := run(t.Context(), []string{word}, nil, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "usage: workbench-runner") || errOut.Len() > 0 {
+		if code := run(t.Context(), []string{word}, nil, &out, &errOut); code != 0 || !strings.HasPrefix(out.String(), "usage: workngn-runner") || errOut.Len() > 0 {
 			t.Errorf("%s: code=%d out=%q err=%q", word, code, out.String(), errOut.String())
 		}
 	}
@@ -47,7 +47,7 @@ func TestHelp(t *testing.T) {
 func TestNoCommand(t *testing.T) {
 	var errOut bytes.Buffer
 	code := run(t.Context(), nil, nil, io.Discard, &errOut)
-	if code != 2 || !strings.Contains(errOut.String(), "usage: workbench-runner") {
+	if code != 2 || !strings.Contains(errOut.String(), "usage: workngn-runner") {
 		t.Fatalf("code=%d err=%q", code, errOut.String())
 	}
 }

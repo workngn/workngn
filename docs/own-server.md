@@ -108,15 +108,15 @@ Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker comp
 
 ## The runner, for agents
 
-To connect a computer from the browser, you need `workbench-runner` on it. On "Connect a computer", open "How to get the runner". For a numbered release it links the release with the same version and lists its Mac and Linux files, such as `workngn-runner-0.1.0-macos-arm64.tar.gz`. `SHA256SUMS` is there too. [The runner's own guide](../deploy/runner.md) is in each file.
+To connect a computer from the browser, you need `workngn-runner` on it. On "Connect a computer", open "How to get the runner". For a numbered release it links the release with the same version and lists its Mac and Linux files, such as `workngn-runner-0.1.0-macos-arm64.tar.gz`. `SHA256SUMS` is there too. [The runner's own guide](../deploy/runner.md) is in each file.
 
 **Without such a file,** build it on the computer itself, from a folder with the [code](#build-it-from-the-code), with [Go](https://go.dev/dl/):
 
 ```bash
-go build -o bin/workbench-runner ./cmd/runner
+go build -o bin/workngn-runner ./cmd/runner
 ```
 
-Use the full path to `bin/workbench-runner` in place of `workbench-runner`. This build can connect your computer but can't start a real coding tool.
+Use the full path to `bin/workngn-runner` in place of `workngn-runner`. This build can connect your computer but can't start a real coding tool.
 
 ## Settings
 

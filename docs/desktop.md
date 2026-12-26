@@ -130,7 +130,7 @@ They are three apps from the same code, and can stand beside each other. **The e
 | Identifier, and so its settings and sign-in | `ai.workngn.desktop` | `ai.workngn.desktop.beta` | `ai.workngn.desktop.canary` |
 | Links | `workngn://` | `workngn-beta://` | `workngn-canary://` |
 | The runner's folder, with the computer's key, copies and limits | `workbench-runner` | `workbench-runner-beta` | `workbench-runner-canary` |
-| The runner's program | `workbench-runner` | `workbench-runner-beta` | `workbench-runner-canary` |
+| The runner's program | `workngn-runner` | `workngn-runner-beta` | `workngn-runner-canary` |
 | Installer for the Mac | `Workngn-…` | `Workngn-Beta-…` | `Workngn-Canary-…` |
 | Installer for Windows | `Workngn_…` | `Workngn-Beta_…` | `Workngn-Canary_…` |
 | Its folder on Windows, in `%LOCALAPPDATA%` | `Workngn` | `Workngn Beta` | `Workngn Canary` |

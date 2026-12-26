@@ -26,14 +26,14 @@ numbered= # for Tauri's settings, so that the app calls itself the same
 # nothing with it: another name, other settings, another runner. The same goes for the test
 # build of a pull request, whose number is the ending, so that nobody loses their own data by trying it. src/channel.rs
 # has the same names for the app itself.
-app=Workngn program=workngn runner=workbench-runner server=workngn-server channel= icons=
+app=Workngn program=workngn runner=workngn-runner server=workngn-server channel= icons=
 case $version in
 *-beta.*) app="Workngn Beta" channel=beta ;;
 *-canary.*) app="Workngn Canary" channel=canary ;;
 *-pull.*) app="Workngn Pull Request ${version##*.}" channel=pull icons=canary ;;
 esac
 if [ -n "$channel" ]; then
-  program=workngn-$channel runner=workbench-runner-$channel server=workngn-server-$channel
+  program=workngn-$channel runner=workngn-runner-$channel server=workngn-server-$channel
   from=${icons:-$channel} icons=
   for icon in 32x32.png 128x128.png 128x128@2x.png icon.icns icon.ico; do icons+="${icons:+,}\"icons/$from/$icon\""; done
   numbered+=",\"productName\":\"$app\",\"identifier\":\"ai.workngn.desktop.$channel\",\"mainBinaryName\":\"$program\""

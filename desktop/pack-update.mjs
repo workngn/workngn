@@ -21,7 +21,7 @@ export function pack(app, folder) {
   const end = channel ? `-${channel}` : "";
   const kinds = [
     `MacOS/workngn${end}`,
-    `MacOS/workbench-runner${end}`,
+    `MacOS/workngn-runner${end}`,
     `MacOS/workngn-server${end}`,
     "Resources/postgres/bin/postgres",
   ]

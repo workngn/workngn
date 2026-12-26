@@ -52,7 +52,7 @@ if [[ $(basename "$file") == workngn-runner-*.tar.gz ]]; then
   mkdir "$work/runner"
   tar -xzf "$file" -C "$work/runner"
   all_programs "$work/runner"
-  runner=("$work"/runner/*/workbench-runner)
+  runner=("$work"/runner/*/workngn-runner)
   [ "$programs" = 1 ] && [ -f "${runner[0]}" ] || no "it doesn't hold exactly the runner"
   echo "$(basename "$file"): the runner has the right signature and the hardened runtime."
   from_apple
