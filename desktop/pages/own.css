@@ -47,10 +47,52 @@ main > .w-wordmark {
   object-fit: cover;
   object-position: 0 85%;
 }
+/* These two pages hold more, and still fit into the window. */
+#places .w-scene,
+#name .w-scene {
+  height: 6rem;
+}
 @media (max-height: 29rem) {
   .w-scene {
     display: none;
   }
+}
+/* The two places: each answer has its own field, and the whole field can be clicked. */
+#places .w-one-of {
+  justify-items: stretch;
+  gap: 0.625rem;
+  margin: 0;
+}
+#places .w-one-of-choice {
+  padding: 0.75rem 0.875rem;
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+}
+#places .w-one-of-choice:has(:checked) {
+  border-color: var(--w-action);
+  background: var(--w-action-soft);
+}
+#places .w-one-of-choice:has(:focus-visible) {
+  outline: 2px solid var(--w-focus);
+  outline-offset: 2px;
+}
+#places .w-one-of-choice input:focus-visible {
+  outline: none;
+}
+#places .w-one-of-choice:has(:disabled) {
+  cursor: default;
+}
+#places .w-one-of-choice > span,
+#places .w-one-of-choice > span > :not([hidden]) {
+  display: block;
+}
+#places .w-one-of-choice:has(:disabled) strong,
+#places .w-one-of-choice > span > span {
+  color: var(--w-quiet);
+}
+#places #p-later {
+  margin-top: 0.25rem;
+  font-weight: var(--w-weight-strong);
 }
 .address {
   overflow-wrap: anywhere;

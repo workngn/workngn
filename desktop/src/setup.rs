@@ -1,6 +1,7 @@
 //! Whether agents have what they need on this computer: Git and Claude Code. The runner looks, also before the
 //! computer is connected. The app only says it, with what to do about each problem.
 use crate::{
+    channel,
     computer::{self, End, Message, OpenCode, cut, plain},
     shell,
 };
@@ -126,7 +127,7 @@ pub fn look(app: &AppHandle, note: String) {
     let app = app.clone();
     thread::spawn(move || {
         let mut found = None;
-        let end = computer::run(&["check", "--app"], |input| app.state::<Setup>().with(|i| i.input = input), |message| {
+        let end = computer::run(channel::RUNNER, &["check", "--app"], |input| app.state::<Setup>().with(|i| i.input = input), |message| {
             if message.kind == "tools" {
                 found = Some(read(&message));
             }

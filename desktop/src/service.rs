@@ -1,6 +1,7 @@
 //! The window for the AI service of OpenCode: its address and the model. The runner checks and
 //! saves both, so the app and the terminal can't differ. The page of a server can't open it, type into it or say yes.
 use crate::{
+    channel,
     computer::{self, End, Message, cut},
     shell,
 };
@@ -192,7 +193,7 @@ fn work(app: &AppHandle, what: impl FnOnce(&AppHandle) -> String + Send + 'stati
 
 fn talk(app: &AppHandle, words: &[&str], hear: impl FnMut(Message)) -> End {
     // The input stays open until the runner has ended, because a closed one means stop.
-    computer::run(words, |input| app.state::<Service>().with(|i| i.input = input), hear)
+    computer::run(channel::RUNNER, words, |input| app.state::<Service>().with(|i| i.input = input), hear)
 }
 
 fn tell(inside: &mut Inside, line: &str) {

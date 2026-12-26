@@ -21,13 +21,13 @@ numbered= # for Tauri's settings, so that the app calls itself the same
 [ "$version" = dev ] || numbered="\"version\":\"$version\""
 # The ending of the number decides which app this is. Workngn Beta and Workngn Canary stand beside Workngn, and share
 # nothing with it: another name, other settings, another runner. src/channel.rs has the same names for the app itself.
-app=Workngn program=workngn runner=workbench-runner channel=
+app=Workngn program=workngn runner=workbench-runner server=workngn-server channel=
 case $version in
 *-beta.*) app="Workngn Beta" channel=beta ;;
 *-canary.*) app="Workngn Canary" channel=canary ;;
 esac
 if [ -n "$channel" ]; then
-  program=workngn-$channel runner=workbench-runner-$channel
+  program=workngn-$channel runner=workbench-runner-$channel server=workngn-server-$channel
   icons=
   for icon in 32x32.png 128x128.png 128x128@2x.png icon.icns icon.ico; do icons+="${icons:+,}\"icons/$channel/$icon\""; done
   numbered+=",\"productName\":\"$app\",\"identifier\":\"ai.workngn.desktop.$channel\",\"mainBinaryName\":\"$program\""
@@ -55,7 +55,7 @@ runner() {
   MINGW*x86_64) system=x86_64-pc-windows-msvc ;;
   *) echo "The app can't be built on this system yet."; exit 1 ;;
   esac
-  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/$runner-$system$exe" "$2")
+  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/${3:-$runner}-$system$exe" "$2")
 }
 clean() {
   local program account # "name" is the certificate's
@@ -78,6 +78,8 @@ clean() {
     fi
   done
 }
+# "yes" once the server for one person is packed into the app, and "later" where it doesn't work yet: src/local.rs.
+unset WORKNGN_LOCAL
 command -v cargo >/dev/null || { echo "Rust is missing. See docs/desktop.md."; exit 1; }
 [ "${1:-app}" = test ] || [ -d tool/node_modules ] || { echo "Tauri's tool is missing. See docs/desktop.md."; exit 1; }
 export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$PWD/target}
@@ -154,6 +156,9 @@ app | installer)
 # It never comes to the front, and nobody sees it: src/quiet.rs. With "front" it does, for test/front.mjs alone.
 attack | front)
   runner pretend ./desktop/test/pretend
+  runner pretend ./desktop/test/pretend "$server" # the same program plays both
+  export WORKNGN_LOCAL=later
+  [ "$(uname)" != Darwin ] || WORKNGN_LOCAL=yes
   export WORKNGN_TEST_NOTICES=1 WORKNGN_TEST_CLICKS=test/clicks.js WORKNGN_TEST_FOLDER="/Test/a  b/שלום/עולם"
   unset WORKNGN_TEST_QUIET
   export WORKNGN_TEST_UPDATE_KEY= # none, so that no test ever asks our website
@@ -167,7 +172,7 @@ attack | front)
   fi
   [ "$1" = front ] || { export WORKNGN_TEST_QUIET=1; quiet=',"macOS":{"infoPlist":"test/quiet.plist"}'; }
   [ "$(uname)" = Darwin ] && pack="--bundles app" || pack=--no-bundle # the tests on Linux and Windows start the program itself
-  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/$runner\"]$quiet}}" -- --locked
+  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/$runner\",\"programs/pretend/$server\"]$quiet}}" -- --locked
   ;;
 test)
   unset WORKNGN_TEST_UPDATE_KEY

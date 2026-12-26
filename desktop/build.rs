@@ -54,7 +54,7 @@ fn main() {
         println!("cargo:rustc-env=WORKNGN_UPDATE_KEY={key}");
     }
     // A request that is missing here can't be allowed to anyone.
-    let requests = &["about", "connect", "unread", "notify", "own_view", "own_open", "own_again", "own_change", "own_shortcut", "own_answer", "own_online", "own_folders", "own_choose", "own_allow", "own_forbid", "own_rules", "own_typed", "own_save", "own_limits", "own_save_limits", "own_quit", "own_setup", "own_help", "own_key", "own_save_key", "own_delete_key", "own_updates", "own_service", "own_typed_service", "own_save_service", "own_remove_service"];
+    let requests = &["about", "connect", "unread", "notify", "own_view", "own_open", "own_place", "own_name", "own_places", "own_again", "own_change", "own_shortcut", "own_answer", "own_online", "own_folders", "own_choose", "own_allow", "own_forbid", "own_rules", "own_typed", "own_save", "own_limits", "own_save_limits", "own_quit", "own_setup", "own_help", "own_key", "own_save_key", "own_delete_key", "own_updates", "own_service", "own_typed_service", "own_save_service", "own_remove_service"];
     let manifest = tauri_build::AppManifest::new().commands(requests);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).unwrap();
 }

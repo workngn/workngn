@@ -9,6 +9,7 @@ use crate::{
     computer::{self, Code, Computer, Limits, Rules, Shown},
     folders::{self, Folders},
     key::{self, Key},
+    local::{self, Local},
     notices::{self, Limit, Notice},
     quiet,
     saving,
@@ -46,7 +47,7 @@ const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtec
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
 pub struct View {
-    page: &'static str, // "choose", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "updates" or "quit"
+    page: &'static str, // "places", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "updates" or "quit"
     address: String,
     problem: Option<String>,
     shortcut: Option<String>,
@@ -56,6 +57,9 @@ pub struct View {
     key: Option<key::Shown>,
     updates: Option<updates::Shown>,
     service: Option<service::Shown>,
+    local: Option<local::Shown>,
+    /// Whether Workngn can also be used on this computer: "yes" or "later".
+    here: Option<&'static str>,
 }
 
 pub struct Shell {
@@ -73,6 +77,10 @@ struct Inside {
     busy: bool,
     /// The page that a link asked for, until the workspace shows it.
     wanted: Option<String>,
+    /// The page that signs the person in, and the server that it belongs to. No other server may ever get it.
+    once: Option<(Url, String)>,
+    /// The window that is signing the person in, until its page has loaded, and the page that comes after that.
+    after: Option<(String, Option<String>)>,
     /// Whether the workspace's page has loaded.
     #[cfg(target_os = "linux")]
     loaded: bool,
@@ -102,6 +110,11 @@ impl Shell {
         }
     }
 
+    /// Whether the person uses the server on this computer.
+    fn is_here(&self) -> bool {
+        local::HERE == Some("yes") && self.settings(|s| s.here)
+    }
+
     fn server(&self) -> Option<Url> {
         // The file could have been changed, so its address is checked like a typed one.
         self.with(|i| i.settings.server.as_deref().and_then(|text| address::read(text).ok()))
@@ -112,9 +125,13 @@ pub fn start(app: &AppHandle) {
     if let Some(link) = EARLY.lock().ok().and_then(|mut early| early.take()) {
         return follow(app, &link);
     }
-    match app.state::<Shell>().server() {
+    let shell = app.state::<Shell>();
+    if shell.is_here() {
+        return local::start(app);
+    }
+    match shell.server() {
         Some(server) => open(app, server, None),
-        None => show_own(app, View { page: "choose", ..Default::default() }),
+        None => change_server(app),
     }
 }
 
@@ -137,14 +154,25 @@ pub fn early(link: &Url) {
     }
 }
 
+/// Moves inside the page. One that signs the person in is at /open until it has read its code, also for a moment after it
+/// has loaded. Moved before that, it would never find the code.
+fn move_to(path: &str) -> String {
+    let path = serde_json::Value::from(path);
+    format!("(function go() {{ if (location.pathname === '/open') return setTimeout(go, 20); history.pushState(null, '', {path}); dispatchEvent(new PopStateEvent('popstate')); }})()")
+}
+
 /// Opens a workngn:// link. It can come from any website, so it only ever shows a page of the person's own server.
 pub fn follow(app: &AppHandle, link: &Url) {
     let Some(shell) = app.try_state::<Shell>() else { return early(link) };
     let Some(server) = shell.server() else { return come_back(app) };
     match address::link(link.as_str(), &server) {
         Link::Page(path) => {
-            let (busy, unreachable) = shell.with(|i| (i.busy, i.view.page == "unreachable"));
+            let (busy, unreachable) = shell.with(|i| (i.busy, matches!(i.view.page, "unreachable" | "local")));
             let own = app.get_webview_window(OWN);
+            // A page that still signs the person in must not go elsewhere before it has read its link.
+            if shell.with(|i| i.after.as_mut().map(|(_, to)| *to = Some(path.clone())).is_some()) {
+                return;
+            }
             match workspace(app) {
                 // On Linux, a script for a page that still loads can come after the page has looked at its address.
                 // Nobody has written anything there yet, so the other page can simply load instead.
@@ -157,10 +185,7 @@ pub fn follow(app: &AppHandle, link: &Url) {
                 }
                 Some(window) if !busy && !(own.is_some() && unreachable) => {
                     // Moves inside the page. Loading it again would lose what the person is writing.
-                    let path = serde_json::Value::from(path);
-                    let _ = window.eval(format!(
-                        "history.pushState(null, '', {path}); dispatchEvent(new PopStateEvent('popstate'))"
-                    ));
+                    let _ = window.eval(move_to(&path));
                     if let Some(own) = own {
                         let _ = own.destroy();
                     }
@@ -168,7 +193,7 @@ pub fn follow(app: &AppHandle, link: &Url) {
                 }
                 _ => {
                     shell.with(|i| i.wanted = Some(path));
-                    open(app, server, None);
+                    if shell.is_here() { local::start(app) } else { open(app, server, None) }
                 }
             }
         }
@@ -181,8 +206,69 @@ pub fn follow(app: &AppHandle, link: &Url) {
 }
 
 pub fn change_server(app: &AppHandle) {
-    let address = app.state::<Shell>().server().map(|s| readable(&s)).unwrap_or_default();
-    show_own(app, View { page: "choose", address, problem: None, ..Default::default() });
+    let shell = app.state::<Shell>();
+    match shell.server().filter(|_| !shell.is_here()) {
+        None if local::HERE.is_some() => show_own(app, View { page: "places", ..Default::default() }),
+        server => show_own(app, View { page: "choose", address: server.map(|s| readable(&s)).unwrap_or_default(), ..Default::default() }),
+    }
+}
+
+/// The server on this computer has something new to show.
+pub fn show_local(app: &AppHandle) {
+    show_own(app, View { page: "local", local: Some(app.state::<Local>().shown()), ..Default::default() });
+}
+
+/// The same, but only if the person is still looking at it.
+pub fn local_changed(app: &AppHandle) {
+    if !has_own(app) || app.state::<Shell>().with(|i| i.view.page == "local") {
+        show_local(app);
+    }
+}
+
+pub fn has_own(app: &AppHandle) -> bool {
+    app.get_webview_window(OWN).is_some()
+}
+
+/// Closes the window of a server that has ended, at once. Its page would go on asking whoever answers there next.
+pub fn forget(app: &AppHandle, server: &Url) {
+    let name = app.state::<Shell>().with(|i| {
+        i.once.take_if(|(whose, _)| whose == server);
+        let gone = i.workspace.take_if(|(_, open)| open == server);
+        i.after.take_if(|(window, _)| gone.as_ref().is_some_and(|(name, _)| name == window));
+        gone
+    });
+    if let Some(window) = name.and_then(|(name, _)| app.get_webview_window(&name)) {
+        let _ = window.destroy();
+    }
+}
+
+/// Nobody waits for the server on this computer any more, so what would have signed them in there goes away.
+pub fn forget_sign_in(app: &AppHandle) {
+    app.state::<Shell>().with(|i| (i.once, i.after) = (None, None));
+}
+
+/// From now on, the app opens the server on this computer. The page can be one that works only once.
+pub fn belongs_here(app: &AppHandle, server: &Url, page: Option<String>) {
+    let shell = app.state::<Shell>();
+    let known = shell.server().as_ref() == Some(server);
+    shell.with(|i| {
+        (i.settings.server, i.settings.here) = (Some(server.to_string()), true);
+        if !i.settings.told.iter().any(|told| told == "here") {
+            i.settings.told.push("here".into());
+        }
+        if !known {
+            i.wanted = None;
+        }
+        // Without a new one, the one that waits still counts.
+        if let Some(page) = page {
+            i.once = Some((server.clone(), page));
+        }
+    });
+    shell.save();
+    if !known {
+        computer::cancel(app);
+        notices::clear();
+    }
 }
 
 /// Shows how this computer is connected, or asks whether it should be.
@@ -377,11 +463,17 @@ fn readable(server: &Url) -> String {
 
 /// Checks the server in the background, then shows its page, or says what is wrong. "invitation" is the page of
 /// an invite link, which opens instead of the first one.
-fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
+pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
     if app.state::<Shell>().with(|i| std::mem::replace(&mut i.busy, true)) {
         return;
     }
-    let looking = View { page: "looking", address: readable(&server), problem: None, ..Default::default() };
+    // The server on this computer has no address that a person would know.
+    let here = app.state::<Shell>().is_here() && app.state::<Shell>().server().as_ref() == Some(&server);
+    let looking = if here {
+        View { page: "local", local: Some(local::Shown { step: "starting", ..Default::default() }), ..Default::default() }
+    } else {
+        View { page: "looking", address: readable(&server), ..Default::default() }
+    };
     if app.get_webview_window(OWN).is_some() {
         show_own(app, looking.clone());
     }
@@ -402,30 +494,63 @@ fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
         let _ = patient.join();
         let shell = app.state::<Shell>();
         let known = shell.server().as_ref() == Some(&server);
-        shell.with(|i| i.busy = false);
+        // While the window is being made, a second one would take its place.
+        let ready = || {
+            shell.with(|i| {
+                i.busy = false;
+                i.wanted.is_some()
+            })
+        };
         match found {
             Ok(()) => {
                 if !known {
                     shell.with(|i| {
-                        i.settings.server = Some(server.to_string());
-                        i.wanted = None; // it was meant for the server before
+                        (i.settings.server, i.settings.here) = (Some(server.to_string()), false);
+                        i.wanted = None; // it was a page of the server before
                     });
                     shell.save();
                     computer::cancel(&app);
                     notices::clear();
                 }
+                // Also if they came back to the server they already had: the one on this computer may still be starting.
+                if !here {
+                    local::leave(&app);
+                }
                 if invitation.is_some() {
                     shell.with(|i| i.wanted = invitation);
                 }
-                if let Err(e) = show_workspace(&app, &server) {
-                    eprintln!("the workspace's window didn't open: {e}");
+                if here && !local::serves(&app, &server) {
+                    ready();
+                    return;
+                }
+                match show_workspace(&app, &server) {
+                    // It can end at any moment. While the window was being made, nobody else could find and close it.
+                    Ok(name) if here && !(local::serves(&app, &server) && shell.with(|i| i.workspace.as_ref().is_some_and(|(open, _)| *open == name))) => {
+                        forget(&app, &server);
+                        if let Some(window) = app.get_webview_window(&name) {
+                            let _ = window.destroy();
+                        }
+                        ready();
+                        return;
+                    }
+                    Ok(_) => {}
+                    Err(e) => eprintln!("the workspace's window didn't open: {e}"),
                 }
                 // A question about this computer stays until somebody answers it.
                 if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "service" | "updates" | "quit")) {
                     let _ = own.destroy();
                 }
+                // A link came meanwhile.
+                if ready() {
+                    open(&app, server, None);
+                }
+            }
+            Err(_) if here => {
+                ready();
+                local::silent(&app);
             }
             Err(problem) => {
+                ready();
                 if known && let Some(window) = workspace(&app) {
                     let _ = window.hide();
                 }
@@ -514,16 +639,28 @@ fn answer(window: &WebviewWindow, script: &str) -> Option<String> {
     serde_json::from_str(&wait.recv_timeout(Duration::from_secs(2)).ok()?).ok()
 }
 
-fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
+/// Opens the server's page, and returns the name of its window.
+fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
     let shell = app.state::<Shell>();
-    let wanted = shell.with(|i| i.wanted.take()).and_then(|path| server.join(&path).ok());
+    let (wanted, after) = shell.with(|i| {
+        i.after = None;
+        let wanted = i.wanted.take();
+        match i.once.take().filter(|(whose, _)| whose == server) {
+            Some((_, once)) => (Some(once), Some(wanted)),
+            None => (wanted, None),
+        }
+    });
+    let wanted = wanted.and_then(|path| server.join(&path).ok());
     if let Some(window) = workspace(app) {
         if shell.with(|i| i.workspace.as_ref().is_some_and(|(_, open)| open == server)) {
+            let name = window.label().to_owned();
+            shell.with(|i| i.after = after.map(|path| (name.clone(), path)));
             match wanted {
                 Some(page) => window.navigate(page)?,
                 None => window.reload()?,
             }
-            return quiet::front(&window);
+            quiet::front(&window)?;
+            return Ok(name);
         }
         window.destroy()?;
     }
@@ -531,8 +668,10 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
         i.count += 1;
         let name = format!("workspace-{}", i.count);
         i.workspace = Some((name.clone(), server.clone()));
+        i.after = after.map(|path| (name.clone(), path));
         name
     });
+    quiet::slow(app);
     app.add_capability(
         CapabilityBuilder::new(&name).local(false).remote(address::pages(server)).window(&name).permission("allow-about").permission("allow-connect").permission("allow-unread").permission("allow-notify"),
     )?;
@@ -576,7 +715,12 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
             match page.event() {
                 // The number belongs to the page before, perhaps of another person or server.
                 PageLoadEvent::Started => show_unread(&window, 0),
-                PageLoadEvent::Finished => paint(&window),
+                PageLoadEvent::Finished => {
+                    paint(&window);
+                    if let Some((_, Some(path))) = window.state::<Shell>().with(|i| i.after.take_if(|(name, _)| name == window.label())) {
+                        let _ = window.eval(move_to(&path));
+                    }
+                }
             }
         });
     // The normal title bar lets blurred remains of scrolled text shine through. This one has a color
@@ -595,7 +739,7 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
     let size = shell.with(|i| i.settings.zoom.unwrap_or(1.0));
     window.set_zoom(size)?;
     keep_painted(window);
-    Ok(())
+    Ok(name)
 }
 
 /// Only this person may look into it. On Windows, that is true for everything in the folder for local data.
@@ -674,7 +818,8 @@ pub fn open_licenses(app: &AppHandle) {
     }
 }
 
-fn show_own(app: &AppHandle, view: View) {
+fn show_own(app: &AppHandle, mut view: View) {
+    view.here = local::HERE;
     let before = app.state::<Shell>().with(|i| std::mem::replace(&mut i.view, view.clone()).page);
     if before == "folders" && view.page != "folders" {
         folders::closed(app);
@@ -817,6 +962,38 @@ pub fn own_open(window: WebviewWindow, address: String) -> Result<(), &'static s
     is_own(&window)?;
     open(window.app_handle(), address::read(&address)?, address::invitation(&address));
     Ok(())
+}
+
+/// Where the person wants to use Workngn: on this computer, or in a team.
+#[tauri::command]
+pub fn own_place(window: WebviewWindow, here: bool) -> Result<(), &'static str> {
+    is_own(&window)?;
+    let app = window.app_handle();
+    match (here, local::HERE) {
+        (true, Some("yes")) => local::start(app),
+        (true, _) => return Err("This doesn't work here yet."),
+        _ => show_own(app, View { page: "choose", ..Default::default() }),
+    }
+    Ok(())
+}
+
+/// Back to the question above.
+#[tauri::command]
+pub fn own_places(window: WebviewWindow, shell: State<Shell>) -> Result<(), &'static str> {
+    is_own(&window)?;
+    let app = window.app_handle();
+    if !shell.is_here() {
+        local::leave(app);
+    }
+    show_own(app, View { page: if local::HERE.is_some() { "places" } else { "choose" }, ..Default::default() });
+    Ok(())
+}
+
+/// The name of the person who uses Workngn on this computer.
+#[tauri::command]
+pub fn own_name(window: WebviewWindow, name: String) -> Result<(), &'static str> {
+    is_own(&window)?;
+    local::name(window.app_handle(), &name)
 }
 
 #[tauri::command]
@@ -1023,6 +1200,7 @@ pub fn own_updates(window: WebviewWindow, what: String) -> Result<(), &'static s
         "look" => updates::look_soon(app),
         "restart" => updates::go(app),
         "on" | "off" => updates::choose(app, what == "on"),
+        "show" => show_updates(app),
         "page" => open_browser(&Url::parse(updates::PAGE).map_err(|_| "not known")?),
         _ => return Err("not known"),
     }

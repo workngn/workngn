@@ -1,4 +1,4 @@
-// Command pretend stands in for the runner in the desktop app's tests. It speaks the same messages,
+// Command pretend stands in for the runner in the desktop app's tests, and for the server on this computer. It speaks the same messages,
 // but it connects nothing. A test writes down what it should do, and reads what it was asked.
 package main
 
@@ -45,15 +45,19 @@ func main() {
 		panic(err)
 	}
 	folder = filepath.Join(folder, "ai.workngn.desktop-test")
+	files := "runner"
+	if len(os.Args) > 1 && os.Args[1] == "local" {
+		files = "local"
+	}
 	note := func(what string) {
-		file, err := os.OpenFile(filepath.Join(folder, "runner.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+		file, err := os.OpenFile(filepath.Join(folder, files+".log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 		if err != nil {
 			panic(err)
 		}
 		defer file.Close()
 		fmt.Fprintln(file, what)
 	}
-	text, err := os.ReadFile(filepath.Join(folder, "runner.json"))
+	text, err := os.ReadFile(filepath.Join(folder, files+".json"))
 	if err != nil {
 		os.Exit(2) // like a runner that doesn't know --app
 	}
@@ -61,7 +65,17 @@ func main() {
 	if err := json.Unmarshal(text, &steps); err != nil {
 		panic(err)
 	}
-	note(fmt.Sprint(os.Args[1:]))
+	command := os.Args[1]
+	if files == "local" {
+		// Each start can have steps of its own, such as "local 2".
+		before, _ := os.ReadFile(filepath.Join(folder, "local.log"))
+		if again := fmt.Sprint("local ", strings.Count(string(before), "[local ")+1); steps[again] != nil {
+			command = again
+		}
+		note(fmt.Sprint(os.Args[1:3])) // without the folder, which is different on each computer
+	} else {
+		note(fmt.Sprint(os.Args[1:]))
+	}
 
 	heard := make(chan string)
 	go func() {
@@ -79,7 +93,6 @@ func main() {
 		note("stopped in order")
 		os.Exit(0)
 	}
-	command := os.Args[1]
 	if os.Args[len(os.Args)-1] == "--delete" {
 		command += " --delete"
 	}
@@ -90,6 +103,19 @@ func main() {
 		case `"stay"`:
 			<-heard
 			stop()
+		case `"until the end"`:
+			// Closes its output first, like a server that is slow to end.
+			for !exists(filepath.Join(folder, "local.end")) {
+				time.Sleep(20 * time.Millisecond)
+			}
+			note("ended")
+			os.Stdout.Close()
+			time.Sleep(2 * time.Second)
+			os.Exit(3)
+		case `"until the link"`:
+			for !exists(filepath.Join(folder, "local.end")) {
+				time.Sleep(20 * time.Millisecond)
+			}
 		case `"hear"`:
 			if line, open := <-heard; !open || line == `{"kind":"stop"}` {
 				stop()
@@ -118,4 +144,9 @@ func main() {
 			fmt.Println(string(step))
 		}
 	}
+}
+
+func exists(file string) bool {
+	_, err := os.Stat(file)
+	return err == nil
 }

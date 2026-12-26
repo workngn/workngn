@@ -4,6 +4,7 @@
 use crate::{channel, folders::Folders, key::Key, service::Service, shell, updates};
 use serde::{Deserialize, Serialize};
 use std::{
+    ffi::OsStr,
     io::{BufRead, BufReader, Read, Write},
     process::{ChildStdin, Command, Stdio},
     sync::{Mutex, mpsc},
@@ -57,6 +58,9 @@ pub struct Message {
     pub value: String,
     pub risk: String,
     pub risks: Vec<String>,
+    // From the server on this computer, see local.rs. Its address comes in `address`.
+    pub link: String,
+    pub account: String,
 }
 
 /// Who answers OpenCode on this computer. Only a runner that can start OpenCode says it.
@@ -214,17 +218,17 @@ fn email(text: &str) -> String {
 
 fn talk(app: &AppHandle, words: &[&str], hear: impl FnMut(Message)) -> End {
     let keep = |input: Option<ChildStdin>| app.state::<Computer>().with(|i| i.input = input.filter(|_| !i.quitting));
-    let end = run(words, keep, hear);
+    let end = run(channel::RUNNER, words, keep, hear);
     if matches!(&end, End::Said { reason, .. } if reason == "alreadyOpen") {
         app.state::<Computer>().with(|i| i.elsewhere = true);
     }
     end
 }
 
-/// Runs the runner once and returns when it has ended. `keep` gets its input, and nothing at the end. A
-/// closed input means stop.
-pub fn run(words: &[&str], keep: impl Fn(Option<ChildStdin>), mut hear: impl FnMut(Message)) -> End {
-    let program = std::env::current_exe().ok().and_then(|own| Some(own.parent()?.join(format!("{}{}", channel::RUNNER, std::env::consts::EXE_SUFFIX))));
+/// Runs a program that is packed into the app once, the runner or the server, and returns when it has ended. `keep` gets
+/// its input, and nothing at the end. A closed input means stop.
+pub fn run(name: &str, words: &[impl AsRef<OsStr>], keep: impl Fn(Option<ChildStdin>), mut hear: impl FnMut(Message)) -> End {
+    let program = std::env::current_exe().ok().and_then(|own| Some(own.parent()?.join(format!("{name}{}", std::env::consts::EXE_SUFFIX))));
     let started = program.ok_or(std::io::ErrorKind::NotFound.into()).and_then(|program| {
         let mut runner = Command::new(program);
         // Otherwise, Windows would open a black window for it.
@@ -235,7 +239,7 @@ pub fn run(words: &[&str], keep: impl Fn(Option<ChildStdin>), mut hear: impl FnM
     let mut child = match started {
         Ok(child) => child,
         Err(e) => {
-            eprintln!("the runner didn't start: {e}");
+            eprintln!("{name} didn't start: {e}");
             return End::Crash;
         }
     };
@@ -257,6 +261,7 @@ pub fn run(words: &[&str], keep: impl Fn(Option<ChildStdin>), mut hear: impl FnM
             }
         }
     }
+    hear(Message { kind: "closed".into(), ..Default::default() }); // before it has ended, which can take longer
     let code = child.wait().ok().and_then(|status| status.code());
     keep(None);
     end.unwrap_or(if code == Some(2) { End::Unsupported } else { End::Crash })
@@ -386,6 +391,36 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
     }
 }
 
+/// Stops the runner for a moment if no agent works, and says whether it has ended. Then the caller starts it again.
+pub fn rest(app: &AppHandle) -> bool {
+    let computer = app.state::<Computer>();
+    let asked = computer.with(|i| {
+        let may = i.busy && i.shown.work.is_empty() && matches!(i.shown.state, "online" | "offline");
+        if may {
+            say(i, r#"{"kind":"stop"}"#);
+        }
+        may
+    });
+    let end = Instant::now() + Duration::from_secs(10);
+    while asked && Instant::now() < end {
+        if !computer.with(|i| i.busy) {
+            return true;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    if asked {
+        // It still saves. The caller goes on without it, so it comes back from here.
+        let app = app.clone();
+        thread::spawn(move || {
+            while app.state::<Computer>().with(|i| i.busy && !i.quitting) {
+                thread::sleep(Duration::from_millis(200));
+            }
+            start(&app);
+        });
+    }
+    false
+}
+
 type Waiting = mpsc::Sender<Option<Code>>;
 
 fn hear(app: &AppHandle, message: Message, connecting: Option<(&Url, &Waiting)>) {
@@ -469,7 +504,7 @@ pub fn connect(app: &AppHandle, server: Url) -> Result<Code, &'static str> {
         });
         let asked = own.state::<Computer>().with(|i| {
             i.code = None;
-            i.shown.state != "connecting" || !i.shown.email.is_empty()
+            i.shown.state != "connecting" || !i.shown.name.is_empty()
         });
         let already = matches!(&end, End::Said { reason, .. } if reason == "alreadyConnected");
         if connected {
@@ -593,7 +628,7 @@ mod tests {
 
     #[test]
     fn ignores_what_it_does_not_know() {
-        let message: Message = serde_json::from_str(r#"{"kind":"run","new":{"a":1}}"#).unwrap();
+        let message: Message = serde_json::from_str(r#"{"kind":"run","later":{"a":1}}"#).unwrap();
         assert_eq!(message.kind, "run");
     }
 }

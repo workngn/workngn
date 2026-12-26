@@ -203,7 +203,34 @@ setInterval(() => {
   if (!old.startsWith("http://localhost:")) return;
   if (seen("unreachable") && !invited)
     document.getElementById("change").click();
+  // If it still doesn't answer, they try Workngn on this computer.
+  if (seen("unreachable") && invited) document.getElementById("change").click();
+  if (seen("choose") && invited) document.getElementById("back").click();
   if (!seen("choose") || invited++) return;
   field.value = `${old}/join#MadeUp123`;
   document.getElementById("choose").requestSubmit();
 }, 200);
+
+// Workngn on this computer: this person chooses it, forgets the name at first, and tries again if the server says so.
+let tries = 0;
+setInterval(() => {
+  const seen = (id) => !document.getElementById(id).hidden;
+  if (seen("places")) return document.getElementById("places").requestSubmit();
+  if (seen("name")) {
+    // Somebody who changes their mind: "TEAM" and the address of a team's server.
+    const [, team] =
+      /^TEAM (.*)/.exec(document.getElementById("n-problem").textContent) ?? [];
+    if (team) {
+      if (tries !== "team") ask("own_open", { address: team });
+      tries = "team";
+      return;
+    }
+    document.getElementById("n-name").value = tries++ ? "Ana" : " ";
+    document.getElementById("name").requestSubmit();
+  }
+  if (
+    seen("fault") &&
+    document.getElementById("t-more").textContent.includes("AGAIN")
+  )
+    document.getElementById("t-again").click();
+}, 500);
