@@ -57,19 +57,19 @@ type Computer struct {
 func (s *Service) List(ctx context.Context, workspaceID string) ([]Computer, error) {
 	rows, _ := s.db.Query(ctx, `
 		SELECT c.id::text, c.name, c.system, u.id::text, u.name, c.last_seen_at, c.disconnected_at IS NOT NULL,
-			t.git, t.checked_at, (SELECT jsonb_agg(jsonb_build_object('Tool', o.tool, 'State', o.state, 'Version', o.version, 'Key', o.key) ORDER BY o.tool)
+			t.git, t.git_version, t.checked_at, (SELECT jsonb_agg(jsonb_build_object('Tool', o.tool, 'State', o.state, 'Version', o.version, 'Key', o.key) ORDER BY o.tool)
 				FROM computer_coding_tools AS o WHERE o.computer_id = t.computer_id)
 		FROM computers AS c JOIN users AS u ON u.id = c.user_id
 		LEFT JOIN computer_tools AS t ON t.computer_id = c.id AND c.disconnected_at IS NULL
 		WHERE c.workspace_id = $1
 		ORDER BY c.disconnected_at IS NOT NULL, lower(c.name), c.id`, workspaceID) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (c Computer, err error) {
-		var git *string
+		var git, gitVersion *string
 		var at *time.Time
 		var coding []Tool
-		err = row.Scan(&c.ID, &c.Name, &c.System, &c.OwnerID, &c.OwnerName, &c.LastSeenAt, &c.Disconnected, &git, &at, &coding)
+		err = row.Scan(&c.ID, &c.Name, &c.System, &c.OwnerID, &c.OwnerName, &c.LastSeenAt, &c.Disconnected, &git, &gitVersion, &at, &coding)
 		if err == nil && git != nil {
-			c.Tools = &Tools{Git: *git, Coding: coding, CheckedAt: *at}
+			c.Tools = &Tools{Git: *git, GitVersion: *gitVersion, Coding: coding, CheckedAt: *at}
 		}
 		return c, err
 	})

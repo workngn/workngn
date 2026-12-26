@@ -8,12 +8,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"syscall"
 	"unicode"
+
+	look "workbench/internal/runner/programs"
 )
 
 // variable returns one of the person's variables.
@@ -275,22 +276,18 @@ func (r *run) withIndex(index string, in []byte, args ...string) ([]byte, error)
 	return r.start(r.here(), env, in, args...)
 }
 
-var versionNumber = regexp.MustCompile(`(\d+)\.(\d+)[\d.]*`)
-
 // checkVersion refuses a Git that doesn't know the variables which keep it quiet.
 func (r *run) checkVersion() error {
 	out, err := r.start(r.list, r.quietEnv(), nil, "version")
 	if err != nil {
 		return err
 	}
-	found := versionNumber.FindStringSubmatch(string(out))
-	if found == nil {
+	version, tooOld, err := look.GitVersion(string(out))
+	if err != nil {
 		return errors.New("Git doesn't say which version it is")
 	}
-	major, _ := strconv.Atoi(found[1])
-	minor, _ := strconv.Atoi(found[2])
-	if major < 2 || major == 2 && minor < 34 {
-		return fmt.Errorf("this computer has Git %s. Runs need version 2.34 or newer", found[0])
+	if tooOld {
+		return fmt.Errorf("this computer has Git %s. Runs need version %s or newer", version, look.OldestGit)
 	}
 	return nil
 }

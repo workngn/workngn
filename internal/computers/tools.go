@@ -24,9 +24,10 @@ var (
 
 // Tools is what a computer found.
 type Tools struct {
-	Git       string // one of the words below
-	Coding    []Tool
-	CheckedAt time.Time
+	Git        string // one of the words below
+	GitVersion string // only if it is tooOld
+	Coding     []Tool
+	CheckedAt  time.Time
 }
 
 // Tool is a coding tool on a computer.
@@ -37,10 +38,11 @@ type Tool struct {
 }
 
 var (
-	gitStates  = []string{"ready", "missing", "unknown"}
+	gitStates  = []string{"ready", "missing", "tooOld", "unknown"}
 	toolNames  = []string{"claude", "codex", "opencode"}
 	toolStates = []string{"ready", "missing", "tooOld", "needsPackages", "unsupported", "unknown", "found"}
 	keyStates  = []string{"there", "missing", "unknown", "unsupported"}
+	gitVersion = regexp.MustCompile(`^\d{1,6}\.\d{1,6}(\.\d{1,6})?$`)
 	version    = regexp.MustCompile(`^\d{1,6}\.\d{1,6}\.\d{1,6}$`)
 )
 
@@ -53,6 +55,10 @@ func (f Tools) good() bool {
 			return false
 		}
 		seen[one.Tool] = true
+	}
+	old := f.Git == "tooOld"
+	if old != gitVersion.MatchString(f.GitVersion) || !old && f.GitVersion != "" {
+		return false
 	}
 	return slices.Contains(gitStates, f.Git) && seen["claude"] // every runner knows this one
 }
@@ -75,8 +81,8 @@ func (s *Service) SaveTools(ctx context.Context, computer Known, found Tools) er
 			return err
 		}
 		_, err = tx.Exec(ctx, `
-			INSERT INTO computer_tools (computer_id, git, checked_at) VALUES ($1, $2, clock_timestamp())
-			ON CONFLICT (computer_id) DO UPDATE SET git = $2, checked_at = clock_timestamp()`, computer.ID, found.Git)
+			INSERT INTO computer_tools (computer_id, git, git_version, checked_at) VALUES ($1, $2, $3, clock_timestamp())
+			ON CONFLICT (computer_id) DO UPDATE SET git = $2, git_version = $3, checked_at = clock_timestamp()`, computer.ID, found.Git, found.GitVersion)
 		if err != nil {
 			return err
 		}

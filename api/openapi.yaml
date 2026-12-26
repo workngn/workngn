@@ -8836,6 +8836,10 @@ components:
       properties:
         git:
           $ref: "#/components/schemas/GitState"
+        gitVersion:
+          description: Only if Git is too old
+          type: string
+          x-go-type-skip-optional-pointer: true
         tools:
           description: Each coding tool at most once
           type: array
@@ -8857,8 +8861,8 @@ components:
     GitState:
       description: Unknown means that the check didn't work. It is never the same as ready
       type: string
-      enum: [ready, missing, unknown]
-      x-enum-varnames: [GitReady, GitMissing, GitUnknown]
+      enum: [ready, missing, tooOld, unknown]
+      x-enum-varnames: [GitReady, GitMissing, GitTooOld, GitUnknown]
 
     CodingTool:
       type: string
@@ -8920,6 +8924,10 @@ components:
       properties:
         git:
           $ref: "#/components/schemas/GitState"
+        gitVersion:
+          description: Only if Git is too old
+          type: string
+          x-go-type-skip-optional-pointer: true
         tools:
           description: Without a tool that the computer's runner doesn't know yet
           type: array

@@ -73,6 +73,7 @@ fn read(found: &Message) -> Shown {
     let git = match found.git.as_str() {
         "ready" => line("Git", true, "Installed", ""),
         "missing" => line("Git", false, "Git isn't installed. Install it, then check again.", "git"),
+        "tooOld" => line("Git", false, &format!("Version {} is too old. Agents need 2.34 or newer. Update it, then check again.", plain(&found.git_version)), "git"),
         _ => line("Git", false, AGAIN, ""),
     };
     let claude = match found.claude.as_str() {
@@ -138,7 +139,7 @@ mod tests {
     fn says_what_is_missing_and_what_helps() {
         assert!(found("ready", "ready", "unsupported").good);
         assert!(found("ready", "ready", "there").good);
-        for (git, claude, key) in [("missing", "ready", "there"), ("ready", "tooOld", "there"), ("ready", "ready", "missing"), ("", "ready", "there"), ("ready", "new word", "there")] {
+        for (git, claude, key) in [("missing", "ready", "there"), ("tooOld", "ready", "there"), ("ready", "tooOld", "there"), ("ready", "ready", "missing"), ("", "ready", "there"), ("ready", "new word", "there")] {
             let shown = found(git, claude, key);
             assert!(!shown.good && shown.lines.iter().filter(|line| !line.good).count() == 1, "{git} {claude} {key}");
         }

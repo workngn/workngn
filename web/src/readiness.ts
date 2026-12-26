@@ -119,14 +119,14 @@ export function programLines(
     return [{ text }];
   }
   if (tool !== "claude") {
-    const lines = [gitLine(tools.git), otherLine(tools, tool)];
+    const lines = [gitLine(tools), otherLine(tools, tool)];
     return lines.filter((line) => line !== undefined);
   }
   const claude = toolOn(tools, "claude");
   const lines =
     claude?.state === "unsupported"
       ? [claudeLine(claude)] // then nothing else matters
-      : [gitLine(tools.git), onlyGit ? undefined : claudeLine(claude)];
+      : [gitLine(tools), onlyGit ? undefined : claudeLine(claude)];
   return lines.filter((line) => line !== undefined);
 }
 
@@ -146,14 +146,19 @@ function otherLine(tools: Tools, tool: CodingTool): ReadinessLine | undefined {
   }
 }
 
-function gitLine(state: Tools["git"]): ReadinessLine | undefined {
-  switch (state) {
+function gitLine({ git, gitVersion }: Tools): ReadinessLine | undefined {
+  switch (git) {
     case "ready":
       return undefined;
     case "missing":
       return {
         text: "Git isn't installed.",
         link: { text: "Install Git", address: "https://git-scm.com/downloads" },
+      };
+    case "tooOld":
+      return {
+        text: `Git ${gitVersion} is too old. Agents need 2.34 or newer. Update it on the computer.`,
+        link: { text: "Get Git", address: "https://git-scm.com/downloads" },
       };
     default:
       return {

@@ -33,7 +33,9 @@ const checkPause = 5 * time.Second
 // lookForTools finds out which programs are there. What doesn't work is unknown, and never ready.
 func (r *Runner) lookForTools(ctx context.Context) api.RunnerTools {
 	found := api.RunnerTools{Git: api.GitUnknown}
-	switch err := programs.Git(ctx, r.Helper, r.find); {
+	switch version, tooOld, err := programs.Git(ctx, r.Helper, r.find); {
+	case err == nil && tooOld:
+		found.Git, found.GitVersion = api.GitTooOld, version
 	case err == nil:
 		found.Git = api.GitReady
 	case errors.Is(err, exec.ErrNotFound):
@@ -115,6 +117,8 @@ func whatToDo(found api.RunnerTools) (all []string) {
 	case api.GitReady:
 	case api.GitMissing:
 		all = append(all, "Git isn't installed. Install it from https://git-scm.com, then check again.")
+	case api.GitTooOld:
+		all = append(all, "Git "+found.GitVersion+" is too old. Update it to "+programs.OldestGit+" or newer, then check again.")
 	default:
 		all = append(all, "Git couldn't be checked, so we don't know whether it works. Check again.")
 	}
@@ -160,7 +164,7 @@ func (r *Runner) Check(ctx context.Context) error {
 	case api.KeyUnknown:
 		r.say("We couldn't check whether there is an API key for Claude Code. Check again.\n")
 	}
-	r.tell("tools", fields{"git": found.Git, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " "),
+	r.tell("tools", fields{"git": found.Git, "gitVersion": found.GitVersion, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " "),
 		"others": others})
 	return nil
 }
@@ -196,5 +200,10 @@ func (r *Runner) keepTools(ctx context.Context, computer saved, ask <-chan struc
 }
 
 func (s server) saveTools(ctx context.Context, found api.RunnerTools) error {
-	return s.ask(ctx, "PUT", "/api/v1/runner/tools", found, 204, nil)
+	err := s.ask(ctx, "PUT", "/api/v1/runner/tools", found, 204, nil)
+	if found.Git == api.GitTooOld && refusedWith(err, api.InvalidRequest) { // an older server doesn't know this word
+		found.Git, found.GitVersion = api.GitUnknown, ""
+		err = s.ask(ctx, "PUT", "/api/v1/runner/tools", found, 204, nil)
+	}
+	return err
 }

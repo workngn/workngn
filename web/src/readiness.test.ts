@@ -144,6 +144,9 @@ test("a check announces the result or the first problem in one sentence", () => 
     readiness({ status: "online", tools } as Computer, now).result;
   expect(result(found)).toBe("Git and Claude Code 2.1.400 are installed.");
   expect(result({ ...found, git: "missing" })).toBe("Git isn't installed.");
+  expect(result({ ...found, git: "tooOld", gitVersion: "2.30.0" })).toBe(
+    "Git 2.30.0 is too old.",
+  );
   expect(result(but({ key: "missing" }))).toBe(
     "There's no API key for Claude Code yet.",
   );

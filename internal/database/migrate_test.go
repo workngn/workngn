@@ -439,3 +439,44 @@ func TestOldTextsAreFoundWithoutAccents(t *testing.T) {
 	}
 	want("'die':1 'übersicht':2")
 }
+
+// Undoing the change keeps what a computer found, but never calls an old Git ready.
+func TestAnOldGitWithoutItsColumn(t *testing.T) {
+	t.Parallel()
+	const change = 73
+	db, provider, err := newProvider(dbtest.Empty(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := provider.UpTo(t.Context(), change-1); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(t.Context(), `
+		INSERT INTO users (name, email, password_hash) VALUES ('bo', 'bo@example.com', '-');
+		INSERT INTO workspaces (name) VALUES ('Acme');
+		INSERT INTO members (workspace_id, user_id, role) SELECT w.id, u.id, 'owner' FROM workspaces AS w, users AS u;
+		INSERT INTO computers (workspace_id, user_id, name, system, version, key_hash) SELECT w.id, u.id, 'Laptop', 'macOS', '1', '\x01' FROM workspaces AS w, users AS u;
+		INSERT INTO computer_tools (computer_id, git, checked_at) SELECT id, 'ready', now() FROM computers`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := func(words string) {
+		t.Helper()
+		var got string
+		if err := db.QueryRowContext(t.Context(), "SELECT git FROM computer_tools").Scan(&got); err != nil || got != words {
+			t.Errorf("%q %v, want %q", got, err, words)
+		}
+	}
+	if _, err := provider.UpTo(t.Context(), change); err != nil {
+		t.Fatal(err)
+	}
+	want("ready")
+	if _, err := db.ExecContext(t.Context(), "UPDATE computer_tools SET git = 'tooOld', git_version = '2.30.0'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(t.Context(), change-1); err != nil {
+		t.Fatal(err)
+	}
+	want("unknown")
+}
