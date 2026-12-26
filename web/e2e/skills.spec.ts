@@ -434,3 +434,29 @@ test("compare files on a phone while someone saves another version", {
   await expect(main(bo)).toContainText("This is version 2.");
   await expect(main(bo)).toContainText("Keep it short.");
 });
+
+test("skill history comes back without leaving the instructions", async ({
+  open,
+}) => {
+  const { bo } = await startTeam(open);
+  const id = crypto.randomUUID();
+  await bo.ask("POST", skillPath(bo), {
+    id,
+    name: "proofread",
+    content: {
+      description: "Before publishing",
+      instructions: "Check spelling.",
+      files: [],
+    },
+  });
+  await openSkills(bo);
+  const history = `**/api/v1${skillPath(bo)}/${id}`;
+  await bo.page.route(history, (route) => route.fulfill({ status: 503 }));
+  await link(bo, /^proofread/).click();
+  const problem = bo.heading("The skill history can't be shown");
+  await expect(problem).toBeVisible();
+  await expect(main(bo)).toContainText("Check spelling.");
+  await bo.page.unroute(history);
+  await expect(bo.heading("Versions")).toBeVisible();
+  await expect(problem).toHaveCount(0);
+});
