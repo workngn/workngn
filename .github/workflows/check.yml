@@ -48,6 +48,7 @@ jobs:
       builds: ${{ steps.affected.outputs.builds }}
       image: ${{ steps.affected.outputs.image }}
       app: ${{ steps.affected.outputs.app }}
+      windows: ${{ steps.affected.outputs.windows }}
       trial: ${{ steps.affected.outputs.trial }}
     # The long codes are exact copies of each step. A version name could be moved to other code.
     steps:
@@ -258,12 +259,23 @@ jobs:
       check: ${{ github.event_name != 'pull_request' && github.event_name != 'push' }} # the attacks take longer
       cache: true
 
+  # One computer, and the only one with Windows. The attacks take three times as long as the build, so they run at night,
+  # and for a change of what only Windows uses.
+  windows:
+    name: Windows app
+    needs: affected
+    if: needs.affected.outputs.app == 'true' || needs.affected.outputs.windows == 'true'
+    uses: ./.github/workflows/desktop-windows.yml
+    with:
+      version: ${{ needs.affected.outputs.trial }}
+      check: ${{ needs.affected.outputs.windows == 'true' || (github.event_name != 'pull_request' && github.event_name != 'push') }}
+
   # Green only if every job went well, or was skipped because the change can't affect it. Every other word is red, also one that
   # GitHub's guide doesn't name: a job that found no free computer is "abandoned". Only for the Mac, the second try then counts.
   # Without the first job, nobody knows what to check.
   all:
     name: All checks
-    needs: [affected, quick, go-tests, browser, mac, mac-again, linux]
+    needs: [affected, quick, go-tests, browser, mac, mac-again, linux, windows]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3

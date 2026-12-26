@@ -1,15 +1,9 @@
-# Builds the desktop app for Windows, installs it and attacks it. A person can start it by hand, under "Actions" on GitHub.
-# A pull request starts it only if it changes what counts for Windows alone, because it takes long. release.yml can call it
-# for a version, but doesn't yet. It publishes nothing: the installer waits beside the run.
+# Builds the desktop app for Windows, installs it and attacks it. check.yml starts it, and a person can do it by hand, under
+# "Actions" on GitHub. release.yml can call it for a version, but doesn't yet. It publishes nothing: the installer waits
+# beside the run.
 name: Desktop app for Windows
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/desktop-windows.yml
-      - desktop/src/windows.rs
-      - desktop/tauri.windows.conf.json
-      - desktop/test/*.ps1
   workflow_call:
     inputs:
       version:
@@ -59,10 +53,7 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-workspace
         working-directory: desktop/tool
       - id: build
-        run: |
-          # A pull request has no number. It makes a trial, because such a number is the harder one for an installer.
-          [ -n "$VERSION" ] || VERSION=$(node -p 'require("./desktop/tauri.conf.json").version')-rc.1
-          WORKNGN_VERSION=${VERSION#v} desktop/build.sh installer
+        run: WORKNGN_VERSION=${VERSION#v} desktop/build.sh installer
         env:
           VERSION: ${{ inputs.version }}
       # Before the checks, so that somebody can try the installer also when one of them fails.
@@ -84,5 +75,5 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
       # Also when the installer failed, so that one run says everything that is wrong.
-      - if: ${{ !cancelled() && steps.build.outcome == 'success' && (github.event_name == 'pull_request' || inputs.check) }}
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.check }}
         run: desktop/check.sh

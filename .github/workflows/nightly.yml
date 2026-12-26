@@ -109,4 +109,6 @@ jobs:
           merge-multiple: true
       - run: |
           version=$(jq -er .version desktop/tauri.conf.json)-rc.1
+          # A real release has no file for Windows yet, so release.sh doesn't ask for it.
+          [ -s "apps/Workngn_${version}_x64-setup.exe" ] || { echo "::error::The installer for Windows is missing"; exit 1; }
           .github/release.sh together "v$version" "files/$version" apps

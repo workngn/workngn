@@ -100,6 +100,10 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 	const withoutApp = "go generated web browser builds image"
 	for files, jobs := range map[string]string{
 		"desktop/src/main.rs":                          "app",
+		"desktop/src/windows.rs":                       "app windows",
+		"desktop/tauri.windows.conf.json":              "app windows",
+		"desktop/test/install.ps1":                     "app windows",
+		".github/workflows/desktop-windows.yml":        "windows",
 		"internal/runner/work.go":                      "go browser builds image",
 		"internal/api/api.gen.go":                      "go generated browser builds image",
 		"web/src/design/parts.css":                     "web browser builds image",
@@ -121,6 +125,7 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 	for files, jobs := range map[string]string{
 		"checked\nscripts/db.sh":               "app",
 		"checked\ndesktop/src/main.rs":         "",
+		"checked\ndesktop/src/windows.rs":      "",
 		"checked\ninternal/runner/work.go":     "app",
 		"checked\ngo.mod\ndesktop/src/main.rs": "",
 		"checked\ndocs/roadmap.md":             "",
@@ -131,6 +136,24 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 	}
 	if got := affectedIn(t, "schedule", "everything"); got != everyJob {
 		t.Errorf("a night starts only %q", got)
+	}
+}
+
+// Each change of the app is built for Windows too, once, and "All checks" waits for it. The workflow must not begin by itself.
+func TestWindowsIsBuiltOnce(t *testing.T) {
+	read := func(name string) string {
+		text, err := os.ReadFile("../.github/workflows/" + name + ".yml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(text)
+	}
+	if !strings.Contains(read("check"), "    if: needs.affected.outputs.app == 'true' || needs.affected.outputs.windows == 'true'\n    uses: ./.github/workflows/desktop-windows.yml\n") {
+		t.Error("check.yml doesn't build the app for Windows")
+	}
+	starts, _, _ := strings.Cut(read("desktop-windows"), "\njobs:\n")
+	if found := regexp.MustCompile(`(?m)^  (pull_request|pull_request_target|push|schedule):`).FindString(starts); found != "" {
+		t.Errorf("desktop-windows.yml begins by itself with %q, beside the one that check.yml starts", found)
 	}
 }
 
