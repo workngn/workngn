@@ -41,6 +41,10 @@ A project shows its tickets as a list or as a board with one column for each sta
 
 In the list, choose the three dots beside a ticket to change its status, priority or assignee. Each choice saves right away, and if an agent has the ticket, you can change only the priority here.
 
+Open a card and choose "Previous ticket" or "Next ticket" to go through its column. The panel shows your place and keeps the order and filters you started with, even past "Show more" or after a change of status. Your unfinished edits and replies stay with each ticket. Close the panel or go Back once to return to the last card you read.
+
+On a card, Home and End go to the first and last cards shown in the column. To move the card there, press Space first, then Home or End, then Space again.
+
 On the board, drag a card to another column to change its status. With the keyboard or on a phone, open the "Move" menu on the card and choose the column, or another place in the same column. To create a ticket with that status, choose "Add" at the top of the column, enter a title and choose "Add ticket".
 
 Filters for assignee, priority and label narrow both views, and the list also filters by status. "Sort by" puts the list in another order: newest first, oldest first, or by priority.

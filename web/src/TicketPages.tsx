@@ -679,8 +679,8 @@ type OpenProps = Omit<TicketPageProps, "projects"> & {
 /** Both history entries point at the same place. Only the ticket entry changes as we go. */
 function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
   const { accountId, workspaceId, id, project, base } = props;
-  const { state } = useLocation();
-  const key = !props.inPanel && state?.ticketList;
+  const { state, search } = useLocation();
+  const key = state?.ticketList;
   const navigate = useNavigate();
   const order = useMemo(() => {
     if (!key) return;
@@ -698,6 +698,9 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
   const [seen, setSeen] = useState(false);
   if (loaded && !seen) setSeen(true);
   const path = `${base}/p/${project.id}`;
+  const ticketPath = props.inPanel ? `${path}/board/t/` : `${path}/t/`;
+  const suffix = props.inPanel ? search : "";
+  const fromBoard = state?.fromBoard;
   const direction = state?.direction === -1 ? -1 : 1;
   const skip = order && missing && !seen && order.ids.length > 1;
   useEffect(() => {
@@ -706,9 +709,9 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
       const next = step(order, direction, true);
       if (!next) return;
       remembered.savePage({ accountId, workspaceId }, next, key);
-      navigate(`${path}/t/${next.row}`, {
+      navigate(ticketPath + next.row + suffix, {
         replace: true,
-        state: { ticketList: key, direction },
+        state: { ticketList: key, direction, fromBoard },
       });
     } else if (loaded) {
       remembered.savePage({ accountId, workspaceId }, order, key);
@@ -722,7 +725,9 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
     key,
     direction,
     navigate,
-    path,
+    ticketPath,
+    suffix,
+    fromBoard,
   ]);
   function link(direction: 1 | -1) {
     const next = order && step(order, direction);
@@ -730,8 +735,8 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
       next && (
         <Link
           replace
-          to={`${path}/t/${next.row}`}
-          state={{ ticketList: key, direction }}
+          to={ticketPath + next.row + suffix}
+          state={{ ticketList: key, direction, fromBoard }}
         >
           {direction === 1 ? "Next ticket" : "Previous ticket"}
         </Link>
@@ -752,6 +757,7 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
       <nav className="ticket-order" aria-label="Tickets">
         {link(-1)}
         <span id="ticket-position">
+          {order.column && `${statusWords[order.column]}, `}
           {order.index + 1} of {order.ids.length}
         </span>
         {link(1)}

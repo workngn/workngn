@@ -1,4 +1,5 @@
 import type { components } from "./api/schema.gen";
+import { type TicketOrder, ticketOrder } from "./ticketOrder";
 import type { Status, Ticket } from "./tickets";
 import { statusWords } from "./ticketWords";
 
@@ -51,6 +52,21 @@ export function findCard(columns: Columns, id: string) {
   return undefined;
 }
 
+/** Take the whole filtered column before Show more limits the cards on screen. */
+export function cardOrder(columns: Columns, id: string) {
+  const column = findCard(columns, id)?.status;
+  return { ...ticketOrder(column ? columns[column] : [], id), column };
+}
+
+export function returnCard(columns: Columns, id: string, order?: TicketOrder) {
+  if (findCard(columns, id)) return id;
+  if (!order?.column) return;
+  const remaining = new Set(columns[order.column].map((card) => card.id));
+  return order.ids
+    .slice(order.ids.indexOf(id) + 1)
+    .find((row) => remaining.has(row));
+}
+
 /** Moves a card by the same rule as the server, see place.go. */
 export function withMove(columns: Columns, id: string, spot: Spot): Columns {
   const from = findCard(columns, id);
@@ -89,7 +105,7 @@ export function spotAt(
 const sideways: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1 };
 const upAndDown: Record<string, number> = { ArrowUp: -1, ArrowDown: 1 };
 
-/** Where an arrow moves a picked card. Nothing for other keys, and at the last column. */
+/** Where a key moves a picked card. Nothing for other keys, and at the last column. */
 export function step(
   columns: Columns,
   id: string,
@@ -98,13 +114,15 @@ export function step(
   const from = findCard(columns, id);
   if (!from) return undefined;
   const { status, index } = from;
+  if (key === "Home") return spotAt(columns, id, status, 0);
+  if (key === "End") return spotAt(columns, id, status, Infinity);
   const rows = upAndDown[key];
   if (rows) return spotAt(columns, id, status, index + rows);
   const next = statuses[statuses.indexOf(status) + (sideways[key] ?? NaN)];
   return next && spotAt(columns, id, next, index);
 }
 
-/** The card that an arrow goes to. */
+/** The card that a key goes to. */
 export function neighbour(
   columns: Columns,
   id: string,
@@ -112,6 +130,8 @@ export function neighbour(
 ): string | undefined {
   const from = findCard(columns, id);
   if (!from) return undefined;
+  if (key === "Home") return columns[from.status][0]?.id;
+  if (key === "End") return columns[from.status].at(-1)?.id;
   const rows = upAndDown[key];
   if (rows) return columns[from.status][from.index + rows]?.id;
   const side = sideways[key];

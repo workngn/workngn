@@ -1,6 +1,7 @@
 import { expect, type Locator, type Route } from "@playwright/test";
 import { agentTeam, work } from "./agentRuns";
 import { startTeam, test } from "./journey";
+import { tabKey } from "./keys";
 import type { Person } from "./person";
 import { main, openProject, startProject, title, ways } from "./ticketing";
 
@@ -448,9 +449,19 @@ test("dragging a waiting agent's ticket to Done asks before saving", async ({
   await ana.button("Don't stop Claude").click();
   await expect(cards(ana, "Todo")).toHaveCount(1);
   await expect(cards(ana, "Done")).toHaveCount(0);
+  // The keyboard asks the same, also when End chose the place.
+  await add(ana, "Done", ["Four"]);
+  await card(ana, "Paying fails").focus();
+  await press(ana, "Space", "ArrowRight", "ArrowRight", "ArrowRight", "End");
+  await expect(said(ana)).toHaveText("Done, 2 of 2.");
+  await press(ana, "Space");
+  await expect(question).toContainText("stop Claude's work");
+  await expect(cards(bo, "Todo")).toHaveCount(1);
+  await ana.button("Don't stop Claude").click();
+  await expect(cards(ana, "Todo")).toHaveCount(1);
   await move();
   await ana.button("Stop Claude").click();
-  await expect(cards(bo, "Done")).toHaveCount(1);
+  await expect(cards(bo, "Done")).toHaveCount(2);
 });
 
 test("an agent that began a moment ago isn't stopped without a question", async ({
@@ -526,4 +537,197 @@ test("the project head stays in place and keeps unfinished settings", {
       expect(await positions()).toEqual(before);
     }
   }
+});
+
+test("ten tickets by keyboard and one Back to the last card", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await openBoard(ana);
+  const names = Array.from({ length: 10 }, (_, i) => `Task ${10 - i}.`);
+  await add(ana, "Todo", names.toReversed());
+  const { page } = ana;
+  const address = page.url();
+  const tab = tabKey(page);
+  const first = cards(ana, "Todo").first();
+  for (let i = 0; i < 30; i++) {
+    if (await first.evaluate((it) => document.activeElement === it)) break;
+    await press(ana, tab);
+  }
+  await expect(first).toBeFocused();
+  await press(ana, "Enter");
+  const next = page.getByRole("link", { name: "Next ticket" });
+  for (const [i, name] of names.entries()) {
+    await expect(ana.heading(name)).toHaveAccessibleDescription(
+      `Todo, ${i + 1} of 10`,
+    );
+    if (i === 9) break;
+    // From the panel heading, past Copy link, Close and, after the first ticket, Previous.
+    await press(ana, tab);
+    await expect(ana.button("Copy link")).toBeFocused();
+    await press(ana, tab);
+    await expect(ana.button("Close")).toBeFocused();
+    if (i > 0) {
+      await press(ana, tab);
+      await expect(
+        page.getByRole("link", { name: "Previous ticket" }),
+      ).toBeFocused();
+    }
+    await press(ana, tab);
+    await expect(next).toBeFocused();
+    await press(ana, "Enter");
+  }
+  await expect(next).toHaveCount(0);
+  await page.goBack();
+  await expect(page).toHaveURL(address);
+  await expect(card(ana, "Task 1.")).toBeFocused();
+});
+
+test("Home and End go to both ends and move a picked card there", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await start(ana, bo);
+  await card(ana, "Two").focus();
+  await press(ana, "End");
+  await expect(card(ana, "One")).toBeFocused();
+  await expect(said(ana)).toHaveText("Todo, 3 of 3.");
+  await press(ana, "Home");
+  await expect(card(ana, "Three")).toBeFocused();
+  await expect(said(ana)).toHaveText("Todo, 1 of 3.");
+  await press(ana, "ArrowDown");
+  await expect(said(ana)).toBeEmpty();
+  await press(ana, "ArrowRight");
+  await expect(said(ana)).toHaveText("Done, 1 of 1.");
+  await press(ana, "ArrowLeft", "Space", "End");
+  await expect(said(ana)).toHaveText("Todo, 3 of 3.");
+  await press(ana, "Space");
+  await expect(cards(bo, "Todo")).toHaveText([/Two/, /One/, /Three/]);
+  await press(ana, "Space", "Home", "Space");
+  await expect(cards(bo, "Todo")).toHaveText([/Three/, /Two/, /One/]);
+  await expect(card(ana, "Three")).toBeFocused();
+});
+
+test("a change of status and a reload keep the column and drafts", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await start(ana, bo);
+  const { page } = ana;
+  await card(ana, "Two").getByRole("link").click();
+  await expect(ana.heading("Two")).toBeVisible();
+  const address = page.url();
+  await page.getByLabel("Status", { exact: true }).selectOption("Done");
+  await expect(cards(bo, "Done")).toContainText([/Two/]);
+  await page.reload();
+  await expect(ana.heading("Two")).toHaveAccessibleDescription("Todo, 2 of 3");
+  const previous = page.getByRole("link", { name: "Previous ticket" });
+  await expect(previous).toBeVisible();
+  await ana.button("Edit title and description").click();
+  await title(ana).fill("Still editing");
+  const reply = page.getByRole("textbox", { name: "Reply" });
+  await reply.fill("Still writing");
+  await page.getByRole("link", { name: "Next ticket" }).click();
+  await expect(ana.heading("One")).toHaveAccessibleDescription("Todo, 3 of 3");
+  await expect(reply).toHaveValue("");
+  await previous.click();
+  await expect(title(ana)).toHaveValue("Still editing");
+  await expect(reply).toHaveValue("Still writing");
+  await ana.button("Close").press("Enter");
+  await expect(card(ana, "Two")).toBeFocused();
+  await page.goto(address);
+  await expect(ana.heading("Two")).toBeVisible();
+  await expect(page.locator(".ticket-order")).toHaveCount(0);
+});
+
+test("a filtered column skips other tickets and returns to the next match", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await start(ana, bo);
+  const { page } = ana;
+  const priority = page
+    .getByRole("complementary", { name: /^PAY-/ })
+    .getByLabel("Priority");
+  await card(ana, "Two").getByRole("link").click();
+  await priority.selectOption("High");
+  await expect(priority).toHaveAttribute("aria-busy", "false");
+  await ana.button("Close").click();
+  await page
+    .getByRole("region", { name: "Filters" })
+    .getByLabel("Priority")
+    .selectOption("None");
+  await expect(cards(ana, "Todo")).toHaveText([/Three/, /One/]);
+  await card(ana, "Three").getByRole("link").click();
+  await page.getByRole("link", { name: "Next ticket" }).click();
+  await expect(ana.heading("One")).toHaveAccessibleDescription("Todo, 2 of 2");
+  await page.getByRole("link", { name: "Previous ticket" }).click();
+  await expect(ana.heading("Three")).toBeVisible();
+  await priority.selectOption("High");
+  await expect(card(ana, "Three")).toHaveCount(0);
+  await press(ana, "Escape");
+  await expect(card(ana, "One")).toBeFocused();
+});
+
+test("skip a missing ticket but stay on one that disappears while open", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await start(ana, bo);
+  const { page } = ana;
+  async function hide(name: string) {
+    const href = await card(ana, name).getByRole("link").getAttribute("href");
+    await page.route(`**/tickets/${href?.split("/").at(-1)}`, (route) =>
+      route.fulfill({
+        status: 404,
+        json: { code: "not_found", message: "This ticket doesn't exist." },
+      }),
+    );
+  }
+  await hide("Two");
+  await card(ana, "Three").getByRole("link").click();
+  await page.getByRole("link", { name: "Next ticket" }).click();
+  await expect(ana.heading("One")).toHaveAccessibleDescription("Todo, 2 of 2");
+  // Nothing about the missing one stays in the tab, and no title at all.
+  const kept = await page.evaluate(() =>
+    Object.entries(sessionStorage)
+      .filter(([key]) => key.startsWith("page."))
+      .map(([, value]) => value),
+  );
+  expect(kept).toHaveLength(1);
+  expect(kept[0]).not.toMatch(/One|Two|Three/);
+  expect(JSON.parse(kept[0] ?? "").ids).toHaveLength(2);
+  const address = page.url();
+  await hide("One");
+  await bo.button("Move PAY-1").click();
+  await bo.button("Done").click();
+  await expect(ana.heading("This ticket doesn't exist")).toBeVisible();
+  await expect(page).toHaveURL(address);
+});
+
+test("a phone shows both links, the next title and the last card's column", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  await startProject(ana);
+  await openBoard(ana);
+  await add(ana, "Todo", ["One", "Two", "Three"]);
+  await bo.page.setViewportSize({ width: 320, height: 640 });
+  await openBoard(bo);
+  await card(bo, "Two").getByRole("link").tap();
+  for (const name of ["Previous ticket", "Next ticket"]) {
+    const link = bo.page.getByRole("link", { name });
+    await expect(link).toBeInViewport({ ratio: 1 });
+    const box = await link.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
+  await bo.page.getByRole("link", { name: "Next ticket" }).tap();
+  await expect(bo.heading("One")).toBeInViewport({ ratio: 1 });
+  await bo.page.getByLabel("Status", { exact: true }).selectOption("Done");
+  await expect(cards(ana, "Done")).toHaveText([/One/]);
+  await bo.button("Close").tap();
+  await expect(column(bo, "Done")).toBeVisible();
+  await expect(card(bo, "One")).toBeFocused();
 });

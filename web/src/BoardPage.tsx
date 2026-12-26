@@ -12,10 +12,12 @@ import { useOutletContext } from "react-router";
 import { AddTicket } from "./AddTicket";
 import {
   type Columns,
+  cardOrder,
   findCard,
   firstFilled,
   inColumns,
   putTicket,
+  returnCard,
   type Spot,
   spotAt,
   statuses,
@@ -86,7 +88,7 @@ type OpenProps = Props & { project: Project; home: Channel | undefined };
 function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   const { base, api, live } = rest;
   const heading = useOutletContext<RefObject<HTMLHeadingElement | null>>();
-  const open = useOpenCard(`${base}/p/${project.id}/board`, heading);
+  const open = useOpenCard(`${base}/p/${project.id}/board`, rest, heading);
   const { result, setResult, reload, moreTickets } = useProjectTickets(
     api,
     project,
@@ -310,6 +312,22 @@ function Cards(props: CardsProps) {
     redraw((n) => n + 1);
   }
 
+  // The last card can be past Show more or in a different column on a phone.
+  useLayoutEffect(() => {
+    open.restore.current = (id, order) => {
+      const target = returnCard(columns, id, order);
+      const at = target && positions.get(target);
+      if (!at) return false;
+      if (at.index >= (limits[at.status] ?? ticketsAtOnce))
+        setLimits({ ...limits, [at.status]: at.index + 1 });
+      focus(target, at.status);
+      return true;
+    };
+    return () => {
+      open.restore.current = undefined;
+    };
+  });
+
   function drop(id: string, spot: Spot) {
     const ticket = byId(id);
     if (!ticket) return;
@@ -334,6 +352,7 @@ function Cards(props: CardsProps) {
       }),
     ) as Columns;
   };
+  const showCard = (id: string) => open.show(cardOrder(columns, id));
   const keyboard = useKeyboardMoves({
     columns,
     visible: limited,
@@ -342,7 +361,7 @@ function Cards(props: CardsProps) {
     whereIs,
     drop,
     focus,
-    open: open.show,
+    open: showCard,
     readOnly,
   });
   const all = keyboard.shown;
@@ -383,6 +402,24 @@ function Cards(props: CardsProps) {
         title={title}
         href={open.addressOf(id)}
         link={CardLink}
+        onClick={(event) => {
+          if (
+            event.defaultPrevented ||
+            event.button !== 0 ||
+            event.ctrlKey ||
+            event.metaKey ||
+            event.altKey ||
+            event.shiftKey
+          )
+            return;
+          if (
+            !(event.target instanceof Element) ||
+            !event.target.closest("a.w-ticket-title")
+          )
+            return;
+          event.preventDefault();
+          showCard(id);
+        }}
         priority={<Priority level={ticket.priority} />}
         assignee={
           assignee && (

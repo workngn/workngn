@@ -1,9 +1,12 @@
+import type { Status } from "./tickets";
+
 export function ticketOrder(rows: { id: string }[], row: string) {
   const ids = rows.map(({ id }) => id);
   return { ids, row, index: ids.indexOf(row) };
 }
 
 export type TicketOrder = ReturnType<typeof ticketOrder> & {
+  column?: Status;
   search?: string;
   older?: boolean;
   limit?: number;

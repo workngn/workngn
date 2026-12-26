@@ -1,15 +1,18 @@
 import { expect, test } from "vitest";
 import {
   type Columns,
+  cardOrder,
   findCard,
   firstFilled,
   inColumns,
   neighbour,
   putTicket,
+  returnCard,
   spotAt,
   step,
   withMove,
 } from "./board";
+import { step as nextTicket } from "./ticketOrder";
 import type { Status, Ticket } from "./tickets";
 
 const ticket = (id: string, status: Status, place: string): Ticket => ({
@@ -148,4 +151,52 @@ test("an older answer about a ticket doesn't replace a newer one", () => {
   const fresh = ticket("new", "todo", "a");
   expect(putTicket(tickets, fresh)).toBe(tickets);
   expect(putTicket(tickets, fresh, true)).toEqual([fresh, ...tickets]);
+});
+
+test("Home and End stop at the first and last shown cards, even when picked up", () => {
+  const shown = { ...columns, todo: columns.todo.slice(0, 2) };
+  expect(neighbour(shown, "a", "End")).toBe("b");
+  expect(neighbour(shown, "b", "Home")).toBe("a");
+  expect(step(shown, "a", "End")).toEqual(spotAt(shown, "a", "todo", 1));
+  expect(step(shown, "b", "Home")).toEqual(spotAt(shown, "b", "todo", 0));
+});
+
+test("the panel keeps the filtered column and place after a status change", () => {
+  const filtered = {
+    ...columns,
+    todo: columns.todo.filter((one) => one.id !== "b"),
+  };
+  const order = cardOrder(filtered, "a");
+  expect(order).toEqual({
+    column: "todo",
+    ids: ["a", "c"],
+    row: "a",
+    index: 0,
+  });
+  const moved = withMove(filtered, "a", { status: "done", place: {} });
+  expect(returnCard(moved, "a", order)).toBe("a");
+  expect(nextTicket(order, 1)).toMatchObject({
+    column: "todo",
+    row: "c",
+    index: 1,
+  });
+  expect(returnCard(moved, "a", cardOrder(columns, "a"))).toBe("a");
+  const gone = { ...moved, done: columns.done };
+  expect(returnCard(gone, "a", cardOrder(columns, "a"))).toBe("c");
+  expect(returnCard(gone, "a", order)).toBe("c");
+  expect(returnCard({ ...gone, todo: [] }, "a", order)).toBeUndefined();
+});
+
+test("the panel goes past Show more while End stops at the last shown card", () => {
+  const todo = Array.from({ length: 52 }, (_, i) =>
+    ticket(String(i + 1), "todo", String(i)),
+  );
+  const all = { ...columns, todo };
+  const shown = { ...all, todo: todo.slice(0, 50) };
+  expect(neighbour(shown, "1", "End")).toBe("50");
+  const order = cardOrder(all, "50");
+  const next = nextTicket(order, 1);
+  expect(next).toMatchObject({ column: "todo", row: "51", index: 50 });
+  expect(next?.ids).toHaveLength(52);
+  expect(returnCard(all, "51", next)).toBe("51");
 });
