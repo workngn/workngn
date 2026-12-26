@@ -49,6 +49,7 @@ import type { Members } from "./members";
 import type { Messages } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
 import { hasChoices, type NewTickets } from "./newTickets";
+import { offlineTicket } from "./offlineAgent";
 import type { Outbox } from "./outbox";
 import { PerhapsPrivate } from "./PerhapsPrivate";
 import type { ChannelPeopleApi } from "./people";
@@ -883,6 +884,7 @@ export function OpenTicket(props: OpenProps) {
   if (!result.ok || result.ticket.projectId !== project.id)
     return <TicketNotFound base={base} />;
   const { ticket } = result;
+  const away = offlineTicket(ticket, agents);
   const runs = work.runs === none ? undefined : work.runs;
   async function send(changes: TicketChanges) {
     const saved = await change(ticket, changes, runs);
@@ -907,6 +909,7 @@ export function OpenTicket(props: OpenProps) {
           onRefused={reload}
           middle={
             <>
+              {away && <p>{away}</p>}
               {ticket.blocked && (
                 <p>
                   <Blocked />

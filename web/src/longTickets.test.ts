@@ -56,6 +56,7 @@ test("going back restores the expanded, filtered list in order", () => {
 test("the board draws 50 cards per column and counts all matches", () => {
   const props = {
     api: {},
+    agentApi: { list: () => {} },
     base: "",
     projects: { ok: true, projects: [project] },
     channels: [],

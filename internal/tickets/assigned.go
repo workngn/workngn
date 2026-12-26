@@ -27,6 +27,9 @@ const toMerge = ". It's ready to merge"
 // About is the same.
 const RunAsks = "run_asks"
 
+// RunAnswered keeps the answerer's name in Done items with the same link.
+const RunAnswered = "run_answered"
+
 // tellAssignees puts a ticket into the inbox of its new assignee, unless they took it themselves. The one
 // before loses their item, also if it's done. Agents have no inbox.
 //
@@ -97,7 +100,7 @@ func tellTicket(ctx context.Context, tx pgx.Tx, workspaceID, userID, home string
 func (s *Service) WithTitles(ctx context.Context, workspaceID, userID string, items []*inbox.Item) error {
 	of := map[string][]*inbox.Item{} // several runs can be about one ticket
 	byThread := map[string][]*inbox.Item{}
-	var ids, threads []string
+	var ids, threads, ended []string
 	for _, item := range items {
 		if item.Kind == memberLeft {
 			if err := s.addCount(ctx, workspaceID, userID, item); err != nil {
@@ -110,8 +113,11 @@ func (s *Service) WithTitles(ctx context.Context, workspaceID, userID string, it
 			threads = append(threads, item.ThreadID)
 			continue
 		}
+		if item.Kind == RunEnded {
+			ended = append(ended, item.About)
+		}
 		parts := strings.Split(item.About, "/")
-		if len(parts) > 1 && (item.Kind == assigned || item.Kind == inbox.TicketFinished || item.Kind == RunEnded || item.Kind == RunAsks || item.Kind == RunAccepted) {
+		if len(parts) > 1 && (item.Kind == assigned || item.Kind == inbox.TicketFinished || item.Kind == RunEnded || item.Kind == RunAsks || item.Kind == RunAnswered || item.Kind == RunAccepted) {
 			id := parts[1]
 			of[id] = append(of[id], item)
 			ids = append(ids, id)
@@ -120,12 +126,18 @@ func (s *Service) WithTitles(ctx context.Context, workspaceID, userID string, it
 	if len(ids) == 0 && len(threads) == 0 {
 		return nil
 	}
-	rows, _ := s.db.Query(ctx, `SELECT t.id::text, t.thread_id::text, p.prefix, t.number, t.title`+
-		ticketTables+visibleTicket+" AND (t.id = ANY($3::uuid[]) OR t.thread_id = ANY($4::uuid[]))", workspaceID, userID, ids, threads) // CollectRows reports the error
+	rows, _ := s.db.Query(ctx, `SELECT t.id::text, t.thread_id::text, p.prefix, t.number, t.title,
+		(SELECT jsonb_object_agg(r.number, u.name || CASE WHEN r.accepted_by IS NOT NULL
+			THEN ' accepted the result.' ELSE ' stopped the run.' END)
+		 FROM runs AS r JOIN users AS u ON u.id = coalesce(r.accepted_by, CASE WHEN r.state = 'stopped' THEN r.stop_asked_by END)
+		 WHERE r.workspace_id = t.workspace_id AND r.ticket_id = t.id
+			AND concat(r.project_id, '/', r.ticket_id, '/', r.number) = ANY($5::text[]))`+
+		ticketTables+visibleTicket+" AND (t.id = ANY($3::uuid[]) OR t.thread_id = ANY($4::uuid[]))", workspaceID, userID, ids, threads, ended) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[struct {
 		ID, ThreadID, Prefix string
 		Number               int
 		Title                string
+		Decisions            map[string]string
 	}])
 	if err != nil {
 		return fmt.Errorf("read the titles for the inbox: %w", err)
@@ -138,6 +150,11 @@ func (s *Service) WithTitles(ctx context.Context, workspaceID, userID string, it
 			line, end := item.Text, ""
 			if item.Kind == RunAccepted {
 				line, end = strings.TrimSuffix(line, toMerge), toMerge
+			}
+			if parts := strings.Split(item.About, "/"); item.Kind == RunEnded && len(parts) == 3 {
+				if decision := ticket.Decisions[parts[2]]; decision != "" {
+					end = ". " + decision
+				}
 			}
 			item.Text = line + ": " + ticket.Title + end
 		}

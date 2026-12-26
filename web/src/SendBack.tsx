@@ -1,17 +1,20 @@
 import { useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AgentTextView } from "./AgentText";
+import type { Agent } from "./agents";
 import { count } from "./changes";
 import { type Offered, offeredComments, placeWords } from "./comments";
 import { Disclosure, Note, Question, SendButton } from "./design";
 import { RunModel } from "./ModelFields";
 import type { Choice } from "./models";
+import { beforeStart } from "./offlineAgent";
 import { goOnWords, toolWords, workspaceWords } from "./runWords";
 import { showHidden } from "./showHidden";
 import type { Preview, Run, Tickets } from "./tickets";
 
 type Props = {
   run: Run;
+  agent?: Agent;
   ticketId: string;
   name: string; // of the ticket, such as APP-12
   api: Tickets;
@@ -116,7 +119,10 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
     } as const;
   }
   const current = preview ?? first;
-  const words = goOnWords(current, name, run.work?.branch);
+  const away = beforeStart(current, props.agent ? [props.agent] : []);
+  const words = [away, goOnWords(current, name, run.work?.branch)]
+    .filter(Boolean)
+    .join(" ");
   return (
     <Question
       title={back ? `Send this back to ${agent}?` : `Continue with ${agent}?`}

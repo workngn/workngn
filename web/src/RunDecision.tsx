@@ -115,6 +115,7 @@ export function RunDecision(props: Props) {
     </p>
   ) : (
     <SendBack
+      agent={agent}
       run={run}
       ticketId={props.ticketId}
       name={props.name}

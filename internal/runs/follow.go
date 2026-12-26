@@ -29,6 +29,11 @@ func (s *Service) follow(ctx context.Context, run Run) error {
 		if _, err := tx.Exec(ctx, "UPDATE runs SET told = state WHERE id = $1", now.ID); err != nil {
 			return err
 		}
+		if now.TakenAt == nil && now.State == Stopped && now.Reason == ByPerson {
+			// A withdrawal goes straight to Done items. Nothing ran or needs a thread post.
+			held.Thread = nil
+			return s.say(ctx, tx, held, now)
+		}
 		if now.TakenAt == nil || now.State == Working && now.Stretch > 1 {
 			return nil // the second time, it only goes on
 		}
@@ -116,7 +121,7 @@ func (s *Service) say(ctx context.Context, tx pgx.Tx, held tickets.Held, run Run
 		stopper = "" // it ended in another way before the stop arrived
 	}
 	news := inbox.News{
-		Kind: kind, People: people, By: stopper, ChannelID: held.Home,
+		Kind: kind, People: people, By: stopper, ChannelID: held.Home, Done: run.TakenAt == nil,
 		About: aboutRun(run), Text: line, // without the title, see WithTitles
 	}
 	if held.Channel != held.Home {
@@ -172,8 +177,24 @@ func (s *Service) endLate(ctx context.Context, run Run) error {
 		if err := tx.QueryRow(ctx, late, run.ID, run.WorkspaceID, tickets.RunAsks, aboutRun(run)).Scan(&is); err != nil || !is {
 			return err
 		}
-		return endAsks(ctx, tx, run)
+		return resolveAsk(ctx, tx, run, "")
 	})
+}
+
+// Keep the outcome where the original question was, without repeating the answer.
+func resolveAsk(ctx context.Context, tx pgx.Tx, run Run, by string) error {
+	var ticket string
+	err := tx.QueryRow(ctx, `SELECT p.prefix || '-' || t.number FROM tickets AS t
+		JOIN projects AS p ON p.id = t.project_id WHERE t.workspace_id = $1 AND t.id = $2`,
+		run.WorkspaceID, run.TicketID).Scan(&ticket)
+	if err != nil {
+		return err
+	}
+	line := by + " answered on " + ticket
+	if by == "" {
+		line = "Nobody decided in time on " + ticket + ". The request was refused"
+	}
+	return inbox.Resolve(ctx, tx, run.WorkspaceID, tickets.RunAsks, aboutRun(run), tickets.RunAnswered, line)
 }
 
 // aboutRun is what the page needs to open a run from the inbox.
