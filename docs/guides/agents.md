@@ -102,7 +102,7 @@ If the agent asks you something, waiting for your answer doesn't count towards i
 
 By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workngn-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. The command that prepares a copy runs with all your rights. It also asks about:
 
-- **Commands** it may run without asking, such as `go test *`. Even without any, it can create, move and remove files in its copy, and Codex can run any command in its sandbox. An allowed command can start other programs.
+- **Commands** it may run without asking, such as `go test *`. Even without any, it can create, move and remove files in its copy. An allowed command can start other programs.
 - **Show changes**, so that people can read the changed lines on the page.
 - **Approve on the page**, so that it can ask you for one more command, and you decide in Workngn. Without this, the runner refuses requests for extra commands and tool actions that need approval. After 30 minutes without a decision, the answer is no.
 

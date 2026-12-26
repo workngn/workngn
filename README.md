@@ -15,31 +15,31 @@
 ## What works today
 
 - **Chat:** channels, private channels, direct messages, threads, reactions, files, mentions and search. New messages appear by themselves.
-- **Tickets:** projects with a board and a list, labels, priorities and linked tickets. A ticket made from a thread keeps its conversation.
+- **Tickets:** projects with a board and a list, labels, priorities and linked tickets. A ticket made from a thread in a channel keeps its conversation.
 - **Your overview:** your inbox shows what waits for you. "My work" shows the open tickets assigned to you.
-- **Your team:** invite links, owners and members, and an export of the public channels.
+- **Your team:** invite links, owners and members, and an export of the public channels with their files. A backup of the server has everything.
 - **Every screen:** on a computer and a phone, with a keyboard, in light and dark.
 
 ## What is still being built
 
 - **Agents that work on tickets.** You can already connect your computer, prepare an agent and write skills for it. The next step is that it takes a ticket, works in its own copy of the project and reports back. A person then accepts the result or sends it back.
-- **The desktop app** for macOS, Windows and Linux.
+- **The desktop app** for macOS 14, Ubuntu 22.04, Debian 12 and newer versions of them. On a Mac, it can also run a Workngn just for you. On Windows, use a browser.
 - **The first release, 0.1.** The [roadmap](docs/roadmap.md) says what comes in which order. We don't promise dates.
 
 ## How it fits together
 
 | Part | What it does |
 |---|---|
-| **The&nbsp;page** | What people use, in any browser |
+| **The&nbsp;page** | What people use, in a recent browser |
 | **The&nbsp;server** | One program that you run. It sends the page, and decides who may see what |
-| **Postgres** | The database, with everything that people write |
+| **Postgres** | The database, with everything that people write. Uploaded files lie in a folder beside it |
 | **The&nbsp;runner** | A small program on the computer of whoever connects one. It will start the coding tool there, so that agents never work on the server |
 
-The server sends no usage data to anyone. [Architecture](docs/architecture.md) has the details.
+The server sends us no usage data. [Architecture](docs/architecture.md) has the details.
 
 ## Try it on your computer
 
-You need macOS or Linux with [Go](https://go.dev/dl/) 1.27, [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/installation) 12 and [Postgres](https://www.postgresql.org/download/) 19. You don't need to set up Postgres: the project runs its own copy.
+You need macOS or Linux with Git, Make, [Go](https://go.dev/dl/) 1.27, [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/installation) 12 and [Postgres](https://www.postgresql.org/download/) 19 or 18. You don't need to set up Postgres: the project runs its own copy.
 
 ```bash
 git clone https://github.com/workngn/workngn.git
@@ -54,12 +54,11 @@ Open the link that the server prints in the terminal, and create the first accou
 You need a computer with Docker. **There is no release yet, so only try it, without important data.** In the project's folder:
 
 ```bash
-echo "PUBLIC_URL=https://chat.example.com" > .env
 docker compose up -d --build --wait
 docker compose logs server
 ```
 
-Once version 0.1 is public, one small file is enough instead of the project, and nothing has to be built. The last command shows a link. Open it to create the first account. Before people outside that computer can use it, it needs `https`. We tried these commands on a Mac with Docker Desktop, and on Linux. There, put `sudo` in front of `docker`.
+Once version 0.1 is public, one small file is enough instead of the project, and nothing has to be built. The last command shows a link. Open it to create the first account. It works only on that computer at first. Before others can use it, it needs an address with `https`, as the guide below shows. We tried these commands on a Mac with Docker Desktop, and on Linux. There, put `sudo` in front of `docker`.
 
 - **[Your own server](docs/own-server.md)** has every step, with `https`, backups and upgrades.
 - **[Settings](docs/settings.md)** explains email, keys, files, proxies, forgotten passwords, and running it without Docker.
