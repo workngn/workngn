@@ -1,7 +1,7 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./schema.gen";
 
-// A failed fetch can reveal a lost connection before the browser notices.
+// A failed fetch can reveal a lost connection before the browser notices: "lost". Every answer says "answered".
 export const connection = new EventTarget();
 export class NoReply extends Error {}
 
@@ -31,6 +31,7 @@ export function connect(
       return new NoReply("No reply", { cause: error });
     },
     onResponse({ response }) {
+      connection.dispatchEvent(new Event("answered"));
       if (response.status === 401) onSignedOut();
     },
   });

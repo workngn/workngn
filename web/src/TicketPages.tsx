@@ -88,6 +88,7 @@ import {
 } from "./ticketWords";
 import type { Unread } from "./unread";
 import { useAnswer } from "./useAnswer";
+import { useKept } from "./useKept";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useNarrow } from "./useNarrow";
 import { WriteBox } from "./WriteBox";
@@ -139,9 +140,23 @@ export function useProjectTickets(
     () => api.list(project.id, attempt > 0),
     [api, project.id, attempt],
   );
+  const needs = useCallback(
+    (list: TicketList) =>
+      list.ok
+        ? [
+            project.id,
+            project.homeChannelId,
+            ...new Set(list.tickets.map((one) => one.channelId)),
+          ]
+        : undefined,
+    [project.id, project.homeChannelId],
+  );
   const [result, setResult, reload, failed] = useAnswer<TicketList>(
     ask,
     isProblem,
+    undefined,
+    undefined,
+    useKept(`tickets/${project.id}`, needs),
   );
   useTicketNews(live, project.homeChannelId, reload);
   const moreTickets = {
@@ -751,10 +766,19 @@ export function OpenTicket(props: OpenProps) {
   const { id, project, projects, api, linksApi, live, inPanel, ...rest } =
     props;
   const ask = useCallback(() => api.get(id), [api, id]);
+  const needs = useCallback(
+    (one: TicketResult) =>
+      one.ok
+        ? [project.id, project.homeChannelId, one.ticket.channelId]
+        : undefined,
+    [project.id, project.homeChannelId],
+  );
   const [result, setResult, reload] = useAnswer<TicketResult>(
     ask,
     isLoadProblem,
     newer,
+    undefined,
+    useKept(`ticket/${id}`, needs),
   );
   useTicketNews(live, project.homeChannelId, reload);
   const { base, channels, edits, members, agentApi, computerApi } = rest;

@@ -59,3 +59,33 @@ test("a problem doesn't hide a good answer, and asking again still sees the gap"
   // It is combined with "a", from before the problem, which doesn't have "live" yet.
   expect(answer.shown()).toBe("a>b+live");
 });
+
+test("a copy only stands in while the server says nothing, and never gets into its answer", () => {
+  const answer = setup();
+  expect(answer.take(answer.ask(), "problem", true)).toBe("problem");
+  answer.showOld("copy");
+  expect([answer.shown(), answer.isOld(), answer.isGood()]).toEqual([
+    "copy",
+    true,
+    false,
+  ]);
+  answer.take(answer.ask(), "problem", true);
+  answer.change(add("live"));
+  expect(answer.shown()).toBe("copy+live");
+  answer.take(answer.ask(), "a");
+  expect([answer.shown(), answer.isOld()]).toEqual(["a+live", false]);
+  answer.showOld("copy"); // what the server said is better
+  expect(answer.shown()).toBe("a+live");
+});
+
+test("any other answer ends a copy, and so does losing the right to it", () => {
+  const answer = setup();
+  answer.take(answer.ask(), "problem", true);
+  answer.showOld("copy");
+  answer.take(answer.ask(), "problem");
+  expect([answer.shown(), answer.isOld()]).toEqual(["problem", false]);
+  answer.take(answer.ask(), "problem", true);
+  answer.showOld("copy");
+  answer.endOld();
+  expect([answer.shown(), answer.isOld()]).toEqual(["problem", false]);
+});

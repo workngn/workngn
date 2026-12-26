@@ -69,6 +69,7 @@ import { NotFound } from "./pages";
 import { createChannelPeople } from "./people";
 import { useJump, WorkspaceSwitcher } from "./QuickSwitcher";
 import { CommentDraftsContext } from "./RunTalk";
+import { remembered } from "./remembered";
 import { SafetyNet } from "./SafetyNet";
 import { SearchField, SearchPage } from "./SearchPage";
 import { SideLink } from "./SideLink";
@@ -87,6 +88,7 @@ import { createTickets, type Ticket } from "./tickets";
 import { createMarks, createUnread } from "./unread";
 import type { Own } from "./unsaved";
 import { useAnswer } from "./useAnswer";
+import { LastSeenContext } from "./useKept";
 import { useMissedDrops } from "./useMissedDrops";
 import { useNotices } from "./useNotices";
 import { useProjects } from "./useProjects";
@@ -177,6 +179,16 @@ export function WorkspaceArea(props: Props) {
     directApi.list,
     isProblem,
   );
+  const seen = useMemo(
+    () => remembered.seen.of({ accountId, workspaceId: workspace.id }),
+    [accountId, workspace.id],
+  );
+  useEffect(() => {
+    if (result?.ok) seen.sees("channels", result.channels);
+  }, [seen, result]);
+  useEffect(() => {
+    if (direct?.ok) seen.sees("direct", direct.conversations);
+  }, [seen, direct]);
   const known = useRef<(place: string) => boolean>(() => true);
   useEffect(() => {
     const channels = result?.ok ? result.channels : [];
@@ -283,8 +295,10 @@ export function WorkspaceArea(props: Props) {
   );
   const visible = projects.result?.ok ? projects.result.projects : undefined;
   useEffect(() => {
-    if (visible) cards.setProjects(visible);
-  }, [cards, visible]);
+    if (!visible) return;
+    cards.setProjects(visible);
+    seen.sees("projects", visible);
+  }, [cards, visible, seen]);
   useEffect(() => {
     const unsubscribe = live.subscribe((news) => {
       if (news.kind === "tickets") cards.reload(news.home);
@@ -926,32 +940,34 @@ export function WorkspaceArea(props: Props) {
     <>
       {notice}
       <FilesContext value={filesAt(workspace.id)}>
-        <WhoToNameContext value={whoToName}>
-          <LinksContext value={linkPlaces}>
-            <TicketCardsContext value={ticketCards}>
-              <CommentDraftsContext
-                value={(runId) =>
-                  props.unsaved.commentDrafts(workspace.id, runId)
-                }
-              >
-                <PictureConnection value={connection}>
-                  <Confirmations outbox={outbox}>
-                    <InboxStrip
-                      base={base}
-                      workspaceId={workspace.id}
-                      accountId={accountId}
-                      mark={inbox?.mark}
-                      live={live}
-                      onSessionEnded={onSessionEnded}
-                    >
-                      {pages}
-                    </InboxStrip>
-                  </Confirmations>
-                </PictureConnection>
-              </CommentDraftsContext>
-            </TicketCardsContext>
-          </LinksContext>
-        </WhoToNameContext>
+        <LastSeenContext value={seen}>
+          <WhoToNameContext value={whoToName}>
+            <LinksContext value={linkPlaces}>
+              <TicketCardsContext value={ticketCards}>
+                <CommentDraftsContext
+                  value={(runId) =>
+                    props.unsaved.commentDrafts(workspace.id, runId)
+                  }
+                >
+                  <PictureConnection value={connection}>
+                    <Confirmations outbox={outbox}>
+                      <InboxStrip
+                        base={base}
+                        workspaceId={workspace.id}
+                        accountId={accountId}
+                        mark={inbox?.mark}
+                        live={live}
+                        onSessionEnded={onSessionEnded}
+                      >
+                        {pages}
+                      </InboxStrip>
+                    </Confirmations>
+                  </PictureConnection>
+                </CommentDraftsContext>
+              </TicketCardsContext>
+            </LinksContext>
+          </WhoToNameContext>
+        </LastSeenContext>
       </FilesContext>
     </>,
     late,

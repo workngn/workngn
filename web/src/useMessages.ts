@@ -15,9 +15,11 @@ import {
   refresh,
 } from "./messages";
 import { belongsTo, type Outbox, type Place } from "./outbox";
+import type { LoadFailure } from "./replies";
 import { useAnswer } from "./useAnswer";
+import { useKept } from "./useKept";
 
-type Failure = { ok: false; message: string };
+type Failure = LoadFailure;
 /** A list of messages: where it comes from, and how changes reach it. */
 export type Source<H extends History> = {
   place: Place;
@@ -33,6 +35,28 @@ const isProblem = (result: History | Failure) => !result.ok;
 const merge = <H extends History>(old: H | Failure, next: H | Failure) =>
   old.ok && next.ok ? refresh(old, next) : next;
 
+const mostPages = 10;
+
+/**
+ * Somebody can read far up in a copy when the server is back. The new answer then reaches as far, so
+ * that they keep their place. All of it is new, because what changed meanwhile is unknown.
+ */
+export async function withPages<H extends History>(
+  newest: H | Failure,
+  load: Source<H>["load"],
+  from: number | undefined,
+): Promise<H | Failure> {
+  let all = newest;
+  for (let page = 1; from !== undefined && page < mostPages; page++) {
+    const first = all.ok ? all.messages[0]?.number : undefined;
+    if (!all.ok || !all.earlier || first === undefined || first <= from) break;
+    const more = await load(first);
+    if (!more.ok) return more;
+    all = addEarlier(all, first, more);
+  }
+  return all;
+}
+
 /**
  * Keeps the messages of a channel or a thread up to date: from the server, the live
  * connection and the outbox. "source" must stay the same object between redraws.
@@ -46,22 +70,33 @@ export function useMessages<H extends History>(
   // Before the first question, because its answer already knows these.
   useEffect(() => outbox.forgetSent(place), [outbox, place]);
 
+  const oldFrom = useRef<number>(undefined); // where a copy from an earlier visit starts, while it's shown
   const missed = useRef({ times: 0, asked: 0, loaded: 0 }); // changes that never reached the page
   const ask = useCallback(async () => {
     const now = missed.current;
     const { times } = now;
     const mine = ++now.asked;
-    const answer = await load();
+    const answer = await withPages(await load(), load, oldFrom.current);
     if (answer.ok && mine === now.asked) now.loaded = times; // useAnswer skips older answers too
     return answer;
   }, [load]);
-  const [result, setResult, reload] = useAnswer<H | Failure>(
+  const { channelId, threadId } = place;
+  const needs = useCallback(
+    (answer: H | Failure) => (answer.ok ? [channelId] : undefined),
+    [channelId],
+  );
+  const kept = useKept(`messages/${channelId}/${threadId ?? ""}`, needs);
+  const [result, setResult, reload, , old] = useAnswer<H | Failure>(
     ask,
     isProblem,
     merge,
     "messages",
+    kept,
   );
   const history = result?.ok ? result : undefined;
+  useEffect(() => {
+    oldFrom.current = old ? history?.messages[0]?.number : undefined;
+  }, [old, history]);
   const update = useCallback(
     (change: (old: H) => H) =>
       setResult((old) => (old?.ok ? change(old) : old)),
@@ -190,7 +225,7 @@ export function useMessages<H extends History>(
   return {
     history,
     /** Whether messages may be missing in the middle, until loading them again has worked. */
-    hasGap: () => missed.current.loaded < missed.current.times,
+    hasGap: () => old || missed.current.loaded < missed.current.times,
     /** Why nothing could be loaded yet. */
     failure: result && !result.ok ? result.message : undefined,
     waiting,

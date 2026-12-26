@@ -19,6 +19,7 @@ import {
 } from "./design";
 import { exampleName } from "./ExamplePage";
 import { loadHealth } from "./health";
+import { oldSince, oldText, watchOld } from "./lastSeen";
 import { newsOf } from "./menuFacts";
 import { keepsTrying } from "./NotLoaded";
 import { focusOnTitle, opensPage, skipToPage, useNewPage } from "./newPage";
@@ -71,6 +72,7 @@ export function Frame(props: Props) {
     else setRecent(false);
   }
 
+  const old = useSyncExternalStore(watchOld, oldSince, oldSince);
   const stale = useSyncExternalStore(watchStale, staleText, staleText);
   const [update, setUpdate] = useState<string>();
   useEffect(() => {
@@ -251,7 +253,9 @@ export function Frame(props: Props) {
       <div className="w-phone-shade" onClick={closeMenu} />
       <main id="page" inert={menuOpen}>
         <div role="status" ref={status}>
-          {health?.kind === "problem" ? (
+          {old !== undefined ? (
+            <p className="problem">{oldText(old)}</p>
+          ) : health?.kind === "problem" ? (
             <p className="problem">{health.message} Trying again…</p>
           ) : (stale || update) && !recent ? (
             <p className="problem">{keepsTrying(unreachable)}</p>

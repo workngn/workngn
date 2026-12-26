@@ -141,7 +141,24 @@ test("a thread, replies and following", async () => {
   const gone = setup(404, { code: "not_found", message: "Not found." });
   const no = { ok: false, message: "Not found." };
   expect(await gone.api.follow("7", "a", true)).toEqual(no);
-  expect(await gone.api.thread("7", "a")).toEqual(no);
+  expect(await gone.api.thread("7", "a")).toEqual({ ...no, refused: true });
+});
+
+test("only a request without any answer says that the server can't be reached", async () => {
+  const lost = createMessages(url, "1", "ana-1", vi.fn(), async () => {
+    throw new TypeError("No connection");
+  });
+  for (const answer of [await lost.list("7"), await lost.thread("7", "a")])
+    expect(answer).toMatchObject({ ok: false, unreachable: true });
+  for (const [status, more] of [
+    [500, {}],
+    [502, {}],
+    [403, { refused: true }],
+    [404, { refused: true }],
+  ] as const) {
+    const { api } = setup(status, { code: "x", message: "No." });
+    expect(await api.list("7")).toEqual({ ok: false, message: "No.", ...more });
+  }
 });
 
 test("reacting and taking it back", async () => {

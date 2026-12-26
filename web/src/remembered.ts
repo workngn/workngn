@@ -1,3 +1,5 @@
+import { createLastSeen } from "./lastSeen";
+
 /**
  * What this browser remembers about a person: the places they used last, which notifications they
  * have seen, what belongs to a page they can go back to, and what they haven't sent. Everything
@@ -17,6 +19,7 @@ const before = "workngn-told"; // older versions kept it for everyone together
 export function createRemembered(
   lasting = () => window.localStorage,
   ofTab = () => window.sessionStorage,
+  seen = createLastSeen(),
 ) {
   const own = new Map<string, string>();
 
@@ -41,6 +44,8 @@ export function createRemembered(
   }
 
   return {
+    /** What this tab showed last. It's never in a store. */
+    seen,
     /** A list of IDs that all tabs share. */
     list(kind: "places" | "told", owner: Owner): string[] {
       const found = read(lasting, keyOf(kind, owner));
@@ -96,6 +101,7 @@ export function createRemembered(
     },
     /** Deletes what belongs to these owners. */
     forget(isGone: (owner: Owner) => boolean) {
+      seen.forget(isGone);
       const goes = (key: string) => {
         const [, accountId, workspaceId] = pattern.exec(key) ?? [];
         return accountId !== undefined && workspaceId !== undefined
