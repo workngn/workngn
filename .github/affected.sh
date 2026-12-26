@@ -20,6 +20,8 @@ while read -r file; do
 	case "$file" in # the first line that fits counts, and * also covers folders inside folders
 	checked) checked=true ;;
 	LICENSE) image=true later=true ;; # both contain it
+	docs/guides/* | docs/architecture.md) web=true ;; # tests of the page read them
+	docs/settings.md) go=true ;; # a test of internal/config reads it
 	docs/* | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
 	.github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml | .github/CODEOWNERS) ;;
 	.github/workflows/desktop.yml | .github/workflows/codeql.yml) ;;

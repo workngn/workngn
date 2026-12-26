@@ -110,6 +110,7 @@ const alwaysPackages = ["cmd/licenses", "deploy"];
 const readers = {
   "web/src/readiness.ts": "internal/runner/programs",
   "desktop/src/setup.rs": "internal/runner/programs",
+  "docs/settings.md": "internal/config",
 };
 
 // The most important ways through the product, for every change that starts browser tests.
