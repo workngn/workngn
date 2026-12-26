@@ -1,4 +1,5 @@
 import {
+  type ReactNode,
   useEffect,
   useMemo,
   useRef,
@@ -22,7 +23,7 @@ import { AgentTakeOut } from "./AgentTakeOut";
 import { AgentTools } from "./AgentTools";
 import { AgentUsers } from "./AgentUsers";
 import { AgentWorkspace } from "./AgentWorkspace";
-import { type Agent, type Agents, usableAgents } from "./agents";
+import { type Agent, type Agents, sharedWords, usableAgents } from "./agents";
 import { agentTextWarning } from "./agentTextWarning";
 import { createComputers, toolNames } from "./computers";
 import { archiveAgent } from "./confirmationWords";
@@ -31,7 +32,6 @@ import {
   AgentSign,
   AgentWord,
   Button,
-  Buttons,
   Card,
   Fact,
   Note,
@@ -39,12 +39,14 @@ import {
   SendButton,
 } from "./design";
 import { FocusHeading } from "./FocusHeading";
+import { focusOn } from "./focus";
 import { levelName, modelName } from "./models";
 import { Loading } from "./NotLoaded";
 import { NotYet } from "./NotYet";
 import { runnerName } from "./runnerName";
 import { goneWords } from "./secrets";
 import { useComputers } from "./TicketRuns";
+import { useNarrow } from "./useNarrow";
 
 /** Everything about one agent. Only its owner gets buttons. */
 export function AgentPage(props: AgentProps) {
@@ -66,7 +68,7 @@ export function AgentPage(props: AgentProps) {
   );
   const { result, put, reload } = useAgents(props);
   const heading = useRef<HTMLHeadingElement>(null);
-  const cameFrom: unknown = useLocation().state; // the form says what it did
+  const { state: cameFrom } = useLocation(); // the form says what it did
   const [message, setMessage] = useState(
     typeof cameFrom === "string" ? cameFrom : "",
   );
@@ -74,12 +76,16 @@ export function AgentPage(props: AgentProps) {
   // The browser keeps it for a reload. By then it's old news.
   const navigate = useNavigate();
   useEffect(() => {
-    if (cameFrom) navigate(".", { replace: true });
+    if (typeof cameFrom === "string") navigate(".", { replace: true });
   }, [cameFrom, navigate]);
   const agent = result?.ok && result.agents.find((one) => one.id === agentId);
   const runner = runnerName(
     computers.find((one) => agent && one.id === agent.computerId),
   );
+
+  const mine = !!agent && agent.ownerId === accountId;
+  const edit = `${base}/agents/${agentId}/edit`;
+  const unsaved = !busy && Object.values(typed).some(Boolean); // typed in the form to edit it
 
   function changed(now: Agent) {
     put(now);
@@ -105,120 +111,140 @@ export function AgentPage(props: AgentProps) {
                 {agent.name} <AgentWord />
               </FocusHeading>
             </div>
+            <div className="agents-title-info">
+              <AgentState agent={agent} />
+              <Owner agent={agent} mine={mine} />
+              {sharedWords(agent, accountId)}
+              {mine && !agent.archived && (
+                <Link className="w-button" to={edit}>
+                  Edit agent
+                </Link>
+              )}
+            </div>
+            {mine && !agent.archived && unsaved && (
+              <div className="agents-unsaved">
+                <Note kind={problems.other ? "problem" : "plain"}>
+                  You have changes to this agent that aren't saved.{" "}
+                  {problems.other} <Link to={edit}>See your changes</Link>
+                </Note>
+              </div>
+            )}
             <div className="agents-said" aria-live="polite">
               {message && <Note kind="good">{message}</Note>}
             </div>
           </div>
           <NotYet />
-          {!agent.archived && (
-            <AgentSteps
-              {...props}
-              key={`${agent.id} ${agent.computerId}`}
-              agent={agent}
-            />
-          )}
-          <Card>
-            <Fact name="Owner">
-              <Owner agent={agent} mine={agent.ownerId === accountId} />
-            </Fact>
-            <Fact name="Computer">
-              {agent.status === "needs_computer"
-                ? `None. ${agent.computerName} was disconnected.`
-                : agent.computerName}
-            </Fact>
-            <Fact name="Coding tool">{toolNames[agent.tool]}</Fact>
-            <Fact name="Model">{modelName(agent.model)}</Fact>
-            <Fact name="Thinking level">{levelName(agent.level)}</Fact>
-            <Fact name="State">
-              <AgentState agent={agent} />
-            </Fact>
-            <Fact name="Instructions">
-              <span className="agents-instructions">
-                {agent.instructions || "None yet"}
-              </span>
-            </Fact>
-            <p className="agents-warning quiet">{agentTextWarning}</p>
-          </Card>
-          {agent.ownerId === accountId && (
-            <Actions
-              agent={agent}
-              unsaved={!busy && Object.values(typed).some(Boolean)}
-              problem={problems.other}
-              api={api}
-              edit={`${base}/agents/${agent.id}/edit`}
-              secretsGone={goneWords(workspace, "Its")}
-              onAsk={() => {
-                setMessage("");
-                setShared("");
-              }}
-              onChanged={changed}
-            />
-          )}
-          {agent.ownerId === accountId && (
-            <AgentTakeOut
-              key={`take out ${agent.id}`}
-              agent={agent}
-              api={api}
-            />
-          )}
-          {result?.ok && usableAgents([agent], accountId).length > 0 && (
-            <DefaultAgent
-              agent={agent}
-              chosen={result.defaultId === agent.id}
-              api={api}
-              onChanged={reload}
-            />
-          )}
-          <AgentFolders
-            {...props}
-            runner={runner}
-            key={`${agent.id} ${agent.computerId}`}
-            agent={agent}
-          />
-          <AgentWorkspace
-            key={`${agent.id} workspace`}
-            agent={agent}
-            mine={agent.ownerId === accountId}
-            api={api}
-            onChanged={put}
-          />
-          {agent.ownerId === accountId &&
-            !agent.archived &&
-            agent.tool === "claude" && ( // no other coding tool can use them yet
-              <AgentTools
+          <AgentParts key={agent.id}>
+            {!agent.archived && (
+              <AgentSteps
                 {...props}
-                key={`tools ${agent.id}`}
+                key={`steps ${agent.computerId}`}
                 agent={agent}
-                runner={runner}
               />
             )}
-          <AgentSkills {...props} key={`skills ${agent.id}`} agent={agent} />
-          {workspace.agentSecrets &&
-            agent.ownerId === accountId &&
-            !agent.archived && (
+            <section className="agents-users">
+              <h2>About this agent</h2>
+              <Card>
+                <Fact name="Computer">
+                  {agent.status === "needs_computer"
+                    ? `None. ${agent.computerName} was disconnected.`
+                    : agent.computerName}
+                </Fact>
+                <Fact name="Coding tool">{toolNames[agent.tool]}</Fact>
+                <Fact name="Model">{modelName(agent.model)}</Fact>
+                <Fact name="Thinking level">{levelName(agent.level)}</Fact>
+              </Card>
+              {result?.ok && usableAgents([agent], accountId).length > 0 && (
+                <DefaultAgent
+                  agent={agent}
+                  chosen={result.defaultId === agent.id}
+                  api={api}
+                  onChanged={reload}
+                />
+              )}
+            </section>
+            <section className="agents-users">
+              <h2>Instructions</h2>
+              <Card>
+                <Instructions text={agent.instructions} />
+                <p className="agents-warning quiet">{agentTextWarning}</p>
+              </Card>
+            </section>
+            <AgentUsers
+              {...props}
+              key={agent.id}
+              agent={agent}
+              onChanged={(now, what) => {
+                put(now);
+                setMessage("");
+                setShared(what);
+              }}
+            />
+            <div className="agents-shared" aria-live="polite">
+              {shared && <Note kind="good">{shared}</Note>}
+            </div>
+            <AgentFolders
+              {...props}
+              runner={runner}
+              key={`folders ${agent.computerId}`}
+              agent={agent}
+            />
+            <AgentWorkspace
+              key={`${agent.id} workspace`}
+              agent={agent}
+              mine={mine}
+              api={api}
+              onChanged={put}
+            />
+            {mine &&
+              !agent.archived &&
+              agent.tool === "claude" && ( // no other coding tool can use them yet
+                <AgentTools
+                  {...props}
+                  key={`tools ${agent.id}`}
+                  agent={agent}
+                  runner={runner}
+                />
+              )}
+            <AgentSkills {...props} key={`skills ${agent.id}`} agent={agent} />
+            {workspace.agentSecrets && mine && !agent.archived && (
               <AgentSecrets
                 {...props}
                 key={`secrets ${agent.id}`}
                 agent={agent}
               />
             )}
-          <AgentUsers
-            {...props}
-            key={agent.id}
-            agent={agent}
-            onChanged={(now, what) => {
-              put(now);
-              setMessage("");
-              setShared(what);
-            }}
-          />
+            {mine && (
+              <AgentTakeOut
+                key={`take out ${agent.id}`}
+                agent={agent}
+                api={api}
+              />
+            )}
+            {mine && (
+              <section className="agents-users">
+                <h2>Archiving</h2>
+                <Actions
+                  agent={agent}
+                  api={api}
+                  secretsGone={goneWords(workspace, "Its")}
+                  onAsk={() => {
+                    setMessage("");
+                    setShared("");
+                  }}
+                  onChanged={changed}
+                />
+              </section>
+            )}
+          </AgentParts>
         </>
       )}
-      <div aria-live="polite">
-        {shared && <Note kind="good">{shared}</Note>}
-      </div>
       <p>
-        <Link className="w-button w-button-quiet" to={`${base}/agents`}>
+        <Link
+          className="w-button w-button-quiet"
+          to={`${base}/agents`}
+          state={cameFrom?.listPlace ? cameFrom : undefined}
+        >
           See all agents
         </Link>
       </p>
@@ -229,10 +255,7 @@ export function AgentPage(props: AgentProps) {
 function Actions(props: {
   agent: Agent;
   api: Agents;
-  edit: string;
   secretsGone: string; // what to say about them before archiving
-  unsaved: boolean; // something typed in the form to edit it
-  problem?: string; // why they weren't saved, if someone tried
   onAsk: () => void;
   onChanged: (agent: Agent) => void;
 }) {
@@ -280,21 +303,125 @@ function Actions(props: {
     props.onAsk(); // what happened before doesn't belong beside the question
   }
   return (
-    <>
-      {props.unsaved && (
-        <Note kind={props.problem ? "problem" : "plain"}>
-          You have changes to this agent that aren't saved. {props.problem}{" "}
-          <Link to={props.edit}>See your changes</Link>
-        </Note>
-      )}
-      <Buttons>
-        <Link className="w-button" to={props.edit}>
-          Edit agent
-        </Link>
-        <Button ref={opener} onClick={ask}>
-          Archive agent
-        </Button>
-      </Buttons>
-    </>
+    <div>
+      <Button ref={opener} onClick={ask}>
+        Archive agent
+      </Button>
+    </div>
   );
 }
+
+function Instructions({ text }: { text: string }) {
+  const start = useRef<HTMLDivElement>(null);
+  const preview = useRef<HTMLDivElement>(null);
+  const lines = text.split("\n");
+  const [wrapped, setWrapped] = useState(0);
+  // A single paragraph can also fill several screens, especially on a phone.
+  useEffect(() => {
+    const element = preview.current;
+    if (!element || lines.length > 8) return;
+    const observer = new ResizeObserver(() => {
+      if (!element.clientHeight) return;
+      const height = Number.parseFloat(getComputedStyle(element).lineHeight);
+      setWrapped(Math.round(element.scrollHeight / height));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [lines.length]);
+  const count =
+    lines.length > 8 ? lines.length : Math.max(lines.length, wrapped);
+  return (
+    <div ref={start} className="agent-text">
+      <div className="agent-preview">
+        <div className="agents-instructions" ref={preview}>
+          {text ? lines.slice(0, 8).join("\n") : "None yet"}
+        </div>
+      </div>
+      {count > 8 && (
+        <details
+          onToggle={(event) => {
+            if (!event.currentTarget.open && start.current) {
+              focusOn(start.current);
+              start.current.scrollIntoView();
+            }
+          }}
+        >
+          <summary>
+            <span>Show all instructions ({count} lines)</span>
+            <span>Show fewer instructions</span>
+          </summary>
+          <div className="agents-instructions">{text}</div>
+        </details>
+      )}
+    </div>
+  );
+}
+
+/** Some sections only appear once their own request finishes. Follow the headings
+ * themselves so this list never needs its own rules for who can see a section. */
+function AgentParts({ children }: { children: ReactNode }) {
+  const content = useRef<HTMLDivElement>(null);
+  const narrow = useNarrow();
+  const [open, setOpen] = useState(false);
+  const [parts, setParts] = useState<string[]>([]);
+  const { hash, state, key } = useLocation();
+  useEffect(() => {
+    const page = content.current;
+    if (!page) return;
+    const read = () => {
+      const names = [];
+      for (const heading of page.querySelectorAll(":scope > section > h2")) {
+        const name = heading.textContent;
+        const section = heading.parentElement;
+        if (!section || !name) continue;
+        section.id = partId(name);
+        names.push(name);
+      }
+      setParts(names);
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(page, { childList: true });
+    return () => observer.disconnect();
+  }, []);
+  const reached = useRef<string>(undefined);
+  useEffect(() => {
+    if (!hash || reached.current === key) return;
+    const name = parts.find((name) => `#${partId(name)}` === hash);
+    if (!name) return;
+    const heading = document.getElementById(partId(name))?.querySelector("h2");
+    if (!heading) return;
+    reached.current = key;
+    focusOn(heading);
+    heading.scrollIntoView();
+  }, [hash, key, parts]);
+  return (
+    <div className="agent-parts">
+      <nav aria-label="On this page">
+        {narrow ? (
+          <Button aria-expanded={open} onClick={() => setOpen(!open)}>
+            On this page
+          </Button>
+        ) : (
+          <strong>On this page</strong>
+        )}
+        {(!narrow || open) &&
+          parts.map((name) => (
+            <Link
+              key={name}
+              to={`#${partId(name)}`}
+              state={state}
+              onClick={() => setOpen(false)}
+            >
+              {name}
+            </Link>
+          ))}
+      </nav>
+      <div className="stack" ref={content}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+const partId = (name: string) => name.toLowerCase().replaceAll(" ", "-");

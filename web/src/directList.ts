@@ -31,9 +31,12 @@ export function directMatches(
 }
 
 /** Keep the positions, but take names, dates and closed flags from the latest answer. */
-export function rowOrder(rows: Conversation[], previous: string[]) {
+export function rowOrder<T extends { id: string }>(
+  rows: T[],
+  previous: string[],
+) {
   const remaining = new Map(rows.map((row) => [row.id, row]));
-  const ordered: Conversation[] = [];
+  const ordered: T[] = [];
   for (const id of previous) {
     const row = remaining.get(id);
     if (row) ordered.push(row);

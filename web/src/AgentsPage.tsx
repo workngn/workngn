@@ -1,14 +1,16 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { AgentForms } from "./agentForms";
 import {
   type Agent,
   type AgentList,
   type Agents,
+  defaultFirst,
   ownComputers,
   putAgent,
   sharedWords,
   stateWords,
+  usableAgents,
 } from "./agents";
 import { CantShow, Loading } from "./NotLoaded";
 import "./agents.css";
@@ -19,14 +21,18 @@ import {
   Button,
   Card,
   EmptyState,
+  forSearch,
   Label,
   PersonSign,
   Scene,
 } from "./design";
+import { rowOrder } from "./directList";
+import { KeepListRow, ListFilters } from "./ListFilters";
 import type { Live } from "./live";
 import { NotYet } from "./NotYet";
 import type { Project } from "./projects";
 import { useAnswer } from "./useAnswer";
+import { useReturnToRow, useSavedList } from "./useListPlace";
 import type { Workspace } from "./workspaces";
 
 export type AgentProps = {
@@ -100,6 +106,35 @@ export function AgentsProblem({ message }: { message: string }) {
   return <CantShow title="The agents can't be shown" message={message} />;
 }
 
+export function agentGroups(
+  agents: Agent[],
+  search: string,
+  accountId: string,
+  defaultId?: string,
+) {
+  const words = forSearch(search.trim()).split(/\s+/);
+  const matches = agents
+    .filter((agent) => {
+      const name = forSearch(`${agent.name} ${agent.ownerName}`);
+      return words.every((word) => name.includes(word));
+    })
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) || a.ownerName.localeCompare(b.ownerName),
+    );
+  const usable = defaultFirst(usableAgents(matches, accountId), defaultId);
+  const allowed = new Set(usable);
+  const all = [...usable, ...matches.filter((agent) => !allowed.has(agent))];
+  return {
+    all,
+    usable,
+    yours: all.filter((agent) => agent.ownerId === accountId),
+    needs: all.filter(
+      (agent) => !agent.archived && agent.status === "needs_computer",
+    ),
+  };
+}
+
 /** Shows everyone's agents. */
 export function AgentsPage(props: AgentProps) {
   const { base, workspace, accountId } = props;
@@ -107,10 +142,36 @@ export function AgentsPage(props: AgentProps) {
   const { computers } = useOwnComputers(props);
   // Without a computer of their own, nobody can create an agent. So that comes first.
   const noComputer = computers?.length === 0;
-  const [showArchived, setShowArchived] = useState(false);
+  const [place, keep] = useSavedList({ accountId, workspaceId: workspace.id });
+  useReturnToRow(place, result?.ok === true);
+  const [showArchived, setShowArchived] = useState(
+    place?.showArchived ?? false,
+  );
+  const [search, setSearch] = useState(place?.agentSearch ?? "");
+  const [choice, setChoice] = useState(place?.agentChoice ?? "all");
+  const [order, setOrder] = useState(place?.agentOrder ?? []);
+  const field = useRef<HTMLInputElement>(null);
   const agents = result?.ok ? result.agents : [];
-  const archived = agents.filter((agent) => agent.archived);
-  const inUse = agents.filter((agent) => !agent.archived);
+  const [many, setMany] = useState(!!search || choice !== "all");
+  if (!many && agents.length > 8) setMany(true);
+  const groups = agentGroups(
+    agents,
+    search,
+    accountId,
+    result?.ok ? result.defaultId : undefined,
+  );
+  const selected = groups[choice as keyof typeof groups];
+  const matches = rowOrder(selected, order);
+  if (result?.ok && matches.some((agent, i) => order[i] !== agent.id))
+    setOrder(matches.map((agent) => agent.id));
+  const archived = matches.filter((agent) => agent.archived);
+  const inUse = matches.filter((agent) => !agent.archived);
+  const active = agents.some((agent) => !agent.archived);
+  function change(text: string, filter: string) {
+    setSearch(text);
+    setChoice(filter);
+    setOrder([]);
+  }
   const create = (
     <Link className="w-button w-button-main" to={`${base}/agents/new`}>
       Create an agent
@@ -119,9 +180,10 @@ export function AgentsPage(props: AgentProps) {
   const rows = (list: Agent[]) => (
     <Card>
       <ul className="rows members">
-        {list.map((agent) => (
+        {list.map((agent, index) => (
           <AgentRow
             key={agent.id}
+            index={index + (agent.archived ? inUse.length : 0)}
             agent={agent}
             address={`${base}/agents/${agent.id}`}
             mine={agent.ownerId === accountId}
@@ -137,44 +199,90 @@ export function AgentsPage(props: AgentProps) {
   );
 
   return (
-    <div className="stack">
+    <div
+      className="stack channel-list"
+      onClickCapture={keep({
+        agentSearch: search,
+        agentChoice: choice,
+        agentOrder: order,
+        showArchived,
+      })}
+    >
+      <KeepListRow items={agents} />
       <title>{`Agents of ${workspace.name} – Workngn`}</title>
       <div className="agents-head">
         <h1>Agents</h1>
-        {inUse.length > 0 && create}
+        {active && create}
       </div>
       <NotYet />
       {!result && <Loading />}
       {result && !result.ok && <AgentsProblem message={result.message} />}
-      {result?.ok && inUse.length === 0 && (
-        <EmptyState
-          align="left"
-          title={archived.length > 0 ? "No agents in use" : "No agents yet"}
-          picture={<Scene name="side-desk" size="small" />}
-          action={
-            noComputer ? (
-              <Link
-                className="w-button w-button-main"
-                to={`${base}/computers/connect`}
-              >
-                Connect a computer
-              </Link>
-            ) : (
-              create
-            )
-          }
+      {many && result?.ok && (
+        <ListFilters
+          field={field}
+          label="Find an agent"
+          search={search}
+          choiceLabel="Show agents"
+          choice={choice}
+          onChange={change}
+          result={matches.length === 1 ? "1 agent" : `${matches.length} agents`}
         >
-          {noComputer
-            ? "An agent belongs to you and works on your own computer. Connect your computer first, then create the agent."
-            : "An agent belongs to you and works on your own computer."}
-        </EmptyState>
+          <option value="all">All ({groups.all.length})</option>
+          <option value="usable">You can use ({groups.usable.length})</option>
+          <option value="yours">Yours ({groups.yours.length})</option>
+          <option value="needs">
+            Needs a computer ({groups.needs.length})
+          </option>
+        </ListFilters>
+      )}
+      {result?.ok && matches.length === 0 && (search || choice !== "all") ? (
+        <Card>
+          <p>No agents match these filters.</p>
+          <Button
+            onClick={() => {
+              change("", "all");
+              field.current?.focus();
+            }}
+          >
+            Clear filters
+          </Button>
+        </Card>
+      ) : (
+        result?.ok &&
+        !active && (
+          <EmptyState
+            align="left"
+            title={archived.length > 0 ? "No agents in use" : "No agents yet"}
+            picture={<Scene name="side-desk" size="small" />}
+            action={
+              noComputer ? (
+                <Link
+                  className="w-button w-button-main"
+                  to={`${base}/computers/connect`}
+                >
+                  Connect a computer
+                </Link>
+              ) : (
+                create
+              )
+            }
+          >
+            {noComputer
+              ? "An agent belongs to you and works on your own computer. Connect your computer first, then create the agent."
+              : "An agent belongs to you and works on your own computer."}
+          </EmptyState>
+        )
       )}
       {inUse.length > 0 && rows(inUse)}
       {archived.length > 0 && (
         <>
           <div>
-            <Button onClick={() => setShowArchived(!showArchived)}>
+            <Button
+              aria-expanded={showArchived}
+              onClick={() => setShowArchived(!showArchived)}
+            >
               {showArchived ? "Hide archived agents" : "Show archived agents"}
+              {search.trim() && ` (${archived.length})`}
             </Button>
           </div>
           {showArchived && rows(archived)}
@@ -186,13 +294,14 @@ export function AgentsPage(props: AgentProps) {
 
 function AgentRow(props: {
   agent: Agent;
+  index: number;
   address: string;
   mine: boolean;
   use?: string; // whether this person can use it
 }) {
   const { agent, address, mine } = props;
   return (
-    <li>
+    <li data-list-row={agent.id} data-index={props.index}>
       <div className="agents-about">
         <AgentSign name={agent.name} />
         <div>
