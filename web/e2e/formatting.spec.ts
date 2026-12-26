@@ -56,3 +56,33 @@ test("a message that couldn't be sent has formatting too", async ({ open }) => {
   const main = ana.page.getByRole("main");
   await expect(main.getByRole("strong")).toHaveText(["Ana", "Hello"]); // her name, and her word
 });
+
+test("pasted bullets stay under their number and a dash stays in its cell", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const main = bo.page.getByRole("main");
+  await ana.say("1. parent\n  - child\n  - another\n2. next");
+  await expect(main.locator("ol ol > li > p")).toHaveText(["parent", "next"]);
+  await expect(main.locator("ol ol > li:first-child > ul > li")).toHaveText([
+    "child",
+    "another",
+  ]);
+
+  const rows = "Item\tCost\n-\t9\nB\t3";
+  await ana.say(rows);
+  await expect(
+    main.locator("p.text").filter({ hasText: "Cost" }),
+  ).toHaveJSProperty("textContent", rows);
+
+  await ana.say("- one\n- two");
+  await ana.say("-\tthree\n-\tfour");
+  await expect(main.locator("ul > li > p.text")).toHaveText([
+    "child",
+    "another",
+    "one",
+    "two",
+    "three",
+    "four",
+  ]);
+});
