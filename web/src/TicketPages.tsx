@@ -48,6 +48,7 @@ import type { Messages } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
 import { hasChoices, type NewTickets } from "./newTickets";
 import type { Outbox } from "./outbox";
+import { PerhapsPrivate } from "./PerhapsPrivate";
 import type { ChannelPeopleApi } from "./people";
 import type { Project, ProjectList } from "./projects";
 import { type Owner, remembered } from "./remembered";
@@ -1083,6 +1084,7 @@ export function TicketNotFound({ base }: { base: string }) {
     <div className="projects">
       <title>Ticket not found – Workngn</title>
       <h1>This ticket doesn't exist</h1>
+      <PerhapsPrivate what="a ticket" />
       <p>
         <Link to={`${base}/projects`}>See all projects</Link>
       </p>

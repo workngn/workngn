@@ -1016,7 +1016,8 @@ export function WorkspaceNotFound() {
       <title>Workspace not found – Workngn</title>
       <h1>You can't open this workspace</h1>
       <p>
-        It doesn't exist, or you don't belong to it.{" "}
+        It doesn't exist, or you don't belong to it. If it's your team's, ask
+        one of its owners for an invite link.{" "}
         <Link to="/">See your workspaces</Link>
       </p>
     </>

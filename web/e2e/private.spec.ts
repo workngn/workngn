@@ -91,6 +91,15 @@ test("only the people in a private channel see it", async ({ open }) => {
   await expect(unknown(bo)).toBeVisible();
   await expect(isGone(bo)).toHaveCount(0);
   await expect(sideLink(bo, "plans")).toHaveCount(0);
+  // It says what to do, and the same for an address that never existed.
+  const said = await bo.page.getByRole("main").innerText();
+  expect(said).toContain("If somebody sent you the link, ask them");
+  await bo.page.goto(
+    address.replace(/[^/]+$/, "00000000-0000-0000-0000-000000000000"),
+  );
+  await expect(unknown(bo)).toBeVisible();
+  expect(await bo.page.getByRole("main").innerText()).toBe(said);
+  await bo.page.goto(address);
 
   const people = peopleOf(ana, "plans");
   await people.opener.click();
@@ -110,6 +119,9 @@ test("only the people in a private channel see it", async ({ open }) => {
   // A removed person loses it at once, also from the side.
   await people.remove("Bo");
   await expect(isGone(bo)).toBeVisible({ timeout: 1000 });
+  await expect(bo.page.getByRole("main")).toContainText(
+    "Anyone in the channel can add you.",
+  );
   await expect(sideLink(bo, "plans")).toHaveCount(0);
   await expect(bo.page.getByText("One", { exact: true })).toHaveCount(0);
 });
