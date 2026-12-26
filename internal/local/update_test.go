@@ -440,6 +440,27 @@ func TestOpeningABackupThatIsCutOff(t *testing.T) {
 	h.open("newer", saved, 0, later)
 }
 
+// Somebody lost their computer. They bring the backup to a new one before Workngn has ever started there.
+func TestABackupOnANewComputer(t *testing.T) {
+	t.Parallel()
+	old, h := aWorkngn(t), aFolder(t)
+	old.expect("write", 0, after)
+	old.expect("save", 0, "saved: ")
+	saved := old.backups("")[0]
+	whole, err := os.ReadFile(saved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backups := filepath.Join(h.folder, "backups")
+	if err := errors.Join(os.MkdirAll(backups, 0o755), os.WriteFile(filepath.Join(h.folder, ".DS_Store"), nil, 0o644),
+		os.WriteFile(filepath.Join(backups, filepath.Base(saved)), whole, 0o644)); err != nil {
+		t.Fatal(err)
+	}
+	h.expect("fill", 0, asBefore)
+	h.open("start", filepath.Base(saved), 0, after)
+	h.expect("start", 0, after)
+}
+
 func TestAFirstStartThatWasCutOffGoesOn(t *testing.T) {
 	t.Parallel()
 	h := aFolder(t)
@@ -522,6 +543,20 @@ func TestAnUpdateThatFails(t *testing.T) {
 		t.Errorf("half a backup counts as one: %v", saved)
 	}
 	unchanged("a broken backup")
+
+	// The disk fills up while the backup is loaded, and has space again once that is cleaned up.
+	h.postgres = filepath.Join(filepath.Dir(h.folder), "broken")
+	for name, script := range map[string]string{
+		"pg_dump":    "exec '" + filepath.Join(whole, "bin", "pg_dump") + "' \"$@\"",
+		"pg_restore": "echo 'pg_restore: error: could not extend file \"base/1/2\": No space left on device' >&2\nexit 1",
+	} {
+		if err := os.WriteFile(filepath.Join(h.postgres, "bin", name), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h.expect("newer", 1, "the update didn't work", errFull.Error(), asBefore)
+	h.postgres = whole
+	unchanged("a full disk")
 
 	h.expect("newer-broken", 1, "the update didn't work", "a change that doesn't work", asBefore)
 	unchanged("a broken change")

@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"workbench/internal/secrets"
 )
 
@@ -62,8 +64,14 @@ func Open(folder string, port int, may func() (done func(), err error)) (*Place,
 	}
 	isNew := !isThere(filepath.Join(folder, "port"))
 	if isNew {
-		for _, name := range names { // only a start that was cut off leaves these alone
-			if name.Name() != "lock" && !strings.HasPrefix(name.Name(), "port.new") {
+		for _, name := range names {
+			switch name.Name() {
+			case "lock": // only a start that was cut off leaves this alone
+			case "backups", ".DS_Store": // somebody brought their backups to a new computer first, with the Finder
+			default:
+				if strings.HasPrefix(name.Name(), "port.new") {
+					continue // cut off too
+				}
 				return nil, broken("the folder %s has no file \"port\", but other files. Nothing was changed. Move them away, or restore the whole folder", folder)
 			}
 		}
@@ -224,10 +232,19 @@ func (p *Place) Full() error {
 
 // reason says in plain words that the disk is full, if that is why something failed.
 func (p *Place) reason(what string, err error) error {
-	if isFull(err) || p.space() < littleSpace {
+	if isFull(err) || postgresFull(err) || p.space() < littleSpace {
 		return errFull
 	}
 	return fmt.Errorf("can't %s: %w", what, err)
+}
+
+// postgresFull knows how Postgres and its programs say that the disk is full. Asking for the free space isn't enough: what
+// failed is often deleted by then.
+func postgresFull(err error) bool {
+	if refused, ok := errors.AsType[*pgconn.PgError](err); ok && refused.Code == "53100" {
+		return true
+	}
+	return strings.Contains(err.Error(), "No space left on device") && !noMemory([]byte(err.Error()))
 }
 
 // comes waits a moment for a file that another first start is just making.
