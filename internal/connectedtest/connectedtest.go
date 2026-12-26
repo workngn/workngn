@@ -83,6 +83,30 @@ func (s *Tool) Offer(actions ...map[string]any) {
 	s.actions = actions
 }
 
+// CheckCall can stand in for Does when the tool has changed since the run started.
+func (s *Tool) CheckCall(name string, fields map[string]any) any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	refuse := func(reason string) any {
+		result := Text(reason)
+		result["isError"] = true
+		return result
+	}
+	for _, action := range s.actions {
+		if action["name"] != name {
+			continue
+		}
+		schema := action["inputSchema"].(map[string]any)
+		for _, field := range schema["required"].([]string) {
+			if _, ok := fields[field]; !ok {
+				return refuse("Missing " + field)
+			}
+		}
+		return Text("did " + name)
+	}
+	return refuse("No such action")
+}
+
 // URL is its address for the protocol.
 func (s *Tool) URL() string { return "http://" + s.Address.String() + "/mcp" }
 

@@ -20,6 +20,7 @@ export async function startFakeTool() {
     { name: "delete_project", description: "Deletes a project for good." },
   ];
   const calls: string[] = [];
+  let nextResult: object | null | undefined;
   let access: string | undefined; // set if it wants a sign-in instead of a key
   let renews = true;
   let known = ""; // set if it lets in only this program, with this secret
@@ -96,6 +97,13 @@ export async function startFakeTool() {
       const { id, method, params } = JSON.parse(body);
       if (method === "tools/call") {
         calls.push(params.name);
+        if (nextResult !== undefined) {
+          response.end(
+            JSON.stringify({ jsonrpc: "2.0", id, result: nextResult }),
+          );
+          nextResult = undefined;
+          return;
+        }
         const text = `Two errors in ${params.arguments.project}. Your key: ${key}`;
         const result = {
           resultType: "complete",
@@ -127,6 +135,9 @@ export async function startFakeTool() {
     address: `127.0.0.1:${port}`,
     /** The actions of all calls that arrived. */
     calls: () => calls,
+    answerNextCall(result: object | null) {
+      nextResult = result;
+    },
     /** From now on, the tool can do this. */
     offer(now: Action[]) {
       actions = now;

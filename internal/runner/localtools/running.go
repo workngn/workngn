@@ -298,7 +298,7 @@ func (r *Running) list(ctx context.Context) (all []mcp.RawAction, err error) {
 
 const (
 	notThere = "The program doesn't work any more. Nothing was done. Go on without it."
-	noKnown  = "There was no clear answer, so nobody knows if this happened. Don't try it again. Go on with your work."
+	noKnown  = "There was no clear answer, so nobody knows if this happened. Check before you try it again. If you can't check, go on without trying again."
 )
 
 // Call makes one call, and never a second time. The text is for the agent.
