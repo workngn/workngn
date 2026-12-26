@@ -674,3 +674,35 @@ test("what an agent wrote has no links to click, and shows where they lead", () 
     '<p class="text">Sign in <bdi class="quiet">(https://example.com/a)</bdi></p>',
   );
 });
+
+describe("pasted lists and rows", () => {
+  test.each([["child"], ["child", "another"]])(
+    "two spaces keep bullets under their number (case %#)",
+    (...children) => {
+      const lines = children.map((child) => `  - ${child}`).join("\n");
+      const items = children
+        .map((child) => `<li><p>${child}</p></li>`)
+        .join("");
+      expect(show(`1. parent\n${lines}\n2. next`)).toBe(
+        `<ol>${numbered("1.", `<p>parent</p><ul>${items}</ul>`)}${numbered("2.", "<p>next</p>")}</ol>`,
+      );
+    },
+  );
+
+  test("a third level stays under the second", () => {
+    expect(show("1. parent\n  - child\n    - deeper\n2. next")).toBe(
+      `<ol>${numbered("1.", "<p>parent</p><ul><li><p>child</p><ul><li><p>deeper</p></li></ul></li></ul>")}${numbered("2.", "<p>next</p>")}</ol>`,
+    );
+  });
+
+  test("a dash in the first cell stays in the row", () => {
+    const rows = "Item\tCost\n-\t9\nB\t3";
+    expect(show(rows)).toBe(asTyped(rows));
+  });
+
+  test.each([" ", "\t"])("a dash followed by %j starts each bullet", (gap) => {
+    expect(show(`-${gap}one\n-${gap}two`)).toBe(
+      "<ul><li><p>one</p></li><li><p>two</p></li></ul>",
+    );
+  });
+});

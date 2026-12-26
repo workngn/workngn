@@ -152,8 +152,49 @@ class LimitedTokenizer extends Tokenizer {
   // The library would take a plain line below a list into its last point, although it was typed on
   // a line of its own.
   override list(src: string) {
+    // A dash can be the first cell of a row. A run of dash-tab lines alone is a list.
+    if (src.startsWith("-\t")) {
+      const previous = this.lexer.state.lastToken?.raw ?? "";
+      if (
+        /\t[^\t\n]*\n$/.test(previous) ||
+        /^(?:-\t[^\n]*\n)+(?!-\t)[^\n]*\t/.test(src)
+      )
+        return undefined;
+    }
     const listed = src.slice(0, endOfList(src));
-    return this.oneDeeper(() => super.list(listed));
+    if (!/^\d{1,9}[.)] /.test(listed))
+      return this.oneDeeper(() => super.list(listed));
+
+    // Some editors indent bullets by two spaces instead of aligning them with the text. What
+    // stands under such a bullet moves along, so that it stays under it.
+    let extra = 0;
+    let moves = false;
+    const added: { index: number; extra: number }[] = [];
+    const aligned = listed.replace(
+      /^\d{1,9}[.)] |^ {2}(?=[^\n])/gm,
+      (prefix, index) => {
+        if (prefix !== "  ") {
+          extra = prefix.length - 2;
+          moves = false;
+          return prefix;
+        }
+        moves ||= /^[-+*][ \t]/.test(listed.slice(index + 2, index + 4));
+        if (!moves) return prefix;
+        added.push({ index, extra });
+        return prefix + " ".repeat(extra);
+      },
+    );
+    const list = this.oneDeeper(() => super.list(aligned));
+    // The lexer advances by raw.length. Leave the text after the list untouched.
+    if (list && added.length) {
+      let end = list.raw.length;
+      for (const { index, extra } of added) {
+        if (index >= end) break;
+        end -= extra;
+      }
+      list.raw = listed.slice(0, end);
+    }
+    return list;
   }
   override emStrong(...args: Parameters<Tokenizer["emStrong"]>) {
     const [src, masked] = args;
