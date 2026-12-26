@@ -508,6 +508,7 @@ function isPreview(value: unknown): value is Preview {
       "ticketAgentId",
     ]) &&
     isAgentText(text) &&
+    typeof start.ticketRun === "number" &&
     typeof start.minutes === "number" &&
     typeof start.cost === "number"
   );

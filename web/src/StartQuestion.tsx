@@ -152,10 +152,21 @@ export async function changeWithQuestions(
       seen = now.ticket;
       page.onNews(seen);
       if (!canStart(seen, changes)) return result;
-      news = changedWords(seen);
     }
     const answer = await api.preview(id, changes.agentId);
     if (!answer.ok) return answer;
+    if (seen) {
+      let began: Run | undefined;
+      if (
+        agreed.start &&
+        answer.preview.start.ticketRun > agreed.start.ticketRun
+      ) {
+        const now = await api.runs(id);
+        if (!now.ok) return now;
+        began = now.runs[0]; // the newest
+      }
+      news = changedWords(seen, began);
+    }
     // Only now, because an earlier choice of the same person may just have been saved.
     seen ??= page.seenOf(id);
     const start = await ask({ preview: answer.preview, ...(news && { news }) });

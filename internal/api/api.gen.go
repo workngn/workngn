@@ -4194,7 +4194,10 @@ type RunStart struct {
 	// TicketAgentId The agent that the ticket had then. Empty for none
 	TicketAgentId string `json:"ticketAgentId"`
 
-	// TicketStatus The ticket's status as the person saw it when they were asked. If it or the agent is another one now, nothing changes, and the problem is "changed_meanwhile"
+	// TicketRun The number of the ticket's newest run then. 0 if there was none
+	TicketRun int `json:"ticketRun"`
+
+	// TicketStatus The ticket's status as the person saw it when they were asked. If it, the agent or the newest run is another one now, nothing changes, and the problem is "changed_meanwhile"
 	TicketStatus TicketStatus `json:"ticketStatus"`
 
 	// Tool What the agent works with. Missing for Claude Code

@@ -770,4 +770,22 @@ test("a late yes stops nobody, and the question comes again with what changed", 
   await expect(work(ana).getByRole("listitem")).toHaveCount(1);
   await question.getByRole("button", { name: "Start Betty" }).click();
   await expect(work(ana)).toContainText("Run 2");
+
+  // A whole run passes while the question is open. Afterwards the ticket looks as it did before.
+  await ana.button("Stop Betty").click();
+  await expect(second.getByLabel("Status")).toHaveValue("backlog");
+  await second.getByLabel("Status").selectOption("Todo");
+  await expect(question).toBeVisible();
+  await page.getByLabel("Status").selectOption("Todo");
+  await ana.button("Start Betty").click();
+  await expect(work(ana)).toContainText("Run 3");
+  await ana.button("Stop Betty").click();
+  await expect(page.getByLabel("Status")).toHaveValue("backlog");
+  await question.getByRole("button", { name: "Start Betty" }).click();
+  await expect(question).toContainText(
+    "Someone started Betty on this ticket while you decided, and it was stopped. Its status is now Backlog",
+  );
+  await expect(work(ana).getByRole("listitem")).toHaveCount(3);
+  await question.getByRole("button", { name: "Don't start agent" }).click();
+  await expect(work(ana).getByRole("listitem")).toHaveCount(3);
 });

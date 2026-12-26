@@ -3957,10 +3957,12 @@ export interface components {
             comments?: string[];
             /** @description The agent may look things up in the workspace. Missing if it may not */
             workspace?: boolean;
-            /** @description The ticket's status as the person saw it when they were asked. If it or the agent is another one now, nothing changes, and the problem is "changed_meanwhile" */
+            /** @description The ticket's status as the person saw it when they were asked. If it, the agent or the newest run is another one now, nothing changes, and the problem is "changed_meanwhile" */
             ticketStatus: components["schemas"]["TicketStatus"];
             /** @description The agent that the ticket had then. Empty for none */
             ticketAgentId: string;
+            /** @description The number of the ticket's newest run then. 0 if there was none */
+            ticketRun: number;
         };
         AgentRunList: {
             runs: components["schemas"]["AgentRun"][];

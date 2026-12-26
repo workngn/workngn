@@ -10356,7 +10356,7 @@ components:
         A person's yes to a run, exactly as the preview showed it. A change that starts an agent needs it.
         If something is different now, nothing changes, and the problem is "start_needs_yes"
       type: object
-      required: [agentId, computerId, text, minutes, cost, model, level, ticketStatus, ticketAgentId]
+      required: [agentId, computerId, text, minutes, cost, model, level, ticketStatus, ticketAgentId, ticketRun]
       properties:
         text:
           description: Stands for exactly the text in the preview
@@ -10395,13 +10395,16 @@ components:
           type: boolean
         ticketStatus:
           description: >
-            The ticket's status as the person saw it when they were asked. If it or the agent is another one
-            now, nothing changes, and the problem is "changed_meanwhile"
+            The ticket's status as the person saw it when they were asked. If it, the agent or the newest run
+            is another one now, nothing changes, and the problem is "changed_meanwhile"
           allOf:
             - $ref: "#/components/schemas/TicketStatus"
         ticketAgentId:
           description: The agent that the ticket had then. Empty for none
           type: string
+        ticketRun:
+          description: The number of the ticket's newest run then. 0 if there was none
+          type: integer
 
     AgentRunList:
       type: object

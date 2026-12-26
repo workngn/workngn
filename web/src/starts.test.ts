@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { canStart, changedWords, stateOf } from "./starts";
-import type { Status, Ticket } from "./tickets";
+import type { Run, Status, Ticket } from "./tickets";
 
 const claude = { kind: "agent" as const, id: "c", name: "Claude" };
 const bo = { kind: "person" as const, id: "bo", name: "Bo" };
@@ -33,5 +33,9 @@ test("says what changed, and whose work would end", () => {
   );
   expect(changedWords(ticket("in_review"))).toBe(
     "Someone changed this ticket while you decided. Its status is now In review.",
+  );
+  const run = { number: 2, state: "finished", agent: { name: "Betty" } } as Run;
+  expect(changedWords(ticket("backlog", claude), run)).toBe(
+    "Someone started Betty on this ticket while you decided, and it has finished. Its status is now Backlog, and it's assigned to Claude.",
   );
 });

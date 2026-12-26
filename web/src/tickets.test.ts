@@ -104,6 +104,7 @@ test("a change that starts an agent needs a yes", async () => {
     level: "",
     ticketStatus: "backlog",
     ticketAgentId: "",
+    ticketRun: 0,
   };
   const names = {
     agentName: "Claude",

@@ -148,6 +148,7 @@ test("the question names the agent, the computer and the limits", () => {
     level: "" as const,
     ticketStatus: "backlog" as const,
     ticketAgentId: "",
+    ticketRun: 0,
   };
   const names = {
     agentName: "Claude",
@@ -258,6 +259,7 @@ test("the question says what else the agent can read", () => {
     level: "" as const,
     ticketStatus: "backlog" as const,
     ticketAgentId: "",
+    ticketRun: 0,
   };
   const preview = {
     agentName: "Claude",

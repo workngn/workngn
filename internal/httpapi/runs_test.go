@@ -190,7 +190,8 @@ func TestStoppingARun(t *testing.T) {
 	}
 
 	// A working one ends when the computer says so. An old page that stops the first one changes nothing.
-	ana.expect("PATCH", ticket, start, 200, "")
+	ana.expect("PATCH", ticket, start, 409, `"changed_meanwhile"`) // that yes was before the first run
+	ana.expect("PATCH", ticket, `{"status":"todo"`+ana.yes(ticket)+`}`, 200, "")
 	laptop.expect("PUT", runnerFolders, folderList(approvalOne, project, "app"), 200, "")
 	claim := `{"question":{"start":1,"count":1},"claim":"` + messageID(7) + `","projects":["` + project + `"],"places":1}`
 	laptop.expect("POST", "/api/v1/runner/claims", claim, 200, `"open":true`)
@@ -476,7 +477,7 @@ func TestALateYesStopsNobodysRun(t *testing.T) {
 // second one agreed to isn't true any more, so nothing stops, and nobody pays for the same work twice.
 func TestAYesIsForTheTicketThatWasSeen(t *testing.T) {
 	t.Parallel()
-	for _, state := range []string{"waiting", "working", "paused", "finished"} {
+	for _, state := range []string{"waiting", "working", "paused", "finished", "back in backlog"} {
 		for _, other := range []bool{false, true} {
 			t.Run(fmt.Sprintf("%s, other agent %v", state, other), func(t *testing.T) {
 				t.Parallel()
@@ -511,7 +512,11 @@ func TestAYesIsForTheTicketThatWasSeen(t *testing.T) {
 				case "finished":
 					ana.changedFile(run.Id, "a.go")
 					ana.expect("PATCH", ticket, `{"status":"in_review"}`, 200, "")
+				case "back in backlog": // now the ticket looks exactly as it did before the run
+					ana.changedFile(run.Id, "a.go")
+					ana.expect("PATCH", ticket, `{"status":"backlog"}`, 200, "")
 				}
+				ended := state == "finished" || state == "back in backlog"
 				before := ana.read("GET", ticket, "")
 				if state == "waiting" && !other {
 					ana.expect("PATCH", ticket, late, 200, "") // it's what they wanted
@@ -521,10 +526,10 @@ func TestAYesIsForTheTicketThatWasSeen(t *testing.T) {
 				if after := ana.read("GET", ticket, ""); after != before {
 					t.Errorf("the ticket was %s and is %s", before, after)
 				}
-				if now := ana.runs(ticket); len(now) != 1 || now[0].State != api.AgentRunState(state) || now[0].Stopping || now[0].Agent.Name != "Claude" {
+				if now := ana.runs(ticket); len(now) != 1 || (now[0].State == "finished") != ended || !ended && now[0].State != api.AgentRunState(state) || now[0].Stopping || now[0].Agent.Name != "Claude" {
 					t.Errorf("%+v", now)
 				}
-				if state == "finished" { // whoever sees that it's in review may still want another try
+				if ended { // whoever sees what happened may still want another try
 					ana.expect("PATCH", ticket, yesTo(chosen), 200, `"status":"todo"`)
 				}
 			})
