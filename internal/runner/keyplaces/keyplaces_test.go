@@ -63,3 +63,39 @@ func TestAllFourAreClosed(t *testing.T) {
 		t.Errorf("%v", beta)
 	}
 }
+
+// On Linux, a person can move the folders where programs keep their settings and data, also out of the home folder.
+func TestMovedFoldersAreClosedToo(t *testing.T) {
+	const home = "/home/ana"
+	t.Setenv("XDG_CONFIG_HOME", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	usual := In(home)
+	for name, test := range map[string]struct {
+		config, data string
+		shut, open   []string
+	}{
+		"elsewhere": {"/data/settings/", "/data/share",
+			[]string{"/data/settings", "/data/settings/gh", "/data/settings/workbench-runner/computer.json", "/data/share/keyrings", "/data/share/ai.workngn.desktop"}, []string{"/data/share"}},
+		"the home folder itself": {home, home, []string{home + "/gh", home + "/keyrings"}, []string{home}},
+		"a folder above it":      {"/home", "", []string{"/home/gh"}, []string{"/home"}},
+		"as usual":               {home + "/.config", home + "/.local/share", nil, nil},
+		"not a full path":        {"settings", "./share", nil, []string{"settings", "settings/gh"}},
+	} {
+		t.Setenv("XDG_CONFIG_HOME", test.config)
+		t.Setenv("XDG_DATA_HOME", test.data)
+		all := In(home)
+		for _, path := range append(slices.Clone(usual), test.shut...) {
+			if !slices.Contains(all, path) {
+				t.Errorf("%s: %s stays open", name, path)
+			}
+		}
+		for _, path := range test.open {
+			if slices.Contains(all, path) {
+				t.Errorf("%s: %s is closed", name, path)
+			}
+		}
+		if test.shut == nil && len(all) != len(usual) {
+			t.Errorf("%s: %d places, not %d", name, len(all), len(usual))
+		}
+	}
+}

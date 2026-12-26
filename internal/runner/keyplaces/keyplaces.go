@@ -2,7 +2,11 @@
 // the only list of them. No agent may ever read there.
 package keyplaces
 
-import "path/filepath"
+import (
+	"os"
+	"path/filepath"
+	"strings"
+)
 
 // Place is where a Workngn for the person at this computer lives: its folder, and the port of its page.
 type Place struct {
@@ -68,6 +72,26 @@ func init() {
 func In(home string) (all []string) {
 	for _, place := range places {
 		all = append(all, filepath.Join(home, filepath.FromSlash(place)))
+	}
+	return append(all, moved(home)...)
+}
+
+// moved returns the places in .config and .local/share again where this person has moved those folders, as many do on
+// Linux. The usual ones stay in the list, because older programs still use them.
+func moved(home string) (all []string) {
+	for name, usual := range map[string]string{"XDG_CONFIG_HOME": ".config", "XDG_DATA_HOME": ".local/share"} {
+		folder := filepath.Clean(os.Getenv(name))
+		if !filepath.IsAbs(folder) || folder == filepath.Join(home, usual) { // programs ignore any other one too
+			continue
+		}
+		for _, place := range places {
+			// A folder with the home folder in it can't be closed as a whole. The places in it can.
+			if inside, found := strings.CutPrefix(place, usual+"/"); found {
+				all = append(all, filepath.Join(folder, filepath.FromSlash(inside)))
+			} else if way, err := filepath.Rel(folder, home); place == usual && (err != nil || !filepath.IsLocal(way)) {
+				all = append(all, folder)
+			}
+		}
 	}
 	return all
 }
