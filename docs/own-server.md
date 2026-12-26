@@ -122,7 +122,7 @@ Use the full path to `bin/workbench-runner` in place of `workbench-runner`. This
 
 They go into `.env`, one on each line. Run `docker compose up -d --wait` after a change. If a setting is wrong, it fails, and `docker compose logs server` names the setting. [Settings](settings.md) explains each one: `PUBLIC_URL`, `OPEN_SIGN_UP`, `MAIL_SERVER`, `MAIL_FROM`, `MAIL_USER`, `MAIL_PASSWORD`, `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES`, `TRUSTED_PROXIES` and `FILES_LIMIT_GB`.
 
-- **To try email,** ask for a link with "Forgot your password?" for your own account. If none comes, the reason is in the log after about two minutes. `localhost` as `MAIL_SERVER` doesn't lead to this computer, because the server runs in a container.
+- **To try email,** ask for a link with "Forgot your password?" for your own account. If none comes, the reason is in the log, at the latest after about two minutes. `localhost` as `MAIL_SERVER` doesn't lead to this computer, because the server runs in a container.
 - **Put a password in single quotes,** such as `MAIL_PASSWORD='pa$word'`. Otherwise `$` has a meaning of its own.
 - `ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup. If another program already uses 8080, set `ADDRESS=127.0.0.1:8090` and point your proxy at that port. For a local trial without a proxy, set `PUBLIC_URL=http://localhost:8090` too.
 
@@ -208,7 +208,7 @@ Upgrade the server first, then the runners. An older server may not understand r
 
    The first two commands also fetch the newest repairs of the system inside the containers. Without `--no-cache`, Docker reuses what it built before.
 
-   If the server fails its health check, run `docker compose logs server` to see why.
+   If the command ends with `is unhealthy`, `docker compose logs server` says why. A change of the database that failed is undone, and the ones before it stay. Repair what the log names, and run `docker compose up -d --wait` again: it goes on where it stopped, also after a power cut. If you can't repair it, go back as below. An open page says "The server can't be reached. Trying again…" meanwhile, and keeps messages that weren't sent.
 
 3. Once the server is healthy, update the runner on each computer to the same version and check that it reconnects.
 

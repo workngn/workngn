@@ -67,7 +67,7 @@ Once version 0.1 is public, one small file is enough, and you won't need the cod
 
    The command ends when the server is ready. If it ends with an error, read "If it doesn't start" below.
 
-4. If people outside this computer will use the server, it needs `https`. Follow [Https and settings](/docs/settings/) before you open the address. Set `TRUSTED_PROXIES` in `.env` to your proxy's address as the server sees it. Run `docker compose up -d --wait`. Otherwise visitors behind it share one limit of 20 failed sign-ins.
+4. If people outside this computer will use the server, it needs `https`. Follow "Offer https" in [Https and settings](/docs/settings/) to its end before you open the address.
 
 5. Find the link for the first account. Skip this step with `OPEN_SIGN_UP=true`. Anyone can then create an account without a code or an invite link.
 
@@ -77,7 +77,7 @@ Once version 0.1 is public, one small file is enough, and you won't need the cod
 
 6. Open the last link after "Open this link to create the first one", fill in the form, and choose "Create account". The link works for one account. If you restart the server before that, use the new link. You can also open the address by hand and type the "Setup code" that stands below the link.
 
-7. Name your workspace and choose "Create workspace". At an address only this computer can reach, such as `localhost`, Workngn skips the invite page. Otherwise choose "Copy link" and then "Go on", or "Not now". You can make one later under "Members". By default, a new person needs an invite link.
+7. Name your workspace and choose "Create workspace". An example opens, and you can go on from there. At an address only this computer can reach, such as `localhost`, Workngn skips the invite page. Otherwise choose "Copy link" and then "Go on", or "Not now". You can make one later under "Members". By default, a new person needs an invite link.
 
 ::: with release
 
@@ -106,7 +106,7 @@ Both ways keep the data in the same place, so you can change from one to the oth
 | What you see                                   | What to do                                                                                                                                               |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `address already in use`                       | Another program uses port 8080. Write another one into `.env`, such as `ADDRESS=127.0.0.1:8090`. Without `https`, add `PUBLIC_URL=http://localhost:8090` |
-| `workngn-server-1 is unhealthy`                | Often a wrong setting in `.env`. `docker compose logs server` names it                                                                                   |
+| `workngn-server-1 is unhealthy`                | Often a wrong setting in `.env`. `docker compose logs server` names it. After an update, read "If the upgrade fails" in [Back up, restore and upgrade](/docs/backup/)                                                                                |
 | `No space left on device`                      | Make space on the disk. If the server was already running, it goes on by itself                                                                          |
 | `database unavailable` in the log              | The database is stopped or restarting. `docker compose logs database` says why                                                                           |
 | `That isn't the setup code`                    | Each start makes a new link and a new code until someone has an account. The last ones in `docker compose logs server` count                             |
@@ -128,3 +128,4 @@ Whoever can run the server commands can administer it. The first account has no 
 
 - [Https and settings](/docs/settings/): the server needs a program in front of it that offers `https`.
 - [Commands and data](/docs/commands/): look at the log, help someone with a forgotten password, and where everything is kept.
+- [Back up, restore and upgrade](/docs/backup/): make the first backup before your team starts, and try once to restore it.

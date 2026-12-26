@@ -22,7 +22,7 @@ Then run `sudo systemctl reload caddy`. Caddy gets the certificate by itself, if
 
 With another program, let it pass on live connections (WebSocket), set `X-Forwarded-Proto`, and add the visitor's address at the end of `X-Forwarded-For`.
 
-Then tell the server to believe that program. Otherwise everyone behind the proxy shares one limit. After 20 failed sign-ins, everyone behind it has to wait. In Docker, the program appears under an address of Docker's own. This shows it:
+Then tell the server to believe that program. Otherwise everyone behind it shares one limit: after 20 failed sign-ins, all of them have to wait. In Docker, the program appears under an address of Docker's own. This shows it:
 
 ```bash
 docker network inspect workngn_outside --format '{{(index .IPAM.Config 0).Gateway}}'
@@ -59,7 +59,7 @@ Any workspace owner can use the exact addresses and ports in `AI_LOCAL_SERVICES`
 
 Leave all four `MAIL_` settings empty to turn email off. If you set any of them, you need `MAIL_SERVER`, `MAIL_FROM` and `PUBLIC_URL`. The server checks the connection and sign-in when it sends mail.
 
-Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If an email can't be sent in the end, the reason is in the server's log after about two minutes. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container.
+Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If an email can't be sent, the reason is in the server's log, at the latest after about two minutes. The page doesn't say so. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container.
 
 To try it, ask for a link with "Forgot your password?" for your own account.
 
