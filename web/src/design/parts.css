@@ -1849,6 +1849,8 @@ a.w-mention:hover {
   .w-phone-frame > .w-phone-menu-open {
     visibility: visible;
     transform: none;
+    /* It's visible at once, because nothing hidden can take the focus. */
+    transition: transform var(--w-quick);
   }
   /* The menu itself only takes the focus so that Tab starts inside it. */
   .w-phone-frame > .w-phone-menu:focus {
