@@ -1,5 +1,9 @@
+import type { LabelDraft } from "./labelEdits";
+import type { TicketLabel } from "./labels";
+
 /** What a person typed for a project and hasn't saved. A missing field follows other people's changes. */
 export type Typed = {
+  label?: { original?: TicketLabel; draft: LabelDraft };
   name?: string;
   prefix?: string;
   nameFrom?: string; // what the new one started from
@@ -18,7 +22,11 @@ export function createProjectChanges() {
     read: (projectId: string) => changes.get(projectId) ?? nothing,
     edit(projectId: string, change: Typed) {
       const typed = { ...changes.get(projectId), ...change };
-      if (typed.name === undefined && typed.prefix === undefined)
+      if (
+        typed.name === undefined &&
+        typed.prefix === undefined &&
+        !typed.label
+      )
         changes.delete(projectId);
       else changes.set(projectId, typed);
       for (const listener of listeners) listener();

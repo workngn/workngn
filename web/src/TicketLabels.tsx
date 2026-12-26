@@ -7,6 +7,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { Link } from "react-router";
 import {
   Button,
   Buttons,
@@ -18,15 +19,20 @@ import {
   Tag,
   TagChoice,
   TagColorChoice,
+  TagSearch,
   Tags,
+  tagSearch,
 } from "./design";
 import { focusOn } from "./focus";
 import { type LabelDraft, labelEdit } from "./labelEdits";
 import type { LabelList, TicketLabel } from "./labels";
 import type { Live } from "./live";
 import { newId } from "./messages";
+import type { ProjectChanges, Typed } from "./projectChanges";
+import type { Owner } from "./remembered";
 import type { Ticket, TicketChanges, TicketResult, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
+import { useReturnToRow, useSavedList } from "./useListPlace";
 import "./labels.css";
 
 const isProblem = (result: LabelList) => !result.ok;
@@ -35,7 +41,7 @@ const none: TicketLabel[] = [];
 /** The labels of a project, kept up to date. Nothing until the first answer. */
 export function useLabels(api: Tickets, live: Live, projectId: string) {
   const ask = useCallback(() => api.labels.list(projectId), [api, projectId]);
-  const [result, , reload] = useAnswer<LabelList>(ask, isProblem);
+  const [result, change, reload] = useAnswer<LabelList>(ask, isProblem);
   useEffect(
     () =>
       live.subscribe((news) => {
@@ -43,7 +49,7 @@ export function useLabels(api: Tickets, live: Live, projectId: string) {
       }),
     [live, reload],
   );
-  return { labels: result?.ok ? result.labels : undefined, reload };
+  return { labels: result?.ok ? result.labels : undefined, reload, change };
 }
 
 const marksOnCard = 3; // with "Needs attention" and "Blocked", which matter more
@@ -94,8 +100,12 @@ export function TicketLabels(props: OfTicketProps) {
   const { projectId } = ticket;
   const { labels, reload } = useLabels(api, live, projectId);
   const { chosen, choose, problem, retry, save } = useChoice(ticket, send);
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<string>();
   const opener = useRef<HTMLButtonElement>(null);
+  function close() {
+    flushSync(() => setAdding(undefined));
+    opener.current?.focus();
+  }
   if (!labels) return null;
   if (readOnly)
     return (
@@ -115,10 +125,11 @@ export function TicketLabels(props: OfTicketProps) {
           all={labels}
           chosen={chosen}
           onChange={choose}
+          onCreate={adding === undefined ? setAdding : undefined}
           empty="This project has no labels yet."
         />
-        {!adding && (
-          <Button kind="quiet" ref={opener} onClick={() => setAdding(true)}>
+        {adding === undefined && (
+          <Button kind="quiet" ref={opener} onClick={() => setAdding("")}>
             New label
           </Button>
         )}
@@ -137,18 +148,17 @@ export function TicketLabels(props: OfTicketProps) {
           <Button onClick={() => save(retry)}>Try again</Button>
         </>
       )}
-      {adding && (
+      {adding !== undefined && (
         <LabelForm
+          initial={{ name: adding }}
           api={api}
           projectId={projectId}
           onSaved={(label) => {
             reload();
             choose([...chosen, label.id]);
+            close();
           }}
-          onClose={() => {
-            flushSync(() => setAdding(false));
-            opener.current?.focus(); // it's back
-          }}
+          onClose={close}
         />
       )}
     </div>
@@ -225,6 +235,8 @@ function useChoice(ticket: Ticket, send: OfTicketProps["send"]) {
 type FormProps = {
   api: Tickets;
   projectId: string;
+  initial?: LabelDraft;
+  onDraft?: (draft: LabelDraft) => void;
   original?: TicketLabel;
   label?: TicketLabel; // the latest saved values
   onSaved: (label: TicketLabel) => void;
@@ -236,13 +248,19 @@ function LabelForm({
   api,
   projectId,
   original,
+  initial,
+  onDraft,
   label,
   onSaved,
   onClose,
 }: FormProps) {
   // The same ID when somebody tries again, so a lost answer never makes two.
   const [id] = useState(() => original?.id ?? newId());
-  const [draft, setDraft] = useState<LabelDraft>({});
+  const [draft, update] = useState<LabelDraft>(initial ?? {});
+  function setDraft(next: LabelDraft) {
+    update(next);
+    onDraft?.(next);
+  }
   const {
     name,
     color,
@@ -273,7 +291,6 @@ function LabelForm({
     setBusy(false);
     if (!result.ok) return setProblem(result.message);
     onSaved(result.label);
-    onClose();
   }
 
   return (
@@ -315,104 +332,196 @@ function LabelForm({
   );
 }
 
-type OfProjectProps = { api: Tickets; live: Live; projectId: string };
+type OfProjectProps = {
+  api: Tickets;
+  live: Live;
+  projectId: string;
+  owner: Owner;
+  address: string;
+  readOnly: boolean;
+  changes: ProjectChanges;
+  saved: Typed["label"];
+};
 
 /** All labels of a project, to add, change and delete them. */
-export function ProjectLabels({ api, live, projectId }: OfProjectProps) {
-  const { labels, reload } = useLabels(api, live, projectId);
-  const [open, setOpen] = useState<{
-    id: string;
-    editing?: TicketLabel;
-    deleting?: true;
-  }>();
+export function ProjectLabels(props: OfProjectProps) {
+  const { api, live, projectId, address, readOnly, changes, saved } = props;
+  const { labels, reload, change } = useLabels(api, live, projectId);
+  const [place, keep] = useSavedList(props.owner);
+  useReturnToRow(place, !!labels);
+  const [search, setSearch] = useState(place?.labelSearch ?? "");
+  const [open, setOpen] = useState<
+    | {
+        id: string;
+        editing?: TicketLabel;
+        deleting?: true;
+      }
+    | undefined
+  >(saved && { id: saved.original?.id ?? "new", editing: saved.original });
   const heading = useRef<HTMLHeadingElement>(null);
   const headingId = useId();
   if (!labels) return null;
-  function close() {
-    setOpen(undefined);
-    focusOn(heading.current); // what had the focus is gone
+  const { matches, offer } = tagSearch(labels, search);
+  const editing = readOnly ? undefined : open?.editing;
+  const latest = labels.find((one) => one.id === editing?.id);
+  // Keep the form even if a rename takes the row out of the results.
+  const rows =
+    editing && !matches.includes(latest ?? editing)
+      ? [...matches, latest ?? editing]
+      : matches;
+  function close(id?: string, savedLabel?: TicketLabel) {
+    flushSync(() => {
+      const target = savedLabel ?? labels?.find((one) => one.id === id);
+      if (target && !tagSearch([target], search).matches.length) setSearch("");
+      if (savedLabel) {
+        change((old) =>
+          old?.ok
+            ? {
+                ...old,
+                labels: [
+                  ...old.labels.filter((one) => one.id !== id),
+                  savedLabel,
+                ].sort((a, b) => a.name.localeCompare(b.name)),
+              }
+            : old,
+        );
+        reload();
+      }
+      changes.edit(projectId, { label: undefined });
+      setOpen(undefined);
+    });
+    const target = id && document.getElementById(headingId + id);
+    if (target) target.focus();
+    else {
+      focusOn(heading.current);
+      heading.current?.scrollIntoView({ block: "nearest" });
+    }
   }
-  // Keep the keyed row mounted even if the last label was deleted.
-  const editing = open?.editing;
-  const removed = editing && !labels.some((one) => one.id === editing.id);
-  const rows = removed ? [...labels, editing] : labels;
+  function draft(value: LabelDraft) {
+    changes.edit(projectId, {
+      label:
+        value.name !== undefined || value.color !== undefined
+          ? { original: editing, draft: value }
+          : undefined,
+    });
+  }
   const form = (label?: TicketLabel) => (
     <LabelForm
       api={api}
       projectId={projectId}
       original={editing}
+      initial={saved?.draft}
+      onDraft={draft}
       label={label}
-      onSaved={reload}
-      onClose={close}
+      onSaved={(one) => close(one.id, one)}
+      onClose={() => close(editing?.id)}
     />
   );
+  const tickets = (one: TicketLabel) => (
+    <Link
+      id={headingId + one.id}
+      to={`${address}?label=${encodeURIComponent(one.id)}`}
+    >
+      See tickets<span className="w-hidden-text"> with {one.name}</span>
+    </Link>
+  );
   return (
-    <section className="project-labels" aria-labelledby={headingId}>
+    <section
+      className="project-labels"
+      aria-labelledby={headingId}
+      onClickCapture={keep({ labelSearch: search })}
+    >
       <h2 id={headingId} ref={heading}>
         Labels
       </h2>
-      {labels.length === 0 && (
-        <p>Labels mark tickets that belong together, such as “Bug”.</p>
+      {(labels.length > 8 || !!search) && (
+        <TagSearch value={search} onChange={setSearch} count={matches.length} />
+      )}
+      {search && !matches.length ? (
+        <p>No labels found.</p>
+      ) : (
+        labels.length === 0 && (
+          <p>Labels mark tickets that belong together, such as “Bug”.</p>
+        )
       )}
       {rows.length > 0 && (
         <ul>
-          {rows.map((one) => (
-            <li key={one.id}>
-              {open?.id !== one.id ? (
+          {rows.map((one, index) => (
+            <li key={one.id} data-list-row={one.id}>
+              {readOnly || open?.id !== one.id ? (
                 <>
                   <Tag name={one.name} color={one.color} />
                   <Buttons>
-                    <Button
-                      kind="quiet"
-                      onClick={() => setOpen({ id: one.id, editing: one })}
-                    >
-                      Change
-                      <span className="w-hidden-text">
-                        {" "}
-                        the label {one.name}
-                      </span>
-                    </Button>
-                    <Button
-                      kind="quiet"
-                      onClick={() => setOpen({ id: one.id, deleting: true })}
-                    >
-                      Delete
-                      <span className="w-hidden-text">
-                        {" "}
-                        the label {one.name}
-                      </span>
-                    </Button>
+                    {tickets(one)}
+                    {!readOnly && !saved && (
+                      <>
+                        <Button
+                          kind="quiet"
+                          onClick={() => setOpen({ id: one.id, editing: one })}
+                        >
+                          Change
+                          <span className="w-hidden-text">
+                            {" "}
+                            the label {one.name}
+                          </span>
+                        </Button>
+                        <Button
+                          kind="quiet"
+                          onClick={() =>
+                            setOpen({ id: one.id, deleting: true })
+                          }
+                        >
+                          Delete
+                          <span className="w-hidden-text">
+                            {" "}
+                            the label {one.name}
+                          </span>
+                        </Button>
+                      </>
+                    )}
                   </Buttons>
                 </>
               ) : open.deleting ? (
                 <Question
                   text={`Delete the label “${one.name}”? It goes away from all tickets that have it.`}
+                  afterDetail={tickets(one)}
                   keep="Keep label"
-                  onKeep={close}
+                  onKeep={() => close(one.id)}
                 >
                   <SendButton
                     kind="danger"
                     send={() => api.labels.remove(projectId, one.id)}
                     onDone={() => {
                       reload();
-                      close();
+                      close(rows[index + 1]?.id);
                     }}
                   >
                     Delete label
                   </SendButton>
                 </Question>
               ) : (
-                form(removed ? undefined : one)
+                form(latest)
               )}
             </li>
           ))}
         </ul>
       )}
-      {open?.id === "new" ? (
-        form()
-      ) : (
-        <Button onClick={() => setOpen({ id: "new" })}>New label</Button>
-      )}
+      {!readOnly &&
+        (open?.id === "new"
+          ? form()
+          : !saved && (
+              <Button
+                onClick={() => {
+                  if (!matches.length && offer)
+                    changes.edit(projectId, {
+                      label: { draft: { name: offer } },
+                    });
+                  setOpen({ id: "new" });
+                }}
+              >
+                {!matches.length && offer ? `Create “${offer}”` : "New label"}
+              </Button>
+            ))}
     </section>
   );
 }

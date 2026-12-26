@@ -3,7 +3,7 @@ import { type Open, startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { threadsOf } from "./thread";
-import { startProject, title } from "./ticketing";
+import { openForm, startProject, title } from "./ticketing";
 
 /** What someone does and sees in their inbox. */
 function inboxOf({ page, heading, button }: Person) {
@@ -508,7 +508,9 @@ test("Ana creates an urgent ticket with a label for Bo", async ({ open }) => {
   await page.getByLabel("Name of the new label").fill("Bug");
   await ana.button("Add label").click();
   await expect(ana.button("Change the label Bug")).toBeVisible();
-  await settings.click();
+  await page.getByRole("link", { name: "Back to list" }).click();
+  await expect(ana.button("Create ticket")).toBeVisible();
+  await openForm(ana);
   await page.setViewportSize({ width: 360, height: 640 });
   await title(ana).fill("Paying fails");
   const more = page.locator("form summary").filter({ hasText: /^More/ });

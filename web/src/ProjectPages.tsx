@@ -7,6 +7,7 @@ import {
 } from "react";
 import {
   Link,
+  useLocation,
   useMatch,
   useNavigate,
   useOutlet,
@@ -20,7 +21,6 @@ import {
   Buttons,
   Card,
   ChoiceField,
-  Disclosure,
   EmptyState,
   Field,
   ListRow,
@@ -368,10 +368,9 @@ type OpenProps = Omit<PageProps, "channels" | "result"> & {
 
 function OpenProject(props: OpenProps) {
   const { base, project, home, api, onSaved, changes } = props;
-  // Here and not in the form, because the form goes away while the home channel is archived.
-  // Open from the start if something in there isn't saved.
-  const [settings, setSettings] = useState(() =>
-    hasTyped(changes.read(project.id)),
+  const { search, state } = useLocation();
+  const typed = useSyncExternalStore(changes.subscribe, () =>
+    changes.read(project.id),
   );
   const assignees = useAssignees(
     props.members,
@@ -381,12 +380,16 @@ function OpenProject(props: OpenProps) {
   );
   const address = `${base}/p/${project.id}`;
   const heading = useRef<HTMLHeadingElement>(null);
-  const board = useOutlet(heading);
+  const settings = useMatch(`${address}/settings`);
+  const outlet = useOutlet(heading);
+  const board = !settings && outlet;
+  const settingsLink = `${address}/settings${search}`;
+  const fromBoard = state?.fromBoard;
   const beside = useMatch(`${address}/board/t/:ticketId`);
-  const settingsRef = useCallback((details: HTMLDetailsElement | null) => {
-    if (!details) return;
+  const settingsRef = useCallback((form: HTMLDivElement | null) => {
+    if (!form) return;
     return () => {
-      if (details.contains(document.activeElement)) focusOn(heading.current);
+      if (form.contains(document.activeElement)) focusOn(heading.current);
     };
   }, []);
   const homeLink = home && (
@@ -402,7 +405,7 @@ function OpenProject(props: OpenProps) {
     >
       <header className="projects">
         {!beside && (
-          <title>{`${project.name}${board ? ", board" : ""} – Workngn`}</title>
+          <title>{`${project.name}${settings ? ", settings" : board ? ", board" : ""} – Workngn`}</title>
         )}
         <h1 ref={heading}>{project.name}</h1>
         <p className="project-about">
@@ -423,40 +426,77 @@ function OpenProject(props: OpenProps) {
         </div>
         <div className="project-views">
           <ViewSwitch address={address} />
-          {!home?.archived && (
-            <Disclosure
-              ref={settingsRef}
-              name="Project settings"
-              open={settings}
-              onToggle={(event) => setSettings(event.currentTarget.open)}
-            >
+          <Link
+            className="w-button"
+            to={settingsLink}
+            state={{ fromBoard: settings ? fromBoard : !!board }}
+            aria-current={settings ? "page" : undefined}
+          >
+            Project settings
+          </Link>
+        </div>
+        {!settings && (hasTyped(typed) || typed.label) && (
+          <Note>
+            You have unsaved changes in the settings.{" "}
+            <Link to={settingsLink} state={{ fromBoard: !!board }}>
+              Return to settings
+            </Link>
+          </Note>
+        )}
+      </header>
+      {settings ? (
+        <>
+          <Link
+            className="settings-back"
+            to={`${address}${fromBoard ? "/board" : ""}${search}`}
+          >
+            {fromBoard ? "Back to board" : "Back to list"}
+          </Link>
+          {home?.archived ? (
+            <section>
+              <h2>Name and prefix</h2>
+              <p>
+                {project.name} ({project.prefix})
+              </p>
+            </section>
+          ) : (
+            <div ref={settingsRef}>
               <ChangeProject
                 project={project}
+                typed={typed}
                 api={api}
                 onSaved={onSaved}
                 changes={changes}
               />
-              <ProjectLabels
-                api={props.tickets}
-                live={props.live}
-                projectId={project.id}
-              />
-            </Disclosure>
+            </div>
           )}
-        </div>
-      </header>
-      {board ?? (
-        <ProjectTickets
-          accountId={props.accountId}
-          workspaceId={props.workspaceId}
-          base={base}
-          project={project}
-          api={props.tickets}
-          live={props.live}
-          create={
-            home?.archived ? undefined : { forms: props.newTickets, assignees }
-          }
-        />
+          <ProjectLabels
+            api={props.tickets}
+            live={props.live}
+            projectId={project.id}
+            address={address}
+            owner={props}
+            readOnly={!!home?.archived}
+            changes={changes}
+            saved={typed.label}
+          />
+        </>
+      ) : (
+        (board ?? (
+          <ProjectTickets
+            accountId={props.accountId}
+            workspaceId={props.workspaceId}
+            base={base}
+            project={project}
+            api={props.tickets}
+            live={props.live}
+            create={
+              home?.archived
+                ? undefined
+                : { forms: props.newTickets, assignees }
+            }
+          />
+        ))
       )}
     </div>
   );
@@ -492,22 +532,27 @@ function isOutdated(field: "name" | "prefix", typed: Typed, project: Project) {
 
 type ChangeProps = Pick<PageProps, "api" | "onSaved" | "changes"> & {
   project: Project;
+  typed: Typed;
 };
 
 function ChangeProject(props: ChangeProps) {
-  const { project, api, onSaved, changes } = props;
-  const read = () => changes.read(project.id);
-  const typed = useSyncExternalStore(changes.subscribe, read);
+  const { project, api, onSaved, changes, typed } = props;
   const { nameError, prefixError, invalid } = projectProblems(typed);
   const [saved, setSaved] = useState(false);
   const form = useRef<HTMLFormElement>(null);
   const { busy, problem, submit, forget } = useSubmit(
     async () => {
       setSaved(false);
-      const result = await api.change(project.id, typed);
+      const { name, prefix, nameFrom, prefixFrom } = typed;
+      const result = await api.change(project.id, {
+        name,
+        prefix,
+        nameFrom,
+        prefixFrom,
+      });
       // What they typed in the meantime stays.
       if (result.ok) {
-        const now = read();
+        const now = changes.read(project.id);
         changes.edit(project.id, {
           ...left("name", now, typed, result.project),
           ...left("prefix", now, typed, result.project),
@@ -563,7 +608,7 @@ function ChangeProject(props: ChangeProps) {
         inConflict || invalid ? event.preventDefault() : submit(event)
       }
     >
-      <h2>Change this project</h2>
+      <h2>Name and prefix</h2>
       {meanwhile("name")}
       <Field
         label={conflict("name") ? "Your name for it" : "Name"}

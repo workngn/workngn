@@ -107,11 +107,12 @@ test("a project in an archived channel can be read, but not changed", async ({
   await expect(sidebar(bo).getByRole("link", link)).toHaveCount(0);
   await main(bo).getByRole("link", link).click();
   await expect(main(bo)).toContainText("nobody can change this project");
-  await expect(bo.page.getByText("Project settings")).toHaveCount(0);
+  await openSettings(bo);
+  await expect(bo.heading("Name and prefix")).toBeVisible();
+  await expect(bo.button("New label")).toHaveCount(0);
   await expect(bo.button("Save changes")).toHaveCount(0);
 
   await ana.button("Restore channel").click();
-  await openSettings(bo);
   await expect(bo.button("Save changes")).toBeVisible();
   await expect(sidebar(bo).getByRole("link", link)).toBeVisible();
 });
@@ -253,6 +254,7 @@ test("what Ana types during a slow save stays, and only changes are sent", async
   await name.fill("Half a na");
   await sidebar(ana).getByRole("link", { name: "BILL Billing" }).click();
   await expect(ana.heading("Billing")).toBeVisible();
+  await openSettings(ana);
   await expect(name).toHaveValue("Billing");
 });
 
@@ -456,8 +458,9 @@ test("a changed name that isn't saved waits for Bo while Ana uses the browser", 
   await look();
   await bo.button("Continue as Bo").click();
   await goBack();
+  await bo.page.getByRole("link", { name: "Return to settings" }).click();
   await expect(name).toHaveValue("Website");
-  await expect(name).toBeVisible(); // without opening the settings again
+  await expect(name).toBeVisible();
 
   // Typing the old name again leaves nothing to save.
   await name.fill("Web app");

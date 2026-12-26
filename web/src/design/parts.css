@@ -2492,6 +2492,7 @@ a.w-file-row:hover {
   top: 100%;
   left: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   width: max-content;
   min-width: 12rem;
   max-width: min(18rem, 80vw);
@@ -2503,6 +2504,12 @@ a.w-file-row:hover {
   border-radius: var(--w-corner);
   background: var(--w-page);
   box-shadow: var(--w-shadow-above);
+}
+.w-tag-list :is(.w-field, .w-field-input, .w-button),
+.w-tag-choice .w-tag-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 .w-tag-option {
   display: flex;
@@ -2528,6 +2535,7 @@ a.w-file-row:hover {
   outline-offset: 2px;
 }
 .w-tag-option .w-tag {
+  min-width: 0;
   border-color: transparent;
   background: none;
 }
@@ -2603,6 +2611,21 @@ a.w-file-row:hover {
   outline: var(--w-focus-width) solid var(--w-focus);
   outline-offset: 2px;
 }
+@media (max-width: 30rem) {
+  .w-tag-choice :is(.w-button, .w-field-input, .w-tag-option, .w-tag-remove),
+  .w-tag-color {
+    min-height: var(--w-target);
+  }
+  .w-tag-menu:has(.w-field) .w-tag-list {
+    position: static;
+    width: 100%;
+    min-width: 0;
+  }
+  .w-tag-menu:has(.w-field) {
+    width: 100%;
+  }
+}
+
 /* A finger needs more room to take a label away. */
 @media (pointer: coarse) {
   .w-tag-chosen {

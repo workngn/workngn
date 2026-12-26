@@ -783,6 +783,7 @@ export function WorkspaceArea(props: Props) {
           />
         }
       >
+        <Route path="settings" element={null} />
         <Route
           path="board"
           element={<BoardPage {...ticketProps} forms={newTickets} />}

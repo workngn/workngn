@@ -71,3 +71,32 @@
   color: var(--w-quiet);
   font-size: var(--w-size-small);
 }
+
+.settings-back,
+.project-labels a {
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  min-height: var(--w-target);
+}
+.project-labels :is(li, .w-buttons, .w-field, .w-button, .w-question),
+.ticket-labels-choice {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.project-labels .w-tag-name {
+  white-space: normal;
+}
+@media (max-width: 30rem) {
+  .projects
+    :is(.project-views a, .project-labels button, .w-field-input, .w-button),
+  .ticket-labels :is(button, .w-field-input) {
+    min-height: var(--w-target);
+  }
+  header.projects :is(.project-about, .w-note) a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--w-target);
+  }
+}
