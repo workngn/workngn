@@ -38,6 +38,36 @@ test("an offline computer is named before starting, on the ticket and on the boa
   await expect(card).toBeVisible();
 });
 
+test("a card that is already marked follows the computer", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  laptop.letAgentAsk();
+  const { ana } = await agentTeam(open, laptop);
+  await laptop.run();
+  await title(ana).fill("Merge accounts");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Merge accounts")).toBeVisible();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await expect(work(ana)).toContainText("Which account should win?", {
+    timeout: 30_000,
+  });
+  await openProject(ana);
+  await ana.page.getByRole("link", { name: "Board", exact: true }).click();
+  const card = ana.page.locator("[data-ticket]", { hasText: "Merge accounts" });
+  const away = "Ana's computer has been offline since";
+  await expect(card).toContainText("Needs you");
+  await expect(card).not.toContainText(away);
+  await laptop.close();
+  await expect(card).toContainText(away, { timeout: 30_000 });
+  await expect(card).toContainText("Needs you");
+  await laptop.run();
+  await expect(card).not.toContainText(away, { timeout: 30_000 });
+  await expect(card).toContainText("Needs you");
+});
+
 test("Bo answers while Ana's computer is offline and Ana sees who answered", async ({
   open,
   newRunner,

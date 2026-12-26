@@ -1,4 +1,6 @@
 import type { components } from "./api/schema.gen";
+import type { TicketLabel } from "./labels";
+import { type Filter, matches } from "./ticketFilter";
 import { type TicketOrder, ticketOrder } from "./ticketOrder";
 import type { Status, Ticket } from "./tickets";
 import { statusWords } from "./ticketWords";
@@ -13,11 +15,70 @@ export type Spot = {
 
 export const statuses = Object.keys(statusWords) as Status[];
 
+export function boardTickets(
+  tickets: Ticket[],
+  filter: Filter,
+  added: ReadonlySet<string>,
+  held?: string,
+) {
+  return tickets.filter(
+    (one) => one.id === held || added.has(one.id) || matches(one, filter),
+  );
+}
+
+export function hiddenByFilter(
+  previous: Ticket[],
+  visible: Ticket[],
+  tickets: Ticket[],
+) {
+  const missing = new Set(previous.map((one) => one.id));
+  for (const one of visible) missing.delete(one.id);
+  return tickets.filter((one) => missing.has(one.id));
+}
+
+export type MoveResult =
+  | Pick<Ticket, "version" | "status" | "place">
+  | { message: string; version: number };
+export function moveNotice(saved: MoveResult, now: Ticket) {
+  if ("message" in saved) return saved.message || undefined;
+  // An agent that begins its ticket goes on with the move. It doesn't replace it.
+  if (
+    saved.status === "todo" &&
+    now.status === "in_progress" &&
+    now.assignee?.kind === "agent"
+  )
+    return undefined;
+  if (
+    now.version > saved.version &&
+    (now.status !== saved.status || now.place !== saved.place)
+  )
+    return saved.status === now.status
+      ? `A later move changed this ticket’s position in ${statusWords[now.status]}.`
+      : `A later move put this ticket in ${statusWords[now.status]}.`;
+}
+
+// A refresh gives even untouched cards new objects. Include changes without a ticket
+// version, such as a renamed assignee, a blocker or the colour of a label.
+export function cardContent(ticket: Ticket, labels: TicketLabel[] | undefined) {
+  return JSON.stringify([
+    ticket.id,
+    ticket.title,
+    ticket.status,
+    ticket.priority,
+    ticket.assignee,
+    ticket.blocked,
+    ticket.needsAttention,
+    ticket.awaitingDecision,
+    ticket.labelIds &&
+      labels?.filter((label) => ticket.labelIds?.includes(label.id)),
+  ]);
+}
+
 /** The board as the server knows it, with the moves on top that it hasn't confirmed yet. */
 export function inColumns(
   tickets: Ticket[],
   moves: Iterable<readonly [string, Spot]>,
-  menu?: { id: string; status: Status; index: number },
+  held?: { id: string; status: Status; index: number },
 ): Columns {
   const columns = Object.fromEntries(
     statuses.map((status) => [status, [] as Ticket[]]),
@@ -29,14 +90,14 @@ export function inColumns(
   for (const ticket of sorted) columns[ticket.status].push(ticket);
   let all = columns;
   for (const [id, spot] of moves) all = withMove(all, id, spot);
-  // Keep the menu mounted while live updates move the ticket, but never restore a missing ticket.
-  if (menu) {
-    const at = findCard(all, menu.id);
-    if (at && (at.status !== menu.status || at.index !== menu.index))
+  // Keep the card in hand or its menu mounted while live updates move the ticket, but never restore a missing ticket.
+  if (held) {
+    const at = findCard(all, held.id);
+    if (at && (at.status !== held.status || at.index !== held.index))
       return withMove(
         all,
-        menu.id,
-        spotAt(all, menu.id, menu.status, menu.index),
+        held.id,
+        spotAt(all, held.id, held.status, held.index),
       );
   }
   return all;

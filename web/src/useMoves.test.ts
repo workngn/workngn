@@ -4,6 +4,7 @@ import { useMoves } from "./useMoves";
 
 // Apply the hook's map updates in place so the test can read the latest state.
 vi.mock("react", () => ({
+  useEffect: () => undefined,
   useRef: (current: unknown) => ({ current }),
   useState: (state: Map<string, unknown>) => [
     state,
@@ -27,12 +28,12 @@ test("a failed correction still says why after the first move was saved", async 
       .mockResolvedValueOnce({ ok: false, message: "Offline" });
     const refused = vi.fn();
     // biome-ignore lint/correctness/useHookAtTopLevel: React is only pretended here
-    const moves = useMoves(change, vi.fn(), refused);
+    const moves = useMoves(new Map(), change, vi.fn(), refused);
     moves.move(before, { status: "backlog", place: {} });
     moves.move(before, { status: "todo", place: {} });
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
-    expect(moves.problem(saved)).toBe("Offline");
-    expect(moves.problem({ ...saved, version: 3 })).toBeUndefined();
+    expect(moves.feedback(saved).problem).toBe("Offline");
+    expect(moves.feedback({ ...saved, version: 3 }).problem).toBeUndefined();
   } finally {
     vi.unstubAllGlobals();
   }

@@ -120,7 +120,13 @@ test("Bo moves cards while Ana holds one", async ({ open }) => {
   await expect(ana.page.locator(".w-drop-line")).toHaveCount(1);
   // Bo even moves the card in Ana's hand. The last one wins.
   await drag(bo, card(bo, "One"), column(bo, "Backlog"));
+  await expect(cards(bo, "Backlog")).toHaveText([/One/]);
+  // A later update proves Ana has heard the move while still holding the original card.
+  await add(bo, "Backlog", ["Five"]);
   await expect(cards(ana, "Backlog")).toHaveCount(1);
+  await expect(cards(ana, "Backlog")).toHaveText([/Five/]);
+  await expect(cards(ana, "Todo")).toHaveText([/Three/, /One/]);
+  await expect(card(ana, "One")).toHaveClass("w-ticket w-ticket-moving");
   const top = await card(ana, "Two").boundingBox();
   if (!top) throw new Error("Two isn't on the page");
   await ana.page.mouse.move(top.x + 40, top.y + 4);
