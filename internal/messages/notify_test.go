@@ -111,3 +111,13 @@ func TestWhoMayChoose(t *testing.T) {
 		t.Errorf("after leaving %q, and after joining again %q", left.Notify, notifyOf(s.bo))
 	}
 }
+
+func TestRemovingANameLeavesOnlyTheChannelMention(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	s.choose(t, s.general, s.bo, channels.NotifyMuted)
+	s.send(t, s.ana, 1, at(s.bo)+" "+atChannel)
+	s.wantInbox(t, s.bo, "mention 1")
+	s.edit(t, s.ana, 1, atChannel)
+	s.wantInbox(t, s.bo, "")
+}

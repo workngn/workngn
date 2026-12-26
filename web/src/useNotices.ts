@@ -49,7 +49,7 @@ export function useNotices(props: Props) {
     let choice: ReturnType<typeof readChoice>;
     let isHere = true;
     const teller = createTeller({
-      list: () => inbox.list(),
+      list: inbox.list,
       isWanted: () => canShow() && isWanted(choice, Date.now()),
       isLookedAt: (item) =>
         isWatched() && isAt(window.location.pathname, base, item),

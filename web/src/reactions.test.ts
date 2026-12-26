@@ -71,7 +71,7 @@ test("the names, with the person who looks first", () => {
     Array.from({ length: count }, (_, i) => ({ id: `p${i}`, name: `P${i}` }));
   const text = whoReacted([...many(200), ana], ana.id);
   expect(text).toMatch(/^You, P0, .*, P18 and 181 others$/);
-  expect(whoReacted(many(21), ana.id)).toMatch(/, P19 and P20$/);
+  expect(whoReacted(many(21), ana.id)).toMatch(/, P19 and 1 other$/);
   expect(whoReacted(many(22), ana.id)).toMatch(/, P19 and 2 others$/);
 });
 

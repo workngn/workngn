@@ -178,3 +178,15 @@ test("an edit keeps the chosen person through Back, Forward and a reload", async
   await expect(name(ana, "@Bo")).toBeVisible();
   await expect(edit).toHaveCount(0);
 });
+
+test("typing the channel mention by hand asks before sending", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await ana.writeBox.pressSequentially("Hello <@channel>");
+  await expect(told(ana, "This tells everyone in this channel.")).toBeVisible();
+  await ana.writeBox.press("Enter");
+  await expect(ana.button("Keep writing")).toBeFocused();
+  await ana.button("Keep writing").click();
+  await expect(ana.writeBox).toHaveValue("Hello <@channel>");
+});

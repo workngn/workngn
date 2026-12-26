@@ -2,9 +2,10 @@ import type { Channel } from "./channels";
 import type { Conversation } from "./direct";
 import { type Block, type Inline, readMessage } from "./formatting";
 import {
-  type createInbox,
   fileNames,
+  type Inbox,
   type InboxItem,
+  listDownTo,
   placeOf,
   preview,
 } from "./inbox";
@@ -15,7 +16,7 @@ import { speakerOf } from "./messages";
 export type Notice = { id: string; title: string; text: string; page: string };
 
 type Ways = {
-  list: () => ReturnType<ReturnType<typeof createInbox>["list"]>;
+  list: Inbox["list"];
   /** Whether the person wants notifications now, and the browser allows them. */
   isWanted: () => boolean;
   isLookedAt: (item: InboxItem) => boolean;
@@ -52,7 +53,7 @@ export function createTeller(ways: Ways) {
     let failures = 0;
     while (seen !== wanted && !stopped && failures < mostAttempts) {
       const mark = wanted;
-      const page = await ways.list();
+      const page = await listDownTo(ways.list, told);
       if (!page.ok) {
         failures++;
         await ways.wait();
@@ -86,16 +87,16 @@ export function createTeller(ways: Ways) {
     if (mine.length === 0) return;
     // Someone may have lost a channel or signed out, or a message changed. So the server is asked
     // once more, and nothing else happens between its answer and the notification.
-    const rows = await listNow();
+    const rows = await listNow(mine.at(-1));
     if (stopped || !ways.isWanted()) return;
     const still = rows.filter(({ id }) => mine.includes(id)).reverse();
     if (still.length > mostAtOnce) show(ways.manyNotice(still.length), still);
     else for (const item of still) show(ways.noticeFor(item), [item]);
   }
 
-  async function listNow(): Promise<InboxItem[]> {
+  async function listNow(last: string | undefined): Promise<InboxItem[]> {
     for (let attempt = 0; attempt < mostAttempts && !stopped; attempt++) {
-      const page = await ways.list();
+      const page = await listDownTo(ways.list, last);
       if (page.ok) return page.rows;
       await ways.wait();
     }

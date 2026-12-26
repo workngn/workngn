@@ -117,7 +117,7 @@ export function useNaming(options: Options) {
     all.filter((one) => !one.everyone),
   );
   const before = toldBy(known);
-  const now = toldBy(names);
+  const now = toldBy(names, text);
   const everyone = now.everyone && !before.everyone;
   const told = now.people.filter(
     (one) => !before.people.some((other) => other.id === one.id),

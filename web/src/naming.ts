@@ -105,7 +105,7 @@ export function toBox(stored: string, people: Somebody[] = []): Written {
 }
 
 /** Whom the server will tell, and the agents in the text, each one once. */
-export function toldBy(names: Chosen[]) {
+export function toldBy(names: Chosen[], text = "") {
   const people = new Map<string, Somebody & { note?: string }>();
   const agents = new Map<string, Somebody>();
   for (const { start: _, id, agent, ...one } of names) {
@@ -113,7 +113,7 @@ export function toldBy(names: Chosen[]) {
     else if (id) people.set(id, { id, ...one });
   }
   return {
-    everyone: names.some(({ id }) => !id),
+    everyone: names.some(({ id }) => !id) || text.includes("<@channel>"),
     people: [...people.values()],
     agents: [...agents.values()],
   };

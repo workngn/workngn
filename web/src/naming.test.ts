@@ -145,3 +145,8 @@ test("an agent's name is no person, so nobody is told", () => {
     agents: [{ id: otherBo, name: "Claude" }],
   });
 });
+
+test("typing the stored channel mention also tells everyone", () => {
+  expect(toldBy([], "Hello <@channel>").everyone).toBe(true);
+  expect(toldBy([], "Hello @channel").everyone).toBe(false);
+});

@@ -161,7 +161,7 @@ func peopleIn(ctx context.Context, tx pgx.Tx, in calling, condition string) ([]s
 func unmention(ctx context.Context, tx pgx.Tx, in calling, now mentions) error {
 	still := append([]string{}, now.people...) // never nil, which would mean everyone to the database
 	if now.everyone {
-		all, err := peopleIDs(ctx, tx, "SELECT user_id::text FROM inbox_items WHERE workspace_id = $1 AND message_id = $2 AND kind = 'mention'", in.workspaceID, in.messageID)
+		all, err := peopleIn(ctx, tx, in, "notify <> 'muted'")
 		if err != nil {
 			return err
 		}

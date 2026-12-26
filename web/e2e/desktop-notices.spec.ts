@@ -88,6 +88,7 @@ test("inside the app, Bo gets notifications and the icon's number from the page"
     const box = ana.page.getByRole("textbox", { name: `Message #${channel}` });
     await box.fill(text);
     await box.press("Enter");
+    if (text.includes("<@channel>")) await ana.button("Tell everyone").click();
     await ana.sees(text.replace("<@channel>", "@channel"));
   };
   await write("plans", "<@channel> Secret");
