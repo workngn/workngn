@@ -147,8 +147,8 @@ const faults = {
     "It uses the address that Workngn needs on this computer. Quit programs that you don't need now, then try again.",
   ],
   agentsWork: [
-    "An agent works on this computer",
-    "The first start has to wait until it has finished. If another Workngn app is open, quit it. Then try again.",
+    "A runner is connected on this computer",
+    "The first start has to wait until it has stopped. Quit other Workngn apps, and stop a runner in a terminal with Ctrl+C. Then try again.",
   ],
   tooNew: [
     "This app is too old for your data",

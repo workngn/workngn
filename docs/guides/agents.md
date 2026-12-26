@@ -86,7 +86,7 @@ This browser remembers your marks, the open files and your place for each run un
 
 ## Let it use more
 
-On the agent's page, "Let it use the workspace" allows it to search and read public channels and their tickets, comment on its ticket and create others. If its ticket is in a private channel, it can read that one too. "Programs on your computer" lists [the programs that you added](/docs/runner/). What it reads goes to its AI company.
+On the agent's page, "Let it use the workspace" allows it to search and read public channels and their tickets, comment on its ticket, create others and suggest changes to them. If its ticket and the ticket's thread are in the same private channel, it can read that one too. "Programs on your computer" lists [the programs that you added](/docs/runner/). What it reads goes to its AI company.
 
 ## Choose the limits
 

@@ -24,7 +24,8 @@ People can go on working meanwhile. The backup takes the database and list of up
 
 - **Keep it somewhere else,** not only on this computer.
 - **Protect it.** It isn't encrypted, and private conversations are in it too.
-- **Keep the server's encryption key safe.** It stays in `workngn_secrets`. If you lose it, owners must enter the keys for AI services and connected tools again.
+- **The server's encryption key isn't in it.** It stays in the volume `workngn_secrets`, so don't delete that. A new computer makes a key of its own. After a restore there, owners must enter the keys for AI services and connected tools again.
+- **Deleted workspaces and accounts stay in older backups.** Restoring one brings them back. Delete those backups too if something has to be gone for good.
 - **Your settings in `.env` aren't in it.** Keep a copy of that file too.
 - **Try it once.** Restore a backup on another computer before you need one.
 
@@ -32,7 +33,7 @@ People can go on working meanwhile. The backup takes the database and list of up
 
 Restore into an empty database. If the backup lists uploads, the files folder must be empty too. The server must be of the same version as the backup or a newer one.
 
-On a new computer, do steps 1 and 2 of [Install](/docs/install/). Use your backup's name. Start the server only if the restore succeeds:
+On a new computer, do steps 1 and 2 of [Install](/docs/install/). After the restore, set up `https` there too, and let your address lead to the new computer. Use your backup's name. Start the server only if the restore succeeds:
 
 ```bash
 BACKUP=workngn-2026-12-25-0930.tar

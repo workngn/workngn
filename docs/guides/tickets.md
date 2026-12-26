@@ -16,7 +16,7 @@ Go to "All projects" and choose "Create project". The name suggests a prefix unt
 - **Prefix.** 2 to 6 letters from A to Z, such as PAY. The project's tickets are named PAY-1, PAY-2 and so on.
 - **Home channel.** Everyone who can see this channel can see the project. The home channel can't change later. If a ticket's thread is in another channel, you need access to both channels to see the ticket.
 
-Open "Project settings" beside "Board" and "List" to change the name and prefix or manage labels. Choose "See tickets" beside a label to check where it's used before deleting it. Go back to return to that label.
+Open "Project settings" beside "Board" and "List" to change the name or manage labels. The prefix can change only while the project has no ticket. Choose "See tickets" beside a label to check where it's used before deleting it. Go back to return to that label.
 
 With ten or more labels, type part of a name in "Find a label" in settings or wherever you choose labels. On a ticket, you can also create a label with the name you typed and add it to the ticket.
 
@@ -32,7 +32,7 @@ You follow the thread from the moment you create the ticket or become its assign
 If the project's home channel is archived, its tickets are read-only. Otherwise, open a ticket to change these:
 
 - **Status.** Backlog, Todo, In progress, In review, Done or Cancelled.
-- **Assignee.** The person or agent who does the work. "My work" shows your open tickets in projects whose home channel isn't archived. Your inbox tells you when someone else assigns you a ticket.
+- **Assignee.** The person or agent who does the work. [Agents](/docs/agents/) can't work on tickets yet. "My work" shows your open tickets in projects whose home channel isn't archived. Your inbox tells you when someone else assigns you a ticket.
 - **Priority.** Urgent, High, Medium or Low, or none.
 - **Title and description.** The description understands the same formatting as messages.
 - **Labels.** Colored words that belong to the project. Choose some, or make one with "New label" here or in "Project settings".

@@ -102,6 +102,8 @@ Nobody has tried this whole way yet, so keep your work on the Mac until you've s
 
 Changing the address in the app doesn't move your work. Add your email address and password **before** you save a new backup, so you can sign in on the team server. Ask the person who runs it to [restore that backup on an empty server](/docs/backup/). The server needs the same version of Workngn as your Mac, or a newer one. This copies all your work, including private messages. Later changes on your Mac won't appear on the server.
 
+If you connected this Mac for agents, open "Computers" first and disconnect it there, because it can belong to only one workspace.
+
 In the app, choose "Change Address…" in the Workngn menu, then "Join a team", and enter the server's address. Sign in, connect your computer again if you use agents, and [invite people](/docs/workspace/).
 
 ## When something goes wrong
@@ -110,7 +112,7 @@ In the app, choose "Change Address…" in the Workngn menu, then "Join a team", 
 | --- | --- |
 | "Not enough space on this computer" | Free space on your Mac, then choose "Try again" |
 | "This computer has no shared memory left for another database." | Restart the Mac, then open Workngn again |
-| "An agent works on this computer" | This happens only at the first start. Wait until the agent has finished, quit other Workngn apps, then choose "Try again" |
+| "A runner is connected on this computer" | This happens only at the first start, while a runner on this Mac is connected to a workspace. Quit other Workngn apps, stop a runner in the Terminal with Ctrl+C, then choose "Try again" |
 | "Another program is in the way" | Quit programs you don't need, then choose "Try again" |
 | "Workngn is still saving" | Another copy is starting or finishing. Wait a moment and choose "Try again" |
 | "Workngn already runs on this computer." | This message in Terminal gives the address to open. The app opens the running workspace itself |

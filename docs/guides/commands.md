@@ -33,7 +33,7 @@ Replace `ana@example.com` with the person's email address.
 docker compose exec server workngn reset-link ana@example.com
 ```
 
-Send the link only to that person. It works once and expires after an hour. The new password signs that person out everywhere and disconnects their computers.
+Send the link only to that person. It works once and expires after an hour. The new password signs that person out everywhere and disconnects their computers. Runs there stop, and the secrets of their agents are deleted.
 
 ## Where things are
 

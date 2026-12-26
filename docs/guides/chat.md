@@ -19,7 +19,7 @@ To create one, go to "All channels", choose "Create channel" and fill in the for
 - **Name.** Letters, numbers, `-` and `_`. Capitals become lowercase, and spaces become `-`.
 - **Who can see it.** "Everyone in the workspace" makes a public channel. "Only you and people who are added" makes a private one. Owners of the workspace can't see a private channel either, unless someone adds them, and it can never become public.
 
-In "Channel settings" you can rename or archive a channel, or leave one you joined, except for #general. An archived channel can only be read, and agents' runs in its projects stop. To add someone to a channel you joined, choose "Show people", pick a person and choose "Add person". Under "Notifications" in "Channel settings", choose "All messages", "Mentions only" or "Muted".
+In "Channel settings" you can rename or archive a channel, or leave one you joined, except for #general. The last person can't leave a private channel. An archived channel can only be read, and agents' runs in its projects stop. "Restore channel" brings it back. To add someone to a channel you joined, choose "Show people", pick a person and choose "Add person". Under "Notifications" in "Channel settings", choose "All messages", "Mentions only" or "Muted".
 
 Owners can make a public channel private if they have joined it, except for #general. Choose "Show people" and then "Make channel private". Everyone who isn't in it loses it at once, with its earlier messages, and it can never become public again.
 
@@ -27,13 +27,13 @@ Owners can make a public channel private if they have joined it, except for #gen
 
 Choose the plus sign next to "Direct messages", pick up to seven people under "Write to" and choose "Start conversation". Then write your first message. Only the people in a conversation can see it.
 
-In "All direct messages", type parts of names in any order to find a conversation, or choose someone under "Other people" to write to them. Choose "New" for unread messages and replies, or "Groups" for conversations with several people. Each row shows when someone last wrote and whether a message wasn't sent or the conversation is closed.
+In "All direct messages", type parts of names in any order to find a conversation. People who you haven't written to yet then appear under "Other people". Choose "New" for unread messages and replies, or "Groups" for conversations with several people. Each row shows when someone last wrote and whether a message wasn't sent or the conversation is closed.
 
 ## Messages
 
 - **Formatting.** Messages understand Markdown: `**bold**`, `*italics*`, lists that start with `-` or `1.`, quotes that start with `>`, and code between backticks.
 - **Mentions.** Type `@` and choose a person. If they can see the message, they find it in their inbox.
-- **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB, and up to 20 files can wait to be sent, over all your workspaces on the server. Only people who can see the message can open its files.
+- **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB, and a message can have up to 10 files. Up to 20 files can wait to be sent, over all your workspaces on the server. Only people who can see the message can open its files.
 - **Reactions.** Answer a message with an emoji.
 - **Links to a message.** Choose "Copy link" on a message or a reply, and paste the link anywhere. In a message it shows where the other one is, such as "Message in # shop". A link gives nobody access: only people who can already see the message can open it, and everyone else reads just the address.
 - **Edit and delete.** You can change or delete your own messages, unless the channel is archived. Owners of the workspace can also delete other people's messages in places that they can see. An edited message says so. If you changed the same message in another tab, you see both texts and choose one.
