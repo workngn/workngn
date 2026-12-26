@@ -48,6 +48,8 @@ if [ -n "$exe" ] && [ -n "$channel" ]; then
 fi
 command -v go >/dev/null || PATH=$PATH:$HOME/.local/toolchains/go/bin
 runner() {
+  local more=
+  [ "$1" != pretend ] || more=" -X main.name=$test"
   case $(uname -sm) in
   "Darwin arm64") system=aarch64-apple-darwin ;;
   Darwin*) system=x86_64-apple-darwin ;;
@@ -56,7 +58,7 @@ runner() {
   MINGW*x86_64) system=x86_64-pc-windows-msvc ;;
   *) echo "The app can't be built on this system yet."; exit 1 ;;
   esac
-  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/${3:-$runner}-$system$exe" "$2")
+  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version$more" -o "desktop/programs/$1/${3:-$runner}-$system$exe" "$2")
 }
 server() {
   CGO_ENABLED=0 GOFLAGS="${GOFLAGS:-} -tags=page" runner real ./cmd/server "$server"
@@ -189,6 +191,10 @@ app | installer)
 # It never comes to the front, and nobody sees it: src/quiet.rs. With "front" it does, for test/front.mjs alone.
 # With "local", it has the real server and Postgres inside, for test/packed.mjs.
 attack | front | local)
+  # Every copy of the project has a name of its own, so that two can test at the same time. The tests read it here.
+  test=ai.workngn.desktop-test-$(printf %s "$PWD" | cksum | cut -d ' ' -f 1)
+  mkdir -p "$CARGO_TARGET_DIR"
+  echo "$test" >"$CARGO_TARGET_DIR/test-name"
   runner pretend ./desktop/test/pretend
   if [ -n "$packs" ]; then
     server
@@ -213,7 +219,7 @@ attack | front | local)
   fi
   [ "$1" = front ] || { export WORKNGN_TEST_QUIET=1; quiet=',"macOS":{"infoPlist":"test/quiet.plist"}'; }
   [ "$(uname)" = Darwin ] && pack="--bundles app" || pack=--no-bundle # the tests on Linux and Windows start the program itself
-  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/$runner\",$inside$quiet}}" -- --locked
+  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"$test\",\"bundle\":{\"externalBin\":[\"programs/pretend/$runner\",$inside$quiet}}" -- --locked
   ;;
 test)
   unset WORKNGN_TEST_UPDATE_KEY
