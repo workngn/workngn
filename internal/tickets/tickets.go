@@ -301,6 +301,7 @@ func look(ctx context.Context, db querier, workspaceID, userID string, id pgtype
 // NewTicket is a ticket to create.
 type NewTicket struct {
 	ID, Title, Description string
+	AssigneeID             string   // a person, or empty for nobody
 	Status                 Status   // Todo if it's empty
 	Priority               Priority // None if it's empty
 	Labels                 []string // by their IDs, from the ticket's project
@@ -350,6 +351,9 @@ func (s *Service) CreateNew(ctx context.Context, workspaceID, userID, projectID 
 			return err
 		}
 		created, err = look(ctx, tx, workspaceID, userID, id)
+		if err == nil && created.AssigneeID != "" {
+			return tellAssignees(ctx, tx, workspaceID, userID, project.HomeChannelID, Ticket{}, created)
+		}
 		return err
 	})
 	if err != nil {
@@ -378,6 +382,11 @@ func (n *NewTicket) clean() (id pgtype.UUID, err error) {
 	}
 	if !n.Priority.Known() {
 		return id, ErrInvalidPriority
+	}
+	if n.AssigneeID != "" {
+		if n.AssigneeID, err = sameSpelling(n.AssigneeID); err != nil {
+			return id, ErrInvalidAssignee
+		}
 	}
 	if n.Labels, ok = cleanLabels(n.Labels); !ok {
 		return id, ErrInvalidLabel
@@ -412,6 +421,15 @@ func insert(ctx context.Context, tx pgx.Tx, workspaceID, userID string, project 
 	if err != nil {
 		return err
 	}
+	if wanted.AssigneeID != "" {
+		channel := project.HomeChannelID
+		if wanted.Thread != nil {
+			channel = wanted.Thread.ChannelID
+		}
+		if err := checkAssignee(ctx, tx, workspaceID, wanted.AssigneeID, project.HomeChannelID, channel); err != nil {
+			return err
+		}
+	}
 	number, prefix, err := projects.NextTicket(ctx, tx, workspaceID, project.ID)
 	if err != nil {
 		return err
@@ -441,9 +459,9 @@ func insert(ctx context.Context, tx pgx.Tx, workspaceID, userID string, project 
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-		INSERT INTO tickets (workspace_id, id, project_id, number, title, description, creator_id, thread_id, status, priority, place, finished_at, made_by, made_in)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, CASE WHEN $12 THEN now() END, NULLIF($13, '')::uuid, NULLIF($14, '')::uuid)`,
-		workspaceID, id, project.ID, number, wanted.Title, wanted.Description, userID, threadID, wanted.Status, wanted.Priority, top, wanted.Status.finished(), maker.AgentID, maker.RunID)
+		INSERT INTO tickets (workspace_id, id, project_id, number, title, description, creator_id, thread_id, status, priority, place, finished_at, made_by, made_in, assignee_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, CASE WHEN $12 THEN now() END, NULLIF($13, '')::uuid, NULLIF($14, '')::uuid, NULLIF($15, '')::uuid)`,
+		workspaceID, id, project.ID, number, wanted.Title, wanted.Description, userID, threadID, wanted.Status, wanted.Priority, top, wanted.Status.finished(), maker.AgentID, maker.RunID, wanted.AssigneeID)
 	var problem *pgconn.PgError
 	if errors.As(err, &problem) && problem.ConstraintName == "tickets_pkey" {
 		return ErrIDTaken // also by a ticket that the person can't see

@@ -497,3 +497,41 @@ test("the inbox only links complete addresses", async ({ open }) => {
   await bo.button("Show 1 new").click();
   await expect(preview.getByRole("link")).toHaveAttribute("href", short);
 });
+
+test("Ana creates an urgent ticket with a label for Bo", async ({ open }) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await startProject(ana);
+  const { page } = ana;
+  const settings = page.getByText("Project settings");
+  await settings.click();
+  await ana.button("New label").click();
+  await page.getByLabel("Name of the new label").fill("Bug");
+  await ana.button("Add label").click();
+  await expect(ana.button("Change the label Bug")).toBeVisible();
+  await settings.click();
+  await page.setViewportSize({ width: 360, height: 640 });
+  await title(ana).fill("Paying fails");
+  const more = page.locator("form summary").filter({ hasText: /^More/ });
+  await more.press("Enter");
+  await page.getByLabel("Assignee").selectOption("Bo");
+  await page.getByLabel("Priority").selectOption("Urgent");
+  await page.locator("form summary").filter({ hasText: "Labels" }).click();
+  await page.getByRole("checkbox", { name: "Bug" }).check();
+  await page.keyboard.press("Escape");
+  await more.press("Enter");
+  await expect(more).toContainText("Bo, Urgent, Bug");
+  await page.reload();
+  await expect(more).toContainText("Bo, Urgent, Bug");
+  await expect(ana.button("Close")).toBeVisible();
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await inbox.open();
+  await inbox.counts(1);
+  await inbox
+    .item("Ana assigned PAY-1 to you: Paying fails")
+    .getByRole("link", { name: "Open ticket" })
+    .click();
+  await expect(bo.heading("Paying fails")).toBeVisible();
+  await expect(bo.page.getByLabel("Priority")).toHaveValue("urgent");
+  await expect(bo.button("Remove the label Bug")).toBeVisible();
+});

@@ -317,6 +317,8 @@ test("Ana creates a ticket and replies with only the keyboard", async ({
   await expect(description(ana)).toBeFocused();
   await keyboard.type("Only with old cards");
   await keyboard.press("Tab");
+  await expect(main(ana).getByText("More", { exact: true })).toBeFocused();
+  await keyboard.press("Tab");
   await expect(ana.button("Create ticket")).toBeFocused();
   await keyboard.press("Enter");
   await expect(ana.heading("Paying fails")).toBeVisible();

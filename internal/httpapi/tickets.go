@@ -104,6 +104,9 @@ func (s server) CreateTicket(w http.ResponseWriter, r *http.Request, _, projectI
 	if body.Priority != nil {
 		wanted.Priority = tickets.Priority(*body.Priority)
 	}
+	if body.AssigneeId != nil {
+		wanted.AssigneeID = *body.AssigneeId
+	}
 	if body.LabelIds != nil {
 		wanted.Labels = *body.LabelIds
 	}

@@ -139,3 +139,52 @@ test("both lengths follow the draft before sending", () => {
   type("🙂".repeat(200), "x".repeat(10_000));
   expect(form().problems).toEqual({});
 });
+
+test("a retry sends all choices together and clears them after success", async () => {
+  const { forms, sent, answers, type, form } = setup();
+  type("Login");
+  forms.choose("p", {
+    assigneeId: "b",
+    priority: "urgent",
+    labelIds: ["bug", "slow"],
+  });
+  const first = forms.send("p");
+  answers[0]?.(lost);
+  await first;
+  const second = forms.send("p");
+  expect(sent[1]).toEqual(sent[0]);
+  expect(sent[1]).toMatchObject({
+    title: "Login",
+    assigneeId: "b",
+    priority: "urgent",
+    labelIds: ["bug", "slow"],
+  });
+  const result = saved(sent[0] as Draft);
+  if (!result.ok) throw new Error("Expected a ticket");
+  answers[1]?.({
+    ok: true,
+    ticket: {
+      ...result.ticket,
+      assignee: { kind: "person", id: "b", name: "Bo" },
+      priority: "urgent",
+      labelIds: ["slow", "bug"],
+    },
+  });
+  expect(await second).toBeDefined();
+  expect(form().draft).toEqual({
+    id: expect.any(String),
+    title: "",
+    description: "",
+  });
+});
+
+test("choices made while saving stay with the title", async () => {
+  const { forms, sent, answers, type, form } = setup();
+  type("Login");
+  const done = forms.send("p");
+  forms.choose("p", { priority: "urgent" });
+  answers[0]?.(saved(sent[0] as Draft));
+  expect(await done).toBeUndefined();
+  expect(form().draft).toMatchObject({ title: "Login", priority: "urgent" });
+  expect(form().created?.older).toBe(true);
+});

@@ -30,10 +30,12 @@ import {
 import { focusOn } from "./focus";
 import type { Live } from "./live";
 import { Meanwhile } from "./Meanwhile";
+import type { Members } from "./members";
 import { newId } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
 import { nameProblem } from "./nameProblem";
 import type { NewTickets } from "./newTickets";
+import type { ChannelPeopleApi } from "./people";
 import type { ProjectChanges, Typed } from "./projectChanges";
 import type { Project, ProjectList, Projects } from "./projects";
 import { RowLink } from "./RowLink";
@@ -207,6 +209,8 @@ type PageProps = Props & {
   changes: ProjectChanges;
   tickets: Tickets;
   newTickets: NewTickets;
+  members: Members;
+  inside: ChannelPeopleApi["list"];
   live: Live;
 };
 
@@ -264,6 +268,18 @@ function OpenProject(props: OpenProps) {
   const [settings, setSettings] = useState(() =>
     hasTyped(changes.read(project.id)),
   );
+  const { members, inside } = props;
+  const assignees = useCallback(async () => {
+    const all = await members.list();
+    if (!all.ok || home?.private === false) return all;
+    const here = await inside(project.homeChannelId);
+    if (!here.ok) return here;
+    const ids = new Set(here.people.map((one) => one.id));
+    return {
+      ok: true as const,
+      members: all.members.filter((one) => ids.has(one.id)),
+    };
+  }, [members, inside, home?.private, project.homeChannelId]);
   const address = `${base}/p/${project.id}`;
   const heading = useRef<HTMLHeadingElement>(null);
   const board = useOutlet(heading);
@@ -336,7 +352,9 @@ function OpenProject(props: OpenProps) {
           project={project}
           api={props.tickets}
           live={props.live}
-          forms={home?.archived ? undefined : props.newTickets}
+          create={
+            home?.archived ? undefined : { forms: props.newTickets, assignees }
+          }
         />
       )}
     </div>

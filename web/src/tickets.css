@@ -205,3 +205,15 @@
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
 }
+
+.ticket-more {
+  width: 100%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* Keep the label menu clear of Create ticket and Close below it. */
+.ticket-more .w-tag-list {
+  top: auto;
+  bottom: 100%;
+  max-height: min(18rem, 40dvh);
+}
