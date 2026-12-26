@@ -25,6 +25,11 @@ export function useNewPage(page: string) {
   }, [page]);
 }
 
+/** Filters and tabs can change the query or fragment without leaving the page. */
+export function opensPage(link: { pathname: string } | null, from: string) {
+  return link !== null && link.pathname !== from;
+}
+
 /** Goes to the title at once, or to the page itself if it has none yet. */
 export function skipToPage() {
   focusOn(titleOf() ?? document.querySelector<HTMLElement>("main"));
