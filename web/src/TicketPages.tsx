@@ -34,6 +34,7 @@ import {
   PersonSign,
   Priority,
   type RowLinkProps,
+  RunState,
   Scene,
   SendButton,
 } from "./design";
@@ -72,6 +73,7 @@ import { isFiltered, listRows } from "./ticketFilter";
 import type { TicketLinks } from "./ticketLinks";
 import { step, type TicketOrder } from "./ticketOrder";
 import {
+  type MyRunList,
   newer,
   type Run,
   type Status,
@@ -135,6 +137,8 @@ export const nameOf = (project: Project, ticket: Ticket) =>
 export const addressOf = (base: string, ticket: Ticket) =>
   `${base}/${ticketPath(ticket.projectId, ticket.id)}`;
 
+const noRuns = (result: MyRunList) => !result.ok;
+
 /** Keep the recent tickets in place while asking for the rest. */
 export function useProjectTickets(
   api: Tickets,
@@ -166,13 +170,38 @@ export function useProjectTickets(
     useKept(`tickets/${project.id}`, needs),
   );
   useTicketNews(live, project.homeChannelId, reload);
+  // The ticket has no question text. Use the same personal list as My work.
+  const [mine, , refresh, failedRuns] = useAnswer<MyRunList>(
+    api.myRuns,
+    noRuns,
+  );
+  useTicketNews(live, project.homeChannelId, refresh);
+  const questions = new Set(
+    mine?.ok && !failedRuns
+      ? mine.runs
+          .filter((run) => run.question !== undefined)
+          .map((run) => run.ticket.id)
+      : [],
+  );
+  function runMark(ticket: Ticket) {
+    if (ticket.needsAttention) return needsAttention;
+    if (ticket.awaitingDecision)
+      return (
+        <Label kind="needs-you" icon="needs-you">
+          Waits for a decision
+        </Label>
+      );
+    if (ticket.status === "in_progress" && questions.has(ticket.id))
+      return <RunState state="needs-you" />;
+    return null;
+  }
   const moreTickets = {
     older: attempt > 0,
     loading: attempt > 0 && !failed,
     problem: attempt > 0 && failed && !failed.ok ? failed.message : undefined,
     show: () => setAttempt((n) => n + 1),
   };
-  return { result, setResult, reload, moreTickets };
+  return { result, setResult, reload, moreTickets, runMark };
 }
 
 export function OlderTickets({
@@ -216,7 +245,7 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
   const { id } = project;
   const narrow = useNarrow();
   const [place, keep] = useSavedList(props);
-  const { result, setResult, reload, moreTickets } = useProjectTickets(
+  const { result, setResult, reload, moreTickets, runMark } = useProjectTickets(
     api,
     project,
     live,
@@ -416,7 +445,7 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
                           </span>
                         )}
                         {ticket.blocked && <Blocked />}
-                        {ticket.needsAttention && needsAttention}
+                        {runMark(ticket)}
                         {ticket.priority !== "none" && (
                           <Priority level={ticket.priority} />
                         )}
@@ -429,7 +458,11 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
                         {nameOf(project, ticket)}
                       </span>{" "}
                       <bdi>{titleOf(ticket)}</bdi>{" "}
-                      <LabelTags ticket={ticket} labels={labels} short />
+                      <LabelTags
+                        ticket={ticket}
+                        labels={labels}
+                        short={runMark(ticket) ? "marked" : true}
+                      />
                     </span>
                   </ListRow>
                 </TicketRowEditor>

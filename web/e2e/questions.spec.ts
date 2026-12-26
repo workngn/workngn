@@ -565,3 +565,266 @@ test("a ticket edit warns Ana while Claude waits for an answer or works", async 
   await expect(work(ana)).toContainText("It says that it has finished.");
   await expect(work(ana)).not.toContainText(notice);
 });
+
+test("one ticket from Bo's reply through a command and a second review", async ({
+  open,
+  newRunner,
+}) => {
+  test.slow();
+  const { ana, bo } = await startTeam(open);
+  const laptop = newRunner();
+  const general = ana.page.url();
+  const base = general.split("/c/")[0];
+  const tab = () => ana.page.context().newPage();
+  // Only this tab can show notifications. Keep the click even after dismissal.
+  const notices = await tab();
+  await notices.addInitScript(() => {
+    class Notice {
+      static permission = "granted";
+      onclick?: () => void;
+      constructor(title: string) {
+        const item = document.createElement("button");
+        item.textContent = title;
+        item.className = "pretend-notice";
+        item.onclick = () => this.onclick?.();
+        document.body.append(item);
+        this.item = item;
+      }
+      item: HTMLButtonElement;
+      close() {
+        this.item.hidden = true;
+      }
+    }
+    Object.defineProperty(window, "Notification", { value: Notice });
+  });
+  await notices.goto(general);
+  await expect(
+    notices.getByRole("heading", { name: "# general" }),
+  ).toBeVisible();
+  laptop.letAgentAsk();
+  await startClaude(ana, laptop, async () => {
+    await laptop.showChanges("PAY");
+    await laptop.approveOnPage("PAY");
+  });
+  const first = "Which account should win?";
+  const command = "pnpm add zod";
+  const second = "How many attempts?";
+  await expect(card(ana)).toContainText(first, slowStart);
+  await expect(thread(ana)).toContainText("Claude started on PAY-1");
+  await expect(
+    card(ana).getByRole("radio", { name: "The older one" }),
+  ).toBeVisible();
+  await openProject(bo);
+  await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+  await bo.button("Join channel").click();
+  const project = ana.page.url().replace(/\/t\/.*$/, "");
+  const [board, list, mine, inbox, his] = await Promise.all([
+    tab(),
+    tab(),
+    tab(),
+    tab(),
+    bo.page.context().newPage(),
+  ]);
+  await Promise.all([
+    board.goto(`${project}/board`),
+    list.goto(project),
+    mine.goto(`${base}/my-work`),
+    inbox.goto(`${base}/inbox`),
+    his.goto(`${base}/inbox`),
+  ]);
+  const draft = thread(ana).getByRole("textbox", {
+    name: "Reply",
+    exact: true,
+  });
+  await draft.fill("Keep this for later");
+  const latest = work(ana).locator(".ticket-runs > li").first();
+  const alerts = notices.locator(".pretend-notice");
+  const old = alerts.first();
+  const rows = mine.getByRole("main").getByRole("listitem");
+  const check = async (
+    status: "In progress" | "In review" | "Done",
+    question?: string,
+  ) => {
+    const review = status === "In review";
+    const needs = !!question;
+    const state = needs
+      ? "Needs you"
+      : status === "In progress"
+        ? "Working"
+        : "Finished";
+    await expect(latest.locator(".w-run-state .w-label")).toHaveText(
+      state,
+      slowStart,
+    );
+    await expect(ana.page.getByLabel("Status")).toHaveValue(
+      status.toLowerCase().replace(" ", "_"),
+    );
+    await expect(draft).toHaveValue("Keep this for later");
+    if (question) {
+      await expect(card(ana)).toContainText(question);
+      await expect(thread(ana)).toContainText(question);
+      await expect(work(bo)).toContainText("Waiting");
+      await expect(work(bo)).not.toContainText("Needs you");
+    } else {
+      await expect(card(ana)).toHaveCount(0);
+      if (status !== "In progress")
+        await expect(thread(ana)).toContainText("Claude finished PAY-1");
+    }
+    const column = board.getByRole("region", { name: status, exact: true });
+    const row = list.locator(".ticket-row", { hasText: "PAY-1" });
+    await expect(row).toContainText(status);
+    for (const place of [column.locator("[data-ticket]"), row]) {
+      await expect(place).toContainText("Paying fails");
+      await expect(place.getByText("Needs you")).toHaveCount(Number(needs));
+      await expect(place.getByText("Waits for a decision")).toHaveCount(
+        Number(review),
+      );
+    }
+    await expect(rows).toHaveCount(Number(needs || review));
+    if (needs || review)
+      await expect(rows).toContainText(question ?? "Finished by Claude");
+    else
+      await expect(mine.getByText("Nothing is assigned to you")).toBeVisible();
+    // Reopen the inbox so a row held in place while reading cannot hide a change.
+    await Promise.all([inbox.reload(), his.reload()]);
+    for (const page of [inbox, his]) {
+      await expect(
+        page.getByRole("link", { name: "Done items" }),
+      ).toBeVisible();
+      const here = page.getByRole("main");
+      await expect(
+        here.getByRole("link", { name: "Open question" }),
+      ).toHaveCount(Number(page === inbox && needs));
+      await expect(here.getByRole("link", { name: "Open run" })).toHaveCount(
+        Number(page === inbox && review),
+      );
+    }
+    const visible = notices.locator(".pretend-notice:visible");
+    await expect(visible).toHaveCount(Number(needs || review));
+    if (needs || review)
+      await expect(visible).toContainText(
+        needs ? "Claude needs you on PAY-1" : "Claude finished PAY-1",
+      );
+  };
+
+  await check("In progress", first);
+  await card(ana).getByRole("radio", { name: "Another answer" }).check();
+  await card(ana).getByRole("textbox").fill("Half an answer");
+  await thread(bo).getByRole("textbox").fill("Use the older account");
+  await bo.page.keyboard.press("Enter");
+  const reply = thread(ana)
+    .getByRole("listitem")
+    .filter({ hasText: "Use the older account" });
+  await expect(reply).toBeVisible();
+  await check("In progress", first);
+  await reply.hover();
+  const use = { name: "Use as answer" };
+  await reply.getByRole("button", use).click();
+  laptop.letAgentWant();
+  const chosen = ana.page.waitForRequest(/\/runs\/[^/]+\/answer$/);
+  await reply.getByRole("group").getByRole("button", use).press("Enter");
+  expect((await chosen).postDataJSON()).toEqual({
+    question: 1,
+    text: "Use the older account",
+    messageId: expect.any(String),
+  });
+  await check("In progress", command);
+  await expect(thread(ana)).toContainText("This question is closed.");
+  await expect(latest).toContainText("Half an answer");
+  await expect(work(bo)).toContainText("Only Ana can decide");
+  await ana.button("Allow once").click();
+  await check("In progress");
+  await expect(thread(ana)).toContainText("Ana allowed the command once.");
+  laptop.letAgentFinish();
+  await check("In review");
+  await expect(latest).toContainText("Paying is tried again.");
+  const changes = await tab();
+  const read = async () => {
+    const href = await latest
+      .getByRole("link", { name: "Read the changes" })
+      .getAttribute("href");
+    if (!href) throw new Error("No changes link");
+    await changes.goto(new URL(href, ana.page.url()).href);
+  };
+  await read();
+  const lines = changes.getByRole("table", { name: "retry.txt" });
+  await expect(lines).toContainText("Try again");
+  const comments = changes.getByRole("region", { name: "Comments" });
+  async function comment(text: string) {
+    await lines.getByRole("button", { name: "Comment on line 1" }).click();
+    await lines.getByRole("textbox", { name: "Comment on line 1" }).fill(text);
+    await lines.getByRole("button", { name: "Add comment" }).click();
+    await expect(comments).toContainText(text);
+    await check("In review");
+  }
+  await comment("Try three times");
+  await comment("Say when to stop");
+  await comments
+    .getByRole("listitem")
+    .filter({ hasText: "Try three times" })
+    .getByRole("button", { name: /Edit/ })
+    .click();
+  await comments.getByLabel("Your comment").fill("Try twice");
+  await comments.getByRole("button", { name: "Save comment" }).click();
+  await expect(comments).toContainText("Try twice");
+  await check("In review");
+  await comments.getByLabel("Comment on the whole result").fill("Unsent note");
+  await changes.getByRole("button", { name: "Send back to Claude" }).click();
+  const send = changes.getByRole("group", { name: /^Send this back/ });
+  for (const name of [/Try twice/, /Say when to stop/])
+    await expect(send.getByRole("checkbox", { name })).toBeChecked();
+  await expect(send).not.toContainText("Try three times");
+  laptop.keepAgentWorking();
+  laptop.letAgentRevise();
+  await send.getByRole("button", { name: "Send back" }).click();
+  const unsent = comments.getByLabel("Your comment that wasn't added");
+  await expect(unsent).toHaveValue("Unsent note");
+  await check("In progress", second);
+  await expect(latest).toContainText("It goes on from run 1");
+  await expect(latest).not.toContainText("Half an answer");
+  await expect(thread(ana)).toContainText("Ana allowed the command once.");
+  await old.evaluate((button) => {
+    if (button instanceof HTMLButtonElement) button.click();
+  });
+  const target = notices.locator(".ticket-runs > li").first();
+  await expect(target).toBeFocused();
+  await expect(target).toContainText(second);
+  await notices.getByRole("link", { name: /^# general/ }).click();
+
+  // Only the phone's clock moves. The server keeps its real deadline.
+  await mine.setViewportSize({ width: 375, height: 800 });
+  await mine.clock.setFixedTime(Date.now() + 12 * 60 * 60 * 1000);
+  await mine.reload();
+  await check("In progress", second);
+  await rows.getByRole("link").click();
+  const phone = mine.getByRole("region", { name: "Claude asks" });
+  await expect(phone).toBeInViewport();
+  await phone.getByRole("radio", { name: "Two", exact: true }).check();
+  await phone.getByRole("button", { name: "Answer Claude" }).click();
+  await expect(thread(ana)).toContainText("Ana answered. “Two”");
+  await mine.goBack();
+  await check("In progress");
+  laptop.letAgentFinish();
+  await check("In review");
+  await expect(latest).toContainText("Paying stops after two attempts.");
+  await expect(unsent).toHaveValue("Unsent note");
+  changes.once("dialog", (dialog) => dialog.accept());
+  await read();
+  await expect(lines).toContainText("Try twice. Then stop.");
+  await expect(changes.getByRole("main")).toContainText(
+    "all changes since run 1",
+  );
+  await changes.getByText("Sent back with 2 comments").click();
+  const sent = changes.locator("details", { hasText: "Sent back with" });
+  await expect(sent).toContainText("Try twice");
+  await expect(sent).toContainText("Say when to stop");
+  await expect(sent).not.toContainText("Try three times");
+  await changes.getByRole("button", { name: "Accept result" }).click();
+  await changes
+    .getByRole("group", { name: /^Accept the result/ })
+    .getByRole("button", { name: "Accept result" })
+    .click();
+  await check("Done");
+  await expect(latest).toContainText("Accepted by Ana");
+  await expect(work(bo)).toContainText("Accepted by Ana");
+});

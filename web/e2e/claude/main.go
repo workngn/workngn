@@ -116,6 +116,14 @@ func main() {
 	}
 	rules, _ := os.ReadFile(value("--append-system-prompt-file"))
 	word := regexp.MustCompile("question-[a-z0-9]{12}").FindString(string(rules))
+	review := filepath.Join(os.Getenv("HOME"), "agent-review")
+	if os.Remove(review) == nil {
+		if err := os.WriteFile(review+"-answer", nil, 0o600); err != nil {
+			panic(err)
+		}
+		end(messages, "I read the comments.\n"+word+` {"question": "How many attempts?", "choices": ["Two", "Three"]}`, 0.1)
+		return
+	}
 	if os.Remove(filepath.Join(os.Getenv("HOME"), "agent-may-want")) == nil {
 		end(messages, "I need a package.\n"+word+` {"command": "pnpm add zod", "reason": "The form needs it."}`, 0.1)
 		return
@@ -150,6 +158,13 @@ func main() {
 			write(message)
 		case <-time.After(100 * time.Millisecond):
 		}
+	}
+	if os.Remove(review+"-answer") == nil {
+		if err := os.WriteFile("retry.txt", []byte("Try twice. Then stop.\n"), 0o600); err != nil {
+			panic(err)
+		}
+		end(messages, "Changed: Paying stops after two attempts.\nTested: Nothing.", 0.25)
+		return
 	}
 	end(messages, "Changed: Paying is tried again.\nTested: Nothing.", 0.25)
 }

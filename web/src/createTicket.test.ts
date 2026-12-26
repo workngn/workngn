@@ -11,6 +11,7 @@ vi.mock("./useAnswer", () => ({
     {
       ok: true,
       tickets: [],
+      runs: [],
       members: [{ id: "b", name: "Bo" }],
       labels: [{ id: "bug", name: "Bug" }],
     },
@@ -21,7 +22,7 @@ function form(assigneeId: string, label: string) {
   const forms = createNewTickets(vi.fn());
   forms.edit("p", "title", "Login");
   forms.choose("p", { assigneeId, priority: "urgent", labelIds: [label] });
-  const props = { base: "", project: { id: "p" } } as InProject;
+  const props = { api: {}, base: "", project: { id: "p" } } as InProject;
   return renderToStaticMarkup(
     createElement(
       MemoryRouter,

@@ -17,14 +17,14 @@ const tickets = Array.from({ length: 2000 }, (_, i) => ({
 }));
 
 vi.mock("./useAnswer", () => ({
-  useAnswer: () => [{ ok: true, tickets, labels: [] }],
+  useAnswer: () => [{ ok: true, tickets, labels: [], runs: [] }],
 }));
 vi.mock("./useNarrow", () => ({ useNarrow: () => false }));
 
 const project = { id: "p", name: "Payments", prefix: "PAY" };
 
 function list(search = "", ticketLimit?: number) {
-  const props = { base: "", project } as InProject;
+  const props = { api: {}, base: "", project } as InProject;
   return renderToStaticMarkup(
     createElement(
       MemoryRouter,
@@ -55,6 +55,7 @@ test("going back restores the expanded, filtered list in order", () => {
 
 test("the board draws 50 cards per column and counts all matches", () => {
   const props = {
+    api: {},
     base: "",
     projects: { ok: true, projects: [project] },
     channels: [],

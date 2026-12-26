@@ -35,8 +35,13 @@ const asks = / (has a question|needs you) on /;
 /** Below that line: what the agent asked, and who answered. Else nothing. */
 export function QuestionInThread({ message }: { message: Message }) {
   const context = useContext(ThreadAnswersContext);
-  const question = context?.runs.find((run) => isAbout(message, run))?.question;
-  if (!message.notice || !question || !asks.test(message.text)) return null;
+  if (!message.notice || !asks.test(message.text)) return null;
+  const run = context?.runs.find((one) => one.number === message.run?.number);
+  if (!run?.question) return null;
+  // Only the last question comes with the run. Never repeat it under an older notice.
+  if (!isAbout(message, run))
+    return <p className="run-question-hint">This question is closed.</p>;
+  const { question } = run;
   return (
     <div className="run-question-in-thread">
       <Card soft>
