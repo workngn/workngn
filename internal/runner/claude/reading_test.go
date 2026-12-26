@@ -23,9 +23,10 @@ func readingJob(t *testing.T, task string) tool.Job {
 // An agent that only reads has no way to change or start anything, whatever one of the layers misses.
 func TestSettingsForOnlyReading(t *testing.T) {
 	t.Parallel()
-	const home, ours = "/home/ana", "/home/ana/.config/workbench-runner"
-	job := tool.Job{OnlyReads: true, Folder: ours + "/answers/1/own", Copy: "/home/ana/workbench-runs/.answer-1/files", Temp: "/home/ana/workbench-runs/.answer-1/temp",
-		Closed: []string{"/home/ana/app", "/home/ana/workbench-runs"}}
+	const home = "/Users/ana"
+	const ours = home + "/.config/workbench-runner"
+	job := tool.Job{OnlyReads: true, Folder: ours + "/answers/1/own", Copy: home + "/workbench-runs/.answer-1/files", Temp: home + "/workbench-runs/.answer-1/temp",
+		Closed: []string{home + "/app", home + "/workbench-runs"}}
 	s := work{job}.settings(home)
 	if want := []string{"Read(/" + job.Copy + "/**)"}; !slices.Equal(s.Permissions.Allow, want) {
 		t.Errorf("it may do %v", s.Permissions.Allow)
@@ -36,8 +37,8 @@ func TestSettingsForOnlyReading(t *testing.T) {
 		}
 	}
 	for path, want := range map[string]bool{
-		job.Copy + "/main.go": true, job.Temp + "/x": false, "/home/ana/app/.env": false, "/home/ana/.ssh/id_ed25519": false,
-		"/home/ana/workbench-runs/APP-1-1/x": false, "/home/ana/letter.txt": false, "/etc/passwd": false, ours + "/computer.json": false,
+		job.Copy + "/main.go": true, job.Temp + "/x": false, home + "/app/.env": false, home + "/.ssh/id_ed25519": false,
+		home + "/workbench-runs/APP-1-1/x": false, home + "/letter.txt": false, "/etc/passwd": false, ours + "/computer.json": false,
 	} {
 		if read, write := toolsLet(s, path); read != want || write {
 			t.Errorf("the tools and %s: read %v, write %v", path, read, write)

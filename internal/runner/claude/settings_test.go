@@ -50,11 +50,12 @@ func toolsLet(s settings, path string) (read, write bool) {
 
 func TestSettings(t *testing.T) {
 	t.Parallel()
-	const home, ours = "/home/ana", "/home/ana/.config/workbench-runner"
+	const home = "/Users/ana" // not in /home, where macOS takes long for each path that doesn't exist
+	const ours = home + "/.config/workbench-runner"
 	job := tool.Job{
 		Folder: ours + "/runs/1", Copy: ours + "/copies/app-1", Temp: ours + "/copies/app-1-temp", Skills: ours + "/copies/app-1-skills",
-		Closed:   []string{"/home/ana/app", "/home/ana/git-data/app", ours + "/copies"},
-		Commands: []string{"go test *"}, Read: []string{"/home/ana/go"}, Websites: []string{"example.com"},
+		Closed:   []string{home + "/app", home + "/git-data/app", ours + "/copies"},
+		Commands: []string{"go test *"}, Read: []string{home + "/go"}, Websites: []string{"example.com"},
 	}
 	s := work{job}.settings(home)
 	for path, want := range map[string][2]bool{
@@ -66,18 +67,18 @@ func TestSettings(t *testing.T) {
 		ours + "/copies":                {false, false},
 		job.Copy + "/.git/hooks/x":      {false, false},
 		job.Copy + "/sub/.git/config":   {true, true}, // the copies package removes these before a commit
-		"/home/ana/go/pkg/x":            {true, false},
-		"/home/ana/.ssh/id_ed25519":     {false, false},
-		"/home/ana/letter.txt":          {false, false},
-		"/home/ana/Library/Application Support/Workngn Local/data/x": {false, false},
-		"/home/ana/app/.env":            {false, false},
-		"/home/ana/app/.git/config":     {false, false},
-		"/home/ana/git-data/app/config": {false, false}, // Git's data can be outside of the project
-		"/home/ana/.claude.json":        {false, false},
-		ours + "/computer.json":         {false, false},
-		ours + "/runs/1/settings.json":  {false, false},
-		ours + "/copies/other-2/x":      {false, false},
-		ours + "/copies/app-12/x":       {false, false},
+		home + "/go/pkg/x":              {true, false},
+		home + "/.ssh/id_ed25519":       {false, false},
+		home + "/letter.txt":            {false, false},
+		home + "/Library/Application Support/Workngn Local/data/x": {false, false},
+		home + "/app/.env":             {false, false},
+		home + "/app/.git/config":      {false, false},
+		home + "/git-data/app/config":  {false, false}, // Git's data can be outside of the project
+		home + "/.claude.json":         {false, false},
+		ours + "/computer.json":        {false, false},
+		ours + "/runs/1/settings.json": {false, false},
+		ours + "/copies/other-2/x":     {false, false},
+		ours + "/copies/app-12/x":      {false, false},
 	} {
 		if read, write := sandboxLets(s, path); read != want[0] || write != want[1] {
 			t.Errorf("the sandbox and %s: read %v, write %v", path, read, write)
@@ -87,7 +88,7 @@ func TestSettings(t *testing.T) {
 		}
 	}
 	for _, open := range [][]string{s.Sandbox.Filesystem.DenyWrite, s.Permissions.Deny} {
-		for _, folder := range []string{"/home/ana/go", job.Skills} {
+		for _, folder := range []string{home + "/go", job.Skills} {
 			if !slices.ContainsFunc(open, func(rule string) bool { return rule == folder || rule == "Edit(/"+folder+"/**)" }) {
 				t.Errorf("writing in %s, where the agent may only read, isn't refused in %v", folder, open)
 			}
@@ -116,14 +117,14 @@ func TestSettings(t *testing.T) {
 func TestNamesOfSettings(t *testing.T) {
 	t.Parallel()
 	job := work{tool.Job{Folder: "/ours", Copy: "/copy", Temp: "/temp"}}
-	text, err := json.Marshal(job.settings("/home/ana"))
+	text, err := json.Marshal(job.settings("/Users/ana"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
 		`"disableAllHooks":true`, `"permissions":{"defaultMode":"dontAsk","disableBypassPermissionsMode":"disable","blockReadsOutsideWorkingDirectories":true,"allow":["Read(//copy/**)"`,
 		`"deny":["Read(//ours)"`, `"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":false,"excludedCommands":[]`,
-		`"filesystem":{"allowRead":["/copy","/temp"],"denyRead":["/home/ana"`, `"allowWrite":["/copy","/temp"],"denyWrite":["/ours"`,
+		`"filesystem":{"allowRead":["/copy","/temp"],"denyRead":["/Users/ana"`, `"allowWrite":["/copy","/temp"],"denyWrite":["/ours"`,
 		`"network":{"allowedDomains":[],"strictAllowlist":true,"allowLocalBinding":false,"allowUnixSockets":[],"allowAllUnixSockets":false}`,
 	} {
 		if !strings.Contains(string(text), want) {

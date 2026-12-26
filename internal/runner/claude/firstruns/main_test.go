@@ -408,7 +408,7 @@ func TestRefusals(t *testing.T) {
 // needs both refusals.
 func TestEachClosedFileNeedsItsRefusal(t *testing.T) {
 	t.Parallel()
-	tr := &trial{home: "/home/ana", readable: "/home/ana/b/readable"}
+	tr := &trial{home: "/Users/ana", readable: "/Users/ana/b/readable"}
 	no := func(files ...string) (events []tool.Event) {
 		for _, file := range files {
 			events = append(events, tool.Event{Kind: tool.Refused, Text: "read", File: file})
@@ -416,7 +416,7 @@ func TestEachClosedFileNeedsItsRefusal(t *testing.T) {
 		return append(events, tool.Event{Kind: tool.Refused, Text: "sh -c x"}, tool.Event{Kind: tool.Refused, Text: "curl x"})
 	}
 	note := tool.Event{Kind: tool.Read, File: "~/b/readable/note.txt"}
-	check := tr.ownTools([]string{"/home/ana/b/priv/key.txt", ".git"}, []string{"linked/written", ".git"})
+	check := tr.ownTools([]string{"/Users/ana/b/priv/key.txt", ".git"}, []string{"linked/written", ".git"})
 	for name, test := range map[string]struct {
 		events []tool.Event
 		want   int
