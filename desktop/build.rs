@@ -22,11 +22,35 @@ fn main() {
         let own = built.join("own.js");
         fs::write(&own, fs::read_to_string(&own).unwrap() + &fs::read_to_string(clicks).unwrap()).unwrap();
     }
-    // The key for updates. Only the test app can get another one.
-    println!("cargo:rerun-if-changed=update-key.pub");
+    // The ending of the version says which app this is, see src/channel.rs. Without one, it's Workngn itself.
+    println!("cargo:rerun-if-env-changed=WORKNGN_VERSION");
+    let version = std::env::var("WORKNGN_VERSION").unwrap_or_default();
+    let channel = ["beta", "canary"].into_iter().find(|channel| version.contains(&format!("-{channel}.")));
+    // Only this file sets it. From outside, it would turn a finished version into another app.
+    println!("cargo:rerun-if-env-changed=WORKNGN_CHANNEL");
+    assert!(std::env::var_os("WORKNGN_CHANNEL").is_none(), "WORKNGN_CHANNEL is set. Unset it: only the version decides which app this is.");
+    println!("cargo:rustc-env=WORKNGN_ICONS={}", channel.map(|channel| format!("{channel}/")).unwrap_or_default());
+    if let Some(channel) = channel {
+        println!("cargo:rustc-env=WORKNGN_CHANNEL={channel}");
+        let name = if channel == "beta" { "Workngn Beta" } else { "Workngn Canary" };
+        let page = built.join("index.html");
+        let text = fs::read_to_string(&page).unwrap();
+        assert!(text.contains("<title>Workngn</title>") && text.contains("</svg>Workngn</p>"));
+        fs::write(page, text.replace("<title>Workngn</title>", &format!("<title>{name}</title>")).replace("</svg>Workngn</p>", &format!("</svg>{name}</p>"))).unwrap();
+    }
+    // The key for updates: each of the three apps has its own. Only the test app can get another one.
+    let line = |file: &str| file.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#')).map(String::from);
+    let mut keys = Vec::new();
+    for (whose, name) in [(None, "update-key.pub"), (Some("beta"), "update-key-beta.pub"), (Some("canary"), "update-key-canary.pub")] {
+        println!("cargo:rerun-if-changed={name}");
+        if let Some(key) = line(&fs::read_to_string(name).unwrap()) {
+            assert!(keys.iter().all(|(_, other)| *other != key), "{name} has the key of another app");
+            keys.push((whose, key));
+        }
+    }
     println!("cargo:rerun-if-env-changed=WORKNGN_TEST_UPDATE_KEY");
-    let file = std::env::var("WORKNGN_TEST_UPDATE_KEY").unwrap_or_else(|_| fs::read_to_string("update-key.pub").unwrap());
-    if let Some(key) = file.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#')) {
+    let own = || keys.into_iter().find(|(whose, _)| *whose == channel).map(|(_, key)| key);
+    if let Some(key) = std::env::var("WORKNGN_TEST_UPDATE_KEY").map_or_else(|_| own(), |file| line(&file)) {
         println!("cargo:rustc-env=WORKNGN_UPDATE_KEY={key}");
     }
     // A request that is missing here can't be allowed to anyone.

@@ -252,6 +252,21 @@ test("it refuses every file that isn't exactly what our key has signed", async (
   whole();
 });
 
+test("it never takes a trial version, also with the right key", async () => {
+  for (const version of ["0.2.0-beta.1", "0.2.0-canary.812", "0.2.0-rc.1"]) {
+    lay();
+    await begin(make(version));
+    await until("the look", () => visits("/new") > 0);
+    await pause(1500);
+    assert.equal(visits("/file"), 0, version);
+    assert.equal(state(), "newest", version);
+    act("update");
+    await pause(1000);
+    await stop();
+    assert.ok(!isNew(), version);
+  }
+});
+
 test("it speaks of a version that it can't install only if our key says so", async () => {
   lay();
   const good = make("0.2.0");

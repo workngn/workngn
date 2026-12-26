@@ -1,4 +1,5 @@
 //! Which server addresses the app accepts, and where the workspace's page may go.
+use crate::channel;
 use std::{
     collections::VecDeque,
     time::{Duration, Instant},
@@ -89,7 +90,7 @@ pub enum Link {
 }
 
 pub fn link(text: &str, server: &Url) -> Link {
-    let Some(rest) = text.strip_prefix("workngn://").filter(|rest| rest.len() <= 2000) else { return Link::Nowhere };
+    let Some(rest) = text.strip_prefix(channel::LINK).and_then(|rest| rest.strip_prefix("://")).filter(|rest| rest.len() <= 2000) else { return Link::Nowhere };
     let Ok(to) = Url::parse(&format!("{}://{rest}", server.scheme())) else { return Link::Nowhere };
     if !to.username().is_empty() || to.password().is_some() {
         Link::Nowhere
@@ -219,6 +220,8 @@ mod tests {
     #[test]
     fn a_link_opens_only_a_page_of_the_own_workspace() {
         let home = url("https://chat.example.com/");
+        // Written for Workngn itself. A beta and a canary have links of their own.
+        let link = |text: &str, server: &Url| link(&text.replace("workngn://", &format!("{}://", channel::LINK)), server);
         let page = |path: &str| Link::Page(path.to_owned());
         assert_eq!(link("workngn://chat.example.com/w/1/c/2?x=1#y", &home), page("/w/1/c/2?x=1#y"));
         assert_eq!(link("workngn://Chat.Example.com:443/w/1", &home), page("/w/1"));
@@ -227,11 +230,14 @@ mod tests {
         assert_eq!(link("workngn://chat.example.com:444/w/1", &home), Link::Elsewhere("chat.example.com".into()));
         for harmful in [
             "workngn://chat.example.com/", "workngn://chat.example.com/api/v1/session", "workngn://chat.example.com/w/../join/x",
-            "workngn://chat.example.com@evil.example/w/1", "workngn://", "https://chat.example.com/w/1", "javascript:alert(1)",
+            "workngn://chat.example.com@evil.example/w/1", "workngn://", "https://chat.example.com/w/1", "javascript:alert(1)", "workngn-other://chat.example.com/w/1", "x-workngn://chat.example.com/w/1",
         ] {
             assert_eq!(link(harmful, &home), Link::Nowhere, "{harmful}");
         }
         assert_eq!(link(&format!("workngn://chat.example.com/w/{}", "x".repeat(2000)), &home), Link::Nowhere);
+        for other in ["workngn", "workngn-beta", "workngn-canary"].into_iter().filter(|kind| *kind != channel::LINK) {
+            assert_eq!(super::link(&format!("{other}://chat.example.com/w/1"), &home), Link::Nowhere, "{other}");
+        }
     }
 
     #[test]

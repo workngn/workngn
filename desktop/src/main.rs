@@ -3,6 +3,7 @@
 
 mod address;
 mod bar;
+mod channel;
 mod computer;
 mod folders;
 mod key;
@@ -54,8 +55,8 @@ fn show_update(app: &AppHandle, line: Option<(String, bool)>) {
 #[cfg(target_os = "macos")]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
-    let about = AboutMetadata { name: Some("Workngn".into()), ..Default::default() };
-    let own = SubmenuBuilder::new(app, "Workngn")
+    let about = AboutMetadata { name: Some(channel::NAME.into()), ..Default::default() };
+    let own = SubmenuBuilder::new(app, channel::NAME)
         .about(Some(about))
         .text("updates", "Updates…")
         .separator()
@@ -90,8 +91,8 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 #[cfg(not(target_os = "macos"))]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
-    let about = AboutMetadata { name: Some("Workngn".into()), version: Some(app.package_info().version.to_string()), copyright: app.config().bundle.copyright.clone(), ..Default::default() };
-    let own = SubmenuBuilder::new(app, "Workngn")
+    let about = AboutMetadata { name: Some(channel::NAME.into()), version: Some(app.package_info().version.to_string()), copyright: app.config().bundle.copyright.clone(), ..Default::default() };
+    let own = SubmenuBuilder::new(app, channel::NAME)
         .text("change-server", "Change Address…")
         .text("computer", "This Computer…")
         .text("shortcut", "Keyboard Shortcut…")

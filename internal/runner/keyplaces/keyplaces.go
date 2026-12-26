@@ -4,10 +4,11 @@ package keyplaces
 
 import "path/filepath"
 
-const (
-	local   = "Library/Application Support/Workngn Local"
-	desktop = "Library/Application Support/ai.workngn.desktop"
-)
+// local is a Workngn that runs on this computer: its database, files, backups and key.
+const local = "Library/Application Support/Workngn Local"
+
+// own is what belongs to Workngn itself.
+var own = []string{local}
 
 var places = []string{
 	".ssh", ".gnupg", ".aws", ".azure", ".okta", ".kube", ".docker", ".netrc", ".npmrc", ".pypirc",
@@ -22,14 +23,24 @@ var places = []string{
 	// All of .config, because many programs keep keys there. Some places in it can be links that lead
 	// somewhere else, so they are in the list too.
 	".config", ".config/gcloud", ".config/gh", ".config/git", ".config/op",
-	"Library/Keychains", "Library/Cookies", "Library/WebKit/ai.workngn.desktop", "Library/HTTPStorages/ai.workngn.desktop", "Library/Mail", "Library/Messages",
-	// A Workngn that runs on this computer: its database, files, backups and key.
-	local,
-	// The settings of our desktop app. Its sign-in is above.
-	desktop,
-	// Our own settings. The copies may be in there too, so the file with the key has its own line.
-	".config/workbench-runner", "Library/Application Support/workbench-runner",
-	".config/workbench-runner/computer.json", "Library/Application Support/workbench-runner/computer.json",
+	"Library/Keychains", "Library/Cookies", "Library/Mail", "Library/Messages",
+}
+
+func init() {
+	// Our own apps and their runners. An agent of one must not reach the others either, so every build knows them all.
+	for _, channel := range []string{"", "beta", "canary"} {
+		app, settings := "ai.workngn.desktop", "workbench-runner"
+		if channel != "" {
+			app, settings = app+"."+channel, settings+"-"+channel
+		}
+		// The app's settings and its sign-in, and the runner's settings.
+		own = append(own, "Library/Application Support/"+app, "Library/WebKit/"+app, "Library/HTTPStorages/"+app,
+			".config/"+settings, "Library/Application Support/"+settings)
+		// On Linux, the app keeps its sign-in elsewhere. The copies may be next to the runner's settings, so the file
+		// with the key has its own line.
+		places = append(places, ".local/share/"+app, ".config/"+settings+"/computer.json", "Library/Application Support/"+settings+"/computer.json")
+	}
+	places = append(places, own...)
 }
 
 // In returns the full path of every place in this home folder. Many of them don't exist.
@@ -43,11 +54,10 @@ func In(home string) (all []string) {
 // Local is the folder of a Workngn that runs on this computer. Most computers have none.
 func Local(home string) string { return filepath.Join(home, filepath.FromSlash(local)) }
 
-// OurOwn returns what belongs to Workngn itself: the one on this computer, the sign-in and settings of the
-// desktop app, and the runner's settings. Whoever can write there could approve folders.
+// OurOwn returns what belongs to Workngn itself: the one on this computer, and the sign-in and settings of each of
+// our desktop apps and their runners. Whoever can write there could approve folders.
 func OurOwn(home string) (all []string) {
-	for _, place := range []string{local, desktop, "Library/WebKit/ai.workngn.desktop", "Library/HTTPStorages/ai.workngn.desktop",
-		".config/workbench-runner", "Library/Application Support/workbench-runner"} {
+	for _, place := range own {
 		all = append(all, filepath.Join(home, filepath.FromSlash(place)))
 	}
 	return all

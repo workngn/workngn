@@ -1,6 +1,6 @@
 //! The icon in the Mac's menu bar, and the question before quitting stops an agent. Not Tauri's own icon,
 //! because that part also adds requests that a page could try.
-use crate::computer::Shown;
+use crate::{channel, computer::Shown};
 use tauri::AppHandle;
 
 /// The first line of the icon's menu.
@@ -58,7 +58,9 @@ mod panel {
 
     /// Which program the number belongs to. The package installs this file.
     #[cfg(target_os = "linux")]
-    const FILE: &str = "application://Workngn.desktop";
+    fn file() -> String {
+        format!("application://{}", channel::ENTRY)
+    }
 
     struct Parts {
         icon: TrayIcon,
@@ -85,7 +87,7 @@ mod panel {
 
     #[cfg(target_os = "linux")]
     fn colors(busy: bool) -> Option<(Vec<u8>, u32, u32)> {
-        let file: &[u8] = if busy { include_bytes!("../icons/tray-busy.png") } else { include_bytes!("../icons/tray.png") };
+        let file: &[u8] = if busy { channel::ICON_BUSY } else { channel::ICON };
         let image = Pixbuf::from_read(file).ok()?;
         Some((image.read_pixel_bytes().to_vec(), image.width().try_into().ok()?, image.height().try_into().ok()?))
     }
@@ -125,10 +127,10 @@ mod panel {
         let made = menu.append_items(&[
             &line,
             &PredefinedMenuItem::separator(),
-            &MenuItem::with_id("open", "Open Workngn", true, None),
+            &MenuItem::with_id("open", &format!("Open {}", channel::NAME), true, None),
             &MenuItem::with_id("computer", "This Computer…", true, None),
             &PredefinedMenuItem::separator(),
-            &MenuItem::with_id("quit", "Quit Workngn", true, None),
+            &MenuItem::with_id("quit", &format!("Quit {}", channel::NAME), true, None),
         ]);
         let Some(first) = picture(false, false) else { return };
         match (made, TrayIconBuilder::new().with_id("workngn").with_menu(Box::new(menu.clone())).with_menu_on_left_click(cfg!(target_os = "linux")).with_icon(first).build()) {
@@ -219,7 +221,7 @@ mod panel {
                 } else {
                     "Agents can go on working here. But your desktop shows no notifications and has no place for Workngn's icon, so you won't hear about new messages. To see this window again, open Workngn like any other app."
                 },
-                ("Quit Workngn", "Keep running"),
+                (&format!("Quit {}", channel::NAME), "Keep running"),
                 move |keep| {
                     if keep {
                         shell::tell_once(&own, "closed");
@@ -249,7 +251,7 @@ mod panel {
     pub fn unread(count: u32) {
         let what = HashMap::from([("count", i64::from(count).to_variant()), ("count-visible", (count > 0).to_variant())]);
         if let Some(bus) = system::bus() {
-            let _ = bus.emit_signal(None, "/ai/workngn/desktop", "com.canonical.Unity.LauncherEntry", "Update", Some(&(FILE, what).to_variant()));
+            let _ = bus.emit_signal(None, "/ai/workngn/desktop", "com.canonical.Unity.LauncherEntry", "Update", Some(&(file(), what).to_variant()));
         }
     }
 }
@@ -349,10 +351,10 @@ mod mac {
         let update = entry(&menu, "", None, Some(&clicks), main);
         update.setHidden(true);
         menu.addItem(&NSMenuItem::separatorItem(main));
-        entry(&menu, "Open Workngn", Some(sel!(open:)), Some(&clicks), main);
+        entry(&menu, &format!("Open {}", channel::NAME), Some(sel!(open:)), Some(&clicks), main);
         entry(&menu, "This Computer…", Some(sel!(computer:)), Some(&clicks), main);
         menu.addItem(&NSMenuItem::separatorItem(main));
-        entry(&menu, "Quit Workngn", Some(sel!(terminate:)), None, main); // the same as in the app's own menu
+        entry(&menu, &format!("Quit {}", channel::NAME), Some(sel!(terminate:)), None, main); // the same as in the app's own menu
         std::mem::forget(clicks); // a menu doesn't keep whom it calls
         let item = NSStatusBar::systemStatusBar().statusItemWithLength(-1.0); // as wide as its picture
         if QUIET {
@@ -386,7 +388,7 @@ mod mac {
             button.setImage(if busy { parts.busy.as_deref() } else { parts.idle.as_deref() });
             button.setAppearsDisabled(!busy && shown.state != "online"); // pale
             button.setToolTip(Some(&text));
-            let name = NSString::from_str(&format!("Workngn. {}", line(shown)));
+            let name = NSString::from_str(&format!("{}. {}", channel::NAME, line(shown)));
             let _: () = unsafe { msg_send![&button, setAccessibilityLabel: &*name] };
         });
     }

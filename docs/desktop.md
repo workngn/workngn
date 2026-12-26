@@ -25,8 +25,9 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/notices.rs` | Notifications: short, plain and at most five in a minute |
 | `src/bar.rs` | The icon in the menu bar, and the question before quitting |
 | `src/shortcut.rs` | The keys that bring the app to the front |
+| `src/channel.rs` | What differs between Workngn, Workngn Beta and Workngn Canary |
 | `src/updates.rs` | Looks for a new version, checks it, and installs it when the app quits |
-| `update-key.pub` | The public half of our update key. Without it, updates are switched off |
+| `update-key.pub`, `update-key-beta.pub`, `update-key-canary.pub` | The public half of the update key of each app. Without it, that app has no updates |
 | `update.mjs` | Packs and signs an update for a release |
 | `src/quiet.rs` | Shows every window. In the test build, nobody sees them |
 | `src/linux.rs` | Only on Linux: talks to the desktop over its bus, and keeps a second start from opening a second app |
@@ -111,6 +112,24 @@ Run `make desktop-check` after every change in `desktop/`, or to the colors, par
 
 **Only by hand:** the app follows the page's colors only while its window is in front. After a change of `keep_painted` in `src/shell.rs`, run `desktop/check.sh front`.
 
+## Workngn, Workngn Beta and Workngn Canary
+
+They are three apps from the same code, and can stand beside each other. **The ending of `WORKNGN_VERSION` alone decides which one a build makes**, so a number can never land in the wrong app:
+
+| | Workngn | Workngn Beta | Workngn Canary |
+|---|---|---|---|
+| `WORKNGN_VERSION` | `0.1.0`, or `0.1.0-rc.1` to rehearse | `0.1.0-beta.3` | `0.1.0-canary.812` |
+| Identifier, and so its settings and sign-in | `ai.workngn.desktop` | `ai.workngn.desktop.beta` | `ai.workngn.desktop.canary` |
+| Links | `workngn://` | `workngn-beta://` | `workngn-canary://` |
+| The runner's folder, with the computer's key, copies and limits | `workbench-runner` | `workbench-runner-beta` | `workbench-runner-canary` |
+| The runner's program | `workbench-runner` | `workbench-runner-beta` | `workbench-runner-canary` |
+| Installer for the Mac | `Workngn-…` | `Workngn-Beta-…` | `Workngn-Canary-…` |
+| Asks for updates at `workngn.ai` | `/desktop/updates.json` | `/desktop/beta/updates.json` | `/desktop/canary/updates.json` |
+
+- **Each is a computer of its own** for the server, with limits of its own. An agent's work in one doesn't count in the other.
+- **No agent reaches the folders of any of the three.** Every build protects all of them: `internal/runner/keyplaces`.
+- **The number for the system:** Apple gets `100.812` as the number of the build of `0.1.0-canary.812`. It only grows: `0.2.0-beta.1` is `200.1`. In the package for Debian, `-` becomes `~`, because `0.1.0-beta.1` would count as newer than `0.1.0` there.
+
 ## On Linux
 
 The package is for Debian and Ubuntu: Ubuntu 22.04, Debian 12 or something newer. There is none for other systems. The app draws the page with the system's own web engine, WebKitGTK 4.1.
@@ -148,6 +167,7 @@ The installer is for Windows 10 and 11 on x64. It installs the app only for the 
 - **Every server has a folder of its own** for its sign-in, in `%LOCALAPPDATA%\ai.workngn.desktop\servers\`. The settings are in `%APPDATA%\ai.workngn.desktop\`.
 - **The job "Desktop app for Windows"** on GitHub builds the installer, looks into it, installs it, lets the installed app open a server and a link to another website, removes it, and runs the tests. It runs in a pull request that changes the parts for Windows alone, and somebody can start it by hand under "Actions". The installer and a picture of the app then wait beside the run for 14 days. A release doesn't have the Windows app yet.
 - **To build or check it yourself,** you need Git Bash, Go, Node, Rust 1.101.0 and Microsoft's C++ Build Tools. `desktop/check.sh` shows its windows there, so run it on a computer that nobody uses.
+- **Only Workngn itself can be built for Windows.** `build.sh` refuses Workngn Beta and Workngn Canary there, because nothing keeps their installers, links and data apart from Workngn's yet.
 - **It isn't signed.** Windows says "Windows protected your PC", and the person must choose "More info" and "Run anyway". Where Smart App Control is on, or in some companies, they can't open it at all.
 - **Tried so far:** the code was checked against Windows' own interfaces on another system. Only the job on GitHub starts the app on a real Windows. By hand, nobody has tried the windows for files, the notifications, the shortcut, the icon beside the clock, or how it all looks.
 
@@ -173,7 +193,7 @@ The script then signs the app and the file, sends the file to Apple for its auto
 On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished installer with `desktop/sign.sh`, so that the certificate never lies where the libraries of others are built.
 ## Updates
 
-[Note 0008](decisions/0008-updates.md) says how updates work and why. The app looks at `https://workngn.ai/desktop/updates.json`, which doesn't exist yet.
+[Note 0008](decisions/0008-updates.md) says how updates work and why. The app looks at `https://workngn.ai/desktop/updates.json`, which doesn't exist yet. A beta and a canary have [their own address](#workngn-workngn-beta-and-workngn-canary) and their own key, and take only versions with their own ending. The build stops if two of the apps have the same key.
 
 **Without a key, updates are switched off:** the app asks nobody, and "Updates…" says that this build doesn't update itself.
 

@@ -1,10 +1,11 @@
 // Tells the Finder how the installer's window looks: its size, the picture, and where the two icons are.
 //   node window.mjs /Volumes/Workngn
+// The app in it has the same name as the volume.
 // The Finder keeps this in the file .DS_Store. We write that file ourselves, because asking the Finder to do it
 // needs a permission from the person at the Mac, and opens windows on their screen.
 import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 
 const volume = process.argv[2];
 const width = 660;
@@ -161,7 +162,7 @@ const records = [
 	[".", "pBBk", blob(picture)],
 	[".", "vSrn", Buffer.concat([Buffer.from("long"), u32(1)])],
 	["Applications", "Iloc", place(490, 170)],
-	["Workngn.app", "Iloc", place(170, 170)],
+	[`${basename(volume)}.app`, "Iloc", place(170, 170)],
 ];
 
 const leaf = Buffer.concat([

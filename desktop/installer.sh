@@ -2,40 +2,45 @@
 # Packs the built app into the file that people download: a disk image with the app and a link to the
 # Applications folder. build.sh and sign.sh call it. Not Tauri's own packer, because that one moves windows in the Finder.
 set -euo pipefail
-target=$1 name=$2
+target=$1 name=$2 title=${3:-Workngn} # "Workngn Beta" and "Workngn Canary" are apps of their own
 here=$(cd "$(dirname "$0")" && pwd)
-app=$target/release/bundle/macos/Workngn.app
+app=$target/release/bundle/macos/$title.app
 info() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Contents/Info.plist"; }
-[ "$(info CFBundleIdentifier)" = ai.workngn.desktop ] || { echo "This isn't the real app."; exit 1; }
+case $title in
+Workngn) id=ai.workngn.desktop end= ;;
+"Workngn Beta") id=ai.workngn.desktop.beta end=-beta ;;
+"Workngn Canary") id=ai.workngn.desktop.canary end=-canary ;;
+esac
+[ "$(info CFBundleIdentifier)" = "$id" ] || { echo "This isn't the real app."; exit 1; }
 codesign --verify --deep --strict "$app"
-kind=$(lipo -archs "$app/Contents/MacOS/workngn")
-[ "$kind" = "$(lipo -archs "$app/Contents/MacOS/workbench-runner")" ] || { echo "The app and its runner are for different Macs."; exit 1; }
+kind=$(lipo -archs "$app/Contents/MacOS/workngn$end")
+[ "$kind" = "$(lipo -archs "$app/Contents/MacOS/workbench-runner$end")" ] || { echo "The app and its runner are for different Macs."; exit 1; }
 case $kind in arm64) kind=apple ;; x86_64) kind=intel ;; *) kind=mac ;; esac
 [ "$name" = - ] && end=-unsigned || end=
 mkdir -p "$target/installer"
-ready=$target/installer/Workngn-$(info CFBundleShortVersionString)-$kind$end.dmg
+ready=$target/installer/${title/ /-}-$(info CFBundleShortVersionString)-$kind$end.dmg
 rm -f "$ready"
 
 # Only the finished file gets its name, because the name says whether it's signed.
 work=$(mktemp -d) open=
 file=$work/ready.dmg
 finish() {
-  [ ! -d "$work/look/Workngn.app" ] || hdiutil detach -quiet "$work/look"
+  [ ! -d "$work/look/$title.app" ] || hdiutil detach -quiet "$work/look"
   [ -z "$open" ] || hdiutil detach -quiet "$open"
   rm -rf "$work"
 }
 trap finish EXIT
 mkdir "$work/inside" "$work/look"
-ditto "$app" "$work/inside/Workngn.app"
+ditto "$app" "$work/inside/$title.app"
 ln -s /Applications "$work/inside/Applications"
 mkdir "$work/inside/.background"
 cp "$here/installer-background/background.tiff" "$work/inside/.background/"
 
 # The look of the window has to be written into the image while it's open under its real name.
-[ ! -e /Volumes/Workngn ] || { echo "Another Workngn installer is open. Eject it first."; exit 1; }
-hdiutil create -quiet -fs HFS+ -format UDRW -volname Workngn -srcfolder "$work/inside" "$work/draft.dmg"
+[ ! -e "/Volumes/$title" ] || { echo "Another $title installer is open. Eject it first."; exit 1; }
+hdiutil create -quiet -fs HFS+ -format UDRW -volname "$title" -srcfolder "$work/inside" "$work/draft.dmg"
 hdiutil attach -quiet -nobrowse -noautoopen "$work/draft.dmg"
-open=/Volumes/Workngn
+open="/Volumes/$title"
 node "$here/installer-background/window.mjs" "$open"
 hdiutil detach -quiet "$open"
 open=
@@ -52,7 +57,7 @@ fi
 
 # Looks inside, like a person who opens it, but without a window.
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/look" "$file"
-codesign --verify --deep --strict "$work/look/Workngn.app"
+codesign --verify --deep --strict "$work/look/$title.app"
 [ "$(readlink "$work/look/Applications")" = /Applications ]
 [ -s "$work/look/.DS_Store" ] && [ -s "$work/look/.background/background.tiff" ]
 hdiutil detach -quiet "$work/look"

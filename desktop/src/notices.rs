@@ -1,6 +1,7 @@
 //! The system's notifications. The page of the server decides what deserves one and writes the text. The app
 //! keeps it short and plain, allows only a few, and lets a click open nothing but a page of the same server.
 use crate::{
+    channel,
     address::{self, Link},
     computer::cut,
     shell,
@@ -24,7 +25,7 @@ impl Notice {
     pub fn read(title: &str, text: &str, page: &str, server: &Url) -> Result<Self, &'static str> {
         let line = |text: &str, most| cut(&text.split_whitespace().collect::<Vec<_>>().join(" "), most);
         let whole = server.as_str().trim_end_matches('/');
-        let link = format!("workngn{}{page}", whole.trim_start_matches(server.scheme()));
+        let link = format!("{}{}{page}", channel::LINK, whole.trim_start_matches(server.scheme()));
         // The page must be a path. Something like "@evil.example/w/" would change where the link leads.
         if !page.starts_with("/w/") || !matches!(address::link(&link, server), Link::Page(_)) {
             return Err("This page can't be opened by a notification.");
@@ -259,8 +260,8 @@ mod linux {
         // Some desktops read the text like a page, so a name such as <b> would change it.
         let marks = can.iter().any(|can| can == "body-markup");
         let text = if marks { notice.text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;") } else { notice.text };
-        let hints = HashMap::from([("desktop-entry", "Workngn".to_variant())]);
-        let words = ("Workngn", 0u32, "workngn", notice.title, text, vec!["default", "Open"], hints, -1i32).to_variant();
+        let hints = HashMap::from([("desktop-entry", channel::ENTRY.trim_end_matches(".desktop").to_variant())]);
+        let words = (channel::NAME, 0u32, channel::LINK, notice.title, text, vec!["default", "Open"], hints, -1i32).to_variant();
         let mut done = Ok(());
         unless_cleared(before, || match call("Notify", &words).and_then(|id| id.get::<(u32,)>()) {
             Some((id,)) => shown().push((id, notice.link)),
@@ -419,7 +420,7 @@ mod tests {
         let read = |title: &str, text: &str, page: &str| Notice::read(title, text, page, &server);
         let notice = read(" Ana\nmentioned  you ", "a\u{202e}b", "/w/1/c/2?x=1").unwrap();
         assert_eq!((notice.title.as_str(), notice.text.as_str()), ("Ana mentioned you", "a\u{fffd}b"));
-        assert_eq!(notice.link, "workngn://chat.example.com:8443/w/1/c/2?x=1");
+        assert_eq!(notice.link, format!("{}://chat.example.com:8443/w/1/c/2?x=1", channel::LINK));
         let long = read(&"a".repeat(500), &"b".repeat(500), "/w/1").unwrap();
         assert_eq!((long.title.chars().count(), long.text.chars().count()), (81, 201));
         for page in ["", "/", "/settings", "/w/../settings", "w/1", "//evil.example/w/1", "@evil.example/w/1", ".evil.example/w/1", "https://evil.example/w/1", "/w\\1"] {
