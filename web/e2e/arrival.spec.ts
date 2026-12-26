@@ -98,9 +98,9 @@ test("an empty server starts with an account, and Bo's arrival shows", async ({
     "You can create an account here if this server lets anyone sign up.",
   );
 
-  // Ana invites from the list of members, and Bo can't.
-  const members = ana.page.getByRole("link", { name: "Members" });
-  await members.click();
+  // Alone, Ana finds the way to the invitation from her empty direct messages. Bo can't invite.
+  await ana.page.getByRole("link", { name: "All direct messages" }).click();
+  await ana.page.getByRole("link", { name: "Invite people" }).click();
   await ana.button("Create invite link").click();
   const link = await ana.page.getByLabel("New invite link").inputValue();
   const bo = await open("Bo");

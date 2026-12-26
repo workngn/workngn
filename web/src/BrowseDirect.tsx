@@ -227,6 +227,14 @@ export function DirectList(props: DirectListProps) {
             level={2}
             align="left"
             picture={<Scene name="two-chairs" size="small" />}
+            action={
+              owner &&
+              !members.length && (
+                <Link className="w-button" to={`${base}/members`}>
+                  Invite people
+                </Link>
+              )
+            }
           >
             {members.length > 0
               ? "Write to one person or a small group."
