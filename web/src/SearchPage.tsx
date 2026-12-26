@@ -71,7 +71,7 @@ import "./search.css";
 /** The field at the top of the menu. It opens the page of the search. */
 export function SearchField(props: Owner & { base: string }) {
   const [search, open] = useSearch(props);
-  const form = useFields(search);
+  const [form] = useFields(search);
   return (
     <search>
       <form
@@ -123,8 +123,13 @@ function useSearch({ base, accountId, workspaceId }: Owner & { base: string }) {
  */
 function useFields(search: Search) {
   const form = useRef<HTMLFormElement>(null);
+  const sent = useRef<Search>(undefined);
   useEffect(() => {
+    // This form sent it, so its choices are there already. By now somebody may type the next day.
+    const own = JSON.stringify(sent.current) === JSON.stringify(search);
+    if (!own) sent.current = undefined;
     for (const [name, value] of Object.entries(search)) {
+      if (own && name !== "words") continue;
       const field = form.current?.elements.namedItem(name);
       if (
         field instanceof HTMLInputElement ||
@@ -133,7 +138,7 @@ function useFields(search: Search) {
         field.value = value;
     }
   }, [search]);
-  return form;
+  return [form, sent] as const;
 }
 
 function readForm(form: HTMLFormElement): Search {
@@ -161,11 +166,17 @@ export function SearchPage(props: Props) {
   const { onSessionEnded } = props;
   const [search, open] = useSearch(props);
   const { key } = useLocation();
-  const form = useFields(search);
+  const [form, sent] = useFields(search);
   const first = useRef<HTMLSelectElement>(null);
   // A date may be complete before the person leaves the field.
   const [draft, setDraft] = useState<{ key: string; fields: Search }>();
   if (draft && draft.key !== key) setDraft(undefined);
+  // What was typed while the last choice was still on its way counts for the new one.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only after another search
+  useEffect(() => {
+    if (sent.current && form.current)
+      setDraft({ key, fields: readForm(form.current) });
+  }, [key, search]);
   const fields = draft?.key === key ? draft.fields : search;
   const count = [
     fields.person,
@@ -177,9 +188,12 @@ export function SearchPage(props: Props) {
   function submit(node: HTMLFormElement) {
     const next = readForm(node);
     setDraft({ key, fields: next });
-    if (node.checkValidity() && !daysReversed(next)) open(next);
+    if (!node.checkValidity() || daysReversed(next)) return;
+    sent.current = next;
+    open(next);
   }
   function clear() {
+    sent.current = undefined;
     if (form.current) open(readSearch({ words: readForm(form.current).words }));
   }
   const [people, , reloadPeople] = useAnswer<MemberList>(
