@@ -293,6 +293,7 @@ pub fn warn_computer(app: &AppHandle) {
 /// Quitting would stop an agent, so the person decides. Asking twice shows the same question again.
 pub fn ask_to_quit(app: &AppHandle) {
     let computer = Some(app.state::<Computer>().shown());
+    eprintln!("the question before quitting comes in {} window", if app.get_webview_window(OWN).is_some() { "the open" } else { "a new" });
     show_own(app, View { page: "quit", computer, ..Default::default() });
 }
 
@@ -998,6 +999,9 @@ fn open_own(app: &AppHandle, height: f64) {
         .min_inner_size(360.0, 400.0)
         .on_page_load(|window, page| {
             if page.event() == PageLoadEvent::Finished {
+                if window.app_handle().state::<Shell>().with(|i| i.view.page == "quit") {
+                    eprintln!("the window with the question before quitting has loaded");
+                }
                 let _ = quiet::front(&window);
             }
         })
@@ -1261,7 +1265,9 @@ pub fn own_save_limits(window: WebviewWindow, number: u32, limits: Option<Limits
 #[tauri::command]
 pub fn own_quit(window: WebviewWindow, shell: State<Shell>, yes: bool) -> Result<(), &'static str> {
     is_own(&window)?;
-    if shell.with(|i| i.view.page != "quit") {
+    let shown = shell.with(|i| i.view.page);
+    eprintln!("the answer to the question before quitting: {}, while the window shows \"{shown}\"", if yes { "yes" } else { "no" });
+    if shown != "quit" {
         return Err("not asked");
     }
     // In the background, so that the window still gets its answer.
