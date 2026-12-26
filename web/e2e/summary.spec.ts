@@ -224,6 +224,9 @@ test("an owner reads what went wrong, what it may have cost, and what to do", as
 
   // The limit is reached before the next try. Nothing is sent then.
   await request(ana.page, "PUT", "ai/limit", { monthly: 0 });
+  await expect(
+    ana.page.getByRole("region", { name: "Use of AI help", exact: true }),
+  ).toContainText("AI help has stopped until the next month");
   const asked = fake.asked.length;
   await ana.page.goto(here);
   await openThread("The login is slow");
@@ -240,6 +243,14 @@ test("an owner reads what went wrong, what it may have cost, and what to do", as
   await expect(text).toBeVisible();
   await ana.page.goto(help);
   await expect(services.getByText("Works", { exact: true })).toBeVisible();
+
+  // Before she removes the service, she reads what ends with it.
+  await services.getByRole("button", { name: /^Remove/ }).click();
+  await expect(services.getByRole("group")).toContainText(
+    "This also turns off summaries for everyone.",
+  );
+  await services.getByRole("button", { name: /^Keep/ }).click();
+  await expect(services.getByRole("group")).toHaveCount(0);
 });
 
 test("a point leads to an old message that isn't loaded yet", async ({

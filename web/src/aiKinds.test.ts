@@ -1,6 +1,7 @@
 import { createElement as make } from "react";
 import { renderToStaticMarkup as draw } from "react-dom/server";
 import { expect, test } from "vitest";
+import { removeWords } from "./AIHelpPage";
 import { isSame, KindForm, Sent, whatTurnsOff } from "./AIKinds";
 import type { AIKind, AIModel, AIService } from "./ai";
 import { firstChoice } from "./aiModels";
@@ -49,6 +50,28 @@ test("the form says what turning summaries on means", () => {
     'selected="">small: $1000000.00, $2000000.00</option>',
   );
   expect(html).not.toContain("unpriced");
+});
+
+test("the form names the monthly limit once it's known", () => {
+  const html = draw(
+    make(KindForm, {
+      kind: "summaries",
+      limit: 50e9,
+      service,
+      models: [small],
+      send: async () => ({ ok: true as const }),
+      onCancel() {},
+      onDone() {},
+    }),
+  );
+  expect(html).toContain("AI help stops at an estimated $50.00 a month");
+});
+
+test("removing a service says what ends with it", () => {
+  expect(removeWords(service, ["summaries", "ticket drafts"])).toContain(
+    "also turns off summaries and ticket drafts for everyone",
+  );
+  expect(removeWords(service, [])).not.toContain("turns off");
 });
 
 test("without a price, summaries can't be turned on", () => {

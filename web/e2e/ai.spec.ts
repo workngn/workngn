@@ -413,6 +413,11 @@ test("use is counted, and owners change the limit and hear about 80%", async ({
   await expect(use).toContainText("$0.00 of $50.00");
   await expect(use).toContainText("Nobody used AI help in this month.");
   await button("Connect a service").click();
+  // She knows what it may cost before she gives a key.
+  const services = page.getByRole("region", { name: "Services" });
+  await expect(services).toContainText(
+    "Workngn stops at an estimated $50.00 a month",
+  );
   await page
     .getByLabel("Service", { exact: true })
     .selectOption("Compatible service");
@@ -487,9 +492,12 @@ test("use is counted, and owners change the limit and hear about 80%", async ({
   expect(covered).toEqual([]);
   await page.getByRole("link", { name: "See the use" }).click();
   await expect(ana.heading("AI help")).toBeVisible();
-  await page.route("**/ai/notice", (route) => route.abort(), { times: 1 });
+  await page.route("**/ai/notice", (route) =>
+    route.request().method() === "DELETE" ? route.abort() : route.fallback(),
+  );
   await button("Close until next month").click();
   await expect(page.getByRole("alert")).toContainText("can't be reached");
+  await page.unroute("**/ai/notice");
   await button("Close until next month").click();
   await expect(notice).toHaveCount(0);
   await page.reload();

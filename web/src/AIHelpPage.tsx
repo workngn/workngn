@@ -12,9 +12,9 @@ import { OnlyOwners } from "./OnlyOwners";
 import { formSave } from "./SaveFeedback";
 import "./AIHelpPage.css";
 import { AgentUseSection } from "./AgentUse";
-import { KindSection, WhatIsSent } from "./AIKinds";
+import { KindSection, useChosen, WhatIsSent } from "./AIKinds";
 import { PrivateForMembers, PrivateSection } from "./AIPrivate";
-import { UseSection } from "./AIUse";
+import { UseSection, useLimit } from "./AIUse";
 import {
   type AI,
   type AICompany,
@@ -44,7 +44,7 @@ import {
   SendButton,
 } from "./design";
 import type { Live } from "./live";
-import { priceText, tooFine, toUnits } from "./money";
+import { dollars, priceText, tooFine, toUnits } from "./money";
 import { useAnswer } from "./useAnswer";
 import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
@@ -116,6 +116,14 @@ function Services({ api, live }: { api: AI; live: Live }) {
   const [connected, setConnected] = useState(""); // the ID of the newest one
   const [message, setMessage] = useState("");
   const services = result?.ok ? result.services : [];
+  const limit = useLimit(api, live);
+  const [summaries] = useChosen(api, "summaries", live);
+  const [drafts] = useChosen(api, "drafts", live);
+  /** The kinds of help that end with a service. */
+  const usedFor = (id: string) => [
+    ...(summaries?.ok && summaries.use?.serviceId === id ? ["summaries"] : []),
+    ...(drafts?.ok && drafts.use?.serviceId === id ? ["ticket drafts"] : []),
+  ];
 
   /** Shows a service as it is now, without waiting for the list. */
   function put(service: AIService) {
@@ -169,7 +177,10 @@ function Services({ api, live }: { api: AI; live: Live }) {
       <h1 ref={heading} tabIndex={-1}>
         AI help
       </h1>
-      <p>Connect an AI service with a key of your own, and test it.</p>
+      <p>
+        AI help writes summaries and drafts of tickets, when someone asks for
+        one. It needs an AI service and a key of your own.
+      </p>
       {!result && <Loading />}
       {result && !result.ok && (
         <CantShow
@@ -192,6 +203,7 @@ function Services({ api, live }: { api: AI; live: Live }) {
                       service={service}
                       usable={usable === true}
                       isNew={service.id === connected}
+                      usedFor={usedFor(service.id)}
                       api={api}
                       onChanged={(changed) => {
                         put(changed);
@@ -209,6 +221,7 @@ function Services({ api, live }: { api: AI; live: Live }) {
             <Card soft>
               <ConnectForm
                 connected={services.map((service) => service.company)}
+                limit={limit}
                 api={api}
                 onCancel={closeForm}
                 onDone={(service) => {
@@ -276,6 +289,7 @@ type CardProps = {
   service: AIService;
   usable: boolean; // whether the server can store keys
   isNew: boolean; // connected on this page just now
+  usedFor: string[]; // the kinds of help that end when it's removed
   api: AI;
   onChanged: (service: AIService) => void;
   onLate: (words: string) => void;
@@ -380,11 +394,7 @@ function ServiceCard(props: CardProps) {
       )}
       {doing === "remove" && (
         <Question
-          text={
-            service.company === "compatible"
-              ? `Remove ${name}? Workngn deletes its key and can't ask it any more.`
-              : `Remove ${name}? Workngn deletes its key and can't ask it any more. The key itself still works until you delete it at ${name}.`
-          }
+          text={removeWords(service, props.usedFor)}
           keep={`Keep ${name}`}
           onKeep={stop}
         >
@@ -432,6 +442,22 @@ function ServiceCard(props: CardProps) {
       )}
     </div>
   );
+}
+
+/** What removing a service means. */
+export function removeWords(
+  { company, name }: Pick<AIService, "company" | "name">,
+  usedFor: string[],
+) {
+  const off =
+    usedFor.length > 0
+      ? ` This also turns off ${usedFor.join(" and ")} for everyone. What was used so far stays in the list below.`
+      : "";
+  const still =
+    company === "compatible"
+      ? ""
+      : ` The key itself still works until you delete it at ${name}.`;
+  return `Remove ${name}? Workngn deletes its key and can't ask it any more.${off}${still}`;
 }
 
 /** Puts a model in the place of the old one with its name. */
@@ -707,6 +733,7 @@ function PriceForm(props: PriceProps) {
 }
 
 type ConnectProps = {
+  limit: number | undefined; // for a month. Missing until the page knows it
   connected: AICompany[];
   api: AI;
   onCancel: () => void;
@@ -753,6 +780,12 @@ function ConnectForm(props: ConnectProps) {
           What {company.name} does with the text, in its own words
         </a>
       )}
+      <p className="w-small">
+        Connecting sends no messages. Later, each summary or draft can cost
+        money, and the company charges the owner of the key.
+        {props.limit !== undefined &&
+          ` Workngn stops at an estimated ${dollars(props.limit)} a month, and you can change that under “Use of AI help”.`}
+      </p>
       <KeyForm
         key={company.id} // another company starts with an empty key
         company={company.id}
