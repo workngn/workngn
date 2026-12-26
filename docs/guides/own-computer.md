@@ -80,6 +80,8 @@ Wait for any working agent to finish. In "Backups…", find the date you want an
 
 Workngn saves today's work first. It closes the workspace and opens it as it was on that date. **Later changes are only in the copy it just saved.** To return to them, open that copy under "Saved by Workngn", marked "Before you opened another backup". Workngn keeps these copies until you delete them.
 
+Your email address and password are those of that date too. If you had none yet, the app signs you in by itself again.
+
 ## When an update changes your data
 
 At "Updating your data…" leave Workngn open. With a lot of data, this can take ten minutes. Workngn saves and checks a backup first. It changes a copy and uses it only if the update succeeds. If a new version doesn't have to change your data, it makes no backup.
@@ -98,7 +100,7 @@ Workngn saves your current work first, then brings back the newest backup from b
 
 ## When others want to join
 
-Nobody has tried this whole way yet, so keep your work on the Mac until you've seen all of it on the server.
+On 2026-12-26 a small workspace with an uploaded file moved this way to a server without Docker. Nobody has tried it with a large one yet, so keep your work on the Mac until you've seen all of it on the server.
 
 Changing the address in the app doesn't move your work. Add your email address and password **before** you save a new backup, so you can sign in on the team server. Ask the person who runs it to [restore that backup on an empty server](/docs/backup/). The server needs the same version of Workngn as your Mac, or a newer one. This copies all your work, including private messages. Later changes on your Mac won't appear on the server.
 
@@ -111,7 +113,7 @@ In the app, choose "Switch Server…" in the Workngn menu, then "Connect to anot
 | What you see | What to do |
 | --- | --- |
 | "Not enough space on this computer" | Free space on your Mac, then choose "Try again" |
-| "This computer has no shared memory left for another database." | Restart the Mac, then open Workngn again |
+| "Your workspace didn't start" | Read the reason below it, then choose "Try again". If no shared memory is left for another database, restart the Mac first |
 | "A runner is connected on this computer" | This happens only at the first start, while a runner on this Mac is connected to a workspace. Quit other Workngn apps, stop a runner in the Terminal with Ctrl+C, then choose "Try again" |
 | "Another program is in the way" | Quit programs you don't need, then choose "Try again" |
 | "Workngn is still saving" | Another copy is starting or finishing. Wait a moment and choose "Try again" |

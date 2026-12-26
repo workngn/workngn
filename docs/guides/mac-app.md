@@ -31,6 +31,8 @@ The app shows your workspace in a window of its own. It adds:
 1. Choose the file for your Mac: one is for Apple chips (M1 or later), the other for Intel. "About This Mac" in the Apple menu says which you have.
 2. Open the file, and move Workngn to the Applications folder. Opened from the downloaded file, the app can't update itself.
 3. Open Workngn from Applications.
+
+The app looks for a new version when it opens and once a day, and downloads it. It installs nothing until you choose "Restart and update" under "Updates…" in the "Workngn" menu. There you can also stop it from looking by itself.
 :::
 
 ## Set it up
@@ -73,7 +75,7 @@ Then you can set:
 - **Rules for each folder.** "Rules…" sets which commands an agent may run, whether people may read the changed code, and whether it may ask you for one more command.
 - **Limits for this computer.** "Limits…" sets how long one run may work, what it may cost, and what all runs of a day may cost together.
 
-If somebody changes these in a terminal while the window is open, "Save" doesn't replace them. The window shows what counts now, and you decide again.
+If somebody changes these in a terminal while the window is open, saving doesn't replace them. The window shows what counts now, and you decide again.
 
 "Remove folder…" takes your yes back. The folder itself stays as it is. You can also remove it on the agent's page. To allow a folder or change rules or limits, use the app's own windows or [the runner](/docs/runner/) in a terminal. A page from the server can't do it.
 
