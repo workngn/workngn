@@ -59,6 +59,7 @@ export const waitsForServer =
   "The server can't be reached. This goes out by itself once it can, and never twice.";
 const longAgo = "It was written more than 12 hours ago.";
 const tooOld = 12 * 60 * 60 * 1000;
+const isOld = (entry: Outgoing) => Date.now() - (entry.writtenAt ?? 0) > tooOld;
 const longestPause = 15_000; // milliseconds between two attempts
 const askRefused =
   "The agent can't answer here any more. Try again to send only your message.";
@@ -147,7 +148,12 @@ export function createOutbox(
       );
       if (!next) break;
       const { problem, waits, writtenAt, sent, mentions, ...message } = next;
-      const result = isOpen() ? await sendWithFiles(message) : tooLate;
+      const result: SendResult =
+        waits && isOld(next)
+          ? { ok: false, message: longAgo }
+          : isOpen()
+            ? await sendWithFiles(message)
+            : tooLate;
       if (!result.ok && result.unreachable) {
         changeUnsent(channelId, ({ problem, waits }) =>
           problem && !waits ? {} : { problem: waitsForServer, waits: true },
@@ -312,11 +318,9 @@ export function createOutbox(
     retry(id: string) {
       const entry = entries.find((one) => one.id === id);
       if (!entry?.problem) return;
-      // What waits for the connection goes in its order, so all of it starts again.
+      // Only this message may go out however old it is.
       changeUnsent(entry.channelId, (one) =>
-        one.id === id || (entry.waits && one.waits)
-          ? { problem: undefined, waits: undefined }
-          : {},
+        one.id === id ? { problem: undefined, waits: undefined } : {},
       );
       sendAll(entry.channelId);
     },
@@ -338,8 +342,7 @@ export function createOutbox(
  */
 function asLeft(entry: Outgoing): Outgoing {
   if (entry.problem && !entry.waits) return entry;
-  const isOld = Date.now() - (entry.writtenAt ?? 0) > tooOld;
-  return isOld
+  return isOld(entry)
     ? { ...entry, problem: longAgo, waits: undefined }
     : { ...entry, problem: waitsForServer, waits: true };
 }

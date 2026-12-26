@@ -537,3 +537,61 @@ test("a missing thread still leads to its unfinished edit", () => {
   ]);
   expect(hiddenReplies(outbox, "a", new Set(), "t")).toEqual([]);
 });
+
+test("after a night with the page open, only newer messages go out by themselves", async () => {
+  vi.useFakeTimers();
+  try {
+    const general = { channelId: "general" };
+    const sent: string[] = [];
+    let online = false;
+    const outbox = createOutbox(
+      async ({ id, text }) => {
+        if (!online) return away;
+        sent.push(text);
+        return saved(id, text);
+      },
+      () => true,
+    );
+    outbox.add(general, "Yesterday");
+    await vi.advanceTimersByTimeAsync(1);
+    outbox.add(general, "First");
+    outbox.add(general, "Second");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outbox.entries().every((one) => one.waits)).toBe(true);
+
+    vi.setSystemTime(Date.now() + 12 * 60 * 60 * 1000);
+    online = true;
+    outbox.wake();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual(["First", "Second"]);
+    const [old] = outbox.entries();
+    expect(old?.problem).toBe("It was written more than 12 hours ago.");
+    expect(old?.waits).toBeUndefined();
+
+    outbox.retry(old?.id ?? "");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sent).toEqual(["First", "Second", "Yesterday"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("trying one waiting message again doesn't send another old one", async () => {
+  vi.useFakeTimers();
+  try {
+    const send = vi.fn(async (): Promise<SendResult> => away);
+    const outbox = createOutbox(send, () => true);
+    outbox.add({ channelId: "general" }, "One");
+    outbox.add({ channelId: "general" }, "Two");
+    await vi.advanceTimersByTimeAsync(0);
+    vi.setSystemTime(Date.now() + 13 * 60 * 60 * 1000);
+    const id = outbox.entries()[1]?.id ?? "";
+    send.mockResolvedValue(saved(id, "Two"));
+    outbox.retry(id);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(outbox.entries()[0]?.problem).toMatch(/12 hours/);
+    expect(outbox.entries()[1]?.sent?.id).toBe(id);
+  } finally {
+    vi.useRealTimers();
+  }
+});
