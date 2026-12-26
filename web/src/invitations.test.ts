@@ -78,6 +78,8 @@ test("only an address of this computer itself works for nobody else", () => {
     "http://acme.localhost",
     "http://127.0.0.1:8080",
     "http://[::1]",
+    "http://0.0.0.0:8080",
+    "http://[::]",
   ])
     expect(opensOnlyHere(new URL(own).hostname), own).toBe(true);
   for (const shared of [

@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import { Link, useLocation } from "react-router";
 import { BrandSide } from "./BrandSide";
-import { Button, Note } from "./design";
+import { Button, LoadingState, Note } from "./design";
 import { codeFromHash, createInvitations, type LookUp } from "./invitations";
 import { InvitedBy, SignUp } from "./SignInPages";
 import type { Account, Session } from "./session";
@@ -33,9 +33,14 @@ type NewPersonProps = {
 
 /** What someone without an account sees when they open an invite link. */
 export function JoinAsNewPerson(props: NewPersonProps) {
+  // A different link must never reuse the previous workspace's name or form.
+  return <NewPerson key={useLocation().hash} {...props} />;
+}
+
+function NewPerson(props: NewPersonProps) {
   const { session, onDone, notice } = props;
   const { code, found } = useInviteLink(null, nothing);
-  if (!found) return null;
+  if (!found) return <LoadingState>Checking invite link…</LoadingState>;
   if (found.kind !== "works") {
     return (
       <div className="entrance">
@@ -71,17 +76,17 @@ type MemberProps = {
 };
 
 /** What someone who is signed in sees when they open an invite link. */
-export function JoinAsMyself({
-  account,
-  onSessionEnded,
-  onJoined,
-}: MemberProps) {
+export function JoinAsMyself(props: MemberProps) {
+  return <Member key={useLocation().hash} {...props} />;
+}
+
+function Member({ account, onSessionEnded, onJoined }: MemberProps) {
   const { api, code, found } = useInviteLink(account.id, onSessionEnded);
   const { busy, problem, submit } = useSubmit(
     () => api.accept(code),
     (result) => onJoined(result.workspace),
   );
-  if (!found) return null;
+  if (!found) return <LoadingState>Checking invite link…</LoadingState>;
   if (found.kind !== "works") {
     return (
       <div className="stack">

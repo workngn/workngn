@@ -27,7 +27,7 @@ export const isInviteLink = (page: unknown): page is string =>
 
 /** Whether an address leads every computer to itself, so nobody else can open a link that starts with it. */
 export const opensOnlyHere = (hostname: string) =>
-  /^((.+\.)?localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
+  /^((.+\.)?localhost|127(\.\d+){3}|0\.0\.0\.0|\[::1?\])$/.test(hostname);
 
 /** Everything the page can ask about invite links. Nothing here throws. */
 export function createInvitations(

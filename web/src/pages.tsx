@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import { DeletedWorkspaces } from "./DeletedWorkspaces";
 import { Scene } from "./design";
 import { NameForm } from "./NameForm";
+import { unreachable } from "./replies";
 import type { Account } from "./session";
 import type { Workspace, Workspaces } from "./workspaces";
 
@@ -52,7 +53,16 @@ export function Home(props: HomeProps) {
       <NameForm
         title="Create a workspace"
         button="Create workspace"
-        send={api.create}
+        send={async (name) => {
+          const result = await api.create(name);
+          if (!result.ok && result.message === unreachable)
+            return {
+              ok: false as const,
+              message:
+                "No reply from the server. The workspace may already exist. Reload Home and check before creating it again.",
+            };
+          return result;
+        }}
         onDone={(result) => onCreated(result.workspace)}
       />
     </>
