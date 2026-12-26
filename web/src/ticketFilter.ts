@@ -88,3 +88,26 @@ export function assigneesOf(tickets: Ticket[]) {
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
 }
+
+/** Keep the open ticket at its old position, but only while the server still lists it. */
+export function listRows(
+  tickets: Ticket[],
+  filter: Filter,
+  open?: { id: string; index: number },
+) {
+  const rows = sorted(
+    tickets.filter((one) => matches(one, filter)),
+    filter,
+  );
+  const ticket = open && tickets.find((one) => one.id === open.id);
+  if (!open || !ticket) return { rows, ordered: rows };
+  const position = rows.indexOf(ticket);
+  const ordered = rows.slice();
+  if (position >= 0) rows.splice(position, 1);
+  rows.splice(open.index, 0, ticket);
+  return {
+    rows,
+    ordered,
+    pinned: { ticket, position, index: rows.indexOf(ticket) },
+  };
+}

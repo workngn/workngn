@@ -47,7 +47,8 @@ test("only assigned ticket links show a sign and a name", () => {
     ),
   );
   expect(row(2)).toContain(">Finch<");
-  expect(row(3)).not.toMatch(/w-sign|ticket-assignee|\bBo\b|Finch|Nobody/);
+  expect(row(3)).toContain(">Nobody<");
+  expect(row(3)).not.toMatch(/w-sign|ticket-assignee|\bBo\b|Finch/);
 });
 
 vi.mock("./useNarrow", () => ({ useNarrow: () => false }));

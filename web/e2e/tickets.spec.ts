@@ -1,4 +1,5 @@
 import { expect, type Route } from "@playwright/test";
+import { agentTeam, work } from "./agentRuns";
 import { startTeam, test } from "./journey";
 import { tabKey } from "./keys";
 import type { Person } from "./person";
@@ -1001,4 +1002,234 @@ test("Bo follows an open ticket when assigned and gets the first comment", async
     hasText: "Ana replied in PAY-1: Paying fails",
   });
   await expect(comment).toContainText("Please check the key first.");
+});
+
+for (const keyboardOnly of [false, true]) {
+  test(`assign three tickets in the list with the ${keyboardOnly ? "keyboard" : "mouse"}`, async ({
+    open,
+  }) => {
+    const { ana } = await startTeam(open);
+    await startProject(ana);
+    await createMany(ana, ["First", "Second", "Third"]);
+    const { page } = ana;
+    const rows = main(ana).getByRole("listitem");
+    await expect(rows).toHaveCount(3);
+    if (keyboardOnly) {
+      const first = rows.first().getByRole("link");
+      for (let i = 0; i < 30; i++) {
+        if (await first.evaluate((it) => it === document.activeElement)) break;
+        await page.keyboard.press(tabKey(page));
+      }
+      await expect(first).toBeFocused();
+    }
+    for (const number of [3, 2, 1]) {
+      const button = ana.button(`Change PAY-${number}`);
+      const row = rows.filter({ has: button });
+      if (keyboardOnly) {
+        if (number !== 3) await page.keyboard.press(tabKey(page));
+        await page.keyboard.press(tabKey(page));
+        await expect(button).toBeFocused();
+        await page.keyboard.press("Enter");
+      } else await button.click();
+      await expect(rows.getByRole("group")).toHaveCount(1);
+      await expect(row.getByLabel("Status")).toBeFocused();
+      const person = row.getByLabel("Assignee");
+      await expect(person.locator("option")).toHaveText([
+        "Nobody",
+        "Ana",
+        "Bo",
+      ]);
+      if (keyboardOnly) {
+        await page.keyboard.press("Tab");
+        await expect(row.getByLabel("Priority")).toBeFocused();
+        await page.keyboard.press("Tab");
+        await expect(person).toBeFocused();
+        await page.keyboard.press("b");
+      } else await person.selectOption("Bo");
+      await expect(row.getByRole("link")).toContainText("Bo");
+      await expect(button).toHaveAttribute("aria-expanded", "true");
+      if (keyboardOnly) {
+        await page.keyboard.press("Escape");
+        await expect(button).toBeFocused();
+      }
+    }
+    if (!keyboardOnly) await ana.button("Change PAY-1").click();
+    await expect(rows.getByRole("group")).toHaveCount(0);
+    await page.reload();
+    await expect(
+      main(ana).getByRole("link", { name: /PAY-\d .*Bo/ }),
+    ).toHaveCount(3);
+  });
+}
+
+test("a ticket changes place or leaves the filter only after Escape", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await createMany(ana, ["First", "Second", "Third"]);
+  const rows = main(ana).getByRole("listitem");
+  await expect(rows).toHaveCount(3);
+  const filters = main(ana).getByRole("region", { name: "Filters" });
+  await filters.getByLabel("Sort by").selectOption("Priority");
+  await filters.getByLabel("Status").selectOption("Todo");
+  await ana.button("Change PAY-2").click();
+  await rows.getByLabel("Priority").selectOption("High");
+  await expect(rows.nth(1).getByRole("link")).toContainText(/PAY-2.*High/);
+  await ana.page.keyboard.press("Escape");
+  await expect(rows.first()).toContainText("PAY-2");
+  await expect(ana.button("Change PAY-1")).toBeFocused();
+  await expect(
+    main(ana).getByRole("status").filter({ hasText: "PAY-2 moved" }),
+  ).toHaveCount(1);
+  await ana.button("Change PAY-2").click();
+  await rows.getByLabel("Status").selectOption("Done");
+  await expect(rows.first().getByRole("link")).toContainText(/PAY-2.*Done/);
+  await rows.getByLabel("Priority").selectOption("Urgent");
+  await expect(rows.first().getByRole("link")).toContainText("Urgent");
+  await ana.button("Change PAY-2").click();
+  await expect(rows).toHaveCount(2);
+  await expect(ana.button("Change PAY-3")).toBeFocused();
+  await expect(
+    main(ana).getByRole("status").filter({ hasText: "PAY-2 no longer fits" }),
+  ).toHaveCount(1);
+});
+
+test("a refused choice goes back and a newer choice from Bo appears", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await openProject(bo);
+  await title(bo).fill("First");
+  await bo.button("Create ticket").click();
+  await expect(bo.heading("First")).toBeVisible();
+  await ana.page.route(/\/tickets\/[^/]+$/, (route) =>
+    route.request().method() === "PATCH"
+      ? route.fulfill({
+          status: 409,
+          json: { code: "changed_meanwhile", message: "This ticket changed." },
+        })
+      : route.fallback(),
+  );
+  await ana.button("Change PAY-1").click();
+  const row = main(ana).getByRole("listitem");
+  const priority = row.getByLabel("Priority");
+  await priority.selectOption("High");
+  await expect(row.getByRole("alert")).toContainText(
+    "High wasn't saved. This ticket changed.",
+  );
+  await expect(priority).toHaveValue("none");
+  await bo.page.getByLabel("Priority").selectOption("Urgent");
+  await expect(priority).toHaveValue("urgent");
+  await expect(row.getByRole("alert")).toHaveCount(0);
+
+  // This time Bo changes the field before the refusal comes back.
+  let release!: () => void;
+  const wait = new Promise<void>((done) => {
+    release = done;
+  });
+  await ana.page.route(/\/tickets\/[^/]+$/, async (route) => {
+    if (route.request().method() === "PATCH") await wait;
+    await route.fallback();
+  });
+  try {
+    await priority.selectOption("Low");
+    await expect(priority).toHaveAttribute("aria-busy", "true");
+    await bo.page.getByLabel("Priority").selectOption("Medium");
+    await expect(row.getByRole("link")).toContainText("Medium");
+  } finally {
+    release();
+  }
+  await expect(priority).toHaveValue("medium");
+  await expect(row.getByRole("alert")).toHaveCount(0);
+});
+
+test("a phone shows Nobody and room for every choice below the title", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await createMany(ana, ["A".repeat(120)]);
+  await ana.page.setViewportSize({ width: 320, height: 760 });
+  const row = main(ana).getByRole("listitem");
+  await expect(row.getByText("Nobody", { exact: true })).toBeVisible();
+  await ana.button("Change PAY-1").click();
+  const fields = row.getByRole("combobox");
+  await expect(fields).toHaveCount(3);
+  const bottom = await row
+    .getByRole("link")
+    .evaluate((el) => el.getBoundingClientRect().bottom);
+  for (const field of await fields.all()) {
+    const box = await field.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.y).toBeGreaterThanOrEqual(bottom);
+  }
+  expect(
+    await ana.page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(320);
+});
+
+test("an agent's ticket offers only priority and a link in the list", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana, bo } = await agentTeam(open, newRunner());
+  await openProject(bo);
+  await title(ana).fill("First");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("First")).toBeVisible();
+  const row = main(bo).getByRole("listitem");
+  await bo.button("Change PAY-1").click();
+  await expect(row.getByLabel("Assignee").locator("option")).toHaveText([
+    "Nobody",
+    "Ana",
+    "Bo",
+  ]);
+  await expect(row).toContainText("Choose an agent on the ticket");
+  await ana.page.getByLabel("Status").selectOption("Backlog");
+  await expect(row.getByRole("link")).toContainText("Backlog");
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await expect(row.getByRole("combobox")).toHaveCount(1);
+  await row.getByLabel("Priority").selectOption("High");
+  await expect(row.getByRole("link", { name: /PAY-1 First/ })).toContainText(
+    /Claude.*High/,
+  );
+  await row.getByRole("link", { name: /Open PAY-1/ }).click();
+  await expect(bo.heading("First")).toBeVisible();
+});
+
+test("a choice in the list never stops an agent that got the ticket meanwhile", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana, bo } = await agentTeam(open, newRunner());
+  await openProject(bo);
+  await title(ana).fill("First");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("First")).toBeVisible();
+  const row = main(bo).getByRole("listitem");
+  await bo.button("Change PAY-1").click();
+  await expect(row.getByLabel("Assignee")).toBeVisible();
+
+  // Bo's page hears nothing for a while, and Ana gives the ticket to Claude.
+  let changed = 0;
+  await bo.page.route(/\/tickets(\?.*)?$/, (route) => route.abort());
+  await bo.page.route(/\/tickets\/[^/]+$/, (route) => {
+    if (route.request().method() === "PATCH") changed++;
+    return route.fallback();
+  });
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  const runs = work(ana).getByRole("listitem");
+  await expect(runs).toHaveCount(1);
+
+  await expect(row.getByLabel("Status")).toHaveValue("todo");
+  await row.getByLabel("Status").selectOption("Done");
+  await expect(row.getByRole("link", { name: /Open PAY-1/ })).toBeVisible();
+  await expect(row.getByRole("combobox")).toHaveCount(1);
+  await expect(row.getByLabel("Priority")).toBeFocused();
+  expect(changed).toBe(0);
+  await expect(ana.page.getByLabel("Status")).toHaveValue("todo");
+  await expect(runs).not.toContainText(/stopped|cancelled/i);
 });
