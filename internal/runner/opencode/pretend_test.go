@@ -24,6 +24,7 @@ import (
 
 	"workbench/internal/prices"
 	"workbench/internal/runner/process"
+	"workbench/internal/runner/srt"
 	"workbench/internal/runner/tool"
 )
 
@@ -52,7 +53,7 @@ func TestMain(m *testing.M) {
 	case len(os.Args) > 1 && os.Args[1] == "helper":
 		os.Exit(process.Helper())
 	case name == "srt" && version:
-		fmt.Println(SandboxVersion)
+		fmt.Println(srt.Version)
 		os.Exit(0)
 	case name == "opencode" && version:
 		fmt.Println("opencode v" + Version)
