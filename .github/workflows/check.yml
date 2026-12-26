@@ -222,6 +222,8 @@ jobs:
           key: go-browser-${{ github.sha }}
 
   # The desktop app has the runner inside. A pull request builds it only if one of these changes. One kind of processor is enough for a change, and each night builds all.
+  # A pull request takes a Mac with Intel. GitHub often has none with an Apple chip free, and gives up after 15 minutes. That job then
+  # counts as cancelled, and nothing that comes later can make its run green again. The night always builds for Apple chips too.
   mac:
     name: Mac app
     needs: affected
@@ -229,12 +231,12 @@ jobs:
     uses: ./.github/workflows/desktop-mac.yml
     with:
       version: ${{ needs.affected.outputs.trial }}
-      kinds: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && '["apple"]' || '["apple","intel"]' }}
+      kinds: ${{ github.event_name == 'pull_request' && '["intel"]' || github.event_name == 'push' && '["apple"]' || '["apple","intel"]' }}
       check: true
       cache: true
 
-  # GitHub sometimes has no free Mac with an Apple chip, and gives up after 15 minutes. Those with Intel are another group, and
-  # one kind is enough for a change. The night never does this, because it has to build both.
+  # If GitHub gave up, the other kind of Mac takes over, because one kind is enough for a change. "All checks" is then green, but
+  # the run still shows a red cross. The night never does this, because it has to build both.
   mac-again:
     name: Mac app, because no Mac was free
     needs: [affected, mac]
@@ -242,7 +244,7 @@ jobs:
     uses: ./.github/workflows/desktop-mac.yml
     with:
       version: ${{ needs.affected.outputs.trial }}
-      kinds: '["intel"]'
+      kinds: ${{ github.event_name == 'pull_request' && '["apple"]' || '["intel"]' }}
       check: true
       cache: true
 
