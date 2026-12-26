@@ -183,8 +183,8 @@ func TestWiderPath(t *testing.T) {
 	}
 }
 
-// Of several versions of Node, the newest with Claude Code counts, by number and not by letter.
-func TestClaudeCodeFromNvm(t *testing.T) {
+// Of several versions of Node, the newest that has a program counts, by number and not by letter.
+func TestProgramsFromNvm(t *testing.T) {
 	t.Parallel()
 	home := t.TempDir()
 	node := filepath.Join(home, ".nvm/versions/node")
@@ -199,7 +199,20 @@ func TestClaudeCodeFromNvm(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if path := WiderPath("/bin", home); !strings.HasPrefix(path, "/bin:") || !strings.HasSuffix(path, ":"+filepath.Join(node, "v20.10.0/bin")) {
+	if Beside(home, "kimi") {
+		t.Error("Kimi isn't there")
+	}
+	for version, file := range map[string]string{"v22.3.0": "codex", "v18.1.0": "kimi"} {
+		if err := os.MkdirAll(filepath.Join(node, version, "bin"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(node, version, "bin", file), nil, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	path := WiderPath("/bin", home)
+	if !strings.HasPrefix(path, "/bin:") || !strings.HasSuffix(path, ":"+filepath.Join(node, "v20.10.0/bin")+":"+filepath.Join(node, "v22.3.0/bin")) || !Beside(home, "kimi") {
 		t.Errorf("%s", path)
 	}
+
 }

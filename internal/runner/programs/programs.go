@@ -134,7 +134,8 @@ func basics(get func(string) string) (env []string) {
 // terminal doesn't know them, and wouldn't find programs that work in a terminal.
 func WiderPath(path, home string) string {
 	folders := filepath.SplitList(path)
-	for _, folder := range []string{filepath.Join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin", fromNvm(home)} {
+	for _, folder := range []string{filepath.Join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin",
+		fromNvm(home, "claude"), fromNvm(home, "codex"), fromNvm(home, "opencode")} {
 		if folder != "" && !slices.Contains(folders, folder) {
 			folders = append(folders, folder)
 		}
@@ -142,9 +143,18 @@ func WiderPath(path, home string) string {
 	return strings.Join(folders, string(filepath.ListSeparator))
 }
 
-// fromNvm returns the folder where nvm keeps Claude Code, or nothing. Nvm has one folder for each version
-// of Node, and only a shell knows which one is in use. So we take the newest that has Claude Code.
-func fromNvm(home string) (folder string) {
+// Beside says if a program that we never start is where only its own installer or nvm puts it. These places aren't in
+// WiderPath, because what else lies there is no business of ours.
+func Beside(home, name string) bool {
+	if _, err := exec.LookPath(filepath.Join(home, "."+name+"-code/bin", name)); err == nil {
+		return true
+	}
+	return fromNvm(home, name) != ""
+}
+
+// fromNvm returns the folder where nvm keeps a program, or nothing. Nvm has one folder for each version
+// of Node, and only a shell knows which one is in use. So we take the newest that has the program.
+func fromNvm(home, name string) (folder string) {
 	versions := filepath.Join(home, ".nvm/versions/node")
 	all, _ := os.ReadDir(versions)
 	var newest [3]int
@@ -154,7 +164,7 @@ func fromNvm(home string) (folder string) {
 			continue
 		}
 		programs := filepath.Join(versions, one.Name(), "bin")
-		if _, err := exec.LookPath(filepath.Join(programs, "claude")); err == nil && slices.Compare(number[:], newest[:]) > 0 {
+		if _, err := exec.LookPath(filepath.Join(programs, name)); err == nil && slices.Compare(number[:], newest[:]) > 0 {
 			folder, newest = programs, number
 		}
 	}

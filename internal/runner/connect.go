@@ -36,6 +36,7 @@ type Runner struct {
 	// HelperCommand. Without it, nothing else is ever started, and every check says unknown.
 	Helper  []string
 	find    func(name string) (string, error) // where a program is
+	apps    []string                          // the folders with the person's apps
 	checked time.Time                         // when keepTools last looked
 
 	wake      chan struct{} // the server has something to do for us
@@ -62,7 +63,7 @@ func New(in io.Reader, out io.Writer) (*Runner, error) {
 	}
 	return &Runner{
 		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), openCodeOn: tool.OpenCodeIsOn(),
-		store: store{filepath.Join(folder, "workbench-runner")}, home: home, in: in, out: out,
+		store: store{filepath.Join(folder, "workbench-runner")}, home: home, apps: appFolders(home), in: in, out: out,
 		every: 2 * time.Second, tries: 15, limit: 10 * time.Second, find: exec.LookPath, wake: make(chan struct{}, 1), Timing: normal,
 	}, nil
 }
