@@ -1017,6 +1017,8 @@ export function OpenTicket(props: OpenProps) {
           ticket={ticket}
           projects={projects}
           api={linksApi}
+          waitingRuns={api.runs}
+          name={name}
           create={api.create}
           live={live}
           readOnly={readOnly}

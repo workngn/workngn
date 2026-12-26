@@ -24,6 +24,7 @@ import type { Live } from "./live";
 import { newId } from "./messages";
 import type { Project } from "./projects";
 import { RowLink } from "./RowLink";
+import { releaseWords } from "./runWords";
 import { useSaveChoice } from "./SaveFeedback";
 import { mostSigns } from "./search";
 import { addressOf, nameOf } from "./TicketPages";
@@ -46,6 +47,8 @@ type Props = {
   ticket: Ticket;
   projects: Project[];
   api: TicketLinks;
+  waitingRuns: Tickets["runs"];
+  name: string;
   create: Tickets["create"];
   live: Live;
   readOnly: boolean;
@@ -102,6 +105,28 @@ export function LinkSection(props: Props) {
       <h2 tabIndex={-1} ref={heading}>
         Linked tickets
       </h2>
+      {!readOnly &&
+        links.map(({ kind, ticket: other }) => {
+          if (
+            kind !== "blocks" ||
+            other.status !== "todo" ||
+            !other.blocked ||
+            other.assignee?.kind !== "agent"
+          )
+            return null;
+          const project = props.projects.find((p) => p.id === other.projectId);
+          return (
+            project && (
+              <ReleaseNotice
+                key={other.id}
+                blocker={props.name}
+                ticket={other}
+                name={nameOf(project, other)}
+                runs={props.waitingRuns}
+              />
+            )
+          );
+        })}
       {(Object.keys(headings) as LinkKind[]).map((kind) => (
         <Group
           key={kind}
@@ -143,6 +168,31 @@ export function LinkSection(props: Props) {
       )}
     </section>
   );
+}
+
+function ReleaseNotice({
+  blocker,
+  ticket,
+  name,
+  runs,
+}: {
+  blocker: string;
+  ticket: Ticket;
+  name: string;
+  runs: Tickets["runs"];
+}) {
+  const [words, setWords] = useState("");
+  useEffect(() => {
+    let left = false;
+    runs(ticket.id).then((reply) => {
+      if (!left)
+        setWords(reply.ok ? releaseWords(reply.runs[0], blocker, name) : "");
+    });
+    return () => {
+      left = true;
+    };
+  }, [ticket, blocker, name, runs]);
+  return words && <Note>{words}</Note>;
 }
 
 function Group(
