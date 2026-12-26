@@ -64,4 +64,4 @@ In "Workspace settings", under "Export", choose "Download export" for a zip file
 
 In "Workspace settings", under "Delete this workspace", choose "Delete workspace". Type the workspace's name and your password if you have one, then confirm. It closes for everyone at once, and agents stop working.
 
-For 30 days, any owner can bring it back with its people, messages, tickets and files. Choose "All workspaces" in the menu, and then "Bring back" under "Deleted workspaces". Computers have to be connected again, invite links made again, and keys and secrets entered again. After 30 days, the workspace is deleted for good.
+For 30 days, any owner can bring it back with its people, messages, tickets and files. It's on the start page, which opens after you delete it. From another workspace, choose "All workspaces" in the menu. Then choose "Bring back" under "Deleted workspaces". Computers have to be connected again, invite links made again, and keys and secrets entered again. After 30 days, the workspace is deleted for good.

@@ -35,7 +35,7 @@ If the project's home channel is archived, its tickets are read-only. Otherwise,
 - **Assignee.** The person or agent who does the work. "My work" shows your open tickets in projects whose home channel isn't archived. Your inbox tells you when someone else assigns you a ticket.
 - **Priority.** Urgent, High, Medium or Low, or none.
 - **Title and description.** The description understands the same formatting as messages.
-- **Labels.** Colored words that the project defines in its settings.
+- **Labels.** Colored words that belong to the project. Choose some, or make one with "New label" here or in "Project settings".
 
 In "My work", choose "Change" beside a ticket to change its status, priority, assignee or labels. Open a ticket and use "Previous ticket" and "Next ticket" to go through the filtered list across projects, or choose "My work" to return to your place.
 
