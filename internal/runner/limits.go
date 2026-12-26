@@ -137,7 +137,7 @@ func (r *Runner) Limits(ctx context.Context, change bool) error {
 	}
 	r.say("Limits  %s\n", now)
 	if !change {
-		r.say("\nTo choose others, run: workbench-runner rules --change\nFor what an agent may do in a project, name it: workbench-runner rules <project>\n")
+		r.say("\nTo choose others, run: %s rules --change\nFor what an agent may do in a project, name it: %s rules <project>\n", ProgramName(), ProgramName())
 		return nil
 	}
 	r.say("\nPress Enter to keep what is shown above.\n")

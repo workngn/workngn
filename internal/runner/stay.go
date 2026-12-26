@@ -45,9 +45,9 @@ func (r *Runner) Run(ctx context.Context) error {
 	case err != nil:
 		return err
 	case computer == nil:
-		return errNotConnected
+		return notConnected()
 	case computer.Unfinished:
-		return ending{"unfinished", "the last try to connect isn't finished. Run: workbench-runner connect " + computer.Server}
+		return ending{"unfinished", "the last try to connect isn't finished. Run: " + ProgramName() + " connect " + computer.Server}
 	}
 	return r.stay(ctx, *computer)
 }
@@ -71,7 +71,7 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 			online, told, failures = "Online again.\n", false, 0
 		})
 		if ctx.Err() != nil {
-			r.say("\nOffline. To go online again, run: workbench-runner run\n")
+			r.say("\nOffline. To go online again, run: %s run\n", ProgramName())
 			return nil
 		}
 		switch code := websocket.CloseStatus(err); {
@@ -83,7 +83,7 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 			}
 			return ending{"disconnected", "this computer was disconnected. To connect it again, run connect"}
 		case code == closeTakenOver:
-			return ending{"takenOver", "this computer went online somewhere else, so this window stops. Was its key copied? If you don't know why, run: workbench-runner disconnect"}
+			return ending{"takenOver", "this computer went online somewhere else, so this window stops. Was its key copied? If you don't know why, run: " + ProgramName() + " disconnect"}
 		case code == closeWrongVersion:
 			return ending{"wrongVersion", "this runner and the server don't understand each other. Update the older one"}
 		case refusedWith(err, api.UnknownKey):
@@ -103,10 +103,11 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 	}
 }
 
-var (
-	errNotConnected = ending{"notConnected", "this computer isn't connected to a workspace. Run: workbench-runner connect <address>"}
-	errOtherWindow  = ending{"disconnected", "this computer was disconnected in another window"}
-)
+func notConnected() ending {
+	return ending{"notConnected", "this computer isn't connected to a workspace. Run: " + ProgramName() + " connect <address>"}
+}
+
+var errOtherWindow = ending{"disconnected", "this computer was disconnected in another window"}
 
 func (r *Runner) goneFromFile(computer saved) bool {
 	now, err := r.store.load()

@@ -44,7 +44,7 @@ func (r *Runner) openCodeAI() (aiService, error) {
 		now.Address = choice.Address
 	}
 	if err != nil {
-		return aiService{}, fmt.Errorf("the AI service for OpenCode can't be read: %w. Choose it again with: workbench-runner opencode <address> <model>", err)
+		return aiService{}, fmt.Errorf("the AI service for OpenCode can't be read: %w. Choose it again with: %s opencode <address> <model>", err, ProgramName())
 	}
 	return now, nil
 }
@@ -56,9 +56,9 @@ func (r *Runner) ShowOpenCodeAI(ctx context.Context) error {
 		return err
 	}
 	if now == (aiService{}) {
-		r.say("No AI service is chosen for OpenCode, so agents can't work with it here.\n\n" +
-			"To choose one that runs on this computer, name its address and a model:\nworkbench-runner opencode http://127.0.0.1:11434/v1 <model>\n\n" +
-			"For a model of OpenAI or Google, first enter your own key: workbench-runner opencode key openai, or google\n")
+		r.say("No AI service is chosen for OpenCode, so agents can't work with it here.\n\n"+
+			"To choose one that runs on this computer, name its address and a model:\n%s opencode http://127.0.0.1:11434/v1 <model>\n\n"+
+			"For a model of OpenAI or Google, first enter your own key: %s opencode key openai, or google\n", ProgramName(), ProgramName())
 		return nil
 	}
 	r.say("OpenCode asks the model %s at %s.\n", now.Model, now.Address)
@@ -130,7 +130,7 @@ func (r *Runner) ChooseOpenCodeAI(ctx context.Context, address, model string) er
 	if err := r.saveOpenCodeAI(ctx, chosen); err != nil {
 		return err
 	}
-	r.say("\nSaved. For each project, allow OpenCode with: workbench-runner rules <project> --change\n")
+	r.say("\nSaved. For each project, allow OpenCode with: %s rules <project> --change\n", ProgramName())
 	return nil
 }
 

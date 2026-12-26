@@ -89,7 +89,7 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 	}
 	if !allowed {
 		r.say("\n")
-		return ending{"refused", "no new folder was allowed. To try again, run workbench-runner allow <project> <folder>"}
+		return ending{"refused", "no new folder was allowed. To try again, run " + ProgramName() + " allow <project> <folder>"}
 	}
 	// The question can stay open for hours.
 	if now, err := r.look(folder.Path); err != nil {
@@ -100,7 +100,7 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 	if err := r.addFolder(ctx, *computer, yes); err != nil {
 		return err
 	}
-	r.say("\nAllowed. To take it back: workbench-runner forbid %s\n", yes.Prefix)
+	r.say("\nAllowed. To take it back: %s forbid %s\n", ProgramName(), yes.Prefix)
 	r.tellServer(ctx, *computer)
 	return nil
 }
@@ -147,7 +147,7 @@ func (r *Runner) Forbid(ctx context.Context, prefix string) error {
 		return fmt.Errorf("no folder is allowed for %s", quoted(prefix))
 	}
 	if len(gone) == 0 {
-		return fmt.Errorf("no folder is allowed for %s. To see the list, run: workbench-runner folders", quoted(prefix))
+		return fmt.Errorf("no folder is allowed for %s. To see the list, run: %s folders", quoted(prefix), ProgramName())
 	}
 	for _, one := range gone {
 		r.say("No new work starts for %s in %s.\n", one.Prefix, one.Folder.Path)
@@ -169,7 +169,7 @@ func (r *Runner) Folders(ctx context.Context) error {
 		return err
 	}
 	if len(list) == 0 {
-		r.say("No folder is allowed, so agents can't work on this computer.\nTo allow one, run: workbench-runner allow <project's prefix> <folder>\n")
+		r.say("No folder is allowed, so agents can't work on this computer.\nTo allow one, run: %s allow <project's prefix> <folder>\n", ProgramName())
 	}
 	shown := []fields{} // never null
 	for _, one := range list {
@@ -240,7 +240,7 @@ func (r *Runner) Projects() (ids []string, err error) {
 func (r *Runner) connectedComputer() (*saved, error) {
 	computer, err := r.store.load()
 	if err == nil && (computer == nil || computer.Unfinished) {
-		err = errNotConnected
+		err = notConnected()
 	}
 	return computer, err
 }

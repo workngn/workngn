@@ -75,7 +75,7 @@ func (o *remover) remove(ctx context.Context) {
 				return
 			default:
 				o.stays[one.Entry()+one.RunID] = true
-				o.desk.say("The old copy %s stays: %s.\nIf you don't need it any more: workbench-runner copies --remove %s\n", quoted(one.Entry()), visible.Text(err.Error()), one.Entry())
+				o.desk.say("The old copy %s stays: %s.\nIf you don't need it any more: %s copies --remove %s\n", quoted(one.Entry()), visible.Text(err.Error()), ProgramName(), one.Entry())
 			}
 		}
 	}
@@ -101,7 +101,7 @@ func (r *Runner) Copies() error {
 		r.say("%s, %s, %s\n    %s\n    %s\n", quoted(one.Entry()), quoted(filepath.Base(one.Project)), sizeText(size), one.Folder, stateOf(one))
 	}
 	r.say("Together they use %s. A copy is removed 7 days after its ticket is Done or Cancelled, and its branch stays.\n"+
-		"A copy with work that is on no branch stays too. To remove one: workbench-runner copies --remove %s\n", sizeText(all), list[0].Entry())
+		"A copy with work that is on no branch stays too. To remove one: %s copies --remove %s\n", sizeText(all), ProgramName(), list[0].Entry())
 	return err
 }
 
@@ -115,7 +115,7 @@ func (r *Runner) RemoveCopy(ctx context.Context, name string) error {
 	list, listed := d.allCopies()
 	i := slices.IndexFunc(list, func(one copies.Copy) bool { return one.Entry() == name })
 	if i < 0 {
-		return errors.Join(fmt.Errorf("there is no copy %s. To see all: workbench-runner copies", quoted(name)), listed)
+		return errors.Join(fmt.Errorf("there is no copy %s. To see all: %s copies", quoted(name), ProgramName()), listed)
 	}
 	one := list[i]
 	remove := func(seen string) error { return d.copies.RemoveAnyway(ctx, name, seen) }

@@ -160,7 +160,7 @@ func (r *Runner) Check(ctx context.Context) error {
 	}
 	switch one.Key { // the app has its own window for it
 	case api.KeyMissing:
-		r.say("There is no API key for Claude Code yet. To save one, run: workbench-runner key\n")
+		r.say("There is no API key for Claude Code yet. To save one, run: %s key\n", ProgramName())
 	case api.KeyUnknown:
 		r.say("We couldn't check whether there is an API key for Claude Code. Check again.\n")
 	}

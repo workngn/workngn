@@ -53,9 +53,9 @@ type Runner struct {
 	transport http.RoundTripper // nil is the normal one. A test uses its own
 }
 
-// settingsFolder is another one for a beta and a canary, so that they share no key, folder, copy or limit with the
-// runner beside them. The package keyplaces knows all of them.
-func settingsFolder() string {
+// ProgramName is also the settings folder, so Beta and Canary each keep their own settings.
+// The package keyplaces knows all three folders.
+func ProgramName() string {
 	if channel := buildinfo.Channel(); channel != "" {
 		return "workbench-runner-" + channel
 	}
@@ -74,7 +74,7 @@ func New(in io.Reader, out io.Writer) (*Runner, error) {
 	}
 	return &Runner{
 		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), openCodeOn: tool.OpenCodeIsOn(),
-		store: store{filepath.Join(folder, settingsFolder())}, home: home, apps: appFolders(home), in: in, out: out,
+		store: store{filepath.Join(folder, ProgramName())}, home: home, apps: appFolders(home), in: in, out: out,
 		every: 2 * time.Second, tries: 15, limit: 10 * time.Second, find: exec.LookPath, wake: make(chan struct{}, 1), Timing: normal,
 	}, nil
 }
@@ -98,7 +98,7 @@ func (r *Runner) Status() error {
 	case computer == nil:
 		r.say("This computer isn't connected to a workspace.\n")
 	case computer.Unfinished:
-		r.say("The server didn't answer the last yes. To find out how it ended, run: workbench-runner connect %s\n", computer.Server)
+		r.say("The server didn't answer the last yes. To find out how it ended, run: %s connect %s\n", ProgramName(), computer.Server)
 	default:
 		r.say("This computer belongs to the workspace %s on %s, as %s.\n", quoted(computer.Workspace), computer.Server, quoted(computer.Computer))
 	}
@@ -183,7 +183,7 @@ func (r *Runner) Connect(ctx context.Context, address string, insecure bool) err
 // settle deals with what is already in the file. It returns the computer if it is connected now.
 func (r *Runner) settle(ctx context.Context, window *window, before saved, address string) (connected *saved, err error) {
 	if !before.Unfinished {
-		return nil, ending{"alreadyConnected", fmt.Sprintf("this computer already belongs to the workspace %s on %s. To go online, run: workbench-runner run\nTo connect it to another workspace, first run: workbench-runner disconnect", quoted(before.Workspace), before.Server)}
+		return nil, ending{"alreadyConnected", fmt.Sprintf("this computer already belongs to the workspace %s on %s. To go online, run: %s run\nTo connect it to another workspace, first run: %s disconnect", quoted(before.Workspace), before.Server, ProgramName(), ProgramName())}
 	}
 	server := r.serverAt(before.Server, before.Key)
 	if before.Server == address {
@@ -201,7 +201,7 @@ func (r *Runner) settle(ctx context.Context, window *window, before saved, addre
 	r.say("An earlier try isn't finished. This computer said yes to the workspace %s on %s, but got no answer.\n"+
 		"If you forget it, that server may still list this computer. You can disconnect it there.\n", quoted(before.Workspace), before.Server)
 	if !window.isYes(ctx, "Forget it, and connect to "+address+" instead?") {
-		return nil, fmt.Errorf("nothing changed. To finish the earlier try, run: workbench-runner connect %s", before.Server)
+		return nil, fmt.Errorf("nothing changed. To finish the earlier try, run: %s connect %s", ProgramName(), before.Server)
 	}
 	r.refuse(ctx, server) // in case the yes never arrived
 	return nil, r.store.remove()

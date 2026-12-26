@@ -28,7 +28,7 @@ func (r *Runner) keyOf(ctx context.Context, wanted prices.Company) (string, erro
 	name, _, _ := apikey.NameOf(wanted)
 	of, key, err := r.companyKey(ctx)
 	if errors.Is(err, apikey.ErrNoKey) || err == nil && of != wanted {
-		return "", fmt.Errorf("there is no API key of %s on this computer. Its owner can enter one there: workbench-runner opencode key %s", name, wanted)
+		return "", fmt.Errorf("there is no API key of %s on this computer. Its owner can enter one there: %s opencode key %s", name, ProgramName(), wanted)
 	}
 	return key, err
 }
@@ -74,9 +74,9 @@ func (r *Runner) EnterCompanyKey(ctx context.Context, of prices.Company) error {
 	if err != nil {
 		return err
 	}
-	r.say("The key is saved. %s To delete it, run: workbench-runner opencode key --delete\n", r.otherKeys.Where())
+	r.say("The key is saved. %s To delete it, run: %s opencode key --delete\n", r.otherKeys.Where(), ProgramName())
 	if now, err := r.openCodeAI(); err != nil || r.openCode(now).Company() != of {
-		r.say("OpenCode doesn't ask %s yet. To choose that, run: workbench-runner opencode <address> <model>\n", name)
+		r.say("OpenCode doesn't ask %s yet. To choose that, run: %s opencode <address> <model>\n", name, ProgramName())
 	}
 	r.tellTools(ctx)
 	return nil

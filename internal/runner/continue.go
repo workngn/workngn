@@ -57,7 +57,7 @@ func (d desk) goOn(ctx context.Context, project string, run api.RunForRunner, ch
 		why := "The earlier copy is gone"
 		if copy.Aside != "" {
 			why = "The program on this computer has ended since an earlier run got secrets, so nobody can check the earlier copy for them"
-			d.say("The earlier copy is now %s. To remove it: workbench-runner copies --remove %s\n", quoted(copy.Aside), copy.Aside)
+			d.say("The earlier copy is now %s. To remove it: %s copies --remove %s\n", quoted(copy.Aside), ProgramName(), copy.Aside)
 		}
 		note("%s, so this is a new one, from the branch %s at %.7s.", why, copy.Branch, copy.Start)
 		if copy.Aside != "" {

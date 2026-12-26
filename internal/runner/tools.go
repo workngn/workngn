@@ -34,7 +34,7 @@ func (r *Runner) Tools(ctx context.Context) error {
 		return err
 	}
 	if len(list) == 0 {
-		r.say("Your agents can't use any program on this computer as a tool.\nTo add one, run: workbench-runner tools add <name> <program> [arguments]\n")
+		r.say("Your agents can't use any program on this computer as a tool.\nTo add one, run: %s tools add <name> <program> [arguments]\n", ProgramName())
 		return nil
 	}
 	for _, one := range list {
@@ -188,7 +188,7 @@ func (r *Runner) toolByName(ctx context.Context, name string) (computer *saved, 
 }
 
 func noTool(name string) error {
-	return fmt.Errorf("there is no program with the name %s. To see the list, run: workbench-runner tools", quoted(name))
+	return fmt.Errorf("there is no program with the name %s. To see the list, run: %s tools", quoted(name), ProgramName())
 }
 
 var levelWords = map[mcp.Level]string{mcp.Allowed: "allowed", mcp.NeedsApproval: "needs approval", mcp.Blocked: "blocked"}
@@ -211,7 +211,7 @@ func (r *Runner) showActions(program localtools.Program, actions []mcp.Action, l
 	if leftOut > 0 {
 		r.say("\n%d more can't be used, because they don't follow the rules for tools.\n", leftOut)
 	}
-	r.say("\nWhat needs approval, you allow on the page each time, if the project's rules on this computer permit that:\nworkbench-runner rules <project> --change\nTo choose for one action, run: workbench-runner tools set <name> <action> <allowed, approval or blocked>\n")
+	r.say("\nWhat needs approval, you allow on the page each time, if the project's rules on this computer permit that:\n%s rules <project> --change\nTo choose for one action, run: %s tools set <name> <action> <allowed, approval or blocked>\n", ProgramName(), ProgramName())
 }
 
 // ShowTool lists what a program can do.
