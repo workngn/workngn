@@ -8,6 +8,45 @@ import { main, openProject, startProject, title } from "./ticketing";
 const openInbox = (person: Person) =>
   person.page.getByRole("link", { name: /^Inbox/ }).click();
 
+test("a run can exceed the daily limit even with money left", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await agentTeam(open, newRunner());
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await expect(work(ana)).toContainText("offline");
+
+  // Keep the runner offline so it can't take the run while we show both replies.
+  await ana.page.route("**/agents", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.agents[0].status = "online";
+    await route.fulfill({ response, json });
+  });
+  let waiting = true;
+  await ana.page.route("**/tickets/*/runs", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    const run = json.runs[0];
+    if (waiting)
+      run.pausedUntil = new Date(Date.now() + 86400000).toISOString();
+    else Object.assign(run, { state: "failed", reason: "day-limit" });
+    await route.fulfill({ response, json });
+  });
+  await ana.page.reload();
+  await expect(work(ana)).toContainText(
+    /It waits because the maximum cost of this run would put .+ over its cost limit for today\. It goes on after \S+/,
+  );
+  waiting = false;
+  await ana.page.reload();
+  await expect(work(ana)).toContainText(
+    "It didn't start. This run's maximum cost was more than its computer had left for the day.",
+  );
+});
+
 /** The lines of the first file that the ticket's newest run changed, as the server has them. */
 const changedLines = async ({ page }: Person) => {
   const list = await page.evaluate(

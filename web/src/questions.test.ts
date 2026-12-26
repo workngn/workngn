@@ -72,6 +72,10 @@ test("an answered run says what it waits for", () => {
   expect(pausedWords(run({ answer }, held), undefined)).toBe(
     "It can't go on yet, because its copy has changes that aren't in a commit, or another branch is open there. The program on its computer says what to do. It tries again every few minutes.",
   );
+  const later = { pausedUntil: "2027-06-01T12:00:00Z" };
+  expect(pausedWords(run({ answer }, later), undefined)).toMatch(
+    /^The maximum cost of this run would put Sams-MacBook over its cost limit for today, so it goes on after ./,
+  );
 });
 
 test("after a decision, one line says who decided what", () => {
