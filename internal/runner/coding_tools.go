@@ -16,6 +16,7 @@ import (
 	"workbench/internal/prices"
 	"workbench/internal/runner/apikey"
 	"workbench/internal/runner/kimi"
+	"workbench/internal/runner/srt"
 	"workbench/internal/runner/tool"
 )
 
@@ -166,6 +167,9 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 	case api.ToolTooOld:
 		return title + " " + one.Version + " is too old. Update it."
 	case api.ToolNeedsPackages:
+		if one.Tool == api.ToolOpenCode || one.Tool == api.ToolKimi {
+			return title + " needs Node and the program Sandbox Runtime, version " + srt.Version + ". On Linux, it also needs the system packages bubblewrap, socat and ripgrep."
+		}
 		return r.morePrograms()
 	case api.ToolUnsupported:
 		return "Agents can't work on this system yet, only on macOS and Linux."
@@ -173,7 +177,7 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 		if one.Tool == api.ToolOpenCode {
 			return Sentence(r.openCodeMissing(ctx))
 		}
-		if one.Tool == api.ToolKimi && !r.besideOwn() { // beside one, a key wouldn't help
+		if one.Tool == api.ToolKimi {
 			if r.app != nil {
 				return "There is no API key for Kimi yet. Add one under \"Programs for agents\"."
 			}

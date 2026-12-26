@@ -4,6 +4,7 @@ package runner
 
 import (
 	"context"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -51,10 +52,14 @@ func kimiProject(t *testing.T) (w *session, git func(args ...string) string, key
 		t.Fatal(err)
 	}
 	programs := t.TempDir()
-	for _, name := range []string{"kimi", "srt"} {
+	for _, name := range []string{"kimi", "node"} {
 		if err := os.Symlink(self, filepath.Join(programs, name)); err != nil {
 			t.Fatal(err)
 		}
+	}
+	// Not a symbolic link, because its library is looked for where the program really lies.
+	if err := errors.Join(os.Link(self, filepath.Join(programs, "srt")), os.WriteFile(filepath.Join(programs, "index.js"), nil, 0o600)); err != nil {
+		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(programs, "rg"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil { // for Linux
 		t.Fatal(err)

@@ -133,7 +133,7 @@ func (r *Runner) lookForKimi(ctx context.Context) api.ToolOnComputer {
 	if looked.State == tool.Ready || looked.State == tool.TooOld {
 		found.Version = looked.Version
 	}
-	return r.unlessBeside(found)
+	return found
 }
 
 // kimi keeps its sessions in our own folder too.

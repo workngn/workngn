@@ -51,6 +51,9 @@ func Main(work func(*Turn)) int {
 	case os.Args[1] == "--version":
 		fmt.Println("kimi 2.11.0")
 		return 0
+	case filepath.Base(os.Args[0]) == "node": // with our script, which would start the rest in the area, see srt.Beside
+		os.Args = append([]string{"srt", "--settings", os.Args[3]}, os.Args[6:]...)
+		return sandboxed()
 	case os.Args[1] == "--settings":
 		return sandboxed()
 	}

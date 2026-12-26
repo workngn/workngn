@@ -117,6 +117,11 @@ The first version with Kimi can't do everything that is planned for Claude Code:
 - It needs the Kimi from Kimi's own installer, in a version that the runner knows. The one from npm doesn't work.
 - A project with a folder `.kimi-code` or `.agents` doesn't start.
 
+On a Mac with [a Workngn of its own](/docs/own-computer/), Kimi and its commands work in a closed area, for which Kimi also needs Node:
+
+- **What stays closed:** the folder and the page of your Workngn, the rest of your home folder, and all other programs that listen on this Mac. Before each start, the runner tries whether your Workngn is closed off. If it isn't, nothing starts.
+- **What the area doesn't close:** Kimi can read files outside your home folder, such as on other disks. A command can change what Kimi remembers of this ticket, and can ask the AI itself, which counts toward the cost limit. As on every Mac, it can also read the start settings of your other programs, and keys sometimes stand there.
+
 ## Other commands
 
 Start each command with `workbench-runner`. Replace `APP` with your project's prefix.

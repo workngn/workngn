@@ -87,13 +87,19 @@ func TestATicketBesideAnOwnWorkngn(t *testing.T) {
 	}
 }
 
-// Kimi can't start there either. A key is only missing if one would help.
+// Kimi works there too: a ticket, and going on with the same memory. Without its programs or its key, the person reads why not.
 func TestKimiBesideAnOwnWorkngn(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("only a Mac can have one")
 	}
-	w, _, keys := kimiProject(t)
-	w.runner.home = t.TempDir()
+	w, git, keys := kimiProject(t)
+	place := ownWorkngn(t, w.runner.home)
+	if _, err := w.asks(func() error { return w.runner.ConnectCodingTools(t.Context(), "kimi") }, "yes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.rules(true, "main", "", "", "", "", "", "", "yes", "yes"); err != nil {
+		t.Fatal(err)
+	}
 	says := func(state api.ToolState, words string) {
 		t.Helper()
 		found := w.runner.lookForKimi(t.Context())
@@ -102,19 +108,54 @@ func TestKimiBesideAnOwnWorkngn(t *testing.T) {
 		}
 	}
 	says(api.ToolReady, "")
-	place := ownWorkngn(t, w.runner.home)
-	says(api.ToolFound, "it has a Workngn of its own")
-	if slices.Contains(w.runner.startsHere(), api.ToolKimi) {
-		t.Error("the runner would take a run for it")
+	if !slices.Contains(w.runner.startsHere(), api.ToolKimi) {
+		t.Error("the runner takes no run for it")
 	}
+	end, log, work := w.whole(withKimi(aStretch(1, "")))
+	if end.State != tool.Finished || !end.Known() || work == nil || !work.Saved || git("show", "agent/APP-1-1:first.txt") == "" {
+		t.Fatalf("%+v %s %+v", end, log, work)
+	}
+	settings, _ := filepath.Glob(filepath.Join(w.runner.store.folder, "kimi", "*", "session"))
+	if len(settings) != 1 {
+		t.Errorf("its memory: %v", settings)
+	}
+	if end, log, _ = w.whole(withKimi(followUp())); end.State != tool.Finished || strings.Contains(log, "memory of the earlier run is gone") {
+		t.Errorf("%+v %s", end, log)
+	}
+	all := w.runner.find
+	w.runner.find = func(name string) (string, error) {
+		if name == "srt" {
+			return "", exec.ErrNotFound
+		}
+		return all(name)
+	}
+	says(api.ToolNeedsPackages, "Kimi needs Node and the program Sandbox Runtime")
+	w.runner.find = all
 	if err := keys.Delete(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	says(api.ToolFound, "it has a Workngn of its own")
+	says(api.ToolFound, "key")
 	if err := os.RemoveAll(place); err != nil {
 		t.Fatal(err)
 	}
 	says(api.ToolFound, "key")
+}
+
+// Nothing keeps Codex away from the messages there yet, so it doesn't start, and the person reads why.
+func TestCodexNotBesideAnOwnWorkngn(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("only a Mac can have one")
+	}
+	w := connected(t)
+	w.runner.home, w.runner.codexOn = t.TempDir(), true
+	ownWorkngn(t, w.runner.home)
+	found := w.runner.unlessBeside(api.ToolOnComputer{Tool: api.ToolCodex, State: api.ToolReady, Version: "1"})
+	if problem := w.runner.toolProblem(t.Context(), found); found.State != api.ToolFound || found.Version != "" || !strings.Contains(problem, "it has a Workngn of its own") {
+		t.Errorf("%+v: %q", found, problem)
+	}
+	if slices.Contains(w.runner.startsHere(), api.ToolCodex) {
+		t.Error("the runner would take a run for it")
+	}
 }
 
 // ownWorkngn puts the folder of one into this home, as its first start does.

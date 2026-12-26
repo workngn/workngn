@@ -48,7 +48,7 @@ func (r *Runner) besideOwn() bool {
 
 // besideOwnToo says whether we have an area for a tool, which keeps it away from a Workngn on this same computer.
 func besideOwnToo(name api.CodingTool) bool {
-	return name == api.ToolClaude || name == api.ToolOpenCode
+	return name == api.ToolClaude || name == api.ToolOpenCode || name == api.ToolKimi
 }
 
 // startsHere are the coding tools that can start on this computer now. A Workngn can come and go meanwhile.
