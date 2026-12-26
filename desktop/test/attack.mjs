@@ -692,6 +692,78 @@ test("a page can only offer a file, and the person decides about each one", asyn
   }
 });
 
+// The test app waits 24 seconds for the next piece, and the real one two minutes.
+test("a file that stops coming, or turns into an error, is never saved", async () => {
+  const saved = join(folder, "saved");
+  const said = join(folder, "said");
+  rmSync(saved, { recursive: true, force: true });
+  rmSync(said, { force: true });
+  const visits = {};
+  const page = createServer((request, reply) => {
+    const path = request.url;
+    visits[path] = (visits[path] ?? 0) + 1;
+    if (path === "/api/v1/health")
+      return reply.writeHead(200, health.headers).end(health.body);
+    if (path === "/slow" || path === "/still" || path === "/error") {
+      // The question, the look right before the file, and then the file itself.
+      if (path === "/error" && visits[path] === 3)
+        return reply
+          .writeHead(502, { "Content-Type": "application/octet-stream" })
+          .end("the server is gone");
+      reply.writeHead(200, {
+        "Content-Disposition": `attachment; filename=${path.slice(1)}.txt`,
+        "Content-Type": "application/octet-stream",
+        "Content-Length": 40_000 * 16,
+        ETag: '"1"',
+      });
+      const piece = "x".repeat(40_000);
+      let sent = 0;
+      const next = () => {
+        if (reply.destroyed || (path === "/still" && sent === 4)) return;
+        reply.write(piece);
+        if (++sent === 16) return reply.end();
+        setTimeout(next, 2000);
+      };
+      return next();
+    }
+    reply
+      .writeHead(200, { "Content-Type": "text/html" })
+      .end(`<!doctype html><body><script>
+(async () => {
+  for (const href of ["/error", "/slow", "/still"]) {
+    const a = Object.assign(document.createElement("a"), { href, download: "" });
+    document.body.append(a); a.click(); await new Promise((done) => setTimeout(done, 2500));
+  }
+  fetch("/done");
+})();
+</script>`);
+  });
+  const until = async (what, seconds, ready) => {
+    for (let i = 0; i < seconds * 10; i++, await pause(100))
+      if (ready()) return;
+    assert.fail(`${what}: ${JSON.stringify(visits)}`);
+  };
+  await new Promise((done) => page.listen(0, "127.0.0.1", done));
+  try {
+    await open(`http://127.0.0.1:${page.address().port}`);
+    await until("the word about the error page", 20, () => existsSync(said));
+    await until("three questions", 20, () => visits["/done"]);
+    rmSync(said);
+    // It takes longer than the app waits, but it never stands still.
+    await until("the slow file", 60, () => existsSync(join(saved, "slow.txt")));
+    assert.equal(statSync(join(saved, "slow.txt")).size, 40_000 * 16);
+    await until("the word about the one that stands", 40, () =>
+      existsSync(said),
+    );
+    assert.match(readFileSync(said, "utf8"), /wasn't saved/);
+    assert.deepEqual(readdirSync(saved).sort(), ["asked", "slow.txt"]);
+    if (!pc) assert.deepEqual(readdirSync(join(caches, "downloads")), []);
+  } finally {
+    page.closeAllConnections();
+    page.close();
+  }
+});
+
 test("a page can't offer a file while its window is hidden", async (t) => {
   if (locked()) return t.skip(locked());
   let hidden = false;
