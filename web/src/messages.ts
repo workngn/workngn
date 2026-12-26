@@ -1,7 +1,16 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { Ask } from "./askingAgents";
-import { done, failure, hasTexts, isProblem, limit } from "./replies";
+import {
+  done,
+  failure,
+  hasTexts,
+  isProblem,
+  type LoadFailure,
+  limit,
+  noAnswer,
+  refusal,
+} from "./replies";
 
 export type Message = components["schemas"]["Message"];
 /** What the server knows about a file. */
@@ -12,10 +21,10 @@ export const speakerOf = ({ answer, author }: Message) =>
   answer?.agent ?? author;
 /** The part of a channel's messages that the page has, oldest first. */
 export type History = { ok: true; messages: Message[]; earlier: boolean };
-export type HistoryResult = History | Failure;
+export type HistoryResult = History | LoadFailure;
 /** A thread: its first message, and the part of its replies that the page has. */
 export type Thread = History & { first: Message; following: boolean };
-export type ThreadResult = Thread | Failure;
+export type ThreadResult = Thread | LoadFailure;
 /** Where a message is written: in a channel, or in a thread there. */
 export type Place = { channelId: string; threadId?: string };
 export type NewMessage = Place & {
@@ -72,7 +81,7 @@ export function createMessages(
     async list(channelId: string, before?: number): Promise<HistoryResult> {
       const query = before === undefined ? {} : { before: String(before) };
       try {
-        const { data, error } = await client.GET(all, {
+        const { data, error, response } = await client.GET(all, {
           params: { path: { workspaceId, channelId }, query },
           ...limit(),
         });
@@ -85,9 +94,9 @@ export function createMessages(
         ) {
           return { ok: true, messages, earlier: data.earlier };
         }
-        return failure(error);
-      } catch {
-        return failure();
+        return refusal(response, error);
+      } catch (error) {
+        return noAnswer(error);
       }
     },
     /** The newest replies of a thread, or the ones before a number. */
@@ -98,7 +107,7 @@ export function createMessages(
     ): Promise<ThreadResult> {
       const query = before === undefined ? {} : { before: String(before) };
       try {
-        const { data, error } = await client.GET(replies, {
+        const { data, error, response } = await client.GET(replies, {
           params: { path: { workspaceId, channelId, messageId }, query },
           ...limit(),
         });
@@ -114,9 +123,9 @@ export function createMessages(
           const { first, earlier, following } = data;
           return { ok: true, first, messages, earlier, following };
         }
-        return failure(error);
-      } catch {
-        return failure();
+        return refusal(response, error);
+      } catch (error) {
+        return noAnswer(error);
       }
     },
     send({ channelId, threadId, id, text, ...more }: NewMessage) {

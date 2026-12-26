@@ -1,3 +1,4 @@
+import { NoReply } from "./api/client";
 import type { components } from "./api/schema.gen";
 
 export type Problem = components["schemas"]["Problem"];
@@ -27,6 +28,33 @@ export function failure(error?: unknown): { ok: false; message: string } {
     message: isProblem(error) ? error.message : unreachable,
   };
 }
+
+/** Why something couldn't be loaded. A copy may only stand in for a server that can't be reached. */
+export type LoadFailure = {
+  ok: false;
+  message: string;
+  unreachable?: true;
+  refused?: true; // it isn't there, or not for this person
+};
+
+/** For an answer that isn't what the page asked for. */
+export const refusal = (response: Response, error: unknown): LoadFailure => ({
+  ...failure(error),
+  ...([401, 403, 404].includes(response.status) && { refused: true }),
+});
+
+/** For what a request threw. */
+export const noAnswer = (error: unknown): LoadFailure => ({
+  ...failure(),
+  ...(error instanceof NoReply && { unreachable: true }),
+});
+
+const has = (result: unknown, mark: "unreachable" | "refused") =>
+  typeof result === "object" &&
+  result !== null &&
+  (result as Partial<LoadFailure>)[mark] === true;
+export const wasUnreachable = (result: unknown) => has(result, "unreachable");
+export const wasRefused = (result: unknown) => has(result, "refused");
 
 /** For requests that answer nothing if they worked. */
 export async function done(

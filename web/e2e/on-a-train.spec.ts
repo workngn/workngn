@@ -145,20 +145,23 @@ test("after a night offline Bo decides whether to send yesterday's message", asy
   await bo.hasSentAll();
 });
 
-test("a channel explains that it keeps trying and comes back on its own", async ({
+test("a channel that wasn't open before explains that it keeps trying and comes back on its own", async ({
   open,
 }) => {
   const { ana, bo } = await startTeam(open, { cable: true });
   const { page } = bo;
   await page.getByRole("link", { name: "All channels" }).click();
   await expect(bo.heading("All channels")).toBeVisible();
-  await ana.say("Back in range");
-  await ana.hasSentAll();
+  const at = `/workspaces/${/\/w\/([^/]+)/.exec(ana.page.url())?.[1]}/channels`;
+  const { id } = await ana.ask("POST", at, { name: "trains" });
+  await ana.ask("POST", `${at}/${id}/messages`, {
+    id: crypto.randomUUID(),
+    text: "Back in range",
+  });
+  const trains = page.getByRole("main").getByRole("link", { name: /trains/ });
+  await expect(trains).toBeVisible();
   await bo.loseConnection("now", false);
-  await page
-    .getByRole("navigation", { name: "Channels" })
-    .getByRole("link", { name: /^# general/ })
-    .click();
+  await trains.click();
   const alert = page.locator(".channel .history").getByRole("alert");
   await expect(alert).toHaveText(
     "The server can't be reached. This page keeps trying.",

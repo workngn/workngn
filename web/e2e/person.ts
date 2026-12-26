@@ -41,7 +41,7 @@ export function createPerson(
   }
 
   async function ask(
-    method: "GET" | "POST" | "PATCH",
+    method: "GET" | "POST" | "PATCH" | "PUT" | "DELETE",
     path: string,
     data?: object,
   ) {
@@ -50,7 +50,7 @@ export function createPerson(
       .request.fetch(`${pageAddress}/api/v1${path}`, { method, data });
     if (!answer.ok())
       throw new Error(`${method} ${path}: ${await answer.text()}`);
-    return answer.json();
+    return answer.status() === 204 ? undefined : answer.json();
   }
 
   async function say(text: string) {

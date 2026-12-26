@@ -1,11 +1,18 @@
 import type { AcceptResult } from "./accept";
-import { connect, NoReply } from "./api/client";
+import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { AnswerResult, Asking, Decision } from "./asking";
 import { createChanges } from "./changes";
 import { createComments } from "./comments";
 import { createLabels } from "./labels";
-import { failure, hasTexts, isProblem, limit } from "./replies";
+import {
+  failure,
+  hasTexts,
+  isProblem,
+  limit,
+  noAnswer,
+  refusal,
+} from "./replies";
 import { createSuggestions } from "./suggestions";
 
 export type Ticket = components["schemas"]["Ticket"];
@@ -41,6 +48,7 @@ type Failure = {
   message: string;
   missing?: true;
   unreachable?: true;
+  refused?: true;
 };
 export type TicketList =
   | {
@@ -240,7 +248,7 @@ export function createTickets(
         });
         return isPreview(data) ? { ok: true, preview: data } : failure(error);
       } catch (error) {
-        return ticketFailure(error);
+        return noAnswer(error);
       }
     },
     /** What agents did for a ticket. */
@@ -255,7 +263,7 @@ export function createTickets(
           ? { ok: true, runs }
           : failure(error);
       } catch (error) {
-        return ticketFailure(error);
+        return noAnswer(error);
       }
     },
     /** What a run's agent got to read. */
@@ -423,26 +431,21 @@ async function ticketsFrom(
   request: Promise<{
     data?: { tickets?: unknown; older?: unknown };
     error?: unknown;
+    response: Response;
   }>,
 ): Promise<TicketList> {
   try {
-    const { data, error } = await request;
+    const { data, error, response } = await request;
     const tickets = data?.tickets;
     if (!Array.isArray(tickets) || !tickets.every(isTicket))
-      return failure(error);
+      return refusal(response, error);
     const older = data?.older;
     return isOlder(older)
       ? { ok: true, tickets, older }
       : { ok: true, tickets };
-  } catch {
-    return failure();
+  } catch (error) {
+    return noAnswer(error);
   }
-}
-
-function ticketFailure(error: unknown): Failure {
-  return error instanceof NoReply
-    ? { ...failure(), unreachable: true }
-    : failure();
 }
 
 async function ticketFrom(
@@ -460,7 +463,7 @@ async function ticketFrom(
       ...(code === "changed_meanwhile" && { changed: true }),
     };
   } catch (error) {
-    return ticketFailure(error);
+    return noAnswer(error);
   }
 }
 
