@@ -1,15 +1,16 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { ChangeSignIn } from "./ChangeSignIn";
 import { Button, Note } from "./design";
 import { Email, NewPassword } from "./SignInPages";
 import type { Account, Session } from "./session";
 import { useSubmit } from "./useSubmit";
 
-/** Where someone who began with only a name adds what they need to sign in without the app. */
+/** How somebody signs in. Whoever began with only a name adds an address and a password here. Everybody else changes them. */
 export function PasswordPage(props: {
   account: Account;
   session: Session;
-  onAdded: (account: Account) => void;
+  onChanged: (account: Account) => void;
   onSessionEnded: () => void;
 }) {
   const { account, session } = props;
@@ -25,19 +26,19 @@ export function PasswordPage(props: {
       ),
     (result) => {
       setAdded(true);
-      props.onAdded(result.account);
+      props.onChanged(result.account);
     },
   );
   return (
     <div className="stack">
       <title>{`${title} – Workngn`}</title>
       <h1>{title}</h1>
-      {account.email ? (
+      {account.email && !added ? (
+        <ChangeSignIn {...props} />
+      ) : account.email ? (
         <>
-          <div role={added ? "alert" : undefined}>
-            <Note kind={added ? "good" : "plain"}>
-              You sign in with {account.email}.
-            </Note>
+          <div role="alert">
+            <Note kind="good">You sign in with {account.email}.</Note>
           </div>
           <p>
             <Link to="/">Go to Home</Link>

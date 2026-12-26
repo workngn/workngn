@@ -310,6 +310,98 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Problem"
+    put:
+      operationId: changePassword
+      summary: Change your own password
+      description: Every other browser is signed out, and an open reset link ends. This browser stays signed in, and your computers stay connected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordChange"
+      responses:
+        "204":
+          description: You sign in with the new one from now on
+        "400":
+          description: Something in the request isn't allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: The current password is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: The account has only a name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many wrong passwords
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/me/email:
+    put:
+      operationId: changeEmail
+      summary: Change the email address that you sign in with
+      description: Everybody stays signed in, and an open reset link ends. The old address gets an email about it, if the server can send any.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailChange"
+      responses:
+        "200":
+          description: Your account with the new address
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          description: Something in the request isn't allowed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: The current password is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: You can't use this address, or the account has only a name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many wrong passwords or changes
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
 
   /api/v1/me/deletion:
     get:
@@ -9118,6 +9210,8 @@ components:
             - wrong_setup_code
             - opens_in_app
             - has_password
+            - no_password
+            - email_refused
             - not_found
             - owners_only
             - last_owner
@@ -10018,6 +10112,27 @@ components:
         id:
           type: string
         name:
+          type: string
+
+    PasswordChange:
+      type: object
+      required: [current, password]
+      properties:
+        current:
+          description: Your current password
+          type: string
+        password:
+          description: The new one. At least 12 characters and at most 1,024 bytes
+          type: string
+
+    EmailChange:
+      type: object
+      required: [current, email]
+      properties:
+        current:
+          description: Your current password
+          type: string
+        email:
           type: string
 
     AccountDeletion:

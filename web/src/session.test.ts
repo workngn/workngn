@@ -278,6 +278,43 @@ test("while a page asks who is signed in now, it says nothing yet", () => {
   });
 });
 
+test("changes the email address and the password with the current one", async () => {
+  const email = server(200, ana);
+  const answer = await session(email).changeEmail(
+    ana.id,
+    "old words",
+    "ana@example.org",
+    () => {},
+  );
+  expect(answer).toEqual({ ok: true, account: ana });
+  const first = email.mock.calls[0]?.[0] as Request;
+  expect(`${first.method} ${first.url}`).toBe(`PUT ${url}/api/v1/me/email`);
+  expect(first.headers.get("Workbench-Account")).toBe(ana.id);
+  expect(await first.json()).toEqual({
+    current: "old words",
+    email: "ana@example.org",
+  });
+
+  // A wrong password says so, and ends no session.
+  const wrong = server(
+    403,
+    problem("wrong_credentials", "That isn't your password."),
+  );
+  const ended = vi.fn();
+  expect(
+    await session(wrong).changePassword(ana.id, "wrong", "new words", ended),
+  ).toEqual({ ok: false, message: "That isn't your password." });
+  expect(ended).not.toHaveBeenCalled();
+  const second = wrong.mock.calls[0]?.[0] as Request;
+  expect(`${second.method} ${second.url}`).toBe(
+    `PUT ${url}/api/v1/me/password`,
+  );
+  expect(await second.json()).toEqual({
+    current: "wrong",
+    password: "new words",
+  });
+});
+
 test("change only the signed-in person's name and show a refused name", async () => {
   const saved = server(200, ana);
   expect(await session(saved).changeName(ana.id, () => {}, " Ana ")).toEqual({

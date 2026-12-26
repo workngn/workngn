@@ -198,25 +198,30 @@ func (s *Service) SignIn(ctx context.Context, email, password, address string) (
 // An account with only a name has no password, so there is nothing to check, and the caller's own question has to
 // be enough. Every other account needs the right one, also if none was sent.
 func (s *Service) ConfirmPassword(ctx context.Context, userID, password string) error {
+	_, err := s.confirm(ctx, userID, password)
+	return err
+}
+
+// confirm is ConfirmPassword. It also returns the hash that it checked, which is nil if there is no password.
+func (s *Service) confirm(ctx context.Context, userID, password string) (hash *string, err error) {
 	key := "confirm-password:" + userID
 	if err := s.countAlone(ctx, key, freeForEmail); err != nil {
-		return err
+		return nil, err
 	}
-	var hash *string
-	err := s.db.QueryRow(ctx, "SELECT password_hash FROM users WHERE id = $1", userID).Scan(&hash)
+	err = s.db.QueryRow(ctx, "SELECT password_hash FROM users WHERE id = $1", userID).Scan(&hash)
 	if errors.Is(err, pgx.ErrNoRows) {
-		return ErrNotSignedIn
+		return nil, ErrNotSignedIn
 	}
 	if err != nil {
-		return fmt.Errorf("confirm password: %w", err)
+		return nil, fmt.Errorf("confirm password: %w", err)
 	}
 	if hash != nil && (len(password) > maxPassword || !passwordMatches(*hash, password)) {
-		return ErrWrongPassword
+		return nil, ErrWrongPassword
 	}
 	if _, err := s.db.Exec(ctx, "DELETE FROM sign_in_attempts WHERE key = $1", key); err != nil {
-		return fmt.Errorf("forget wrong passwords: %w", err)
+		return nil, fmt.Errorf("forget wrong passwords: %w", err)
 	}
-	return nil
+	return hash, nil
 }
 
 // SignedIn returns the account behind a browser's code, or ErrNotSignedIn.

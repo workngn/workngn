@@ -250,7 +250,7 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
           <PasswordPage
             account={account}
             session={session}
-            onAdded={props.onChanged}
+            onChanged={props.onChanged}
             onSessionEnded={onSessionEnded}
           />,
         )}
