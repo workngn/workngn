@@ -284,6 +284,12 @@ function SkillView(props: ViewProps) {
           }
         />
       )}
+      {history && !history.ok && (
+        <CantShow
+          title="The skill history can't be shown"
+          message={history.message}
+        />
+      )}
       {history?.ok && history.agents.length > 0 && (
         <section className="skills-history" aria-label="Agents that have it">
           <h2>Agents that have it</h2>
