@@ -6,6 +6,7 @@ import { beforeWork } from "./beforeWork";
 import { WhatToDo } from "./ComputerReadiness";
 import { type Computer, createComputers, type Folder } from "./computers";
 import { Card, Note, Step, Steps } from "./design";
+import { insideApp } from "./desktopApp";
 import { useAnswer } from "./useAnswer";
 
 type Answer =
@@ -62,6 +63,7 @@ export function AgentSteps(props: AgentProps & { agent: Agent }) {
     answer.folders,
     props.projects,
     agent.tool,
+    insideApp(),
   );
   if (!mine) {
     // A folder may be there for a project that this person can't see. So a missing one says nothing.

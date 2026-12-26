@@ -59,9 +59,11 @@ test("a waiting run says what it waits for", () => {
   const words = (status: Agent["status"]) =>
     runWords(run, { ...agent, status }, "PAY-1", "me", []);
   expect(words("offline")).toContain("Bo's computer Laptop is offline");
-  expect(words("offline")).not.toContain("run this there");
+  expect(words("offline")).not.toContain("app there, or run this");
   const mine = { ...agent, ownerId: "me", status: "offline" } as Agent;
-  expect(runWords(run, mine, "PAY-1", "me", [])).toContain("run this there");
+  expect(runWords(run, mine, "PAY-1", "me", [])).toContain(
+    "app there, or run this",
+  );
   expect(canWake(run, mine, "me", [])).toBe(true);
   expect(canWake(run, mine, "bo", [])).toBe(false);
   expect(canWake({ ...run, textChanged: true }, mine, "me", [])).toBe(false);
@@ -78,12 +80,14 @@ test("a waiting run says what it waits for", () => {
   expect(
     runWords({ ...run, needsFolder: true }, agent, "PAY-1", "me", []),
   ).toBe(
-    "No folder is approved for PAY on Laptop yet, so it waits. To approve one, Bo runs this there: workbench-runner allow PAY <folder>",
+    "No folder is approved for PAY on Laptop yet, so it waits. To approve one, Bo opens “This Computer…” in the Workngn app there, or runs this: workbench-runner allow PAY <folder>",
   );
   const beta = [{ id: agent.computerId, channel: "beta" }] as Computer[];
   expect(
     runWords({ ...run, needsFolder: true }, agent, "PAY-1", "me", beta),
-  ).toContain("runs this there: workbench-runner-beta allow PAY <folder>");
+  ).toContain(
+    "in the Workngn Beta app there, or runs this: workbench-runner-beta allow PAY <folder>",
+  );
 });
 
 test("a run over the day's cost limit says when it goes on", () => {

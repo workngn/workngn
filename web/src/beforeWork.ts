@@ -7,7 +7,7 @@ import {
 import type { StepState } from "./design";
 import type { Project } from "./projects";
 import { keyLine, programLines, type ReadinessLine, toolOn } from "./readiness";
-import { runnerName } from "./runnerName";
+import { appName, runnerName } from "./runnerName";
 
 export type StepBefore = {
   kind: "computer" | "online" | "programs" | "folder" | "key";
@@ -22,11 +22,13 @@ export type StepBefore = {
 /**
  * How to approve a folder on the computer, with a real project of this person: the first one that
  * has no folder there yet. Empty if every project has one. "projects" are those that people can work on, or undefined until we know.
+ * Inside the desktop app, nobody needs a terminal, and the app doesn't install the command either.
  */
 export function folderLines(
   projects: Project[] | undefined,
   folders: Folder[],
-  runner: string,
+  on: Pick<Computer, "channel"> | undefined,
+  inApp: boolean,
 ): ReadinessLine[] {
   if (!projects) return [{ text: "You approve it on the computer itself." }];
   const has = new Set(folders.map((one) => !one.removed && one.projectId));
@@ -34,12 +36,17 @@ export function folderLines(
   const [project] = open;
   if (projects.length === 0) return [{ text: "Create a project first." }];
   if (!project) return [];
+  const app = appName(on);
   const lines: ReadinessLine[] = [
     {
-      text: `On the computer, open a terminal in the top folder of ${project.name}'s main Git copy. Run this command:`,
-      command: `${runner} allow ${project.prefix} .`,
+      text: `In the ${app} app on the computer, open the menu “${app}” and choose “This Computer…”, then “Folders for agents”. Choose the top folder of ${project.name}'s main Git copy there.`,
     },
   ];
+  if (inApp) return lines;
+  lines.push({
+    text: "Without the app, open a terminal in that folder and run this command:",
+    command: `${runnerName(on)} allow ${project.prefix} .`,
+  });
   if (open.length > 1)
     lines.push({
       text: "For another project, use its prefix in the top folder of its main Git copy.",
@@ -56,6 +63,7 @@ export function beforeWork(
   folders: Folder[],
   projects: Project[] | undefined,
   tool: CodingTool = "claude",
+  inApp = false,
 ): StepBefore[] {
   const runner = runnerName(computer);
   const connected = computer && computer.status !== "disconnected";
@@ -98,7 +106,7 @@ export function beforeWork(
       kind: "folder",
       name: "Approve a folder for a project",
       done: Boolean(connected) && folders.some((folder) => !folder.removed),
-      lines: folderLines(projects, folders, runner),
+      lines: folderLines(projects, folders, computer, inApp),
       page: projects?.length === 0 ? "projects" : undefined,
     },
   ];

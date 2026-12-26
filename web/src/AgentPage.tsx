@@ -79,8 +79,8 @@ export function AgentPage(props: AgentProps) {
     if (typeof cameFrom === "string") navigate(".", { replace: true });
   }, [cameFrom, navigate]);
   const agent = result?.ok && result.agents.find((one) => one.id === agentId);
-  const runner = runnerName(
-    computers.find((one) => agent && one.id === agent.computerId),
+  const computer = computers.find(
+    (one) => agent && one.id === agent.computerId,
   );
 
   const mine = !!agent && agent.ownerId === accountId;
@@ -185,7 +185,7 @@ export function AgentPage(props: AgentProps) {
             </div>
             <AgentFolders
               {...props}
-              runner={runner}
+              computer={computer}
               key={`folders ${agent.computerId}`}
               agent={agent}
             />
@@ -203,7 +203,7 @@ export function AgentPage(props: AgentProps) {
                   {...props}
                   key={`tools ${agent.id}`}
                   agent={agent}
-                  runner={runner}
+                  runner={runnerName(computer)}
                 />
               )}
             <AgentSkills {...props} key={`skills ${agent.id}`} agent={agent} />

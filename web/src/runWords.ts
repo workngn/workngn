@@ -4,7 +4,7 @@ import type { Message } from "./messages";
 import { nameInList } from "./people";
 import { pausedWords } from "./questions";
 import { mustWait } from "./readiness";
-import { runnerName } from "./runnerName";
+import { appName, runnerName } from "./runnerName";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import type { AgentText, Preview, Run, Status } from "./tickets";
@@ -34,7 +34,7 @@ function limitWords(preview: Preview, ticket: string): string {
       `${ticket} is blocked by ${blockers(preview.blockedBy)}, so it waits. ${goesOn}`,
     );
   if (preview.needsFolder)
-    all.push(folderWords(computerName, ownerName, ticket, runnerName(preview)));
+    all.push(folderWords(computerName, ownerName, ticket, preview));
   return all.join(" ");
 }
 
@@ -120,10 +120,10 @@ function folderWords(
   computer: string,
   owner: string,
   ticket: string,
-  runner: string,
+  on: Pick<Computer, "channel"> | undefined,
 ): string {
   const prefix = ticket.split("-")[0];
-  return `No folder is approved for ${prefix} on ${computer} yet, so it waits. To approve one, ${owner} runs this there: ${runner} allow ${prefix} <folder>`;
+  return `No folder is approved for ${prefix} on ${computer} yet, so it waits. To approve one, ${owner} opens “This Computer…” in the ${appName(on)} app there, or runs this: ${runnerName(on)} allow ${prefix} <folder>`;
 }
 
 const restart =
@@ -156,7 +156,7 @@ export function runWords(
             agent.computerName,
             agent.ownerName,
             ticket,
-            runnerName(computers.find((one) => one.id === agent.computerId)),
+            computers.find((one) => one.id === agent.computerId),
           )
         : waitingWords(run, agent, accountId, computers);
     case "working":
@@ -297,7 +297,7 @@ function waitingWords(
     return `It waits because agents can't work on ${agent.computerName} yet. It starts by itself when they can.`;
   if (agent?.status === "offline")
     return agent.ownerId === accountId
-      ? `It waits because your computer ${agent.computerName} is offline. To bring it online, run this there and keep the window open:`
+      ? `It waits because your computer ${agent.computerName} is offline. To bring it online, open the ${appName(computers.find((one) => one.id === agent.computerId))} app there, or run this and keep the window open:`
       : `It waits because ${agent.ownerName}'s computer ${agent.computerName} is offline. It starts when ${agent.ownerName} brings the computer online.`;
   if (agent?.status === "needs_computer")
     return `It waits until ${agent.ownerName} chooses a computer for it.`;
