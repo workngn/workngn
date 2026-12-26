@@ -51,6 +51,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Accounts (F1.1, F1.10)**
 - Sign up with name, email and a password of at least 12 characters.
+- On a server that the desktop app started on the same computer, a name is enough for the first account. Only the app opens it, until the person adds an email address and a password.
 - After 5 failed sign-ins, further attempts are slowed down.
 - Only the newest password reset link works. It works once and expires after 1 hour. Resetting a password signs out every device.
 - Without email set up, the server's administrator can create a reset link by command.

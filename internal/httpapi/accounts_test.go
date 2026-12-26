@@ -319,7 +319,7 @@ func TestEveryRequestFromTheLastPersonsPageIsRefused(t *testing.T) {
 	ana, _, acme, general := twoInAcme(t)
 	people := ana.members(acme)
 	open := map[string]bool{ // these work without signing in
-		"GET /api/v1/health": true, "POST /api/v1/accounts": true, "POST /api/v1/session": true,
+		"GET /api/v1/health": true, "POST /api/v1/accounts": true, "POST /api/v1/session": true, "POST /api/v1/one-time-sign-in": true,
 		"POST /api/v1/password-resets": true, "POST /api/v1/password-resets/use": true,
 		"POST /api/v1/invitations/look-up": true,
 		// These are for computers, which have a key of their own.

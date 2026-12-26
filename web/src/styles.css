@@ -818,6 +818,14 @@ textarea {
   order: -1;
   padding: var(--w-gap-small) 0.625rem;
 }
+.only-name {
+  margin: 0;
+  font-size: var(--w-size-small);
+}
+.only-name,
+.only-name-link {
+  color: var(--w-on-side);
+}
 .about,
 .about-link {
   color: var(--w-on-side-quiet);

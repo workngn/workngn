@@ -27,7 +27,7 @@ export function SignedOutNote({ before, now, kept, onContinue }: Props) {
       <div role="alert" className="signed-out">
         <Note>
           {now
-            ? `${now.name} (${now.email}) signed in to this browser, so this tab stopped working for ${before.name}. Sign in as ${before.name} to go on here. ${now.name} is then signed out.`
+            ? `${now.name}${now.email && ` (${now.email})`} signed in to this browser, so this tab stopped working for ${before.name}. Sign in as ${before.name} to go on here. ${now.name} is then signed out.`
             : `${before.name} was signed out. Sign in again to go on.`}
         </Note>
         {kept && (

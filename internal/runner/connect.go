@@ -150,8 +150,12 @@ func (r *Runner) Connect(ctx context.Context, address string, insecure bool) err
 	if err != nil {
 		return err
 	}
+	email, check := showEmail(person.Email), "Say no if this isn't your email address."
+	if person.Email == "" { // on somebody's own computer, a name can be enough
+		email, check = "none", "Say no if this isn't you."
+	}
 	r.say("Someone entered the code and wants to connect this computer:\n\n    Email:      %s\n    Name:       %s\n    Workspace:  %s\n\n"+
-		"Say no if this isn't your email address.\n", showEmail(person.Email), quoted(person.Name), quoted(person.WorkspaceName))
+		check+"\n", email, quoted(person.Name), quoted(person.WorkspaceName))
 	var yes bool
 	if r.app != nil {
 		yes = r.askApp(ctx, "question", fields{

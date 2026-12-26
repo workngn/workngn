@@ -19,6 +19,7 @@ export type SessionState =
       byChoice?: true;
       empty?: true; // nobody has an account on this server yet
       needsCode?: true; // and the first one needs the code that the server printed
+      opensInApp?: true; // only the app on the server's own computer can sign in here
       before?: Account; // whose page this was, if they didn't choose to leave
       now?: Account; // who signed in to this browser instead
       asking?: true; // the page is finding out about "now"
@@ -37,7 +38,8 @@ export function nextState(old: SessionState, next: SessionState): SessionState {
         ? old.before
         : undefined;
   if (!before || next.kind === "problem") return next;
-  if (next.kind === "signed-out") return { kind: "signed-out", before };
+  if (next.kind === "signed-out")
+    return next.opensInApp ? next : { kind: "signed-out", before };
   if (next.account.id === before.id) return next;
   return { kind: "signed-out", before, now: next.account };
 }
@@ -51,12 +53,37 @@ type SignUpResult = SignInResult | (Failure & { wrongSetupCode: true });
 export type Session = ReturnType<typeof createSession>;
 
 /** Everything the page can ask about signing in. Nothing here throws. */
-export function createSession(baseUrl: string, fetchFn: typeof fetch = fetch) {
+export function createSession(
+  baseUrl: string,
+  fetchFn: typeof fetch = fetch,
+  oneTimeCode = "", // from takeOneTimeCode. It works once, so it is only sent once
+) {
   // These work without signing in, or find out who is. A wrong password ends no session.
   const client = connect(baseUrl, null, () => {}, fetchFn);
 
+  let opening: Promise<SessionState | undefined> | undefined;
+  /** Signs in with the one-time code. If that is refused, the page finds out who is signed in, as always. */
+  async function open(): Promise<SessionState | undefined> {
+    const result = await accountFrom(
+      client.POST("/api/v1/one-time-sign-in", {
+        body: { code: oneTimeCode },
+        ...limit(),
+      }),
+    );
+    if (result.ok) return { kind: "signed-in", account: result.account };
+    if (result.message !== unreachable) return undefined;
+    opening = undefined; // the next try sends it again
+    return { kind: "problem", message: unreachable };
+  }
+
   return {
     async load(): Promise<SessionState> {
+      if (oneTimeCode) {
+        opening ??= open(); // React asks twice while developing
+        const opened = await opening;
+        if (opened?.kind !== "problem") oneTimeCode = "";
+        if (opened) return opened;
+      }
       try {
         const { data, error } = await client.GET("/api/v1/me", limit());
         if (isAccount(data)) return { kind: "signed-in", account: data };
@@ -68,6 +95,9 @@ export function createSession(baseUrl: string, fetchFn: typeof fetch = fetch) {
         }
         if (isProblem(error) && error.code === "setup_code_needed") {
           return { kind: "signed-out", empty: true, needsCode: true };
+        }
+        if (isProblem(error) && error.code === "opens_in_app") {
+          return { kind: "signed-out", opensInApp: true };
         }
       } catch {
         // Fall through: it's the same problem for the person.
@@ -106,6 +136,18 @@ export function createSession(baseUrl: string, fetchFn: typeof fetch = fetch) {
       );
     },
 
+    /** For an account with only a name. It works once. onSessionEnded hears if nobody is signed in any more. */
+    addPassword(
+      accountId: string,
+      email: string,
+      password: string,
+      onSessionEnded: () => void,
+    ): Promise<SignInResult> {
+      const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+      const body = { email, password };
+      return accountFrom(own.POST("/api/v1/me/password", { body, ...limit() }));
+    },
+
     /** It never signs out someone else. onSignedOut hears when this person already is. */
     async signOut(
       accountId: string,
@@ -123,6 +165,17 @@ export function createSession(baseUrl: string, fetchFn: typeof fetch = fetch) {
       }
     },
   };
+}
+
+/**
+ * The code in the link that the app on the server's own computer opens. It leaves the address at once, before
+ * the page asks for anything, so it's neither in the history nor on a shared screen.
+ */
+export function takeOneTimeCode(): string {
+  if (window.location.pathname !== "/open") return "";
+  const code = window.location.hash.slice(1);
+  window.history.replaceState(null, "", "/");
+  return code;
 }
 
 type Reply = Promise<{ data?: unknown; error?: unknown; response: Response }>;

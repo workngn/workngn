@@ -103,8 +103,10 @@ export function JoinAsMyself({
         />
       )}
       <p>
-        You'll join as {account.name} ({account.email}). To use another account,
-        sign out first.
+        You'll join as {account.name}
+        {account.email &&
+          ` (${account.email}). To use another account, sign out first`}
+        .
       </p>
       <form onSubmit={submit}>
         <Button type="submit" kind="main" aria-disabled={busy}>
