@@ -40,7 +40,7 @@ Three things are out of our hands:
 
 - **Public channels:** everyone in the workspace.
 - **Private channels and direct messages:** only the people in them. Owners of the workspace get no exception, and neither does anyone through search, the inbox, a copied link or a file's address.
-- **Something private that you can't see looks the same as something that doesn't exist.** The page never says "you may not see this".
+- **Something private that you can't see looks the same as something that doesn't exist.** The page never says "you may not see this". In both cases, it says that you can ask whoever sent you the link.
 - **Projects and tickets:** everyone who sees the project's home channel. A ticket from a thread also needs its thread's channel.
 - **Files:** whoever can see the message that a file belongs to, at that moment.
 - **Workspaces** on the same server share storage space. Membership in one gives you no access to files in another.

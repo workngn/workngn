@@ -37,10 +37,16 @@ export function Home(props: HomeProps) {
           </ul>
         </>
       ) : (
-        <p>
-          Your team talks in channels and tracks work in tickets. Agents can
-          write code for those tickets on a computer you connect.
-        </p>
+        <>
+          <p>
+            Your team talks in channels and tracks work in tickets. Agents can
+            write code for those tickets on a computer you connect.
+          </p>
+          <p>
+            Does your team already have a workspace here? Ask one of its owners
+            for an invite link.
+          </p>
+        </>
       )}
       <DeletedWorkspaces api={api} onRestored={onRestored} />
       <NameForm

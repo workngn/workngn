@@ -104,11 +104,22 @@ export function ChannelPage(props: Props & ChannelChat) {
             ? "You can't see this channel any more"
             : "This channel doesn't exist"}
         </h1>
-        {lost && (
-          <UnfinishedMessage
-            text={chat.outbox.draft({ channelId })?.text}
-            leaving
-          />
+        {lost ? (
+          <>
+            <p>
+              It's private, and you aren't in it. Anyone in the channel can add
+              you.
+            </p>
+            <UnfinishedMessage
+              text={chat.outbox.draft({ channelId })?.text}
+              leaving
+            />
+          </>
+        ) : (
+          <p>
+            The address may be wrong. If somebody sent you the link, ask them: a
+            private channel opens only for the people in it.
+          </p>
         )}
         <p>
           <Link to={`${base}/channels`}>See all channels</Link>

@@ -41,6 +41,7 @@ import {
 import { CantShow, Loading } from "./NotLoaded";
 import { channelNameProblem, nameProblem } from "./nameProblem";
 import type { NewTickets } from "./newTickets";
+import { PerhapsPrivate } from "./PerhapsPrivate";
 import type { ChannelPeopleApi } from "./people";
 import type { ProjectChanges, Typed } from "./projectChanges";
 import { projectPrefix } from "./projectPrefix";
@@ -348,6 +349,7 @@ export function FindProject(
       <div className="projects">
         <title>Project not found – Workngn</title>
         <h1>This project doesn't exist</h1>
+        <PerhapsPrivate what="a project" />
         <p>
           <Link to={`${base}/projects`}>See all projects</Link>
         </p>
