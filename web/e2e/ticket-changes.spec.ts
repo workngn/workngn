@@ -344,3 +344,88 @@ test("changing a ticket fits on a phone", async ({ open }) => {
   await expect(lines(bo)).toHaveCount(2);
   await fits();
 });
+
+for (const noticed of [false, true]) {
+  test(`Bo retries a lost priority himself (browser noticed: ${noticed})`, async ({
+    open,
+  }) => {
+    const { ana, bo } = await startTeam(open, { cable: true });
+    await openTicket(ana, bo);
+    const { page } = bo;
+    const health = "**/api/v1/health";
+    await page.waitForResponse(health);
+    const changes: unknown[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "PATCH" &&
+        /\/tickets\/[^/]+$/.test(request.url())
+      )
+        changes.push(request.postDataJSON());
+    });
+    await bo.loseConnection("now", noticed);
+    await priority(bo).selectOption("High");
+    const error = page.getByText("High wasn't saved");
+    await expect(error).toBeVisible();
+    await expect(priority(bo)).toHaveValue("none");
+    await expect(bo.button("Reload page")).toHaveCount(0);
+    await expect(page.locator('main > [role="status"]')).toContainText(
+      /keeps trying|Trying again/,
+    );
+    await expect(bo.button("Reload page")).toHaveCount(0);
+
+    await bo.getConnectionBack();
+    await page.waitForResponse(health);
+    await expect(error).toBeVisible();
+    expect(changes).toEqual([{ priority: "high" }]);
+    await bo.button("Try again").press("Enter");
+    await expect(priority(ana)).toHaveValue("high");
+    await expect(error).toHaveCount(0);
+    await expect(bo.button("Try again")).toHaveCount(0);
+    expect(changes).toEqual([{ priority: "high" }, { priority: "high" }]);
+  });
+}
+
+test("a new choice or another person's change clears only that field's retry", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await onlyChanges(bo, (route) => route.abort());
+  await priority(bo).selectOption("High");
+  await expect(bo.page.getByText("High wasn't saved")).toBeVisible();
+  await priority(bo).selectOption("Low");
+  await expect(bo.page.getByText("Low wasn't saved")).toBeVisible();
+  await expect(bo.page.getByText("High wasn't saved")).toHaveCount(0);
+  await status(bo).selectOption("Backlog");
+  await expect(bo.button("Try again")).toHaveCount(2);
+  await priority(ana).selectOption("Urgent");
+  await expect(priority(bo)).toHaveValue("urgent");
+  await expect(bo.page.getByText("Low wasn't saved")).toHaveCount(0);
+  await expect(bo.page.getByText("Backlog wasn't saved")).toBeVisible();
+  await expect(bo.button("Try again")).toHaveCount(1);
+});
+
+test("Try again right after the connection is back keeps what Ana chose meanwhile", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { cable: true });
+  await openTicket(ana, bo);
+  await bo.loseConnection("now", false);
+  await priority(bo).selectOption("High");
+  await expect(bo.page.getByText("High wasn't saved")).toBeVisible();
+  const saved = ana.page.waitForResponse(
+    (response) => response.request().method() === "PATCH",
+  );
+  await priority(ana).selectOption("Urgent");
+  expect((await saved).ok()).toBe(true);
+  const changes: unknown[] = [];
+  bo.page.on("request", (request) => {
+    if (request.method() === "PATCH") changes.push(request.postDataJSON());
+  });
+  await bo.getConnectionBack();
+  await bo.button("Try again").click();
+  await expect(priority(bo)).toHaveValue("urgent");
+  await expect(bo.button("Try again")).toHaveCount(0);
+  await expect(priority(ana)).toHaveValue("urgent");
+  expect(changes).toEqual([]);
+});

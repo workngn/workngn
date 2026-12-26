@@ -1,6 +1,10 @@
 import createClient from "openapi-fetch";
 import type { paths } from "./schema.gen";
 
+// A failed fetch can reveal a lost connection before the browser notices.
+export const connection = new EventTarget();
+export class NoReply extends Error {}
+
 /**
  * Sends the described requests. Every request to the server goes through here, so nobody can
  * forget to say whose page it comes from: the ID of the account that the page shows, or null
@@ -22,6 +26,10 @@ export function connect(
     }),
   });
   client.use({
+    onError({ error }) {
+      connection.dispatchEvent(new Event("lost"));
+      return new NoReply("No reply", { cause: error });
+    },
     onResponse({ response }) {
       if (response.status === 401) onSignedOut();
     },

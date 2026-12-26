@@ -93,7 +93,7 @@ export function TicketLabels(props: OfTicketProps) {
   const { ticket, send, api, live, readOnly } = props;
   const { projectId } = ticket;
   const { labels, reload } = useLabels(api, live, projectId);
-  const { chosen, choose, problem } = useChoice(ticket, send);
+  const { chosen, choose, problem, retry, save } = useChoice(ticket, send);
   const [adding, setAdding] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
   if (!labels) return null;
@@ -124,6 +124,19 @@ export function TicketLabels(props: OfTicketProps) {
         )}
       </div>
       {problem && <Note kind="problem">{problem}</Note>}
+      {retry && (
+        <>
+          <Note kind="problem">
+            {retry.map(([id, on]) => {
+              const name =
+                labels.find((one) => one.id === id)?.name ?? "the label";
+              return `${on ? "Adding" : "Removing"} ${name} wasn't saved. `;
+            })}
+            The server can't be reached.
+          </Note>
+          <Button onClick={() => save(retry)}>Try again</Button>
+        </>
+      )}
       {adding && (
         <LabelForm
           api={api}
@@ -152,22 +165,39 @@ function useChoice(ticket: Ticket, send: OfTicketProps["send"]) {
   const waiting = useRef(new Map<string, boolean>());
   const busy = useRef(false);
   const [problem, setProblem] = useState("");
+  type Changes = [string, boolean][];
+  const [retry, setRetry] = useState<Changes>();
   const saved = ticket.labelIds ?? [];
+  const key = [...saved].sort().join(",");
+  const known = useRef(key);
+  useEffect(() => {
+    known.current = key;
+    setRetry(undefined);
+    setProblem("");
+  }, [key]);
   const chosen = [
     ...saved.filter((id) => open.get(id) !== false),
     ...[...open].flatMap(([id, on]) => (on && !saved.includes(id) ? id : [])),
   ];
 
-  async function choose(next: string[]) {
+  function choose(next: string[]) {
+    const changes: Changes = [];
     for (const id of new Set([...chosen, ...next])) {
       const on = next.includes(id);
-      if (on !== chosen.includes(id)) waiting.current.set(id, on);
+      if (on !== chosen.includes(id)) changes.push([id, on]);
     }
-    setOpen((old) => new Map([...old, ...waiting.current]));
+    void save(changes);
+  }
+
+  async function save(changes: Changes) {
+    for (const [id, on] of changes) waiting.current.set(id, on);
+    setOpen((old) => new Map([...old, ...changes]));
+    setRetry(undefined);
     setProblem("");
     if (busy.current) return;
     busy.current = true;
     while (waiting.current.size > 0) {
+      const before = known.current;
       const now = [...waiting.current];
       waiting.current.clear();
       const ids = (on: boolean) =>
@@ -176,7 +206,10 @@ function useChoice(ticket: Ticket, send: OfTicketProps["send"]) {
         addLabelIds: ids(true),
         removeLabelIds: ids(false),
       });
-      if (!result.ok) setProblem(result.message);
+      if (!result.ok && !waiting.current.size && known.current === before) {
+        if (result.unreachable) setRetry(now);
+        else setProblem(result.message);
+      }
       const sent = now.filter(([id]) => !waiting.current.has(id));
       setOpen((old) => {
         const rest = new Map(old);
@@ -186,7 +219,7 @@ function useChoice(ticket: Ticket, send: OfTicketProps["send"]) {
     }
     busy.current = false;
   }
-  return { chosen, choose, problem };
+  return { chosen, choose, problem, retry, save };
 }
 
 type FormProps = {

@@ -12,6 +12,7 @@ import {
   type Messages,
   withHeld,
 } from "./messages";
+import { keepsTrying } from "./NotLoaded";
 import { type HiddenReply, hiddenReplies, type Outbox } from "./outbox";
 import { reactInHistory } from "./reactions";
 import { useTicketCards } from "./TicketText";
@@ -119,7 +120,7 @@ export function ChannelMessages(props: Props) {
       <div className="history" ref={area}>
         {failure && (
           <p className="problem" role="alert">
-            {failure}
+            {keepsTrying(failure)}
           </p>
         )}
         <MessageList

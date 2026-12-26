@@ -1,5 +1,5 @@
 import type { AcceptResult } from "./accept";
-import { connect } from "./api/client";
+import { connect, NoReply } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { AnswerResult, Asking, Decision } from "./asking";
 import { createChanges } from "./changes";
@@ -36,7 +36,12 @@ export type FromThread = Choices &
 export type ThreadTicketResult =
   { ok: true; taken: boolean; ticket?: Ticket } | Failure;
 /** "missing" says that there is no such ticket, at least not for this person. */
-type Failure = { ok: false; message: string; missing?: true };
+type Failure = {
+  ok: false;
+  message: string;
+  missing?: true;
+  unreachable?: true;
+};
 export type TicketList =
   | {
       ok: true;
@@ -234,8 +239,8 @@ export function createTickets(
           ...limit(),
         });
         return isPreview(data) ? { ok: true, preview: data } : failure(error);
-      } catch {
-        return failure();
+      } catch (error) {
+        return ticketFailure(error);
       }
     },
     /** What agents did for a ticket. */
@@ -249,8 +254,8 @@ export function createTickets(
         return Array.isArray(runs) && runs.every(isRun)
           ? { ok: true, runs }
           : failure(error);
-      } catch {
-        return failure();
+      } catch (error) {
+        return ticketFailure(error);
       }
     },
     /** What a run's agent got to read. */
@@ -434,6 +439,12 @@ async function ticketsFrom(
   }
 }
 
+function ticketFailure(error: unknown): Failure {
+  return error instanceof NoReply
+    ? { ...failure(), unreachable: true }
+    : failure();
+}
+
 async function ticketFrom(
   request: Promise<{ data?: unknown; error?: unknown }>,
 ): Promise<TicketResult> {
@@ -448,8 +459,8 @@ async function ticketFrom(
       ...(code === "stop_needs_yes" && { stops: true }),
       ...(code === "changed_meanwhile" && { changed: true }),
     };
-  } catch {
-    return failure();
+  } catch (error) {
+    return ticketFailure(error);
   }
 }
 

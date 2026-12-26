@@ -1,3 +1,4 @@
+import { connection } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { isMessage, type MessageNews } from "./messages";
 
@@ -111,6 +112,7 @@ export function createLive(
   }
 
   function lose() {
+    connection.dispatchEvent(new Event("lost"));
     drop();
     lateTimer ??= setTimeout(() => setLate(true), lateAfter);
     // Half of the pause is random, so that not every page comes back at the same moment.
