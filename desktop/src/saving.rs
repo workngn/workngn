@@ -598,7 +598,8 @@ mod tests {
         let copy = Beside::copy(&half, &to).unwrap();
         let taken = (move_free(&copy.file, &disk.join("d.txt")).is_err(), move_new(&copy.file, &to).is_err(), fs::read_to_string(&to).unwrap());
         drop(copy);
-        tool(&["detach", "-force", disk_text]);
+        // The Mac can still use the disk for a moment. The script tries again, for 30 seconds.
+        assert!(std::process::Command::new(concat!(env!("CARGO_MANIFEST_DIR"), "/eject.sh")).arg(&disk).status().unwrap().success());
         fs::remove_dir_all(folder).unwrap();
         assert!(full.is_err() && new.is_err());
         assert_eq!((kept.unwrap().as_str(), names, fits.unwrap().as_str()), ("older", vec![std::ffi::OsString::from("a.txt")], "new"));

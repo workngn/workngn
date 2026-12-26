@@ -66,9 +66,9 @@ esac
 	}
 }
 
-// Every script that packs, signs or checks an installer goes this way.
+// Every script that packs, signs or checks an installer goes this way, and so do the tests of the app.
 func TestEveryImageIsEjectedByTheHelper(t *testing.T) {
-	for _, pattern := range []string{"../desktop/*.sh", "../desktop/*.mjs", "../.github/*.sh", "../deploy/trial/*.sh"} {
+	for _, pattern := range []string{"../desktop/*.sh", "../desktop/*.mjs", "../desktop/src/*.rs", "../desktop/test/*.mjs", "../desktop/test/*.sh", "../.github/*.sh", "../deploy/trial/*.sh"} {
 		files, err := filepath.Glob(pattern)
 		if err != nil || len(files) == 0 {
 			t.Fatal(pattern, err)
