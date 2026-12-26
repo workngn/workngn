@@ -16,6 +16,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/known"
 	"workbench/internal/mcp"
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/process"
 )
 
@@ -74,7 +75,7 @@ func Start(at Place, p Program) (*Running, error) {
 			env = append(env, name+"="+value)
 		}
 	}
-	program, err := process.Start(process.Command{Helper: at.Helper, Run: at.Run, Record: at.Record, Path: p.Path, Args: p.Args, Env: env, Folder: home, Grace: grace, Longest: at.Longest})
+	program, err := process.Start(process.Command{Helper: at.Helper, Area: area.None, Run: at.Run, Record: at.Record, Path: p.Path, Args: p.Args, Env: env, Folder: home, Grace: grace, Longest: at.Longest})
 	if err != nil {
 		return nil, err
 	}

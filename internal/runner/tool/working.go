@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/process"
 )
 
@@ -96,10 +97,11 @@ const mostInbox = 100 // more than the server ever sends to one run
 // RecordPath is where a run's list of programs is, for process.CleanUp after a crash.
 func RecordPath(folder string) string { return filepath.Join(folder, "processes.json") }
 
-// Launch starts the program of a tool for a job that the tool's package has checked. home is the person's
+// Launch starts the program of a tool for a job that the tool's package has checked. closed says
+// what closes the program off, see the package area. home is the person's
 // home folder, which nobody else sees. If it returns an error, nothing runs, except if PerhapsStarted says
 // otherwise.
-func Launch(t Tool, job Job, home string, arguments, environment []string, language Language) (Run, error) {
+func Launch(t Tool, job Job, closed area.Kind, home string, arguments, environment []string, language Language) (Run, error) {
 	if err := OnlyPretend(job.Program); err != nil {
 		return nil, err
 	}
@@ -108,7 +110,7 @@ func Launch(t Tool, job Job, home string, arguments, environment []string, langu
 		hide.add(job.APIKey())
 	}
 	program, err := process.Start(process.Command{
-		Helper: job.Helper, Run: job.Run, Record: RecordPath(job.Folder),
+		Helper: job.Helper, Area: closed, Run: job.Run, Record: RecordPath(job.Folder),
 		Path: job.Program, Args: arguments, Env: environment, Folder: job.Copy, Folders: []string{job.Temp}, Grace: grace,
 		Longest: job.Time + 2*grace, // we stop it earlier, unless something froze us
 	})

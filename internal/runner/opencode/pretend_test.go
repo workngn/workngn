@@ -4,6 +4,7 @@ package opencode
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -52,6 +53,8 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	case name == "srt":
 		os.Exit(sandboxed())
+	case name == "node":
+		os.Exit(besides())
 	case name == "opencode":
 		(&pretend{in: bufio.NewReader(os.Stdin)}).play()
 		os.Exit(0)
@@ -80,7 +83,7 @@ func pretendPrograms() (err error) {
 	if err != nil {
 		return err
 	}
-	for _, name := range []string{"srt", "opencode", "other-0.0.83", "other-0.0.85", "other-2.6.6", "other-2.7.0"} {
+	for _, name := range []string{"srt", "opencode", "node", "other-0.0.83", "other-0.0.85", "other-2.6.6", "other-2.7.0"} {
 		err = errors.Join(err, os.Symlink(self, filepath.Join(pretends, name)))
 	}
 	if runtime.GOOS == "linux" { // it needs these to be there, and nothing runs them
@@ -149,6 +152,22 @@ func sandboxed() int {
 		return max(cmd.ProcessState.ExitCode(), 0)
 	}
 	return 0
+}
+
+// besides plays Node with our script for the area. It says in a file what it got, and goes on as Sandbox Runtime.
+func besides() int {
+	var rules string
+	var probe []string
+	script, err := os.ReadFile(os.Args[1])
+	if err != nil || !bytes.Equal(script, areaScript) || json.Unmarshal([]byte(os.Args[4]), &rules) != nil || json.Unmarshal([]byte(os.Args[5]), &probe) != nil {
+		fmt.Fprintln(os.Stderr, "wrong start")
+		return 2
+	}
+	if err := os.WriteFile(filepath.Join(filepath.Dir(os.Args[1]), "besides"), []byte(rules+"\n"+probe[len(probe)-2]), 0o600); err != nil {
+		return 2
+	}
+	os.Args = append([]string{"srt", "--settings", os.Args[3]}, os.Args[6:]...)
+	return sandboxed()
 }
 
 type pretend struct {

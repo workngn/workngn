@@ -18,6 +18,7 @@ import (
 	"strings"
 	"time"
 
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/process"
 )
 
@@ -49,7 +50,7 @@ func Ask(ctx context.Context, helper, env []string, path string, words ...string
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	program, err := process.Start(process.Command{
-		Helper: helper, Run: "check-" + rand.Text(), Record: filepath.Join(folder, "processes.json"),
+		Helper: helper, Area: area.Light, Run: "check-" + rand.Text(), Record: filepath.Join(folder, "processes.json"),
 		Path: path, Args: words, Env: env, Folder: place, Longest: 2 * limit, // we end it earlier, unless something froze us
 	})
 	if err != nil {

@@ -14,6 +14,7 @@ import (
 	"runtime"
 	"slices"
 
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/programs"
 	"workbench/internal/runner/tool"
@@ -167,5 +168,5 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 	if job.APIKey != nil {
 		env = append(env, "ANTHROPIC_API_KEY="+job.APIKey())
 	}
-	return tool.Launch(t, job.Job, home, arguments, env, language{job})
+	return tool.Launch(t, job.Job, area.Its, home, arguments, env, language{job})
 }

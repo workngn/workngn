@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"workbench/internal/prices"
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/programs"
 	"workbench/internal/runner/tool"
@@ -157,7 +158,7 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 	if err := os.WriteFile(filepath.Join(job.home, "config.toml"), []byte(toml(job.wanted)), 0o600); err != nil {
 		return nil, err
 	}
-	return tool.Launch(t, job.Job, home, []string{"app-server", "--strict-config"}, environment(os.Getenv, job.home, job.Temp), &language{job: job})
+	return tool.Launch(t, job.Job, area.Its, home, []string{"app-server", "--strict-config"}, environment(os.Getenv, job.home, job.Temp), &language{job: job})
 }
 
 func noPrice(model string) error {

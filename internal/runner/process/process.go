@@ -24,6 +24,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"workbench/internal/runner/area"
 )
 
 // Label is the name of the environment variable that marks every program of a run.
@@ -43,6 +45,8 @@ var ErrHelperLost = errors.New("the helper ended before the program started")
 // Command says what to start.
 type Command struct {
 	Helper []string // the runner's own program, with the arguments that make it call Helper
+	// Area says what keeps the program away from a Workngn that runs on this computer. Without it, nothing starts.
+	Area   area.Kind
 	Run    string   // the run's ID, which nothing else uses
 	Record string   // the file for the list. It must not exist yet
 	Path   string   // the program, as an absolute path
