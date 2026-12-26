@@ -406,6 +406,37 @@ test("an agent uses a connected tool, and people see every call", async ({
     /Called.*Sentry: delete_project.*done, allowed by Ana/,
   ]);
 
+  fake.answerNextCall(null);
+  expect(await laptop.use("sentry_list_errors", { project: "store" })).toBe(
+    "There was no clear answer, so nobody knows if this happened. Check before you try it again. If you can't check, go on without trying again.",
+  );
+  fake.answerNextCall({
+    isError: true,
+    content: [{ type: "text", text: "Project archived" }],
+  });
+  expect(await laptop.use("sentry_list_errors", { project: "old" })).toBe(
+    "The tool says that it didn't work: Project archived",
+  );
+  await expect(
+    work(ana)
+      .getByRole("list", { name: /wanted from connected tools/ })
+      .getByRole("listitem"),
+  ).toHaveText(
+    [
+      /Called.*Sentry: list_errors {"project":"shop"}.*done/,
+      /Called.*Sentry: delete_project.*done, allowed by Ana/,
+      /Called.*Sentry: list_errors {"project":"store"}.*we don't know if this happened/,
+      /Called.*Sentry: list_errors {"project":"old"}.*didn't work/,
+    ],
+    { timeout: 15_000 },
+  );
+  expect(fake.calls()).toEqual([
+    "list_errors",
+    "delete_project",
+    "list_errors",
+    "list_errors",
+  ]);
+
   // Whoever removes the tool hears who uses it. The run keeps it.
   await openTools(ana);
   await expect(

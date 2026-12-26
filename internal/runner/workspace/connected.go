@@ -123,7 +123,7 @@ var refusals = map[api.ToolCallReason]string{
 
 const waits = "A person has to allow this first. It's stored exactly as you sent it, and nothing was sent yet. End now: say in one sentence what you need it for, and do nothing else. After the decision you go on with the same files, and hear what came of it."
 
-const noClearEnd = "There was no clear answer, so nobody knows if this happened. Don't try it again. Go on with your work."
+const noClearEnd = "There was no clear answer, so nobody knows if this happened. Check before you try it again. If you can't check, go on without trying again."
 
 // use makes one call. The text is for the agent.
 func (c *Connected) use(ctx context.Context, action Action, arguments json.RawMessage) (text string, ok bool) {

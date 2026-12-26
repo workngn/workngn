@@ -326,7 +326,7 @@ func (t *talk) ours(text []byte) (got mcp.Message, err error) {
 	if got.Error != nil && (len(got.ID) == 0 || string(got.ID) == "null") {
 		return got, nil // it couldn't even read which question it was
 	}
-	if json.Unmarshal(got.ID, &number) != nil || number != t.number || (got.Result == nil) == (got.Error == nil) {
+	if json.Unmarshal(got.ID, &number) != nil || number != t.number || (got.Result == nil) == (got.Error == nil) || string(got.Result) == "null" {
 		return mcp.Message{}, errNotOurs
 	}
 	return got, nil

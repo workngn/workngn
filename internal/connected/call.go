@@ -34,6 +34,11 @@ const (
 	Unknown End = "unknown" // it was sent, and there is no clear answer
 )
 
+// SetCallLimitForTest shortens the wait for a pretend tool before a test makes calls.
+func (s *Service) SetCallLimitForTest(limit time.Duration) {
+	s.client.callLimit = limit
+}
+
 // Call makes one call, and never a second time. The caller has written it down and checked every right. The
 // text is for the agent: what the tool said, without the key.
 func (s *Service) Call(ctx context.Context, workspaceID string, call Call) (End, string) {
@@ -132,7 +137,7 @@ func (c client) call(ctx context.Context, to target, call Call) (end End, text s
 const (
 	notUsable  = "The tool can't be used any more. Go on without it."
 	notReached = "The tool can't be reached. Nothing was done. Go on without it."
-	notKnown   = "There was no clear answer, so nobody knows if this happened. Don't try it again. Go on with your work."
+	notKnown   = "There was no clear answer, so nobody knows if this happened. Check before you try it again. If you can't check, go on without trying again."
 )
 
 func headersFor(call Call) http.Header {
