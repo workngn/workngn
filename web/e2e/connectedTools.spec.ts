@@ -443,6 +443,9 @@ test("an agent uses a connected tool, and people see every call", async ({
     page.getByText("Used right now by Claude on PAY-1"),
   ).toBeVisible();
   await button("Remove Sentry").click();
+  await expect(
+    page.getByText("Remove Sentry for everyone in this workspace?"),
+  ).toBeVisible();
   await expect(button("Remove and delete key now")).toBeVisible();
   await button("Remove Sentry").click();
   await expect(

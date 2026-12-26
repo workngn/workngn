@@ -32,9 +32,12 @@ test("Ana takes a password in her agent's instructions out of its earlier runs",
   // While the run works, the text stays.
   await openAgents(ana);
   await link(ana, "Claude").click();
-  const take = ana.button("Take out of earlier runs");
+  const take = ana.button("Delete instructions from earlier runs");
   await take.click();
   await expect(ana.button("Keep them")).toBeFocused();
+  await expect(main(ana)).toContainText(
+    "Delete the instructions of Claude from all its earlier runs for everyone? You can't undo this.",
+  );
   await take.click();
   await expect(main(ana)).toContainText("This agent has a run that isn't over");
   await expect(work(bo).getByText(words)).toBeVisible();
@@ -53,7 +56,7 @@ test("Ana takes a password in her agent's instructions out of its earlier runs",
 
   // Bo's open page hears it, and still shows everything else.
   await expect(work(bo)).toContainText(
-    "Ana took this text out of earlier runs on",
+    "Ana deleted these instructions from earlier runs on",
   );
   await expect(work(bo).getByText(words)).toHaveCount(0);
   await expect(work(bo).getByText("Paying fails").first()).toBeVisible();
@@ -62,5 +65,7 @@ test("Ana takes a password in her agent's instructions out of its earlier runs",
   await openAgents(bo);
   await link(bo, "Claude").click();
   await expect(main(bo)).toContainText(words); // the agent keeps what it has now
-  await expect(bo.button("Take out of earlier runs")).toHaveCount(0);
+  await expect(bo.button("Delete instructions from earlier runs")).toHaveCount(
+    0,
+  );
 });

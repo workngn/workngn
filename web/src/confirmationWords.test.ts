@@ -33,13 +33,13 @@ test("leaving and removing someone explain whose work is affected", () => {
 test("taking back a folder stops work but keeps the files", () => {
   const words = removeFolder("web-app", "Mac");
   expect(words).toContain("web-app on Mac");
-  expect(words).toContain("Active runs stop");
-  expect(words).toContain("queued runs wait");
+  expect(words).toContain("Working runs stop");
+  expect(words).toContain("waiting runs still need approval");
   expect(words).toContain("files stay");
 });
 
-test("archiving stops even queued runs", () => {
-  expect(archiveAgent("Claude")).toContain("Active and queued runs stop");
+test("archiving stops even waiting runs", () => {
+  expect(archiveAgent("Claude")).toContain("Working and waiting runs stop");
   expect(archiveAgent("Claude")).toContain("restore");
 });
 
@@ -53,4 +53,9 @@ test("disconnecting stops work and ends folder approvals", () => {
 test("deleting a message also deletes its files and reactions", () => {
   expect(deleteMessage).toContain("its files and reactions");
   expect(deleteMessage).toContain("can't undo");
+});
+
+test("deleting a message tells everyone what stays", () => {
+  expect(deleteMessage).toContain("for everyone");
+  expect(deleteMessage).toContain("Replies stay");
 });

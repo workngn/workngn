@@ -16,7 +16,7 @@ The agent's name, state and owner are at the top, along with "Edit agent" for th
 
 ## What a run costs
 
-**A waiting run doesn't use Claude Code.** Running Claude Code through Workngn requires an API key. Being signed in to Claude Code on your computer, for example with a subscription, isn't enough. The key belongs to the owner of the computer, who pays for its use even when somebody else starts a shared agent.
+**A waiting run doesn't use Claude Code.** Running Claude Code through Workngn requires a key from Anthropic, which it calls an API key. Being signed in to Claude Code on your computer, for example with a subscription, isn't enough. The key belongs to the owner of the computer, who pays for its use even when somebody else starts a shared agent.
 
 You don't need a key yet, and this version can't save one. Never write the key into a command, a message or an agent's instructions.
 

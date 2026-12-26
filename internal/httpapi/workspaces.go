@@ -122,7 +122,7 @@ func (s server) DecideExample(w http.ResponseWriter, r *http.Request, _ string) 
 		return
 	}
 	if !body.Decision.Valid() {
-		writeJSON(w, http.StatusBadRequest, api.Problem{Code: api.InvalidRequest, Message: "The decision must be accepted or sent_back."})
+		writeJSON(w, http.StatusBadRequest, api.Problem{Code: api.InvalidRequest, Message: "Choose Accept result or Send back."})
 		return
 	}
 	err := s.workspaces.DecideExample(r.Context(), workspaceOf(r).ID, accountOf(r).ID, workspaces.Example(body.Decision))

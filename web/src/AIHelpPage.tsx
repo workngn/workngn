@@ -161,7 +161,7 @@ function Services({ api, live }: { api: AI; live: Live }) {
           : old,
       ),
     );
-    setMessage(`You removed ${service.name}. Its key is deleted here.`);
+    setMessage(`You removed ${service.name}. Any saved key is deleted here.`);
     // The button that had the focus is gone, unless the person went on to something else.
     if (document.activeElement === document.body) heading.current?.focus();
   }
@@ -457,7 +457,7 @@ export function removeWords(
     company === "compatible"
       ? ""
       : ` The key itself still works until you delete it at ${name}.`;
-  return `Remove ${name}? Workngn deletes its key and can't ask it any more.${off}${still}`;
+  return `Remove ${name} for everyone in this workspace? Workngn deletes any saved key for good.${off}${still} To use it again, connect it again.`;
 }
 
 /** Puts a model in the place of the old one with its name. */
@@ -723,7 +723,7 @@ function PriceForm(props: PriceProps) {
             formNoValidate
             aria-disabled={busy}
           >
-            Forget this price
+            Remove custom price
           </Button>
         </Buttons>
       )}

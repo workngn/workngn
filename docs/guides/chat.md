@@ -36,7 +36,7 @@ In "All direct messages", type parts of names in any order to find a conversatio
 - **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB, and a message can have up to 10 files. Up to 20 files can wait to be sent, over all your workspaces on the server. Only people who can see the message can open its files.
 - **Reactions.** Answer a message with an emoji.
 - **Links to a message.** Choose "Copy link" on a message or a reply, and paste the link anywhere. In a message it shows where the other one is, such as "Message in # shop". A link gives nobody access: only people who can already see the message can open it, and everyone else reads just the address.
-- **Edit and delete.** You can change or delete your own messages, unless the channel is archived. Owners of the workspace can also delete other people's messages in places that they can see. An edited message says so. If you changed the same message in another tab, you see both texts and choose one.
+- **Edit and delete.** You can change or delete your own messages, unless the channel is archived. Owners of the workspace can also delete other people's messages in places that they can see. Deleting a message also deletes its files and reactions for everyone. Replies stay. You can't undo this. An edited message says so. If you changed the same message in another tab, you see both texts and choose one.
 - **Not sent.** If the connection breaks, messages go out in order when it comes back. If the server refuses one or it waits more than 12 hours, open the place marked "Not sent" and choose "Try again".
 
 ## Threads

@@ -84,3 +84,8 @@ test("an earlier title shows signs that nobody could see", () => {
     "changed the title from “Pay[U+200B]” to “Pay”",
   );
 });
+
+test("history explains a change even if the status is new to this page", () => {
+  const change = line(1, { field: "status", from: "todo", to: "new_state" });
+  expect(describeChange(change)).toBe("changed the status");
+});

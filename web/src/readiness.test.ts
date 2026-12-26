@@ -74,19 +74,19 @@ test("a version that can't use Claude Code yet sends nobody to check it again", 
   );
 });
 
-test("the API key", () => {
+test("the key", () => {
   const good = "Git and Claude Code 2.1.400 are installed. ";
   for (const key of ["there", "unsupported", undefined]) {
     expect(said(but({ key }))).toBe(`${good}Checked 14:02`);
   }
   expect(said(but({ key: "missing" }))).toBe(
-    `${good}There's no API key for Claude Code yet. To save one, type this on the computer: workngn-runner key Checked 14:02`,
+    `${good}There's no key for Claude Code yet. To save one, type this on the computer: workngn-runner key Checked 14:02`,
   );
   for (const key of ["unknown", "locked"]) {
     expect(said(but({ key }))).toContain("couldn't check whether");
   }
   expect(said(but({ state: "missing", key: "missing" }))).toMatch(
-    /didn't find Claude Code\. There's no API key/,
+    /didn't find Claude Code\. There's no key/,
   );
 });
 
@@ -158,7 +158,7 @@ test("a check announces the result or the first problem in one sentence", () => 
     "Git 2.30.0 is too old.",
   );
   expect(result(but({ key: "missing" }))).toBe(
-    "There's no API key for Claude Code yet.",
+    "There's no key for Claude Code yet.",
   );
   expect(result(but({ state: "tooOld", version: "2.1.99" }))).toBe(
     "Claude Code 2.1.99 is too old.",

@@ -381,7 +381,7 @@ export function Parts() {
               <Step name="Approve a folder for a project" state="later">
                 <p>Nobody reads this yet.</p>
               </Step>
-              <Step name="Save an API key for Claude Code" state="later" />
+              <Step name="Save a key for Claude Code" state="later" />
             </Steps>
           </Card>
         </div>

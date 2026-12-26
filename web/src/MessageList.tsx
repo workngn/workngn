@@ -165,7 +165,7 @@ export function MessageList(props: Props) {
                 <Discard
                   label="Discard"
                   about={messageStart(entry)}
-                  question="Discard this unsent message?"
+                  question="Discard this unsent message and its files?"
                   keep="Keep message"
                   confirm="Discard message"
                   buttonRef={backToWriter}

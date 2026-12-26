@@ -212,7 +212,7 @@ test("a run that ended badly says why", () => {
   );
   expect(
     runWords({ ...failed, reason: "no-key" }, agent, "PAY-1", "me", []),
-  ).toContain("no API key for Claude Code");
+  ).toContain("no key for Claude Code");
   expect(
     runWords({ ...failed, reason: "own-workngn" }, agent, "PAY-1", "me", []),
   ).toContain("its computer has a Workngn of its own");

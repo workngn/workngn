@@ -197,9 +197,12 @@ test("Bo comments on a line, and Ana sends the result back with it", async ({
   await comments(ana)
     .getByRole("listitem")
     .filter({ hasText: "A mistake" })
-    .getByRole("button", { name: "Delete" })
+    .getByRole("button", { name: "Remove your comment" })
     .click();
-  await ana.button("Delete comment").click();
+  await expect(comments(ana)).toContainText(
+    "Remove this comment for everyone? You can't undo this.",
+  );
+  await ana.button("Remove comment").click();
   await expect(ana.heading("Comments")).toBeFocused();
   await expect(comments(bo)).not.toContainText("A mistake");
 

@@ -61,7 +61,7 @@ test("a computer that is offline", () => {
     "next: Bring the computer online: workngn-runner run",
     "done: Install Git and Claude Code",
     "done: Approve a folder for a project",
-    "done: Save an API key for Claude Code",
+    "done: Save a key for Claude Code",
   ]);
 });
 
@@ -133,9 +133,9 @@ test("inside the app, nobody is sent to a terminal", () => {
 test("the key comes last, and only if the runner can keep one", () => {
   const missing = but({ key: "missing" });
   expect(steps(missing)[4]).toBe(
-    "next: Save an API key for Claude Code: workngn-runner key",
+    "next: Save a key for Claude Code: workngn-runner key",
   );
-  expect(steps(missing, [])[4]).toBe("later: Save an API key for Claude Code");
+  expect(steps(missing, [])[4]).toBe("later: Save a key for Claude Code");
   expect(steps(but({ key: "unknown" }))[4]).toMatch(/^next/);
   expect(steps(but({ key: "unsupported" }))).toEqual([]);
 });

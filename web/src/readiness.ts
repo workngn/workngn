@@ -210,7 +210,7 @@ export function keyLine(
   switch (state) {
     case "missing":
       return {
-        text: "There's no API key for Claude Code yet. To save one, type this on the computer:",
+        text: "There's no key for Claude Code yet. To save one, type this on the computer:",
         command: `${runner} key`,
       };
     case "there":
@@ -219,7 +219,7 @@ export function keyLine(
       return undefined;
     default:
       return {
-        text: "We couldn't check whether there's an API key. Check again.",
+        text: "We couldn't check whether there's a key. Check again.",
       };
   }
 }

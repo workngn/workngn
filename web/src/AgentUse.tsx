@@ -81,7 +81,9 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
                   title="By coding tool"
                   lines={use.tools}
                   nameOf={({ name }) =>
-                    toolNames[name as keyof typeof toolNames] ?? name
+                    Object.hasOwn(toolNames, name)
+                      ? toolNames[name as keyof typeof toolNames]
+                      : "Unknown coding tool"
                   }
                 />
                 <Lines

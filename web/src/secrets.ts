@@ -66,7 +66,7 @@ export const goneWords = (
   whose: "Its" | "Its agents'" | "Your agents'" | "Their agents'",
 ) =>
   workspace.agentSecrets
-    ? ` ${whose} secrets are deleted. A computer could still have a copy, so also replace them at their websites.`
+    ? ` ${whose} secrets are deleted. Nobody can bring them back here. A computer could still have a copy, so also replace them at their websites.`
     : "";
 
 const isSecret = (value: unknown): value is Secret =>

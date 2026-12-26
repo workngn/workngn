@@ -82,8 +82,8 @@ export function ThisBrowser(props: {
         )}
         {props.permission === "insecure" && (
           <Note>
-            Browsers show notifications only over HTTPS, and this server uses
-            plain HTTP.
+            This connection isn't secure. Open Workngn at an address that starts
+            with https:// to get browser notifications.
           </Note>
         )}
         {props.permission === "missing" && (

@@ -114,7 +114,7 @@ export function beforeWork(
   if (key || coding?.key === "there") {
     steps.push({
       kind: "key",
-      name: `Save an API key for ${toolNames[tool]}`,
+      name: `Save a key for ${toolNames[tool]}`,
       done: !key,
       lines: key ? [key] : [],
       page: "computers",

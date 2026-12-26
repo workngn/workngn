@@ -39,7 +39,7 @@ export function AgentTakeOut({ agent, api }: { agent: Agent; api: Agents }) {
             send={() => api.takeInstructionsOut(agent.id)}
             onDone={() => close(true)}
           >
-            Take out of earlier runs
+            Delete instructions from earlier runs
           </SendButton>
         </Question>
       ) : (
@@ -51,7 +51,7 @@ export function AgentTakeOut({ agent, api }: { agent: Agent; api: Agents }) {
               setAsking(true);
             }}
           >
-            Take out of earlier runs
+            Delete instructions from earlier runs
           </Button>
         </div>
       )}

@@ -51,7 +51,9 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   const remove = bo.button("Remove the folder for APP");
   await remove.click();
   await expect(bo.button("Keep approval")).toBeFocused();
-  await expect(main(bo)).toContainText("Active runs stop and queued runs wait");
+  await expect(main(bo)).toContainText(
+    "Working runs stop and waiting runs still need approval",
+  );
   await expect(main(bo)).toContainText("The files stay on the computer.");
   await fits(bo);
   await bo.page.keyboard.press("Escape");
