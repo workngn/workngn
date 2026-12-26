@@ -91,6 +91,7 @@ import { useNotices } from "./useNotices";
 import { useProjects } from "./useProjects";
 import { useReturn } from "./useReturn";
 import { WorkspaceSettings } from "./WorkspaceSettings";
+import { WorkspaceName, WorkspaceTitle } from "./WorkspaceTitle";
 import { createWhoToName, WhoToNameContext } from "./whoToName";
 import type { Workspace, Workspaces } from "./workspaces";
 
@@ -245,7 +246,9 @@ export function WorkspaceArea(props: Props) {
       ),
     [workspace.id, accountId, onSessionEnded],
   );
+  const workspaceName = props.others.length ? workspace.name : undefined;
   useNotices({
+    workspaceName,
     base,
     workspaceId: workspace.id,
     accountId,
@@ -294,6 +297,14 @@ export function WorkspaceArea(props: Props) {
   );
   const visible = projects.result?.ok ? projects.result.projects : undefined;
   const location = useLocation();
+  useEffect(() => {
+    if (workspaceName)
+      remembered.savePlace(
+        { accountId, workspaceId: workspace.id },
+        location.pathname + location.search,
+        location.state,
+      );
+  }, [accountId, workspace.id, workspaceName, location]);
   useEffect(() => {
     if (!visible) return;
     cards.setProjects(visible);
@@ -623,13 +634,22 @@ export function WorkspaceArea(props: Props) {
     live,
     unread,
   };
+  const last =
+    workspaceName &&
+    (location.pathname === base || location.pathname === `${base}/`)
+      ? remembered.lastPlace({ accountId, workspaceId: workspace.id })
+      : undefined;
   const pages = (
     <Routes>
       <Route
         index
         element={
           <Navigate
-            to={general ? `${base}/c/${general.id}` : `${base}/channels`}
+            state={last?.state}
+            to={
+              last?.to ??
+              (general ? `${base}/c/${general.id}` : `${base}/channels`)
+            }
             replace
           />
         }
@@ -782,7 +802,7 @@ export function WorkspaceArea(props: Props) {
             members={members}
             inside={people.list}
             {...projectProps}
-            changes={props.unsaved.projectChanges}
+            changes={props.unsaved.projectChanges(workspace.id)}
             tickets={tickets}
             newTickets={newTickets}
             live={live}
@@ -936,7 +956,7 @@ export function WorkspaceArea(props: Props) {
           ) : (
             // Also for an owner who becomes a member while this is open.
             <div className="stack">
-              <title>Workspace settings – Workngn</title>
+              <WorkspaceTitle>Workspace settings</WorkspaceTitle>
               <h1>Workspace settings</h1>
               <OnlyOwners
                 workspace={workspace}
@@ -1014,16 +1034,18 @@ export function WorkspaceArea(props: Props) {
                 >
                   <PictureConnection value={connection}>
                     <Confirmations outbox={outbox}>
-                      <InboxStrip
-                        base={base}
-                        workspaceId={workspace.id}
-                        accountId={accountId}
-                        mark={inbox?.mark}
-                        live={live}
-                        onSessionEnded={onSessionEnded}
-                      >
-                        {pages}
-                      </InboxStrip>
+                      <WorkspaceName value={workspaceName}>
+                        <InboxStrip
+                          base={base}
+                          workspaceId={workspace.id}
+                          accountId={accountId}
+                          mark={inbox?.mark}
+                          live={live}
+                          onSessionEnded={onSessionEnded}
+                        >
+                          {pages}
+                        </InboxStrip>
+                      </WorkspaceName>
                     </Confirmations>
                   </PictureConnection>
                 </RunTextsContext>

@@ -170,14 +170,14 @@ test("a text that turns out to be saved isn't kept", () => {
 test("a changed project waits for its writer, and only for them", () => {
   const unsaved = createUnsaved();
   const bo = unsaved.of("bo");
-  bo.projectChanges.edit("web", { name: "Website" });
+  bo.projectChanges("a").edit("web", { name: "Website" });
   bo.leave([]);
   expect(bo.isEmpty()).toBe(false);
-  expect(unsaved.of("ana").projectChanges.read("web")).toEqual({});
-  expect(unsaved.of("bo").projectChanges.read("web")).toEqual({
+  expect(unsaved.of("ana").projectChanges("a").read("web")).toEqual({});
+  expect(unsaved.of("bo").projectChanges("a").read("web")).toEqual({
     name: "Website",
   });
-  bo.projectChanges.edit("web", { name: undefined });
+  bo.projectChanges("a").edit("web", { name: undefined });
   expect(bo.isEmpty()).toBe(true);
 });
 

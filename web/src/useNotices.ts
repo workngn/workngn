@@ -11,13 +11,14 @@ import {
   isAt,
   manyNotice,
   noticeFor,
-  withoutText,
+  workspaceNotice,
 } from "./teller";
 import { isWatched } from "./useReading";
 
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
   workspaceId: string;
+  workspaceName?: string;
   accountId: string;
   channels: Channel[];
   conversations: Conversation[];
@@ -57,13 +58,19 @@ export function useNotices(props: Props) {
         latest.current.conversations.some(({ id }) => id === channelId),
       noticeFor: (item) => {
         const { channels, conversations } = latest.current;
-        const notice = noticeFor(item, base, channels, conversations);
-        return choice?.hideText ? withoutText(notice) : notice;
+        return noticeFor(item, base, channels, conversations);
       },
       manyNotice: (count) => manyNotice(count, base),
       claim: (ids) => claim({ accountId, workspaceId }, ids, () => isHere),
       show: (notice) =>
-        showNotice(notice, (page) => latest.current.navigate(page)),
+        showNotice(
+          workspaceNotice(
+            notice,
+            latest.current.workspaceName,
+            !!choice?.hideText,
+          ),
+          (page) => latest.current.navigate(page),
+        ),
       wait: () => new Promise((resolve) => setTimeout(resolve, pause)),
     });
     const unsubscribe = live.subscribe((news) => {

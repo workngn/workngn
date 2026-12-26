@@ -26,7 +26,7 @@ import {
 import { exampleName } from "./ExamplePage";
 import { loadHealth } from "./health";
 import { oldSince, oldText, watchOld } from "./lastSeen";
-import { newsOf } from "./menuFacts";
+import { namedPlace, newsOf } from "./menuFacts";
 import { keepsTrying } from "./NotLoaded";
 import { focusOnTitle, opensPage, skipToPage, useNewPage } from "./newPage";
 import { unreachable } from "./replies";
@@ -131,9 +131,10 @@ export function Frame(props: Props) {
   const menu = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
   const { menuOpen, setMenuOpen, lastVisit } = props.phoneMenu;
-  const { place, waiting, unread, unsent } = useMenuFacts(menu);
   const open = useMatch("/w/:workspaceId/*")?.params.workspaceId;
   const workspace = workspaces.find((one) => one.id === open);
+  const workspaceName = workspaces.length > 1 ? workspace?.name : undefined;
+  const { place, waiting, unread, unsent } = useMenuFacts(menu, workspaceName);
 
   function closeMenu() {
     setMenuOpen(false);
@@ -272,7 +273,7 @@ export function Frame(props: Props) {
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Escape and the Menu button close it too */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
       <div className="w-phone-shade" onClick={closeMenu} />
-      <main id="page" inert={menuOpen}>
+      <main id="page" inert={menuOpen} aria-label={workspaceName}>
         <div role="status" ref={status}>
           {old !== undefined ? (
             <p className="problem">{oldText(old)}</p>
@@ -326,7 +327,10 @@ const narrowScreen = "(max-width: 48rem)"; // as in design/parts.css
  * whether something is new, and whether a message wasn't sent. It reads them from the menu itself, so each team's rows count
  * without telling the frame.
  */
-function useMenuFacts(menu: { current: HTMLElement | null }) {
+function useMenuFacts(
+  menu: { current: HTMLElement | null },
+  workspace?: string,
+) {
   const [facts, setFacts] = useState({
     place: "",
     waiting: 0,
@@ -345,8 +349,10 @@ function useMenuFacts(menu: { current: HTMLElement | null }) {
           extra.remove();
       }
       // Search, for example, has no line in the menu. Then the page's own title names it.
-      const place =
-        row?.textContent?.trim() || document.title.replace(/ – Workngn$/, "");
+      const label = row?.textContent?.trim();
+      const place = label
+        ? namedPlace(label, workspace)
+        : document.title.replace(/ – Workngn$/, "");
       const { waiting, unread } = newsOf(
         [...list.querySelectorAll(".w-row")].map((line) => ({
           unread: line.classList.contains("w-row-unread"),
@@ -380,7 +386,7 @@ function useMenuFacts(menu: { current: HTMLElement | null }) {
       characterData: true,
     });
     return () => watch.disconnect();
-  }, [menu]);
+  }, [menu, workspace]);
   return facts;
 }
 

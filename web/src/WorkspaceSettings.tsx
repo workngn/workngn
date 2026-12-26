@@ -4,6 +4,7 @@ import { Card } from "./design";
 import { ExportWorkspace } from "./ExportWorkspace";
 import { NameForm } from "./NameForm";
 import { useHealth } from "./useHealth";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import type { Workspace, Workspaces } from "./workspaces";
 
 type Props = {
@@ -23,7 +24,7 @@ export function WorkspaceSettings(props: Props) {
   const navigate = useNavigate();
   return (
     <div className="stack">
-      <title>Workspace settings – Workngn</title>
+      <WorkspaceTitle>Workspace settings</WorkspaceTitle>
       <h1>Workspace settings</h1>
       <Card>
         <section className="invite">

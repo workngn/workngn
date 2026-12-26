@@ -28,6 +28,7 @@ import type { Run, RunList, Ticket, TicketResult, Tickets } from "./tickets";
 import { newer } from "./tickets";
 import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import { notOnBranch, workWords } from "./workWords";
 import "./changes.css";
 
@@ -111,7 +112,7 @@ function ChangesOfRun(props: RunProps) {
   if (!run)
     return (
       <div className="changes-page">
-        <title>{`Run not found – Workngn`}</title>
+        <WorkspaceTitle>Run not found</WorkspaceTitle>
         <p>{back}</p>
         <ErrorState align="left" title="This run doesn't exist" level={2}>
           {name} has no run with this number.
@@ -170,7 +171,7 @@ function ReadRun(
   const from = runs.find((one) => one.number === run.continues);
   return (
     <div className="changes-page">
-      <title>{`Changes in ${name} – Workngn`}</title>
+      <WorkspaceTitle>{`Changes in ${name}`}</WorkspaceTitle>
       <div className="changes-top">
         <p>{props.back}</p>
         <h1>What {run.agent.name} changed</h1>

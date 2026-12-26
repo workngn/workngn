@@ -15,6 +15,7 @@ import type { Live } from "./live";
 import { focusOnTitle } from "./newPage";
 import { type Owner, remembered } from "./remembered";
 import { useAnswer } from "./useAnswer";
+import { useNothingWaits } from "./WorkspaceTitle";
 
 type Props = Owner & {
   base: string;
@@ -61,6 +62,7 @@ function Controls(props: Props & { order: InboxOrder; pageId: string }) {
   const { order, live, mark, base, pageId } = props;
   const api = useInbox(props);
   const navigate = useNavigate();
+  const nothingWaits = useNothingWaits();
   const ask = useCallback(() => checkInbox(api, order), [api, order]);
   const [answer, change, reload] = useAnswer(ask, failed);
   const loaded = useRef(mark);
@@ -195,7 +197,7 @@ function Controls(props: Props & { order: InboxOrder; pageId: string }) {
             </span>
           </Button>
           {answer?.ok && answer.empty && position.number > 0 && (
-            <span className="inbox-empty">Nothing waits for you.</span>
+            <span className="inbox-empty">{nothingWaits}.</span>
           )}
         </>
       )}

@@ -4,6 +4,7 @@ import { Scene } from "./design";
 import { NameForm } from "./NameForm";
 import { unreachable } from "./replies";
 import type { Account } from "./session";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import type { Workspace, Workspaces } from "./workspaces";
 
 type HomeProps = {
@@ -73,7 +74,7 @@ export function Home(props: HomeProps) {
 export function NotFound() {
   return (
     <>
-      <title>Page not found – Workngn</title>
+      <WorkspaceTitle>Page not found</WorkspaceTitle>
       <h1>This page doesn't exist</h1>
       <p>
         The address may be mistyped. <Link to="/">Go to Home</Link>

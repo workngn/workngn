@@ -301,3 +301,118 @@ test("a notification can end with an emoji in place 200", async ({ open }) => {
     .poll(() => shownIn(page))
     .toEqual([`Ana mentioned you in #general: @channel ${words}`]);
 });
+
+test("the workspace follows Bo across three tabs and a keyboard switch", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page, writeBox } = bo;
+  const club = `Club ${"x".repeat(75)}`;
+  const beta = await bo.ask("POST", "/workspaces", { name: "Beta" });
+  const third = await bo.ask("POST", "/workspaces", { name: club });
+  await pretend(page.context(), "granted");
+  await page.evaluate(() => localStorage.setItem("pretend", "granted"));
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  const chooser = page.getByRole("combobox", {
+    name: "Workspace",
+    exact: true,
+  });
+  await expect(page).toHaveTitle("#general – Acme – Workngn");
+  await writeBox.fill("For Acme");
+  await chooser.selectOption("Beta");
+  await expect(page).toHaveTitle("#general – Beta – Workngn");
+  await expect(writeBox).toHaveValue("");
+  await writeBox.fill("For Beta");
+  const betaLink = page.url();
+  await page.getByRole("link", { name: "Members" }).click();
+  await expect(page).toHaveTitle("Members – Beta – Workngn");
+  await chooser.selectOption(club);
+  await expect(page.getByRole("main")).toHaveAccessibleName(club);
+  await expect(writeBox).toHaveValue("");
+  await writeBox.fill("For the club");
+  await page.reload();
+  await expect(writeBox).toHaveValue("For the club");
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(page.locator(".w-phone-place")).toContainText(club);
+  await page.keyboard.press("ControlOrMeta+k");
+  const jump = page.getByRole("dialog", { name: "Jump to" });
+  await jump.getByRole("combobox").fill("Beta");
+  await expect(jump.getByRole("option", { name: /Beta/ })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveTitle("Members – Beta – Workngn");
+  await page.goto(betaLink);
+  await expect(writeBox).toHaveValue("For Beta");
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await chooser.selectOption("Acme");
+  await expect(writeBox).toHaveValue("For Acme");
+  await page.getByRole("link", { name: "Members" }).click();
+  await expect(bo.heading("Members")).toBeVisible();
+
+  const second = await page.context().newPage();
+  const last = await page.context().newPage();
+  await second.goto(`/w/${beta.id}`);
+  await last.goto(`/w/${third.id}`);
+  await expect(second).toHaveTitle("#general – Beta – Workngn");
+  await expect(last).toHaveTitle(`#general – ${club} – Workngn`);
+  await ana.say("<@channel> Lunch?");
+  await expect
+    .poll(() => shownIn(page, second, last))
+    .toEqual(["Ana mentioned you in #general – Acme: @channel Lunch?"]);
+  await last.close();
+  await second.close();
+});
+
+test("turning off notices and leaving Acme keep Beta's settings and draft", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page, writeBox } = bo;
+  await bo.ask("POST", "/workspaces", { name: "Beta" });
+  await pretend(page.context(), "granted");
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  const chooser = page.getByRole("combobox", {
+    name: "Workspace",
+    exact: true,
+  });
+  const notifications = async (name: string) => {
+    await page.getByRole("link", { name: /^Inbox/ }).click();
+    await page.getByRole("link", { name: "Notification settings" }).click();
+    await expect(page).toHaveTitle(`Notifications – ${name} – Workngn`);
+  };
+  await writeBox.fill("Old Acme draft");
+  await notifications("Acme");
+  await bo.button("Turn off").click();
+  await expect(
+    page.getByText("Notifications from this workspace are off."),
+  ).toBeVisible();
+  await chooser.selectOption("Beta");
+  await expect(writeBox).toHaveValue("");
+  await writeBox.fill("Beta draft");
+  await notifications("Beta");
+  await expect(
+    page.getByText("Notifications from this workspace are on."),
+  ).toBeVisible();
+  await chooser.selectOption("Acme");
+  await expect(
+    page.getByText("Notifications from this workspace are off."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Members" }).click();
+  await bo.button("Leave workspace").click();
+  await bo.button("Leave workspace").click();
+  await expect(chooser.getByRole("option", { name: "Acme" })).toHaveCount(0);
+  await expect(
+    page.getByRole("main").getByRole("link", { name: "Beta" }),
+  ).toBeVisible();
+  const { pathname, hash } = new URL(await ana.createInviteLink());
+  await page.goto(pathname + hash);
+  await expect(page).toHaveTitle("Join Acme – Workngn");
+  await bo.button("Join Acme").click();
+  await expect(page).toHaveTitle("#general – Acme – Workngn");
+  await expect(writeBox).toHaveValue("");
+  await chooser.selectOption("Beta");
+  await expect(page).toHaveTitle("Notifications – Beta – Workngn");
+  await page.getByRole("link", { name: /^# general/ }).click();
+  await expect(writeBox).toHaveValue("Beta draft");
+});

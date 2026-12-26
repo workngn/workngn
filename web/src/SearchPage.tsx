@@ -73,6 +73,7 @@ import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useOpen } from "./useOpen";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import { personChoices } from "./whoToName";
 import "./search.css";
 
@@ -233,7 +234,7 @@ export function SearchPage(props: Props) {
   ];
   return (
     <div className="stack">
-      <title>Search – Workngn</title>
+      <WorkspaceTitle>Search</WorkspaceTitle>
       <h1>Search</h1>
       <form
         ref={form}

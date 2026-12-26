@@ -12,6 +12,7 @@ import {
 } from "./notices";
 import { useSaveChoice } from "./SaveFeedback";
 import { useReturn } from "./useReturn";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import "./notices.css";
 
 type Props = {
@@ -26,7 +27,7 @@ export function NoticesPage(props: Props) {
   useReturn(() => setPermission(permissionNow())); // they may have changed it in the browser
   return (
     <div className="stack">
-      <title>Notifications – Workngn</title>
+      <WorkspaceTitle>Notifications</WorkspaceTitle>
       <h1>Notifications</h1>
       <p>
         A notification tells you about mentions, direct messages and work that

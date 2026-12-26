@@ -1,3 +1,7 @@
+/** The place comes first, because a long name of a workspace would hide it. */
+export const namedPlace = (place: string, workspace?: string) =>
+  workspace ? `${place} – ${workspace}` : place;
+
 /** One line of the menu, as the bar on a phone needs it. */
 export type MenuRow = {
   /** Marked as a place with something new, like a channel with unread messages. */

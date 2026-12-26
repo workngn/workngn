@@ -110,6 +110,34 @@ export function createRemembered(
       }
       return id;
     },
+    /** Keep the address and only the IDs of the filters, never a form or an invitation. */
+    savePlace(
+      owner: Owner,
+      path: string,
+      state?: { search?: string; find?: string },
+    ) {
+      if (!isPlace(owner, path)) return;
+      this.savePage(
+        owner,
+        { path, search: state?.search, find: state?.find },
+        "last",
+      );
+    },
+    lastPlace(owner: Owner) {
+      const last = read(ofTab, keyOf("page", owner, "last")) as {
+        path?: unknown;
+        search?: unknown;
+        find?: unknown;
+      } | null;
+      if (!last || !isPlace(owner, last.path)) return;
+      return {
+        to: last.path,
+        state: {
+          search: typeof last.search === "string" ? last.search : undefined,
+          find: typeof last.find === "string" ? last.find : undefined,
+        },
+      };
+    },
     page(owner: Owner, id: unknown): unknown {
       return typeof id === "string"
         ? read(ofTab, keyOf("page", owner, id))
@@ -155,6 +183,18 @@ export function createRemembered(
         }
     },
   };
+}
+
+// Setup pages such as the example lead back to the workspace root themselves.
+function isPlace(owner: Owner, path: unknown): path is string {
+  const base = `/w/${owner.workspaceId}/`;
+  return (
+    typeof path === "string" &&
+    path.startsWith(base) &&
+    /^(?!example\b|invite\b)[a-z0-9_-]+(?:\/[a-z0-9_-]+)*\/?(?:\?[^#]*)?$/i.test(
+      path.slice(base.length),
+    )
+  );
 }
 
 export const remembered = createRemembered();

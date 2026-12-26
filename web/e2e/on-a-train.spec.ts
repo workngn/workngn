@@ -3,6 +3,7 @@ import { choose, text } from "./choosing";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
 import { threadsOf } from "./thread";
+import { startProject, title } from "./ticketing";
 
 const train = ["In the tunnel", "Still in the tunnel", "Nearly there"];
 
@@ -120,6 +121,76 @@ test("what waits in one workspace goes out while another one is open", async ({
   await page.unroute("**/messages");
   await expect(ana.message("Lunch?")).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL(new RegExp(id));
+});
+
+test("a late ticket, a waiting message and a file stay in their own workspace", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  const { id } = await bo.ask("POST", "/workspaces", { name: "Beta" });
+  await page.reload();
+  const chooser = page.getByRole("combobox", {
+    name: "Workspace",
+    exact: true,
+  });
+  const second = await page.context().newPage();
+  await second.goto(`/w/${id}`);
+  const inBeta = second.getByRole("textbox", { name: "Message #general" });
+
+  // The server's answer to a new ticket comes when Beta is on the page.
+  await startProject(bo);
+  let answer = () => {};
+  const late = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await page.route("**/tickets", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const response = await route.fetch();
+    await late;
+    await route.fulfill({ response });
+  });
+  await title(bo).fill("Pay by card");
+  await bo.button("Create ticket").click();
+  await expect(bo.button("Creating…")).toBeVisible();
+  await chooser.selectOption("Beta");
+  await expect(bo.writeBox).toHaveValue("");
+  answer();
+  await expect(page).toHaveURL(new RegExp(id));
+  await expect(page.getByRole("link", { name: /Checkout/ })).toHaveCount(0);
+
+  // A message and a file wait for the connection in Acme, while both tabs write in Beta.
+  await chooser.selectOption("Acme");
+  await page.getByRole("link", { name: /^# general/ }).click();
+  await page
+    .context()
+    .route(/\/(messages|files)(\?.*)?$/, (route) =>
+      route.request().method() === "POST" ? route.abort() : route.fallback(),
+    );
+  await bo.say("For Acme");
+  await expect(page.getByText(/goes out by itself/)).toBeVisible();
+  await choose(bo, [text("acme.txt")]);
+  await expect(filesOf(bo)).toContainText("This goes up by itself");
+  await chooser.selectOption("Beta");
+  await expect(page).toHaveURL(new RegExp(id));
+  await expect(page.getByText("acme.txt")).toHaveCount(0);
+  await bo.say("For Beta");
+  await inBeta.fill("Also for Beta");
+  await inBeta.press("Enter");
+  await expect(second.getByText(/goes out by itself/)).toBeVisible();
+  await page.context().unroute(/\/(messages|files)(\?.*)?$/);
+  await ana.sees("For Acme");
+  await bo.sees("For Beta");
+  await bo.sees("Also for Beta");
+  await bo.doesNotSee("For Acme");
+  await ana.doesNotSee("For Beta");
+  await ana.doesNotSee("Also for Beta");
+  await chooser.selectOption("Acme");
+  await expect(filesOf(bo)).toContainText("acme.txt");
+  // Until it is up, "Send" sends nothing and says why.
+  await expect(filesOf(bo)).toContainText("5 bytes", { timeout: 20_000 });
+  await bo.button("Send").click();
+  await expect(ana.page.getByRole("link", { name: /acme/ })).toBeVisible();
 });
 
 test("after a night offline Bo decides whether to send yesterday's message", async ({

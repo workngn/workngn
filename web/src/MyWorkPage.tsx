@@ -43,6 +43,7 @@ import { useAnswer } from "./useAnswer";
 import { useLeftOpen } from "./useLeftOpen";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import type { Workspace } from "./workspaces";
 import "./projects.css";
 import "./tickets.css";
@@ -347,7 +348,7 @@ export function MyWorkPage({
       ref={list}
       onClickCapture={controls?.keep({ work: order, find: q })}
     >
-      <title>My work – Workngn</title>
+      <WorkspaceTitle>My work</WorkspaceTitle>
       <h1 ref={heading}>My work</h1>
       {(open?.filters ?? filters) && (
         <FindRows
@@ -521,7 +522,7 @@ export function MyWorkPage({
 
 const LeftTitle = () => (
   <>
-    <title>Tickets to reassign – Workngn</title>
+    <WorkspaceTitle>Tickets to reassign</WorkspaceTitle>
     <h1>Tickets to reassign</h1>
   </>
 );
