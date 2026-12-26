@@ -2,10 +2,13 @@ import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { displayMention } from "./formatting";
 import { isMessage, type Message } from "./messages";
+import { messageWords, type PreviewMessage, shorten } from "./messageWords";
 import { failure, hasTexts, limit, done as succeeded } from "./replies";
 import { placeOfRun } from "./runWords";
 import { ticketPath } from "./ticketWords";
 import { leftPath } from "./useLeftOpen";
+
+export { fileNames } from "./messageWords";
 
 export type InboxItem = components["schemas"]["InboxItem"];
 /** How many rows of the list wait, and a mark that changes with the list. */
@@ -349,55 +352,41 @@ const previewParts = new RegExp(
   "gm",
 );
 
-type PreviewMessage = {
-  text: string;
-  mentions?: Message["mentions"];
-  files?: readonly { name: string }[];
-};
-
-/** The names of a message's files, for a message that has no text. They aren't formatted. */
-export const fileNames = ({ files = [] }: PreviewMessage) =>
-  files.map(({ name }) => name).join(", ");
-
 /** The start of a message, with names instead of the IDs in its mentions. */
-export function preview(message: PreviewMessage, longest = 400): string {
-  return shorten(message, "…", longest).text;
+export const preview = (message: PreviewMessage, longest = 400) =>
+  shorten(withNames(message), longest, "…", mostLines);
+
+function withNames({ text, mentions = [] }: PreviewMessage) {
+  const names = new Map(mentions.map(({ id, name }) => [id, name]));
+  // Code and formatting stay as typed, because FormattedText reads them.
+  return text.replace(previewParts, (typed, _block, _other, _code, id) => {
+    if (!typed.startsWith("<@")) return typed;
+    if (!id) return "@channel";
+    const name = names.get(id);
+    return name ? `@${name.replace(/[\\`*_~[\]<>]/g, "\\$&")}` : typed;
+  });
 }
 
 export function inboxPreview(message: Message) {
-  // Keep the dots outside a complete link. A cut word has no reliable address.
-  const { text, cutWord } = shorten(message, " …", 400);
-  return { text, plainLinks: cutWord || message.answer !== undefined };
-}
-
-function shorten(
-  { text, mentions = [] }: PreviewMessage,
-  ending: string,
-  longest: number,
-) {
-  const names = new Map(mentions.map(({ id, name }) => [id, name]));
-  // Code and formatting stay as typed, because FormattedText reads them.
-  const named = text.replace(
-    previewParts,
-    (typed, _block, _other, _code, id) => {
-      if (!typed.startsWith("<@")) return typed;
-      if (!id) return "@channel";
-      const name = names.get(id);
-      return name ? `@${name.replace(/[\\`*_~[\]<>]/g, "\\$&")}` : typed;
-    },
-  );
-  const signs = [...named.split("\n").slice(0, mostLines).join("\n")];
-  if (signs.length <= longest && signs.join("") === named)
-    return { text: named, cutWord: false };
-  const limit = longest - ending.length;
-  const start = signs.slice(0, limit).join("");
-  // Not in the middle of a word, if there is a space.
-  const midWord = /\S/.test(signs[limit] ?? "") && /\S$/.test(start);
-  const whole = midWord ? start.replace(/\s+\S*$/, "") : start.trimEnd();
-  return { text: whole + ending, cutWord: midWord && whole === start };
+  const ending = " …"; // outside a complete link
+  const words = messageWords(message, { lines: "keep" });
+  const named = withNames(message);
+  const text = shorten(named, 400, ending, mostLines);
+  const start = text === named ? text : text.slice(0, -ending.length);
+  // A cut word has no reliable address.
+  const cutWord = /\S/.test(named[start.length] ?? "");
+  const plainLinks = cutWord || message.answer !== undefined;
+  // It keeps its look, unless the cut went through formatting and would show its signs.
+  if (words.startsWith(messageWords({ text: start }, { lines: "keep" })))
+    return { text, plainLinks };
+  return {
+    text: shorten(words, 400, ending, mostLines),
+    literal: true,
+    plainLinks: true,
+  };
 }
 
 /** A short name for a message button, including messages still in the outbox. */
 export function messageStart(message: PreviewMessage) {
-  return message.text.trim() ? preview(message, 60).trim() : fileNames(message);
+  return messageWords(message, { longest: 60 });
 }

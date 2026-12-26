@@ -1,6 +1,6 @@
 import type { Channel } from "./channels";
-import { type Block, displayMention, readMessage, textOf } from "./formatting";
 import type { Message } from "./messages";
+import { messageWords } from "./messageWords";
 import type { Project } from "./projects";
 import { titleLimit } from "./ticketWords";
 
@@ -40,50 +40,12 @@ export function likelyProject(projects: Project[], channelId: string): string {
 
 /** The first line of a message without its formatting, as the title of a ticket. */
 export function titleFrom(message: Pick<Message, "text" | "mentions">): string {
-  const names = new Map(message.mentions?.map(({ id, name }) => [id, name]));
   const subject = message.text.replace(
     /^\s*(?:<@(?:(?:person|agent):[^>\s]+|channel)>[\s,:]*)+/,
     "",
   );
-  // Tidy the message before putting in names, so their spaces stay as written.
-  const named = (text: string) =>
-    tidy(text).replace(displayMention, (_, id) =>
-      id ? `@${names.get(id) ?? "someone"}` : "@channel",
-    );
-  const line = firstLine(readMessage(subject || message.text), named).trim();
-  const letters = [...line]; // an emoji counts as one
-  if (letters.length <= titleLimit) return line;
-  const start = letters.slice(0, titleLimit - 1).join("");
-  return `${start.replace(/\s+\S*$/, "")}…`; // no half words, unless it is all one word
+  return messageWords(
+    { text: subject || message.text, mentions: message.mentions },
+    { lines: "first", longest: titleLimit },
+  );
 }
-
-function firstLine(blocks: Block[], named: (text: string) => string): string {
-  for (const block of blocks) {
-    const line = lineOf(block, named);
-    if (line) return line;
-  }
-  return "";
-}
-
-function lineOf(block: Block, named: (text: string) => string): string {
-  switch (block.kind) {
-    case "text":
-      return firstOf(textOf(block.parts, named, tidy));
-    case "code":
-      return tidy(firstOf(block.text));
-    case "quote":
-      return firstLine(block.blocks, named);
-    case "list":
-      return firstLine(block.items.flat(), named);
-    case "numbers":
-      return firstLine(
-        block.items.flatMap((item) => item.blocks),
-        named,
-      );
-  }
-}
-
-const tidy = (text: string) => text.replace(/[^\S\n]+/g, " ");
-
-const firstOf = (text: string) =>
-  text.split("\n").find((line) => line.trim() !== "") ?? "";

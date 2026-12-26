@@ -1,11 +1,10 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { type Block, displayMention, readMessage, textOf } from "./formatting";
 import type { News } from "./live";
 import { localFormat } from "./localTime";
 import { isMessage, type Message, type MessageNews } from "./messages";
+import { messageWords, wholeStart } from "./messageWords";
 import { failure, hasTexts, limit } from "./replies";
-import { showHidden } from "./showHidden";
 import { isTicket, type Ticket } from "./tickets";
 
 /** What somebody looks for. An empty text doesn't matter, and all of the rest must fit. */
@@ -315,26 +314,18 @@ export const markMatches = (text: string, words: string): Piece[] =>
 
 /** The words around the first match in a description. Empty if there is none. */
 export function aroundMatch(description: string, words: string): Piece[] {
-  const text = apart(inOneLine(plain(readMessage(description))));
+  const text = apart(messageWords({ text: description }));
   const match = matcher(words);
   return match && text.search(match) >= 0 ? around(text, match) : [];
 }
 
 /** The words around the first match in a message, in one line and without its formatting. */
 export function excerpt(message: Message, words: string): Piece[] {
-  const names = new Map(message.mentions?.map(({ id, name }) => [id, name]));
-  const text = plain(readMessage(message.text), (words) =>
-    words.replace(displayMention, (typed, id) => {
-      if (!id) return "@channel";
-      const name = names.get(id);
-      return name ? `@${name}` : typed;
-    }),
+  return around(
+    apart(messageWords({ text: message.text, mentions: message.mentions })),
+    matcher(words),
   );
-  return around(apart(inOneLine(text)), matcher(words));
 }
-
-const inOneLine = (text: string) =>
-  showHidden(text).replace(/\s+/g, " ").trim();
 
 const graphemes = new Intl.Segmenter();
 
@@ -345,16 +336,21 @@ function around(text: string, match: RegExp | undefined): Piece[] {
     const space = text.indexOf(" ", first - before);
     start = space >= 0 && space < first ? space + 1 : first - before;
   }
-  let end = text.length;
-  if (end > start + longest) {
-    const space = text.lastIndexOf(" ", start + longest);
-    end = space > first ? space : start + longest;
+  // Give up some context if the matching word (often an address) needs the room.
+  if (
+    text.length > start + longest &&
+    text.lastIndexOf(" ", start + longest) <= first
+  ) {
+    const word = text.lastIndexOf(" ", first) + 1;
+    const next = text.indexOf(" ", first);
+    if ((next < 0 ? text.length : next) - word <= longest) start = word;
   }
-  if (start > 0 || end < text.length) {
-    const signs = graphemes.segment(text);
-    start = signs.containing(start)?.index ?? start;
-    end = signs.containing(end)?.index ?? end;
-  }
+  if (start > 0)
+    start = graphemes.segment(text).containing(start)?.index ?? start;
+  const end =
+    text.length <= start + longest
+      ? text.length
+      : start + wholeStart(text.slice(start), longest).length;
   return cut(text, match, start, end);
 }
 
@@ -378,20 +374,4 @@ function cut(
   }
   add(text.slice(done, end) + (end < text.length ? "…" : ""), false);
   return pieces;
-}
-
-/** The text of a message without its formatting. */
-function plain(blocks: Block[], named?: (text: string) => string): string {
-  return blocks
-    .map((block) => {
-      if (block.kind === "text") return textOf(block.parts, named);
-      if (block.kind === "code") return block.text;
-      if (block.kind === "quote") return plain(block.blocks, named);
-      if (block.kind === "list")
-        return block.items.map((item) => plain(item, named)).join("\n");
-      return block.items
-        .map((item) => `${item.number} ${plain(item.blocks, named)}`)
-        .join("\n");
-    })
-    .join("\n");
 }

@@ -8,6 +8,8 @@ import { TicketText } from "./TicketText";
 
 type Props = {
   text: string;
+  /** A shortened preview already stripped of formatting. */
+  literal?: boolean;
   /** The names of the people in the text. */
   mentions?: Message["mentions"];
   me?: string; // the ID of the person who reads it
@@ -24,7 +26,11 @@ type Props = {
  */
 export const FormattedText = memo((props: Props) => {
   const { text, mentions, me, tickets, plainLinks = false } = props;
-  const blocks = useMemo(() => readMessage(text), [text]);
+  const blocks = useMemo(
+    () => (props.literal ? [] : readMessage(text)),
+    [text, props.literal],
+  );
+  if (props.literal) return <p className="text">{text}</p>;
   const mention: Leaves["mention"] = (part) => {
     if (part.agent) {
       const agent = mentions?.find(({ id }) => id === part.agent);
