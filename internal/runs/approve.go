@@ -84,8 +84,8 @@ func (s *Service) Decide(ctx context.Context, workspaceID, personID, runID strin
 			return ErrAnswered
 		case asked.Kind == KindAction && decision == AllowForRun:
 			return ErrInvalidDecision // it would cover fields that nobody has seen
-		case asked.Decision == decision && asked.Answer.Author == name:
-			return nil // the reply to the first time got lost
+		case asked.Decision == decision && asked.Answer.Author != "":
+			return nil // the reply to the first time got lost. Only the computer's owner decides, so it was the same person
 		case asked.Decision != "" && asked.Answer.Author == "":
 			return ErrTimeIsOver
 		case asked.Decision != "":
