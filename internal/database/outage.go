@@ -162,13 +162,16 @@ func (o *outage) failed(err error) {
 	}
 }
 
+// Cause says why the database can't be reached. It has no details, so it may stand in the log.
+type Cause string
+
 // causeOf leaves out the details, because they name the address and the user.
-func causeOf(err error) string {
+func causeOf(err error) Cause {
 	if problem, ok := errors.AsType[*pgconn.PgError](err); ok {
-		return "it refused the connection with the code " + problem.Code
+		return Cause("it refused the connection with the code " + problem.Code)
 	}
 	if system, ok := errors.AsType[syscall.Errno](err); ok {
-		return system.Error()
+		return Cause(system.Error())
 	}
 	if errors.Is(err, errSilent) || errors.Is(err, context.DeadlineExceeded) {
 		return "it doesn't answer"

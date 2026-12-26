@@ -16,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"workbench/internal/ai"
+	"workbench/internal/database"
 	"workbench/internal/mail"
 	"workbench/internal/secrets"
 )
@@ -40,7 +41,8 @@ var diagnoses = map[string]diagnosis{
 	"runner connection":                                {"computer", "runner connection failed", "check the runner and network"},
 	"delete removed files":                             {"cleanup", "file removal failed", "check FILES_FOLDER permissions"},
 	"export a workspace":                               {"export", "archive transfer interrupted", "check the download connection and file storage"},
-	"health check: database unavailable":               {"health", "database did not answer", "check the database logs and connection"},
+	"database unavailable":                             {"database", "it can't be reached", "check the database logs and connection"},
+	"database available again":                         {"database", "it answers again", "nothing, the server goes on by itself"},
 	"write reply":                                      {"reply", "could not encode reply", "report the time and request to the maintainers"},
 	"send reply":                                       {"reply", "could not send reply", "check the client connection and proxy"},
 	"request failed":                                   {"request", "unexpected server error", "check the database and server logs at this time"},
@@ -195,6 +197,8 @@ func (l *serverLog) Handle(ctx context.Context, r slog.Record) error {
 			}
 		case time.Duration:
 			took = value
+		case database.Cause:
+			event.cause = string(value)
 		case ai.Problem:
 			if words := value.Words("AI service"); words != "" {
 				event.cause, event.next, _ = strings.Cut(words, ". ")

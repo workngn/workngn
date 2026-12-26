@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -284,7 +285,9 @@ func restartAtWork(t *testing.T, mode string, duration time.Duration) {
 	}
 	log.mu.Lock()
 	defer log.mu.Unlock()
-	all := log.text.String()
+	// Two more things are true then, and may stand there: that a request waited and then got its answer, and that
+	// a computer has no connection for a moment.
+	all := regexp.MustCompile(`(?m)^.*msg="(slow request|computer offline)".*\n`).ReplaceAllString(log.text.String(), "")
 	if strings.Count(all, "database unavailable") != 1 || strings.Count(all, "database available again") != 1 || strings.Count(all, "\n") != 2 {
 		t.Errorf("expected only outage and recovery, got:\n%s", all)
 	}
