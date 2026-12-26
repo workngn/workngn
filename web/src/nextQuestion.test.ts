@@ -4,7 +4,11 @@ import { expect, test, vi } from "vitest";
 import type { Agent } from "./agents";
 import type { Message } from "./messages";
 import { RunQuestion } from "./RunQuestion";
-import { ThreadAnswersContext, UseQuestion } from "./ThreadAnswers";
+import {
+  SendToAgent,
+  ThreadAnswersContext,
+  UseQuestion,
+} from "./ThreadAnswers";
 import type { Run, Tickets } from "./tickets";
 
 // Start the ticket with a draft for the first question.
@@ -81,4 +85,35 @@ test.each([
   );
   expect(html).not.toContain("Give this reply");
   expect(onExpired).toHaveBeenCalledOnce();
+});
+
+test("a corrected reply can be sent again only until the run has that version", () => {
+  const message = { id: "m", threadId: "t", text: "Use green" } as Message;
+  const current = run(1);
+  const sent = {
+    number: 1,
+    messageId: message.id,
+    author: "Bo",
+    sentAt: "2026-12-25T10:01:00Z",
+    text: "",
+    state: "heard",
+    gone: "changed",
+  } as const;
+  current.messages = [sent];
+  const actions = () =>
+    renderToStaticMarkup(
+      createElement(
+        ThreadAnswersContext.Provider,
+        { value: { ...props, runs: [current] } },
+        createElement(SendToAgent, { message, onOpen: vi.fn() }),
+      ),
+    );
+  expect(actions()).toContain("Send to Finch");
+  current.messages.push({
+    ...sent,
+    number: 2,
+    text: message.text,
+    gone: undefined,
+  });
+  expect(actions()).not.toContain("Send to Finch");
 });

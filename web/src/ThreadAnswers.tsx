@@ -93,7 +93,9 @@ function useOpenRun(message: Message) {
     (one) => ["working", "paused"].includes(one.state) && !one.stopping,
   );
   const mine = usableAgents(context.agents, context.accountId);
-  const has = run?.messages?.some((one) => one.messageId === message.id);
+  const has = run?.messages?.some(
+    (one) => one.messageId === message.id && one.gone !== "changed",
+  );
   return run && !has && mine.some((one) => one.id === run.agent.id)
     ? { ...context, run }
     : undefined;

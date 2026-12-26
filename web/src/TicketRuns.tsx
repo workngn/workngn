@@ -122,10 +122,18 @@ export function TicketRuns(props: Props) {
     () =>
       live.subscribe((news) => {
         if (news.kind === "tickets" && news.home !== home) return;
+        if (
+          news.kind === "changed" &&
+          result?.ok &&
+          result.runs.some((run) =>
+            run.messages?.some((one) => one.messageId === news.message.id),
+          )
+        )
+          reload();
         if (["tickets", "channels", "computers", "reload"].includes(news.kind))
           reload();
       }),
-    [live, home, reload],
+    [live, home, reload, result],
   );
   const { onRuns } = props;
   useEffect(() => {
