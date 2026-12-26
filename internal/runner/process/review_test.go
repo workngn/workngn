@@ -164,6 +164,7 @@ func TestThePersonsOwnProgram(t *testing.T) {
 	t.Parallel()
 	folder, extra := t.TempDir(), t.TempDir()
 	older := sleeper(t, folder)
+	time.Sleep(30 * time.Millisecond) // Linux counts in hundredths of a second, and it must be older than the run
 	c := shell(folder, "echo $$; sleep 60")
 	c.Folders = []string{extra}
 	r, lines := start(t, c)

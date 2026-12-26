@@ -112,9 +112,14 @@ func TestAddingAProgram(t *testing.T) {
 	}
 
 	// A change turns it off, until a new yes that shows what is different. The rest stays as it was.
-	file, _ := os.OpenFile(program, os.O_APPEND|os.O_WRONLY, 0)
-	file.WriteString("x")
-	file.Close()
+	// Like an update, it's a new file with the same name: Linux doesn't let anybody write into a program that still ends.
+	content, err := os.ReadFile(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.WriteFile(program+".new", append(content, 'x'), 0o700), os.Rename(program+".new", program)); err != nil {
+		t.Fatal(err)
+	}
 	if said, err = w.typing("", func() error { return w.runner.Tools(t.Context()) }); err != nil || !strings.Contains(said, "Off, because") {
 		t.Error(said, err)
 	}
