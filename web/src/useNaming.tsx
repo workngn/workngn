@@ -43,7 +43,7 @@ export function useNaming(options: Options) {
   const picked = useRef<Choosable>(undefined);
   const id = useId();
   const [names, setNames] = useState(start.names);
-  const [{ offered: all, outside, agents }, setPeople] =
+  const [{ offered: all, outside, agents, silent = [] }, setPeople] =
     useState<Nameable>(nobody);
   const [text, setText] = useState(start.text);
   const [missed, setMissed] = useState<Somebody[]>([]); // by the message just sent
@@ -116,11 +116,10 @@ export function useNaming(options: Options) {
     return put({ text: box.value, names: next });
   }
 
-  const cannotSee = typedOutsiders(
-    { text, names },
-    outside,
-    all.filter((one) => !one.everyone),
-  );
+  const inside = all.filter((one) => !one.everyone);
+  const cannotSee = typedOutsiders({ text, names }, outside, inside);
+  const namesAgent =
+    asks && typedOutsiders({ text, names }, silent, inside).length > 0;
   const before = toldBy(known);
   const now = toldBy(names, text);
   const everyone = now.everyone && !before.everyone;
@@ -135,6 +134,7 @@ export function useNaming(options: Options) {
 
   const lines = [
     asked.line,
+    namesAgent && "Agents work on tickets, and don't answer in channels yet.",
     (everyone || told.length > 0) && whoIsTold(everyone, told),
     cannotSee.length > 0 &&
       `${namesOf(cannotSee)} can't see this, so this doesn't tell them.`,
