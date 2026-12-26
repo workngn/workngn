@@ -12,7 +12,7 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
 
    Is something newer missing in it? Merge nothing for a while, and start "Check" by hand under [Actions](https://github.com/workngn/workngn/actions), on `main`. The release refuses a commit without a green check, and says how to start one.
 2. `version` in `desktop/tauri.conf.json` and `desktop/Cargo.toml` is the new number, such as `0.1.0`.
-3. [deploy/notes.md](../deploy/notes.md) says what this version can't do. A line with `<!-- only in a trial -->` names something that is still missing. The change that adds it also takes out the line. Until none is left, only trials and betas can be made, and `scripts/release.sh` stops for the version itself.
+3. [deploy/notes.md](../deploy/notes.md) says what this version can't do. A line with `<!-- only in a trial -->` names something that is still missing. The change that adds it also takes out the line, and corrects the file of the next version in [docs/releases](releases/README.md) if that says the same. Until none is left, only trials and betas can be made, and `scripts/release.sh` stops for the version itself.
 4. The file `0.1.0.md` in [docs/releases](releases/README.md) has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. Each of them has worked with the real thing, and not only with a pretend one. Its `date` is the day of the release. Without this file, the next step stops. The website doesn't show it before the release is public.
 5. `make check` and `scripts/release.sh 0.1.0` passed on that commit, and you like `bin/release/0.1.0/NOTES.md`. It has the key changes, the longer text and `deploy/notes.md`.
 
