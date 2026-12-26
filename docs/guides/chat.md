@@ -32,7 +32,7 @@ In "All direct messages", type parts of names in any order to find a conversatio
 ## Messages
 
 - **Formatting.** Messages understand Markdown: `**bold**`, `*italics*`, lists that start with `-` or `1.`, quotes that start with `>`, and code between backticks.
-- **Mentions.** Type `@` and choose a person. If they can see the message, they find it in their inbox.
+- **Mentions.** Type `@` and choose a person, or type the whole name. A name that can mean two people has to be chosen, and the page says so. If they can see the message, they find it in their inbox.
 - **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB, and a message can have up to 10 files. Up to 20 files can wait to be sent, over all your workspaces on the server. Only people who can see the message can open its files.
 - **Reactions.** Answer a message with an emoji.
 - **Links to a message.** Choose "Copy link" on a message or a reply, and paste the link anywhere. In a message of the same workspace it shows where the other one is, such as "Message in # shop". A link gives nobody access: only people who can already see the message can open it, and everyone else reads just the address.
