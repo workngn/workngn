@@ -1360,6 +1360,15 @@ a.w-mention:hover {
   padding: 0;
   list-style: none;
 }
+/* Only part of a long log is on the page. */
+.w-log-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--w-gap-small);
+  align-items: center;
+  color: var(--w-quiet);
+  font-size: var(--w-size-small);
+}
 .w-log-line {
   display: flex;
   flex-wrap: wrap;

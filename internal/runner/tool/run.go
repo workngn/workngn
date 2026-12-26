@@ -38,8 +38,9 @@ type Event struct {
 	File    string `json:"file,omitempty"`
 	Added   int    `json:"added,omitempty"`
 	Removed int    `json:"removed,omitempty"`
-	Failed  bool   `json:"failed,omitempty"` // for output: the command ended with an error
-	Cut     bool   `json:"cut,omitempty"`    // the beginning is missing
+	Failed  bool   `json:"failed,omitempty"`  // for output: the command ended with an error
+	Cut     bool   `json:"cut,omitempty"`     // the beginning is missing
+	Omitted int    `json:"omitted,omitempty"` // bytes left out at the start
 }
 
 // Ended is how a run ended.
