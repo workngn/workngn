@@ -31,6 +31,9 @@ if [[ $(uname) == MINGW* ]]; then
   answer=$(programs/real/workbench-runner-x86_64-pc-windows-msvc.exe status --app </dev/null) || true
   echo "$answer"
   [[ $answer == *'"reason":"unsupported"'* ]] || { echo "The app wouldn't hear that agents can't work here."; exit 1; }
+else # updates are never signed on Windows
+  echo "== The program that signs betas and canaries"
+  node --test test/sign-channel.mjs
 fi
 echo "== Build, under another name"
 ./build.sh attack

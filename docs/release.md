@@ -137,3 +137,33 @@ People with Workngn on one computer get repairs of the database only with a new 
 - **Rights:** the jobs that build can only read. The one that puts the files together can sign the proof of their origin, and changes nothing in the project. The one that makes the draft can write, and builds nothing. Only the last one reaches the registry. No pull request can start any of them.
 - **Whoever may write to the repository can publish a version.** So give "write" only to those whom you trust with a release. Others work in a fork.
 - **While a draft is made,** its files are in the run for a few minutes. Everyone signed in to GitHub could download them there. The job deletes them at the end.
+
+## The keys of Beta and Canary
+
+Workngn Beta and Workngn Canary publish themselves, so a job on GitHub signs their updates. **Only the owner makes these two keys, once, alone at their own computer.** Nobody else sees them, and no helper asks for them. They have nothing to do with the key of Workngn, which never goes to GitHub. Until they exist, both apps look for no updates.
+
+**First,** the environments `canary` and `beta` have to exist under "Settings", "Environments" on GitHub, and allow only the branch `main`. Otherwise, a change that nobody has checked could use the key.
+
+Then do this for Canary:
+
+1. In your password manager, make a new password with at least 16 characters. Call it "Workngn Canary update key".
+2. Open a terminal in this project and run the line below. It asks twice for the password and doesn't show what you type.
+
+   ```bash
+   node desktop/sign-channel.mjs new canary ~/workngn-canary.key
+   ```
+
+3. It shows one long line. That is the open half, and everybody may see it. Put it at the end of `desktop/update-key-canary.pub`, in a pull request.
+4. Copy the secret half without showing it:
+
+   ```bash
+   pbcopy < ~/workngn-canary.key
+   ```
+
+5. On GitHub, add it to the environment `canary` as the secret `WORKNGN_CHANNEL_KEY`, and the password as `WORKNGN_CHANNEL_PASSWORD`. Not under the secrets of the whole repository, because every job could read them there.
+6. Keep the file `workngn-canary.key` in your password manager too. Then delete it from your computer and copy something else, so that the key isn't in the clipboard any more.
+
+Do the same for Beta, with `beta` instead of `canary` and another password. The build stops if two apps have the same key.
+
+- **If a key is lost,** make a new one. Apps that people have already installed can't update themselves any more, and they have to download the new one once.
+- **If somebody else may have it,** delete both secrets on GitHub at once, so that no job signs any more. Then make a new key and tell people to download the app again. The old apps would still take an update that is signed with the old key.

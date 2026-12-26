@@ -30,3 +30,5 @@ for part in "$app/Contents/MacOS/workbench-runner$end" "$app"; do
 done
 "$here/installer.sh" "$work" "$name" "$title"
 cp "$work"/installer/*.dmg "$to/"
+# The file that updates a beta or a canary has to hold this signed app, not the one that build.sh packed.
+[ -z "$end" ] || node "$here/pack-update.mjs" "$app" "$to"

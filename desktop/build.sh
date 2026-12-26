@@ -147,6 +147,8 @@ app | installer)
   nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{$numbered${numbered:+,}\"bundle\":{\"macOS\":{$mac}${bundled:+,$bundled}}}" -- --locked
   clean "$CARGO_TARGET_DIR/release/bundle/macos/$app.app/Contents/MacOS"/*
   [ "${1:-app}" = app ] || ./installer.sh "$CARGO_TARGET_DIR" "$name" "$app"
+  # The same app once more, as the file that updates an installed one. Nobody has signed it yet: sign-channel.mjs.
+  [ "${1:-app}" = app ] || [ -z "$channel" ] || node pack-update.mjs "$CARGO_TARGET_DIR/release/bundle/macos/$app.app" "$CARGO_TARGET_DIR/installer"
   ;;
 # An app with another name for the attack tests, so that they never touch the settings and sign-ins of the real one.
 # It never comes to the front, and nobody sees it: src/quiet.rs. With "front" it does, for test/front.mjs alone.

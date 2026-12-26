@@ -15,14 +15,9 @@ import {
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { pack, read } from "./pack-update.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const read = (app, what) =>
-  execFileSync(
-    "/usr/libexec/PlistBuddy",
-    ["-c", `Print :${what}`, join(app, "Contents/Info.plist")],
-    { encoding: "utf8" },
-  ).trim();
 const lines = (text) =>
   Buffer.from(text, "base64").toString("utf8").trim().split("\n");
 
@@ -79,35 +74,6 @@ export function news(version, system, folder, secret, more) {
   writeFileSync(file, name);
   const signature = sign(file, secret, version, more);
   return { file, signature };
-}
-
-/** Packs an app into one file. Its name says which Macs it is for, and the app checks that, see src/updates.rs. */
-export function pack(app, folder) {
-  execFileSync("codesign", ["--verify", "--deep", "--strict", app]);
-  const kinds = ["workngn", "workbench-runner"].map((program) =>
-    execFileSync("lipo", ["-archs", join(app, "Contents/MacOS", program)], {
-      encoding: "utf8",
-    }).trim(),
-  );
-  const names = { arm64: ["apple", "aarch64"], x86_64: ["intel", "x86_64"] };
-  const [name, kind] = names[kinds[0]] ?? [];
-  if (!name || kinds[0] !== kinds[1])
-    throw new Error(`This app is for ${kinds.join(" and ")}.`);
-  const version = read(app, "CFBundleShortVersionString");
-  const system = read(app, "LSMinimumSystemVersion");
-  if (!/^\d+\.\d+$/.test(system))
-    throw new Error(
-      `The app needs macOS ${system}, and it must be two numbers.`,
-    );
-  mkdirSync(folder, { recursive: true });
-  const file = join(
-    folder,
-    `Workngn-${version}-${name}-macos${system}.app.tar.gz`,
-  );
-  execFileSync("tar", ["-czf", file, "-C", dirname(app), basename(app)], {
-    env: { ...process.env, COPYFILE_DISABLE: "1" }, // no hidden second files of the Mac
-  });
-  return { file, version, system, target: `darwin-${kind}` };
 }
 
 /** Opens an installer without a window, and closes it again. */
@@ -202,7 +168,7 @@ function release(secret, checksums, installers) {
   );
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (import.meta.main) {
   const [, , secret, checksums, ...installers] = process.argv;
   if (installers.length !== 2) {
     console.error(

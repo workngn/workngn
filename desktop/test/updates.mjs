@@ -16,7 +16,8 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { after, before, test as everywhere } from "node:test";
 import { fileURLToPath } from "node:url";
-import { check, fits, made, news, pack, sign } from "../update.mjs";
+import { pack } from "../pack-update.mjs";
+import { check, fits, made, news, sign } from "../update.mjs";
 import {
   act,
   app,
@@ -144,6 +145,7 @@ before(async () => {
     if (path === "/api/v1/health") return health;
     if (path === "/new")
       return offer?.list ?? (offer ? announce(offer) : { status: 404 });
+    if (path === "/moved") return announce(offer);
     if (path === "/file") return { headers: offer.headers, body: offer.bytes };
     return { body: "<!doctype html><body>workspace" };
   });
@@ -354,6 +356,20 @@ everywhere(
     await stop();
   },
 );
+
+// The address in a beta and in a canary only sends them on, to a list that a job on GitHub writes. Here, everything is
+// http. The real app refuses that also on the way: https_only in src/updates.rs.
+test("it follows a list that has moved", async () => {
+  lay();
+  await begin({
+    ...make("0.2.0"),
+    list: { status: 302, headers: { Location: "/moved" } },
+  });
+  await taken();
+  assert.equal(visits("/moved"), 1);
+  await agree();
+  assert.equal(isNew(), true);
+});
 
 test("without a connection the app goes on, and finds the update later", async () => {
   lay();

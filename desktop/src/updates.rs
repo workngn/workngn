@@ -434,4 +434,18 @@ mod tests {
         assert_eq!(KEY.is_some(), file.lines().any(|line| !line.starts_with('#') && !line.trim().is_empty()));
         assert!(ADDRESS.starts_with("https://workngn.ai/") && PAGE.starts_with("https://workngn.ai/"));
     }
+
+    /// Made once with sign-channel.mjs and a key that was thrown away. It signs betas and canaries without the tool of
+    /// Tauri, so its form has to be the one that this app reads.
+    #[test]
+    fn a_signature_of_our_own_program_is_understood() {
+        const OPEN: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFEREVGOEE0QTVFQjkyNDMKUldSRGt1dWxwUGplcmNWUmt5M0FvNGljMzYva252TVV6TVdOYUZ4OVdjU1c4OHZoSnYrR1ZJd2kK";
+        const NEWS: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBvZiBXb3JrbmduLUNhbmFyeS0wLjEuMC1jYW5hcnkuODEyLW5ld3MtbWFjb3MxNC4wClJVUkRrdXVscFBqZXJYKzFOU1RlVExIaHJkcWdNbXozSmh5Y2ZBOEpvWStFa2ZCMGxjS3l1NlI1ZU0zMXUrSWlHL3pKdGdydVdmRiswVkx5VUNmeVZlekUzbWNVOVhXUURBMD0KdHJ1c3RlZCBjb21tZW50OiB0aW1lc3RhbXA6MTc5ODI0Njc0NQlmaWxlOldvcmtuZ24tQ2FuYXJ5LTAuMS4wLWNhbmFyeS44MTItbmV3cy1tYWNvczE0LjAJdmVyc2lvbjowLjEuMC1jYW5hcnkuODEyCmRpcEhXWHJiT2Q5QnFnWjk5NXJtWnN2UDFOWWVTS214VkF1UlZiQTRRbm9EQUVoVTRhb0t4QjBwZ2VwSlpWRnU5Y2h5d1lOa3dkMnMvM0g3WW53Q0RBPT0K";
+        let (signature, file) = signed(NEWS).unwrap();
+        assert_eq!(file, "Workngn-Canary-0.1.0-canary.812-news-macos14.0");
+        assert!(signature.trusted_comment().split('\t').any(|part| part == "version:0.1.0-canary.812"));
+        let key = PublicKey::decode(&String::from_utf8(STANDARD.decode(OPEN).unwrap()).unwrap()).unwrap();
+        assert!(key.verify(file.as_bytes(), &signature, false).is_ok());
+        assert!(key.verify(b"Workngn-Canary-0.1.0-canary.813-news-macos14.0", &signature, false).is_err());
+    }
 }
