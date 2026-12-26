@@ -4009,6 +4009,8 @@ export interface components {
             kind: "person" | "agent";
             id: string;
             name: string;
+            /** @description The person can't see the ticket any more, because they left the workspace or its private channel. Missing otherwise */
+            left?: boolean;
         };
         TicketChanges: {
             /** @description 1 to 200 characters */

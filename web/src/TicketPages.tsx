@@ -48,6 +48,7 @@ import type { Messages } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
 import { hasChoices, type NewTickets } from "./newTickets";
 import type { Outbox } from "./outbox";
+import type { ChannelPeopleApi } from "./people";
 import type { Project, ProjectList } from "./projects";
 import { type Owner, remembered } from "./remembered";
 import { placeOfRun } from "./runWords";
@@ -62,6 +63,7 @@ import {
 } from "./TicketFields";
 import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
 import { LabelTags, TicketLabels, useLabels } from "./TicketLabels";
+import { useAssignees } from "./TicketMore";
 import { TicketRuns, useAgentList, useComputers } from "./TicketRuns";
 import { TicketSuggestions } from "./TicketSuggestions";
 import type { TicketEdits } from "./ticketEdits";
@@ -80,6 +82,8 @@ import {
   type Tickets,
 } from "./tickets";
 import {
+  assigneeWords,
+  lacksWorker,
   statusWords,
   ticketNumber,
   ticketPath,
@@ -391,9 +395,13 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
                               <PersonSign name={ticket.assignee.name} small />
                             )}
                             <span
-                              className={narrow ? "w-hidden-text" : undefined}
+                              className={
+                                narrow && !lacksWorker(ticket)
+                                  ? "w-hidden-text"
+                                  : undefined
+                              }
                             >
-                              {ticket.assignee.name}
+                              {assigneeWords(ticket)}
                             </span>
                           </span>
                         )}
@@ -495,7 +503,7 @@ export const isLoadProblem = (result: TicketResult) =>
 
 /**
  * Loads again after a change, in one project or, without a home channel, in any. The channels decide
- * which tickets this person can see.
+ * which tickets this person can see, and the members whether an assignee is still there.
  */
 export function useTicketNews(
   live: Live,
@@ -506,7 +514,8 @@ export function useTicketNews(
     () =>
       live.subscribe((news) => {
         if (news.kind === "tickets" && home && news.home !== home) return;
-        if (["tickets", "channels", "reload"].includes(news.kind)) reload();
+        if (["tickets", "channels", "members", "reload"].includes(news.kind))
+          reload();
       }),
     [live, home, reload],
   );
@@ -640,6 +649,7 @@ export type TicketPageProps = {
   agentApi: Agents;
   computerApi: Computers;
   members: Members;
+  inside: ChannelPeopleApi["list"];
   accountId: string;
   accountName: string;
   owner: boolean;
@@ -788,6 +798,12 @@ export function OpenTicket(props: OpenProps) {
   );
   useTicketNews(live, project.homeChannelId, reload);
   const { base, channels, edits, members, agentApi, computerApi } = rest;
+  const assignees = useAssignees(
+    members,
+    rest.inside,
+    project.homeChannelId,
+    channels.find((one) => one.id === project.homeChannelId)?.private,
+  );
   const { agents, defaultId } = useAgentList(agentApi, live);
   const computers = useComputers(computerApi, live);
   const [work, setWork] = useState({ runs: none, reload: () => {} });
@@ -871,7 +887,7 @@ export function OpenTicket(props: OpenProps) {
                       usable.length <
                       agents.filter((one) => !one.archived).length
                     }
-                    assignees={members.list}
+                    assignees={assignees}
                     live={live}
                   />
                 )}

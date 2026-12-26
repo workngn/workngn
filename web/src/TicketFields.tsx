@@ -42,7 +42,12 @@ import type {
   TicketResult,
   Tickets,
 } from "./tickets";
-import { priorityWords, statusWords, titleOf } from "./ticketWords";
+import {
+  nameWithLeft,
+  priorityWords,
+  statusWords,
+  titleOf,
+} from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import { useOpen } from "./useOpen";
 import { agentNotes, personNotes } from "./whoToName";
@@ -236,11 +241,11 @@ export function TicketChoices(props: ChoicesProps) {
         if (
           news.kind === "members" ||
           news.kind === "reload" ||
-          (props.inList && news.kind === "channels")
+          news.kind === "channels"
         )
           reload();
       }),
-    [live, reload, props.inList],
+    [live, reload],
   );
   const people = result?.ok ? result.members : [];
   const personNote = personNotes(people);
@@ -301,6 +306,8 @@ export function TicketChoices(props: ChoicesProps) {
               props.inList
                 ? "Choose an agent on the ticket's page."
                 : [
+                    assignee?.left &&
+                      `${assignee.name} can't see this ticket any more, so choose somebody else.`,
                     agents.length > 0 &&
                       "An agent starts in Todo. Backlog keeps the ticket for later.",
                     props.hasOtherAgents &&
@@ -310,7 +317,7 @@ export function TicketChoices(props: ChoicesProps) {
                     .join(" ") || undefined
             }
             value={assignee ? choiceOf(assignee) : ""}
-            word={assignee?.name ?? "Nobody"}
+            word={assignee ? nameWithLeft(assignee) : "Nobody"}
             suggested={suggested}
             save={(value) => {
               const [kind, id = ""] = value.split(":");
@@ -325,7 +332,9 @@ export function TicketChoices(props: ChoicesProps) {
             {/* Someone who left stays assigned until somebody changes it. An agent may be someone else's. */}
             {assignee &&
               ![...people, ...agents].some((one) => one.id === assignee.id) && (
-                <option value={choiceOf(assignee)}>{assignee.name}</option>
+                <option value={choiceOf(assignee)}>
+                  {nameWithLeft(assignee)}
+                </option>
               )}
             {people.map((one) => (
               <option
@@ -594,7 +603,9 @@ export function TicketFacts({ ticket }: { ticket: Ticket }) {
   return (
     <>
       <Fact name="Priority">{priorityWords[ticket.priority]}</Fact>
-      <Fact name="Assignee">{ticket.assignee?.name ?? "Nobody"}</Fact>
+      <Fact name="Assignee">
+        {ticket.assignee ? nameWithLeft(ticket.assignee) : "Nobody"}
+      </Fact>
     </>
   );
 }

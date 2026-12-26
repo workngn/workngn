@@ -341,6 +341,9 @@ func ticketToAPI(ticket tickets.Ticket) api.Ticket {
 	}
 	if ticket.AssigneeID != "" {
 		reply.Assignee = &api.Assignee{Kind: api.AssigneeKind("person"), Id: ticket.AssigneeID, Name: ticket.AssigneeName}
+		if ticket.AssigneeLeft {
+			reply.Assignee.Left = &ticket.AssigneeLeft
+		}
 	}
 	if ticket.AgentID != "" {
 		reply.Assignee = &api.Assignee{Kind: api.AssigneeKindAgent, Id: ticket.AgentID, Name: ticket.AgentName}

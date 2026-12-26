@@ -266,7 +266,7 @@ test("someone who left the workspace stays assigned until it's changed", async (
   await ana.button("Remove Bo").last().click();
   await expect(main(ana)).toContainText("You removed Bo.");
   await ana.page.goto(address);
-  await expect(assignee(ana).locator("option:checked")).toHaveText("Bo");
+  await expect(assignee(ana).locator("option:checked")).toHaveText("Bo (left)");
   await status(ana).selectOption("Done"); // the rest can still change
   await assignee(ana).selectOption("Nobody");
   await expect(assignee(ana).locator("option")).toHaveText(["Nobody", "Ana"]);

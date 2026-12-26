@@ -610,6 +610,7 @@ export function WorkspaceArea(props: Props) {
     agentApi: agents,
     computerApi: computers,
     members,
+    inside: people.list,
     accountId: props.accountId,
     accountName: props.accountName,
     owner: workspace.role === "owner",
