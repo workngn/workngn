@@ -1,6 +1,7 @@
 package copies
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -169,6 +170,9 @@ func (r *run) stillThere(names []string) ([]string, error) {
 // tree saves the files of the copy into Git's data and returns the hash of the whole. Without the
 // files to leave out: those stay as they were at the start.
 func (r *run) tree(index string, before map[string]file, leaveOut []string) (string, error) {
+	if err := r.dropOwnRule(); err != nil {
+		return "", err
+	}
 	hash, err := r.treeWithRules(index, before, leaveOut)
 	var failed *gitError
 	if errors.As(err, &failed) && !errors.Is(err, ErrDiskFull) {
@@ -176,8 +180,78 @@ func (r *run) tree(index string, before map[string]file, leaveOut []string) (str
 		// more than its rules, so try again with those of the project.
 		r.rulesFrom = r.Start
 		hash, err = r.treeWithRules(index, before, leaveOut)
+		if errors.As(err, &failed) && !errors.Is(err, ErrDiskFull) && !r.hasEncodings() {
+			return r.treeWithoutEncodings(index, before, leaveOut)
+		}
 	}
 	return hash, err
+}
+
+const (
+	encodingRule = "working-tree-encoding"
+	ownRule      = "* !" + encodingRule + "\n" // the first line, only while treeWithoutEncodings works
+)
+
+func (r *run) rulesFile() string { return filepath.Join(r.shadow(), "info", "attributes") }
+
+// dropOwnRule removes the line that a killed runner left. With it, encodings that do exist would be ignored.
+func (r *run) dropOwnRule() error {
+	text, err := os.ReadFile(r.rulesFile())
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return err
+	}
+	rest, ours := bytes.CutPrefix(text, []byte(ownRule))
+	switch {
+	case !ours:
+		return nil
+	case len(rest) == 0:
+		return os.Remove(r.rulesFile())
+	default:
+		return replaceFile(r.rulesFile(), rest, 0o600)
+	}
+}
+
+// treeWithoutEncodings is for a Git before 2.41. It doesn't know GIT_ATTR_SOURCE, so it still follows the
+// agent's rules. An encoding that doesn't exist is the one that stops it. Our own rules come before those.
+func (r *run) treeWithoutEncodings(index string, before map[string]file, leaveOut []string) (hash string, err error) {
+	old, err := os.ReadFile(r.rulesFile())
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return "", err
+	}
+	if err := os.MkdirAll(filepath.Dir(r.rulesFile()), 0o700); err != nil {
+		return "", err
+	}
+	defer func() { err = errors.Join(err, r.dropOwnRule()) }() // a later run may add an encoding that does exist
+	if err := replaceFile(r.rulesFile(), append([]byte(ownRule), old...), 0o600); err != nil {
+		return "", err
+	}
+	return r.treeWithRules(index, before, leaveOut)
+}
+
+// hasEncodings says if the project or the person has rules for encodings. Without them, Git would save
+// those files in another way than before. If we can't tell, the answer is yes.
+func (r *run) hasEncodings() bool {
+	before, err := r.filesOf(r.Common, r.Start) // later commits have the agent's rules
+	if err != nil {
+		return true
+	}
+	has := func(text []byte, err error) bool {
+		return err != nil && !errors.Is(err, fs.ErrNotExist) || bytes.Contains(text, []byte(encodingRule))
+	}
+	for name, file := range before {
+		if strings.EqualFold(filepath.Base(name), ".gitattributes") && has(r.inProject(nil, "cat-file", "blob", file.hash)) {
+			return true
+		}
+	}
+	personal := []string{r.rulesFile()}
+	for _, setting := range r.Settings {
+		if setting[0] == "core.attributesFile" && setting[1] != "" {
+			personal = append(personal, setting[1])
+		}
+	}
+	return slices.ContainsFunc(personal, func(name string) bool { return has(os.ReadFile(name)) })
 }
 
 func (r *run) treeWithRules(index string, before map[string]file, leaveOut []string) (string, error) {
