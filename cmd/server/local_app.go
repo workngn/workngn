@@ -38,7 +38,7 @@ type fields map[string]any
 type localApp struct {
 	in      io.Reader
 	chosen  string      // the backup that takes the place of what is there now, before the page opens
-	signIns chan string // names. Empty if somebody has an account already
+	signIns chan wayIn  // all ways into an account
 	wishes  chan string // "backups" or "saveBackup"
 	saving  atomic.Bool // or about to
 	work    sync.WaitGroup
@@ -50,6 +50,10 @@ type localApp struct {
 	gone  bool         // the page goes away, so no other start may be sent to it
 }
 
+// wayIn is "signIn", which the app also sends by itself. Or it is "openAccount" or "newPassword", only after a click in
+// the app's own window, for the account that belongs to this computer. The name is empty if somebody has an account already.
+type wayIn struct{ kind, name string }
+
 // localForApp is onThisComputer for the app. Its last line says why it ended, or where another one runs.
 func localForApp(ctx context.Context, programs, open string, in io.Reader, out io.Writer) error {
 	// Without this, the system would end this program at once if the app is gone and we still write.
@@ -60,7 +64,7 @@ func localForApp(ctx context.Context, programs, open string, in io.Reader, out i
 }
 
 func newLocalApp(in io.Reader, out io.Writer) *localApp {
-	return &localApp{in: in, out: out, signIns: make(chan string, 8), wishes: make(chan string, 8)}
+	return &localApp{in: in, out: out, signIns: make(chan wayIn, 8), wishes: make(chan string, 8)}
 }
 
 func (a *localApp) run(ctx context.Context, work func(context.Context) error) error {
@@ -163,9 +167,9 @@ func (a *localApp) listen(stop func()) {
 		switch message.Kind {
 		case "stop":
 			return
-		case "signIn":
+		case "signIn", "openAccount", "newPassword":
 			select {
-			case a.signIns <- message.Name:
+			case a.signIns <- wayIn{message.Kind, message.Name}:
 			default: // the app asks again and again without waiting
 			}
 		case "saveBackup", "backups":
@@ -202,7 +206,7 @@ func (a *localApp) updates(ctx context.Context, address string) {
 // serve says that the page answers, and then answers the app until ctx ends. The setup code is told to nobody.
 func (a *localApp) serve(ctx context.Context, people *accounts.Service, place *local.Place, database *local.Database) error {
 	address := place.Address()
-	account, err := people.StartHere(ctx)
+	account, err := people.StartHere(ctx, func() { a.tell("account", fields{"account": accounts.WithPassword}) })
 	if err != nil {
 		return err
 	}
@@ -217,8 +221,12 @@ func (a *localApp) serve(ctx context.Context, people *accounts.Service, place *l
 			select {
 			case <-ctx.Done():
 				return
-			case name := <-a.signIns:
-				a.signIn(ctx, people, address, name)
+			case one := <-a.signIns:
+				if one.kind == "signIn" {
+					a.signIn(ctx, people, address, one.name)
+				} else {
+					a.forgotten(ctx, people, address, one.kind)
+				}
 			}
 		}
 	}()
@@ -293,6 +301,28 @@ func (a *localApp) signIn(ctx context.Context, people *accounts.Service, address
 		a.tell("signInFailed", fields{"text": "Workngn couldn't open your account. Try again."})
 	} else {
 		a.tell("signIn", fields{"link": accounts.OpenLink(address, code)})
+	}
+}
+
+// forgotten helps somebody who doesn't know their password any more. Its links are as secret as the one of signIn.
+func (a *localApp) forgotten(ctx context.Context, people *accounts.Service, address, kind string) {
+	code, link, err := "", accounts.OpenLink, error(nil)
+	if kind == "newPassword" {
+		link = accounts.ResetLink
+		code, err = people.ResetHere(ctx)
+	} else {
+		code, err = people.OpenHere(ctx)
+	}
+	if ctx.Err() != nil {
+		return
+	}
+	if errors.Is(err, accounts.ErrNobodysHere) {
+		a.tell("notForgotten", fields{"reason": "noAccount", "text": "No account with a password belongs to this computer. Everybody here signs in with an email address and a password of their own."})
+	} else if err != nil {
+		slog.Error("the app couldn't help after a forgotten password", "error", err)
+		a.tell("notForgotten", fields{"text": "Workngn couldn't open your account. Try again."})
+	} else {
+		a.tell("forgotten", fields{"link": link(address, code)})
 	}
 }
 

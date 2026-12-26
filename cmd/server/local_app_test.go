@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"net/http"
+	"net/http/cookiejar"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -86,6 +88,66 @@ func (a *inApp) next(kind string) map[string]string {
 }
 
 func (a *inApp) send(line string) { io.WriteString(a.to, line+"\n") }
+
+func TestTheAppHelpsAfterAForgottenPassword(t *testing.T) {
+	t.Parallel()
+	app := beginApp(t, aFolder(t))
+	app.next("starting")
+	address := app.next("ready")["address"]
+	codeOf := func(link, page string) string {
+		t.Helper()
+		code, ok := strings.CutPrefix(link, address+page+"#")
+		if !ok || len(code) < 20 || strings.Contains(app.output(), code) {
+			t.Fatalf("link %q, log: %s", link, app.output())
+		}
+		return `{"code":"` + code + `"`
+	}
+	const once, reset = "/api/v1/one-time-sign-in", "/api/v1/password-resets/use"
+	for _, kind := range []string{"openAccount", "newPassword"} {
+		app.send(`{"kind":"` + kind + `"}`)
+		if line := app.next("notForgotten"); line["reason"] != "noAccount" || !strings.HasPrefix(line["text"], "No account with a password belongs") {
+			t.Error(line)
+		}
+	}
+	app.send(`{"kind":"signIn","name":"Ana"}`)
+	jar, _ := cookiejar.New(nil)
+	page := &http.Client{Transport: visitor.Transport, Timeout: visitor.Timeout, Jar: jar}
+	inPage := func(path, body string) {
+		t.Helper()
+		reply, err := page.Post(address+path, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		reply.Body.Close()
+		if reply.StatusCode != 200 {
+			t.Fatal(path, reply.StatusCode)
+		}
+	}
+	inPage(once, codeOf(app.next("signIn")["link"], "/open")+"}")
+	inPage("/api/v1/me/password", signIn)
+	if account := app.next("account")["account"]; account != "password" {
+		t.Error(account)
+	}
+
+	app.send(`{"kind":"signIn"}`) // no click, so the password counts
+	app.next("passwordNeeded")
+	app.send(`{"kind":"openAccount"}`)
+	open := codeOf(app.next("forgotten")["link"], "/open") + "}"
+	if first, again := send(t, address, once, open), send(t, address, once, open); first != 200 || again == 200 {
+		t.Errorf("%d, then %d", first, again)
+	}
+	app.send(`{"kind":"newPassword"}`)
+	change := codeOf(app.next("forgotten")["link"], "/reset-password") + `,"password":"another good password"}`
+	if first, again := send(t, address, reset, change), send(t, address, reset, change); first != 204 || again == 204 {
+		t.Errorf("%d, then %d", first, again)
+	}
+	if got := send(t, address, session, signIn); got != 401 {
+		t.Errorf("the forgotten password: %d", got)
+	}
+	if got := send(t, address, session, strings.Replace(signIn, "correct horse battery", "another good password", 1)); got != 200 {
+		t.Errorf("the new password: %d", got)
+	}
+}
 
 func TestLocalForTheApp(t *testing.T) {
 	t.Parallel()

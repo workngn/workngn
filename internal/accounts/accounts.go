@@ -216,7 +216,7 @@ func (s *Service) confirm(ctx context.Context, userID, password string) (hash *s
 		return nil, fmt.Errorf("confirm password: %w", err)
 	}
 	if hash != nil && (len(password) > maxPassword || !passwordMatches(*hash, password)) {
-		return nil, ErrWrongPassword
+		return nil, s.wrongPassword()
 	}
 	if _, err := s.db.Exec(ctx, "DELETE FROM sign_in_attempts WHERE key = $1", key); err != nil {
 		return nil, fmt.Errorf("forget wrong passwords: %w", err)

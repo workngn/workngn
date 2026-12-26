@@ -109,7 +109,7 @@ func (s *Service) changeSignIn(ctx context.Context, userID, session string, chan
 			return err
 		}
 		if done.RowsAffected() == 0 {
-			return ErrWrongPassword
+			return s.wrongPassword()
 		}
 		return after(tx)
 	})

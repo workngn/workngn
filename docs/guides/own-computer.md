@@ -47,7 +47,7 @@ With only a name, the app signs you in each time it starts. Anyone who can open 
 
 To sign in yourself, for example in a browser on this Mac, choose your name at the bottom of the menu and then "Add an email and a password". Enter your email address and a password of at least 12 characters. Choose "Add email and password". Your work stays on this Mac.
 
-From then on, the app no longer signs you in by itself. You stay signed in until you sign out. **Keep the password in a safe place:** the app on your Mac can't email you a link for a new one.
+From then on, the app no longer signs you in by itself. You stay signed in until you sign out. If you forget the password, choose "Forgot Your Password…" in the Workngn menu at the top of the screen. "Open my account" lets you in without it. "Choose a new password" replaces it. That signs you out everywhere and disconnects your computers, so connect this Mac again afterwards if agents work on it.
 
 ## Save a backup
 

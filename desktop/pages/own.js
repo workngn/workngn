@@ -64,6 +64,7 @@ function show(view) {
     "updates",
     "backups",
     "restore",
+    "forgotten",
     "service",
     "trust",
     "unservice",
@@ -106,6 +107,7 @@ function show(view) {
   if (part === "quit") quit(view.computer);
   if (part === "updates") updates(view.updates);
   if (view.page === "backups") backups(view.backups, before);
+  if (view.page === "forgotten") forgotten(view.forgotten, before);
   if (view.page === "unreachable") {
     one("reason").textContent = view.problem ?? "";
     document.querySelector("#unreachable h1").focus();
@@ -783,6 +785,27 @@ one("restore-no").addEventListener("click", () => {
   shown = "backups";
   document.querySelector("#backups h1").focus();
 });
+
+// Somebody forgot the password of their Workngn on this computer. The answer opens in the workspace's window.
+function forgotten({ busy, problem, nobody }, before) {
+  for (const id of ["lost-open", "lost-new"])
+    one(id).setAttribute("aria-disabled", busy);
+  one("lost-problem").textContent = problem;
+  for (const id of ["lost-text", "lost-open", "lost-new", "lost-hint"])
+    one(id).hidden = nobody;
+  if (before !== "forgotten" || nobody)
+    document.querySelector("#forgotten h1").focus();
+}
+for (const [id, what] of [
+  ["lost-open", "open"],
+  ["lost-new", "password"],
+])
+  one(id).addEventListener("click", () => {
+    if (one(id).getAttribute("aria-disabled") === "true") return;
+    ask("own_forgotten", { what }).catch((problem) => {
+      one("lost-problem").textContent = problem;
+    });
+  });
 
 // The AI service of OpenCode. The runner checks what is typed here, and names the risks.
 let serviceForm = 0;

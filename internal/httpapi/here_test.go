@@ -16,7 +16,7 @@ const (
 func startedByTheApp(t *testing.T) *browser {
 	t.Helper()
 	return newBrowserWithBeat(t, false, time.Second, func(s *server) {
-		if state, err := s.accounts.StartHere(t.Context()); err != nil || state != accounts.Nobody {
+		if state, err := s.accounts.StartHere(t.Context(), nil); err != nil || state != accounts.Nobody {
 			t.Fatalf("%q %v", state, err)
 		}
 	})
@@ -56,6 +56,7 @@ func TestTheAppOpensAnAccountWithOnlyAName(t *testing.T) {
 	app.expect("POST", addPassword, anaSignIn, 200, `"email":"ana@example.com"`)
 	app.expect("POST", addPassword, anaSignIn, 409, `"has_password"`)
 	app.expect("GET", "/api/v1/workspaces", "", 200, "Acme")
+	app.expect("POST", "/api/v1/password-resets", `{"email":"ana@example.com"}`, 409, "In the menu of the Workngn app")
 	other.expect("GET", "/api/v1/me", "", 401, `"not_signed_in"`)
 	other.expect("POST", "/api/v1/session", anaSignIn, 200, `"name":"Ana"`)
 }

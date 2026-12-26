@@ -38,7 +38,9 @@ func (s *Service) SetUpMail(sender Sender, publicURL string) {
 // RequestReset emails a reset link, if the email has an account. It returns before looking for the
 // account, so neither the answer nor its timing shows whether there is one.
 func (s *Service) RequestReset(ctx context.Context, email, address string) error {
-	if s.mail == nil {
+	if s.mail == nil && s.here != nil {
+		return ErrAskApp
+	} else if s.mail == nil {
 		return ErrMailNotSetUp
 	}
 	email = strings.TrimSpace(email)

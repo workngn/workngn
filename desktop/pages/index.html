@@ -379,6 +379,16 @@
           <button class="w-button w-button-main" id="restore-no" type="button">Cancel</button>
         </div>
       </section>
+      <section id="forgotten" hidden>
+        <h1 tabindex="-1">Forgot your password?</h1>
+        <p id="lost-text">Your Workngn runs on this computer, so the app can open your account without the password.</p>
+        <p class="w-field-problem" id="lost-problem" role="alert"></p>
+        <div class="w-buttons">
+          <button class="w-button w-button-main" id="lost-open" type="button">Open my account</button>
+          <button class="w-button" id="lost-new" type="button">Choose a new password</button>
+        </div>
+        <p class="w-quiet" id="lost-hint">Opening your account doesn't change the password. A new password signs you out everywhere and disconnects your computers from Workngn, this one too.</p>
+      </section>
       <form id="service" novalidate hidden>
         <h1 tabindex="-1">Choose the AI service for OpenCode</h1>
         <p>Agents with OpenCode ask it for each step of their work. It can be a program on this computer that runs an AI model.</p>
