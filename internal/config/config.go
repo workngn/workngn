@@ -4,10 +4,12 @@ package config
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"net"
 	"net/mail"
 	"net/netip"
 	"net/url"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -21,8 +23,10 @@ type Config struct {
 	ListenAddr  string
 	OpenSignUp  bool   // anyone may create an account, not only the first person
 	PublicURL   string // where people open the page, without a slash at the end
-	SourceURL   string // where the source of a changed program is. Empty means ours
-	Mail        Mail
+	// OnlyPublicURL refuses requests to any other address than PublicURL.
+	OnlyPublicURL bool
+	SourceURL     string // where the source of a changed program is. Empty means ours
+	Mail          Mail
 	// SecretsKey encrypts secrets in the database.
 	SecretsKey secrets.Text
 	// AILocalServices are the addresses in a private network that AI services may have.
@@ -71,6 +75,16 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	if config.PublicURL, err = publicURL(getenv("PUBLIC_URL")); err != nil {
 		return Config{}, err
 	}
+	switch value := getenv("ONLY_PUBLIC_URL"); value {
+	case "", "false":
+	case "true":
+		if config.PublicURL == "" {
+			return Config{}, errors.New("ONLY_PUBLIC_URL is true, but PUBLIC_URL is not set. Set the address where people open the page")
+		}
+		config.OnlyPublicURL = true
+	default:
+		return Config{}, fmt.Errorf("ONLY_PUBLIC_URL must be true or false, not %q", value)
+	}
 	if config.SourceURL, err = sourceURL(getenv("SOURCE_URL")); err != nil {
 		return Config{}, err
 	}
@@ -80,11 +94,8 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	if err := config.checkMail(); err != nil {
 		return Config{}, err
 	}
-	if key := getenv("SECRETS_KEY"); key != "" {
-		config.SecretsKey = secrets.NewText(key)
-		if err := secrets.NewBox(config.SecretsKey).Problem(); err != nil {
-			return Config{}, errors.New("SECRETS_KEY is invalid. Use a key from server new-secrets-key")
-		}
+	if config.SecretsKey, err = secretsKey(getenv("SECRETS_KEY"), getenv("SECRETS_KEY_FILE")); err != nil {
+		return Config{}, err
 	}
 	if config.AILocalServices, err = localAddresses(getenv, "AI_LOCAL_SERVICES"); err != nil {
 		return Config{}, err
@@ -103,6 +114,34 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		return Config{}, err
 	}
 	return config, nil
+}
+
+// secretsKey takes the key itself or reads it from a file. Every program that the server starts can
+// see the server's environment, but there it finds only the name of the file.
+func secretsKey(key, file string) (secrets.Text, error) {
+	setting := "SECRETS_KEY"
+	if file != "" {
+		if key != "" {
+			return secrets.Text{}, errors.New("SECRETS_KEY and SECRETS_KEY_FILE are both set. Leave one of them out")
+		}
+		setting = "SECRETS_KEY_FILE"
+		content, err := os.ReadFile(file)
+		if err != nil {
+			// Without the value, because somebody may have put the key itself there.
+			if problem, ok := errors.AsType[*fs.PathError](err); ok {
+				err = problem.Err
+			}
+			return secrets.Text{}, fmt.Errorf("can't read SECRETS_KEY_FILE: %w. It must be the name of a file that holds the key", err)
+		}
+		key = string(content)
+	} else if key == "" {
+		return secrets.Text{}, nil
+	}
+	text := secrets.NewText(key)
+	if err := secrets.NewBox(text).Problem(); err != nil {
+		return secrets.Text{}, errors.New(setting + " is invalid. Use a key from server new-secrets-key")
+	}
+	return text, nil
 }
 
 func filesFrom(folder, limit string) (Files, error) {

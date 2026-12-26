@@ -211,7 +211,7 @@ func TestFoldersWithKeys(t *testing.T) {
 	link(at(".ssh"), at("to-ssh"))
 	link(at("nowhere"), at(".gnupg")) // leads nowhere, and is no problem for other folders
 	refused := []string{".ssh", "to-ssh", ".password-store", ".config", ".config/nvim", ".claude", ".claude/skills/one",
-		".kube", "Library", "Library/Keychains", "dotfiles", "dotfiles/aws", ".aws"}
+		".kube", "Library", "Library/Keychains", "Library/Application Support/Workngn Local", "Library/Application Support/Workngn Local/files", "dotfiles", "dotfiles/aws", ".aws"}
 	if _, err := os.Stat(at(".SSH")); err == nil {
 		refused = append(refused, ".SSH", "DotFiles")
 	}
