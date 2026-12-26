@@ -32,6 +32,11 @@ START THE ONE FOR THE BROWSER
    Keep the black window open.
 3. The first time ever, create an account. Any email address works, because no email is sent.
 
+THE FIRST REAL RUNS WITH CLAUDE CODE
+The folder "First Runs" is only for the person who pays for them. They cost money, and nothing starts
+them by itself. If you want to do them, do them before you choose "Use it on this computer" in the app.
+"Read me first" in that folder says how.
+
 IF THE MAC BLOCKS IT
 The files aren't signed by Apple yet, so the Mac blocks them after a download with the browser.
 Do this once for each file that it blocks:

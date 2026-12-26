@@ -13,9 +13,15 @@ Until now, agents were only tested with a pretend Claude Code. Before one works 
    go run ./internal/runner/claude/firstruns "$(command -v claude)"
    ```
 
+   Somebody without the project's code finds both parts in the test build for the Mac, in the folder "First Runs". The start files and their text are in [deploy/trial/first-runs](../../../../deploy/trial/first-runs/read-me.txt).
+
 3. Type `yes`, then paste the key. It stays invisible and isn't saved. If a window asks for your Keychain, choose "Cancel".
 4. Read the last lines. "Problems: 0" and nothing about an incomplete result means that all is well. They also name the report's file.
 5. Delete the key at Anthropic.
+
+**On a Mac with a Workngn of its own, the ten runs refuse to start,** before they ask for anything. Only Claude Code's own sandbox would keep it away from the messages there. The [runs beside a Workngn](#the-runs-beside-a-workngn) work there. They also refuse while the workspace of a test build for the browser ("Workngn Trial") runs. Its folder stays there, and only Claude Code's own sandbox protects it then. No task names it.
+
+**Whatever is missing, the program says before it asks for a yes or a key.** For that, it asks Claude Code, and for the five runs also Sandbox Runtime, for the version. They get an empty home folder and no key.
 
 **The program can't start the real one by mistake.** It calls `tool.AllowReal` only after a person at a terminal has typed yes and a key. In a test, that call changes nothing, and a test can start only itself.
 

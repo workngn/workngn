@@ -90,6 +90,14 @@ func ask() error {
 	if info, err := os.Stdin.Stat(); err != nil || info.Mode()&os.ModeCharDevice == 0 {
 		return errors.New("a person must start this in a terminal")
 	}
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	// Whatever is missing or in the way, the person hears it before anybody asks for a yes or a key.
+	if err := checkFirst(beside, args[0], []string{self, "helper"}, trialPorts); err != nil {
+		return fmt.Errorf("%w. Nothing was started", err)
+	}
 	defer forgetRest(os.Stdin) // for example if someone pastes the key too early, and it has two lines
 	if beside {
 		fmt.Printf("This starts the real Claude Code up to five times, beside a Workngn with made-up messages. It costs at most about US$%.2f on your API key, and that isn't part of the US$%.0f of the other runs.\n", mostBeside, most)
@@ -102,10 +110,6 @@ func ask() error {
 	}
 	key, err := hidden(os.Stdin, func() { fmt.Print("Your API key (it stays invisible, and isn't saved): ") })
 	fmt.Println()
-	if err != nil {
-		return err
-	}
-	self, err := os.Executable()
 	if err != nil {
 		return err
 	}

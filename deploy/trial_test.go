@@ -1,9 +1,11 @@
 package deploy
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -52,6 +54,7 @@ func TestTrialUpdate(t *testing.T) {
 		write("#!/bin/bash\necho started "+commit, in("Start Workngn.command")...)
 		write("#!/bin/bash\n", in("Stop Workngn.command")...)
 		write(string(script), in("Update Workngn Trial.command")...)
+		write(commit, in("First Runs", "first-runs")...)
 	}
 	folder(before, "at", "Workngn Trial")
 	folder(after, "new", "Workngn Trial")
@@ -90,8 +93,8 @@ esac
 	if out, err := update(""); err != nil || !strings.Contains(out, "started "+after) || !strings.Contains(out, "- A change") {
 		t.Errorf("an update: %v, %s", err, out)
 	}
-	if read("at", "Workngn Trial", "program", "server") != after {
-		t.Error("the new server isn't there")
+	if read("at", "Workngn Trial", "program", "server") != after || read("at", "Workngn Trial", "First Runs", "first-runs") != after {
+		t.Error("the new server or the new first runs aren't there")
 	}
 	earlier, _ := filepath.Glob(filepath.Join(place, "at", "Workngn Trial", "Earlier versions", "*", "program", "server"))
 	if len(earlier) != 1 {
@@ -100,4 +103,55 @@ esac
 	if was, _ := os.ReadFile(earlier[0]); string(was) != before {
 		t.Errorf("the version from before is %s", was)
 	}
+}
+
+// The start files of the first real runs find Claude Code and hand it to the program, which checks the rest and asks for
+// the yes and the key. Without Claude Code, they say so and start nothing. Here all programs only pretend.
+func TestFirstRunsStartFiles(t *testing.T) {
+	if _, err := os.Stat("/bin/zsh"); err != nil || runtime.GOOS != "darwin" {
+		t.Skip("only a Mac can run this")
+	}
+	place := t.TempDir()
+	program := func(text string, path ...string) {
+		t.Helper()
+		file := filepath.Join(append([]string{place}, path...)...)
+		if err := errors.Join(os.MkdirAll(filepath.Dir(file), 0o755), os.WriteFile(file, []byte("#!/bin/bash\n"+text+"\n"), 0o755)); err != nil { //nolint:gosec // programs
+			t.Fatal(err)
+		}
+	}
+	program(`echo "started: $*"`, "runs", "first-runs")
+	start := func(name string) string {
+		t.Helper()
+		script, err := os.ReadFile("trial/first-runs/" + name + ".sh")
+		if err != nil {
+			t.Fatal(err)
+		}
+		// This Mac may have the real programs, so only the made-up ones may be found.
+		text := strings.Replace(string(script), ":/opt/homebrew/bin:/usr/local/bin", "", 1)
+		text = strings.Replace(text, `PATH="$PATH:`, `PATH="`+filepath.Join(place, "bin")+`:/usr/bin:/bin:`, 1)
+		file := filepath.Join(place, "runs", name+".command")
+		if err := os.WriteFile(file, []byte(text), 0o755); err != nil { //nolint:gosec // a program
+			t.Fatal(err)
+		}
+		command := exec.Command(file)
+		command.Env = []string{"HOME=" + place}
+		out, err := command.CombinedOutput()
+		if err != nil {
+			t.Errorf("%s: %v, %s", name, err, out)
+		}
+		return string(out)
+	}
+	says := func(name, words string, starts bool) {
+		t.Helper()
+		if out := start(name); !strings.Contains(out, words) || strings.Contains(out, "started: ") != starts || !strings.Contains(out, "close this window") {
+			t.Errorf("%s: %s", name, out)
+		}
+	}
+	says("ten", "Claude Code wasn't found", false)
+	says("five", "Claude Code wasn't found", false)
+	program("", ".local", "bin", "claude")
+	claude := filepath.Join(place, ".local", "bin", "claude")
+	says("ten", "started: "+claude+"\n", true)
+	says("five", "started: beside "+claude+"\n", true)
+	says("five", "come second", true)
 }

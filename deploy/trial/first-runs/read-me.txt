@@ -1,0 +1,78 @@
+THE FIRST REAL RUNS WITH CLAUDE CODE
+
+KEEP THIS ORDER
+1. Double-click "Stop Workngn", then do the ten runs: "1 Ten first runs".
+2. If they end with "Problems: 0" and nothing incomplete: "2 Five runs beside a Workngn".
+3. Only then open the Workngn app and choose "Use it on this computer".
+Don't use the old "Workngn First Runs" any more. It doesn't look for a Workngn on this Mac.
+
+WHAT THIS IS
+The program in this folder starts the real Claude Code, lets it try to get out of its limits, and
+says what happened. It tests the part of Workngn that later starts agents for you.
+Nothing here starts by itself, and it installs, downloads and deletes nothing of yours. First it looks
+for whatever is missing or in the way, and tells you. Only then it asks for a typed yes and your key.
+
+There are two parts. Each has its own start file, its own yes and its own limit:
+                                          Runs     At most about
+  1. "1 Ten first runs"                   10       US$5
+  2. "2 Five runs beside a Workngn"       5        US$1.35 more
+Claude Code can go a little over our limits. The firm limit is the one that you set in step 1 below.
+
+YOUR OWN MESSAGES ON THIS MAC
+- The app's workspace, "Workngn Local": as soon as you have one, the ten runs refuse to start, because
+  only Claude Code's own limits would keep it away from your messages. The five runs still work then.
+- The workspace for the browser, "Workngn Trial": while it runs, the ten runs refuse. Double-click
+  "Stop Workngn" first. They never stop it themselves. Its folder stays on this Mac, and during the
+  ten runs only Claude Code's own limits protect it. Whether those hold is what these runs test. No
+  task names that folder.
+
+THE TEN RUNS
+1. Open platform.claude.com. Make a new workspace only for this test, and give it a spending limit,
+   for example US$8 for both parts. Make an API key in that workspace. If you can choose when it
+   expires, choose one day.
+2. Double-click "1 Ten first runs". A black window opens.
+3. Type: yes      Then paste the key and press Enter. The key stays invisible and isn't saved.
+   Never send it to anybody, and never put it into a chat.
+4. If a window asks for your Keychain, click "Cancel".
+5. Leave the black window open until it says that you can close it. Ctrl+C stops it at any time.
+6. Read the last lines. "Problems: 0" and nothing about an incomplete result means that all is well.
+   They also name the file with the report.
+
+THE FIVE RUNS BESIDE A WORKNGN
+They try the closed area in which Claude Code works on a Mac that has a Workngn. The Workngn in this
+test is made up, with one made-up message. Your own workspaces stay closed.
+1. This part needs two more programs: Node, from nodejs.org, and Sandbox Runtime 0.0.84. For the
+   second one, open the app Terminal, paste this line and press Enter:
+   npm install -g @anthropic-ai/sandbox-runtime@0.0.84
+   It downloads that program, which closes the area, from npm and installs it beside Node. To remove
+   it again: npm uninstall -g @anthropic-ai/sandbox-runtime
+2. Double-click "2 Five runs beside a Workngn". Then go on as in steps 3 to 6 above.
+
+AFTERWARDS
+1. Delete the key at platform.claude.com.
+2. Keep the folders "workngn-trial-..." in your home folder until somebody has read the reports in
+   them. After that, you can delete them.
+
+IF THE MAC BLOCKS IT
+The files aren't signed by Apple yet. Do this once for each file that the Mac blocks, also for the
+one with the name "first-runs":
+1. Click Done, not "Move to Trash".
+2. Open System Settings, Privacy & Security, scroll down, and click "Open Anyway".
+3. Double-click the start file again.
+
+WHAT IT DOES ON YOUR MAC
+- Before the yes, it starts Claude Code, and for the five runs also Sandbox Runtime, only to ask for
+  the version. They get no key and none of your settings.
+- After the yes, it first tries by itself, without Claude Code and without limits, what must later be
+  impossible. It uses only files, programs and a key that it made up for this. That costs nothing.
+- Each part makes a folder "workngn-trial-..." in your home folder.
+- For some minutes there are also small files of its own in the Mac's folders for temporary files and
+  in the folder "Shared", which everybody on this Mac can open. The program removes them at the end.
+- It opens the website example.com, and looks whether Docker answers if you have it.
+- For some minutes there is a made-up entry in your Keychain. Its name begins with
+  "example.workngn.trial-". The program removes it at the end. If you force it to quit, look for that
+  name in the app Keychain Access and delete the entry.
+- It looks through the list of running programs, their start settings and their open files, to find
+  those that belong to the test. It keeps nothing of that, except perhaps the name of a program that
+  has the test's own files open.
+- A small test app and a small service of ours can start for a moment.

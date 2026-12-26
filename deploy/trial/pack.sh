@@ -28,6 +28,14 @@ sed "s/BUILD, TIME/${commit:0:8}, $time/" "$here/read-me.txt" >"$folder/Read me 
 install -m 755 "$here/start.sh" "$folder/Start Workngn.command"
 install -m 755 "$here/stop.sh" "$folder/Stop Workngn.command"
 install -m 755 "$here/update.sh" "$folder/Update Workngn Trial.command"
+# The first real runs of Claude Code. It's built here and not in the workflow, because the build of a pull request uses
+# the workflow of main. Nothing starts it: a person double-clicks it, types yes and enters a key.
+runs="$folder/First Runs"
+mkdir "$runs"
+(cd "$here/../.." && CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build -trimpath -o "$runs/first-runs" ./internal/runner/claude/firstruns)
+install -m 755 "$here/first-runs/ten.sh" "$runs/1 Ten first runs.command"
+install -m 755 "$here/first-runs/five.sh" "$runs/2 Five runs beside a Workngn.command"
+install -m 644 "$here/first-runs/read-me.txt" "$runs/Read me first.txt"
 rm -f "$out"
 ditto -c -k --keepParent "$folder" "$out"
 echo "$out ($(du -h "$out" | cut -f1 | tr -d ' ')), from ${commit:0:8}"

@@ -15,12 +15,14 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
 	"testing"
 	"time"
 
+	"workbench/internal/runner/keyplaces"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/tool"
 	"workbench/internal/runner/workspace"
@@ -37,6 +39,13 @@ func TestMain(m *testing.M) {
 			os.Exit(process.Helper())
 		case "hold":
 			hold()
+		case "asks":
+			os.Args = os.Args[1:]
+			if err := ask(); err != nil {
+				fmt.Println(err)
+				os.Exit(1)
+			}
+			os.Exit(0)
 		case "hidden":
 			askHidden()
 			os.Exit(0)
@@ -595,6 +604,41 @@ func TestNeedsAPerson(t *testing.T) {
 			if err := ask(); err == nil {
 				t.Errorf("%v started", args)
 			}
+		}
+	}
+}
+
+// The ten runs refuse beside a Workngn before anybody is asked for a yes or a key. The runs beside one don't.
+func TestTheTenNeedAMacWithoutWorkngn(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("only a Mac can have one")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	if err := besideNone(); err != nil {
+		t.Errorf("without one: %v", err)
+	}
+	for _, channel := range []string{"", "beta", "canary", "pull"} {
+		folder := keyplaces.Local(home, channel).Folder
+		if err := writeNew(filepath.Join(folder, "port"), "4711"); err != nil {
+			t.Fatal(err)
+		}
+		cmd := exec.Command(os.Args[0], "asks", "/nowhere/claude")
+		out, err := cmd.CombinedOutput()
+		if err == nil || !strings.Contains(string(out), "has a Workngn of its own") || strings.Contains(string(out), "yes") {
+			t.Errorf("%q: %v, %s", channel, err, out)
+		}
+		if out, _ := exec.Command(os.Args[0], "asks", "beside", "/nowhere/claude").CombinedOutput(); !strings.Contains(string(out), "Claude Code wasn't found") {
+			t.Errorf("%q, the five: %s", channel, out)
+		}
+		if err := os.Remove(filepath.Join(folder, "port")); err != nil { // a Workngn that doesn't say its port counts too
+			t.Fatal(err)
+		}
+		if err := besideNone(); err == nil {
+			t.Errorf("%q without a port: it would start", channel)
+		}
+		if err := os.RemoveAll(folder); err != nil {
+			t.Fatal(err)
 		}
 	}
 }
