@@ -16,7 +16,8 @@ In `desktop/`, `src/` holds the Rust shell, `pages/` the app's own pages and `te
 |---|---|
 | `src/address.rs` | Checks addresses, invitations, navigation and links. Names each server's store |
 | `src/shell.rs` | The windows, what a page may do, and the requests |
-| `src/settings.rs` | Remembers servers, local use, zoom, shortcut, notices shown and update settings |
+| `src/settings.rs` | Remembers servers, local use, the window's place, zoom, shortcut, notices shown and update settings |
+| `src/placement.rs` | Decides where the workspace's window fits on the screens that are there |
 | `src/computer.rs` | Starts, watches and stops the runner, and reads its messages |
 | `src/local.rs` | Starts, watches and stops the server on this computer, for people who use Workngn alone |
 | `src/folders.rs` | The folders for agents, the rules for each of them, and the limits for all. The runner checks and saves them |
@@ -82,7 +83,7 @@ The workspace uses [desktopApp.ts](../web/src/desktopApp.ts).
 
 | On a Mac | Where | Who can read it |
 |---|---|---|
-| Current and previous servers, local use, zoom, shortcut, notices shown, automatic checks and failed update version | `~/Library/Application Support/ai.workngn.desktop/settings.json` | No secrets. The app checks addresses again before use |
+| Current and previous servers, local use, the window's place, zoom, shortcut, notices shown, automatic checks and failed update version | `~/Library/Application Support/ai.workngn.desktop/settings.json` | No secrets. The app checks addresses again before use |
 | The sign-in, a cookie | `~/Library/WebKit/ai.workngn.desktop/`. Every server has a store of its own | The person's account on the Mac |
 | The computer's key, the allowed folders and their rules | `~/Library/Application Support/workbench-runner/` | Only this person. The runner writes it, and the app never reads the key |
 

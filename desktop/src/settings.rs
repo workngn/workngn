@@ -1,5 +1,6 @@
 //! What the app remembers between two starts. Nothing secret: the sign-in is kept by the system's web engine.
-use serde::{Deserialize, Serialize};
+use crate::placement::Placement;
+use serde::{Deserialize, Deserializer, Serialize};
 use std::{fs, io, path::Path};
 
 #[derive(Serialize, Deserialize, Default, Clone, Debug, PartialEq)]
@@ -18,6 +19,14 @@ pub struct Settings {
     pub updates: Option<bool>,
     /// A version that couldn't be installed. The app doesn't try it again.
     pub stuck: Option<String>,
+    #[serde(default, deserialize_with = "read_window", skip_serializing_if = "Option::is_none")]
+    pub window: Option<Placement>,
+}
+
+// A bad window must not cost someone their server or shortcut.
+fn read_window<'de, D: Deserializer<'de>>(source: D) -> Result<Option<Placement>, D::Error> {
+    let value = serde_json::Value::deserialize(source)?;
+    Ok(serde_json::from_value(value).ok().filter(Placement::valid))
 }
 
 impl Settings {
@@ -63,7 +72,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("workngn-settings-{}", std::process::id()));
         let file = folder.join("deeper/settings.json");
         assert_eq!(Settings::read(&file), Settings::default());
-        let some = Settings { server: Some("https://chat.example.com/".into()), here: true, servers: vec!["https://work.example.com/".into()], zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), updates: Some(false), stuck: None, told: vec!["tray".into()] };
+        let some = Settings { server: Some("https://chat.example.com/".into()), here: true, servers: vec!["https://work.example.com/".into()], zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), updates: Some(false), stuck: None, window: None, told: vec!["tray".into()] };
         some.write(&file).unwrap();
         assert_eq!(Settings::read(&file), some);
         fs::write(&file, "{\"server\": ").unwrap();

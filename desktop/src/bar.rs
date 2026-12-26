@@ -34,6 +34,8 @@ pub use panel::unread;
 
 #[cfg(not(target_os = "macos"))]
 pub fn quit(app: &AppHandle) {
+    use tauri::Manager;
+    app.state::<crate::shell::Shell>().save_window(true);
     app.exit(0);
 }
 
@@ -245,13 +247,13 @@ mod panel {
     /// The person closes the app's own window. Nothing would be left to see if there is no workspace yet.
     pub fn own_closes(app: &AppHandle) {
         if !shell::has_workspace(app) && !in_panel() && app.state::<Computer>().shown().work.is_empty() {
-            app.exit(0);
+            super::quit(app);
         }
     }
 
     /// Quits, but asks first if that stops an agent.
     pub fn leave(app: &AppHandle) {
-        if app.state::<Computer>().shown().work.is_empty() { app.exit(0) } else { shell::ask_to_quit(app) }
+        if app.state::<Computer>().shown().work.is_empty() { super::quit(app) } else { shell::ask_to_quit(app) }
     }
 
     /// Shows a number on the app's icon in the dock. Ubuntu's and KDE's do, and the others don't listen.
@@ -444,6 +446,9 @@ mod mac {
         // Once, the app was told to quit and nothing followed. The next time, these lines say how far it came.
         eprintln!("the system asks whether the app may quit: {}, tickets in work: {}, {}", if yes { "yes" } else { "no" }, app.state::<Computer>().shown().work.len(), agreed.map_or("the person hasn't agreed".into(), |since| format!("the person agreed {:?} ago", since.elapsed())));
         if yes {
+            if !ends {
+                app.state::<shell::Shell>().save_window(true);
+            }
             return 1;
         }
         shell::ask_to_quit(app);
