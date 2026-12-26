@@ -421,28 +421,27 @@ AI is used in two separate ways:
 |---|---|---|
 | **What it does** | Works on tickets | Drafts tickets and writes summaries |
 | **Runs on** | A connected computer | The server |
-| **Uses** | A coding tool and its own sign-in | An AI service and a workspace key |
-| **Who pays** | The computer's owner, through their own account | The workspace, through its key |
+| **Uses** | A coding tool and an API key of the computer's owner | An AI service and a workspace key, if the service needs one |
+| **Who pays** | The computer's owner, through that key | The workspace, through its key |
 
-The two never share keys. Everything outside these two uses works with no AI connected.
+The two never share keys. The key for a coding tool stays on the computer and goes only to its AI company. Everything outside these two uses works with no AI connected.
 
 **Coding tools (F6.1, F6.2, F6.3, F6.4)**
-- Claude Code, OpenAI Codex and OpenCode. OpenCode can use models from many companies, or models running on the computer itself.
-- Each computer shows which tools it has, their versions, and whether each one is ready, has no key yet or is too old.
-- All three can work on a ticket, show a log, stop, ask questions, go on after a review and hand over a result. No release starts any of them yet.
-- They can't all do the same. Only Claude Code uses skills, the workspace's tools and connected tools, and answers in channels. Codex can't ask for one command, and takes the list of allowed commands only as advice. OpenCode gets no messages while it works, and has no thinking level here.
-- Connected tools are hidden for an agent whose coding tool can't use them. For skills, the run's log says that they're missing. **Not in the first version:** the agent's page doesn't list the other differences.
+- **No release starts a coding tool yet.** Claude Code comes first. OpenAI Codex, OpenCode and Kimi aren't switched on in any release.
+- Each computer shows which tools it found. Once a version can start one, it also shows the tool's version, and whether it is ready, has no key yet or is too old.
+- With Claude Code, an agent works on a ticket, shows a log, asks questions, can be stopped, goes on after a review and hands over a result. It can use skills, the workspace's tools and connected tools.
+- For Claude Code, being signed in on the computer isn't enough. It needs an API key.
 - An agent's coding tool can be changed. Its next run then starts a new session with the ticket's history, not the old tool's memory.
 
 **Model and effort (F6.5)**
-- "Tool's default" is the initial choice. For Claude Code, its short names are in the list, and a field for a full name. For Codex, the list has the models whose price we know. OpenCode uses the model that the owner chose on the computer.
-- A thinking level can be chosen where the model supports it.
-- What can be chosen for an agent can also be changed for a single run. Each run records the model it used.
+- "Tool's default" is the initial choice. For Claude Code, its short names are in the list, and the agent's owner can type a full name.
+- A thinking level can be chosen too.
+- For a single run, whoever starts it can choose another thinking level and another model from the list. A full name is only there if it is the agent's own. A run records the model it used, as soon as the tool says it.
 - If a model is no longer available, the run fails with a clear reason. It never switches silently.
 
 **Agent secrets (F6.6)**
 - **Not in the first version.** No computer can use a secret yet, so the page doesn't offer them. The rest of this part says how it will be.
-- The computer's owner can give an agent named secrets, such as `NPM_TOKEN`.
+- The computer's owner can give an agent named secrets, such as `NPM_TOKEN`, each for one website. Only runs that this owner starts get them.
 - Secrets are encrypted, can be replaced but never viewed again, and are sent only to that agent's computer during a run.
 - Their exact values are hidden in logs and messages. The person adding one is warned that the agent itself can read it.
 
@@ -455,7 +454,7 @@ The two never share keys. Everything outside these two uses works with no AI con
 - Each tool action can be allowed, need approval or be blocked. Actions start as needing approval.
 - They work only on tickets that everyone in the workspace can see.
 - Tools already set up on the computer aren't used unless its owner turns them on.
-- Every tool action appears in the run log. Removing a tool takes effect from the next run.
+- Every tool action appears in the run log. A removed tool is gone for new runs. Runs at work keep it until they end, unless the owner chooses to end that access too.
 
 **Skills (F6.8)**
 - A skill is a reusable set of instructions, with optional files, such as "how we write database changes".
@@ -470,12 +469,12 @@ The two never share keys. Everything outside these two uses works with no AI con
 - An agent can search messages and tickets, read threads and tickets, comment on its ticket, create tickets and suggest changes to other tickets.
 - It can reach only what both the person who started the run and everyone who can see the ticket can access. This stops private information leaking into a public thread.
 - For each run it can look things up 100 times, post 5 comments, create 10 tickets and suggest 10 changes. A person accepts or refuses each suggestion.
-- Tickets it creates start in Backlog, are marked as created by an agent, and are limited to 10 for each run.
+- Tickets it creates start in Backlog, are marked as created by an agent, and belong to the project of its ticket.
 - It can't invite people, change permissions, start other agents, or accept its own work.
 
 **AI services (F6.10)**
 - Anthropic, OpenAI, Google, or any service that accepts the OpenAI format, including one running on your own server. An address on the private network works only if the server's administrator has listed it.
-- An owner adds a key, tests it, and chooses a service and model for drafts and another for summaries.
+- An owner adds a key, tests it, and chooses a service and model for drafts and for summaries, each on its own. A service in the OpenAI format may need no key. A key from Google must belong to a paid account.
 - Keys are encrypted, can be replaced but never viewed again, and are never sent to browsers or connected computers.
 - If a service fails, the person sees the reason and can retry. It never switches to another company without being told to.
 
@@ -485,7 +484,7 @@ The two never share keys. Everything outside these two uses works with no AI con
 - Nothing is created until a person confirms.
 
 **Summaries (F6.12)**
-- Available in channels with AI help, for a thread with at least one reply and for at least five new messages. Only the person who asked sees the result.
+- Available in channels with AI help, for a thread with at least one reply and for at least five new messages in a channel. Only the person who asked sees the result.
 - A summary says when it is out of date. Deleting a message it used clears it.
 - Summaries are labelled as AI-written and may be wrong. Each point links back to its sources.
 
@@ -497,7 +496,7 @@ The two never share keys. Everything outside these two uses works with no AI con
 
 **Data settings (F6.14)**
 - All built-in help is off until an owner connects a service and turns it on. Each kind can be turned off separately.
-- Only the text needed for the request is sent, and the settings page names the company that receives it.
+- What is sent: the text of the thread or the new messages, and the names of their writers and of attached files, never what is in a file. For a draft, also the names of the project's labels. The settings page names the company that receives it.
 - Direct messages are never sent. Private channels are left out unless an owner allows them for the workspace and someone in the channel then turns AI help on there. Everyone in that channel is told.
 
 ## 10. Desktop app
@@ -525,14 +524,14 @@ The two never share keys. Everything outside these two uses works with no AI con
   - The desktop app also lets you choose a shortcut to bring its window to the front.
   - Escape closes it. The text and the cursor are where they were.
 - **Updates (F7.10):** downloaded in the background and installed when you choose "Restart to update", never during a run.
-  - The app takes only a newer version that our own key has signed. It looks once a day, and a switch turns that off.
+  - The app takes only a newer version that our own key has signed. It looks once a day, or an hour after a try that failed, and a switch turns that off.
   - Where it can't replace itself, for example on Linux, it links to the new version.
 
 ## 11. Running your own server
 
 - **Install (F8.3):** one Docker Compose file. Unless the server allows open sign-up, the first person opens the link that the server prints, or types its setup code, and everyone after that needs an invite link to sign up. The first account has no special rights. Whoever creates a workspace owns it.
 - **Backup and upgrade (F8.4):** documented commands to back up, restore and upgrade.
-- **Export (F8.7):** an owner can export public channels, their tickets, and members as JSON, plus the files. Private channels and direct messages are left out, and the export says so.
+- **Export (F8.7):** an owner can export public channels, also archived ones, their tickets, and members of now and before as JSON, plus the files. Private channels and direct messages are left out, and the export says so.
 - **Privacy:** the server sends no usage data to us.
 - **Accessibility and speed (F8.6):** all main tasks work by keyboard and screen reader. Pages stay quick with 100,000 messages and 10,000 tickets.
 
