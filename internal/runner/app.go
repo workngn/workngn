@@ -125,6 +125,12 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 		} else {
 			err = r.EnterKey(ctx)
 		}
+	case "kimi": // the words are key, and perhaps --delete
+		if len(words) > 1 {
+			err = r.DeleteKimiKey(ctx)
+		} else {
+			err = r.EnterKimiKey(ctx)
+		}
 	case "opencode":
 		if len(words) > 0 {
 			err = r.ForgetOpenCodeAI(ctx)
@@ -159,7 +165,7 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 	if known.reason == "refused" && command == "allow" {
 		text = "Nothing was allowed."
 	}
-	if known.reason == "refused" && (command == "key" || command == "opencode") {
+	if known.reason == "refused" && (command == "key" || command == "kimi" || command == "opencode") {
 		text = "Nothing was changed."
 	}
 	if known.reason == "done" && r.app.but != "" {

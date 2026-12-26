@@ -220,6 +220,9 @@ func (r *Runner) Check(ctx context.Context) error {
 	if r.openCodeOn { // otherwise the app shows nothing about it
 		message["openCode"] = r.openCodeForApp(ctx)
 	}
+	if r.kimiOn { // the same
+		message["kimiKey"] = r.stateOfKimiKey(ctx)
+	}
 	r.tell("tools", message)
 	return nil
 }

@@ -174,6 +174,9 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 			return Sentence(r.openCodeMissing(ctx))
 		}
 		if one.Tool == api.ToolKimi && !r.besideOwn() { // beside one, a key wouldn't help
+			if r.app != nil {
+				return "There is no API key for Kimi yet. Add one under \"Programs for agents\"."
+			}
 			return Sentence(noKimiKey())
 		}
 		return r.cantUse(one.Tool)

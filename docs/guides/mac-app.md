@@ -64,7 +64,7 @@ If somebody changes these in a terminal while the window is open, "Save" doesn't
 
 "Remove folder…" takes your yes back. The folder itself stays as it is. You can also remove it on the agent's page. To allow a folder or change rules or limits, use the app's own windows or [the runner](/docs/runner/) in a terminal. A page from the server can't do it.
 
-The app can't save an API key for Claude Code yet. [Agents](/docs/agents/) says more about keys and costs.
+The app can't save an API key for Claude Code or Kimi yet. [Agents](/docs/agents/) says more about keys and costs, and [the runner](/docs/runner/) says what to know about Kimi before a later version can use it.
 
 ## When you close it
 

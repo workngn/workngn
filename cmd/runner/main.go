@@ -187,7 +187,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			do = func(r *runner.Runner) error { return r.ChooseOpenCodeAI(ctx, args[0], args[1]) }
 		}
 	case "kimi":
-		if !tool.KimiIsOn() || forApp {
+		if !tool.KimiIsOn() {
 			return wrongUse("unknown command\n")
 		}
 		do = func(r *runner.Runner) error { return r.EnterKimiKey(ctx) }

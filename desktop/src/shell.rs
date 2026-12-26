@@ -1298,7 +1298,7 @@ pub fn own_help(window: WebviewWindow, what: String) -> Result<(), &'static str>
     Ok(())
 }
 
-/// Shows the window for the API key, if the check has offered this. Only the person can open it.
+/// Shows the window for an API key, if the check has offered this. Only the person can open it.
 fn show_key(window: &WebviewWindow, what: &str) -> Result<AppHandle, &'static str> {
     is_own(window)?;
     let app = window.app_handle();
@@ -1312,8 +1312,8 @@ fn show_key(window: &WebviewWindow, what: &str) -> Result<AppHandle, &'static st
 
 /// Opens the form for a new key, also for one that replaces another.
 #[tauri::command]
-pub fn own_key(window: WebviewWindow, setup: State<Setup>) -> Result<(), &'static str> {
-    key::enter(&show_key(&window, if setup.can("add") { "add" } else { "replace" })?);
+pub fn own_key(window: WebviewWindow, setup: State<Setup>, whose: key::For) -> Result<(), &'static str> {
+    key::enter(&show_key(&window, whose.enter(&setup))?, whose);
     Ok(())
 }
 
@@ -1327,8 +1327,8 @@ pub fn own_save_key(window: WebviewWindow, number: u32, key: Option<String>) -> 
 
 /// Deletes the key from this computer. The page has asked before.
 #[tauri::command]
-pub fn own_delete_key(window: WebviewWindow) -> Result<(), &'static str> {
-    key::delete(&show_key(&window, "delete")?);
+pub fn own_delete_key(window: WebviewWindow, whose: key::For) -> Result<(), &'static str> {
+    key::delete(&show_key(&window, whose.delete())?, whose);
     Ok(())
 }
 

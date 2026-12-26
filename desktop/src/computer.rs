@@ -42,6 +42,8 @@ pub struct Message {
     pub claude: String,
     pub version: String,
     pub key: String,
+    /// The same for the key of Kimi. Only a runner that can start Kimi says it.
+    pub kimi_key: String,
     pub saved: String,
     #[serde(rename = "openCode")]
     pub open_code: Option<OpenCode>,

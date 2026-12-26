@@ -97,6 +97,22 @@ If an action needs approval, run `workbench-runner rules <project> --change` aft
 
 Then turn the tool on for an agent, on the agent's page. It works only in runs that you start. If the program changes, also by an update, it's off until you add it again with the same name.
 
+## Kimi, in a later version
+
+**Agents can't work with Kimi yet.** No version of the runner can start it, and the commands below don't work today. `workbench-runner check` may say that it found Kimi on your computer, and that is all. Once a version can start it, it goes like this:
+
+1. **Decide whether Moonshot AI may have it.** Everything that an agent with Kimi reads goes to that company, such as the ticket and the project's code. What you send may be used to improve and train the services of Moonshot AI. If that isn't all right for a project, don't allow Kimi there.
+2. **Save a key.** It must be one of the [Kimi Open Platform](https://platform.kimi.ai). One of a Kimi subscription doesn't work. Every run costs money on it, also a run that somebody else starts with an agent you share. You enter it with `workbench-runner kimi key`, or in the Mac app under "Programs for agents". Never write it into a command.
+3. **Say yes for this computer,** with `workbench-runner coding-tools connect kimi`. In the app, it's under "Coding tools".
+4. **Say yes for each project,** with `workbench-runner rules APP --change`. In the app, it's under "Rules…" beside the folder.
+
+The first version with Kimi can't do everything that is planned for Claude Code:
+
+- You can't send the agent a message while it works, give it skills or tools, or choose a thinking level.
+- It doesn't search websites.
+- It needs the Kimi from Kimi's own installer, in a version that the runner knows. The one from npm doesn't work.
+- A project with a folder `.kimi-code` or `.agents` doesn't start.
+
 ## Other commands
 
 Start each command with `workbench-runner`. Replace `APP` with your project's prefix.

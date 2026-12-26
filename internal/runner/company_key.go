@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"workbench/internal/api"
 	"workbench/internal/prices"
 	"workbench/internal/runner/apikey"
 	"workbench/internal/runner/kimi"
@@ -22,14 +23,16 @@ type keyUser struct {
 	place   apikey.Place // nil if there is none yet
 	command string
 	may     []prices.Company
+	first   string // what the person must read before everything else, or empty
 }
 
 func (r *Runner) forOpenCode() keyUser {
-	return keyUser{"OpenCode", r.otherKeys, ProgramName() + " opencode key", []prices.Company{prices.OpenAI, prices.Google}}
+	return keyUser{"OpenCode", r.otherKeys, ProgramName() + " opencode key", []prices.Company{prices.OpenAI, prices.Google}, ""}
 }
 
 func (r *Runner) forKimi() keyUser {
-	return keyUser{"Kimi", r.kimiKeys, ProgramName() + " kimi key", []prices.Company{prices.Moonshot}}
+	return keyUser{"Kimi", r.kimiKeys, ProgramName() + " kimi key", []prices.Company{prices.Moonshot},
+		kimi.Training + " Only a key of the Kimi Open Platform works here, not one of a Kimi subscription. "}
 }
 
 // kimiKey returns the key for Kimi. Call it once, right before a run. The errors are those of APIKey.
@@ -60,6 +63,9 @@ func (r *Runner) keyForKimi(ctx context.Context) (string, error) {
 	}
 	return key, err
 }
+
+// stateOfKimiKey is for the app. It looks without reading the key.
+func (r *Runner) stateOfKimiKey(ctx context.Context) api.KeyState { return lookForKey(ctx, r.kimiKeys) }
 
 // hasKimiKey looks without reading the key.
 func (r *Runner) hasKimiKey(ctx context.Context) bool {
@@ -117,13 +123,13 @@ func (r *Runner) EnterCompanyKey(ctx context.Context, of prices.Company) error {
 	return nil
 }
 
-// EnterKimiKey asks for the key in the terminal and keeps it, in the place of an older one.
+// EnterKimiKey asks for the key, in the terminal or in the app's own window, and keeps it, in the place of an older one.
 func (r *Runner) EnterKimiKey(ctx context.Context) error {
-	if r.kimiKeys == nil {
-		return errNoPlace
+	if err := r.enterFor(ctx, r.forKimi(), prices.Moonshot); err != nil {
+		return err
 	}
-	r.say("%s Only a key of the Kimi Open Platform works here, not one of a Kimi subscription.\n", kimi.Training)
-	return r.enterFor(ctx, r.forKimi(), prices.Moonshot)
+	r.tellTools(ctx)
+	return nil
 }
 
 func (r *Runner) enterFor(ctx context.Context, user keyUser, of prices.Company) error {
@@ -131,13 +137,20 @@ func (r *Runner) enterFor(ctx context.Context, user keyUser, of prices.Company) 
 		return errNoPlace
 	}
 	name, page, _ := apikey.NameOf(of)
-	r.say("Agents with %s on this computer will use your API key of %s. Every run costs money on it, also a run that someone else starts with an agent you share. "+
-		"We recommend a key only for this, with a spending limit, from %s. The key never leaves this computer, except to %s. %s\n", user.tool, name, page, name, user.place.Where())
+	about := fmt.Sprintf("%sAgents with %s on this computer will use your API key of %s. Every run costs money on it, also a run that someone else starts with an agent you share. "+
+		"We recommend a key only for this, with a spending limit, from %s. The key never leaves this computer, except to %s. %s", user.first, user.tool, name, page, name, user.place.Where())
+	r.say("%s\n", about)
 	if before, _, err := apikey.ReadOther(ctx, user.place); err == nil {
 		old, _, _ := apikey.NameOf(before)
 		r.say("There is a key of %s already. A new one takes its place.\n", old)
 	}
-	key, err := r.typedKey(ctx)
+	var key string
+	var err error
+	if r.app != nil {
+		key, err = r.askAppForKey(ctx, fields{"saved": lookForKey(ctx, user.place), "text": about})
+	} else {
+		key, err = r.typedKey(ctx)
+	}
 	if err != nil {
 		return err
 	}
@@ -178,10 +191,13 @@ func (r *Runner) deleteFor(ctx context.Context, user keyUser) error {
 		return err
 	}
 	r.say("The key is deleted from this computer.\n")
+	still := "It still works until you delete it at its company too."
 	if name, page, _ := apikey.NameOf(of); unread == nil {
-		r.say("It still works at %s until you delete it there too: %s\n", name, page)
-	} else {
-		r.say("It still works until you delete it at its company too.\n")
+		still = fmt.Sprintf("It still works at %s until you delete it there too: %s", name, page)
+	}
+	r.say("%s\n", still)
+	if r.app != nil {
+		r.app.but = strings.TrimSuffix(still, ".") + "."
 	}
 	r.tellTools(ctx)
 	return nil

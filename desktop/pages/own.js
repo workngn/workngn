@@ -585,24 +585,29 @@ function setup(now) {
     }),
   );
 }
-// The API key. It is only ever in its field, until it is sent or the window shows something else.
+// The API keys. One is only ever in its field, until it is sent or the window shows something else.
 const offers = {
-  add: ["Add key", () => ask("own_key")],
-  replace: ["Replace key", () => ask("own_key")],
-  delete: ["Delete key…", () => askBefore("unkey")],
+  add: ["Add key", () => ask("own_key", { whose: "claudeCode" })],
+  replace: ["Replace key", () => ask("own_key", { whose: "claudeCode" })],
+  delete: ["Delete key…", () => askBeforeKey("claudeCode")],
+  addKimi: ["Add key", () => ask("own_key", { whose: "kimi" }), "Kimi"],
+  replaceKimi: ["Replace key", () => ask("own_key", { whose: "kimi" }), "Kimi"],
+  deleteKimi: ["Delete key…", () => askBeforeKey("kimi"), "Kimi"],
   choose: ["Choose AI service", () => ask("own_service")],
   change: ["Change AI service", () => ask("own_service")],
   remove: ["Remove AI service…", () => askBefore("unservice")],
 };
 function offer(what) {
-  const [text, click] = offers[what];
-  return button(text, "", async () => {
+  const [text, click, tool] = offers[what];
+  const made = button(text, "", async () => {
     try {
       await click();
     } catch (problem) {
       keep(problem);
     }
   });
+  if (tool) made.setAttribute("aria-label", `${text} (${tool})`); // the same words stand there twice
+  return made;
 }
 /** Back from the question to the programs, perhaps with the reason why something didn't work. */
 function keep(problem = "") {
@@ -618,13 +623,25 @@ function askBefore(question) {
   wait(); // a double click must not say yes
   document.querySelector(`#${question} h1`).focus();
 }
+const owners = {
+  claudeCode: ["Claude Code", "Anthropic"],
+  kimi: ["Kimi", "Moonshot AI"],
+};
+let deleting = "";
+function askBeforeKey(whose) {
+  const [tool, company] = owners[whose];
+  deleting = whose;
+  one("d-title").textContent = `Delete the API key for ${tool}?`;
+  one("d-text").textContent =
+    `Agents can't start new work with ${tool} on this computer without a key. The key still works at ${company} until you delete it there too.`;
+  askBefore("unkey");
+}
 let keyForm = 0;
-function key({ number, saved, text, problem }) {
+function key({ number, whose, saved, text, problem }) {
   if (keyForm === number) return; // as for the rules
   keyForm = number;
-  one("y-title").textContent = saved
-    ? "Replace your API key"
-    : "Add your API key";
+  one("y-title").textContent =
+    `${saved ? "Replace" : "Add"} your API key for ${owners[whose][0]}`;
   one("y-text").textContent = text;
   one("y-key").value = "";
   keyProblem(problem);
@@ -646,7 +663,8 @@ one("y-back").addEventListener("click", () => {
   ask("own_save_key", { number: keyForm, key: null });
 });
 one("d-yes").addEventListener("click", () => {
-  if (performance.now() - asked.since > 1000) ask("own_delete_key").catch(keep);
+  if (performance.now() - asked.since > 1000)
+    ask("own_delete_key", { whose: deleting }).catch(keep);
 });
 one("d-no").addEventListener("click", () => keep());
 // Backups of Workngn on this computer. The server says which there are and which of them open.

@@ -21,7 +21,7 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/local.rs` | Starts, watches and stops the server on this computer, for people who use Workngn alone |
 | `src/folders.rs` | The folders for agents, the rules for each of them, and the limits for all. The runner checks and saves them |
 | `src/setup.rs` | Whether Git and Claude Code are there |
-| `src/key.rs` | Takes the person's API key from the field to the runner, and has it deleted |
+| `src/key.rs` | Takes the person's API key for Claude Code or Kimi from the field to the runner, and has it deleted |
 | `src/service.rs` | Which AI service answers OpenCode, and with which model. The runner checks and saves it |
 | `src/coding.rs` | Which AI programs are on this computer, and which of them agents may use. The runner looks, asks and saves |
 | `src/saving.rs`, `src/picker.rs` | Ask where to save a file, and which folder to use |
@@ -84,7 +84,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 - **Nothing from a server can approve anything.** Connecting the computer, approving a folder and choosing rules and limits happen only in the app's own window.
 - **The question about a folder shows everything:** project, workspace, server, the whole path, the folder until now, who else can use an agent on this computer, and that the project's own scripts can run with the person's rights. Never cut a path. Let it wrap, and refuse one that is too long to show. Put each part of a path in its own `<bdi>`, because otherwise Hebrew or Arabic names swap places. A yes counts only for the question on the screen, and only after a second.
 - **The question about rules shows every choice in full, and below it what a yes exposes.** The words of the risks come from the runner. The button to save comes after all of them. What can't be shown exactly can't be saved.
-- **The API key goes from its field to the runner and nowhere else.** The field is emptied when the key is sent and when the window shows something else. The key is never in `View`, in an error or in a log, and no button shows it. It counts only for the question on the screen, and only from the app's own window. What the runner says about costs and where the key lies is shown in full, or there is no form. Deleting asks first.
+- **The API key goes from its field to the runner and nowhere else.** The field is emptied when the key is sent and when the window shows something else. The key is never in `View`, in an error or in a log, and no button shows it. It counts only for the question on the screen, which says whether it is for Claude Code or Kimi, and only from the app's own window. What the runner says about costs and where the key lies is shown in full, or there is no form. Deleting asks first.
 - **The AI service for OpenCode appears only if the runner can start OpenCode.** The question shows the address as the runner would save it, and all risks in full, or nothing can be saved.
 - **A coding tool is connected only after its own question.** "Connect all" shows one question after the other. Each shows the name, the version, the problem and all risks in full, or that tool can't be connected. The list offers only what the runner calls `ready`. Disconnecting asks first. Going away from a question is no yes, and what already got one stays connected.
 - **No product logic in Rust.** It belongs in the page, the server or the runner. Everything also works in a browser, except what needs the app by nature.
@@ -266,6 +266,6 @@ On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished in
 
 - A review of everything that a page from a server can reach in the app
 - The signing, and the update key
-- A place to keep an API key for Claude Code. The app's window for it is ready and appears once the runner has a place
+- A place to keep an API key for Claude Code or Kimi. The app's window for them is ready and appears once the runner has a place, for Kimi also only once it can start Kimi
 - A test on real Linux desktops, such as GNOME and KDE
 - Windows: a try on a real computer, the signing, and agents

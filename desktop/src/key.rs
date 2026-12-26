@@ -1,12 +1,13 @@
-//! The window for the person's own API key for Claude Code. The key goes from the field to the runner, and
+//! The window for the person's own API keys: the one for Claude Code, and the one for Kimi. A key goes from the field to the runner, and
 //! nowhere else: it is never in what the app shows, in an error or in a log, and nothing here keeps it.
 //! Only the app's own window can send one, and only while the runner's question is on the screen.
 use crate::{
     channel,
     computer::{self, End, Message, cut},
+    setup::Setup,
     shell,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
     io::Write,
     process::ChildStdin,
@@ -20,11 +21,57 @@ use tauri::{AppHandle, Manager};
 const PATIENCE: Duration = Duration::from_secs(if option_env!("WORKNGN_TEST_FOLDER").is_some() { 10 } else { 90 });
 const UNSURE: &str = "The app couldn't find out how this ended. Look below whether there is a key now, or check again.";
 
+/// Which coding tool the key is for. The page names one of these, and any other word is refused.
+#[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum For {
+    #[default]
+    ClaudeCode,
+    Kimi,
+}
+
+impl For {
+    /// What the runner is started with. Each key has a command of its own, so one never gets into the place of the other.
+    fn words(self) -> &'static [&'static str] {
+        match self {
+            For::ClaudeCode => &["key", "--app"],
+            For::Kimi => &["kimi", "key", "--app"],
+        }
+    }
+
+    /// What the last check must offer before this window opens, see `Line::can`.
+    pub fn enter(self, setup: &Setup) -> &'static str {
+        match self {
+            For::ClaudeCode if setup.can("add") => "add",
+            For::ClaudeCode => "replace",
+            For::Kimi if setup.can("addKimi") => "addKimi",
+            For::Kimi => "replaceKimi",
+        }
+    }
+
+    /// The person can read it later, when both keys stand there. So it says which one.
+    fn done(self, what: &str) -> String {
+        let tool = match self {
+            For::ClaudeCode => "Claude Code",
+            For::Kimi => "Kimi",
+        };
+        format!("The key for {tool} is {what} this computer.")
+    }
+
+    pub fn delete(self) -> &'static str {
+        match self {
+            For::ClaudeCode => "delete",
+            For::Kimi => "deleteKimi",
+        }
+    }
+}
+
 /// What the app's own window shows. The key itself is never in it.
 #[derive(Serialize, Clone, Default, Debug, PartialEq)]
 pub struct Shown {
     /// "working" or "form"
     state: &'static str,
+    whose: For,
     /// Which question this is, so that a key can never answer another one.
     number: u32,
     /// Whether there is a key already, which a new one replaces.
@@ -100,14 +147,14 @@ impl Key {
 }
 
 /// Lets the person type a key. After a wrong one, they can try again.
-pub fn enter(app: &AppHandle) {
-    work(app, |app| {
+pub fn enter(app: &AppHandle, whose: For) {
+    work(app, move |app| {
         let mut problem = String::new();
         loop {
             let mut shown_in_full = true;
-            let end = talk(app, &["key", "--app"], |message| {
+            let end = talk(app, whose.words(), |message| {
                 if message.kind == "keyQuestion" {
-                    shown_in_full = ask(app, &message, std::mem::take(&mut problem));
+                    shown_in_full = ask(app, whose, &message, std::mem::take(&mut problem));
                 }
             });
             match end {
@@ -115,15 +162,15 @@ pub fn enter(app: &AppHandle) {
                 End::Said { reason, text } if reason == "badKey" && !shell::key_seen(app) => return text,
                 End::Said { reason, text } if reason == "badKey" => problem = text,
                 _ if !shown_in_full => return "What you must know about the key can't be shown in full, so nothing was changed.".into(),
-                end => return said(end, "The key is saved on this computer."),
+                end => return said(end, &whose.done("saved on")),
             }
         }
     });
 }
 
 /// Deletes the key. The page has asked the person before.
-pub fn delete(app: &AppHandle) {
-    work(app, |app| said(talk(app, &["key", "--app", "--delete"], |_| {}), "The key is deleted from this computer."));
+pub fn delete(app: &AppHandle, whose: For) {
+    work(app, move |app| said(talk(app, &[whose.words(), &["--delete"]].concat(), |_| {}), &whose.done("deleted from")));
 }
 
 /// How it ended, for people. What the runner adds after "Done." matters too.
@@ -138,13 +185,13 @@ fn said(end: End, done: &str) -> String {
 }
 
 /// Shows the question. Says no if it can't be shown in full, because it names what the key costs and where it lies.
-fn ask(app: &AppHandle, message: &Message, problem: String) -> bool {
+fn ask(app: &AppHandle, whose: For, message: &Message, problem: String) -> bool {
     let whole = !message.text.is_empty() && cut(&message.text, 1000) == message.text;
     if whole {
         app.state::<Key>().with(|i| {
             i.number += 1;
             i.since = None; // the person may take as long as they like
-            i.shown = Shown { state: "form", number: i.number, saved: message.saved == "there", text: message.text.clone(), problem };
+            i.shown = Shown { state: "form", whose, number: i.number, saved: message.saved == "there", text: message.text.clone(), problem };
         });
     }
     // Nobody can answer a question that nobody sees.
@@ -235,6 +282,16 @@ mod tests {
         assert!(key.reserve().is_err_and(|text| text.contains("Quit Workngn")), "never two at the same time");
         key.with(|i| i.busy = false);
         assert!(key.reserve().is_ok());
+    }
+
+    #[test]
+    fn each_key_has_its_own_command() {
+        assert_eq!(For::ClaudeCode.words(), ["key", "--app"]);
+        assert_eq!(For::Kimi.words(), ["kimi", "key", "--app"]);
+        assert_eq!(For::Kimi.done("saved on"), "The key for Kimi is saved on this computer.");
+        assert_eq!(serde_json::from_str::<For>("\"kimi\"").unwrap(), For::Kimi);
+        assert_eq!(serde_json::from_str::<For>("\"claudeCode\"").unwrap(), For::ClaudeCode);
+        assert!(serde_json::from_str::<For>("\"codex\"").is_err());
     }
 
     #[test]

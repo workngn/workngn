@@ -577,6 +577,44 @@ const key = (person, state, script = "", question = {}, more = {}) =>
     },
     `await pause(500); await ask("connect"); ${script}`, // brings up the app's own window
   );
+/** The same for the key of Kimi. There is one for Claude Code too, which must stay as it is. */
+const kimiKey = (person, state, more = {}) =>
+  begin(
+    {
+      connected: true,
+      workspace: `Key Kimi ${person}`,
+      run: [{ kind: "online" }, "stay"],
+      check: [
+        {
+          kind: "tools",
+          git: "ready",
+          claude: "ready",
+          version: "2.1.358",
+          key: "there",
+          kimiKey: state,
+        },
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      kimi: [
+        {
+          kind: "keyQuestion",
+          saved: state,
+          text: "What you send may be used to improve and train the services of Moonshot AI. Every run costs money.",
+        },
+        "key",
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      "kimi --delete": [
+        {
+          kind: "ended",
+          reason: "done",
+          text: "Done. It still works at Moonshot AI.",
+        },
+      ],
+      ...more,
+    },
+    'await pause(500); await ask("connect");',
+  );
 const checks = () => log().filter((line) => line === "[check --app]").length;
 const keySteps = () => log().filter((line) => line.includes("key"));
 
@@ -682,6 +720,54 @@ test("trouble with the connection doesn't take the form for the key away", async
   rmSync(end);
 });
 
+test("a key for Kimi goes to the runner under its own name, and is shown and written nowhere", async () => {
+  for (const state of ["missing", "there"]) {
+    await kimiKey("save", state);
+    await until("the third check", () => checks() === 3);
+    assert.deepEqual(keySteps(), [
+      "[kimi key --app]",
+      "another key",
+      "[kimi key --app]",
+      "the right key",
+    ]);
+    await stop();
+    searchForTheKey();
+  }
+});
+
+test("deleting the key for Kimi asks first, and leaves the other one", async () => {
+  await kimiKey("delete", "there");
+  await until("the third check", () => checks() === 3);
+  assert.deepEqual(keySteps(), ["[kimi key --app --delete]"]);
+});
+
+test("somebody who goes away after a wrong key for Kimi hears that nothing was saved", async () => {
+  const question = {
+    kind: "keyQuestion",
+    saved: "there",
+    text: "What you send may be used to improve and train the services of Moonshot AI.",
+  };
+  const wrong = {
+    kind: "ended",
+    reason: "badKey",
+    text: "This isn't an API key. Nothing was changed.",
+  };
+  await kimiKey("hasty gone", "there", {
+    kimi: [question, "hear", "slow", wrong],
+  });
+  await until("the third check", () => checks() === 3);
+  assert.equal(keySteps()[0], "[kimi key --app]");
+});
+
+test("without Kimi in the runner, the app offers no key for it", async () => {
+  for (const state of [undefined, "unsupported"]) {
+    await kimiKey("save", state);
+    await until("the check", () => checks() === 1);
+    await pause(2000);
+    assert.deepEqual(keySteps(), []);
+  }
+});
+
 test("deleting the key asks first", async () => {
   await key("delete", "there");
   await until("the third check", () => checks() === 3);
@@ -714,7 +800,7 @@ test("a page can't send, ask for or delete a key, and closing the app sends none
   const page = await key(
     "nobody",
     "there",
-    `await pause(4000); const tries = [await ask("own_key"), await ask("own_delete_key")];
+    `await pause(4000); const tries = [await ask("own_key", { whose: "claudeCode" }), await ask("own_delete_key", { whose: "claudeCode" }), await ask("own_key", { whose: "kimi" }), await ask("own_delete_key", { whose: "kimi" })];
      for (let number = 0; number < 4; number++) tries.push(await ask("own_save_key", { number, key: "made-up" }));
      tries.push(await ask("connect")); tell("/tries", tries);`,
   );

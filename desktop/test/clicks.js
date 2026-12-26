@@ -70,6 +70,7 @@ setInterval(() => {
   const click = (id) => document.getElementById(id).click();
   const person = document.getElementById("c-workspace").textContent;
   if (!person.startsWith("Key ")) return;
+  const kimi = person.startsWith("Key Kimi ");
   const field = document.getElementById("y-key");
   // Not in one piece, see pretend/main.go.
   const madeUp = ["sk-ant-api03", "made", "up", "0123456789"].join("-");
@@ -91,7 +92,10 @@ setInterval(() => {
   if (seen("setup")) {
     const buttons = [...document.querySelectorAll("#s-lines button")];
     const wanted = person.endsWith(" delete") ? "Delete" : /^(Add|Replace) key/;
-    const button = buttons.find((b) => b.textContent.match(wanted));
+    const kimis = (b) => (b.ariaLabel ?? "").endsWith("(Kimi)");
+    const button = buttons.find(
+      (b) => b.textContent.match(wanted) && kimis(b) === kimi,
+    );
     if (last === "looks" && button) {
       last = "opens";
       return button.click();
@@ -111,17 +115,23 @@ setInterval(() => {
       field.value === "" &&
       !document.documentElement.outerHTML.includes(madeUp);
     // Looks again as a sign that everything is right.
-    if (last === "sent" && button && clean && note.startsWith("The key is ")) {
+    const done = `The key for ${kimi ? "Kimi" : "Claude Code"} is `;
+    if (last === "sent" && button && clean && note.startsWith(done)) {
       last = "done";
       click("s-again");
     }
     return;
   }
+  const text = (id) => document.getElementById(id).textContent;
   if (seen("unkey")) {
+    if (text("d-title").includes("Kimi") !== kimi) return;
+    if (text("d-text").includes("Moonshot AI") !== kimi) return;
     last = "sent";
     return click("d-yes"); // counts only after a second
   }
   if (!seen("key") || person.endsWith(" nobody")) return;
+  if (text("y-title").includes("Kimi") !== kimi) return;
+  if (text("y-text").includes("improve and train") !== kimi) return;
   if (person.endsWith(" cancel")) {
     field.value = madeUp;
     return click("y-back");
