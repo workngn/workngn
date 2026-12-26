@@ -20,6 +20,7 @@ import {
   caches,
   close,
   countLooks,
+  drop,
   finish,
   folder,
   follow,
@@ -39,6 +40,7 @@ import {
   sizes,
   stop,
   windows,
+  words,
 } from "./app.mjs";
 
 before(prepare);
@@ -991,4 +993,72 @@ test("a changed settings file can't make the app open something else", async () 
     assert.equal(running().length, 1, address);
   }
   assert.deepEqual(secret.visits, []);
+});
+
+const onlyMac =
+  !mac && "a test can hold something over a hidden page only there";
+
+test("the page gets what is dropped on it, and no file opens in its place", {
+  skip: onlyMac,
+}, async () => {
+  const file = join(folder, "Plan.txt");
+  // The upper part takes everything. The lower part does nothing about it.
+  const page = `<!doctype html><style>body { margin: 0 }</style><div id="box" style="height: 200px"></div><script>
+    const box = document.getElementById("box");
+    box.ondragover = (event) => event.preventDefault();
+    box.ondrop = async (event) => {
+      event.preventDefault();
+      const [file] = event.dataTransfer.files;
+      fetch("/dropped", { method: "POST", body: file ? file.name + ": " + await file.text() : event.dataTransfer.getData("text/plain") });
+    };
+    fetch("/shows");
+  </script>`;
+  const server = await serve((path) =>
+    path === "/api/v1/health" ? health : { body: page },
+  );
+  const dropped = () =>
+    server.visits.filter((v) => v.path === "/dropped").map((v) => v.text);
+  const next = async (count) => {
+    for (let i = 0; i < 100 && dropped().length < count; i++) await pause(100);
+  };
+  await open(server.address);
+  await server.wait("/shows");
+  writeFileSync(file, "Ship on Friday");
+  await pause(500);
+  drop(100, 100, file);
+  await next(1);
+  assert.deepEqual(dropped(), ["Plan.txt: Ship on Friday"]);
+  drop(100, 100, "WEB-1 Fix the sign-in page"); // such as a ticket's card
+  await next(2);
+  assert.equal(dropped()[1], "WEB-1 Fix the sign-in page");
+
+  drop(100, 400, file);
+  await pause(2500);
+  drop(100, 100, "still here");
+  await next(3);
+  assert.equal(dropped()[2], "still here");
+  assert.equal(server.visits.filter((v) => v.path === "/shows").length, 1);
+});
+
+test("a file that is dropped on the app's own page doesn't open there", {
+  skip: onlyMac,
+}, async () => {
+  let up = false;
+  const server = await serve((path) =>
+    path === "/api/v1/health" && !up
+      ? { status: 503 }
+      : path === "/api/v1/health"
+        ? health
+        : { body: "<!doctype html><script>fetch('/shows')</script>" },
+  );
+  await open(server.address); // the app's own page says that it can't be reached, and clicks.js tries again
+  for (let i = 0; i < 100 && windows() < 1; i++) await pause(100);
+  await pause(1500);
+  const file = join(folder, "Plan.txt");
+  writeFileSync(file, "Ship on Friday");
+  drop(200, 200, file);
+  await pause(2500);
+  assert.match(words(), /the test dropped something/);
+  up = true;
+  await server.wait("/shows"); // only the button on the app's own page leads there
 });
