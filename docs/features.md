@@ -457,7 +457,7 @@ The two never share keys. Everything outside these two uses works with no AI con
 
 ## 11. Running your own server
 
-- **Install (F8.3):** one Docker Compose file. Unless the server allows open sign-up, the first person needs the setup code printed by the server and everyone after that needs an invite link to sign up. The first account has no special rights. Whoever creates a workspace owns it.
+- **Install (F8.3):** one Docker Compose file. Unless the server allows open sign-up, the first person opens the link that the server prints, or types its setup code, and everyone after that needs an invite link to sign up. The first account has no special rights. Whoever creates a workspace owns it.
 - **Backup and upgrade (F8.4):** documented commands to back up, restore and upgrade.
 - **Export (F8.7):** an owner can export public channels, their tickets, and members as JSON, plus the files. Private channels and direct messages are left out, and the export says so.
 - **Privacy:** the server sends no usage data to us.

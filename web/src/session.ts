@@ -46,6 +46,7 @@ type Failure = { ok: false; message: string };
 
 /** The answer to signing in or up: the account, or a message to show. */
 export type SignInResult = { ok: true; account: Account } | Failure;
+type SignUpResult = SignInResult | (Failure & { wrongSetupCode: true });
 
 export type Session = ReturnType<typeof createSession>;
 
@@ -84,7 +85,7 @@ export function createSession(baseUrl: string, fetchFn: typeof fetch = fetch) {
       email: string,
       password: string,
       codes: { invitation?: string; setupCode?: string } = {},
-    ): Promise<SignInResult> {
+    ): Promise<SignUpResult> {
       const body = { name, email, password, ...codes };
       return accountFrom(client.POST("/api/v1/accounts", { body, ...limit() }));
     },
@@ -140,12 +141,15 @@ async function done(request: Reply): Promise<{ ok: true } | Failure> {
   return { ok: false, message: unreachable };
 }
 
-async function accountFrom(request: Reply): Promise<SignInResult> {
+async function accountFrom(request: Reply): Promise<SignUpResult> {
   try {
     const { data, error, response } = await request;
     if (isAccount(data)) return { ok: true, account: data };
     if (isProblem(error)) {
-      return { ok: false, message: messageFor(error, response) };
+      const message = messageFor(error, response);
+      return error.code === "wrong_setup_code"
+        ? { ok: false, message, wrongSetupCode: true }
+        : { ok: false, message };
     }
   } catch {
     // Fall through.
