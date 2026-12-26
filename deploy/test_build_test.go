@@ -8,10 +8,11 @@ import (
 	"testing"
 )
 
-// testBuild runs .github/test-build.sh in a project of its own, with a gh that only writes down what it was asked.
+// testBuild runs .github/test-build.sh, or another script beside it, in a project of its own, with a gh that only writes down what it was asked.
 type testBuild struct {
 	t      *testing.T
 	folder string
+	script string
 }
 
 func newTestBuild(t *testing.T) *testBuild {
@@ -20,7 +21,7 @@ func newTestBuild(t *testing.T) *testBuild {
 			t.Skip(err)
 		}
 	}
-	b := &testBuild{t: t, folder: t.TempDir()}
+	b := &testBuild{t: t, folder: t.TempDir(), script: "test-build.sh"}
 	b.write("bin/gh", `#!/bin/bash
 echo "$*" >>"$ASKED"
 case "$*" in
@@ -69,7 +70,7 @@ func (b *testBuild) commit(file, title string) string {
 }
 
 func (b *testBuild) run(settings []string, args ...string) (said, asked string, ok bool) {
-	script, _ := filepath.Abs("../.github/test-build.sh")
+	script, _ := filepath.Abs(filepath.Join("../.github", b.script))
 	record := filepath.Join(b.t.TempDir(), "asked")
 	command := exec.Command("bash", append([]string{script}, args...)...)
 	command.Dir = b.folder

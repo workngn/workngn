@@ -277,7 +277,7 @@ func onlySigns(t *testing.T, job string) {
 		}
 	}
 	for _, run := range regexp.MustCompile(`(?m)^\s*-?\s*run:\s*(.*)$`).FindAllStringSubmatch(job, -1) {
-		if run[1] != ".github/sign-mac.sh unsigned signed" && !strings.HasPrefix(run[1], `echo "on=$([ "$WORD" = on ]`) {
+		if run[1] != ".github/sign-mac.sh unsigned signed" && run[1] != `echo "sums=$(cd signed && shasum -a 256 -- *.dmg | xargs)" >>"$GITHUB_OUTPUT"` && !strings.HasPrefix(run[1], `echo "on=$([ "$WORD" = on ]`) {
 			t.Errorf("%q runs beside the certificate", run[1])
 		}
 	}
@@ -355,7 +355,8 @@ func TestReleaseRights(t *testing.T) {
 				locks, number, _ := strings.Cut(before, "\n  number:\n")
 				number, build, _ := strings.Cut(number, "\n  build:\n")
 				sign, open, _ := strings.Cut(sign, "\n  open:\n")
-				if !strings.Contains(code, "\non:\n  schedule:\n    - cron: \"41 1 * * *\"\n\npermissions: {}\n") || !strings.Contains(locks, "&& github.ref == 'refs/heads/main'\n") ||
+				open, release, _ := strings.Cut(open, "\n  release:\n")
+				if !strings.Contains(code, "\non:\n  schedule:\n    - cron: \"41 1,7,13,19 * * *\"\n\npermissions: {}\n") || !strings.Contains(locks, "&& github.ref == 'refs/heads/main'\n") ||
 					!strings.Contains(number, "\n    if: needs.locks.outputs.there == 'true'\n") || !strings.Contains(build, "\n    if: needs.number.outputs.version != ''\n") ||
 					strings.Count(code, "secrets.") != strings.Count(sign, "secrets.") || strings.Count(code, "environment:") != 2 || !strings.Contains(sign, "\n    needs: build\n") || open == "" {
 					t.Error("the certificate for Beta and Canary can be reached in another way")
@@ -366,7 +367,14 @@ func TestReleaseRights(t *testing.T) {
 					}
 				}
 				onlySigns(t, sign)
+				// The job that writes runs one script of ours, after the first start, and never what was built.
+				runs := regexp.MustCompile(`(?m)^\s*-?\s*run:.*$`).FindAllString(release, -1)
+				if !strings.Contains(release, "\n    needs: [number, sign, open]\n") || strings.Contains(release, "uses: ./") || strings.Contains(release, "ref:") || strings.Contains(release, "run-id:") ||
+					strings.Contains(release, "\n    if:") || len(runs) != 1 || strings.TrimSpace(runs[0]) != "- run: .github/canary.sh release signed" {
+					t.Error("what was built could reach the job that makes a canary's release")
+				}
 				code = strings.Replace(strings.Replace(code, sign, "", 1), number, "", 1)
+				code = strings.Replace(code, release, strings.Replace(release, "\n      contents: write", "\n", 1), 1)
 			}
 			if strings.Contains(code, "secrets.") || strings.Contains(code, "secrets: inherit") || strings.Contains(code, "environment:") {
 				t.Errorf("%s can see a secret", name)

@@ -79,6 +79,30 @@ To try the newest code in the real app, without tools and without a version. "Te
 - **Nothing secret belongs in a build.** The draft is hidden, but the same file also lies beside the run for one day. Everybody who is signed in to GitHub can fetch it there.
 - **Never publish such a draft.** It's no version, and Apple hasn't signed it.
 
+## Workngn Canary
+
+**This is off, and has never run.** A canary is the newest code as an app of its own, for us and for people who are curious. It comes out by itself, without your yes. [The guide for them](canary.md) says what it is and how to try it.
+
+**What it makes:** a pre-release such as `Workngn Canary 0.1.0-canary.812` with the tag `canary-812` and the app for both kinds of Mac. GitHub never calls it "latest". There is no Docker image and no file for a server.
+
+**When:** four times a day, a job looks for the newest commit of `main` with a green "All checks". If people would notice a change since the canary before, it builds one. Once a day, it takes exactly the commit that "Nightly" has passed. The number is GitHub's own count of the runs, so some numbers are missing.
+
+**The switch** is `SIGN_CHANNELS` in the environment `signing-channels`, and only an admin can change it:
+
+| The word | What happens |
+|---|---|
+| `off`, or anything else | Nothing. No canary is built |
+| `on` | It's built, signed and started once. Then it waits in a hidden draft |
+| `public` | The same, and everybody sees it at once |
+
+**To stop it,** set the word to `off`. A run that has already begun goes on, so also cancel it under [Actions](https://github.com/workngn/workngn/actions/workflows/canary.yml).
+
+**To take a bad one back:** `gh release edit canary-812 --draft` hides it. Whoever has it keeps it. Repair the fault on `main`, and the next canary has a higher number.
+
+- **To try again without waiting,** run its last run again under "Actions". Nobody can start a new one by hand, or choose its number. A number that is already there is refused.
+- **The newest ten stay.** The job deletes older ones with their tags, and nothing else.
+- **Before the word `public`:** look at one hidden draft, download its app with a browser, and open it.
+
 ## Rehearse it
 
 A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `docs/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later.
@@ -103,7 +127,7 @@ To try only the apps, without a tag, start "Desktop app for the Mac" or "Desktop
 | Waits for the owner's yes | Yes, each time | No |
 | Administrators can go around these rules | No | No |
 | Has to be there first | Only an admin can make such a tag | Only an admin can merge into `main` |
-| Turned on by its own variable, inside the environment | `SIGN_MAC` is `on` | `SIGN_CHANNELS` is `on` |
+| Turned on by its own variable, inside the environment | `SIGN_MAC` is `on` | `SIGN_CHANNELS` is `on` or `public` |
 
 Both hold the same five secrets: `MAC_CERTIFICATE` (the certificate with its key, as a `.p12` file in base64), `MAC_CERTIFICATE_PASSWORD`, and for Apple's check `APPLE_KEY`, `APPLE_KEY_ID` and `APPLE_ISSUER`. Until an environment exists, nothing is signed. If it exists without its locks, the job stops.
 
@@ -111,7 +135,7 @@ Both hold the same five secrets: `MAC_CERTIFICATE` (the certificate with its key
 
 **Each environment gets a certificate and a key of its own.** Apple allows five certificates. An app whose certificate is taken back doesn't open any more, also where it's installed already. So if the one of Beta and Canary ever had to go, the finished versions would go on working.
 
-**Try it before the first real use:** set `SIGN_CHANNELS` to `on`. Then the job "Canary" builds a canary from `main` each night, signs it, and starts it for the first time on both kinds of Mac. It publishes nothing yet, and nobody can start it by hand or choose its number. To try again without waiting, run its last run again under "Actions".
+**Try it before the first real use:** set `SIGN_CHANNELS` to `on`. Then the job "Canary" signs, and everything waits in a hidden draft: [Workngn Canary](#workngn-canary).
 
 - **What is checked each time:** every program in the app has the signature, a time from Apple, and the hardened runtime. The Mac says that Apple has checked it, and Apple's answer is attached. Then another computer, which never sees the certificate, starts the app with the mark for downloaded files. If something is missing, there is no draft.
 - **What no computer can check for us:** Apple's question whether to open an app from the internet. Download the first one with a browser and open it yourself.
