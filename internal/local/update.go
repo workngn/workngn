@@ -204,7 +204,7 @@ func (d *Database) write(ctx context.Context, kind string, out io.Writer) (path 
 	}
 	defer os.Remove(half.Name())
 	defer half.Close()
-	report, err = backup.Write(ctx, d.Address, folder, half)
+	report, err = backup.WriteLocal(ctx, d.Address, folder, half)
 	if err == nil {
 		err = half.Sync()
 	}

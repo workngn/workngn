@@ -102,11 +102,17 @@ Workngn saves your current work first, then brings back the newest backup from b
 
 On 2026-12-26 a small workspace with an uploaded file moved this way to a server without Docker. Nobody has tried it with a large one yet, so keep your work on the Mac until you've seen all of it on the server.
 
-Changing the address in the app doesn't move your work. Add your email address and password **before** you save a new backup, so you can sign in on the team server. Ask the person who runs it to [restore that backup on an empty server](/docs/backup/). The server needs the same version of Workngn as your Mac, or a newer one. This copies all your work, including private messages. Later changes on your Mac won't appear on the server.
+Changing the address in the app doesn't move your work. Add your email address and password **before** you save a new backup, so you can sign in on the team server. Send what you've only begun to write too, because drafts aren't in the backup. Ask the person who runs it to [restore that backup on an empty server](/docs/backup/). The server needs the same version of Workngn as your Mac, or a newer one. This copies your messages, also private ones, your tickets and your files. Links to messages and tickets that you copied in the app lead to the team server there. Later changes on your Mac won't appear on the server.
 
 If you connected this Mac for agents, open "Computers" first and disconnect it there, because it can belong to only one workspace.
 
-In the app, choose "Switch Server…" in the Workngn menu, then "Connect to another server", and enter the server's address. Sign in, connect your computer again if you use agents, and [invite people](/docs/workspace/).
+In the app, choose "Switch Server…" in the Workngn menu, then "Connect to another server", and enter the server's address. Sign in and [invite people](/docs/workspace/).
+
+If you use agents, a few things don't come along:
+
+- **Keys.** Enter those for AI services and connected tools again.
+- **The connection of your computer.** On the server, "Computers" still lists the old one. Disconnect it there, connect your computer again, choose it for your agents and allow their folders.
+- **Runs that waited or were paused.** They're stopped on the server. Start them again. If your backup is from an older version of the app, stop them yourself.
 
 ## When something goes wrong
 

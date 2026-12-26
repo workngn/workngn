@@ -63,3 +63,43 @@ for (const width of [360, 960]) {
     );
   });
 }
+
+test("Backups explains the move before saving", async ({ page }) => {
+  await page.route("**/*", (route) => {
+    const file = new URL(route.request().url()).pathname.slice(1);
+    if (["index.html", "own.js", "own.css"].includes(file))
+      return route.fulfill({ path: `../desktop/pages/${file}` });
+    if (["fonts.css", "base.css", "tokens.css", "parts.css"].includes(file))
+      return route.fulfill({ path: `src/design/${file}` });
+    return route.abort();
+  });
+  await page.addInitScript(() => {
+    Object.assign(window, {
+      __TAURI_INTERNALS__: {
+        async invoke() {
+          const backups = { runs: true, list: [], kept: 3 };
+          return { page: "backups", backups };
+        },
+      },
+    });
+  });
+  await page.goto("https://desktop.example.com/index.html");
+  const backups = page.locator("#backups");
+  await expect(backups.getByRole("heading", { level: 1 })).toBeFocused();
+  for (const width of [360, 960]) {
+    await page.setViewportSize({ width, height: 620 });
+    for (const words of [
+      "Add your email address and password first",
+      "drafts aren't in the backup",
+      "enter those keys again",
+      "Connect your computer again there",
+      "Waiting and paused runs are stopped there",
+    ])
+      await expect(backups.getByText(words)).toBeVisible();
+    const fits = await backups.evaluate((e) => e.scrollWidth <= e.clientWidth);
+    expect(fits).toBe(true);
+  }
+  await page.keyboard.press(tabKey(page));
+  const save = page.getByRole("button", { name: "Save a backup" });
+  await expect(save).toBeFocused();
+});

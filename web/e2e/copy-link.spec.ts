@@ -315,3 +315,26 @@ test("a linked reply keeps focus when the channel loads later", async ({
   await expect(other.inThread("Start here")).toBeFocused();
   await expect(other.inThread("Start here")).toBeInViewport();
 });
+
+test("old Mac links open here and new invitations use this address", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const here = new URL(page.url());
+  await ana.say("The plan from the Mac");
+  const row = threadsOf(ana).inChannel("The plan from the Mac");
+  await expect(row).toBeVisible();
+  const copiedHere = await copyLinkOf(ana, row);
+  const old = copiedHere.replace(here.origin, "http://127.0.0.1:8470");
+  await ana.say(old);
+  const link = linkTo(ana, "Message in # general");
+  await expect(link).toBeVisible();
+  await link.click();
+  await expect(row).toBeFocused();
+  await expect(page).toHaveURL(copiedHere);
+  await ana.writeBox.fill("Still a draft");
+  const invite = await ana.createInviteLink();
+  expect(new URL(invite).origin).toBe(here.origin);
+  await expect(ana.writeBox).toHaveValue("Still a draft");
+});

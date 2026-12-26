@@ -47,17 +47,19 @@ var (
 	ErrNoFolder     = errors.New("there are uploaded files, but FILES_FOLDER is not set")
 	ErrDatabaseUsed = errors.New("the database isn't empty, and restoring never overwrites anything. Use a new, empty one that wasn't prepared with migrate or serve")
 	ErrFolderUsed   = errors.New("the folder for files isn't empty, and restoring never overwrites anything. Use a new one")
-	errNotOne       = errors.New("this isn't a backup that this program made")
-	errDamaged      = errors.New("the backup is damaged or cut off. Nothing was restored")
+	errNotOne       = errors.New("this isn't a backup that this program made. Choose a complete backup and try again")
+	errDamaged      = errors.New("the backup is damaged or cut off. Nothing was restored. Try again with a complete backup")
 )
 
 // Report says what a backup holds.
 type Report struct {
+	Local   bool // saved on one computer
 	Files   int
 	Missing int // files that people sent, but that weren't in the folder any more
 }
 
 type header struct {
+	Local    bool      `json:"local,omitempty"`
 	Format   int       `json:"format"`
 	Database int64     `json:"database"` // the number of its last change
 	Made     time.Time `json:"made"`
@@ -72,6 +74,15 @@ type trailer struct {
 // Write makes a backup of a server, which may go on running. If it fails, out is incomplete, and
 // Restore refuses it.
 func Write(ctx context.Context, address string, folder *files.Folder, out io.Writer) (Report, error) {
+	return write(ctx, address, folder, out, false)
+}
+
+// WriteLocal marks an app backup so a team restore can stop runs left on the first computer.
+func WriteLocal(ctx context.Context, address string, folder *files.Folder, out io.Writer) (Report, error) {
+	return write(ctx, address, folder, out, true)
+}
+
+func write(ctx context.Context, address string, folder *files.Folder, out io.Writer, local bool) (Report, error) {
 	pool, err := database.Open(ctx, address)
 	if err != nil {
 		return Report{}, err
@@ -101,10 +112,10 @@ func Write(ctx context.Context, address string, folder *files.Folder, out io.Wri
 	}
 
 	to := &writer{tar: tar.NewWriter(out), sum: sha256.New(), made: time.Now().UTC().Truncate(time.Second)}
-	if err := to.addJSON(firstName, header{format, version, to.made, len(ids)}); err != nil {
+	if err := to.addJSON(firstName, header{Local: local, Format: format, Database: version, Made: to.made, Files: len(ids)}); err != nil {
 		return Report{}, err
 	}
-	var report Report
+	report := Report{Local: local}
 	for _, id := range ids {
 		found, err := addFile(ctx, pool, folder, to, id)
 		if err != nil {
@@ -183,20 +194,20 @@ func dump(ctx context.Context, address, snapshot string, to *writer) error {
 // Check reads a whole backup and says whether Restore would accept it. It needs no database and changes
 // nothing, so people can ask before they delete the data that the backup replaces.
 func Check(in io.Reader) (Report, error) {
-	from, _, err := begin(in, database.Latest())
+	from, first, err := begin(in, database.Latest())
 	if err != nil {
 		return Report{}, err
 	}
-	return check(from)
+	return check(from, first.Local)
 }
 
 // CheckNewerToo says whether a backup is whole, also if only a newer program can restore it.
 func CheckNewerToo(in io.Reader) (Report, error) {
-	from, _, err := begin(in, database.Latest())
+	from, first, err := begin(in, database.Latest())
 	if err != nil && !errors.Is(err, database.ErrNewer) {
 		return Report{}, err
 	}
-	return check(from)
+	return check(from, first.Local)
 }
 
 // About is what a backup says about itself at its beginning.
@@ -227,8 +238,8 @@ func Missing(in io.ReadSeeker) (int, error) {
 	return last.Missing, nil
 }
 
-func check(from *reader) (Report, error) {
-	var report Report
+func check(from *reader, local bool) (Report, error) {
+	report := Report{Local: local}
 	pieces := 0
 	for {
 		name, err := from.next()
@@ -331,7 +342,7 @@ func restore(ctx context.Context, address string, folder *files.Folder, in io.Re
 			if err := from.readJSON(&last); err != nil || last.SHA256 != sum || into.program == nil {
 				return Report{}, errDamaged
 			}
-			return Report{Files: there + len(saved), Missing: last.Missing}, into.finish()
+			return Report{Local: first.Local, Files: there + len(saved), Missing: last.Missing}, into.finish()
 		case strings.HasPrefix(name, filePrefix) && into.program == nil && folder != nil:
 			id := strings.TrimPrefix(name, filePrefix)
 			if !files.IsID(id) {

@@ -43,8 +43,8 @@ export const ticketAddress = (base: string, projectId: string, id: string) =>
   addressFor(base, ticketPath(projectId, id));
 
 /**
- * Reads an address, if it leads to a message or a ticket of this very server and workspace. Any other
- * one is an ordinary link, also if it only looks similar.
+ * A message or ticket copied in the Mac app keeps its workspace ID after
+ * a move. Only the four local app addresses can stand for an old origin.
  */
 export function readPlace(
   address: string,
@@ -52,8 +52,9 @@ export function readPlace(
   base: string,
 ): Place | undefined {
   const url = URL.parse(address);
-  if (!url || url.origin !== origin || url.username || url.password || url.hash)
-    return undefined;
+  if (!url || url.username || url.password || url.hash) return undefined;
+  const fromMac = /^http:\/\/127\.0\.0\.1:847[0-3]$/.test(url.origin);
+  if (url.origin !== origin && !fromMac) return undefined;
   if (!url.pathname.startsWith(`${base}/`)) return undefined;
   const inside = url.pathname.slice(base.length + 1);
   const path = url.pathname + url.search;
