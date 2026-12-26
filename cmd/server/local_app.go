@@ -48,7 +48,7 @@ func localForApp(ctx context.Context, programs string, in io.Reader, out io.Writ
 	// Without this, the system would end this program at once if the app is gone and we still write.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	a := newLocalApp(in, out)
-	return a.run(ctx, func(ctx context.Context) error { return onThisComputer(ctx, programs, false, a, os.Stderr) })
+	return a.run(ctx, func(ctx context.Context) error { return onThisComputer(ctx, []string{"local", programs}, a, os.Stderr) })
 }
 
 func newLocalApp(in io.Reader, out io.Writer) *localApp {

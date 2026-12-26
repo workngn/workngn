@@ -96,18 +96,24 @@ func takeStep(ctx context.Context, step, folder, programs string) (err error) {
 		return halfMade(ctx, d)
 	case "lose": // somebody else's hands
 		return d.exec(ctx, "ALTER DATABASE "+user+" RENAME TO "+pastName)
+	case "forget": // a program from before the note made this database
+		return d.exec(ctx, "COMMENT ON DATABASE "+user+" IS NULL")
 	case "back":
 		err = d.GoBack(ctx, os.Stdout)
 	case "look":
 	default:
-		err = d.Update(ctx, os.Stdout)
+		if name := os.Getenv("TEST_UPDATE_OPEN"); name != "" {
+			err = d.OpenBackup(ctx, name, os.Stdout)
+		} else {
+			err = d.Update(ctx, os.Stdout)
+		}
 	}
 	if err == nil && step == "fill" {
 		err = fill(ctx, d)
 	}
-	if err == nil && step == "newer-write" {
+	if name := map[string]string{"newer-write": "Ana, later", "write": "Ana, after"}[step]; err == nil && name != "" {
 		err = d.on(ctx, user, func(conn *pgx.Conn) error {
-			_, err := conn.Exec(ctx, "UPDATE users SET name = 'Ana, later'")
+			_, err := conn.Exec(ctx, "UPDATE users SET name = $1", name)
 			return err
 		})
 	}
@@ -165,12 +171,15 @@ func fill(ctx context.Context, d *Database) error {
 const (
 	asBefore = "state: Ana, new: false, databases: [workngn]\n"
 	updated  = "state: Ana the newer, new: true, databases: [workngn]\n"
+	later    = "state: Ana, later, new: true, databases: [workngn]\n"
+	after    = "state: Ana, after, new: false, databases: [workngn]\n"
 )
 
 type home struct {
 	*testing.T
 	folder, postgres string
 	port             int
+	backup           string // the step opens this one instead of starting
 }
 
 // aWorkngn has an account and two uploaded files, and isn't running.
@@ -199,13 +208,13 @@ func aFolder(t *testing.T) home {
 	}
 	above, _ = filepath.EvalSymlinks(above)
 	t.Cleanup(func() { os.RemoveAll(above) })
-	return home{t, filepath.Join(above, "it's a+b"), postgres, porttest.Free(t)}
+	return home{T: t, folder: filepath.Join(above, "it's a+b"), postgres: postgres, port: porttest.Free(t)}
 }
 
 func (h home) begin(step string) (*exec.Cmd, *strings.Builder) {
 	h.Helper()
 	program, said := exec.Command(os.Args[0]), &strings.Builder{}
-	program.Env = append(os.Environ(), stepName+"="+step, "TEST_UPDATE_FOLDER="+h.folder, "TEST_UPDATE_PORT="+strconv.Itoa(h.port), "TEST_LOCAL_POSTGRES="+h.postgres,
+	program.Env = append(os.Environ(), stepName+"="+step, "TEST_UPDATE_FOLDER="+h.folder, "TEST_UPDATE_PORT="+strconv.Itoa(h.port), "TEST_LOCAL_POSTGRES="+h.postgres, "TEST_UPDATE_OPEN="+h.backup,
 		"PATH="+filepath.Join(h.postgres, "bin")+":"+os.Getenv("PATH"))
 	program.Stdout, program.Stderr = said, said
 	program.WaitDelay = 5 * time.Second // a killed one leaves its Postgres, which has the output too
@@ -224,6 +233,13 @@ func (h home) expect(step string, code int, want ...string) {
 			h.Fatalf("%s ended with %d, and not with %d and %q: %s", step, program.ProcessState.ExitCode(), code, one, said)
 		}
 	}
+}
+
+// open is a step that opens a backup.
+func (h home) open(step, backup string, code int, want ...string) {
+	h.Helper()
+	h.backup = backup
+	h.expect(step, code, want...)
 }
 
 func (h home) backups(kind string) []string {
@@ -297,6 +313,127 @@ func TestAnUpdateAndTheWayBack(t *testing.T) {
 	}
 	h.expect("start", 0, asBefore)
 	h.expect("newer", 0, updated)
+}
+
+// wentBack has a week that somebody wrote with the newer version, in a backup, and is as it was before the update.
+func wentBack(t *testing.T) (h home, week string) {
+	t.Helper()
+	h = aWorkngn(t)
+	h.expect("newer", 0, updated)
+	h.expect("newer-write", 0, later)
+	h.expect("back", 0, asBefore, "run this command with it: server local-open-backup POSTGRES-FOLDER "+beforeBack)
+	return h, filepath.Base(h.backups(beforeBack)[0])
+}
+
+func TestOpeningWhatWasWrittenBeforeGoingBack(t *testing.T) {
+	t.Parallel()
+	h, week := wentBack(t)
+	h.expect("newer", 0, updated)
+	uploads := h.uploads()
+	if err := os.Remove(uploads[0]); err != nil {
+		t.Fatal(err)
+	}
+	h.open("newer", week, 0, "Everything is as it was on", "server local-open-backup POSTGRES-FOLDER "+beforeOpen, later)
+	if again := h.uploads(); !slices.Equal(again, uploads) {
+		t.Errorf("uploaded files: %q, and not %q", again, uploads)
+	}
+	h.expect("newer", 0, later)
+
+	// What it replaced comes back in the same way, also with the whole path.
+	h.open("newer", h.backups(beforeOpen)[0], 0, updated)
+	h.expect("back", 0, asBefore)
+
+	// Without another update first, opening is one. So the way back finds what people wrote in between.
+	h.expect("write", 0, after)
+	h.open("newer", week, 0, later)
+	h.expect("back", 0, after)
+}
+
+// A program from before the note was cut off on the way back, right after the step that counts. Then this backup is the
+// only copy of what people wrote.
+func TestABackupInUseWithoutANoteStays(t *testing.T) {
+	t.Parallel()
+	h, week := wentBack(t)
+	h.expect("forget", 0)
+	folder := filepath.Join(h.folder, "backups")
+	if err := os.Rename(filepath.Join(folder, week), filepath.Join(folder, unused+week)); err != nil {
+		t.Fatal(err)
+	}
+	h.expect("newer", 0, updated)
+	h.expect("back", 0, asBefore)
+	h.open("newer", week, 0, later)
+}
+
+func TestLookingIntoSeveralBackupsLosesNothing(t *testing.T) {
+	t.Parallel()
+	h := aWorkngn(t)
+	h.expect("newer", 0, updated)
+	h.expect("newer-write", 0, later)
+	first := filepath.Base(h.backups(beforeUpdate)[0])
+	h.open("newer", first, 0, updated)
+	present := filepath.Base(h.backups(beforeOpen)[0])
+	for range kept {
+		h.open("newer", first, 0, updated)
+	}
+	h.open("newer", present, 0, later)
+}
+
+func TestOpeningABackupThatFails(t *testing.T) {
+	t.Parallel()
+	h, week := wentBack(t)
+	first := filepath.Base(h.backups(beforeUpdate)[0])
+	h.open("start", week, 1, "only a newer version", asBefore)
+	h.open("newer", "../"+week, 1, "there is no backup", "This version can open:\n  "+first, week, asBefore)
+	h.open("newer-full", week, 1, "nothing was changed", "MB are missing", asBefore)
+	h.open("newer-broken", first, 1, "nothing was changed", "a change that doesn't work", asBefore)
+	h.open("newer", week, 0, later)
+	h.open("start", first, 1, "from a newer version", later)
+
+	path := filepath.Join(h.folder, "backups", week)
+	whole, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, whole[:len(whole)/2], 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.open("newer", week, 1, "nothing was changed", "damaged", later)
+	h.expect("newer", 0, later)
+}
+
+// Before and after the step that counts, the database can have the same version. Whatever was there is never lost.
+func TestOpeningABackupThatIsCutOff(t *testing.T) {
+	t.Parallel()
+	h, week := wentBack(t)
+	first := filepath.Base(h.backups(beforeUpdate)[0])
+	h.open("newer", week, 0, later)
+	for number, moment := range []time.Duration{300, 700, 1100, 1500, 1800, 2100} {
+		h.backup = first
+		program, said := h.begin("newer-slow")
+		time.Sleep(moment * time.Millisecond)
+		program.Process.Signal([]os.Signal{syscall.SIGKILL, os.Interrupt}[number%2])
+		program.Wait()
+		h.backup = ""
+		look, state := h.begin("newer")
+		look.Wait()
+		t.Logf("after %d ms: %q, then %q", moment, said, state)
+		switch {
+		case strings.Contains(state.String(), later):
+		case strings.Contains(state.String(), updated):
+			h.open("newer", h.backups(beforeOpen)[0], 0, later)
+		default:
+			t.Errorf("cut off after %d ms: %s\nthen: %s", moment, said, state)
+		}
+	}
+
+	// Cut off right after that step: the only backup of what was there still has the name of a try.
+	h.open("newer", first, 0, updated)
+	saved := h.backups(beforeOpen)[0]
+	if err := os.Rename(saved, filepath.Join(filepath.Dir(saved), unused+filepath.Base(saved))); err != nil {
+		t.Fatal(err)
+	}
+	h.open("newer-broken", first, 1, "a change that doesn't work", updated)
+	h.open("newer", saved, 0, later)
 }
 
 func TestAFirstStartThatWasCutOffGoesOn(t *testing.T) {

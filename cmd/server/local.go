@@ -22,9 +22,10 @@ import (
 	"workbench/internal/runner/keyplaces"
 )
 
-// onThisComputer runs Workngn for the person at this computer, with a Postgres of its own, until ctx ends. With back,
-// it only brings back the data from before the last update. app is nil if they started it in a terminal.
-func onThisComputer(ctx context.Context, programs string, back bool, app *localApp, out io.Writer) error {
+// onThisComputer runs Workngn for the person at this computer, with a Postgres of its own, until ctx ends. The
+// other two commands only exchange the data: for that from before the last update, or for that of a backup.
+// app is nil if they started it in a terminal.
+func onThisComputer(ctx context.Context, args []string, app *localApp, out io.Writer) error {
 	if runtime.GOOS != "darwin" {
 		return errors.New("this works only on a Mac so far. On other computers, use compose.yaml: docs/own-server.md says how")
 	}
@@ -38,10 +39,20 @@ func onThisComputer(ctx context.Context, programs string, back bool, app *localA
 	}
 	// It is a list of places that agents never open. So the folder and the port can't be others. Each app has its own.
 	at := keyplaces.Local(home, buildinfo.Channel())
-	if back {
-		return backLocal(ctx, at, programs, out)
+	return localCommand(ctx, at, args, noAgents(keyplaces.Runners(settings)), app, out)
+}
+
+func localCommand(ctx context.Context, at keyplaces.Place, args []string, may func() (func(), error), app *localApp, out io.Writer) error {
+	programs := args[1]
+	switch args[0] {
+	case "local-back":
+		return changeLocal(ctx, at, programs, out, func(ctx context.Context, database *local.Database) error { return database.GoBack(ctx, out) })
+	case "local-open-backup":
+		return changeLocal(ctx, at, programs, out, func(ctx context.Context, database *local.Database) error {
+			return database.OpenBackup(ctx, args[2], out)
+		})
 	}
-	return startLocal(ctx, at, programs, noAgents(keyplaces.Runners(settings)), app, out)
+	return startLocal(ctx, at, programs, may, app, out)
 }
 
 // noAgents makes sure that no agent works while the folder is made. An agent that started before that wouldn't
@@ -109,10 +120,10 @@ func startLocal(ctx context.Context, at keyplaces.Place, programs string, may fu
 	})
 }
 
-func backLocal(ctx context.Context, at keyplaces.Place, programs string, out io.Writer) error {
+func changeLocal(ctx context.Context, at keyplaces.Place, programs string, out io.Writer, change func(context.Context, *local.Database) error) error {
 	none := func() (func(), error) { return nil, errors.New("there is no Workngn on this computer yet") }
 	return withDatabase(ctx, at, programs, none, nil, out, func(ctx context.Context, _ *local.Place, database *local.Database) error {
-		return database.GoBack(ctx, out)
+		return change(ctx, database)
 	})
 }
 

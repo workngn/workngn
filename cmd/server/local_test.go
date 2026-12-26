@@ -33,6 +33,7 @@ import (
 const (
 	localFolder, localPort, localAsApp = "TEST_LOCAL_FOLDER", "TEST_LOCAL_PORT", "TEST_LOCAL_APP"
 	localBack                          = "TEST_LOCAL_BACK" // it only brings back what was there before an update
+	localOpen                          = "TEST_LOCAL_OPEN" // it only opens the backup with this name
 )
 
 func TestMain(m *testing.M) {
@@ -43,15 +44,14 @@ func TestMain(m *testing.M) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	port, _ := strconv.Atoi(os.Getenv(localPort))
+	args := []string{"local", os.Getenv("TEST_LOCAL_POSTGRES")}
 	if os.Getenv(localBack) != "" {
-		if err := backLocal(ctx, keyplaces.Place{Folder: folder, Port: port}, os.Getenv("TEST_LOCAL_POSTGRES"), os.Stdout); err != nil {
-			fmt.Println("error:", err)
-			os.Exit(1)
-		}
-		os.Exit(0)
+		args[0] = "local-back"
+	} else if name := os.Getenv(localOpen); name != "" {
+		args = []string{"local-open-backup", args[1], name}
 	}
 	work := func(ctx context.Context, app *localApp) error {
-		return startLocal(ctx, keyplaces.Place{Folder: folder, Port: port}, os.Getenv("TEST_LOCAL_POSTGRES"), noAgents(keyplaces.Runners(filepath.Dir(folder))), app, os.Stdout)
+		return localCommand(ctx, keyplaces.Place{Folder: folder, Port: port}, args, noAgents(keyplaces.Runners(filepath.Dir(folder))), app, os.Stdout)
 	}
 	if os.Getenv(localAsApp) != "" {
 		app := newLocalApp(os.Stdin, os.Stdout)
@@ -474,9 +474,11 @@ func inDatabase(t *testing.T, folder, sql string, values ...any) {
 func TestLocalNamesTheWayBack(t *testing.T) {
 	t.Parallel()
 	folder := aHome(t)
-	nothing := begin(t, folder, localBack+"=1")
-	if code := nothing.end(); code != 1 || !strings.Contains(nothing.output(), "no Workngn on this computer yet") {
-		t.Errorf("without a Workngn: %d %s", code, nothing.output())
+	for _, command := range []string{localBack + "=1", localOpen + "=a.tar"} {
+		nothing := begin(t, folder, command)
+		if code := nothing.end(); code != 1 || !strings.Contains(nothing.output(), "no Workngn on this computer yet") {
+			t.Errorf("%s without a Workngn: %d %s", command, code, nothing.output())
+		}
 	}
 	if _, err := os.Stat(folder); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("it made a folder: %v", err)
@@ -484,6 +486,10 @@ func TestLocalNamesTheWayBack(t *testing.T) {
 	folder = aFolder(t)
 	first := begin(t, folder)
 	first.ready()
+	during := begin(t, folder, localOpen+"=a.tar")
+	if code := during.end(); code != 1 || !strings.Contains(during.output(), "Workngn already runs") {
+		t.Errorf("a backup is opened while Workngn runs: %d %s", code, during.output())
+	}
 	inDatabase(t, folder, "INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)", database.Latest()+1)
 	first.end(os.Interrupt)
 	older := begin(t, folder)
@@ -493,6 +499,10 @@ func TestLocalNamesTheWayBack(t *testing.T) {
 	back := begin(t, folder, localBack+"=1")
 	if code := back.end(); code != 1 || !strings.Contains(back.output(), "there is no backup in") {
 		t.Errorf("going back without a backup: %d %s", code, back.output())
+	}
+	open := begin(t, folder, localOpen+"=a.tar")
+	if code := open.end(); code != 1 || !strings.Contains(open.output(), "from a newer version of Workngn") {
+		t.Errorf("an older version opens a backup: %d %s", code, open.output())
 	}
 }
 

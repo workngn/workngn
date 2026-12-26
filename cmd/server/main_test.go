@@ -44,6 +44,7 @@ func TestWrongUse(t *testing.T) {
 		"new-secrets-key, and more":  {[]string{"new-secrets-key", "please"}, 2, "|new-secrets-key"},
 		"local, no Postgres named":   {[]string{"local"}, 2, "|local [--app] POSTGRES-FOLDER"},
 		"back, no Postgres named":    {[]string{"local-back"}, 2, "|local-back POSTGRES-FOLDER"},
+		"open, no backup named":      {[]string{"local-open-backup", "a"}, 2, "|local-open-backup POSTGRES-FOLDER BACKUP"},
 		"version":                    {[]string{"version"}, 0, "dev\n"},
 		"serve, no database given":   {[]string{"serve"}, 1, "DATABASE_URL is not set"},
 	} {

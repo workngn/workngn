@@ -671,7 +671,7 @@ None opens, moves or updates the data of another one. If another program has the
 | `data`, `postgres.log` | The database and its log |
 | `run` | The socket file, the only way to the database. It has no port |
 | `files` | Uploaded files |
-| `backups` | What it saved before each update, and before going back. The newest three of each kind stay, and one of a try that failed |
+| `backups` | What it saved before each update, before going back and before opening a backup. The newest three from before an update stay, the newest three from before going back, and all from before opening a backup. Of tries that failed, one of each kind stays |
 
 - **One program and its Postgres:** the server runs inside the command. If either ends, the other one stops too, and the command says why.
 - **A killed command leaves its Postgres running.** The next start ends that one first. It looks at how the program was started, because the number in Postgres's lock file can belong to another program after a restart of the computer. It also asks at the socket in `run`, and never removes the lock while somebody answers there: two Postgres on the same data can destroy it.
@@ -686,11 +686,13 @@ None opens, moves or updates the data of another one. If another program has the
 3. It loads this backup into a second database, `workngn_new`, and changes that one. So the backup has shown that it can be loaded, and the first database is still untouched.
 4. In one step, the second database takes the place of the first. Whatever fails before that, also a power cut, the version from before still finds everything as it was.
 
-A backup keeps `unused-` before its name until step 4 is done. The next try replaces such a backup, so failed tries never push out one that people may need for the way back.
+A backup keeps `unused-` before its name until step 4 is done. The next try replaces such a backup, so failed tries never push out one that people may need for the way back. In step 4, the database also notes the name of the backup that has what was there before. If the power goes right after that, the next start sees that this backup is in use, and gives it its lasting name. A database without such a note was made by a program from before it. There, a backup with another version of the database is in use.
 
 A Workngn in which nobody has an account yet, or a version that changes nothing in the database, makes no backup.
 
-**The way back:** an older version refuses the changed database, and names the command `server local-back POSTGRES-FOLDER`. Run with the older version, it saves what is there now, and then brings back the backup from before the update, in the same way as above. What people wrote since the update is only in the backup that it just made, which the newer version can open. Uploaded files stay in their folder all the time, and missing ones come back from the backup. `secrets-key` is in no backup, but it stays in the folder.
+**The way back:** an older version refuses the changed database, and names the command `server local-back POSTGRES-FOLDER`. Run with the older version, it saves what is there now, and then brings back the backup from before the update, in the same way as above. What people wrote since the update is only in the backup that it just made, which only the newer version can open. Uploaded files stay in their folder all the time, and missing ones come back from the backup. `secrets-key` is in no backup, but it stays in the folder.
+
+**Opening a backup:** `server local-open-backup POSTGRES-FOLDER BACKUP` puts any backup of the folder `backups` in the place of everything that is there now, for example the one from before the way back. `server local-back` names the command with the right backup, for the newer version. It works like an update: it saves what is there now, loads the chosen backup into a second database, changes that one if it's from an older version, and exchanges the two in one step. If anything fails, nothing has changed. The two are never mixed, and the same command brings back what was there before. What it saves before opening is never deleted by itself, so whoever looks into several backups still finds what was there at first. People can delete those files when they don't need them any more. If the data that it replaces is from an older version, that is an update too: its backup is named `before-update-…`, and `server local-back` finds it. Workngn has to be stopped for both commands.
 
 The tests in [local_test.go](../cmd/server/local_test.go) kill the real program at several moments, and those in [update_test.go](../internal/local/update_test.go) cut off an update. They need Postgres in the `PATH`, or its folder in `TEST_LOCAL_POSTGRES`.
 

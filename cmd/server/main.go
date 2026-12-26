@@ -44,7 +44,7 @@ import (
 )
 
 const (
-	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key|local [--app] POSTGRES-FOLDER|local-back POSTGRES-FOLDER\n" +
+	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key|local [--app] POSTGRES-FOLDER|local-back POSTGRES-FOLDER|local-open-backup POSTGRES-FOLDER BACKUP\n" +
 		"  server backup > backup.tar\n  server restore < backup.tar"
 	newKey      = "new-secrets-key"
 	headerLimit = 10 * time.Second // for a visitor to send the start of a request
@@ -52,7 +52,7 @@ const (
 )
 
 // arguments says how many words a command needs after its name. All others need none.
-var arguments = map[string]int{"reset-link": 1, "local": 1, "local-back": 1}
+var arguments = map[string]int{"reset-link": 1, "local": 1, "local-back": 1, "local-open-backup": 2}
 
 var stopLimit = 10 * time.Second // to finish everything when stopping. A test shortens it
 
@@ -104,8 +104,8 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 		command = restore
 	case "check-backup": // it needs no settings
 		return fail(checkBackup(out))
-	case "local", "local-back": // they make their own settings
-		return fail(onThisComputer(ctx, args[1], args[0] == "local-back", nil, out))
+	case "local", "local-back", "local-open-backup": // they make their own settings
+		return fail(onThisComputer(ctx, args, nil, out))
 	case newKey:
 		fmt.Fprintln(out, secrets.NewKey().Reveal()) // it needs no settings
 		return 0
