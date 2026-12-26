@@ -13,6 +13,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptrace"
+	"net/url"
 	"regexp"
 	"runtime"
 	"strings"
@@ -58,9 +59,39 @@ type table = map[string]any
 const (
 	mostAsked = 32 << 20                // bytes of one request, with its pictures
 	mostText  = 8 * prices.LongestInput // bytes of it without them. Code has 3 or 4 for each token
-
-	chatPath = "/v1/chat/completions"
 )
+
+// format is how a company wants to be asked, and how it answers. Without one, it's the one of OpenAI, which most
+// companies and programs understand.
+type format interface {
+	// word returns what stands where the key would be.
+	word(http.Header) string
+	// here says if this is the only address that we have.
+	here(*url.URL) bool
+	// request checks a request and writes it anew. The service that comes back has the price for exactly this one.
+	request(to Service, body []byte) (Service, []byte, error)
+	// ask gives a request its address and its key.
+	ask(to Service, came, goes *http.Request, key string)
+	count() counter
+	// no returns the reason why the company refused, without anything secret.
+	no(status int, body io.Reader, key string) (code, message string)
+	// refusal is how this company would write that.
+	refusal(code, message string) any
+}
+
+// counter reads the pieces of one answer.
+type counter interface {
+	piece(data []byte) (ended bool)
+	// cost is nil if the answer didn't say what it used. sure is false if the price could be another one.
+	cost(to Service) (cost *prices.Money, sure bool)
+}
+
+func (s Service) format() format {
+	if s.Company == prices.Anthropic {
+		return claude{}
+	}
+	return chat{}
+}
 
 // patience is for somebody who doesn't read the answer, because the others wait for their turn. Tests make it short.
 var patience = 10 * time.Second
@@ -136,21 +167,23 @@ func isClosed(this chan struct{}) bool {
 }
 
 func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
-	if subtle.ConstantTimeCompare([]byte(q.Header.Get("Authorization")), []byte("Bearer "+r.Word)) != 1 {
-		refuse(w, http.StatusUnauthorized, "wrong_word")
+	format := r.service.format()
+	if subtle.ConstantTimeCompare([]byte(format.word(q.Header)), []byte(r.Word)) != 1 {
+		r.refuse(w, http.StatusUnauthorized, "wrong_word")
 		return
 	}
-	if q.Method != http.MethodPost || q.URL.Path != chatPath || q.URL.RawQuery != "" {
-		refuse(w, http.StatusNotFound, "not_here")
+	if q.Method != http.MethodPost || !format.here(q.URL) {
+		r.refuse(w, http.StatusNotFound, "not_here")
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, q.Body, mostAsked))
 	if err != nil {
-		refuse(w, http.StatusRequestEntityTooLarge, "too_long")
+		r.refuse(w, http.StatusRequestEntityTooLarge, "too_long")
 		return
 	}
-	if body, err = r.service.request(body); err != nil {
-		answerNo(w, http.StatusBadRequest, "not_allowed", "The runner refused this request: "+err.Error())
+	to, body, err := format.request(r.service, body)
+	if err != nil {
+		r.answerNo(w, http.StatusBadRequest, "not_allowed", "The runner refused this request: "+err.Error())
 		return
 	}
 	select {
@@ -165,145 +198,55 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	over := r.over
 	r.mu.Unlock()
 	if over || r.IsFull() {
-		refuse(w, http.StatusPaymentRequired, "cost_limit")
+		r.refuse(w, http.StatusPaymentRequired, "cost_limit")
 		return
 	}
-	r.pass(w, body)
-}
-
-// Only these reach the service. Others could cost more than our prices say, such as a faster answer or a
-// search on the web, or choose something that nobody sees. For messages and tools, see content.go.
-var fields = []string{"parallel_tool_calls", "temperature", "top_p",
-	"frequency_penalty", "presence_penalty", "seed", "stop", "reasoning_effort", "verbosity", "response_format", "prompt_cache_key"}
-
-// answerLimits are the two names for the longest answer.
-var answerLimits = []string{"max_tokens", "max_completion_tokens"}
-
-// textIn adds up the texts of a request, without the pictures.
-func textIn(value any) (length int) {
-	switch value := value.(type) {
-	case string:
-		return len(value)
-	case json.RawMessage:
-		return len(value)
-	case []any:
-		for _, one := range value {
-			length += textIn(one)
-		}
-	case []table:
-		for _, one := range value {
-			length += textIn(one)
-		}
-	case map[string]any:
-		for name, one := range value {
-			if name != "image_url" {
-				length += textIn(one)
-			}
-		}
-	}
-	return length
-}
-
-// request writes a request anew, with nothing but what we know.
-func (s Service) request(body []byte) ([]byte, error) {
-	var asked map[string]json.RawMessage
-	if err := json.Unmarshal(body, &asked); err != nil {
-		return nil, err
-	}
-	var model string
-	var stream bool
-	json.Unmarshal(asked["model"], &model)
-	json.Unmarshal(asked["stream"], &stream)
-	if model != s.Model || !stream {
-		return nil, errors.New("another model, or an answer in one piece")
-	}
-	send := map[string]any{"model": s.Model, "stream": true, "stream_options": map[string]bool{"include_usage": true}}
-	for _, name := range fields {
-		if value, ok := asked[name]; ok {
-			send[name] = value
-		}
-	}
-	var err error
-	if send["messages"], err = messages(asked["messages"]); err != nil {
-		return nil, err
-	}
-	if asked["tools"] != nil {
-		if send["tools"], err = tools(asked["tools"]); err != nil {
-			return nil, err
-		}
-	}
-	if asked["tool_choice"] != nil {
-		if send["tool_choice"], err = choice(asked["tool_choice"]); err != nil {
-			return nil, err
-		}
-	}
-	if s.Free {
-		for _, name := range answerLimits {
-			if value, ok := asked[name]; ok {
-				send[name] = value
-			}
-		}
-		return json.Marshal(send)
-	}
-	// One request can pass the cost limit, so it can't be as long as it likes. Commands can ask too, not only the coding tool.
-	if textIn(send) > mostText {
-		return nil, errors.New("too much text")
-	}
-	most := int64(LongestAnswer)
-	for _, name := range answerLimits {
-		if value, ok := asked[name]; ok {
-			var wish int64
-			if json.Unmarshal(value, &wish) != nil || wish < 1 {
-				return nil, errors.New("this isn't a number of tokens")
-			}
-			most = min(most, wish)
-		}
-	}
-	switch s.Company {
-	case prices.OpenAI:
-		send["service_tier"] = "default"     // the one that our prices are for
-		send["max_completion_tokens"] = most // its newer models refuse the other name
-	case prices.Moonshot:
-		send["max_completion_tokens"] = most
-	default:
-		send["max_tokens"] = most
-	}
-	return json.Marshal(send)
+	r.pass(w, q, to, body)
 }
 
 // pass sends one request on, and its answer back. It reads the answer to its end even if the coding tool has gone,
 // because the cost comes last.
-func (r *Relay) pass(w http.ResponseWriter, body []byte) {
+func (r *Relay) pass(w http.ResponseWriter, came *http.Request, to Service, body []byte) {
+	format, key := to.format(), ""
+	if r.key != nil {
+		key = r.key()
+	}
 	var connected atomic.Bool
 	ctx := httptrace.WithClientTrace(r.working, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }})
-	q, err := http.NewRequestWithContext(ctx, http.MethodPost, r.service.Address+"/chat/completions", bytes.NewReader(body))
+	q, err := http.NewRequestWithContext(ctx, http.MethodPost, to.Address, bytes.NewReader(body))
 	if err != nil {
-		refuse(w, http.StatusBadGateway, "no_connection")
+		r.refuse(w, http.StatusBadGateway, "no_connection")
 		return
 	}
 	q.Header.Set("Content-Type", "application/json")
 	q.Header.Set("Accept", "text/event-stream")
-	if r.key != nil {
-		q.Header.Set("Authorization", "Bearer "+r.key())
-	}
+	format.ask(to, came, q, key)
 	answer, err := r.client.Do(q)
 	if err != nil {
 		if connected.Load() { // otherwise nobody got the request
-			r.uncounted(len(body), 0)
+			r.uncounted(to, len(body), 0)
 		}
-		refuse(w, http.StatusBadGateway, "no_connection")
+		r.refuse(w, http.StatusBadGateway, "no_connection")
 		return
 	}
 	defer answer.Body.Close()
 	if answer.StatusCode != http.StatusOK {
 		status := answer.StatusCode
 		if status < 400 || status >= 500 { // nobody pays for a request that was refused
-			r.uncounted(len(body), 0)
+			r.uncounted(to, len(body), 0)
 		}
 		if status < 400 {
 			status = http.StatusBadGateway
 		}
-		refuse(w, status, codeOf(answer.Body))
+		if to.Company == prices.Anthropic { // Claude Code follows them
+			for _, name := range []string{"Retry-After", "X-Should-Retry"} {
+				if value := answer.Header.Get(name); plainValue.MatchString(value) {
+					w.Header().Set(name, value)
+				}
+			}
+		}
+		code, message := format.no(answer.StatusCode, answer.Body, key)
+		r.answerNo(w, status, code, message)
 		return
 	}
 	r.mu.Lock()
@@ -321,8 +264,8 @@ func (r *Relay) pass(w http.ResponseWriter, body []byte) {
 			reads = err == nil && (len(piece) > 1 || flush.Flush() == nil)
 		}
 	}
-	var used prices.Tokens
-	length, counted, ended := 0, false, false
+	counter := format.count()
+	length, ended := 0, false
 	lines := bufio.NewReaderSize(answer.Body, 64<<10)
 	for !ended {
 		line, tooLong, err := tool.ReadLine(lines)
@@ -339,73 +282,44 @@ func (r *Relay) pass(w http.ResponseWriter, body []byte) {
 		if !ok {
 			continue
 		}
-		if data = bytes.TrimSpace(data); string(data) == "[DONE]" {
+		if ended = counter.piece(bytes.TrimSpace(data)); ended {
 			write([]byte("\n"))
-			ended = true
-		} else if tokens, ok := usage(data); ok {
-			used, counted = tokens, true // some services count after each piece, and the last one holds
 		}
 	}
 	if reads {
 		flush.Flush()
 	}
-	if !ended || !counted {
-		r.uncounted(len(body), length)
+	cost, sure := counter.cost(to)
+	if !ended || cost == nil {
+		r.uncounted(to, len(body), length)
 		return
 	}
-	r.count(used)
+	r.count(*cost, sure)
 }
 
-const mostTokens = 100_000_000 // more than any model can read or write at once
+var plainValue = regexp.MustCompile(`^([0-9]{1,6}|true|false)$`)
 
-// usage finds the number of tokens in a piece of the answer. Most pieces have none.
-func usage(data []byte) (prices.Tokens, bool) {
-	var piece struct {
-		Usage *struct {
-			In      *int64 `json:"prompt_tokens"`
-			Out     *int64 `json:"completion_tokens"`
-			All     int64  `json:"total_tokens"`
-			Details struct {
-				Remembered int64 `json:"cache_write_tokens"`
-			} `json:"prompt_tokens_details"`
-		} `json:"usage"`
-	}
-	if json.Unmarshal(data, &piece) != nil || piece.Usage == nil || piece.Usage.In == nil || piece.Usage.Out == nil {
-		return prices.Tokens{}, false
-	}
-	u := piece.Usage
-	// Some services leave what the model thought out of its answer, and have it only in the total.
-	used := prices.Tokens{Input: *u.In, Output: max(*u.Out, u.All-*u.In), Remembered: u.Details.Remembered}
-	if used.Input < 1 || *u.Out < 0 || used.Remembered < 0 || used.Remembered > used.Input || max(used.Input, used.Output) > mostTokens {
-		return prices.Tokens{}, false
-	}
-	return used, true
-}
-
-func (r *Relay) count(used prices.Tokens) {
+func (r *Relay) count(cost prices.Money, sure bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.service.Free {
 		return
 	}
-	if r.service.Company == prices.Moonshot {
-		used.Remembered = 0 // it keeps text for five minutes at the price of reading. Longer costs more, and nobody can ask for it here
-	}
-	r.unclear = r.unclear || used.Input > prices.LongestInput
-	r.spent += r.service.Price.Cost(used)
+	r.unclear = r.unclear || !sure
+	r.spent += cost
 	r.look()
 }
 
 // uncounted is for a request that may have cost something, and nobody says how much. So that such requests
 // can't go on forever, they count for the limit by their length.
-func (r *Relay) uncounted(asked, answered int) {
+func (r *Relay) uncounted(to Service, asked, answered int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	if r.service.Free {
 		return
 	}
 	r.unclear = true
-	r.guessed += r.service.Price.Cost(prices.Tokens{Input: int64(asked)/3 + 1, Output: int64(answered) / 3})
+	r.guessed += to.Price.Cost(prices.Tokens{Input: int64(asked)/3 + 1, Output: int64(answered) / 3})
 	r.look()
 }
 
@@ -415,31 +329,16 @@ func (r *Relay) look() {
 	}
 }
 
-var codeName = regexp.MustCompile(`^[a-z][a-z_]{1,60}$`)
-
-// codeOf reads only the word for a problem. The rest of the text can hold a part of the key.
-func codeOf(body io.Reader) string {
-	var said struct {
-		Error struct {
-			Code any    `json:"code"` // a word or a number
-			Type string `json:"type"`
-		} `json:"error"`
-	}
-	json.NewDecoder(io.LimitReader(body, 64<<10)).Decode(&said)
-	for _, word := range []any{said.Error.Code, said.Error.Type} {
-		if text, _ := word.(string); codeName.MatchString(text) {
-			return text
-		}
-	}
-	return "refused"
+func saidNo(code string) string {
+	return "The AI service said no: " + strings.ReplaceAll(code, "_", " ")
 }
 
-func refuse(w http.ResponseWriter, status int, code string) {
-	answerNo(w, status, code, "The AI service said no: "+strings.ReplaceAll(code, "_", " "))
+func (r *Relay) refuse(w http.ResponseWriter, status int, code string) {
+	r.answerNo(w, status, code, saidNo(code))
 }
 
-func answerNo(w http.ResponseWriter, status int, code, message string) {
-	text, _ := json.Marshal(table{"error": table{"message": message, "type": "workbench", "code": code}})
+func (r *Relay) answerNo(w http.ResponseWriter, status int, code, message string) {
+	text, _ := json.Marshal(r.service.format().refusal(code, message))
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	w.Write(text)
