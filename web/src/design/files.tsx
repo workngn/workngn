@@ -147,7 +147,7 @@ export function MessageFiles(props: {
         />
       )}
       {shown.length > 1 && (
-        <ul className="w-file-tiles">
+        <ul className="w-file-tiles" aria-label="Pictures in this message">
           {shown.map(
             (one) =>
               one.picture && (
@@ -163,7 +163,7 @@ export function MessageFiles(props: {
         </ul>
       )}
       {rows.length > 0 && (
-        <ul className="w-file-rows">
+        <ul className="w-file-rows" aria-label="Files in this message">
           {rows.map((one) => (
             <li key={one.id}>
               <FileRow file={one} />

@@ -131,6 +131,7 @@ export function SendButton<Success extends { ok: true }>(
         type="submit"
         kind={props.kind}
         aria-disabled={busy}
+        aria-busy={busy || undefined}
         aria-label={props.label}
       >
         {props.children}
@@ -523,7 +524,7 @@ export function PeopleChoice(props: {
             className="w-people-input"
             role="combobox"
             aria-expanded={shown && found.length > 0}
-            aria-controls={`${id}-list`}
+            aria-controls={active ? `${id}-list` : undefined}
             aria-autocomplete="list"
             aria-activedescendant={
               active ? nameId(`${id}-list`, active) : undefined

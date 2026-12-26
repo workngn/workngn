@@ -261,6 +261,15 @@ Only for the dot of a label (`w-tag`). None is the green, red or amber of a stat
 
 `pnpm vitest run src/design` runs them. They are also part of `make check`.
 
+**A new part** needs an example in `accessibility.test.ts` for each state that it can have. Without one, the test fails and names the part. It checks that:
+
+- every button, field, list, window and picture has a name in plain words, and decoration is silent
+- a hint and a problem belong to their field
+- open, chosen, pressed, busy and turned off are said, and not only shown
+- no ID stands twice when the part is drawn twice
+
+What opens also needs a browser test that closes it with the keyboard.
+
 - **Contrast:** every pair of text and surface reaches 4.5 to 1 in light and dark, and every line a person needs reaches 3 to 1. Once from the values, and once in a real browser on every part.
 - **Keyboard:** Tab reaches every button, link and field in order, each shows the ring, and Enter and Space press a button.
 - **Reduced motion:** with it, no part moves.

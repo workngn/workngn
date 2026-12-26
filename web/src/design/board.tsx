@@ -295,7 +295,9 @@ export function LinkedTickets(props: { name: string; children?: ReactNode }) {
       <h3 id={id} className="w-linked-name">
         {props.name}
       </h3>
-      <ul className="w-linked-list">{props.children}</ul>
+      <ul className="w-linked-list" aria-labelledby={id}>
+        {props.children}
+      </ul>
     </section>
   );
 }

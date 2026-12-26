@@ -143,7 +143,7 @@ export function RunSummary(props: {
         <p className="w-run-summary-name">From the log</p>
         <p>{props.seen}</p>
         {props.commands.length > 0 && (
-          <ul>
+          <ul aria-label="Commands run">
             {props.commands.map((one) => (
               <li key={one.text}>
                 <code>{one.text}</code>{" "}
@@ -174,7 +174,7 @@ export function RunResult(props: {
     <div className="w-run-result">
       <p className="w-run-result-line">{props.children}</p>
       {props.facts.length > 0 && (
-        <dl className="w-run-facts">
+        <dl className="w-run-facts" aria-label="Run details">
           {props.facts.map((fact) => (
             <div key={fact.name}>
               <dt>{fact.name}</dt>

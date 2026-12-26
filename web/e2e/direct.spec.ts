@@ -303,3 +303,27 @@ test("an open direct message waits for the window to have focus", async ({
   });
   await expect(link).not.toHaveAccessibleName(/new/i);
 });
+
+test("Escape closes the list of people and keeps the typed name", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await openMenu(page);
+  await page.getByRole("link", { name: "All direct messages" }).click();
+  await ana.button("New message").click();
+  const { choice } = directOf(ana);
+  await choice.fill("Bo");
+  const list = page.getByRole("listbox", { name: "Write to" });
+  await expect(list).toBeVisible();
+  await expect(choice).toHaveAttribute("aria-expanded", "true");
+  const id = await list.evaluate((node) => node.id);
+  await expect(choice).toHaveAttribute("aria-controls", id);
+  await choice.press("Escape");
+  await expect(list).toHaveCount(0);
+  await expect(choice).toHaveAttribute("aria-expanded", "false");
+  await expect(choice).not.toHaveAttribute("aria-controls");
+  await expect(choice).not.toHaveAttribute("aria-activedescendant");
+  await expect(choice).toHaveValue("Bo");
+  await expect(choice).toBeFocused();
+});
