@@ -48,26 +48,27 @@
   accent-color: var(--w-action);
 }
 .ai-lines {
+  width: 100%;
+  table-layout: fixed;
+  border-spacing: 0 var(--w-gap-small);
+  overflow-wrap: anywhere;
+}
+.ai-lines :is(th, td) {
+  text-align: start;
+  vertical-align: top;
+}
+.ai-lines :is(th, td):nth-child(2) {
+  width: 40%;
+  padding-inline: var(--w-gap-small);
+}
+.ai-lines :is(th, td):last-child {
+  text-align: end;
+}
+.ai-notes {
   display: grid;
   gap: var(--w-gap-small);
   margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.ai-lines li {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 0 var(--w-gap-large);
-}
-.ai-lines span {
-  overflow-wrap: anywhere;
-}
-.ai-lines li > :nth-child(2) {
-  margin-left: auto; /* the cost stays on the right, also on a line of its own */
-}
-.ai-lines .ai-tokens {
-  flex-basis: 100%; /* below the name and the cost, so that these stay beside each other */
+  padding-left: 1.25rem;
 }
 .ai-late {
   margin: 0;

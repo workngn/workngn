@@ -1,9 +1,9 @@
 import { type Ref, useCallback, useEffect, useState } from "react";
-import { MonthField, monthName } from "./AIUse";
+import { MonthField, monthName, sameUse, UseTable } from "./AIUse";
 import { sumWords, tokenWords, unknownWords, workWords } from "./agentUseWords";
 import type { AgentUseAnswer, AgentUseLine, AI } from "./ai";
 import { toolNames } from "./computers";
-import { Card, Note } from "./design";
+import { Card, Disclosure, Note } from "./design";
 import { followFocus } from "./focus";
 import type { Live } from "./live";
 import { useAnswer } from "./useAnswer";
@@ -47,6 +47,7 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
     [live, reload],
   );
   const title = owner ? "Use by agents" : "Your use of agents";
+  const notKnown = use?.ok && unknownWords(use.total);
   return (
     <section className="ai-group" aria-label={title}>
       <h2>{title}</h2>
@@ -75,6 +76,7 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
                 <p className="w-quiet w-small">
                   {tokenWords(use.total).replace(/^./, (a) => a.toUpperCase())}
                 </p>
+                {notKnown && <p className="w-quiet w-small">{notKnown}</p>}
                 {use.people && <Lines title="By person" lines={use.people} />}
                 <Lines title="By agent" lines={use.agents} />
                 <Lines
@@ -94,14 +96,42 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
               </>
             )}
             <p className="w-quiet w-small">
-              {unknownWords(use.total)}
-              Text from the cache is what the AI service still had from an
-              earlier request. The costs are estimates by the coding tool. The
-              real bill goes to the owner of the agent's computer. Work that is
-              still going on and answers in channels aren't counted.
+              The costs are estimates by the coding tool, in US dollars. The
+              real bill goes to the owner of the agent's computer, and only that
+              bill counts.
               {!owner &&
                 " Only you and the owners see these sums. The cost of a single run is on its ticket."}
             </p>
+            <Disclosure name="How agents are counted">
+              <ul className="ai-notes">
+                <li>
+                  {owner
+                    ? "A run counts for the person who started it, also if the agent belongs to somebody else."
+                    : "You see the runs that you started. What others start with your agents isn't here."}
+                </li>
+                <li>
+                  Failed and stopped runs count too. If a result goes back to
+                  the agent, that's a new run.
+                </li>
+                <li>
+                  Work counts in the month in which it began. A run that goes on
+                  in the next month, after a question, counts in both.
+                </li>
+                <li>
+                  Work that is still going on isn't counted yet, and waiting for
+                  an answer is never part of the time.
+                </li>
+                <li>
+                  Text from the cache is what the AI service still had from an
+                  earlier request.
+                </li>
+                <li>
+                  Limits for a run and for a day are set on the agent's
+                  computer. The monthly limit of AI help doesn't stop agents.
+                </li>
+                <li>{sameUse} “At least” is always rounded down.</li>
+              </ul>
+            </Disclosure>
           </div>
         </Card>
       )}
@@ -117,25 +147,23 @@ type LinesProps = {
 
 function Lines({ title, lines, nameOf = ({ name }) => name }: LinesProps) {
   return (
-    <div className="ai-group">
-      <h3>{title}</h3>
-      <ul className="ai-lines">
-        {lines.map((line, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: two people can have the same name, and a line keeps nothing
-          <li key={index}>
-            <span>
-              {nameOf(line)}
-              {line.owner && ` of ${line.owner}`}
-              {line.gone && (line.owner ? " (archived)" : " (removed)")}
-              <span className="w-quiet w-small"> {workWords(line)}</span>
-            </span>
-            <span>{sumWords(line)}</span>
-            <span className="ai-tokens w-quiet w-small">
-              {tokenWords(line)}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
+    <UseTable title={title}>
+      {lines.map((line, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two people can have the same name, and a line keeps nothing
+        <tr key={index}>
+          <th scope="row">
+            {nameOf(line)}
+            {line.owner && ` of ${line.owner}`}
+            {line.gone && (line.owner ? " (archived)" : " (removed)")}
+          </th>
+          <td className="w-quiet w-small">
+            {" "}
+            {workWords(line)}
+            <div>{tokenWords(line)}</div>
+          </td>
+          <td>{sumWords(line)}</td>
+        </tr>
+      ))}
+    </UseTable>
   );
 }
