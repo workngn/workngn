@@ -10,7 +10,7 @@ On a Mac with macOS 14 or newer, you can work alone with just your name. The Mac
 | Who will use it? | What to choose |
 | --- | --- |
 | Just you, on one Mac | In [the Mac app](/docs/mac-app/), choose "Use it on this computer" |
-| People on different computers | Choose "Join a team" with an [invite link](/docs/first-steps/), or [set up a server for your team](/docs/first-day/) |
+| People on different computers | Choose "Connect to another server" with an [invite link](/docs/first-steps/), or [set up a server for your team](/docs/first-day/) |
 
 ## Start on your Mac
 
@@ -20,8 +20,8 @@ On a Mac with macOS 14 or newer, you can work alone with just your name. The Mac
 [Download the Mac app](/download/) of version VERSION and put Workngn in Applications.
 :::
 
-1. Open Workngn. At "Where do you want to use Workngn?" choose "Use it on this computer" and then "Continue". The first start can take half a minute.
-2. At "What should we call you?" enter your name and choose "Start". You don't need an email address or a password. If you see "Getting your workspace ready…", leave the app open.
+1. Open Workngn. At "Where do you want to use Workngn?" choose "Use it on this computer". You don't need an email address or a password.
+2. The first start can take half a minute. If you see "Getting your workspace ready…", leave the app open. The app takes your name from this Mac, and you can [change it](/docs/first-steps/) at any time. It asks for one only if the Mac has none.
 3. Under "Create a workspace", give your workspace a name and choose "Create workspace".
 4. The example opens. You can try "Accept result" or "Send back" before you start your own work.
 
@@ -104,7 +104,7 @@ Changing the address in the app doesn't move your work. Add your email address a
 
 If you connected this Mac for agents, open "Computers" first and disconnect it there, because it can belong to only one workspace.
 
-In the app, choose "Change Address…" in the Workngn menu, then "Join a team", and enter the server's address. Sign in, connect your computer again if you use agents, and [invite people](/docs/workspace/).
+In the app, choose "Change Address…" in the Workngn menu, then "Connect to another server", and enter the server's address. Sign in, connect your computer again if you use agents, and [invite people](/docs/workspace/).
 
 ## When something goes wrong
 

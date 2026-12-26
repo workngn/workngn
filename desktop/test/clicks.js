@@ -305,11 +305,8 @@ setInterval(() => {
   const field = document.getElementById("address");
   const old = document.querySelector("#unreachable .address").textContent;
   if (!old.startsWith("http://localhost:")) return;
-  if (seen("unreachable") && !invited)
-    document.getElementById("change").click();
-  // If it still doesn't answer, they try Workngn on this computer.
-  if (seen("unreachable") && invited) document.getElementById("change").click();
-  if (seen("choose") && invited) document.getElementById("back").click();
+  // If it still doesn't answer, they try Workngn on this computer: see below.
+  if (seen("places") && !invited) press("Connect to another server");
   if (!seen("choose") || invited++) return;
   field.value = `${old}/join#MadeUp123`;
   document.getElementById("choose").requestSubmit();
@@ -319,7 +316,18 @@ setInterval(() => {
 let tries = 0;
 setInterval(() => {
   const seen = (id) => !document.getElementById(id).hidden;
-  if (seen("places")) return document.getElementById("places").requestSubmit();
+  // This one waits at the first screen, or tries the old address again.
+  const gone = document.querySelector("#p-gone .address").textContent;
+  if (seen("places") && gone.startsWith("http://127.0.0.2:")) return;
+  if (seen("places") && gone.startsWith("http://127.0.0.1:"))
+    return press("Try again");
+  if (seen("places") && (invited || !gone.startsWith("http://localhost:"))) {
+    press("Use it on this computer");
+    return press("Open your workspace on this computer");
+  }
+  const far = document.querySelector("#unreachable .address").textContent;
+  if (seen("unreachable") && far === "https://switch.invalid")
+    return press("Use Workngn on this computer");
   if (seen("name")) {
     // Somebody who changes their mind: "TEAM" and the address of a team's server.
     const [, team] =

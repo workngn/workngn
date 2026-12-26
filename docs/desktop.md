@@ -147,6 +147,12 @@ They are three apps from the same code, and can stand beside each other. **The e
 
 People can use Workngn alone, without a server of a team. The app starts the server program that is packed beside it, shows its page, and stops it when somebody quits. [local.rs](../desktop/src/local.rs) does that. The app starts `workngn-server local --app <Postgres folder>`, and both talk like the app and the runner: one JSON object on each line.
 
+**What the first page does:**
+
+- **One click on "Use it on this computer" is enough.** A new account gets the full name of the Mac's account. The app asks for a name only if there is none, if it's longer than 80 characters, or if a workspace was here before and now has no account. Tests take the name from a file, never the real one.
+- **If a remembered address doesn't answer,** it stays remembered. One of this computer, such as `localhost`, leads to the first page with "Try again". A team's server keeps a page that says it can't be reached, with a button for the workspace on this computer. The app never switches by itself, because that would look as if all messages were gone.
+- **The app never looks for a Workngn on this computer.** It opens only the server that it started itself, or an address that a person entered. Another program could answer at a port.
+
 | From the server | Fields |
 |---|---|
 | `starting`, `stopping` | |
@@ -172,7 +178,7 @@ People can use Workngn alone, without a server of a team. The app starts the ser
 - **"Forgot Your Password…" in the menu** is there only while the server that the app started runs, and only for an account with a password. The app's own window then offers "Open my account" and "Choose a new password", and sends `{"kind":"openAccount"}` or `{"kind":"newPassword"}`. No page of a workspace can ask for either. The start of the app never does, so whoever signed out stays signed out. The app drops an answer that nobody asked for.
 - **Quitting** waits up to 3 seconds. If the server needs longer to save, it goes on by itself. An update is installed only once it has ended.
 - **What the app has inside for it:** the server with the page, beside the app's own program, and [our small Postgres](postgres.md) in `Contents/Resources/postgres`. They make it about 32 MB larger, 47 MB in all, and the download about 12 MB, 20 MB in all.
-- **Two tests use the real server:** `test/packed.mjs` goes through the test app, from the name to quitting, with a made-up home folder. `test/packed-server.sh` starts the server inside a finished app, and on GitHub then the app itself, which has to open that Workngn signed in. It runs for each installer for the Mac, and again after a real signing. Only the click on "Use it on this computer" and the name are left for a person to try. Both use Workngn's own port, 8470, so quit a Workngn that runs on this computer first.
+- **Two tests use the real server:** `test/packed.mjs` goes through the test app, from the name to quitting, with a made-up home folder. `test/packed-server.sh` starts the server inside a finished app, and on GitHub then the app itself, which has to open that Workngn signed in. It runs for each installer for the Mac, and again after a real signing. Only the click on "Use it on this computer" is left for a person to try. Both use Workngn's own port, 8470, so quit a Workngn that runs on this computer first.
 - **To switch it on,** `build.sh` sets `WORKNGN_LOCAL` when it packs the server: `yes`, or `later` for a system where the app only says that it doesn't work yet. Without it, the app asks for a team's address, as before.
 
 ## On Linux

@@ -12,15 +12,20 @@
   <body>
     <main>
       <p class="w-wordmark"><svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><rect width="28" height="28" rx="8" fill="var(--w-brand, #ff6b4a)"></rect><path d="M6 9.5l4.3 10.5 3.7-8 3.7 8L23 6.5" fill="none" stroke="var(--w-on-brand, #ffffff)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"></path></svg>Workngn</p>
-      <form id="places" hidden>
+      <section id="places" hidden>
         <h1 tabindex="-1" id="p-title">Where do you want to use Workngn?</h1>
-        <fieldset class="w-one-of" aria-labelledby="p-title">
-          <label class="w-one-of-choice"><input type="radio" name="place" value="here" id="p-here" aria-describedby="p-later" /><span><strong>Use it on this computer</strong><span>For you alone, to try it or to stay. Everything is kept here. No account anywhere else.</span><span id="p-later" hidden>This works only on a Mac so far.</span></span></label>
-          <label class="w-one-of-choice"><input type="radio" name="place" value="team" id="p-team" /><span><strong>Join a team</strong><span>Paste the link that somebody sent you.</span></span></label>
-        </fieldset>
-        <div class="w-buttons"><button class="w-button w-button-main" type="submit">Continue</button></div>
+        <p class="w-quiet" id="p-gone" hidden><span>Workngn no longer runs at <bdi class="address"></bdi>.</span> <button class="w-button w-button-quiet" id="p-again" type="button">Try again</button></p>
+        <div class="place" id="p-first">
+          <button class="w-button w-button-main w-button-large" id="p-here" type="button" aria-describedby="p-what"></button>
+          <p class="w-quiet" id="p-what"></p>
+        </div>
+        <p class="w-quiet" id="p-later" hidden>Using it on this computer alone works only on a Mac so far.</p>
+        <div class="place">
+          <button class="w-button" id="p-team" type="button" aria-describedby="p-how">Connect to another server</button>
+          <p class="w-quiet" id="p-how">For a team, with the link that somebody sent you.</p>
+        </div>
         <img class="w-scene" src="scenes/desk-by-window-strip.webp" alt="" />
-      </form>
+      </section>
       <form id="name" novalidate hidden>
         <h1>What should we call you?</h1>
         <div class="w-field">
@@ -29,7 +34,6 @@
           <p class="w-field-hint" id="n-hint">Only you can open this workspace. You need no email address and no password until you move to a server for a team.</p>
           <p class="w-field-problem" id="n-problem" role="alert"></p>
         </div>
-        <p class="w-quiet" id="n-apart"></p>
         <div class="w-buttons">
           <button class="w-button" id="n-back" type="button">Back</button>
           <button class="w-button w-button-main" type="submit">Start</button>
@@ -78,6 +82,7 @@
         <div class="w-buttons">
           <button class="w-button w-button-main" id="again" type="button">Try again</button>
           <button class="w-button" id="change" type="button">Change address</button>
+          <button class="w-button" id="use-here" type="button"></button>
         </div>
         <img class="w-scene" src="scenes/loose-cable.webp" alt="" />
       </section>

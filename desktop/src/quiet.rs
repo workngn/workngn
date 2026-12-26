@@ -49,6 +49,12 @@ pub fn slow(app: &AppHandle) {
     }
 }
 
+/// The name of the account on this computer. A test takes the one from the file "person" and never the real one.
+pub fn person(app: &AppHandle) -> String {
+    let folder = app.path().app_config_dir().ok().filter(|_| QUIET);
+    folder.and_then(|folder| fs::read_to_string(folder.join("person")).ok()).unwrap_or_default()
+}
+
 /// A test can't click on the red button of a window that nobody sees, or in a menu. It writes a file instead:
 /// "close", "look" for updates, "update" for the entry in the menu, "show" for the page about updates, "backups" for that page, or "forgotten" for the entry about the password.
 pub fn listen(app: &AppHandle) {

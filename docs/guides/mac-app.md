@@ -35,13 +35,15 @@ The app shows your workspace in a window of its own. It adds:
 
 ## Set it up
 
-For yourself alone, choose "Use it on this computer" and follow [Workngn on your own computer](/docs/own-computer/). If the app asks for an address right away and has no "Back" button, it can only join a team.
+For yourself alone, choose "Use it on this computer" and follow [Workngn on your own computer](/docs/own-computer/). One click is enough, because the app takes your name from this Mac. If the app asks for an address right away and has no "Back" button, it can only connect to another server.
 
-1. For a team, choose "Join a team" and then "Continue". At "Where is your workspace?" paste the invite link that somebody sent you, or enter the address that you open in your browser. It must start with `https`, unless the server runs on this Mac, for example at `localhost`.
+1. For a team, choose "Connect to another server". At "Where is your workspace?" paste the invite link that somebody sent you, or enter the address that you open in your browser. It must start with `https`, unless the server runs on this Mac, for example at `localhost`.
 2. Sign in as you do in the browser. The app remembers the address and keeps you signed in.
 3. At the first notification, the Mac asks whether Workngn may show them. Allow it if you want them.
 
-"Change Address…" in the "Workngn" menu leads to another server. If you connected this Mac for agents, disconnect it on the "Computers" page first. It can belong to only one workspace.
+"Change Address…" in the "Workngn" menu leads to another server, or back to the workspace on this computer. If you connected this Mac for agents, disconnect it on the "Computers" page first. It can belong to only one workspace.
+
+If nothing answers at an address of this Mac any more, the app shows the first page again and says so.
 
 ## Connect this computer
 
@@ -101,7 +103,8 @@ If an agent is working when you quit, the app asks first. Quitting then stops th
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | "Nothing answers at this address"                         | Check the address and your internet connection. If the workspace doesn't open in your browser either, ask the person who runs the server |
 | "Something answers at this address, but it isn't Workngn" | Compare the address with the one in your browser                                                                                         |
-| "Can't open your workspace"                               | Choose "Try again". If the server has moved, choose "Change address"                                                                     |
+| "Can't open your workspace"                               | Choose "Try again". If the server has moved, choose "Change address". What you wrote on that server stays there                          |
+| "Workngn no longer runs at …"                             | Start the Workngn that ran at that address of this Mac, and choose "Try again". Or choose one of the two ways below it                   |
 | "This link leads to another server"                       | The app opens only links to the server you chose. Open the link in your browser                                                          |
 | No notifications                                          | Allow them for Workngn in the Mac's System Settings, under "Notifications"                                                               |
 | "No connection to the server"                             | Wait. The app keeps trying to bring this computer online                                                                                 |

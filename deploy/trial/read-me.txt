@@ -8,11 +8,11 @@ can reach it, and nothing goes to the internet unless you connect an AI service 
 
 TRY THE MAC APP
 1. Open "Workngn.app". Nothing else has to run or be installed for it.
-2. Choose "Use it on this computer" and click Continue. Then enter your name and click Start.
+2. Click "Use it on this computer". The app takes your name from this Mac.
 Your own workspace opens, without an email address or a password. Quitting the app stops it, and the
 next start opens it again without a question.
 If the app opens an address that you entered earlier: choose "Change Address…" in the menu "Workngn",
-and click Back. Then the question comes again.
+and click Back. Then the first page comes again.
 
 TWO SEPARATE WORKSPACES
 The app has a Workngn of its own inside. "Start Workngn" starts another one, for the browser. What you
@@ -23,7 +23,7 @@ write in one never appears in the other. Both can run at the same time.
   Postgres          is inside               has to be installed, see the end
 Both folders are in your Library, in "Application Support".
 The app can also show the other workspace, but only one at a time: start that one first, choose
-"Change Address…" and then "Join a team", and enter 127.0.0.1:8480.
+"Change Address…" and then "Connect to another server", and enter 127.0.0.1:8480.
 
 START THE ONE FOR THE BROWSER
 1. If another trial version of Workngn runs, stop it in its own folder first, and quit its app.

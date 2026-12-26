@@ -59,10 +59,10 @@ setInterval(() => fetch("/alive"), 100);
         };
   });
 /** Opens the app with these steps for the server on this computer. */
-async function begin(plan, { server, runner, slow, ...more } = {}) {
+async function begin(plan, { server, runner, slow, person, ...more } = {}) {
   await stop();
   mkdirSync(folder, { recursive: true });
-  for (const file of ["local.log", "local.end", "runner.log"])
+  for (const file of ["local.log", "local.end", "runner.log", "person"])
     rmSync(join(folder, file), { force: true });
   writeFileSync(join(folder, "local.json"), JSON.stringify(plan));
   writeFileSync(
@@ -71,10 +71,87 @@ async function begin(plan, { server, runner, slow, ...more } = {}) {
       runner ?? { status: [{ kind: "status", connected: false }] },
     ),
   );
+  if (person) writeFileSync(join(folder, "person"), person); // the name of the Mac's account
   if (slow) writeFileSync(join(folder, "slow"), ""); // see src/quiet.rs
   await open(server, more);
 }
 const kept = () => JSON.parse(readFileSync(settings, "utf8"));
+
+const signsIn = (page, code) => [
+  { kind: "ready", address: page.address, account: "none" },
+  "hear",
+  { kind: "signIn", link: `${page.address}/open#${code}` },
+  "stay",
+];
+
+test("one click is enough: the name comes from the Mac's account", async () => {
+  const page = await site();
+  await begin({ local: signsIn(page, "CLICK") }, { person: "Bo Ángel\n" });
+  await page.wait("/seen/open%23CLICK");
+  assert.deepEqual(log(), [started, '{"kind":"signIn","name":"Bo Ángel"}']);
+});
+
+test("a name of the account that can't be used is asked for", async () => {
+  const page = await site();
+  await begin({ local: signsIn(page, "LONG") }, { person: "x".repeat(81) });
+  await page.wait("/seen/open%23LONG");
+  assert.deepEqual(log(), [started, '{"kind":"signIn","name":"Ana"}']);
+});
+
+test("a workspace that is gone from this computer isn't replaced without a question", async () => {
+  const page = await site();
+  await begin(
+    { local: signsIn(page, "GONE") },
+    { person: "Bo", here: true, told: ["here"], server: `${page.address}/` },
+  );
+  await page.wait("/seen/open%23GONE");
+  assert.deepEqual(log(), [started, '{"kind":"signIn","name":"Ana"}']);
+});
+
+test("an address of this computer where nothing answers leads to the first screen, and nothing starts by itself", async () => {
+  const page = await site();
+  await begin(
+    { local: signsIn(page, "NOBODY") },
+    { server: "http://127.0.0.2:9/", told: ["here"] }, // see clicks.js
+  );
+  await until("the first screen", () => windows() === 1);
+  await pause(4000);
+  assert.deepEqual(log(), []);
+  assert.deepEqual(page.visits, []);
+  assert.equal(kept().server, "http://127.0.0.2:9/"); // the next start looks there again
+});
+
+test("the first screen can try the old address again", async () => {
+  let asked = 0;
+  const team = await serve((path) =>
+    path !== "/api/v1/health"
+      ? { body: `<script>fetch("/seen" + location.pathname)</script>` }
+      : ++asked > 1
+        ? health
+        : { status: 503 },
+  );
+  await begin({ local: ["stay"] }, { server: `${team.address}/` }); // see clicks.js
+  await team.wait("/seen/");
+  assert.deepEqual(log(), []);
+});
+
+test("a team's server that can't be reached stays, until a click on this computer", async () => {
+  const page = await site();
+  await begin(
+    { local: signsIn(page, "NEVER") },
+    { person: "Bo", server: "https://stay.invalid/" },
+  );
+  await until("the page about it", () => windows() === 1);
+  await pause(4000);
+  assert.deepEqual(log(), []);
+  assert.equal(kept().server, "https://stay.invalid/");
+  await begin(
+    { local: signsIn(page, "SWITCH") },
+    { person: "Bo", server: "https://switch.invalid/" },
+  );
+  await page.wait("/seen/open%23SWITCH");
+  assert.equal(kept().here, true);
+});
 
 test("a name is enough, and quitting stops the server in order", async () => {
   const page = await site();
@@ -581,7 +658,7 @@ test("after a forgotten password, a click opens the account, and another one lea
   act("forgotten");
   await page.wait("/seen/open%23BY-CLICK");
   assert.deepEqual(log(), [started, '{"kind":"openAccount"}']);
-  await until("the window is gone", () => windows() === 0 || locked());
+  await until("only the workspace is left", () => windows() === 1 || locked());
   act("forgotten");
   await page.wait("/seen/reset-password%23OTHER");
   assert.deepEqual(log().slice(2), [
