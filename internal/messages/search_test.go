@@ -267,3 +267,90 @@ func TestSearchFindsArchivedMessages(t *testing.T) {
 	must(t, err)
 	s.wantFound(t, s.bo, "summer", "summer plans")
 }
+
+// The page shows a mention as a name, so people look for the name. The text only has an ID.
+func TestSearchFindsMentionsByName(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	rename := func(person, name string) {
+		t.Helper()
+		_, err := s.pool.Exec(t.Context(), "UPDATE users SET name = $2 WHERE id = $1", person, name)
+		must(t, err)
+	}
+	rename(s.ana, "Ána Lopez")
+	rename(s.bo, "Bo Lopez")
+	rename(s.cy, "Cyrus") // of another workspace
+	calls := func(person string) string { return "<@person:" + person + ">" }
+	ana, both, stranger := "ask "+calls(s.ana)+" about refunds", calls(s.bo)+" and "+calls(s.ana), "ask "+calls(s.cy)+" about refunds"
+	s.send(t, s.bo, 1, ana)
+	s.send(t, s.bo, 2, both)
+	s.send(t, s.bo, 3, stranger)
+	s.send(t, s.bo, 4, "Ana wrote about refunds")
+
+	want := func(all map[string]string) {
+		t.Helper()
+		for words, found := range all {
+			s.wantFound(t, s.bo, words, found)
+		}
+	}
+	want(map[string]string{
+		"Ana refunds":   "Ana wrote about refunds|" + ana, // as a mention or as a word
+		"ÁNA":           "Ana wrote about refunds|" + both + "|" + ana,
+		"an":            "Ana wrote about refunds|" + both + "|" + ana,
+		"lop":           both + "|" + ana,
+		"bo ana":        both,
+		"bo refunds":    "",
+		"opez":          "",
+		"cyrus":         "", // the page only says "someone", so the search doesn't tell either
+		"cyrus refunds": "",
+		s.ana[:8]:       "",
+	})
+
+	var agent string
+	must(t, s.pool.QueryRow(t.Context(), `
+		WITH c AS (INSERT INTO computers (workspace_id, user_id, name, system, version, key_hash) VALUES ($1, $2, 'Mac', 'macOS', '1', 'x') RETURNING id)
+		INSERT INTO agents (id, workspace_id, owner_id, computer_id, name, instructions) SELECT gen_random_uuid(), $1, $2, id, 'Rex', '' FROM c RETURNING id::text`,
+		s.acme, s.bo).Scan(&agent))
+	s.send(t, s.bo, 5, "<@agent:"+agent+"> did it")
+	want(map[string]string{"rex did": "<@agent:" + agent + "> did it", "agent": "", agent[:8]: ""})
+
+	rename(s.ana, "Eva Lopez")
+	want(map[string]string{"eva": both + "|" + ana, "ana": "Ana wrote about refunds"})
+	s.goAway(t, s.bo)
+	s.wantFound(t, s.ana, "bo", both) // the page still shows the name
+	s.comeBack(t, s.bo)
+
+	_, err := s.Edit(t.Context(), s.acme, s.general, id(1), s.bo, "ask nobody")
+	must(t, err)
+	want(map[string]string{"eva": both})
+	must(t, s.Delete(t.Context(), s.acme, s.general, id(2), s.bo))
+	want(map[string]string{"eva": ""})
+}
+
+func TestSearchHidesMentionsFromOthers(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	dee := s.person(t, "dee")
+	secret, err := s.channels.CreatePrivate(t.Context(), s.acme, s.bo, "secret")
+	must(t, err)
+	inSecret, talk := s, s.direct(t, s.bo, dee)
+	inSecret.general = secret.ID
+	text := "<@person:" + s.ana + "> gets it"
+	inSecret.send(t, s.bo, 1, text)
+	talk.send(t, s.bo, 2, text)
+	_, err = s.Send(t.Context(), s.other, s.otherGeneral, s.cy, id(3), text)
+	must(t, err)
+
+	s.wantFound(t, s.bo, "ana", text+"|"+text)
+	s.wantFound(t, dee, "ana", text)
+	s.wantFound(t, s.ana, "ana", "") // not even if it's about her
+	s.wantFound(t, s.cy, "ana", "")
+	page, err := s.Search(t.Context(), s.other, s.cy, messages.Search{Words: "ana"})
+	if err != nil || len(page.Results) != 0 {
+		t.Errorf("the other workspace, which doesn't have her: %+v, %v", page, err)
+	}
+	page, err = s.Search(t.Context(), s.acme, s.bo, messages.Search{Words: "ana", Scope: &messages.Scope{PrivateID: secret.ID}})
+	if err != nil || len(page.Results) != 0 {
+		t.Errorf("an agent finds %+v, %v", page, err)
+	}
+}

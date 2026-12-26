@@ -18,7 +18,7 @@ var ErrLongSearch = errors.New("a search has at most 200 characters")
 
 // Search is what somebody looks for. Whatever is empty doesn't matter, but all of the rest must fit.
 type Search struct {
-	Words       string    // each one is a word of the text, or its beginning. Or all are in one file's name
+	Words       string    // each one is a word of the text or of a mentioned name, or its beginning. Or all are in one file's name
 	PersonID    string    // who wrote it. No agent's answer fits
 	ChannelID   string    // or a conversation
 	From, Until time.Time // Until itself is too late
@@ -74,6 +74,20 @@ func (s Search) Prepare(ctx context.Context, tx pgx.Tx) (query *string, err erro
 	return query, err
 }
 
+// withNames is the query of Prepare for messages. There each word also stands for the people and agents whose
+// name has it, because a text only has their IDs. As in joinMentions, only those of this workspace count.
+// Otherwise the search would tell a name that the page doesn't show.
+const withNames = `
+	WITH named AS MATERIALIZED (
+		SELECT u.id, search_words(u.name) AS words FROM members AS k JOIN users AS u ON u.id = k.user_id WHERE k.workspace_id = $1
+		UNION ALL
+		SELECT id, search_words(name) FROM agents WHERE workspace_id = $1
+	)
+	SELECT string_agg('(' || quote_literal(w.lexeme) || ':*' || coalesce(n.ids, '') || ')', ' & ')
+	FROM unnest(search_words($2)) AS w CROSS JOIN LATERAL (
+		SELECT string_agg(' | ' || quote_literal('@' || id), '') AS ids FROM named WHERE words @@ (quote_literal(w.lexeme) || ':*')::tsquery
+	) AS n`
+
 // Result is a message that was found, and where it is.
 type Result struct {
 	ChannelID string
@@ -90,7 +104,7 @@ type SearchPage struct {
 // leaves the database, and a hidden channel gives the same answer as one that doesn't exist.
 //
 // The names of files are a search of their own, because one with "OR" couldn't use the indexes.
-// An agent, which always has a scope, finds only texts, and no answers of agents.
+// An agent, which always has a scope, finds only texts, and no answers of agents or names in mentions.
 //
 // An agent's answer is a notice with the person who asked as its author. So people find it, but not as
 // something that this person wrote. No other notice is ever found.
@@ -98,7 +112,7 @@ type SearchPage struct {
 // The channels come as a list. With a join, Postgres may look up every message once for each channel.
 const findWords = `
 	SELECT id::text, channel_id::text FROM (
-		(` + fitting + ` AND ($3::text IS NULL OR m.words @@ $3::text::tsquery) ORDER BY m.number DESC LIMIT $9)
+		(` + fitting + ` AND ($3::text IS NULL OR m.words @@ $12::text::tsquery) ORDER BY m.number DESC LIMIT $9)
 		UNION
 		(` + fitting + ` AND $3::text IS NOT NULL AND $10 AND m.id IN (
 			SELECT message_id FROM files WHERE workspace_id = $1 AND message_id IS NOT NULL AND removed_at IS NULL
@@ -144,8 +158,14 @@ func SearchIn(ctx context.Context, tx pgx.Tx, workspaceID, userID string, search
 		return page, err
 	}
 	everything, privateID := search.Limits()
+	inText := query
+	if query != nil && everything {
+		if err := tx.QueryRow(ctx, withNames, workspaceID, search.Words).Scan(&inText); err != nil {
+			return SearchPage{}, err
+		}
+	}
 	rows, _ := tx.Query(ctx, findWords, workspaceID, userID, query, unlessZero(search.PersonID), unlessZero(search.ChannelID),
-		unlessZero(search.From), unlessZero(search.Until), search.Before, pageSize+1, everything, privateID) // CollectRows reports the error
+		unlessZero(search.From), unlessZero(search.Until), search.Before, pageSize+1, everything, privateID, inText) // CollectRows reports the error
 	type place struct{ ID, ChannelID string }
 	places, err := pgx.CollectRows(rows, pgx.RowToStructByPos[place])
 	if err != nil {

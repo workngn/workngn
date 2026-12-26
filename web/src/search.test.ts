@@ -113,6 +113,11 @@ test("the words around the match are shown, and the match stands out", () => {
       mentions: [{ id: bo, name: "Bo_B" }],
     }),
   ).toBe("@Bo_B @channel [look]");
+  expect(
+    show(`Ask <@person:${bo}> now`, "zoe now", {
+      mentions: [{ id: bo, name: "Zoé Berg" }],
+    }),
+  ).toBe("Ask @[Zoé] Berg [now]");
 
   const long = `${"before ".repeat(100)}needle ${"after ".repeat(100)}`;
   const cut = show(long, "needle");
