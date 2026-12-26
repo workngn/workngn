@@ -305,7 +305,10 @@ func (s *Service) Answer(ctx context.Context, workspaceID, personID, runID strin
 		if err := record(ctx, tx, workspaceID, run.ID); err != nil {
 			return err
 		}
-		return endAsks(ctx, tx, run)
+		if personID == run.StarterID {
+			return endAsks(ctx, tx, run)
+		}
+		return resolveAsk(ctx, tx, run, cmp.Or(part.ChosenBy, part.Author))
 	})
 	if err != nil {
 		return fmt.Errorf("answer an agent: %w", err)

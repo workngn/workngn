@@ -10,6 +10,7 @@ import {
 import { flushSync } from "react-dom";
 import { useOutletContext } from "react-router";
 import { AddTicket } from "./AddTicket";
+import { usableAgents } from "./agents";
 import {
   type Columns,
   cardOrder,
@@ -45,6 +46,7 @@ import type { TicketLabel } from "./labels";
 import { ticketAddress } from "./links";
 import { CantShow, Loading } from "./NotLoaded";
 import { columnForm, type NewTickets } from "./newTickets";
+import { offlineCard } from "./offlineAgent";
 import { FindProject } from "./ProjectPages";
 import type { Project } from "./projects";
 import { SafetyNet } from "./SafetyNet";
@@ -59,6 +61,7 @@ import {
   type TicketPageProps,
   useProjectTickets,
 } from "./TicketPages";
+import { useAgents } from "./TicketRuns";
 import { isFiltered, matches } from "./ticketFilter";
 import type { Status, Ticket } from "./tickets";
 import { assigneeWords, statusWords, titleOf } from "./ticketWords";
@@ -88,6 +91,7 @@ type OpenProps = Props & { project: Project; home: Channel | undefined };
 
 function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   const { base, api, live } = rest;
+  const agents = useAgents(rest.agentApi, live);
   const heading = useOutletContext<RefObject<HTMLHeadingElement | null>>();
   const open = useOpenCard(`${base}/p/${project.id}/board`, rest, heading);
   const { result, setResult, reload, moreTickets, runMark } = useProjectTickets(
@@ -130,7 +134,11 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
           <CantShow title="The board can't be shown" message={result.message} />
         )}
         {asked && (
-          <TicketQuestion asked={asked} name={nameOfId(asked.ticketId)} />
+          <TicketQuestion
+            asked={asked}
+            name={nameOfId(asked.ticketId)}
+            agents={usableAgents(agents, rest.accountId)}
+          />
         )}
         {result?.ok && (
           <Cards
@@ -161,7 +169,18 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
             menu={menu}
             setMenu={setMenu}
             tickets={visible}
-            runMark={runMark}
+            runMark={(ticket) => {
+              const mark = runMark(ticket);
+              const away = offlineCard(ticket, agents);
+              return away ? (
+                <>
+                  {mark}
+                  <span className="quiet">{away}</span>
+                </>
+              ) : (
+                mark
+              );
+            }}
             labels={labels}
             older={result.older}
             moreTickets={moreTickets}

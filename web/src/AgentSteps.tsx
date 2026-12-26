@@ -7,6 +7,7 @@ import { WhatToDo } from "./ComputerReadiness";
 import { type Computer, createComputers, type Folder } from "./computers";
 import { Card, Note, Step, Steps } from "./design";
 import { insideApp } from "./desktopApp";
+import { offlineWords } from "./offlineAgent";
 import { useAnswer } from "./useAnswer";
 
 type Answer =
@@ -50,6 +51,8 @@ export function AgentSteps(props: AgentProps & { agent: Agent }) {
     [live, reload],
   );
 
+  const away = offlineWords(agent);
+  if (away && !mine) return <Note>{away}</Note>;
   if (!answer) return null;
   if (!answer.ok) {
     return mine ? (
@@ -89,6 +92,7 @@ export function AgentSteps(props: AgentProps & { agent: Agent }) {
   return (
     <section className="agents-users" aria-labelledby={id}>
       <h2 id={id}>Before this agent can work</h2>
+      {away && <Note>{away}</Note>}
       <Card>
         <Steps>
           {steps.map((step) => {

@@ -54,13 +54,17 @@ test("Bo sees what his agent still needs, step by step, and Ana only that someth
 
   await runner.close();
   await expect(next(bo)).toContainText("Bring the computer online");
-  await expect(main(ana)).toContainText(waiting);
+  const away = "Bo's computer has been offline since";
+  await expect(main(ana)).toContainText(away);
+  await expect(main(ana)).not.toContainText(waiting);
   await expect(steps(ana)).toHaveCount(0);
   await expect(next(bo)).toContainText("workngn-runner run");
   runner.installClaude("pretend");
   await runner.run();
   await expect(next(bo)).toContainText("Approve a folder", { timeout: 20_000 });
   await expect(main(ana)).not.toContainText(waiting);
+
+  await expect(main(ana)).not.toContainText(away);
 
   // With the last step done, the list goes away. The page still says that no agent works yet.
   await runner.command("allow", "APP", runner.newProject("web-app"));

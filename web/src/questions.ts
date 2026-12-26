@@ -64,6 +64,10 @@ export function pausedWords(
   accountId: string,
 ): string {
   const { question, holdReason, pausedUntil, computerOwner } = run;
+  if (question && isTooLate(question) && agent?.status === "offline") {
+    const what = question.kind === "action" ? "this" : "the command";
+    return `Nobody decided in time, so ${what} was refused. It waits for the computer to come online.`;
+  }
   if (question && isTooLate(question))
     return question.kind === "action"
       ? "Nobody decided in time. It goes on without that in a moment."

@@ -507,7 +507,9 @@ function Item({ ref, row, run, base, where, send, onDone }: ItemProps) {
                   : row.kind === "ticket_assigned" ||
                       row.kind === "ticket_finished"
                     ? "Open ticket"
-                    : row.kind === "run_ended" || row.kind === "run_accepted"
+                    : row.kind === "run_ended" ||
+                        row.kind === "run_accepted" ||
+                        row.kind === "run_answered"
                       ? "Open run"
                       : row.kind === "run_asks"
                         ? "Open question"

@@ -5522,7 +5522,7 @@ export interface components {
             message?: components["schemas"]["Message"];
             /** @description The line to show. Missing for the kinds that are about their message, except for a "reply" in the thread of a ticket that you can see: then it's the ticket's number and title, such as "APP-12: Pay by card" */
             text?: string;
-            /** @description What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number. For "member_left", which only owners get, the person's ID. For "ai_needs_owner" and "tool_needs_owner", which only owners get too, the ID of the AI service or of the connected tool. For "agent_sharing", the agent's ID */
+            /** @description What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted", "run_asks" (it waits for an answer) and "run_answered" (somebody else answered, or nobody in time), also a slash and the run's number. For "member_left", which only owners get, the person's ID. For "ai_needs_owner" and "tool_needs_owner", which only owners get too, the ID of the AI service or of the connected tool. For "agent_sharing", the agent's ID */
             about?: string;
             group?: components["schemas"]["InboxGroup"];
         };

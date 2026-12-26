@@ -47,6 +47,7 @@ const textLimit = 500 // characters
 
 // News is something to tell some people.
 type News struct {
+	Done      bool     // a record of a decision that needs no attention
 	Kind      string   // a word of your own, such as "ticket_assigned"
 	People    []string // their IDs
 	By        string   // whoever did it isn't told. Empty if nobody did
@@ -94,8 +95,8 @@ func Add(ctx context.Context, tx pgx.Tx, workspaceID string, news News) error {
 	}
 	// A message that mentions someone later becomes a mention, and is new again.
 	rows, _ := tx.Query(ctx, `
-		INSERT INTO inbox_items (workspace_id, user_id, kind, channel_id, message_id, about, text, other_channel_id)
-		SELECT m.workspace_id, m.user_id, $2, NULLIF($5, '')::uuid, NULLIF($6, '')::uuid, $7, $8, NULLIF($9, '')::uuid FROM members AS m
+		INSERT INTO inbox_items (workspace_id, user_id, kind, channel_id, message_id, about, text, other_channel_id, done_at)
+		SELECT m.workspace_id, m.user_id, $2, NULLIF($5, '')::uuid, NULLIF($6, '')::uuid, $7, $8, NULLIF($9, '')::uuid, CASE WHEN $10 THEN now() END FROM members AS m
 		WHERE m.workspace_id = $1 AND m.user_id = ANY($3::uuid[]) AND m.removed_at IS NULL
 			AND m.user_id IS DISTINCT FROM NULLIF($4, '')::uuid
 			AND ($5 = '' OR NULLIF($5, '')::uuid IN (SELECT channel_id FROM visible_channels($1, m.user_id)))
@@ -104,7 +105,7 @@ func Add(ctx context.Context, tx pgx.Tx, workspaceID string, news News) error {
 			DO UPDATE SET id = uuidv7(), kind = excluded.kind, created_at = now(), done_at = NULL
 			WHERE inbox_items.kind <> 'mention' AND excluded.kind = 'mention'
 		RETURNING user_id::text`,
-		workspaceID, news.Kind, news.People, news.By, news.ChannelID, news.MessageID, news.About, news.Text, news.OtherID) // CollectRows reports the error
+		workspaceID, news.Kind, news.People, news.By, news.ChannelID, news.MessageID, news.About, news.Text, news.OtherID, news.Done) // CollectRows reports the error
 	return tell(tx, "add to inbox", rows)
 }
 
@@ -200,6 +201,19 @@ func SettleForAll(ctx context.Context, tx pgx.Tx, workspaceID, kind, about strin
 		return err
 	}
 	return finishMatching(ctx, tx, "i.kind = $2 AND starts_with(i.about, $3)", workspaceID, kind, about)
+}
+
+// Resolve keeps an existing notice in Done items with the outcome in place of the request.
+// The original audience and channel restrictions stay with it.
+func Resolve(ctx context.Context, tx pgx.Tx, workspaceID, kind, about, resolvedKind, text string) error {
+	if err := takeCounter(ctx, tx, workspaceID); err != nil {
+		return err
+	}
+	rows, _ := tx.Query(ctx, `
+		UPDATE inbox_items SET kind = $4, text = $5, done_at = now()
+		WHERE workspace_id = $1 AND kind = $2 AND about = $3
+		RETURNING user_id::text`, workspaceID, kind, about, resolvedKind, text)
+	return tell(tx, "resolve inbox item", rows)
 }
 
 // LoseChannel ends every item about a channel for whoever can't see it any more. Call it after the

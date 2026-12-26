@@ -197,6 +197,8 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | A ticket is assigned to you | Yes | Yes |
 | Someone else finishes or cancels a ticket you created | Yes | No |
 | An agent you started has a question | Yes | Yes |
+| Someone else answers the question of an agent you started, or nobody decides in time about a command | Only under the done items | No |
+| Someone else takes back work that an agent hadn't begun for you | Only under the done items | No |
 | An agent on your computer wants to run a command that needs your yes | Yes | Yes |
 | An agent you started finishes, fails or is interrupted | Yes | Yes |
 | A limit or someone else stops an agent you started, while it works | Yes | Yes |

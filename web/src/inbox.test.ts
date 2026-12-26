@@ -782,3 +782,20 @@ test("the inbox shows questions and failures before finished runs with their rea
   expect(html).toContain("It reached the time limit.");
   expect(html).toContain("7 min");
 });
+
+test("a settled question in Done items names the answerer and opens the run", () => {
+  const row = item("1", {
+    kind: "run_answered",
+    message: undefined,
+    about: "p1/t1/2",
+    text: "Bo answered on APP-1",
+  });
+  const page = drawList({
+    ok: true,
+    rows: [{ ...row, done: true }],
+    earlier: false,
+  });
+  expect(page).toContain("Bo answered on APP-1");
+  expect(page).toContain('/p/p1/t/t1#run-2"');
+  expect(page).toContain("Open run");
+});

@@ -4,6 +4,7 @@ import type { Agent } from "./agents";
 import { Button, Buttons, Disclosure, Note, Question } from "./design";
 import { RunModel } from "./ModelFields";
 import { NotYet } from "./NotYet";
+import { beforeStart } from "./offlineAgent";
 import {
   getsWords,
   leavesWords,
@@ -218,7 +219,7 @@ export function TicketQuestion({ asked, name, agents = [] }: Props) {
   return (
     <StartQuestion
       preview={prompt.preview}
-      news={prompt.news}
+      news={beforeStart(prompt.preview, agents, prompt.news)}
       others={
         prompt.agentId ? agents.filter((one) => one.id !== prompt.agentId) : []
       }
