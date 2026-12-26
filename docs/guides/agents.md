@@ -31,7 +31,7 @@ Open "Agents" and choose "Create an agent":
 - **Computer.** One of your own computers.
 - **Coding tool.** Claude Code is the only choice so far.
 - **Model and Thinking level.** You can leave both at the tool's defaults.
-- **Instructions.** What it should always keep in mind. Everyone in the workspace can read them, so don't write passwords.
+- **Instructions.** What it should always keep in mind. Everyone in the workspace can read them, so don't write passwords or anything private. Earlier runs keep the text they got, even after you change it.
 
 The agent's page then lists what is still missing, under "Before this agent can work".
 
@@ -72,7 +72,7 @@ If a run is stopped or cut off, nobody knows what it really cost. So it counts w
 
 ## Give it skills
 
-A skill is a text that says how your team does something, such as "how we write database changes". You find them under "Skills" in the menu. On the agent's page, choose one under "Give a skill". You read all of it before the agent gets it. If somebody changes the skill later, the agent keeps the old version until you have read the new one and said yes.
+A skill is a text that says how your team does something, such as "how we write database changes". You find them under "Skills" in the menu. On the agent's page, choose one under "Give a skill". You read all of it before the agent gets it. If somebody changes the skill later, the agent keeps the old version until you have read the new one and said yes. Everyone in the workspace can read a skill, so don't write passwords or anything private. Earlier runs keep the text they got, even after a change.
 
 ## Archive an agent
 

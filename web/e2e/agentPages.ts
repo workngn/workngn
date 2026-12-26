@@ -10,7 +10,8 @@ export const link = (person: Person, name: string | RegExp) =>
 export const main = (person: Person) => person.page.getByRole("main");
 export const lines = (person: Person) => main(person).getByRole("listitem");
 export const notYet = "Agents can't work yet. You can prepare them.";
-export const warning = "Everyone here can read this. Don't write passwords.";
+export const warning =
+  "Everyone here can read this, so don't write passwords or anything private. Earlier runs keep the text they got, even after a change.";
 
 export async function openAgents(person: Person) {
   await openMenu(person.page); // closed on a phone

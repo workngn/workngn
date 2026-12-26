@@ -6,7 +6,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router";
-import { instructionsWarning } from "./AgentPage";
 import {
   type AgentProps,
   AgentsProblem,
@@ -15,6 +14,7 @@ import {
 } from "./AgentsPage";
 import { changedAgent, newAgent } from "./agentForms";
 import type { Agent } from "./agents";
+import { agentTextWarning } from "./agentTextWarning";
 import { type CodingTool, type Computer, toolNames } from "./computers";
 import { CancelChanges, Discard } from "./Discard";
 import {
@@ -354,7 +354,7 @@ function AgentForm(props: FormProps) {
         {conflict("level", "thinking level", levelName(saved.level))}
         <LongField
           label="Instructions"
-          hint={instructionsWarning}
+          hint={agentTextWarning}
           value={text("instructions")}
           onChange={(event) =>
             forms.edit(

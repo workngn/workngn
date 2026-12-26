@@ -16,6 +16,7 @@ import { AgentTools } from "./AgentTools";
 import { AgentUsers } from "./AgentUsers";
 import { AgentWorkspace } from "./AgentWorkspace";
 import type { Agent, Agents } from "./agents";
+import { agentTextWarning } from "./agentTextWarning";
 import { toolNames } from "./computers";
 import { archiveAgent } from "./confirmationWords";
 import {
@@ -34,9 +35,6 @@ import { levelName, modelName } from "./models";
 import { Loading } from "./NotLoaded";
 import { NotYet } from "./NotYet";
 import { goneWords } from "./secrets";
-
-export const instructionsWarning =
-  "Everyone here can read this. Don't write passwords.";
 
 /** Everything about one agent. Only its owner gets buttons. */
 export function AgentPage(props: AgentProps) {
@@ -115,7 +113,7 @@ export function AgentPage(props: AgentProps) {
                 {agent.instructions || "None yet"}
               </span>
             </Fact>
-            <p className="agents-warning quiet">{instructionsWarning}</p>
+            <p className="agents-warning quiet">{agentTextWarning}</p>
           </Card>
           {agent.ownerId === accountId && (
             <Actions

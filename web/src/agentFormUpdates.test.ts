@@ -65,3 +65,10 @@ test("the form names the disconnected computer until another is chosen", () => {
   forms.edit(newAgent, "computerId", "2", "");
   expect(draw(CreateAgent)).not.toContain("disconnected");
 });
+
+test("the form says who reads the instructions and that earlier runs keep them", () => {
+  const html = page().draw(CreateAgent);
+  expect(html).toContain("Everyone here can read this");
+  expect(html).toContain("passwords or anything private");
+  expect(html).toContain("Earlier runs keep the text they got");
+});
