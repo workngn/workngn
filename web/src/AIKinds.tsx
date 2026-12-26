@@ -1,10 +1,11 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { useLimit } from "./AIUse";
 import type { AI, AIKind, AIModel, AIService, ChosenAnswer } from "./ai";
 import { byPrice, firstChoice } from "./aiModels";
 import { Button, Buttons, Card, ChoiceField, Note, SendButton } from "./design";
 import type { Live } from "./live";
-import { priceText } from "./money";
+import { dollars, priceText } from "./money";
 import { useAnswer } from "./useAnswer";
 
 const isProblem = (result: { ok: boolean }) => !result.ok;
@@ -97,6 +98,7 @@ export function KindSection(props: {
   const { heading: title, help } = words[kind];
   const [result, reload] = useChosen(api, kind, props.live);
   const heading = useRef<HTMLHeadingElement>(null);
+  const limit = useLimit(api, props.live);
   const [offer, setOffer] = useState<Offer>();
   const [message, setMessage] = useState("");
   const use = result?.ok ? result.use : undefined;
@@ -188,6 +190,7 @@ export function KindSection(props: {
           <KindForm
             {...offer}
             kind={kind}
+            limit={limit}
             send={(model) => api.kinds[kind].turnOn(offer.service.id, model)}
             onCancel={() => close("")}
             onDone={(model) =>
@@ -248,6 +251,7 @@ function Choose(props: {
 export function KindForm(
   props: Offer & {
     kind: AIKind;
+    limit?: number; // for all AI help in a month. Missing until the page knows it
     send: (model: string) => ReturnType<AI["kinds"][AIKind]["turnOn"]>;
     onCancel: () => void;
     onDone: (model: string) => void;
@@ -303,7 +307,10 @@ export function KindForm(
           </li>
           <li>
             Each {one.slice(2)} costs money at {name} and counts toward the
-            monthly limit.
+            monthly limit
+            {props.limit !== undefined &&
+              `. AI help stops at an estimated ${dollars(props.limit)} a month, and you can change that under “Use of AI help”`}
+            .
           </li>
           <li>A message in #general tells everyone that you turned it on.</li>
         </ul>

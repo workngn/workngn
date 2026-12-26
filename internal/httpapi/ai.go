@@ -417,9 +417,9 @@ func writeAnswerProblem(w http.ResponseWriter, err error, kind ai.Kind, isOwner 
 	reply := func(status int, code api.ProblemCode, message string) {
 		writeJSON(w, status, api.Problem{Code: code, Message: message})
 	}
-	raise, price, look := "An owner can raise it.", "Ask an owner to enter the price.", "Ask an owner to look at the AI help page."
+	raise, price, look := "An owner can raise it. Otherwise, try again next month.", "Ask an owner to enter the price.", "Ask an owner to look at the AI help page."
 	if isOwner {
-		raise, price, look = "You can raise it on the AI help page.", "Enter the price on the AI help page.", "Look at the AI help page."
+		raise, price, look = "You can raise it on the AI help page. Otherwise, try again next month.", "Enter the price on the AI help page.", "Look at the AI help page."
 	}
 	var none *ai.NoAnswer
 	var full *ai.LimitError

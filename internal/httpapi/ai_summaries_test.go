@@ -344,7 +344,7 @@ func TestWhenNothingIsSent(t *testing.T) {
 	ana.expect("PUT", acme+"/ai/limit", `{"monthly":1000000}`, 204, "")
 	bo.expect("POST", first+"/summary", agreed, 409, "This could cost up to $0.03, and only $0.00 of this month's limit")
 	ana.expect("PUT", acme+"/ai/limit", `{"monthly":0}`, 204, "")
-	bo.expect("POST", first+"/summary", agreed, 409, "This month's limit for AI help is reached, so nothing was sent. An owner can raise it.")
+	bo.expect("POST", first+"/summary", agreed, 409, "This month's limit for AI help is reached, so nothing was sent. An owner can raise it. Otherwise, try again next month.")
 	ana.expect("DELETE", acme+"/ai/summaries", "", 204, "")
 	bo.expect("POST", first+"/summary", agreed, 409, `"ai_summaries_off"`)
 	if use := ana.use(acme, ""); len(ana.asked()) != 0 || use.Total.Requests != 0 {
