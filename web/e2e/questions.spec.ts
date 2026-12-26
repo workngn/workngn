@@ -104,6 +104,53 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
   await expect(asks).toHaveCount(0);
 });
 
+test("the thread of a ticket opens at its newest reply, also when the question comes later", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const laptop = newRunner();
+  laptop.letAgentAsk();
+  await startClaude(ana, laptop);
+  const asked = thread(ana).getByText("Which account should win?");
+  await expect(asked).toBeVisible(slowStart);
+  const reply = page.getByRole("textbox", { name: "Reply" });
+  await reply.fill("One line\n".repeat(30));
+  await reply.press("Enter");
+  await reply.fill("The newest reply");
+  const sent = page.waitForResponse(
+    (one) =>
+      one.request().method() === "POST" &&
+      one.request().postData()?.includes("The newest reply") === true,
+  );
+  await reply.press("Enter");
+  await sent;
+  const newest = thread(ana).getByText("The newest reply");
+  await expect(newest).toBeVisible();
+
+  // The runs, and the question with them, arrive after the messages.
+  let send = () => {};
+  const read = new Promise<void>((resolve) => {
+    send = resolve;
+  });
+  await page.route(/\/tickets\/[^/]+\/runs$/, async (route) => {
+    await read;
+    await route.continue();
+  });
+  const below = () =>
+    page
+      .locator(".w-panel-body")
+      .evaluate((box) => box.scrollHeight - box.clientHeight - box.scrollTop);
+  await page.reload();
+  await expect(newest).toBeVisible();
+  await expect.poll(below).toBeLessThan(5);
+  await expect(asked).toHaveCount(0);
+  send();
+  await expect(asked).toHaveCount(1);
+  await expect.poll(below).toBeLessThan(5);
+});
+
 for (const extra of ["", "But ask Bo"])
   test(`an answer that arrived just before a reload was used: ${extra || "a choice"}`, async ({
     open,
