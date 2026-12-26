@@ -1,7 +1,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { BrandSide } from "./BrandSide";
-import { Button, Field, Note } from "./design";
+import { Button, Field, Note, PersonSign } from "./design";
 import { inviteLink, isInviteLink } from "./invitations";
 import { useNewPage } from "./newPage";
 import type { Account, Session } from "./session";
@@ -51,7 +51,12 @@ export function SignIn({ session, onDone, notice }: Props) {
 
 type SignUpProps = Props & {
   firstAccount?: boolean;
-  invitation?: { code: string; workspaceName: string; invitedBy?: string };
+  invitation?: {
+    code: string;
+    workspaceName: string;
+    invitedBy?: string;
+    welcome?: string;
+  };
   needsCode?: boolean; // for the first account of a server
   linkCode?: string; // the setup code from the link that the server printed
 };
@@ -91,7 +96,11 @@ export function SignUp(props: SignUpProps) {
       }
     >
       {invitation?.invitedBy && (
-        <InvitedBy name={invitation.invitedBy} to={invitation.workspaceName} />
+        <InvitedBy
+          name={invitation.invitedBy}
+          to={invitation.workspaceName}
+          welcome={invitation.welcome}
+        />
       )}
       {!invitation && !props.firstAccount && (
         <p>
@@ -188,10 +197,28 @@ export function Email({ problemId }: { problemId?: string }) {
   );
 }
 
-export const InvitedBy = (props: { name: string; to: string }) => (
-  <p>
-    {props.name} invited you to {props.to}.
-  </p>
+/**
+ * Who made the link, and what they wrote for the people who open it. It stands above the field for the
+ * password, so it must never look like words of Workngn: the name is in front, and quotation marks around it.
+ */
+export const InvitedBy = (props: {
+  name: string;
+  to: string;
+  welcome?: string;
+}) => (
+  <div className="invited-by">
+    <PersonSign name={props.name} />
+    <div>
+      <p>
+        {props.name} invited you to {props.to}.
+      </p>
+      {props.welcome && (
+        <p className="invited-welcome">
+          {props.name} writes: “<bdi>{props.welcome}</bdi>”
+        </p>
+      )}
+    </div>
+  </div>
 );
 
 type FormProps<Success> = {

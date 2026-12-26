@@ -65,6 +65,11 @@ test("a link says who made it, if the server knows", async () => {
   const reply = { workspaceName: "Acme", invitedBy: "Bo" };
   const { api } = setup(200, reply);
   expect(await api.lookUp("ABC")).toEqual({ kind: "works", ...reply });
+  const more = { ...reply, welcome: "We plan the shop here." };
+  expect(await setup(200, more).api.lookUp("ABC")).toEqual({
+    kind: "works",
+    ...more,
+  });
 });
 
 test("only an address of this computer itself works for nobody else", () => {
@@ -115,11 +120,14 @@ test("the list, a new link and cancelling", async () => {
   expect(await list.sent()).toBe(`GET ${url}/api/v1/workspaces/1/invitations `);
 
   const created = setup(201, { invitation: link, code: "ABC" });
-  expect(await created.api.create("1")).toEqual({
+  expect(await created.api.create("1", "Hello")).toEqual({
     ok: true,
     invitation: link,
     code: "ABC",
   });
+  expect(await created.sent()).toBe(
+    `POST ${url}/api/v1/workspaces/1/invitations {"welcome":"Hello"}`,
+  );
 
   const cancelled = setup(204);
   expect(await cancelled.api.cancel("1", "7")).toEqual({ ok: true });
@@ -132,11 +140,13 @@ test("a refusal or wrong data never looks like success", async () => {
   const refused = { code: "owners_only", message: "Owners only." };
   const no = { ok: false, message: "Owners only." };
   expect(await setup(403, refused).api.list("1")).toEqual(no);
-  expect(await setup(403, refused).api.create("1")).toEqual(no);
+  expect(await setup(403, refused).api.create("1", "")).toEqual(no);
   expect(await setup(403, refused).api.cancel("1", "7")).toEqual(no);
   const wrong = { ok: false, message: unreachable };
   expect(await setup(200, {}).api.list("1")).toEqual(wrong);
-  expect(await setup(201, { invitation: link }).api.create("1")).toEqual(wrong);
+  expect(await setup(201, { invitation: link }).api.create("1", "")).toEqual(
+    wrong,
+  );
 });
 
 test("being signed out is noticed", async () => {

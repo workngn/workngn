@@ -305,7 +305,7 @@ func setUp(t *testing.T) setup {
 	places := workspaces.New(pool, log)
 	acme, err1 := places.Create(t.Context(), s.ana, "Acme")
 	other, err2 := places.Create(t.Context(), s.cy, "Other")
-	_, code, err3 := places.Invite(t.Context(), acme, s.ana)
+	_, code, err3 := places.Invite(t.Context(), acme, s.ana, "")
 	_, err4 := places.Join(t.Context(), code, s.bo)
 	if err := errors.Join(err1, err2, err3, err4); err != nil {
 		t.Fatal(err)

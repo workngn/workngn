@@ -544,7 +544,7 @@ func setUp(t *testing.T) setup {
 	}
 	acme, err1 := s.workspaces.Create(t.Context(), s.ana, "Acme")
 	other, err2 := s.workspaces.Create(t.Context(), s.cy, "Other")
-	_, code, err3 := s.workspaces.Invite(t.Context(), acme, s.ana)
+	_, code, err3 := s.workspaces.Invite(t.Context(), acme, s.ana, "")
 	_, err4 := s.workspaces.Join(t.Context(), code, s.bo)
 	app, err5 := s.channels.Create(t.Context(), acme.ID, s.ana, "app")
 	if err := errors.Join(err1, err2, err3, err4, err5); err != nil {

@@ -23,7 +23,15 @@ func (s server) ListInvitations(w http.ResponseWriter, r *http.Request, _ string
 
 // CreateInvitation returns the new link's secret code, for the only time.
 func (s server) CreateInvitation(w http.ResponseWriter, r *http.Request, _ string) {
-	created, code, err := s.workspaces.Invite(r.Context(), workspaceOf(r), accountOf(r).ID)
+	var body api.InvitationRequest
+	if r.ContentLength != 0 && !readJSON(w, r, &body) { // a page from before sends nothing
+		return
+	}
+	var welcome string
+	if body.Welcome != nil {
+		welcome = *body.Welcome
+	}
+	created, code, err := s.workspaces.Invite(r.Context(), workspaceOf(r), accountOf(r).ID, welcome)
 	if err != nil {
 		writeProblem(w, err)
 		return
@@ -54,6 +62,9 @@ func (s server) LookUpInvitation(w http.ResponseWriter, r *http.Request) {
 	reply := api.InvitedTo{WorkspaceName: to.WorkspaceName}
 	if to.InvitedBy != "" {
 		reply.InvitedBy = &to.InvitedBy
+	}
+	if to.Welcome != "" {
+		reply.Welcome = &to.Welcome
 	}
 	writeJSON(w, http.StatusOK, reply)
 }

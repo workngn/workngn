@@ -38,6 +38,14 @@ func TestInvitationJourney(t *testing.T) {
 	other := ana.invite(second)
 	bo.expect("POST", "/api/v1/invitations/accept", `{"code":"`+other.Code+`"}`, 200, `"name":"Second","role":"member"`)
 
+	ana.expect("POST", acme+"/invitations", `{"welcome":"`+strings.Repeat("a", 201)+`"}`, 400, `at most 200 characters`)
+	var welcoming api.NewInvitation
+	reply := ana.read("POST", acme+"/invitations", `{"welcome":"We plan the shop here."}`)
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(reply, "201 ")), &welcoming); err != nil {
+		t.Fatalf("%v: %s", err, reply)
+	}
+	ana.another().expect("POST", "/api/v1/invitations/look-up", `{"code":"`+welcoming.Code+`"}`, 200, `{"invitedBy":"Ana","welcome":"We plan the shop here.","workspaceName":"Acme"}`)
+
 	ana.expect("DELETE", acme+"/invitations/"+link.Invitation.Id, "", 204, "")
 	bo.expect("POST", "/api/v1/invitations/look-up", `{"code":"`+link.Code+`"}`, 404, `"invitation_ended"`)
 	bo.expect("POST", "/api/v1/invitations/accept", `{"code":"`+link.Code+`"}`, 404, `"invitation_ended"`)

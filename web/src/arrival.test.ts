@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { firstPage, justSignedIn, startPage } from "./arrival";
+import { afterNaming, firstPage, justSignedIn, startPage } from "./arrival";
 import type { Workspace } from "./workspaces";
 
 const acme: Workspace = { id: "a", name: "Acme", role: "owner", files: true };
@@ -33,4 +33,10 @@ test("a new workspace opens with its example, and any other with its channels", 
   expect(firstPage({ ...acme, example: "open" })).toBe("/w/a/example");
   expect(firstPage({ ...acme, example: "accepted" })).toBe("/w/a");
   expect(firstPage(other)).toBe("/w/b"); // someone who joins has none
+});
+
+test("after naming a workspace comes the invite link, unless only this computer could open it", () => {
+  const made: Workspace = { ...acme, example: "open" };
+  expect(afterNaming(made, "chat.example.com")).toBe("/w/a/invite");
+  expect(afterNaming(made, "127.0.0.1")).toBe("/w/a/example");
 });

@@ -11,8 +11,9 @@ Whoever creates a workspace owns it. Only owners can invite people, change roles
 ## Invite people
 
 1. Open "Members" and find "Invite people".
-2. Choose "Create invite link", and then "Copy link" at once. The link is shown only once.
-3. Send it to the people you want. Anyone who has the link can join as a member.
+2. If you like, write one sentence under "What should they know first?". Everybody who opens the link reads it before they join, below your name.
+3. Choose "Create invite link", and then "Copy link" at once. The link is shown only once.
+4. Send it to the people you want. Anyone who has the link can join as a member.
 
 The invited person sees who made the link and for which workspace. If you opened Workngn at an address that only your own computer reaches, such as `localhost`, the page says so: nobody else could open a link from there.
 

@@ -9,7 +9,12 @@ export type InvitationList = { ok: true; invitations: Invitation[] } | Failure;
 export type NewInvitation =
   { ok: true; invitation: Invitation; code: string } | Failure;
 export type LookUp =
-  | { kind: "works"; workspaceName: string; invitedBy?: string }
+  | {
+      kind: "works";
+      workspaceName: string;
+      invitedBy?: string;
+      welcome?: string;
+    }
   | { kind: "ended"; message: string }
   | { kind: "problem"; message: string };
 
@@ -41,10 +46,15 @@ export function createInvitations(
           { body: { code }, ...limit() },
         );
         if (hasTexts(data, ["workspaceName"]) && data) {
-          const { workspaceName, invitedBy } = data;
+          const { workspaceName, invitedBy, welcome } = data;
           // An older server doesn't say who.
           return typeof invitedBy === "string" && invitedBy
-            ? { kind: "works", workspaceName, invitedBy }
+            ? {
+                kind: "works",
+                workspaceName,
+                invitedBy,
+                ...(typeof welcome === "string" && welcome && { welcome }),
+              }
             : { kind: "works", workspaceName };
         }
         if (isProblem(error) && error.code === "invitation_ended") {
@@ -85,11 +95,16 @@ export function createInvitations(
       }
     },
 
-    async create(workspaceId: string): Promise<NewInvitation> {
+    /** "welcome" is what the people who open the link read first. It can be empty. */
+    async create(workspaceId: string, welcome: string): Promise<NewInvitation> {
       try {
         const { data, error } = await client.POST(
           "/api/v1/workspaces/{workspaceId}/invitations",
-          { params: { path: { workspaceId } }, ...limit() },
+          {
+            params: { path: { workspaceId } },
+            body: { welcome },
+            ...limit(),
+          },
         );
         if (data && isInvitation(data.invitation) && hasTexts(data, ["code"])) {
           return { ok: true, invitation: data.invitation, code: data.code };

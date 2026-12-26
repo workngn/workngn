@@ -3,6 +3,7 @@ package workspaces
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -24,7 +25,7 @@ func TestInvitationsLetPeopleJoin(t *testing.T) {
 	if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM invitations WHERE code_hash = $1", []byte(code)).Scan(&stored); err != nil || stored != 0 {
 		t.Errorf("the secret code itself is stored: %d %v", stored, err)
 	}
-	if to, err := service.LookUp(t.Context(), code); err != nil || to != (InvitedTo{"Acme", "ana"}) {
+	if to, err := service.LookUp(t.Context(), code); err != nil || to != (InvitedTo{"Acme", "ana", ""}) {
 		t.Errorf("%+v %v", to, err)
 	}
 	for _, person := range []string{bo, cy, bo} { // one link works for many, and twice changes nothing
@@ -51,11 +52,41 @@ func TestALinkNamesOnlySomeoneWhoIsStillThere(t *testing.T) {
 	if _, err := pool.Exec(t.Context(), "UPDATE members SET removed_at = now() WHERE workspace_id = $1 AND user_id = $2", acme.ID, ana); err != nil {
 		t.Fatal(err)
 	}
-	if to, err := service.LookUp(t.Context(), code); err != nil || to != (InvitedTo{"Acme", ""}) {
+	if to, err := service.LookUp(t.Context(), code); err != nil || to != (InvitedTo{"Acme", "", ""}) {
 		t.Errorf("%+v %v", to, err)
 	}
-	if to, err := service.LookUp(t.Context(), elsewhere); err != nil || to != (InvitedTo{"Other", "ana"}) {
+	if to, err := service.LookUp(t.Context(), elsewhere); err != nil || to != (InvitedTo{"Other", "ana", ""}) {
 		t.Errorf("in the other workspace: %+v %v", to, err)
+	}
+}
+
+func TestALinkCanHaveASentence(t *testing.T) {
+	t.Parallel()
+	service, pool := newService(t)
+	ana := addUser(t, pool, "ana")
+	acme := create(t, service, ana, "Acme")
+
+	_, code, err := service.Invite(t.Context(), acme, ana, "  We plan the shop here. ")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if to, err := service.LookUp(t.Context(), code); err != nil || to != (InvitedTo{"Acme", "ana", "We plan the shop here."}) {
+		t.Errorf("%+v %v", to, err)
+	}
+	if _, _, err := service.Invite(t.Context(), acme, ana, strings.Repeat("é", 200)); err != nil {
+		t.Errorf("200 characters: %v", err)
+	}
+	for _, bad := range []string{strings.Repeat("a", 201), "two\nlines", "\u200b"} {
+		if _, _, err := service.Invite(t.Context(), acme, ana, bad); !errors.Is(err, ErrInvalidWelcome) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	// Nobody who left goes on speaking to new people.
+	if _, err := pool.Exec(t.Context(), "UPDATE members SET removed_at = now() WHERE user_id = $1", ana); err != nil {
+		t.Fatal(err)
+	}
+	if to, err := service.LookUp(t.Context(), code); err != nil || to != (InvitedTo{"Acme", "", ""}) {
+		t.Errorf("after ana left: %+v %v", to, err)
 	}
 }
 
@@ -101,7 +132,7 @@ func TestOnlyOwnersHandleInvitations(t *testing.T) {
 	addMember(t, pool, acme.ID, bo)
 	asMember := acme
 	asMember.Role = Member
-	if _, _, err := service.Invite(t.Context(), asMember, bo); !errors.Is(err, ErrOwnersOnly) {
+	if _, _, err := service.Invite(t.Context(), asMember, bo, ""); !errors.Is(err, ErrOwnersOnly) {
 		t.Errorf("invite: err=%v", err)
 	}
 	if _, err := service.Invitations(t.Context(), asMember); !errors.Is(err, ErrOwnersOnly) {
@@ -220,7 +251,7 @@ func create(t *testing.T, service *Service, user, name string) Workspace {
 
 func invite(t *testing.T, service *Service, workspace Workspace, user string) (Invitation, string) {
 	t.Helper()
-	link, code, err := service.Invite(t.Context(), workspace, user)
+	link, code, err := service.Invite(t.Context(), workspace, user, "")
 	if err != nil || len(code) < 26 {
 		t.Fatalf("code %q, %v", code, err)
 	}

@@ -3579,6 +3579,10 @@ export interface components {
             invitation: components["schemas"]["Invitation"];
             code: string;
         };
+        InvitationRequest: {
+            /** @description One sentence that everybody who has the link reads before they join. At most 200 characters */
+            welcome?: string;
+        };
         InvitationCode: {
             code: string;
         };
@@ -3586,6 +3590,8 @@ export interface components {
             workspaceName: string;
             /** @description The name of the person who made the link. Missing once they have left the workspace */
             invitedBy?: string;
+            /** @description What this person wrote for the people they invite. Missing if they wrote nothing, or have left */
+            welcome?: string;
         };
         Channel: {
             id: string;
@@ -6182,7 +6188,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["InvitationRequest"];
+            };
+        };
         responses: {
             /** @description The link. This is the only time its code is shown */
             201: {
@@ -6191,6 +6201,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NewInvitation"];
+                };
+            };
+            /** @description The sentence is too long, or can't be shown */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
                 };
             };
             /** @description Nobody is signed in */

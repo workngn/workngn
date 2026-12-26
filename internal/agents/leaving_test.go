@@ -342,7 +342,7 @@ func (w *world) remove(t *testing.T, personID string) {
 // comeBack does what a new invite link does.
 func (w *world) comeBack(t *testing.T, personID string) {
 	t.Helper()
-	_, code, err := w.workspaces.Invite(t.Context(), workspaces.Workspace{ID: w.acme}, w.ana)
+	_, code, err := w.workspaces.Invite(t.Context(), workspaces.Workspace{ID: w.acme}, w.ana, "")
 	if err == nil {
 		_, err = w.workspaces.Join(t.Context(), code, personID)
 	}

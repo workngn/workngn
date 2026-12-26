@@ -16,7 +16,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router";
-import { firstPage, startPage } from "./arrival";
+import { afterNaming, firstPage, startPage } from "./arrival";
 import { LoadingLines } from "./design";
 import { Frame } from "./Frame";
 import { focusOn } from "./focus";
@@ -136,9 +136,9 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
     reload();
   }
 
-  function saveAndOpen(workspace: Workspace) {
+  function saveAndOpen(workspace: Workspace, page: string) {
     save(workspace);
-    navigate(firstPage(workspace));
+    navigate(page);
   }
 
   const frame = (links: ReactNode, page: ReactNode, late = false) => (
@@ -190,7 +190,9 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
             account={account}
             workspaces={list}
             api={api}
-            onCreated={saveAndOpen}
+            onCreated={(made) =>
+              saveAndOpen(made, afterNaming(made, window.location.hostname))
+            }
           />,
         )}
       />
@@ -217,7 +219,7 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
           <JoinAsMyself
             account={account}
             onSessionEnded={onSessionEnded}
-            onJoined={saveAndOpen}
+            onJoined={(joined) => saveAndOpen(joined, firstPage(joined))}
           />,
         )}
       />
