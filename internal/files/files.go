@@ -388,7 +388,7 @@ func (s *Service) forget(ctx context.Context, id string) error {
 // cleanName keeps only the last part of a path, and only characters that people can see. The name is
 // for people: the content is stored under the ID.
 func cleanName(name string) (string, error) {
-	name = visible.Text(name[strings.LastIndexAny(name, `/\`)+1:])
+	name = visible.FileName(name[strings.LastIndexAny(name, `/\`)+1:])
 	if utf8.RuneCountInString(name) > nameLimit {
 		return "", ErrBadName
 	}

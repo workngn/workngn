@@ -123,6 +123,16 @@ test("a message of only files, in a thread, and its name in the inbox", async ({
   const found = page.getByRole("list", { name: "Messages", exact: true });
   await expect(found.getByRole("listitem")).toHaveCount(2); // the question, and the file
   await expect(found).toContainText("the_plan.txt");
+
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  const preview = page.getByText("the_plan.txt");
+  await expect(preview).toBeVisible();
+  const reply = thread.locator(".message").filter({ hasText: "the_plan.txt" });
+  await reply.hover();
+  await reply.getByText("Delete", { exact: true }).click();
+  await ana.button("Delete message").click();
+  await expect(preview).toHaveCount(0);
+  await expect(reply).toHaveCount(0);
 });
 
 test("what can't be sent says why, and the text stays", {
@@ -532,4 +542,140 @@ test("an upload stays with its channel through a rename, privacy change and arch
   await bo.button("Send").click();
   await ana.sees("The plan");
   await expect(ana.message("The plan")).toContainText("plan.txt");
+});
+
+test("ten files survive a channel change and reload, then leave the other screen together", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  const limit = 25 * 1024 * 1024;
+  const photo = "صورة 📷.jpg";
+  const long = "a".repeat(200);
+  const [jpeg, wide] = await ana.page.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 640;
+    canvas.height = 480;
+    const jpeg = atob(canvas.toDataURL("image/jpeg").split(",")[1] ?? "");
+    // The phone stored the photo sideways. Exif orientation 6 turns it upright.
+    const turn = atob("/+EAIkV4aWYAAE1NACoAAAAIAAEBEgADAAAAAQAGAAAAAAAA");
+    canvas.width = 8000;
+    canvas.height = 200;
+    return [
+      btoa(jpeg.slice(0, 2) + turn + jpeg.slice(2)),
+      canvas.toDataURL().split(",")[1] ?? "",
+    ] as const;
+  });
+  // Two frames, black then white.
+  const gif = Buffer.from(
+    "R0lGODlhAQABAIAAAAAAAP///yH5BAAKAAAALAAAAAABAAEAAAICRAEAIfkEAAoAAAAsAAAAAAEAAQAAAgJMAQA7",
+    "base64",
+  );
+  const large = text("large", "x".repeat(limit));
+  await choose(ana, [text("over", "x".repeat(limit + 1))]);
+  await expect(ana.page.getByText(/"over" is larger than 25 MB/)).toBeVisible();
+  await expect(waiting(ana)).toBeHidden();
+  await choose(ana, [
+    {
+      name: photo,
+      mimeType: "image/jpeg",
+      buffer: Buffer.from(jpeg, "base64"),
+    },
+    {
+      name: "wide.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(wide, "base64"),
+    },
+    { name: "moving.gif", mimeType: "image/gif", buffer: gif },
+    text("empty", ""),
+    large,
+    text(long),
+    text("تقرير"),
+    text("📦.txt"),
+    text("nine"),
+    text("ten"),
+  ]);
+  const ready = ana.page.getByText("10 files are ready to send.");
+  await expect(ready).toBeAttached();
+  await ana.page.getByRole("link", { name: "All channels" }).click();
+  await ana.button("Create channel").click();
+  await ana.page.getByLabel("Name").fill("other");
+  await ana.button("Create channel").click();
+  await expect(ana.heading("# other")).toBeVisible();
+  await expect(waiting(ana)).toBeHidden();
+  await ana.page.getByRole("link", { name: /^# general/ }).click();
+  await expect(ready).toBeAttached();
+  ana.page.on("dialog", (dialog) => dialog.accept());
+  await ana.page.reload();
+  await expect(ready).toBeAttached();
+  await expect(waiting(ana).getByRole("listitem")).toHaveCount(10);
+  let release = () => {};
+  const held = new Promise<void>((go) => {
+    release = go;
+  });
+  await page.route("**/files/*", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const message = bo.message("Ten attachments");
+  const image = message.getByRole("img", { name: photo });
+  const height = () =>
+    message.locator(".w-files").evaluate((box) => box.clientHeight);
+  let reserved: number;
+  try {
+    await ana.say("Ten attachments");
+    await expect(image).toHaveAttribute("width", "480");
+    await expect(image).toHaveAttribute("height", "640");
+    await image.scrollIntoViewIfNeeded();
+    reserved = await height();
+  } finally {
+    release();
+  }
+  await expect
+    .poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth))
+    .toBe(480);
+  expect(await height()).toBe(reserved);
+  await page.unroute("**/files/*");
+  const download = async (link: typeof image, name: string) => {
+    const started = page.waitForEvent("download");
+    await link.click();
+    const file = await started;
+    expect(file.suggestedFilename()).toBe(name);
+    expect(await file.failure()).toBeNull();
+  };
+  for (const name of [
+    "empty",
+    "large",
+    long,
+    "تقرير",
+    "📦.txt",
+    "nine",
+    "ten",
+  ]) {
+    await download(message.getByRole("link").filter({ hasText: name }), name);
+  }
+  await image.click();
+  const dialog = page.getByRole("dialog");
+  await download(
+    dialog.getByRole("link", { name: `Download ${photo}` }),
+    photo,
+  );
+  for (const name of ["wide.png", "moving.gif"]) {
+    await page.keyboard.press("ArrowRight");
+    await expect(dialog).toHaveAccessibleName(name);
+    await expect
+      .poll(() =>
+        dialog
+          .getByRole("img")
+          .evaluate((img: HTMLImageElement) => img.naturalWidth),
+      )
+      .toBe(name === "wide.png" ? 8000 : 1);
+  }
+  const sent = ana.message("Ten attachments");
+  await sent.hover();
+  await sent.getByText("Delete", { exact: true }).click();
+  await ana.button("Delete message").click();
+  await expect(dialog).toHaveCount(0);
+  await expect(message).toHaveCount(0);
+  await expect(page.locator(".w-files")).toHaveCount(0);
 });
