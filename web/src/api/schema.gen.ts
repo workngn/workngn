@@ -4591,7 +4591,7 @@ export interface components {
             /** @description What people sent to the agent while it waited for the answer */
             messages?: components["schemas"]["RunMessageForAgent"][];
         };
-        /** @description A run has one or more stretches. Each is one start of the coding tool. After the first one, the agent gets the answer to its question. "minutes" and "cost" of the run are what is left */
+        /** @description A run has one or more stretches. Each is one start of the coding tool. After the first one, the agent gets the answer to its question. "minutes" and "cost" of the run are what is left. "minutes" is at least 1, for a runner that doesn't know "seconds" */
         RunStretch: {
             /** @description From 1 */
             number: number;
@@ -4599,6 +4599,10 @@ export interface components {
             lines: number;
             /** @description Whether the agent may ask a person something. If not, it has to finish */
             mayAsk: boolean;
+            /** @description What is left of the time that the starter said yes to. With 0, the run doesn't go on. Missing in the first stretch */
+            seconds?: number;
+            /** @description How long the earlier stretches took together. The computer also takes that off its own limit, which can be lower by now. Missing in the first stretch */
+            usedSeconds?: number;
             question?: components["schemas"]["RunQuestion"];
         };
         RunPause: {

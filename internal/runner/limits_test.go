@@ -199,3 +199,81 @@ func TestUnreadableLimits(t *testing.T) {
 		}
 	}
 }
+
+// After two questions, the agent gets only what the earlier parts haven't used. The owner lowers the limits during the
+// second pause.
+func TestTheOwnersLimitsCountForAllPartsOfARun(t *testing.T) {
+	t.Parallel()
+	for what, test := range map[string]struct {
+		lowered limits
+		used    int     // seconds before the third part, as the server says
+		seconds int     // that the third part gets. 0 means that it doesn't start
+		cost    float64 // the same
+		over    string
+	}{
+		"nothing changed":            {limits{10, 10, 50}, 400, 200, 4, ""},
+		"less time":                  {limits{7, 10, 50}, 400, 20, 4, ""},
+		"no time left":               {limits{6, 10, 50}, 400, 0, 0, "time-limit"},
+		"less money":                 {limits{10, 7, 50}, 400, 200, 1, ""},
+		"no money left":              {limits{10, 5, 50}, 400, 0, 0, "cost-limit"},
+		"the server says no seconds": {limits{7, 10, 50}, -1, 420, 4, ""},
+	} {
+		t.Run(what, func(t *testing.T) {
+			t.Parallel()
+			folder := t.TempDir()
+			s := setLimits(t, folder, limits{10, 10, 50})
+			part := func(number, used int) api.RunForRunner {
+				run := aStretch(number, "x")
+				run.Minutes = 60
+				if number > 1 && used >= 0 {
+					left := 3600 - used
+					run.Stretch.Seconds, run.Stretch.UsedSeconds = &left, &used
+				}
+				return run // it says that US$10 are left, also if that's wrong
+			}
+			q := &queue{next: []api.RunForRunner{part(1, 0), part(2, 100)}}
+			w, started := newWorker(t, q, folder)
+			got := make(chan api.RunForRunner, 9)
+			begin := w.begin
+			w.begin = func(ctx context.Context, home string, run api.RunForRunner, log *journal) (agent, error) {
+				got <- run
+				return begin(ctx, home, run, log)
+			}
+			stop := working(t, w)
+			defer stop()
+			for number, want := range []struct {
+				seconds int
+				cost    float64
+			}{{600, 10}, {500, 7}} {
+				run, a := <-got, <-started
+				if timeOf(run) != time.Duration(want.seconds)*time.Second || run.Cost != want.cost {
+					t.Errorf("part %d gets %s and US$%v", number+1, timeOf(run), run.Cost)
+				}
+				a.over <- tool.End{State: tool.Finished, How: tool.Reported, Cost: 3, Asked: &tool.Question{Text: "Which one?"}}
+				a.once.Do(func() { close(a.events) })
+				q.until(t, "it asks", func() bool { return len(q.pauses) == number+1 })
+			}
+			if err := s.setLimits(test.lowered); err != nil {
+				t.Fatal(err)
+			}
+			q.mu.Lock()
+			q.next = append(q.next, part(3, test.used))
+			q.mu.Unlock()
+			if test.over != "" {
+				q.until(t, "it ends", func() bool { return len(q.ended) == 1 })
+				if end := q.ended[0]; len(started) != 0 || end.State != api.RunResultStateStopped || end.Reason != test.over || end.Cost != 0 || !end.CostKnown || *end.Stretch != 3 {
+					t.Errorf("%+v, and %d started", end, len(started))
+				}
+				if d, err := s.load(); err != nil || d.from("") != 6 {
+					t.Errorf("the day counts %v, %v", d.from(""), err)
+				}
+				return
+			}
+			run, a := <-got, <-started
+			if timeOf(run) != time.Duration(test.seconds)*time.Second || run.Cost != test.cost {
+				t.Errorf("part 3 gets %s and US$%v", timeOf(run), run.Cost)
+			}
+			a.finish(tool.Finished)
+		})
+	}
+}

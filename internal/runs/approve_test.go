@@ -226,15 +226,13 @@ func TestACommandThatNobodyCanRead(t *testing.T) {
 			t.Errorf("%q: %+v, %v", command, now, err)
 		}
 	}
-	// Nothing is left of the limit, or its cost isn't known.
-	for _, result := range []Result{stretch(1, 10), {Stretch: 1, State: Finished}} {
-		run := w.working()
-		if now, err := w.runs.GoOn(t.Context(), w.laptop, run.ID, result); err != nil || now.State != Finished {
-			t.Errorf("%+v, %v", now, err)
-		}
+	// Its cost isn't known.
+	run := w.working()
+	if now, err := w.runs.GoOn(t.Context(), w.laptop, run.ID, Result{Stretch: 1, State: Finished}); err != nil || now.State != Finished || now.Reason != "" {
+		t.Errorf("%+v, %v", now, err)
 	}
 	// It goes on, although it never asked anything. No answer fits that.
-	run := w.working()
+	run = w.working()
 	if now, err := w.runs.GoOn(t.Context(), w.laptop, run.ID, stretch(1, 1)); err != nil || now.State != Paused {
 		t.Fatalf("%+v, %v", now, err)
 	}

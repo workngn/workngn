@@ -1,6 +1,7 @@
 package runs
 
 import (
+	"cmp"
 	"context"
 	"crypto/md5"
 	"encoding/hex"
@@ -114,25 +115,25 @@ func (s *Service) End(ctx context.Context, computer computers.Known, runID strin
 // asked for a stop meanwhile, the run is stopped instead.
 func (s *Service) Pause(ctx context.Context, computer computers.Known, runID string, result Result, asked Asked) (Run, error) {
 	clean := asked.clean()
-	run, err := s.report(ctx, computer, runID, result, func(ctx context.Context, tx pgx.Tx, run Run) (State, error) {
+	run, err := s.report(ctx, computer, runID, result, func(ctx context.Context, tx pgx.Tx, run Run) (State, string, error) {
 		var call *int
 		if clean.Kind == KindAction && clean.Call != nil {
 			// People see what we stored, and not what the computer says now.
 			err := tx.QueryRow(ctx, `SELECT number, tool || ': ' || action FROM run_calls AS c WHERE run_id = $1 AND number = $2 AND state = 'asked'
 				AND NOT EXISTS (SELECT 1 FROM run_questions AS q WHERE q.run_id = c.run_id AND q.call = c.number)`, run.ID, clean.Call.Number).Scan(&call, &clean.Text)
 			if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-				return "", err
+				return "", "", err
 			}
 		}
 		if clean.Text == "" {
-			return result.State, nil
+			return result.State, "", nil
 		}
 		var before int
 		if err := tx.QueryRow(ctx, "SELECT count(*) FROM run_questions WHERE run_id = $1", run.ID).Scan(&before); err != nil {
-			return "", err
+			return "", "", err
 		}
 		if before >= mostQuestions {
-			return result.State, nil
+			return result.State, "", nil
 		}
 		// Also if the run is over already: then people can still read what the agent wanted to know.
 		_, err := tx.Exec(ctx, `
@@ -140,13 +141,13 @@ func (s *Service) Pause(ctx context.Context, computer computers.Known, runID str
 			SELECT $1, $2, $3, $4, $5, $6, $7, $9, now.at, CASE WHEN $4 <> 'question' THEN now.at + make_interval(secs => $8) END
 			FROM (SELECT clock_timestamp() AS at) AS now`, run.WorkspaceID, run.ID, before+1, clean.Kind, clean.Text, clean.Choices, clean.Reason, decideWithin.Seconds(), call)
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
-		if !result.affords(run) {
-			return result.State, nil // nothing is left for an answer
+		if over, state, reason, err := spent(ctx, tx, run, result); err != nil || over {
+			return state, reason, err // nothing is left for an answer
 		}
 		_, err = tx.Exec(ctx, "UPDATE runs SET goes_on = false WHERE id = $1", run.ID)
-		return Paused, err
+		return Paused, "", err
 	})
 	if err != nil {
 		return Run{}, fmt.Errorf("pause run: %w", err)
@@ -158,13 +159,17 @@ func (s *Service) Pause(ctx context.Context, computer computers.Known, runID str
 // has unsaved work in the copy. The agent didn't start. The run stays paused, and the computer tries again
 // a little later.
 func (s *Service) Hold(ctx context.Context, computer computers.Known, runID string, stretch int, reason string) (Run, error) {
-	run, err := s.report(ctx, computer, runID, Result{Stretch: stretch, State: Failed, Reason: reason, CostKnown: true}, func(ctx context.Context, tx pgx.Tx, run Run) (State, error) {
+	run, err := s.report(ctx, computer, runID, Result{Stretch: stretch, State: Failed, Reason: reason, CostKnown: true}, func(ctx context.Context, tx pgx.Tx, run Run) (State, string, error) {
 		if stretch < 2 {
-			return Failed, nil // it never asked anything
+			return Failed, "", nil // it never asked anything
+		}
+		// However often the computer tries, it takes nothing of the agent's time.
+		if _, err := tx.Exec(ctx, "UPDATE run_stretches SET ended_at = taken_at WHERE run_id = $1 AND number = $2", run.ID, stretch); err != nil {
+			return "", "", err
 		}
 		_, err := tx.Exec(ctx, "UPDATE runs SET hold_reason = $2, held_until = clock_timestamp() + make_interval(secs => $3) WHERE id = $1 AND state = 'working'",
 			run.ID, reason, holdTime.Seconds())
-		return Paused, err
+		return Paused, "", err
 	})
 	if err != nil {
 		return Run{}, fmt.Errorf("hold run: %w", err)
@@ -172,9 +177,9 @@ func (s *Service) Hold(ctx context.Context, computer computers.Known, runID stri
 	return run, nil
 }
 
-// report saves how a stretch ended. pausing says whether the run can go on later. Without it, the run is
-// over.
-func (s *Service) report(ctx context.Context, computer computers.Known, runID string, result Result, pausing func(ctx context.Context, tx pgx.Tx, run Run) (State, error)) (now Run, err error) {
+// report saves how a stretch ended. pausing says whether the run can go on later. If not, it can give a reason that
+// counts more than the computer's. Without pausing, the run is over.
+func (s *Service) report(ctx context.Context, computer computers.Known, runID string, result Result, pausing func(ctx context.Context, tx pgx.Tx, run Run) (State, string, error)) (now Run, err error) {
 	if result.Stretch == 0 {
 		result.Stretch = 1
 	}
@@ -197,9 +202,11 @@ func (s *Service) report(ctx context.Context, computer computers.Known, runID st
 		}
 		state := result.State
 		if pausing != nil {
-			if state, err = pausing(ctx, tx, now); err != nil {
+			var reason string
+			if state, reason, err = pausing(ctx, tx, now); err != nil {
 				return err
 			}
+			result.Reason = cmp.Or(reason, result.Reason)
 			if state == Paused && now.Stopping {
 				state = Stopped
 			}
@@ -420,7 +427,9 @@ func newest(ctx context.Context, db querier, runID string) (*Asked, error) {
 
 // Next is what a computer needs for a stretch, besides the run itself.
 type Next struct {
-	Minutes int     // that are left of the run's limit
+	Minutes int     // that are left of the run's limit, at least 1. For a runner that doesn't know Seconds
+	Seconds int     // that are left of it
+	Used    int     // seconds of all stretches before this one
 	Cost    float64 // in US$, that is left
 	Lines   int     // the last number in the log
 	MayAsk  bool
@@ -435,14 +444,17 @@ type Next struct {
 func (s *Service) Next(ctx context.Context, run Run) (next Next, err error) {
 	var questions int
 	err = s.db.QueryRow(ctx, `
-		SELECT greatest(1, most_minutes - floor((SELECT coalesce(sum(extract(epoch FROM s.ended_at - s.taken_at)), 0) FROM run_stretches AS s
-				WHERE s.run_id = runs.id AND s.number < $2) / 60))::integer,
-			greatest(0, most_cost - (SELECT coalesce(sum(s.cost), 0) FROM run_stretches AS s WHERE s.run_id = runs.id AND s.number < $2)),
-			(SELECT coalesce(max(number), 0) FROM run_log WHERE run_id = runs.id), (SELECT count(*) FROM run_questions WHERE run_id = runs.id)
-		FROM runs WHERE id = $1`, run.ID, run.Stretch).Scan(&next.Minutes, &next.Cost, &next.Lines, &questions)
+		SELECT (SELECT coalesce(max(number), 0) FROM run_log WHERE run_id = runs.id), (SELECT count(*) FROM run_questions WHERE run_id = runs.id)
+		FROM runs WHERE id = $1`, run.ID).Scan(&next.Lines, &questions)
 	if err != nil {
 		return Next{}, fmt.Errorf("read what is left of a run: %w", err)
 	}
+	var cost float64
+	if next.Used, cost, err = usedBefore(ctx, s.db, run.ID, run.Stretch); err != nil {
+		return Next{}, fmt.Errorf("read what is left of a run: %w", err)
+	}
+	next.Seconds, next.Cost = max(0, run.MostMinutes*60-next.Used), max(0, run.MostCost-cost)
+	next.Minutes = max(1, next.Seconds/60)
 	next.MayAsk = questions < mostQuestions
 	next.GoesOn = run.Stretch > 1 || run.ContinuesID != ""
 	earlier := run

@@ -4064,7 +4064,7 @@ type RunForRunner struct {
 	Open      bool   `json:"open"`
 	ProjectId string `json:"projectId"`
 
-	// Stretch A run has one or more stretches. Each is one start of the coding tool. After the first one, the agent gets the answer to its question. "minutes" and "cost" of the run are what is left
+	// Stretch A run has one or more stretches. Each is one start of the coding tool. After the first one, the agent gets the answer to its question. "minutes" and "cost" of the run are what is left. "minutes" is at least 1, for a runner that doesn't know "seconds"
 	Stretch *RunStretch `json:"stretch,omitempty"`
 
 	// Text What an agent gets to read about a ticket, as the person who starts it sees it then. The runner adds a few rules that are always the same
@@ -4309,7 +4309,7 @@ type RunStart struct {
 	Workspace *bool `json:"workspace,omitempty"`
 }
 
-// RunStretch A run has one or more stretches. Each is one start of the coding tool. After the first one, the agent gets the answer to its question. "minutes" and "cost" of the run are what is left
+// RunStretch A run has one or more stretches. Each is one start of the coding tool. After the first one, the agent gets the answer to its question. "minutes" and "cost" of the run are what is left. "minutes" is at least 1, for a runner that doesn't know "seconds"
 type RunStretch struct {
 	// Lines The number of the last line in the log. The next one is higher
 	Lines int `json:"lines"`
@@ -4322,6 +4322,12 @@ type RunStretch struct {
 
 	// Question The newest question of a run's agent, or the command that it asks for. All texts are plain
 	Question *RunQuestion `json:"question,omitempty"`
+
+	// Seconds What is left of the time that the starter said yes to. With 0, the run doesn't go on. Missing in the first stretch
+	Seconds *int `json:"seconds,omitempty"`
+
+	// UsedSeconds How long the earlier stretches took together. The computer also takes that off its own limit, which can be lower by now. Missing in the first stretch
+	UsedSeconds *int `json:"usedSeconds,omitempty"`
 }
 
 // RunSummary What to know first about a run that ended

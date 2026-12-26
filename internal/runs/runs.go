@@ -65,7 +65,7 @@ const (
 	Interrupted State = "interrupted" // the computer was gone for too long, or crashed
 )
 
-// Reasons that the server gives. The computer has others, such as "time-limit".
+// Reasons that the server gives. The computer has others, such as "no-copy".
 const (
 	ByPerson         = "person"
 	NoRight          = "no-right" // the starter may no longer use the agent, or can't see the ticket
@@ -77,6 +77,8 @@ const (
 	ComputerForgotIt = "computer-forgot-it" // it connected again, and doesn't know the run
 	NobodyAnswered   = "nobody-answered"
 	AgentMoved       = "agent-moved" // to another computer, while it was paused
+	TimeLimit        = "time-limit"  // nothing is left for going on. The computer says both too
+	CostLimit        = "cost-limit"
 )
 
 // Rights are questions about people that other packages answer, inside our step. The answers may read,

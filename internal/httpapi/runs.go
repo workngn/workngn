@@ -553,6 +553,9 @@ func (s server) ClaimRun(w http.ResponseWriter, r *http.Request) {
 			writeRunProblem(w, err)
 			return
 		}
+		if taken.Stretch > 1 {
+			reply.Run.Stretch.Seconds, reply.Run.Stretch.UsedSeconds = &next.Seconds, &next.Used
+		}
 		reply.Run.Workspace = onlyTrue(taken.WorkspaceTools)
 		if next.GoesOn {
 			reply.Run.Continues = &api.RunToContinue{Folder: next.Folder, Summary: next.Said}

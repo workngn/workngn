@@ -11580,7 +11580,8 @@ components:
     RunStretch:
       description: >
         A run has one or more stretches. Each is one start of the coding tool. After the first one, the agent
-        gets the answer to its question. "minutes" and "cost" of the run are what is left
+        gets the answer to its question. "minutes" and "cost" of the run are what is left. "minutes" is at least 1,
+        for a runner that doesn't know "seconds"
       type: object
       required: [number, lines, mayAsk]
       properties:
@@ -11593,6 +11594,14 @@ components:
         mayAsk:
           description: Whether the agent may ask a person something. If not, it has to finish
           type: boolean
+        seconds:
+          description: What is left of the time that the starter said yes to. With 0, the run doesn't go on. Missing in the first stretch
+          type: integer
+        usedSeconds:
+          description: >
+            How long the earlier stretches took together. The computer also takes that off its own limit, which can
+            be lower by now. Missing in the first stretch
+          type: integer
         question:
           $ref: "#/components/schemas/RunQuestion"
 

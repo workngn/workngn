@@ -388,7 +388,7 @@ func (w *worker) take(ctx context.Context) error {
 		return w.tell(ctx)
 	}
 	name := visible.Text(run.Ticket)
-	if !(run.Cost >= 0.01) { // Claude Code gets the limit in whole cents, and 0 could mean none
+	if !(run.Cost >= leastCost) && w.memory.Stretch < 2 { // Claude Code gets the limit in whole cents, and 0 could mean none
 		w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", Detail: "a run needs a cost limit", CostKnown: true}
 		return w.tell(ctx)
 	}
@@ -408,6 +408,20 @@ func (w *worker) take(ctx context.Context) error {
 	}
 	// Exactly what was counted just now, also if the owner chooses others in this moment.
 	run.Minutes, run.Cost = min(most.Minutes, run.Minutes), min(float64(most.Cost), run.Cost)
+	if w.memory.Stretch > 1 {
+		over, err := w.takeOff(run, most)
+		if err != nil {
+			w.settle(0)
+			w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", CostKnown: true}
+			return errors.Join(err, w.tell(ctx))
+		}
+		if over != "" {
+			w.say("Nothing is left of a limit for the run on %s, so its agent doesn't go on.\n", name)
+			w.settle(0)
+			w.result = &api.RunResult{State: api.RunResultStateStopped, Reason: string(over), CostKnown: true}
+			return w.tell(ctx)
+		}
+	}
 	w.log = &journal{path: "/api/v1/runner/runs/" + run.Id + "/log"}
 	if run.Stretch != nil {
 		w.log.last = run.Stretch.Lines
@@ -433,6 +447,38 @@ func (w *worker) take(ctx context.Context) error {
 		return w.log.pass(started, *run.Messages)
 	}
 	return nil
+}
+
+const leastCost = 0.01 // in US$, that a coding tool can start with
+
+// takeOff leaves only what the earlier stretches of a run haven't used, also of a limit that the owner has lowered
+// since then. If nothing is left, it says which limit that is.
+func (w *worker) takeOff(run *api.RunForRunner, most limits) (over tool.Reason, err error) {
+	cost, err := w.spent.before(run.Id, run.Stretch.Number)
+	if err != nil {
+		return "", err
+	}
+	run.Cost = min(run.Cost, float64(most.Cost)-cost)
+	if !(run.Cost >= leastCost) {
+		return tool.CostLimit, nil
+	}
+	if run.Stretch.Seconds == nil || run.Stretch.UsedSeconds == nil {
+		return "", nil // a server from before says only whole minutes
+	}
+	left := min(*run.Stretch.Seconds, most.Minutes*60-max(0, *run.Stretch.UsedSeconds))
+	if left < 1 {
+		return tool.TimeLimit, nil
+	}
+	run.Stretch.Seconds = &left
+	return "", nil
+}
+
+// timeOf is how long the agent may work in this stretch.
+func timeOf(run api.RunForRunner) time.Duration {
+	if run.Stretch != nil && run.Stretch.Number > 1 && run.Stretch.Seconds != nil && run.Stretch.UsedSeconds != nil {
+		return time.Duration(*run.Stretch.Seconds) * time.Second
+	}
+	return time.Duration(run.Minutes) * time.Minute
 }
 
 // ended remembers how the run ended, until the server has heard it.
@@ -679,7 +725,7 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 			var others *workspace.Connected
 			mine := &localPrograms{runner: r, run: run, from: from, calls: asked, tell: tell, hide: hider, place: func() localtools.Place {
 				return localtools.Place{Helper: []string{self, HelperCommand}, Run: localName(run) + "-" + rand.Text()[:8], Record: filepath.Join(home, "own", programRecord+rand.Text()[:8]+".json"),
-					Longest: time.Duration(run.Minutes)*time.Minute + 5*time.Minute} // we end it earlier, with the agent
+					Longest: timeOf(run) + 5*time.Minute} // we end it earlier, with the agent
 			}}
 			working := false
 			defer func() {
@@ -742,7 +788,7 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 				Folder: filepath.Join(home, "own"), Copy: copy.Folder, Temp: copy.Temp, Skills: skills,
 				Commands: commands, Once: may.Once, Read: chosen.Read, Websites: chosen.Websites,
 				Model: run.Model, Level: string(run.Level),
-				Instructions: instructions, Task: task, Word: word, Time: time.Duration(run.Minutes) * time.Minute, Budget: run.Cost, Secrets: known,
+				Instructions: instructions, Task: task, Word: word, Time: timeOf(run), Budget: run.Cost, Secrets: known,
 				Closed:    closed, // also our settings, because whoever writes there could approve folders
 				Workspace: ours,
 			})
