@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"slices"
 	"strconv"
@@ -36,6 +37,7 @@ const (
 	// Workngn on this computer.
 	Its
 	// None means that the program has all rights of the person. It doesn't start there either.
+	// Nothing of ours uses it, only tests.
 	None
 )
 
@@ -111,20 +113,36 @@ func (l Local) light(home string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var shut, above []string
-	for _, place := range append(keyplaces.OurOwn(home), l.Folder) {
-		ways := []string{place}
-		if real, err := filepath.EvalSymlinks(place); err == nil && real != place {
-			ways = append(ways, real)
-		}
-		for _, way := range ways {
-			shut = append(shut, way)
-			// Whoever can move a folder above ours finds everything under a name that no rule knows.
-			for up := filepath.Dir(way); up != "/" && up != "."; up = filepath.Dir(up) {
-				if !slices.Contains(above, up) {
-					above = append(above, up)
-				}
+	later, err := startsLater(home)
+	if err != nil {
+		return "", err
+	}
+	own := append(keyplaces.OurOwn(home), l.Folder)
+	makeAbove(home, slices.Concat(own, later))
+	var shut, unchanged, above []string
+	closed := func(way string) {
+		// Whoever can move a folder above it finds everything under a name that no rule knows.
+		for up := filepath.Dir(way); up != "/" && up != "."; up = filepath.Dir(up) {
+			if !slices.Contains(above, up) {
+				above = append(above, up)
 			}
+		}
+	}
+	for _, place := range slices.Concat(own, later) {
+		ways, links := waysTo(place)
+		for _, way := range ways {
+			closed(way)
+		}
+		for _, link := range links {
+			closed(link)
+			if !slices.Contains(above, link) {
+				above = append(above, link)
+			}
+		}
+		if slices.Contains(own, place) {
+			shut = append(shut, ways...)
+		} else {
+			unchanged = append(unchanged, ways...)
 		}
 	}
 	rules := []string{"(version 1)", "(allow default)",
@@ -144,7 +162,154 @@ func (l Local) light(home string) (string, error) {
 		rules = append(rules, fmt.Sprintf(`(deny file-read* file-write* (subpath "%s"))`, place),
 			fmt.Sprintf(`(deny network-outbound (remote unix-socket (subpath "%s")))`, place))
 	}
+	for _, place := range unchanged {
+		if err := plain(place); err != nil {
+			return "", err
+		}
+		rules = append(rules, fmt.Sprintf(`(deny file-write* (subpath "%s"))`, place))
+	}
+	for _, place := range containers {
+		where := filepath.Join(home, filepath.FromSlash(place))
+		if err := plain(where); err != nil {
+			return "", err
+		}
+		rules = append(rules, fmt.Sprintf(`(deny network-outbound (remote unix-socket (subpath "%s")))`, where))
+		if place != dockerSettings { // the others keep the key for their virtual machine there
+			rules = append(rules, fmt.Sprintf(`(deny file-read* (subpath "%s"))`, where))
+		}
+	}
+	rules = append(rules, containerRules)
 	return strings.Join(append(rules, l.PortRules()), "\n"), nil
+}
+
+// waysTo returns the place, and where it leads if it's a link, step by step. Whoever keeps the settings of their
+// shell in another folder has such links. The links to folders on the way there are in a list of their own.
+func waysTo(place string) (ways, links []string) {
+	names := func(path string) []string {
+		return strings.FieldsFunc(path, func(r rune) bool { return r == '/' })
+	}
+	add := func(all *[]string, way string) {
+		if !slices.Contains(*all, way) {
+			*all = append(*all, way)
+		}
+	}
+	add(&ways, place)
+	at, rest := "/", names(place)
+	for followed := 0; len(rest) > 0; {
+		name := rest[0]
+		rest = rest[1:]
+		if name == "." {
+			continue
+		}
+		next := filepath.Join(at, name) // with "..", the folder above the real one
+		to, err := os.Readlink(next)
+		if err != nil {
+			at = next
+			continue
+		}
+		if len(rest) == 0 {
+			add(&ways, next)
+		} else {
+			add(&links, next)
+		}
+		if followed++; followed > 40 { // a circle of links never ends, and macOS doesn't follow so many
+			return ways, links
+		}
+		if filepath.IsAbs(to) {
+			at = "/"
+		}
+		rest = append(names(to), rest...)
+	}
+	add(&ways, at)
+	return ways, links
+}
+
+// makeAbove makes the missing folders above these places, such as .config. The rules close them by name, so nobody in
+// the light area could make them. If it can't, they only stay closed.
+func makeAbove(home string, places []string) {
+	for _, place := range places {
+		if folder := filepath.Dir(place); strings.HasPrefix(folder, home+"/") {
+			_ = os.MkdirAll(folder, 0o700)
+		}
+	}
+}
+
+// mostLater is how many files and folders we look at to find links. Somebody's shell has a few thousand at most.
+const mostLater = 50_000
+
+// startsLater returns the places of runLater, and every link inside of them, also behind other links.
+func startsLater(home string) (all []string, err error) {
+	for _, place := range runLater {
+		all = append(all, filepath.Join(home, filepath.FromSlash(place)))
+	}
+	seen, looked := map[string]bool{}, 0
+	for i := 0; i < len(all); i++ { // it grows meanwhile
+		real, err := filepath.EvalSymlinks(all[i])
+		if err != nil || seen[real] {
+			continue // it isn't there yet, or we were there
+		}
+		seen[real] = true
+		if err := filepath.WalkDir(real, func(path string, entry fs.DirEntry, err error) error {
+			if looked++; looked > mostLater {
+				return errors.New("the folders that your terminal or your sign-in starts from have too many files to protect them. Look for a link in them that leads to a large folder")
+			}
+			if err == nil && entry.Type()&fs.ModeSymlink != 0 {
+				all = append(all, path)
+			}
+			return nil // what we can't read, nobody in the area can read either
+		}); err != nil {
+			return nil, err
+		}
+	}
+	return all, nil
+}
+
+// What is in here starts by itself, at the next sign-in or in the next terminal, and then outside of the area. So
+// nobody in the light area may write there. Reading stays open. macOS itself keeps crontab and at out of every area.
+var runLater = []string{
+	"Library/LaunchAgents", ".zshenv", ".zprofile", ".zshrc", ".zlogin", ".zlogout",
+	".zshenv.zwc", ".zprofile.zwc", ".zshrc.zwc", ".zlogin.zwc", ".zlogout.zwc",
+	".bash_profile", ".bash_login", ".bashrc", ".profile", ".config/fish", ".local/share/fish/vendor_conf.d", ".config/zsh",
+	".ssh/authorized_keys", ".ssh/rc",
+}
+
+const runLaterNames = `(LaunchAgents|\.zshenv|\.zprofile|\.zshrc|\.zlogin|\.zlogout|\.bash_profile|\.bash_login|\.bashrc|\.profile|\.config/fish|\.config/zsh|vendor_conf\.d|authorized_keys|\.ssh/rc)\b`
+
+// Some programs name the file before the reason, and some after it.
+var writesRunLater = regexp.MustCompile(`(?i)` + runLaterNames + `[^\n]*(not permitted|permission denied)|(not permitted|permission denied)[^\n]*` + runLaterNames)
+
+// Programs for containers work outside of the area. Whoever may ask one of them for a container can put any
+// folder into it, also the one of the Workngn on this computer. So beside it, nobody in the light area reaches one.
+const dockerSettings = ".docker"
+
+var containers = []string{
+	dockerSettings, "Library/Containers/com.docker.docker", "Library/Group Containers/group.com.docker",
+	".orbstack", ".colima", ".config/colima", ".lima", ".rd", "Library/Application Support/rancher-desktop",
+	".local/share/containers", ".config/containers",
+}
+
+// Some have their sockets elsewhere, such as in /var/run or in a temporary folder. Docker can also listen on a
+// port, and Apple's own program is a service of the system.
+const containerRules = `(deny network-outbound (remote unix-socket (regex #"/[^/]*(docker|podman|containerd|buildkit)[^/]*\.sock$")))
+(deny network-outbound (remote ip "localhost:2375") (remote ip "localhost:2376"))
+(deny mach-lookup (global-name-prefix "com.apple.container."))`
+
+var asksForContainers = regexp.MustCompile(`(?i)docker daemon|docker API|docker\.sock|podman[^\n]*(connect|socket|machine)|colima|orbstack|containerd`)
+
+// Why explains the errors of a program that the light area caused, or returns "" if it looks like something else.
+func Why(home string, errors []byte) string {
+	if local, err := Find(home); local == nil && err == nil {
+		return ""
+	}
+	switch {
+	case bytes.Contains(errors, []byte("sandbox_apply: Operation not permitted")): // as with swift build
+		return "A program tried to start a sandbox of its own. That can't work beside a Workngn on this same computer, because it already runs in one. Switch the program's own off, for example with: swift build --disable-sandbox"
+	case writesRunLater.Match(errors):
+		return "A program tried to change a file that starts by itself later, such as .zshrc or one in LaunchAgents. That can't work beside a Workngn on this same computer, because it would then run without any protection. If you want this change, make it yourself in a terminal"
+	case asksForContainers.Match(errors):
+		return "Docker and other programs for containers can't be used beside a Workngn on this same computer, because a container could open its messages. If you need them, run Workngn on a server of your own, on another computer"
+	}
+	return ""
 }
 
 // PortRules refuse to reach the page and to take its port, in the language of macOS's own sandbox.

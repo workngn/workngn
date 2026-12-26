@@ -19,6 +19,10 @@ import (
 
 const aboutTools = `This runs with all your rights. It can read, change and delete every file that you can,
 and send it anywhere, also when an agent gets a call wrong or was tricked into it.
+Only a Workngn on this same computer stays closed to it. Beside one, it can't use Docker
+or other programs for containers, or change what your terminal and your sign-in start.
+It can still change other files that you start later, such as Git hooks or programs in
+your home folder, and those then reach that Workngn too.
 Only your own agents can use it, and only in runs that you start yourself.
 Your yes counts for the checked files above. If one of them changes, also in an update,
 it's off until you say yes again. What the program loads besides them isn't checked.`

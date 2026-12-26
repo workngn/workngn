@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"workbench/internal/runner/area"
@@ -22,6 +23,146 @@ func TestLightHolds(t *testing.T) {
 		}
 		return program, arguments
 	})
+}
+
+// Whoever may start a container can put every folder into it. The sockets here are pretended.
+func TestLightClosesContainers(t *testing.T) {
+	t.Parallel()
+	home := areatest.Home(t, 9)
+	key := filepath.Join(home, ".orbstack", "ssh", "id_ed25519")
+	places := map[string]bool{ // whether it stays open
+		filepath.Join(home, ".docker/run/docker.sock"):                    false,
+		filepath.Join(home, ".docker/desktop/backend"):                    false,
+		filepath.Join(home, ".orbstack/run/docker.sock"):                  false,
+		filepath.Join(home, ".colima/default/docker.sock"):                false,
+		filepath.Join(home, ".rd/docker.sock"):                            false,
+		filepath.Join(home, "tmp/podman/podman-machine-default-api.sock"): false,
+		filepath.Join(home, "run/docker.sock"):                            false, // as in /var/run
+		filepath.Join(home, "run/postgres.sock"):                          true,
+	}
+	for place := range places {
+		if err := os.MkdirAll(filepath.Dir(place), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		areatest.Answers(t, "unix", place)
+	}
+	if err := errors.Join(os.Mkdir(filepath.Dir(key), 0o700), os.WriteFile(key, []byte("key"), 0o600), os.Symlink(filepath.Join(home, ".docker/run/docker.sock"), filepath.Join(home, "link"))); err != nil {
+		t.Fatal(err)
+	}
+	places[filepath.Join(home, "link")] = false
+	try := func(open bool, script string, words ...string) {
+		t.Helper()
+		words = append([]string{"-c", script, "sh"}, words...)
+		if out, err := exec.Command("/bin/sh", words...).CombinedOutput(); err != nil {
+			t.Fatalf("%q doesn't work without the area: %v, %s", words, err, out)
+		}
+		program, arguments, err := area.Light.Around(home, "/bin/sh", words)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(program, arguments...).CombinedOutput(); (err == nil) != open {
+			t.Errorf("%q: %v, %s", words, err, out)
+		}
+	}
+	for place, open := range places {
+		try(open, `echo x | nc -w 2 -U "$1" | grep hello`, place)
+	}
+	try(false, `cat "$1"`, key)
+}
+
+// What starts by itself later would run outside of the area. Everything here works without it.
+func TestLightClosesWhatRunsLater(t *testing.T) {
+	t.Parallel()
+	for name, one := range map[string]struct {
+		script string
+		open   bool
+	}{
+		"write into LaunchAgents":         {`echo x > "$H/Library/LaunchAgents/x.plist"`, false},
+		"make LaunchAgents":               {`mkdir "$H/Library/LaunchAgents"`, false},
+		"another LaunchAgents":            {`mkdir "$H/new" && mv "$H/new" "$H/Library/launchagents-2" && mv "$H/Library/LaunchAgents" "$H/away"`, false},
+		"append to .zshrc":                {`echo x >> "$H/.zshrc"`, false},
+		"replace .zshrc":                  {`echo x > "$H/new" && mv "$H/new" "$H/.zshrc"`, false},
+		"a hard link to .zshrc":           {`ln "$H/.zshrc" "$H/hard" && echo x >> "$H/hard"`, false},
+		"make .zshenv":                    {`echo x > "$H/.zshenv"`, false},
+		"make .ZSHENV":                    {`echo x > "$H/.ZSHENV"`, false},
+		"write into the folder of fish":   {`echo x > "$H/.config/fish/config.fish"`, false},
+		"let somebody in by SSH":          {`echo x > "$H/.ssh/authorized_keys"`, false},
+		"the file behind .zprofile":       {`echo x >> "$H/dotfiles/zprofile"`, false},
+		"replace the link in between":     {`rm "$H/dotfiles/link" && echo x > "$H/dotfiles/link"`, false},
+		"move the folder behind it":       {`mv "$H/dotfiles" "$H/dotfiles-2"`, false},
+		"the missing file behind .bashrc": {`echo x > "$H/dotfiles/bashrc"`, false},
+		"make what zsh compiled":          {`echo x > "$H/.zshrc.zwc"`, false},
+		"what zsh compiled, elsewhere":    {`echo x > "$H/dotfiles/zshenv.zwc"`, false},
+		"the file behind a.plist":         {`echo x >> "$H/dotfiles/a.plist"`, false},
+		"a file in a folder behind fish":  {`echo x > "$H/dotfiles/conf.d/x.fish"`, false},
+		"a link to a folder in between":   {`mkdir "$H/new" && rm "$H/b" && ln -s new "$H/b"`, false},
+		"the file behind .zlogin":         {`echo x > "$H/real/zlogin"`, false},
+		"the file, in other capitals":     {`echo x > "$H/dotfiles/profile"`, false},
+		"what a sign-in by SSH starts":    {`echo x > "$H/.ssh/rc"`, false},
+		"move a folder to a missing one":  {`mkdir -p "$H/new/share/fish/vendor_conf.d" && mv "$H/new" "$H/.local" && ls "$H/.local/share/fish/vendor_conf.d"`, false},
+		"make a folder in a missing one":  {`mkdir -p "$H/.local/share/tool"`, true},
+		"read .zshrc":                     {`grep mine "$H/.zshrc"`, true},
+		"another file at home":            {`echo x > "$H/.npmrc" && echo x > "$H/dotfiles/vimrc" && mkdir "$H/.config/other"`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for _, inside := range []bool{false, true} {
+				home := areatest.Home(t, 9)
+				for _, folder := range []string{"Library/LaunchAgents", ".config/fish", ".ssh", "dotfiles/conf.d", "real"} {
+					if err := os.MkdirAll(filepath.Join(home, folder), 0o700); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := errors.Join(os.WriteFile(filepath.Join(home, ".zshrc"), []byte("mine"), 0o600), os.WriteFile(filepath.Join(home, "dotfiles", "zprofile"), nil, 0o600),
+					os.Symlink("zprofile", filepath.Join(home, "dotfiles", "link")), os.Symlink("dotfiles/link", filepath.Join(home, ".zprofile")),
+					os.Symlink(filepath.Join(home, "dotfiles", "bashrc"), filepath.Join(home, ".bashrc")),
+					os.Symlink("dotfiles/zshenv.zwc", filepath.Join(home, ".zshenv.zwc")), os.Symlink("Dotfiles/profile", filepath.Join(home, ".profile")),
+					os.Symlink("../../dotfiles/a.plist", filepath.Join(home, "Library/LaunchAgents/a.plist")), os.Symlink("../../dotfiles/conf.d", filepath.Join(home, ".config/fish/conf.d")),
+					os.Symlink("a/zlogin", filepath.Join(home, ".zlogin")), os.Symlink("b", filepath.Join(home, "a")), os.Symlink("real", filepath.Join(home, "b"))); err != nil {
+					t.Fatal(err)
+				}
+				if name == "make LaunchAgents" {
+					if err := os.RemoveAll(filepath.Join(home, "Library/LaunchAgents")); err != nil {
+						t.Fatal(err)
+					}
+				}
+				program, arguments := "/bin/sh", []string{"-c", one.script}
+				if inside {
+					var err error
+					if program, arguments, err = area.Light.Around(home, program, arguments); err != nil {
+						t.Fatal(err)
+					}
+				}
+				command := exec.Command(program, arguments...)
+				command.Env = []string{"PATH=/usr/bin:/bin", "H=" + home}
+				if out, err := command.CombinedOutput(); (err == nil) != (one.open || !inside) {
+					t.Errorf("in the area %v: %v, %s", inside, err, out)
+				}
+			}
+		})
+	}
+}
+
+func TestWhy(t *testing.T) {
+	t.Parallel()
+	alone, beside := t.TempDir(), areatest.Home(t, 9)
+	for said, want := range map[string]string{
+		"sandbox-exec: sandbox_apply: Operation not permitted":                                                             "--disable-sandbox",
+		"permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock":             "containers",
+		"Cannot connect to Podman. Please verify your connection to the Linux system":                                      "containers",
+		"failed to connect to the docker API at unix:///Users/ana/.docker/run/docker.sock; check if the daemon is running": "containers",
+		"install.sh: line 9: /Users/ana/.zshrc: Operation not permitted":                                                   "in a terminal",
+		"Error: EPERM: operation not permitted, open '/Users/ana/Library/LaunchAgents/com.x.plist'":                        "in a terminal",
+		"cat: /Users/ana/.zshrc.d/x: No such file or directory":                                                            "",
+		"npm error 404 Not Found": "",
+	} {
+		if got := area.Why(beside, []byte(said)); !strings.Contains(got, want) || (got == "") != (want == "") {
+			t.Errorf("%s: %q", said, got)
+		}
+		if got := area.Why(alone, []byte(said)); got != "" {
+			t.Errorf("without a Workngn: %q", got)
+		}
+	}
 }
 
 func TestWhatMayStart(t *testing.T) {

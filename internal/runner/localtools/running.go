@@ -75,7 +75,7 @@ func Start(at Place, p Program) (*Running, error) {
 			env = append(env, name+"="+value)
 		}
 	}
-	program, err := process.Start(process.Command{Helper: at.Helper, Area: area.None, Run: at.Run, Record: at.Record, Path: p.Path, Args: p.Args, Env: env, Folder: home, Grace: grace, Longest: at.Longest})
+	program, err := process.Start(process.Command{Helper: at.Helper, Area: area.Light, Run: at.Run, Record: at.Record, Path: p.Path, Args: p.Args, Env: env, Folder: home, Grace: grace, Longest: at.Longest})
 	if err != nil {
 		return nil, err
 	}
@@ -158,15 +158,16 @@ func (r *Running) keepErrors() {
 
 var wantsKey = regexp.MustCompile(`(?i)api[ _-]?key|access[ _-]?key|token|credential|password|secret|unauthori[sz]ed|log ?in`)
 
-// wantsKey says if the program's errors sound as if it needed a key. Nobody else gets to see them.
-func (r *Running) wantsKey() bool {
+// allErrors returns the end of what the program wrote as errors. Nobody gets to see them: we only look for what
+// they sound like, for example as if it needed a key.
+func (r *Running) allErrors() []byte {
 	select {
 	case <-r.drained:
 	case <-time.After(500 * time.Millisecond):
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return wantsKey.Match(r.errors)
+	return slices.Clone(r.errors)
 }
 
 func (r *Running) send(message map[string]any) error {
@@ -252,7 +253,13 @@ func (r *Running) Actions(ctx context.Context) (list []mcp.Action, leftOut int, 
 	defer cancel()
 	raw, err := r.list(ctx)
 	if err != nil {
-		if r.wantsKey() {
+		said := r.allErrors()
+		if home, err := os.UserHomeDir(); err == nil {
+			if why := area.Why(home, said); why != "" {
+				return nil, 0, errors.New(why)
+			}
+		}
+		if wantsKey.Match(said) {
 			return nil, 0, ErrNeedsKey
 		}
 		return nil, 0, errors.New("the program didn't answer as a tool that speaks MCP. If it needs a key or a password, it can't be used yet")
