@@ -16,6 +16,7 @@ import {
 } from "react-router";
 import { AccountMenu } from "./AccountMenu";
 import { connection } from "./api/client";
+import { CopyDetails } from "./CopyDetails";
 import { useCloseWithBack } from "./closeWithBack";
 import {
   Button,
@@ -101,6 +102,15 @@ export function Frame(props: Props) {
   useEffect(() => {
     if (health) setUpdate(notice.check(health, !!stale));
   }, [health, stale]);
+
+  const warning =
+    old !== undefined
+      ? oldText(old)
+      : health?.kind === "problem"
+        ? `${health.message} Trying again…`
+        : (stale || update) && !recent
+          ? keepsTrying(unreachable)
+          : undefined;
 
   // The channel heading and fixed panels need the height even after the page scrolls.
   const status = useRef<HTMLDivElement>(null);
@@ -286,12 +296,13 @@ export function Frame(props: Props) {
       <div className="w-phone-shade" onClick={closeMenu} />
       <main id="page" inert={menuOpen} aria-label={workspaceName}>
         <div role="status" ref={status}>
-          {old !== undefined ? (
-            <p className="problem">{oldText(old)}</p>
-          ) : health?.kind === "problem" ? (
-            <p className="problem">{health.message} Trying again…</p>
-          ) : (stale || update) && !recent ? (
-            <p className="problem">{keepsTrying(unreachable)}</p>
+          {warning ? (
+            <p className="problem">
+              {warning} {/* A short break isn't worth a report. */}
+              <span className="version-notice">
+                <CopyDetails message={warning} after={60_000} />
+              </span>
+            </p>
           ) : props.late ? (
             <p className="problem">
               New messages may be late. Connecting again… If this stays, ask

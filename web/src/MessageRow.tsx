@@ -14,6 +14,7 @@ import { flushSync } from "react-dom";
 import { Link, type LinkProps, useParams } from "react-router";
 import { AgentByline, AnswerBasis } from "./AgentAnswer";
 import { howFar } from "./askingAgents";
+import { HelpBeside } from "./CopyDetails";
 import { BlockedLink, useCopyButton } from "./CopyLink";
 import { deleteMessage } from "./confirmationWords";
 import {
@@ -414,6 +415,7 @@ export function MessageRow(props: Props) {
       {problem && doing !== "reacting" && (
         <p className="w-field-problem reaction-problem" role="alert">
           {problem}
+          <HelpBeside message={problem} />
         </p>
       )}
       {thread && <ThreadLinks message={message} thread={thread} />}

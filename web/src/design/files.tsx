@@ -13,6 +13,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "./icons";
+import { Help } from "./parts";
 
 /** The server's rules. It checks them again. */
 export const mostFiles = 10;
@@ -589,6 +590,7 @@ export function WaitingFile(props: {
           <span className="w-waiting-problem" role="alert">
             <span className="w-hidden-text">{name}: </span>
             {props.problem || "The upload failed."}
+            {props.problem && <Help message={props.problem} />}
             {props.onRetry && (
               <button
                 type="button"

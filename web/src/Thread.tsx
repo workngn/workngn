@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { CopyDetails } from "./CopyDetails";
 import { SendButton } from "./design";
 import type { Live } from "./live";
 import { MessageList } from "./MessageList";
@@ -186,6 +187,7 @@ export function ThreadMessages(props: Props) {
         {failure && (
           <p className="problem" role="alert" tabIndex={-1} ref={keepFocus}>
             {failure}
+            <CopyDetails message={failure} />
           </p>
         )}
         {/* Once the last reply goes, the server no longer has the thread. */}

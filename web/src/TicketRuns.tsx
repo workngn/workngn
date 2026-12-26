@@ -15,6 +15,7 @@ import {
   type Agents,
   usableAgents,
 } from "./agents";
+import { CopyDetails } from "./CopyDetails";
 import type { Computer, ComputerList, Computers } from "./computers";
 import { costWords, totalWords } from "./costWords";
 import {
@@ -68,6 +69,18 @@ import { useLocalDay } from "./useCalendar";
 import { useKept } from "./useKept";
 import { useRunConnection } from "./useRunConnection";
 import { workWords } from "./workWords";
+
+const computerProblems = new Set([
+  "no-folder",
+  "no-copy",
+  "no-skills",
+  "no-secrets",
+  "no-key",
+  "copy-changed",
+  "not-saved",
+  "signed-out",
+  "no-start",
+]);
 
 const isProblem = (result: { ok: boolean }) => !result.ok;
 
@@ -360,6 +373,15 @@ export function TicketRuns(props: Props) {
                     )
                   }
                 >
+                  {run.computerOwner?.id !== accountId &&
+                    computerProblems.has(run.reason) && (
+                      <CopyDetails message="The run failed on its computer." />
+                    )}
+                  {run.computerOwner?.id !== accountId &&
+                    run.work?.onlyInFolder &&
+                    !run.work.saved && (
+                      <CopyDetails message="Its work is only in the folder on that computer, and won't be on a branch." />
+                    )}
                   <RunQuestion
                     {...props}
                     old={old}
@@ -725,7 +747,10 @@ function SentText({ run, api, live, home }: SentProps) {
   return result.ok ? (
     <AgentTextView text={result.text} tool={run.tool} />
   ) : (
-    <p role="alert">{result.message}</p>
+    <p role="alert">
+      {result.message}
+      <CopyDetails message={result.message} />
+    </p>
   );
 }
 

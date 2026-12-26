@@ -3,7 +3,9 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { describeBreak } from "./breaking";
+import { HelpBeside } from "./CopyDetails";
 import { focusOnClick } from "./clickFocus";
+import { ProblemHelp } from "./design";
 import { SafetyNet, UnsentContext } from "./SafetyNet";
 import "./styles.css";
 import { watchBack } from "./closeWithBack";
@@ -44,7 +46,9 @@ createRoot(root, {
     <UnsentContext value={unsent}>
       <SafetyNet name="the whole page" size="page">
         <BrowserRouter>
-          <App unsaved={unsaved} />
+          <ProblemHelp value={HelpBeside}>
+            <App unsaved={unsaved} />
+          </ProblemHelp>
         </BrowserRouter>
       </SafetyNet>
     </UnsentContext>

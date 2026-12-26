@@ -1,10 +1,13 @@
 import {
+  Children,
   type ComponentProps,
   type ComponentType,
+  createContext,
   type FormEvent,
   type KeyboardEvent,
   type ReactNode,
   type Ref,
+  useContext,
   useEffect,
   useId,
   useRef,
@@ -245,6 +248,7 @@ function FieldFrame(props: FrameProps & { id: string; children: ReactNode }) {
         >
           <Icon name="failed" size={12} />
           {props.problem}
+          <Help message={props.problem} />
         </p>
       )}
     </div>
@@ -1158,6 +1162,16 @@ export function SidePanel(props: {
   );
 }
 
+/** Optional help beside a problem, supplied by the page that knows what it means. */
+export const ProblemHelp = createContext<ComponentType<{ message: string }>>(
+  () => null,
+);
+
+export function Help({ message }: { message: string }) {
+  const Action = useContext(ProblemHelp);
+  return <Action message={message} />;
+}
+
 const noteIcons = {
   plain: "about",
   good: "finished",
@@ -1176,14 +1190,20 @@ export function Note(props: {
 }) {
   const kind = props.kind ?? "plain";
   return (
-    <p
-      id={props.id}
-      className={join("w-note", kind !== "plain" && `w-note-${kind}`)}
-      role={kind === "problem" ? "alert" : undefined}
-    >
-      <Icon name={noteIcons[kind]} />
-      <span>{props.children}</span>
-    </p>
+    <>
+      <p
+        id={props.id}
+        className={join("w-note", kind !== "plain" && `w-note-${kind}`)}
+        role={kind === "problem" ? "alert" : undefined}
+      >
+        <Icon name={noteIcons[kind]} />
+        <span>{props.children}</span>
+      </p>
+      {(kind === "problem" || kind === "plain") &&
+        Children.map(props.children, (child) =>
+          typeof child === "string" ? <Help message={child} /> : null,
+        )}
+    </>
   );
 }
 

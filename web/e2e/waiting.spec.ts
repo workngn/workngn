@@ -111,6 +111,7 @@ test("a workspace that can't be loaded says so, and can be tried again", async (
     const go = await hold(page, what, true);
     await page.reload();
     await expect(bo.heading(title)).toBeVisible();
+    await expect(bo.button("Copy details")).toBeVisible();
     await expect(page.getByRole("alert")).toContainText(
       "This page keeps trying",
     );
@@ -128,6 +129,8 @@ test("without a server, the page has the frame of signing in", async ({
   const go = await hold(page, "**/api/v1/me", true);
   await page.reload();
   await expect(bo.heading("The server can't be reached")).toBeVisible();
+  await expect(bo.button("Copy details")).toBeVisible();
+  await expect(page.getByText("the person who runs the server")).toBeVisible();
   await expect(
     page.getByText("The all-in-one workspace for people and agents."),
   ).toBeVisible();

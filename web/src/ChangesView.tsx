@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { FileName, FileOfRun, Marked } from "./ChangedFile";
+import { CopyDetails } from "./CopyDetails";
 import {
   byFolder,
   type ChangedFile,
@@ -176,6 +177,9 @@ function Files(props: FilesProps) {
           ref={state === "deleted" ? props.focusNotice : undefined}
         >
           <Note>{why}</Note>
+          {state === "lost" && !props.ownersPrefix && (
+            <CopyDetails message="The list of changes couldn't be sent." />
+          )}
         </div>
       )}
       {left.length > 0 && (

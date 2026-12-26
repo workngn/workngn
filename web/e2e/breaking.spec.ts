@@ -1,5 +1,6 @@
 import { expect, type Page } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { tabKey } from "./keys";
 
 // Parts of the page break on purpose here. Nothing in the product does that, so the browser itself
 // stops working for them: it can't write a time any more, or can't say how wide the screen is.
@@ -59,6 +60,28 @@ test("a broken page leaves the rest working, and keeps what isn't sent", {
   await bo.say("Hello Ana");
   await expect(broken).toBeVisible();
   await expect(page.getByText("sent or saved is kept")).toBeVisible();
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        async writeText(text: string) {
+          document.documentElement.dataset.copied = text;
+        },
+      },
+    });
+  });
+  await tryAgain.focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(ana.button("Copy details")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ana.button("Copied.")).toBeVisible();
+  const report = await page.evaluate(
+    () => document.documentElement.dataset.copied,
+  );
+  expect(report).toContain("Page: Channel\nProblem: Something went wrong here");
+  expect(report).not.toMatch(
+    /secret|Acme|\bAna\b|general|words|half a thought|notes\.txt|https?:|\/w\//i,
+  );
   // An edit has no other place, so it stands above, ready to copy.
   await expect(page.getByLabel("Edit message")).toHaveValue("Better words");
   await page.getByRole("link", { name: "All channels" }).click();
@@ -106,6 +129,21 @@ test("if the whole page breaks, it says so and can be loaded again", async ({
   await expect(ana.heading("Something went wrong here")).toBeVisible();
   await expect(page.getByText("Reloading loses what you")).toBeVisible();
   await expect(ana.button("Try again")).toHaveCount(0);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", { value: undefined });
+  });
+  await ana.button("Copy details").press("Enter");
+  const field = page.getByRole("textbox", { name: "Error details" });
+  await expect(field).toBeFocused();
+  const lines = await field.inputValue();
+  expect(lines.split("\n")).toHaveLength(7);
+  expect(lines).not.toMatch(/secret|half a thought|Acme|general|\bAna\b/i);
+  expect(
+    await field.evaluate((node: HTMLTextAreaElement) => [
+      node.selectionStart,
+      node.selectionEnd,
+    ]),
+  ).toEqual([0, lines.length]);
   let asked = 0;
   page.on("dialog", (dialog) => {
     asked++;

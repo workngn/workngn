@@ -1,4 +1,5 @@
 import { useCallback, useEffect } from "react";
+import { CopyDetails } from "./CopyDetails";
 import { callsName, endOf } from "./callWords";
 import { AgentUse, AgentUses, Disclosure } from "./design";
 import { localFormat } from "./localTime";
@@ -22,7 +23,13 @@ export function RunCalls({ run, api }: { run: Run; api: Tickets }) {
       reload(); // what came after the last question
     };
   }, [state, reload]);
-  if (result && !result.ok) return <p role="alert">{result.message}</p>;
+  if (result && !result.ok)
+    return (
+      <p role="alert">
+        {result.message}
+        <CopyDetails message={result.message} />
+      </p>
+    );
   if (!result || result.calls.length === 0) return null;
   return (
     <Disclosure name={callsName(run.agent.name, result.calls)}>
@@ -46,6 +53,9 @@ export function RunCalls({ run, api }: { run: Run; api: Tickets }) {
           </AgentUse>
         ))}
       </AgentUses>
+      {result.calls.some((call) => call.reason === "needs-owner") && (
+        <CopyDetails message="refused, until an owner puts the tool right" />
+      )}
     </Disclosure>
   );
 }

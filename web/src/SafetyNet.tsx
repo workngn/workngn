@@ -1,5 +1,6 @@
 import { Component, createContext, type ReactNode } from "react";
 import { afterBreak, afterTry, type Net, whole } from "./breaking";
+import { CopyDetails } from "./CopyDetails";
 import { Button, Buttons, ErrorState, Note } from "./design";
 import { focusOn } from "./focus";
 
@@ -100,17 +101,25 @@ export function Broken({ size, onlyReload, unsent, onTry }: BrokenProps) {
   ) : (
     <Button onClick={onTry}>Try again</Button>
   );
+  const actions = (
+    <>
+      {button}
+      <CopyDetails message={title} />
+    </>
+  );
   if (size === "line")
     return (
       <div className="stack">
         <Note kind="problem">
-          {title}. {text}
+          <span>
+            {title}. {text}
+          </span>
         </Note>
-        <Buttons>{button}</Buttons>
+        <Buttons>{actions}</Buttons>
       </div>
     );
   const state = (
-    <ErrorState title={title} level={2} action={button}>
+    <ErrorState title={title} level={2} action={actions}>
       {text}
     </ErrorState>
   );

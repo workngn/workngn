@@ -1,5 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { Link } from "react-router";
+import { CopyDetails } from "./CopyDetails";
 import { AgentUse, AgentUses, Disclosure } from "./design";
 import { isWriting, lookupLine, lookupsName } from "./lookups";
 import { runTime } from "./runTime";
@@ -23,7 +24,13 @@ export function RunRequests(props: { run: Run; api: Tickets; base: string }) {
       reload(); // what came after the last question
     };
   }, [state, reload]);
-  if (result && !result.ok) return <p role="alert">{result.message}</p>;
+  if (result && !result.ok)
+    return (
+      <p role="alert">
+        {result.message}
+        <CopyDetails message={result.message} />
+      </p>
+    );
   if (!result || result.requests.length === 0) return null;
   const { requests } = result;
   const written = requests.filter(isWriting);

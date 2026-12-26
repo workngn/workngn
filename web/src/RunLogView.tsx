@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from "react";
+import { CopyDetails } from "./CopyDetails";
 import { Button, LinesChanged, RunLine, RunLog } from "./design";
 import { joinOutputs, type LogStep } from "./runLog";
 import { runTime } from "./runTime";
@@ -75,7 +76,13 @@ function Log({ run, api }: { run: Run; api: Tickets }) {
     };
   }, [api, run.id, working, end]);
 
-  if (problem) return <p role="alert">{problem}</p>;
+  if (problem)
+    return (
+      <p role="alert">
+        {problem}
+        <CopyDetails message={problem} />
+      </p>
+    );
   const empty = loaded && total === 0;
   return (
     <>

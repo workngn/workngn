@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { ActionWords } from "./ActionWords";
 import type { AgentProps } from "./AgentsPage";
 import type { Agent } from "./agents";
+import { CopyDetails } from "./CopyDetails";
 import { type ActionLevel, levels, type ToolAction } from "./connectedTools";
 import { ChoiceField, Disclosure, Note } from "./design";
 import { useSaveChoice } from "./SaveFeedback";
@@ -156,6 +157,9 @@ function Tool(props: Row) {
           )}
           .{tool.on && ` ${agentName} works without it.`}
         </Note>
+      )}
+      {tool.needsOwner && workspace.role !== "owner" && (
+        <CopyDetails message="A connected tool needs a workspace owner." />
       )}
       {tool.on &&
         !tool.needsOwner &&

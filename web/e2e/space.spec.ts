@@ -41,6 +41,9 @@ test("A message stays ready to send when the server fills up", async ({
   expect(server.log()).toContain('next="free disk space and try again"');
   expect(server.log()).not.toContain("Meet by the river");
   expect(server.log()).not.toContain("/private/data");
+  await expect(
+    message.getByRole("button", { name: "Copy details" }),
+  ).toBeVisible();
   free();
   await ana.button("Try again").press("Enter");
   await ana.hasSentAll();
