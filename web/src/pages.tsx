@@ -40,8 +40,9 @@ export function Home(props: HomeProps) {
       ) : (
         <>
           <p>
-            Write messages in channels and track work in tickets. Agents can
-            write code for those tickets on a computer you connect.
+            Write messages in channels and track work in tickets. Later, agents
+            can write code for those tickets on a computer you connect. They
+            can't work yet, but you can prepare them.
           </p>
           <p>
             Does your team already have a workspace here? Ask one of its owners
