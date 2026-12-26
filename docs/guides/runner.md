@@ -119,6 +119,14 @@ If an action needs approval, run `workngn-runner rules <project> --change` after
 
 Then turn the tool on for an agent, on the agent's page. It works only in runs that you start, and not for tickets in private channels. If the program changes, also by an update, it's off until you add it again with the same name. At the same path, unchanged actions keep their settings.
 
+## Company networks
+
+The runner uses `HTTPS_PROXY` for https and `HTTP_PROXY` for http, including live connections. Put server names that should connect directly in `NO_PROXY`, separated by commas. Set them in the terminal before you start the runner. The desktop app doesn't see what you set in a terminal. On a Mac, run `launchctl setenv HTTPS_PROXY <address>`, then quit the app and open it again. This lasts until you restart the Mac.
+
+If your company issues its own certificates, ask your network administrator to add the company certificate to the system trust store. If the runner can connect but can't stay online, ask whether the proxy allows WebSocket connections to your server.
+
+On hotel Wi-Fi, open a browser and sign in to the network first. If your VPN drops, leave the runner open. It reconnects by itself. An agent stops after four minutes without the server.
+
 ## If a runner command stops
 
 Run `workngn-runner help` for the commands. Replace `<address>` with your server's address, such as `https://chat.example.com`.
@@ -127,7 +135,7 @@ Run `workngn-runner help` for the commands. Replace `<address>` with your server
 | --- | --- |
 | This computer isn't connected to a workspace. | Run: `workngn-runner connect <address>`. |
 | Can't reach the server. | Check the address and your network connection. |
-| This computer doesn't trust the server's certificate. | Check the address and this computer's date, or ask the person who runs the server. |
+| This computer doesn't trust the server's certificate. | Check the address and this computer's date. In a company, ask its network administrator whether this computer needs the company's certificate. |
 | This computer was disconnected. | If `status` still shows the old connection, run `workngn-runner disconnect`. Then run `workngn-runner connect <address>`. |
 | This runner and the server don't understand each other. | Update the older one. |
 | The runner can't use its settings folder. | Check that you can read and write there. |

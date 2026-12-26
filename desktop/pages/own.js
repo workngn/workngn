@@ -481,7 +481,11 @@ function quit(now, before) {
 function computer(now) {
   const [title, text] = states[now.state];
   one("c-state").textContent = title;
-  one("c-text").textContent = now.work.length ? working(now) : now.text || text;
+  const work = now.work.length ? working(now) : "";
+  one("c-text").textContent =
+    work && now.state === "offline" && now.text
+      ? `${work} ${now.text}`
+      : work || now.text || text;
   one("c-text").hidden = !one("c-text").textContent;
   one("c-facts").hidden = !now.computer;
   for (const name of ["server", "workspace", "computer"])

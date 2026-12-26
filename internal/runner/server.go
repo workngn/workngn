@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/url"
 
 	"github.com/coder/websocket"
 
@@ -35,9 +37,30 @@ type server struct {
 	client  *http.Client
 }
 
+// The usual rules for proxies and the system's certificates count, for requests and the live connection alike.
+// A proxy that refuses would otherwise reach us only as a text of its own.
+var runnerTransport = func() *http.Transport {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.OnProxyConnectResponse = func(_ context.Context, _ *url.URL, _ *http.Request, reply *http.Response) error {
+		switch reply.StatusCode {
+		case http.StatusOK:
+			return nil
+		case http.StatusProxyAuthRequired:
+			return proxyLogin
+		default:
+			return networkAdvice("the proxy refused the connection. Ask your network administrator to allow this server")
+		}
+	}
+	return tr
+}()
+
 func (r *Runner) serverAt(address string, key Key) server {
+	transport := r.transport
+	if transport == nil {
+		transport = runnerTransport
+	}
 	return server{address, key, &http.Client{
-		Transport: r.transport,
+		Transport: transport,
 		Timeout:   r.limit, // for everything, also a slow answer
 		// Following a redirect could hand the key to another address.
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
@@ -72,11 +95,39 @@ const answerLimit = 1 << 20 // bytes. A long thread for an agent needs up to abo
 
 var errUnreachable = errors.New("can't reach the server. Check the address and your network connection")
 
-// unreachable leaves out the request and its inner names. A certificate is named, because the network is fine then.
+// networkAdvice is one of our own sentences about what is in the way. The errors of the system and the answers
+// of a proxy are never shown, because an address there can hold the proxy's password. The app shows up to 200
+// characters.
+type networkAdvice string
+
+func (a networkAdvice) Error() string { return string(a) }
+
+const (
+	proxyLogin networkAdvice = "the proxy requires a name and password. Check the proxy settings with your network administrator"
+	proxyGone  networkAdvice = "can't reach the proxy that this computer is set to use. Check HTTPS_PROXY and HTTP_PROXY, your network and your VPN"
+	untrusted  networkAdvice = "this computer doesn't trust the server's certificate. Check the address and this computer's date. In a company, ask its network administrator whether this computer needs the company's certificate"
+	signIn     networkAdvice = "this web page doesn't look like a Workngn reply. Open a browser to sign in to the network or check the server address"
+	slowReply  networkAdvice = "the server took too long to answer. Check your network or VPN and try again"
+)
+
+// unreachable leaves out the request and its inner names.
 func unreachable(err error) error {
 	var certificate *tls.CertificateVerificationError
-	if errors.As(err, &certificate) {
-		return errors.New("this computer doesn't trust the server's certificate. Check the address and this computer's date, or ask the person who runs the server")
+	var advice networkAdvice
+	var dns *net.DNSError
+	var failure net.Error
+	var step *net.OpError
+	switch {
+	case errors.As(err, &advice):
+		return advice
+	case errors.As(err, &certificate):
+		return untrusted
+	case errors.As(err, &step) && step.Op == "proxyconnect":
+		return proxyGone
+	case errors.As(err, &dns) && dns.IsNotFound:
+		return networkAdvice("this computer can't find the server name. Check the address and whether you need a VPN")
+	case errors.As(err, &failure) && failure.Timeout():
+		return slowReply
 	}
 	return errUnreachable
 }
@@ -107,11 +158,20 @@ func (s server) askUpTo(ctx context.Context, limit int64, method, path string, b
 		return unreachable(err)
 	}
 	defer reply.Body.Close()
+	if reply.StatusCode == http.StatusProxyAuthRequired {
+		return proxyLogin
+	}
 	text, err := io.ReadAll(io.LimitReader(reply.Body, limit))
 	if err != nil {
+		if unreachable(err) == slowReply {
+			return slowReply
+		}
 		return errors.New("can't read the server's answer. Check your network connection and try again")
 	}
 	if reply.StatusCode == want {
+		if webPage(text) {
+			return signIn
+		}
 		if into != nil && json.Unmarshal(text, into) != nil {
 			return errNotWorkbench
 		}
@@ -133,13 +193,28 @@ func (s server) connect(ctx context.Context) (*websocket.Conn, error) {
 		return nil, unreachable(err)
 	}
 	text, _ := io.ReadAll(io.LimitReader(reply.Body, answerLimit)) // half of it can't be read below
-	return nil, refused(reply.StatusCode, text)
+	reason := refused(reply.StatusCode, text)
+	if (reason == errNotWorkbench || reason == signIn) && (reply.StatusCode == http.StatusForbidden || reply.StatusCode == http.StatusUpgradeRequired) {
+		return nil, networkAdvice("the network blocked the live connection. Ask your network administrator to allow WebSocket connections to this server")
+	}
+	return nil, reason
+}
+
+// webPage says if an answer is a page for people, such as the one where a hotel's network asks them to sign in.
+func webPage(text []byte) bool {
+	return http.DetectContentType(bytes.TrimSpace(text)) == "text/html; charset=utf-8"
 }
 
 // refused turns an answer that we didn't want into an error.
 func refused(status int, text []byte) error {
+	if status == http.StatusProxyAuthRequired {
+		return proxyLogin
+	}
 	if status >= 300 && status < 400 {
-		return errors.New("the server sends us to another address. Use the address that your browser shows")
+		return networkAdvice("the server sends us to another address. Open a browser to sign in to the network or check the server address")
+	}
+	if webPage(text) {
+		return signIn
 	}
 	var problem api.Problem
 	if json.Unmarshal(text, &problem) != nil || !problem.Code.Valid() {

@@ -219,6 +219,10 @@ test("settings in the guides reach the server", () => {
           "IMAGE_ID",
           "SHA256SUMS",
           "BACKUP",
+          // The runner takes these from the computer, as most programs do.
+          "HTTPS_PROXY",
+          "HTTP_PROXY",
+          "NO_PROXY",
         ].includes(name)
       )
         continue;

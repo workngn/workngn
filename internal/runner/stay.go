@@ -59,7 +59,7 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 	wait := r.startWork(ctx, server)
 	defer wait()
 	online := "Online. Keep this window open. Ctrl+C goes offline.\n"
-	told := false // that the connection is gone
+	told := "" // what we said last about the lost connection
 	for failures := 0; ; failures++ {
 		// disconnect works in another window, even without the server. Then this one must stop too.
 		if r.goneFromFile(computer) {
@@ -68,7 +68,7 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 		err := r.once(ctx, server, computer, func() {
 			r.say("%s", online)
 			r.tell("online", nil)
-			online, told, failures = "Online again.\n", false, 0
+			online, told, failures = "Online again.\n", "", 0
 		})
 		if ctx.Err() != nil {
 			r.say("\nOffline. To go online again, run: %s run\n", ProgramName())
@@ -92,10 +92,15 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 		case refusedWith(err, api.UnknownKey):
 			return unknownComputer()
 		}
-		if !told {
-			r.warn("No connection to the server. Trying again until it answers. Check your network connection.\n")
-			r.tell("offline", nil)
-			told = true
+		problem := "Check your network connection or VPN."
+		var advice networkAdvice
+		if errors.As(err, &advice) {
+			problem = Sentence(advice)
+		}
+		if problem != told {
+			r.warn("No connection to the server. Trying again until it answers. %s\n", problem)
+			r.tell("offline", fields{"text": problem})
+			told = problem
 		}
 		// Half of the pause is random, so that not every computer comes back at the same moment.
 		pause := min(r.Timing.Pause<<min(failures, 10), r.Timing.LongestPause)
