@@ -10,6 +10,7 @@ import type { Live } from "./live";
 import { keepsTrying } from "./NotLoaded";
 import { unreachable } from "./replies";
 import { useAnswer } from "./useAnswer";
+import { useRowFocus } from "./useRowFocus";
 import { useSubmit } from "./useSubmit";
 
 const isProblem = (result: InvitationList) => !result.ok;
@@ -49,6 +50,11 @@ export function InvitePeople(props: Props) {
     Record<string, { busy: boolean; problem?: string }>
   >({});
   const list = result?.ok ? result.invitations : [];
+
+  const { heading, rowRef } = useRowFocus(
+    list.map((one) => one.id),
+    (button) => button.focus(),
+  );
 
   const { busy, problem, submit } = useSubmit(
     (text) => api.create(workspaceId, text("welcome")),
@@ -99,7 +105,7 @@ export function InvitePeople(props: Props) {
 
   return (
     <section className="invite">
-      <h2>Invite people</h2>
+      <h2 ref={heading}>Invite people</h2>
       <p>
         Anyone who has the link can join as a member. A link works for 7 days,
         and you can cancel it at any time.
@@ -137,6 +143,7 @@ export function InvitePeople(props: Props) {
                     )}
                   </div>
                   <Button
+                    ref={rowRef(one.id)}
                     aria-label={`${label}: ${text}`}
                     aria-disabled={cancelState?.busy}
                     onClick={() => cancel(one.id)}

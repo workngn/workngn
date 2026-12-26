@@ -11,6 +11,7 @@ import { addressOf, isProblem, nameOf, StatusLabel } from "./TicketPages";
 import type { MyRunList, Status, Ticket, TicketList, Tickets } from "./tickets";
 import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { useRowFocus } from "./useRowFocus";
 import "./projects.css";
 import "./tickets.css";
 
@@ -62,10 +63,23 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
       words: "Finished by",
     },
   ];
+  const sections = groups.map(({ name, statuses }) => ({
+    name,
+    own: tickets.filter((one) => statuses.includes(one.status)),
+  }));
+  const { heading, rowRef } = useRowFocus(
+    [
+      ...waits.flatMap(({ runs }) =>
+        runs.map(({ ticket }) => `run-${ticket.id}`),
+      ),
+      ...sections.flatMap(({ own }) => own.map((ticket) => ticket.id)),
+    ],
+    (row) => row.querySelector("a")?.focus(),
+  );
   return (
     <div className="projects">
       <title>My work – Workngn</title>
-      <h1>My work</h1>
+      <h1 ref={heading}>My work</h1>
       {(!result || !waiting) && <Loading />}
       {result && !result.ok && (
         <CantShow
@@ -107,7 +121,7 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
               <Card>
                 <ul>
                   {runs.map(({ ticket, number, question, command }) => (
-                    <li key={ticket.id}>
+                    <li key={ticket.id} ref={rowRef(`run-${ticket.id}`)}>
                       <TicketRow
                         base={base}
                         ticket={ticket}
@@ -127,8 +141,7 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
             </section>
           ),
       )}
-      {groups.map(({ name, statuses }) => {
-        const own = tickets.filter((one) => statuses.includes(one.status));
+      {sections.map(({ name, own }) => {
         return (
           own.length > 0 && (
             <section key={name}>
@@ -136,7 +149,7 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
               <Card>
                 <ul>
                   {own.map((ticket) => (
-                    <li key={ticket.id}>
+                    <li key={ticket.id} ref={rowRef(ticket.id)}>
                       <TicketRow
                         base={base}
                         ticket={ticket}

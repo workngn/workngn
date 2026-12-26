@@ -128,3 +128,27 @@ test("a lost reply leaves the invite link in doubt", {
     "No reply from the server. The invite link may still work. Reload the page. If the link is still listed, cancel it again.",
   );
 });
+
+test("the keyboard stays with the invite links after cancellation", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  const { page } = ana;
+  await page.getByRole("link", { name: "Members" }).click();
+  const cancel = page.getByRole("button", { name: /^Cancel link:/ });
+  for (const count of [1, 2]) {
+    await ana.button("Create invite link").click();
+    await expect(cancel).toHaveCount(count);
+  }
+  await ana.button("Copy link").focus();
+  await page.keyboard.press(tabKey(page));
+  await expect(cancel.first()).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".invite li")).toHaveCount(1);
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(page.locator(".invite li")).toHaveCount(0);
+  await expect(ana.heading("Invite people")).toBeFocused();
+});

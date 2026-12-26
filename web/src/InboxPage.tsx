@@ -46,6 +46,7 @@ import { sentWhen } from "./sentWhen";
 import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useListPlace } from "./useListPlace";
+import { useRowFocus } from "./useRowFocus";
 import "./inbox.css";
 
 type Props = {
@@ -213,8 +214,8 @@ export function InboxList(
   const { base, view, api, onChange, onUndone } = props;
   const rows = view?.ok ? view.rows : [];
   const [cleared, setCleared] = useState<string>(); // the moment, until it's taken back
-  const heading = useRef<HTMLHeadingElement>(null);
-  const toHeading = useCallback(() => focusOn(heading.current), []);
+  const { heading, rowRef } = useRowFocus(rows.map((row) => row.id));
+  const toHeading = () => focusOn(heading.current);
   const count = view ? newItems(view) : 0;
   const newest = rows[0];
   const clearing = newest && {
@@ -287,6 +288,7 @@ export function InboxList(
             {...props}
             view={view}
             name="Your inbox"
+            rowRef={rowRef}
             load={(before) => api.list(before)}
           />
           <p className="inbox-more">
@@ -300,6 +302,7 @@ export function InboxList(
 }
 
 type ItemsProps = ListProps & {
+  rowRef?: ReturnType<typeof useRowFocus>["rowRef"];
   name: string;
   /** Gets the items below the last one. */
   load: (before?: string) => ReturnType<Inbox["list"]>;
@@ -316,6 +319,7 @@ function Items(props: ItemsProps) {
         {view.rows.map((row) => (
           <Item
             key={row.id}
+            ref={props.rowRef?.(row.id)}
             row={row}
             base={base}
             where={whereIs(row, props.channels, props.conversations)}
@@ -340,6 +344,7 @@ function Items(props: ItemsProps) {
 }
 
 type ItemProps = {
+  ref?: React.Ref<HTMLLIElement>;
   row: InboxRow;
   base: string;
   where: string | undefined;
@@ -347,7 +352,7 @@ type ItemProps = {
   onDone: () => void;
 };
 
-function Item({ row, base, where, send, onDone }: ItemProps) {
+function Item({ ref, row, base, where, send, onDone }: ItemProps) {
   const { message, done, group } = row;
   const place = placeOf(row);
   const who = message && speakerOf(message).name;
@@ -358,6 +363,7 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
     : `: ${whatHappened(row)}`;
   return (
     <Row
+      ref={ref}
       sign={who ? <Sign name={who} /> : <Icon name="about" size={20} />}
       who={who ?? ""}
       what={whatHappened(row)}

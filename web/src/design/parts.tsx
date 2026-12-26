@@ -905,6 +905,7 @@ export function InboxList(props: { name: string; children: ReactNode }) {
  * it back.
  */
 export function InboxRow(props: {
+  ref?: Ref<HTMLLIElement>;
   /** The sign of the person or the agent. */
   sign: ReactNode;
   who: string;
@@ -919,7 +920,10 @@ export function InboxRow(props: {
   children: ReactNode;
 }) {
   return (
-    <li className={join("w-inbox-row", props.done && "w-inbox-done")}>
+    <li
+      ref={props.ref}
+      className={join("w-inbox-row", props.done && "w-inbox-done")}
+    >
       {props.sign}
       <div className="w-inbox-rest">
         <div className="w-inbox-main">
