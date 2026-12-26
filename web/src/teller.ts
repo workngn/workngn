@@ -47,7 +47,14 @@ function toldBy(row: InboxItem, isQuiet: (item: InboxItem) => boolean) {
   const { mention } = row.group ?? {};
   if (!mention || !isQuiet(row)) return row;
   const { id, message } = mention;
-  return { ...row, id, message, kind: "mention", group: undefined };
+  return {
+    ...row,
+    id,
+    message,
+    createdAt: message.sentAt,
+    kind: "mention",
+    group: undefined,
+  };
 }
 
 /**
@@ -61,6 +68,7 @@ export function createTeller(ways: Ways) {
   let told: string | undefined; // the newest item that was there. The IDs grow with time
   let wanted: string | undefined; // the newest mark of the inbox
   let seen: string | undefined; // the mark for which the list was loaded
+  let pausedUntil: string | undefined;
   let busy = false;
   let stopped = false;
   const isQuiet = (item: InboxItem) =>
@@ -92,8 +100,13 @@ export function createTeller(ways: Ways) {
       for (const [close, ids] of onScreen)
         if (!ids.every((id) => open.has(id))) takeAway(close);
       const before = told;
+      // A sleeping tab can first learn about last night's items after the pause.
+      const end = pausedUntil && Date.parse(pausedUntil);
       const fresh = rows.filter(
-        ({ id }) => before !== undefined && id > before,
+        ({ id, createdAt }) =>
+          before !== undefined &&
+          id > before &&
+          (!end || Date.parse(createdAt) >= end),
       );
       // The IDs are text. An empty one comes before all others.
       told = [told ?? "", ...page.rows.map(({ id }) => id)].sort().at(-1);
@@ -161,7 +174,8 @@ export function createTeller(ways: Ways) {
 
   return {
     /** The inbox has another mark, or the server has said the same one again. */
-    changed(mark: string) {
+    changed(mark: string, until?: string) {
+      pausedUntil = until;
       wanted = mark;
       if (!busy && !stopped) catchUp();
     },

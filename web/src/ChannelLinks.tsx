@@ -39,6 +39,14 @@ export function ChannelLinks({
     .map((channel) => {
       const { id, name, joined } = channel;
       const muted = channel.notify === "muted";
+      const level = muted ? (
+        "Muted"
+      ) : channel.notify === "all" ? (
+        // The whole name of the choice would leave a long channel no room.
+        <>
+          All<span className="w-hidden-text"> messages</span>
+        </>
+      ) : undefined;
       const here = byChannel.get(id) ?? [];
       const inChannel = here.find((place) => !place.threadId);
       const show =
@@ -56,7 +64,7 @@ export function ChannelLinks({
               // Also in a muted channel, because it reaches the inbox from there too.
               mention={inChannel && mentionsYou(inChannel)}
               quiet={muted}
-              count={unsent.has(id) ? <NotSent /> : muted && "Muted"}
+              count={unsent.has(id) ? <NotSent /> : level}
             >
               <ChannelName channel={channel} />
             </SideLink>

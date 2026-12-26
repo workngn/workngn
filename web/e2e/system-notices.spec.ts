@@ -477,3 +477,192 @@ test("turning off notices and leaving Acme keep Beta's settings and draft", asyn
   await page.getByRole("link", { name: /^# general/ }).click();
   await expect(writeBox).toHaveValue("Beta draft");
 });
+
+test("from a noisy channel to a quiet night and one new alert", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  const context = page.context();
+  await pretend(context, "granted");
+  await page.evaluate(() => localStorage.setItem("pretend", "granted"));
+  await page.clock.install();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.reload();
+  await page.getByRole("link", { name: "Members" }).click();
+  const { id } = await bo.ask("GET", "/me");
+  const mention = (text: string) => ana.say(`<@person:${id}> ${text}`);
+  await mention("Long discussion");
+  await expect
+    .poll(() => shownIn(page))
+    .toEqual(["Ana mentioned you in #general: @Bo Long discussion"]);
+  await page.evaluate(() =>
+    (window as unknown as Pretending).shown[0]?.onclick?.(),
+  );
+  const settings = page.getByText("Channel settings");
+  const choice = page.getByLabel("Notifications", { exact: true });
+  const channel = page.getByRole("link", { name: /^# general/ });
+  await settings.click();
+  await choice.selectOption("Muted");
+  await expect(channel).toHaveAccessibleName(/Muted/);
+  await expect(page.getByText(/@channel doesn't reach you/)).toBeVisible();
+  await settings.click();
+  await expect(page.getByText(/^If you stop, mentions by name/)).toBeVisible();
+  await bo.button("Stop following").click();
+  await expect(bo.button("Follow thread")).toBeVisible();
+
+  const inbox = page.getByRole("link", { name: /^Inbox/ });
+  await inbox.click();
+  await page.getByRole("link", { name: "Notification settings" }).click();
+  const second = await context.newPage();
+  await second.goto(page.url());
+  const tabs = [page, second];
+  const morning = await page.evaluate(() => {
+    const end = new Date();
+    end.setDate(end.getDate() + 1);
+    end.setHours(8, 0, 0, 0);
+    return {
+      time: end.getTime(),
+      label: end.toLocaleString(undefined, {
+        weekday: "long",
+        hour: "numeric",
+        minute: "2-digit",
+      }),
+    };
+  });
+  await bo.button("Until tomorrow, 8:00").click();
+  for (const tab of tabs) {
+    await expect(tab.getByText(`Paused until ${morning.label}.`)).toBeVisible();
+    await expect(
+      tab.getByRole("link", { name: "Notifications paused" }),
+    ).toBeVisible();
+  }
+
+  // Both tabs learn about the night's mail only after waking. The server's
+  // clock stays put, so give the morning message the time of the two tabs.
+  let wake!: () => void;
+  const sleeping = new Promise<void>((resolve) => {
+    wake = resolve;
+  });
+  for (const tab of tabs) {
+    await tab.route("**/workspaces/*/inbox", async (route) => {
+      await sleeping;
+      const response = await route.fetch();
+      const json = await response.json();
+      for (const item of json.items) {
+        // Use a real inbox change to stand in for an agent asking to run a command.
+        if (item.message?.text.endsWith("Overnight")) {
+          item.kind = "run_asks";
+          item.message = undefined;
+          item.about = "project/ticket/1";
+          item.text = "Claude needs your permission on PAY-1";
+        }
+        if (item.message?.text.endsWith("Good morning"))
+          item.createdAt = new Date(morning.time).toISOString();
+      }
+      await route.fulfill({ response, json });
+    });
+  }
+  try {
+    await ana.say("<@channel> Quiet");
+    await mention("Overnight");
+    await ana.hasSentAll();
+    await expect(inbox).toHaveAccessibleName("Inbox 2 waiting for you");
+    const now = await page.evaluate(() => Date.now());
+    await page.clock.fastForward(morning.time - now + 1000);
+  } finally {
+    wake();
+  }
+  for (const tab of tabs) {
+    await expect(tab.getByText("Notifications paused")).toHaveCount(0);
+    await expect(
+      tab.getByText("Notifications from this workspace are on."),
+    ).toBeVisible();
+  }
+  await inbox.click();
+  await expect(
+    page.getByText("Claude needs your permission on PAY-1"),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Open question" })).toBeVisible();
+  await page.getByRole("link", { name: "Notification settings" }).click();
+  await page.getByLabel(/^Show the message in notifications/).uncheck();
+  await expect(second.getByLabel(/^Show the message/)).not.toBeChecked();
+  await mention("Good morning");
+  await expect
+    .poll(() => shownIn(...tabs))
+    .toEqual(["New message in Workngn: "]);
+  await expect.poll(() => dealtWith(page)).toBe(2);
+
+  await second.getByRole("button", { name: "Turn off", exact: true }).click();
+  await expect(
+    page.getByText("Notifications from this workspace are off."),
+  ).toBeVisible();
+  await channel.click();
+  await settings.click();
+  await choice.selectOption("All messages");
+  await expect(channel).toHaveAccessibleName(/All messages/);
+  await expect(
+    second.getByRole("link", { name: /^# general/ }),
+  ).toHaveAccessibleName(/All messages/);
+  await second.close();
+});
+
+test("a late pause reply cannot undo a restart in another tab", async ({
+  open,
+}) => {
+  const { bo } = await startTeam(open);
+  const { page } = bo;
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  await page.getByRole("link", { name: "Notification settings" }).click();
+  const second = await page.context().newPage();
+  await second.goto(page.url());
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/workspaces/*/notifications", async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+  try {
+    await bo.button("1 hour").click();
+    await expect(page.getByText("Saving…")).toBeVisible();
+    await expect(page.getByText(/^Paused until /)).toBeVisible();
+    await second.getByRole("button", { name: "Turn on again" }).click();
+    await expect(bo.button("1 hour")).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText("Saving…")).toBeHidden();
+  await expect(bo.button("1 hour")).toBeVisible();
+  await second.close();
+});
+
+test("allowing a blocked site takes effect on return without another prompt", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await pretend(page.context(), "denied");
+  await page.reload();
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  await page.getByRole("link", { name: "Notification settings" }).click();
+  await bo.button("Allow notifications").click();
+  await expect(page.getByText(/This browser blocks/)).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.setItem("pretend", "granted");
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(
+    page.getByText("This browser may show notifications."),
+  ).toBeVisible();
+  const asked = await page.evaluate(
+    () => (window as unknown as Pretending).asked,
+  );
+  expect(asked).toBe(1);
+  await ana.say("<@channel> Back");
+  await expect
+    .poll(() => shownIn(page))
+    .toEqual(["Ana mentioned you in #general: @channel Back"]);
+});

@@ -367,6 +367,12 @@ h3 {
 .follow-place {
   display: contents;
 }
+/* In a low window or with large text, the messages need this room. */
+@media (max-height: 25rem) {
+  .follow-hint {
+    display: none;
+  }
+}
 .channel summary {
   width: fit-content;
   color: var(--quiet);

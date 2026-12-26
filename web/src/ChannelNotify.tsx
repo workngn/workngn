@@ -5,7 +5,7 @@ import { useSaveChoice } from "./SaveFeedback";
 const choices: Record<Notify, { name: string; hint: string }> = {
   all: {
     name: "All messages",
-    hint: "Every message reaches your inbox. Your computer only notifies you when someone mentions you.",
+    hint: "Every message in the channel reaches your inbox, and replies in threads you follow. Your computer only notifies you when someone mentions you.",
   },
   mentions: {
     name: "Mentions only",
@@ -13,7 +13,7 @@ const choices: Record<Notify, { name: string; hint: string }> = {
   },
   muted: {
     name: "Muted",
-    hint: "The menu doesn't mark new messages, and @channel doesn't reach you. Your inbox still gets messages that mention you by name, and replies in threads you follow.",
+    hint: "The menu doesn't mark new messages, and @channel doesn't reach you. Your inbox still gets replies in threads you follow, and messages that mention you by name. Those also notify you.",
   },
 };
 

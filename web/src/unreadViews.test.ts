@@ -228,3 +228,12 @@ test("the new line skips a deleted thread starter and my own message", () => {
   );
   expect(html).toMatch(/<li>5<\/li>.*New messages.*<li>6<\/li>/);
 });
+
+test("the menu distinguishes all messages from the default even with new mail", () => {
+  const html = links(
+    [channel("a", { notify: "all" }), channel("b")],
+    [place("a")],
+  );
+  expect(html).toMatch(/New.*All<span[^>]*> messages/);
+  expect(html.match(/All<span/g)).toHaveLength(1);
+});

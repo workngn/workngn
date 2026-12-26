@@ -398,6 +398,26 @@ test("opening an item during the last check silences it", async () => {
   expect(one.shown).toEqual([]);
 });
 
+test("two sleeping tabs catch up without announcing the paused night", async () => {
+  const taken = new Set<string>();
+  const tabs = [tab(taken), tab(taken)];
+  for (const one of tabs) {
+    await one.get(item("1"));
+    one.now.wanted = false;
+    one.teller.changed("night", "2027-01-03T08:00:00Z");
+    await settled();
+    one.now.wanted = true;
+    one.now.rows = [
+      item("4", { createdAt: "2027-01-03T08:00:00Z" }),
+      item("3", { kind: "run_asks", createdAt: "2027-01-03T07:59:00Z" }),
+      item("2"),
+    ];
+    one.teller.changed("morning", "2027-01-03T08:00:00Z");
+  }
+  await settled();
+  expect(tabs.flatMap(({ shown }) => shown)).toEqual(["4"]);
+});
+
 // Section 5, in order. A question and a command share a kind, as do all run endings.
 const run = "p/p/t/t#run-1";
 const events: [string, string, boolean, string | undefined][] = [

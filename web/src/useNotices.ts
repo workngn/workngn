@@ -79,7 +79,7 @@ export function useNotices(props: Props) {
       const state = readInbox(news.state);
       if (!state) return;
       icon.show(state.open);
-      teller.changed(state.mark);
+      teller.changed(state.mark, choice?.pausedUntil);
     });
     return () => {
       isHere = false;
