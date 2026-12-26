@@ -130,7 +130,12 @@ async function openPerson(
 ) {
   const cable = withCable ? await createCable(pagePort) : undefined;
   const context = await browser.newContext(phone ? devices["Pixel 7"] : {});
-  closers.push(() => context.close());
+  closers.push(async () => {
+    // Closing the context can interrupt a route.fetch() in any tab.
+    for (const page of context.pages())
+      await page.unrouteAll({ behavior: "ignoreErrors" });
+    await context.close();
+  });
   watchRequests(context, unsigned);
   if (cable) closers.push(cable.close);
   return createPerson(name, await context.newPage(), cable, server.setupCode);
