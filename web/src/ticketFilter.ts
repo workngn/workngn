@@ -1,5 +1,5 @@
 import type { Priority, Status, Ticket } from "./tickets";
-import { priorityWords, statusWords } from "./ticketWords";
+import { nameWithLeft, priorityWords, statusWords } from "./ticketWords";
 
 /** Which tickets of a project to show. An empty text stands for all of them. */
 export type Filter = {
@@ -83,7 +83,7 @@ export function sorted(tickets: Ticket[], { sort }: Filter): Ticket[] {
 export function assigneesOf(tickets: Ticket[]) {
   const names = new Map<string, string>();
   for (const { assignee } of tickets)
-    if (assignee) names.set(assignee.id, assignee.name);
+    if (assignee) names.set(assignee.id, nameWithLeft(assignee));
   return [...names]
     .map(([id, name]) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));

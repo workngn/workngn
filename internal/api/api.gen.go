@@ -2533,7 +2533,10 @@ type AskedCall struct {
 type Assignee struct {
 	Id   string       `json:"id"`
 	Kind AssigneeKind `json:"kind"`
-	Name string       `json:"name"`
+
+	// Left The person can't see the ticket any more, because they left the workspace or its private channel. Missing otherwise
+	Left *bool  `json:"left,omitempty"`
+	Name string `json:"name"`
 }
 
 // AssigneeKind defines model for Assignee.Kind.

@@ -256,7 +256,12 @@ func TestWhoMayNot(t *testing.T) {
 	}
 	// Bo leaves. The tickets that Bo created stay.
 	bos := s.create(t, s.bo, "Bo's")
+	bos, err := s.Change(t.Context(), s.acme, bos.ID, s.ana, tickets.Changes{AssigneeID: &s.bo})
+	if err != nil || bos.AssigneeLeft {
+		t.Fatalf("%+v %v", bos, err)
+	}
 	s.exec(t, "UPDATE members SET removed_at = now() WHERE user_id = '"+s.bo+"'")
+	bos.AssigneeLeft = true
 	if _, err := s.Create(t.Context(), s.acme, s.bo, s.web, newID(), "x", "", ""); !errors.Is(err, members.ErrNotFound) {
 		t.Errorf("after leaving: %v", err)
 	}

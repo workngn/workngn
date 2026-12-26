@@ -61,7 +61,7 @@ import {
 } from "./TicketPages";
 import { isFiltered, matches } from "./ticketFilter";
 import type { Status, Ticket } from "./tickets";
-import { statusWords, titleOf } from "./ticketWords";
+import { assigneeWords, statusWords, titleOf } from "./ticketWords";
 import { useDragging } from "./useDragging";
 import { useKeyboardMoves } from "./useKeyboardMoves";
 import { useMoves } from "./useMoves";
@@ -429,7 +429,7 @@ function Cards(props: CardsProps) {
               ) : (
                 <PersonSign name={assignee.name} small />
               )}
-              {assignee.name}
+              {assigneeWords(ticket)}
             </>
           )
         }

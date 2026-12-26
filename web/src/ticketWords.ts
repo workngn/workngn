@@ -42,6 +42,27 @@ export const titleLimit = 200; // characters, as on the server
 export const titleOf = (ticket: Pick<Ticket, "title">) =>
   showHidden(ticket.title);
 
+/** A person who left the workspace or its private channel keeps the ticket until somebody else gets it. */
+export const nameWithLeft = ({
+  name,
+  left,
+}: NonNullable<Ticket["assignee"]>) => (left ? `${name} (left)` : name);
+
+/** Whether an open ticket waits for somebody who isn't there any more. */
+export const lacksWorker = ({
+  assignee,
+  status,
+}: Pick<Ticket, "assignee" | "status">) =>
+  !!assignee?.left && status !== "done" && status !== "cancelled";
+
+/** Who has the ticket, in a list or on the board. For finished work, it doesn't matter who left. */
+export const assigneeWords = (ticket: Pick<Ticket, "assignee" | "status">) =>
+  !ticket.assignee
+    ? ""
+    : lacksWorker(ticket)
+      ? nameWithLeft(ticket.assignee)
+      : ticket.assignee.name;
+
 /** What a ticket's thread says about itself while nobody has replied. */
 export const whoReads = (channel: Pick<Channel, "name" | "private">) =>
   `Talk about this ticket here. ${

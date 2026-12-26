@@ -33,7 +33,7 @@ import {
   type TicketLinks,
 } from "./ticketLinks";
 import type { Ticket, Tickets } from "./tickets";
-import { stages, statusWords, titleOf } from "./ticketWords";
+import { assigneeWords, stages, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import "./linkSection.css";
 
@@ -164,7 +164,7 @@ function Group(
               stage={stages[other.status]}
               assignee={
                 other.assignee && {
-                  name: other.assignee.name,
+                  name: assigneeWords(other),
                   sign:
                     other.assignee.kind === "agent" ? (
                       <AgentSign name={other.assignee.name} small />

@@ -1236,3 +1236,90 @@ test("a choice in the list never stops an agent that got the ticket meanwhile", 
   await expect(ana.page.getByLabel("Status")).toHaveValue("todo");
   await expect(runs).not.toContainText(/stopped|cancelled/i);
 });
+
+test("everyone sees that whoever has an open ticket has left", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await title(ana).fill("Email the customer");
+  await ana.button("Create ticket").click();
+  const assignee = ana.page.getByLabel("Assignee");
+  await assignee.selectOption("Bo");
+  await bo.page.getByRole("link", { name: "Members" }).click();
+  await bo.button("Leave workspace").click();
+  await expect(main(bo)).toContainText("Open tickets stay assigned to you");
+  await bo.button("Leave workspace").click();
+  await expect(bo.heading("Welcome, Bo")).toBeVisible();
+
+  // Ana's open page hears about it.
+  await expect(assignee.locator("option:checked")).toHaveText("Bo (left)");
+  await expect(main(ana)).toContainText("Bo can't see this ticket any more");
+  await ana.page.getByRole("link", { name: "PAY Checkout" }).first().click();
+  await ana.page.getByRole("link", { name: "List", exact: true }).click();
+  const row = main(ana).getByRole("listitem");
+  await expect(row).toContainText("Bo (left)");
+  await ana.page.setViewportSize({ width: 375, height: 800 });
+  await expect(row.getByText("Bo (left)")).toBeInViewport();
+  await ana.page.setViewportSize({ width: 1280, height: 800 });
+  await ana.page.getByLabel("Assignee").selectOption("Bo (left)");
+  await expect(row).toHaveCount(1);
+  await ana.page.getByRole("link", { name: "Board", exact: true }).click();
+  await expect(main(ana)).toContainText("Bo (left)");
+
+  await bo.page.goto(await ana.createInviteLink());
+  await bo.button("Join Acme").click();
+  await openProject(ana);
+  await expect(main(ana)).toContainText("Email the customer");
+  await expect(main(ana)).not.toContainText("(left)");
+});
+
+test("in a private project, a ticket is only for people who can see it", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await title(ana).fill("Raise the prices");
+  await ana.button("Create ticket").click();
+  const assignee = ana.page.getByLabel("Assignee");
+  await expect(assignee.locator("option")).toHaveText(["Nobody", "Ana", "Bo"]);
+  await assignee.selectOption("Bo");
+
+  // The channel becomes private, and Bo isn't in it.
+  await ways(ana, "Channels").getByRole("link", { name: "# shop" }).click();
+  await ana.page.getByRole("link", { name: "Show people" }).click();
+  await ana.button("Make channel private").click();
+  await ana.button("Make channel private").click(); // the question
+  await expect(ana.heading("# shop Private")).toBeVisible();
+  await openProject(ana);
+  await expect(main(ana)).toContainText("Bo (left)");
+  await main(ana)
+    .getByRole("link", { name: /Raise the prices/ })
+    .click();
+  await expect(assignee.locator("option")).toHaveText([
+    "Nobody",
+    "Bo (left)",
+    "Ana",
+  ]);
+
+  const people = ana.page.getByLabel("Add someone from the workspace");
+  await ways(ana, "Channels")
+    .getByRole("link", { name: /# shop/ })
+    .click();
+  await ana.page.getByRole("link", { name: "Show people" }).click();
+  await people.selectOption("Bo");
+  await ana.button("Add person").click();
+  await openProject(bo);
+  await main(bo)
+    .getByRole("link", { name: /Raise the prices/ })
+    .click();
+  const seen = bo.page.getByLabel("Assignee").locator("option");
+  await expect(seen).toHaveText(["Nobody", "Ana", "Bo"]);
+  // Bo's open page hears that Ana leaves the channel.
+  await bo.page.getByLabel("Assignee").selectOption("Ana");
+  await ana.button("Close").click();
+  await ana.page.getByText("Channel settings").click();
+  await ana.button("Leave channel").click();
+  await ana.button("Leave channel").click(); // the question
+  await expect(seen).toHaveText(["Nobody", "Ana (left)", "Bo"]);
+});

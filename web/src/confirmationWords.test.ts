@@ -25,6 +25,7 @@ test("leaving and removing someone explain whose work is affected", () => {
     expect(words).toContain(`disconnects ${whose} computers`);
     expect(words).toContain(`archives ${whose} agents`);
     expect(words).toContain("stops");
+    expect(words).toContain("Open tickets stay assigned");
     expect(words.includes("only one in a private channel")).toBe(me);
   }
 });

@@ -10606,6 +10606,9 @@ components:
           type: string
         name:
           type: string
+        left:
+          description: The person can't see the ticket any more, because they left the workspace or its private channel. Missing otherwise
+          type: boolean
 
     TicketChanges:
       type: object
