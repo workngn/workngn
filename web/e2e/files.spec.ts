@@ -479,3 +479,57 @@ test("long names wrap in messages and the large picture view", async ({
     await expect(dialog).toBeHidden();
   }
 });
+
+test("an upload stays with its channel through a rename, privacy change and archive", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.page.getByRole("link", { name: "All channels" }).click();
+  await ana.button("Create channel").click();
+  await ana.page.getByLabel("Name").fill("app");
+  await ana.button("Create channel").click();
+  await expect(ana.heading("# app")).toBeVisible();
+  await bo.page.goto(ana.page.url());
+  await bo.button("Join channel").click();
+  let release = () => {};
+  const held = new Promise<void>((go) => {
+    release = go;
+  });
+  await bo.page.route("**/api/v1/workspaces/*/files", async (route) => {
+    await held;
+    await route.continue();
+  });
+  const draft = bo.page.getByRole("textbox", { name: /^Message #/ });
+  const progress = waiting(bo).getByRole("progressbar");
+  try {
+    await draft.fill("The plan");
+    await choose(bo, [text("plan.txt")]);
+    await expect(progress).toBeVisible();
+    await ana.page.getByText("Channel settings").click();
+    await ana.page.locator(".name-form").getByRole("textbox").fill("plans");
+    await ana.button("Rename").click();
+    await expect(bo.heading("# plans")).toBeVisible();
+    await expect(draft).toHaveValue("The plan");
+    await ana.page.getByRole("link", { name: "Show people" }).click();
+    await ana.button("Make channel private").click();
+    await ana.button("Make channel private").click();
+    await expect(bo.heading("# plans Private")).toBeVisible();
+    await expect(progress).toBeVisible();
+    await bo.page.getByText("Channel settings").click();
+    await bo.button("Archive channel").click();
+    await bo.button("Archive channel").click();
+    await expect(bo.page.getByLabel("Your unfinished message")).toHaveValue(
+      "The plan",
+    );
+    await expect(bo.button("Send")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await bo.button("Restore channel").click();
+  await expect(draft).toHaveValue("The plan");
+  await expect(waiting(bo)).toContainText("plan.txt");
+  await expect(progress).toBeHidden();
+  await bo.button("Send").click();
+  await ana.sees("The plan");
+  await expect(ana.message("The plan")).toContainText("plan.txt");
+});

@@ -363,3 +363,80 @@ test("returning checks the saved version even beyond the newest messages", async
   await expect(ana.message("Later 50")).toBeVisible();
   await expect(box(ana)).toHaveCount(0);
 });
+
+test("a deleted edit above a link doesn't take its focus", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await bo.say("Changing");
+  await ana.sees("Changing");
+  await ana.say("Target");
+  await bo.sees("Target");
+  const target = bo.message("Target");
+  const id = await target.getAttribute("data-message-id");
+  await edit(bo, "Changing", "Still writing");
+  await remove(ana, "Changing");
+  await expect(box(bo)).toHaveValue("Still writing");
+  await bo.page.goto(`${bo.page.url()}?message=${id}`);
+  await expect(box(bo)).toHaveValue("Still writing");
+  await expect(target).toBeFocused();
+});
+
+test("a reply survives deletion of its starter while Bo edits it", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("A question");
+  await bo.sees("A question");
+  const thread = threadsOf(bo);
+  await thread.open("A question");
+  await thread.reply("Early answer", true);
+  await bo.hasSentAll();
+  await ana.sees("Early answer");
+  const reply = thread.inThread("Early answer");
+  await reply.hover();
+  await reply.getByRole("button", { name: "Edit", exact: true }).click();
+  await box(bo).fill("Final answer");
+  await remove(ana, "A question");
+  await expect(thread.panel.getByText("Message deleted")).toBeVisible();
+  await expect(box(bo)).toHaveValue("Final answer");
+  await expect(box(bo)).toBeFocused();
+  await box(bo).press("Enter");
+  await ana.sees("Final answer");
+  await expect(thread.inChannel("Final answer")).toHaveCount(1);
+  const edited = thread.inThread("Final answer");
+  await expect(edited).toHaveCount(1);
+  await edited.hover();
+  await edited.getByRole("button", { name: "Delete", exact: true }).click();
+  await bo.button("Delete message").click();
+  await expect(edited).toHaveCount(0);
+  await expect(thread.inChannel("Final answer")).toHaveCount(0);
+  await ana.doesNotSee("Final answer");
+});
+
+test("seeing a deleted edit does not read the message below it", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await bo.say("Keep this edit");
+  await ana.sees("Keep this edit");
+  await edit(bo, "Keep this edit", "Still writing");
+  await remove(ana, "Keep this edit");
+  await expect(main(bo)).toContainText("This message was deleted while");
+  await bo.page.evaluate(() => {
+    document.hasFocus = () => false;
+  });
+  await ana.say(`${"Long answer\n".repeat(80)}Last line`);
+  const end = bo.page.getByText(/Last line/).last();
+  await expect(end).toBeVisible();
+  const newLink = bo.page.getByRole("link", { name: "# general New" });
+  await expect(newLink).toBeVisible();
+  await bo.page.evaluate(() => {
+    scrollTo(0, 0);
+    document.hasFocus = () => true;
+    window.dispatchEvent(new Event("focus"));
+  });
+  await expect(box(bo)).toBeInViewport();
+  await expect(bo.button("Go to new messages")).toHaveCount(0);
+  await expect(newLink).toBeVisible();
+  await bo.page.evaluate(() => scrollTo(0, document.body.scrollHeight));
+  await expect(newLink).toHaveCount(0);
+});
