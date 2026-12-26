@@ -24,19 +24,24 @@ function Where({ version }: { version: string }) {
     return (
       <>
         <p>
-          There is no download yet. You can build it on your computer with{" "}
+          There is no download yet. With Git and{" "}
           <a
             href="https://go.dev/dl/"
             target="_blank"
             rel="noopener noreferrer"
           >
             Go
-          </a>{" "}
-          and Workngn's files. Ask the person who runs your server for them.
-          Then run this in the folder with these files:
+          </a>
+          , you can build it on your computer from the public code:
         </p>
         <pre className="computers-command">
-          <code>go build -o bin/workngn-runner ./cmd/runner</code>
+          <code>
+            {[
+              "git clone https://github.com/workngn/workngn.git",
+              "cd workngn",
+              "go build -o bin/workngn-runner ./cmd/runner",
+            ].join("\n")}
+          </code>
         </pre>
         <p>
           In every command, write the full path of that new file instead of{" "}
