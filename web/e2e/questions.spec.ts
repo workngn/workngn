@@ -1,10 +1,17 @@
 import { expect } from "@playwright/test";
 import type { RunQuestion } from "../src/asking";
 import { connectComputer, createAgent, fits } from "./agentPages";
+import { work } from "./agentRuns";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
 import type { Runner } from "./runner";
-import { main, openProject, startProject, title } from "./ticketing";
+import {
+  description,
+  main,
+  openProject,
+  startProject,
+  title,
+} from "./ticketing";
 
 const card = (person: Person) =>
   person.page.getByRole("region", { name: /^Claude (asks|wants)/ });
@@ -483,4 +490,35 @@ test("Ana keeps her draft when she answers on another page and Claude asks again
   await expect(main(ana)).toContainText("You answered: My second answer");
   await expect(main(ana)).toContainText("“Half an answer”");
   laptop.letAgentFinish();
+});
+
+test("a ticket edit warns Ana while Claude waits for an answer or works", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await startTeam(open);
+  const laptop = newRunner();
+  laptop.letAgentAsk();
+  await startClaude(ana, laptop);
+  await expect(card(ana)).toBeVisible(slowStart);
+  const notice =
+    "The ticket changed since Claude started, and Claude doesn't know that. To tell it, write in the thread and choose “Send to Claude” there.";
+  async function edit(text: string) {
+    await ana.button("Edit title and description").click();
+    await description(ana).fill(text);
+    await ana.button("Save changes").click();
+    await expect(ana.button("Edit title and description")).toBeVisible();
+  }
+  await edit("Only on Tuesday");
+  await expect(work(ana)).toContainText(notice);
+  await edit("");
+  await expect(work(ana)).not.toContainText(notice);
+  await card(ana).getByRole("radio", { name: "The older one" }).check();
+  await ana.button("Answer Claude").click();
+  await expect(work(ana)).toContainText("It works on this ticket now.");
+  await edit("Only on Friday");
+  await expect(work(ana)).toContainText(notice);
+  laptop.letAgentFinish();
+  await expect(work(ana)).toContainText("It says that it has finished.");
+  await expect(work(ana)).not.toContainText(notice);
 });

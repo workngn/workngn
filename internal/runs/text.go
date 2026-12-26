@@ -160,7 +160,9 @@ func (t Text) save(ctx context.Context, tx pgx.Tx, workspaceID, runID string) er
 // changed is true for a part of a run whose original isn't the same any more. The agent's instructions
 // belong to its owner, and changing them later is no reason to hide or to wait. A linked ticket also counts
 // as changed once somebody here can't see it any more.
-const changed = `(p.gone OR CASE p.kind
+const changed = `(p.gone OR ` + originalChanged + `)`
+
+const originalChanged = `CASE p.kind
 	WHEN 'title' THEN (SELECT md5(t.title) FROM tickets AS t WHERE t.id = runs.ticket_id) <> p.original
 	WHEN 'description' THEN (SELECT md5(t.description) FROM tickets AS t WHERE t.id = runs.ticket_id) <> p.original
 	WHEN 'answer' THEN p.message_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM messages AS m
@@ -172,11 +174,13 @@ const changed = `(p.gone OR CASE p.kind
 		WHERE m.workspace_id = runs.workspace_id AND m.id = p.message_id AND m.deleted_at IS NULL AND md5(m.text) = p.original)
 	WHEN 'linked' THEN NOT EXISTS (SELECT 1 FROM tickets AS t JOIN tickets AS o ON o.workspace_id = t.workspace_id AND o.id = p.linked_id
 		WHERE t.id = runs.ticket_id AND md5(` + linkedText + `) = p.original AND ` + tickets.SeenByAll + `)
-	ELSE false END)`
+	ELSE false END`
 
-// textChanged is true if a run must wait, because its ticket isn't the one that the starter saw. A changed
-// message is only left out.
-const textChanged = `EXISTS (SELECT 1 FROM run_parts AS p WHERE p.run_id = runs.id AND p.kind IN ('title', 'description') AND ` + changed + `)`
+// textChanged is true if the ticket isn't the one that the starter saw. A run that waits must not start then,
+// also if forget has emptied its copy. One that has begun knows the earlier text, so it's right again once
+// the ticket has that text back. A changed message is only left out.
+const textChanged = `EXISTS (SELECT 1 FROM run_parts AS p WHERE p.run_id = runs.id AND p.kind IN ('title', 'description')
+	AND ((runs.state = 'waiting' AND p.gone) OR ` + originalChanged + `))`
 
 // goneHow says what happened to the original of such a part.
 const goneHow = `CASE WHEN NOT ` + changed + ` THEN '' WHEN p.message_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM messages AS m

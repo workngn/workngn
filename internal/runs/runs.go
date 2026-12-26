@@ -168,7 +168,7 @@ type Shown struct {
 	ComputerName           string     // empty until one takes it
 	NeedsFolder            bool       // it waits, because nobody approved a folder on the agent's computer
 	ComputerChanged        bool       // it waits, because the agent moved to another computer than the one in the starter's yes
-	TextChanged            bool       // it waits, because the ticket has another text than the starter saw
+	TextChanged            bool       // the ticket has another text than the starter saw. A run that waits doesn't start then
 	PausedUntil            *time.Time // it waits, because the agents on that computer have reached its limit for today
 	OwnerID, OwnerName     string     // of the computer that has it. Only they can merge its work
 	Accepted               *Acceptance
@@ -188,7 +188,7 @@ var selectShown = strings.Replace(selectRuns, "FROM runs", `, (SELECT name FROM 
 		state = 'waiting' AND EXISTS (SELECT 1 FROM agents AS a JOIN computers AS c ON c.id = a.computer_id
 			WHERE a.id = runs.agent_id AND c.disconnected_at IS NULL AND NOT `+fmt.Sprintf(approved, "a.computer_id", "runs.project_id")+`),
 		state = 'waiting' AND `+computerChanged+`,
-		state = 'waiting' AND `+textChanged+`,
+		state IN ('waiting', 'working', 'paused') AND `+textChanged+`,
 		CASE WHEN state = 'waiting' OR state = 'paused' AND `+answered+` THEN (SELECT c.paused_until FROM agents AS a JOIN computers AS c ON c.id = a.computer_id
 			WHERE a.id = runs.agent_id AND c.disconnected_at IS NULL AND c.paused_until > now()) END,
 		coalesce((SELECT user_id::text FROM computers WHERE id = runs.computer_id), ''),

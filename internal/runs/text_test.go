@@ -139,3 +139,33 @@ func TestAChangedTicketWaits(t *testing.T) {
 		t.Errorf("%+v, %v", list, err)
 	}
 }
+
+func TestTicketTextAfterStart(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	run := w.working()
+	check := func(want bool) {
+		t.Helper()
+		list, err := w.runs.OfTicket(t.Context(), w.acme, w.ana, run.TicketID)
+		if err != nil || len(list) != 1 || list[0].TextChanged != want {
+			t.Errorf("want TextChanged %t, got %+v, %v", want, list, err)
+		}
+	}
+	check(false)
+	w.exec("UPDATE tickets SET description = 'Use blue' WHERE id = $1", run.TicketID)
+	check(true)
+	if err := w.runs.forget(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	w.exec("UPDATE tickets SET description = '' WHERE id = $1", run.TicketID)
+	check(false)
+	if _, err := w.runs.Pause(t.Context(), w.laptop, run.ID, stretch(1, 2), which); err != nil {
+		t.Fatal(err)
+	}
+	w.exec("UPDATE tickets SET title = 'Use green' WHERE id = $1", run.TicketID)
+	check(true)
+	if _, err := w.stop(t.Context(), w.ana, run.ID); err != nil {
+		t.Fatal(err)
+	}
+	check(false)
+}

@@ -10477,7 +10477,9 @@ components:
           description: It waits, because the agent moved to another computer after the starter's yes
           type: boolean
         textChanged:
-          description: It waits, because someone changed the title or the description after the starter's yes
+          description: >
+            Someone changed the title or the description after the starter's yes. A run that waits doesn't
+            start because of it. One that has begun works with the earlier text
           type: boolean
         pausedUntil:
           description: It waits until then, because the agents on its computer have reached the limit for a day
