@@ -97,3 +97,23 @@ test("inside the app, another computer still connects with a code", async ({
   await expect(ana.heading("Connect a computer")).toBeFocused();
   await expect(ana.page.getByLabel("Code")).toBeVisible();
 });
+
+test("an app that cannot connect here still offers the terminal steps", async ({
+  open,
+}) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await ana.page.addInitScript(() => {
+    (
+      window as unknown as { __TAURI_INTERNALS__: unknown }
+    ).__TAURI_INTERNALS__ = {
+      invoke: async () => ({ connected: false, canConnect: false }),
+    };
+  });
+  await openConnect(ana);
+  await expect(ana.heading("Connect a computer")).toBeFocused();
+  await expect(ana.button("Connect this computer")).toHaveCount(0);
+  await expect(main(ana)).toContainText("workngn-runner connect");
+  await expect(ana.page.getByLabel("Code")).toBeVisible();
+});

@@ -37,10 +37,10 @@ The app looks for a new version when it opens and once a day, and downloads it. 
 
 ## Set it up
 
-For yourself alone, choose "Use it on this computer" and follow [Workngn on your own computer](/docs/own-computer/). One click is enough, because the app takes your name from this Mac. If the app asks for an address right away and has no "Back" button, it can only connect to another server.
+For yourself alone, choose "Use it on this computer" and follow [Workngn on your own computer](/docs/own-computer/). The app uses your name from this Mac if it can. If the app asks for an address right away and has no "Back" button, it can only connect to another server.
 
-1. For a team, choose "Connect to another server". At "Where is your workspace?" paste the invite link that somebody sent you, or enter the address that you open in your browser. It must start with `https`, unless the server runs on this Mac, for example at `localhost`.
-2. Sign in as you do in the browser. The app remembers the address and keeps you signed in.
+1. For a team, choose "Connect to another server". At "Where is your workspace?" paste your invite link or enter the address from your browser. Choose "Continue". The app assumes HTTPS for a team server. It accepts HTTP only for this Mac, for example at `localhost`.
+2. Sign in as in your browser. The app remembers the address. After 30 days without use, sign in again.
 3. At the first notification, the Mac asks whether Workngn may show them. Allow it if you want them.
 
 "Switch Server…" in the "Workngn" menu lists this computer and the servers that you have opened before, and you stay signed in on each. "Switch server" in the menu behind your name does the same. "Remove" only takes a server out of the list, and deletes nothing on it.
@@ -53,31 +53,31 @@ If nothing answers at an address of this Mac any more, the app shows the first p
 
 You need this only to prepare your own agents. "What is missing in this version" below says what they can't do yet.
 
-1. In the app, open "Computers" in the workspace, choose "Connect a computer" and then "Connect this computer".
-2. The app asks in its own window. Choose "Connect computer" only if it shows your own email address, or your own name if your account has only a name.
+1. In the app, open "Computers" in the workspace, choose "Connect a computer" and then "Connect this computer". If you see "Code" instead, check "This Computer…" before you try to connect again.
+2. The app asks in its own window. Choose "Connect computer" only if it shows your own email address, or your own name if your account has only a name. If you said no by mistake, choose "Try again" in the workspace.
 
 "This Computer…" in the "Workngn" menu shows the connection. "Check programs" there tells you whether the app found Git and Claude Code. Claude Code stays "Not ready", because this version can't use it yet.
 
-"Coding tools" on the same page lists the AI programs on this computer. Agents can use only the ones that you connect. Before each one, the app tells you which company reads your project and what a run can cost.
+"Coding tools" under "Check programs" lists the AI programs on this computer. Agents can use only the ones that you connect. Before each one, the app tells you which company reads your project and what a run can cost.
 
-To disconnect the computer, open "Computers" in the workspace. You can connect it again later.
+To disconnect, open "Computers" in the workspace, choose "Disconnect" beside your computer and confirm with "Disconnect". When you connect again, allow your folders and set their rules again. Your limits stay.
 
 ## Choose folders for agents
 
-You can already decide what agents may do later. Choose "This Computer…" and then "Folders for agents". The list shows the projects that you can see.
+You can already decide what agents may do later. Choose "This Computer…" and then "Folders for agents". The list shows the projects that you can see. If the app can't load them, it shows only folders you already allowed. Check the connection and reopen the list.
 
 1. Choose "Choose folder…" beside a project, and pick the top folder of its Git project.
 2. Read what the app shows. Agents work in a copy of the folder, but **programs from the project can do everything on this computer that you can do.** The app also names who else can use an agent here.
-3. Choose "Allow folder" if you agree.
+3. Choose "Allow folder" if you agree. Look for the path beside the project. If you see a problem instead, check the path and choose the top folder again.
 
 Then you can set:
 
-- **Rules for each folder.** "Rules…" sets which commands an agent may run, whether people may read the changed code, and whether it may ask you for one more command.
-- **Limits for this computer.** "Limits…" sets how long one run may work, what it may cost, and what all runs of a day may cost together.
+- **Rules for each folder.** "Rules…" sets which commands an agent may run, whether people may read the changed code, and whether it may ask you for one more command. Choose "Continue", review the rules and choose "Save rules".
+- **Limits for this computer.** "Limits…" sets minutes and estimated cost per run, and estimated cost per day across projects. Your bill can differ. Choose "Save limits".
 
 If somebody changes these in a terminal while the window is open, saving doesn't replace them. The window shows what counts now, and you decide again.
 
-"Remove folder…" takes your yes back. The folder itself stays as it is. You can also remove it on the agent's page. To allow a folder or change rules or limits, use the app's own windows or [the runner](/docs/runner/) in a terminal. A page from the server can't do it.
+"Remove folder…" asks first. Choose "Remove folder" to take back your approval. The folder itself stays as it is. You can also remove it on the agent's page. To allow a folder or change rules or limits, use the app's own windows or [the runner](/docs/runner/) in a terminal. A page from the server can't do it.
 
 [Agents](/docs/agents/) says more about keys and costs, and [the runner](/docs/runner/) says what to know about Kimi before a later version can use it.
 
@@ -87,17 +87,17 @@ If somebody changes these in a terminal while the window is open, saving doesn't
 | ----------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Close the window  | The app stays open. Notifications still come, and this computer stays online. A click on the icon in the Dock brings the window back |
 | Quit the app      | Notifications from the app stop, and this computer goes offline. Your folders, rules and limits stay saved                           |
-| Let the Mac sleep | This computer goes offline until the Mac wakes up                                                                                    |
+| Let the Mac sleep | This computer goes offline until the Mac wakes up |
 | Restart the Mac   | Open the app again. It doesn't start by itself                                                                                       |
 
 If an agent is working when you quit, the app asks first. Quitting then stops the agent and keeps what it has done so far. If you shut down or restart the Mac, the app doesn't ask.
 
 ## What is missing in this version
 
-- **Work by agents.** You can connect the computer and choose folders, rules and limits. A run that you start waits. Nobody has done a real one with this app yet, so this guide doesn't say how it looks.
+- **Work by agents.** You can connect the computer and choose folders, rules and limits. A run that you start waits, because this version can't start Claude Code yet.
 - **A key.** The app can't save one for Claude Code or Kimi yet. Never paste a key anywhere else in Workngn for this.
 ::: without mac
-- **A download.** It comes once Apple has checked the app. Until then, an app that you build yourself isn't signed, and on another Mac you have to allow it in System Settings.
+- **A download.** It comes once Apple has checked the app. If you build the app yourself, another Mac may ask you to allow it in System Settings.
 - **Updates.** The app that you build doesn't update itself. "Updates…" in the "Workngn" menu says so.
 :::
 

@@ -6,7 +6,7 @@ group: workspace
 order: 7
 ---
 
-The runner, `workngn-runner`, is a small program on your own computer. It connects the computer to a workspace. This version can't start Claude Code yet. It runs on macOS and Linux.
+The runner, `workngn-runner`, is a small program on your own computer. It connects the computer to a workspace. This version can't start Claude Code yet. The commands below work on macOS and Linux unless marked otherwise. Replace names in angle brackets before you run them.
 
 ::: without runner
 **There is no download yet.** With Git and [Go](https://go.dev/dl/) 1.27.5 or newer, you can build it from the public code:
@@ -25,7 +25,7 @@ Without a download, go on with [Connect a computer](/docs/agents/). To update, g
 
 ## Choose the file
 
-The file must match your server's version. If you don't know that version, ask the person who runs the server. The name ends with your system:
+Choose the version of your server. Ask the person who runs it if you're unsure. The name ends with your system:
 
 | Computer                            | The name ends with   |
 | ----------------------------------- | -------------------- |
@@ -54,13 +54,13 @@ It must say "OK" after the file's name. If it doesn't, don't use the file.
    cd workngn-runner-0.1.0-macos-arm64
    ```
 
-2. Only on a Mac: the first start needs the internet, because macOS asks Apple whether it has checked the runner. If the notes of the version say that macOS refuses the runner, remove the browser's quarantine mark after you have checked the file. "No such xattr" means that there was none:
+2. Only on a Mac: the first start needs the internet, because macOS asks Apple whether it has checked the runner. If the release notes say macOS refuses it, check the file first, then remove the browser's quarantine mark. "No such xattr" means there was none:
 
    ```
    xattr -d com.apple.quarantine workngn-runner
    ```
 
-3. Put it where every terminal finds it. This asks for your computer's password:
+3. Install it in `/usr/local/bin`. This asks for your computer's password. If your terminal can't find it there, use `/usr/local/bin/workngn-runner` for each command:
 
    ```
    sudo mkdir -p /usr/local/bin
@@ -75,15 +75,15 @@ Run the runner itself as yourself, never with `sudo`.
 
 ## Linux
 
-Agents that use Claude Code need the `bubblewrap` and `socat` packages. Run `workngn-runner check` to see what's missing.
+Claude Code needs `bubblewrap` and `socat`. Run `workngn-runner check` again after you install Claude Code. If it isn't found, the check won't tell you about missing packages.
 
-**If it says that this system doesn't let bubblewrap start:** Ubuntu 24.04 and later stop it with AppArmor, until you allow it once. The [guide of Claude Code](https://code.claude.com/docs/en/sandbox-troubleshooting#add-an-apparmor-profile-for-bubblewrap) has the commands. They let only bubblewrap through, so you don't need to switch the protection off for every program. In a container, bubblewrap often can't start at all. Use a real or a virtual computer there.
+**If the system won't let bubblewrap start:** Ubuntu 24.04 and later stop it with AppArmor, until you allow it once. The [Claude Code guide](https://code.claude.com/docs/en/sandbox-troubleshooting#add-an-apparmor-profile-for-bubblewrap) explains how to allow only bubblewrap, so don't switch the protection off for every program. In a container you may need to switch to a real or virtual computer.
 
 The runner needs a home folder it can write to. It also needs to see the list of all running programs in `/proc`. Some servers hide part of that list.
 
-To connect a server without a desktop, log in over SSH in a terminal. In a browser on another computer, open "Computers" and choose "Connect a computer". Run the page's command in the SSH terminal. Enter the code in the browser and confirm the computer. Check your email address in the terminal before you type `yes`.
+To connect a server without a desktop, log in over SSH. In a browser on another computer, open "Computers" and choose "Connect a computer". Run the page's command over SSH. Enter the code in the browser, choose "Check code", check the computer and choose "Connect computer". Check your email address and workspace in the terminal before you type `yes`.
 
-The runner stops when you close the SSH connection, and an agent that works then is stopped too. Its work stays. To keep the runner online after you leave, start it inside `tmux` or `screen`.
+The runner normally stops when you close the SSH connection, and an agent that works then is stopped too. Its work stays. To keep the runner online after you leave, start it inside `tmux` or `screen`.
 
 You need to answer in a terminal for the first connection and each time you approve a folder or a tool.
 
@@ -91,19 +91,19 @@ After a restart, run `workngn-runner run` under the same account. Keep `HOME` an
 
 ## Let your agents use a program
 
-Agents can't work yet, but you can prepare this. [Connect your computer](/docs/agents/) before you add a tool. A program on your computer can be a tool for your own agents, if it speaks MCP and needs no key:
+[Connect your computer](/docs/agents/) first. You can prepare an MCP program that needs no key for your own agents. Replace the path below with the program's full path and add any arguments after it:
 
 ```
-workngn-runner tools add Notes /path/to/program its arguments
+workngn-runner tools add Notes "/path/to/program"
 ```
 
 It shows the full path and every argument, and asks before it starts the program. **The program works with all your rights,** so add only what you trust. If Workngn itself runs on this same Mac, the program can't open its messages and can't use Docker or other programs for containers. It also can't change what your terminal and your sign-in start, such as `.zshrc`. It can still change other files that you start later, such as Git hooks, and those then reach your messages too. For all of these, run Workngn on [a server of your own](/docs/install/), on another computer. Everything it can do needs your approval at first.
 
-Run `workngn-runner tools` to list programs and `workngn-runner tools show <name>` to see one program's actions. To change one action, run `workngn-runner tools set <name> <action> <level>`. Replace `<name>` and `<action>` with the names from the list. For `<level>`, choose `allowed`, `approval` or `blocked`.
+Run `workngn-runner tools` to list programs and `workngn-runner tools show <name>` to see one program's actions. Both `show` and `set` start the program to check its actions. To change one action, run `workngn-runner tools set <name> <action> <level>`. Replace `<name>` and `<action>` with the names from the list. For `<level>`, choose `allowed`, `approval` or `blocked`. For `allowed`, read the warning and type `yes` to confirm.
 
-If an action needs approval, run `workngn-runner rules <project> --change` after you approve the project's folder. Replace `<project>` with the project's prefix. Say yes when the runner asks if the agent may ask for a command outside your list. Otherwise the runner refuses the action.
+If an action needs approval, run `workngn-runner rules <project> --change` after you approve the project's folder. Replace `<project>` with the project's prefix. Say yes when the runner asks if the agent may ask for a command outside your list. Check the new rules and type `yes` again to save. Without approval on the page the runner refuses the action.
 
-Then turn the tool on for an agent, on the agent's page. It works only in runs that you start, and not for tickets in private channels. If the program changes, also by an update, it's off until you add it again with the same name.
+Then turn the tool on for an agent, on the agent's page. It works only in runs that you start, and not for tickets in private channels. If the program changes, also by an update, it's off until you add it again with the same name. At the same path, unchanged actions keep their settings.
 
 ## If a runner command stops
 
@@ -114,26 +114,26 @@ Run `workngn-runner help` for the commands. Replace `<address>` with your server
 | This computer isn't connected to a workspace. | Run: `workngn-runner connect <address>`. |
 | Can't reach the server. | Check the address and your network connection. |
 | This computer doesn't trust the server's certificate. | Check the address and this computer's date, or ask the person who runs the server. |
-| This computer was disconnected. | To connect it again, run: `workngn-runner connect <address>`. |
+| This computer was disconnected. | If `status` still shows the old connection, run `workngn-runner disconnect`. Then run `workngn-runner connect <address>`. |
 | This runner and the server don't understand each other. | Update the older one. |
 | The runner can't use its settings folder. | Check that you can read and write there. |
 | The runner is already open in another window. | Use that one, or press Ctrl+C in it and try again. |
 | Input ended before Enter, so nothing was changed. | Run the command again and answer in the terminal. |
 
-If a folder moved, check its new location. Run `workngn-runner allow APP <folder>` with the project's prefix and the top folder of the Git project.
+If a folder moved, check its new location. Run `workngn-runner allow APP '<folder>'` with the project's prefix and the full path to the top folder of the Git project. Check the rules again after a move.
 
-`status` shows the saved connection. It doesn't ask the server. If `run` loses the connection, it keeps trying. If `disconnect` can't reach the server, check "Computers" in the workspace and disconnect the computer there if it's still listed.
+`status` reads the saved connection without asking the server. If the last answer never arrived, run `workngn-runner connect <address>` again with the same address. `run` retries temporary connection failures.
 
-For scripts: answers go to standard output and problems to standard error. The runner returns 0 for success, 1 for a failed command and 2 for wrong use.
+For scripts: answers go to standard output and errors to standard error. Exit codes are 0 for success, 1 for failure and 2 for wrong use. Read the output too. A completed `check` can list problems and `disconnect` can warn that the server didn't confirm, both with 0.
 
 ## Kimi, in a later version
 
-**Agents can't work with Kimi yet.** No version of the runner can start it, and the commands below don't work today. `workngn-runner check` may say that it found Kimi on your computer, and that is all. Once a version can start it, it goes like this:
+**This runner can't start Kimi.** `workngn-runner check` may say it found Kimi. The steps below are for a future version with Kimi enabled:
 
 1. **Decide whether Moonshot AI may have it.** Everything that an agent with Kimi reads goes to that company, such as the ticket and the project's code. What you send may be used to improve and train the services of Moonshot AI. If that isn't all right for a project, don't allow Kimi there.
 2. **Save a key.** It must be one of the [Kimi Open Platform](https://platform.kimi.ai). One of a Kimi subscription doesn't work. Every run costs money on it, also a run that somebody else starts with an agent you share. You enter it with `workngn-runner kimi key`, or in the Mac app under "Programs for agents". Never write it into a command.
 3. **Say yes for this computer,** with `workngn-runner coding-tools connect kimi`. In the app, it's under "Coding tools".
-4. **Say yes for each project,** with `workngn-runner rules APP --change`. In the app, it's under "Rules…" beside the folder.
+4. **Say yes for each project** after you allow its folder. Run `workngn-runner rules APP --change`, answer yes for Kimi and confirm the new rules. In the app, it's under "Rules…" beside the folder.
 
 The first version with Kimi can't do everything that is planned for Claude Code:
 
@@ -149,14 +149,14 @@ On a Mac with [a Workngn of its own](/docs/own-computer/), Kimi and its commands
 
 ## Other commands
 
-Start each command with `workngn-runner`. Replace `APP` with your project's prefix.
+Start each command with `workngn-runner`. Replace `APP` with your project's prefix and leave out the square brackets around an optional name.
 
 | Command                  | What it does                                                          |
 | ------------------------ | --------------------------------------------------------------------- |
 | `folders`                | List and check the folders you approved.                              |
 | `forbid APP`             | Take back your approval for the folder. No new work starts there.     |
 | `copies --remove <copy>` | Delete a copy by name. Run `copies` first and keep any work you need. |
-| `rules` or `rules APP`   | Show this computer's limits or the project's rules.                   |
+| `rules` or `rules APP`   | Show this computer's limits or the project's rules. Edit with `rules --change` or `rules APP --change`. |
 | `tools remove <name>`    | Remove a tool from the list. The program stays on your computer.      |
 | `coding-tools`           | See which coding tools the runner found and which are connected.      |
 | `coding-tools connect [name]` | Ask to connect one ready tool, or each in turn if you leave out the name. |
@@ -169,11 +169,11 @@ Start each command with `workngn-runner`. Replace `APP` with your project's pref
 
 1. In the runner's window, press Ctrl+C.
 2. Get the new version as above. It takes the place of the old one.
-3. Run `workngn-runner run`. The computer needs no new code.
+3. Run `workngn-runner run` under the same account. With a saved connection you need no new code.
 
 ## Remove
 
-1. Press Ctrl+C in the runner's window, and run `workngn-runner disconnect`. If the server didn't answer, open "Computers" in Workngn. If the computer is still there, disconnect it there too.
+1. Press Ctrl+C in the runner's window, and run `workngn-runner disconnect`. If the server did not confirm, open "Computers" in Workngn. If the computer is still there, choose "Disconnect" and confirm. Disconnecting forgets folder approvals and their rules. The computer's limits stay.
 2. Run `workngn-runner copies`. It shows whether agents left copies of your projects, with work that you may still need.
-3. Delete the program. If you installed it as above, that's `sudo rm /usr/local/bin/workngn-runner`.
+3. Delete the program. If you installed it in `/usr/local/bin`, run `sudo rm /usr/local/bin/workngn-runner`.
 4. Its settings are in a folder with the project's older name: `~/Library/Application Support/workbench-runner` on a Mac, and `~/.config/workbench-runner` on Linux. If you set `XDG_CONFIG_HOME` on Linux, look for `workbench-runner` there instead. Delete that folder if you want them gone too. The desktop app uses the same one, so keep it if you have the app.
