@@ -303,13 +303,14 @@ export function TagChoice(props: {
  * the word of its color; the chosen one is pressed.
  */
 export function TagColorChoice(props: {
+  disabled?: boolean;
   /** What the group is called, like "Color". */
   name: string;
   value: TagColor;
   onChange: (color: TagColor) => void;
 }) {
   return (
-    <fieldset className="w-tag-colors">
+    <fieldset disabled={props.disabled} className="w-tag-colors">
       <legend className="w-field-label">{props.name}</legend>
       {(Object.keys(tagColors) as TagColor[]).map((color) => (
         <button

@@ -9,9 +9,11 @@ import {
   Icon,
   Label,
   LinesChanged,
+  Note,
   PersonSign,
   SendButton,
 } from "./design";
+import { useSaveChoice } from "./SaveFeedback";
 import type { ExampleDecision, Workspace, Workspaces } from "./workspaces";
 import "./changes.css";
 import "./example.css";
@@ -222,18 +224,19 @@ function Decision(props: Props) {
     moved.current = false;
   }, [decided]);
 
-  const decide = (decision: ExampleDecision) => ({
-    async send() {
+  const { pending, choose, status, problem } = useSaveChoice(
+    async (decision: ExampleDecision) => {
       const result = await api.decideExample(workspace.id, decision);
       if (!result.ok) onStale();
+      else {
+        moved.current = true;
+        setAgain(false);
+        onSaved({ ...workspace, example: decision });
+      }
       return result;
     },
-    onDone() {
-      moved.current = true;
-      setAgain(false);
-      onSaved({ ...workspace, example: decision });
-    },
-  });
+    "once",
+  );
   const onward = (
     <p>
       {decided ? "Now start" : "Or start"} with your own work.{" "}
@@ -275,11 +278,19 @@ function Decision(props: Props) {
         Read what changed. Nothing counts as done until a person says so.
       </p>
       <Buttons>
-        <SendButton kind="main" {...decide("accepted")}>
+        <Button
+          kind="main"
+          aria-disabled={!!pending}
+          onClick={() => choose("accepted")}
+        >
           Accept result
-        </SendButton>
-        <SendButton {...decide("sent_back")}>Send back</SendButton>
+        </Button>
+        <Button aria-disabled={!!pending} onClick={() => choose("sent_back")}>
+          Send back
+        </Button>
       </Buttons>
+      {status}
+      {problem && <Note kind="problem">{problem}</Note>}
       {onward}
     </div>
   );

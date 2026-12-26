@@ -24,6 +24,7 @@ import { FormattedText } from "./FormattedText";
 import type { Live } from "./live";
 import { Meanwhile } from "./Meanwhile";
 import type { MemberList, Members } from "./members";
+import { useSaveFeedback } from "./SaveFeedback";
 import { showHidden } from "./showHidden";
 import { canStart } from "./starts";
 import {
@@ -80,6 +81,7 @@ function Choice(props: {
   children: ReactNode;
 }) {
   type Picked = { value: string; word: string; again?: true };
+  const feedback = useSaveFeedback();
   const next = useRef<Picked>(undefined);
   const field = useRef<HTMLSelectElement>(null);
   const mine = useRef(false); // from the choice of this person until the ticket has it
@@ -112,7 +114,8 @@ function Choice(props: {
     setProblem("");
     if (busy.current) return;
     busy.current = true;
-
+    feedback.begin();
+    let saved = false;
     while (next.current !== undefined) {
       const wanted: Picked = next.current;
       const before = known.current;
@@ -130,6 +133,8 @@ function Choice(props: {
         }
       }
       if (!result || result.ok) result = await props.save(wanted.value);
+      saved = result.ok;
+      if (!result.ok && next.current) feedback.refused(result.message);
       if (!result.ok && !next.current && known.current === before) {
         if (result.unreachable) setRetry(wanted);
         else {
@@ -142,6 +147,7 @@ function Choice(props: {
         }
       }
     }
+    feedback.finish(saved);
     busy.current = false;
     setChosen(undefined);
   }
@@ -176,6 +182,7 @@ function Choice(props: {
       >
         {props.children}
       </ChoiceField>
+      {feedback.status}
       {retry && (
         <Button
           onClick={() => {

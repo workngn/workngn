@@ -5,11 +5,13 @@ import {
   createInvitations,
   type InvitationList,
   inviteLink,
+  type NewInvitation,
   opensOnlyHere,
 } from "./invitations";
 import type { Live } from "./live";
 import { keepsTrying } from "./NotLoaded";
 import { unreachable } from "./replies";
+import { formSave } from "./SaveFeedback";
 import { useAnswer } from "./useAnswer";
 import { useRowFocus } from "./useRowFocus";
 import { useSubmit } from "./useSubmit";
@@ -58,8 +60,8 @@ export function InvitePeople(props: Props) {
     (button) => button.focus(),
   );
 
-  const { busy, problem, submit } = useSubmit(
-    (text) => api.create(workspaceId, text("welcome")),
+  const { busy, problem, submit, blocked } = useInvite(
+    (welcome) => api.create(workspaceId, welcome),
     ({ invitation, code }) => {
       setExpanded(true);
       setCreated({
@@ -77,6 +79,17 @@ export function InvitePeople(props: Props) {
         ],
       }));
     },
+    () => {
+      setExpanded(true);
+      setCreated(undefined);
+      reload();
+    },
+  );
+  const newLink =
+    created && list.some((one) => one.id === created.id) ? created : undefined;
+  const saving = formSave(
+    busy,
+    newLink && !problem ? "Invite link created." : undefined,
   );
 
   async function cancel(id: string) {
@@ -107,18 +120,22 @@ export function InvitePeople(props: Props) {
   }
 
   return (
-    <section className="invite" data-folded={list.length > 0 && !expanded}>
+    <section
+      className="invite"
+      data-folded={list.length > 0 && !expanded && !busy}
+    >
       <h2 ref={heading}>
         {list.length > 0 ? (
           <>
             <span className="invite-title">Invite people</span>
             <Button
               className="invite-toggle"
-              aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
+              aria-expanded={expanded || busy}
+              aria-disabled={busy}
+              onClick={() => !busy && setExpanded(!expanded)}
             >
               Invite people{" "}
-              <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+              <span aria-hidden="true">{expanded || busy ? "−" : "+"}</span>
             </Button>
           </>
         ) : (
@@ -131,15 +148,17 @@ export function InvitePeople(props: Props) {
       </p>
       <OnlyHere />
       <form onFocus={() => setExpanded(true)} onSubmit={submit}>
-        <Welcome hint="One sentence, if you like. They read it before they join." />
-        <Button type="submit" kind="main" aria-disabled={busy}>
+        <Welcome
+          readOnly={saving.readOnly}
+          hint="One sentence, if you like. They read it before they join."
+        />
+        <Button type="submit" kind="main" aria-disabled={busy || blocked}>
           Create invite link
         </Button>
+        {saving.status}
       </form>
       {problem && <Note kind="problem">{problem}</Note>}
-      {created && list.some((one) => one.id === created.id) && (
-        <NewLink key={created.id} link={created.link} />
-      )}
+      {newLink && <NewLink key={newLink.id} link={newLink.link} />}
       {result && !result.ok && (
         <Note kind="problem">
           The links that exist can't be shown. {keepsTrying(result.message)}
@@ -190,10 +209,17 @@ export const OnlyHere = () =>
   );
 
 /** Where whoever invites writes to the people who will open the link. */
-export const Welcome = ({ hint }: { hint: string }) => (
+export const Welcome = ({
+  hint,
+  readOnly,
+}: {
+  hint: string;
+  readOnly: boolean;
+}) => (
   <Field
     label="What should they know first?"
     hint={hint}
+    readOnly={readOnly}
     name="welcome"
     maxLength={200}
     autoComplete="off"
@@ -226,4 +252,28 @@ export function NewLink({ link, copyNow }: { link: string; copyNow?: true }) {
       </div>
     </Card>
   );
+}
+
+/** A missing reply may mean a working link whose code can never be shown again. */
+export function useInvite(
+  create: (welcome: string) => Promise<NewInvitation>,
+  done: (result: Extract<NewInvitation, { ok: true }>) => void,
+  check?: () => void,
+) {
+  const { busy, problem, submit } = useSubmit(async (text) => {
+    const result = await create(text("welcome"));
+    if (!result.ok && result.message === unreachable) check?.();
+    return result;
+  }, done);
+  const blocked = problem === unreachable;
+  return {
+    busy,
+    blocked,
+    problem: blocked
+      ? "No reply from the server. The invite link may already work. Check Invite links under Members and cancel any unwanted link. Reload Members to make another."
+      : problem,
+    submit: blocked
+      ? (event: React.FormEvent) => event.preventDefault()
+      : submit,
+  };
 }

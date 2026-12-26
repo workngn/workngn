@@ -42,6 +42,7 @@ import {
 import { CantShow, Loading } from "./NotLoaded";
 import { NotYet } from "./NotYet";
 import { notConnected, toolOn } from "./readiness";
+import { formSave } from "./SaveFeedback";
 import { goneWords } from "./secrets";
 import { useOpen } from "./useOpen";
 
@@ -210,7 +211,7 @@ function AgentForm(props: FormProps) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (agent?.archived) return;
+    if (agent?.archived || busy) return;
     // The computer they chose here is gone, and they have no other. The agent stays where it is.
     if (agent && !chosen) forms.takeSaved(key, "computerId");
     const done = await (agent ? forms.change(key) : forms.create(chosen));
@@ -416,6 +417,7 @@ function AgentForm(props: FormProps) {
                 ? "Save changes"
                 : "Create agent"}
           </Button>
+          {formSave(busy).status}
           <CancelChanges
             changed={changedAgent(typed, saved)}
             to={agent ? `${base}/agents/${agent.id}` : `${base}/agents`}

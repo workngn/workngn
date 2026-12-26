@@ -36,6 +36,7 @@ import { Sign } from "./QuickSwitcher";
 import { findPlaces, type Jump, lastPlaces, placesOf } from "./quickSwitch";
 import { RowLink } from "./RowLink";
 import { type Owner, remembered } from "./remembered";
+import { formSave } from "./SaveFeedback";
 import {
   addFound,
   addTickets,
@@ -66,6 +67,7 @@ import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useReturnToRow, useSavedList } from "./useListPlace";
+import { useOpen } from "./useOpen";
 import "./search.css";
 
 /** The field at the top of the menu. It opens the page of the search. */
@@ -525,6 +527,7 @@ function PlaceGroup(props: Props & { places: Jump[] }) {
   const { base, direct, places } = props;
   const navigate = useNavigate();
   const [problem, setProblem] = useState("");
+  const open = useOpen();
   const [starting, setStarting] = useState(false);
   if (places.length === 0) return null;
   /** Nobody else sees the conversation before its first message. */
@@ -533,6 +536,7 @@ function PlaceGroup(props: Props & { places: Jump[] }) {
     setStarting(true);
     setProblem("");
     const result = await direct.start([person]);
+    if (!open.current) return;
     setStarting(false);
     if (!result.ok) return setProblem(result.message);
     const { conversation } = result;
@@ -566,6 +570,7 @@ function PlaceGroup(props: Props & { places: Jump[] }) {
                   <button
                     type="button"
                     className="w-row"
+                    aria-disabled={starting}
                     onClick={() => person && start(person)}
                   >
                     {inside}
@@ -577,6 +582,7 @@ function PlaceGroup(props: Props & { places: Jump[] }) {
           })}
         </ul>
       </Card>
+      {formSave(starting).status}
       {problem && <Note kind="problem">{problem}</Note>}
     </div>
   );

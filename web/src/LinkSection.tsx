@@ -23,6 +23,7 @@ import type { Live } from "./live";
 import { newId } from "./messages";
 import type { Project } from "./projects";
 import { RowLink } from "./RowLink";
+import { useSaveChoice } from "./SaveFeedback";
 import { mostSigns } from "./search";
 import { addressOf, nameOf } from "./TicketPages";
 import {
@@ -35,6 +36,7 @@ import {
 import type { Ticket, Tickets } from "./tickets";
 import { assigneeWords, stages, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { useOpen } from "./useOpen";
 import "./linkSection.css";
 
 type Loaded = Extract<LinksResult, { ok: true }>;
@@ -80,6 +82,7 @@ export function LinkSection(props: Props) {
     [live, reload],
   );
   const [adding, setAdding] = useState(false);
+  const [linked, setLinked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   if (!result) return null;
   if (!result.ok)
@@ -111,16 +114,29 @@ export function LinkSection(props: Props) {
         <AddLink
           {...props}
           links={links}
-          onSaved={saved}
+          onSaved={(next) => {
+            setLinked(true);
+            saved(next);
+          }}
           onClose={() => {
             setAdding(false);
             heading.current?.focus();
           }}
         />
       )}
+      <span role="status" className="w-hidden-text">
+        {linked && "Ticket linked."}
+      </span>
       {!adding && !readOnly && (
         <Buttons>
-          <Button onClick={() => setAdding(true)}>Link a ticket</Button>
+          <Button
+            onClick={() => {
+              setLinked(false);
+              setAdding(true);
+            }}
+          >
+            Link a ticket
+          </Button>
         </Buttons>
       )}
     </section>
@@ -302,16 +318,42 @@ function AddLink(props: AddProps) {
 function NewSubTicket(props: AddProps & { title: string }) {
   const { ticket, title, api, create, onSaved } = props;
   const [id] = useState(newId);
+  const [created, setCreated] = useState<string>();
+  const open = useOpen();
+  const { pending, choose, status, problem } = useSaveChoice(
+    async (title: string) => {
+      let child = created;
+      if (!child) {
+        const result = await create(ticket.projectId, {
+          id,
+          title,
+          description: "",
+        });
+        if (!result.ok) return result;
+        child = result.ticket.id;
+      }
+      const linked = await api.add(ticket.id, "sub_ticket", child);
+      if (!linked.ok) {
+        setCreated(child);
+        return {
+          ok: false,
+          message: `“${title}” was created, but the link wasn't confirmed. ${linked.message}`,
+        };
+      }
+      if (open.current) onSaved(linked);
+      return linked;
+    },
+    "once",
+  );
   return (
-    <SendButton<Loaded>
-      send={async () => {
-        const draft = { id, title, description: "" };
-        const created = await create(ticket.projectId, draft);
-        return created.ok ? api.add(ticket.id, "sub_ticket", id) : created;
-      }}
-      onDone={onSaved}
-    >
-      Create “{title}” as a new sub-ticket
-    </SendButton>
+    <div className="w-send">
+      <Button aria-disabled={!!pending} onClick={() => choose(title)}>
+        {created
+          ? "Try linking again"
+          : `Create “${title}” as a new sub-ticket`}
+      </Button>
+      {status}
+      {problem && <Note kind="problem">{problem}</Note>}
+    </div>
   );
 }

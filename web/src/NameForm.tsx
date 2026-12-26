@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Button, Field, Note } from "./design";
 import { Meanwhile } from "./Meanwhile";
 import { nameProblem } from "./nameProblem";
+import { formSave } from "./SaveFeedback";
 import { useSubmit } from "./useSubmit";
 
 type Props<Success> = {
@@ -33,7 +34,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
     (text) => props.send(text("name"), from ?? startName),
     (result) => {
       props.onDone(result);
-      if (props.savedMessage) setSaved(typed?.trim());
+      setSaved(typed?.trim());
       setFrom(undefined);
       // What they typed in the meantime stays.
       if (startName !== undefined && box.current?.value === typed)
@@ -55,6 +56,10 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
     from !== startName &&
     typed.trim() !== startName;
   const confirmed = saved && saved === startName && !busy && !problem;
+  const saving = formSave(
+    busy,
+    confirmed ? (props.savedMessage ?? "Saved.") : undefined,
+  );
   function decide(choice: () => void) {
     choice();
     forget();
@@ -84,6 +89,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
       )}
       <Field
         ref={box}
+        readOnly={saving.readOnly}
         label={conflict ? "Your name for it" : "Name"}
         hint={props.hint}
         name="name"
@@ -106,14 +112,7 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
       >
         {props.button}
       </Button>
-      {props.savedMessage && (
-        <p
-          role="status"
-          className={confirmed ? "w-quiet w-small" : "w-hidden-text"}
-        >
-          {confirmed && props.savedMessage}
-        </p>
-      )}
+      {saving.status}
     </form>
   );
 }

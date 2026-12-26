@@ -29,6 +29,7 @@ import {
   ticketPlace,
   workspacePlaces,
 } from "./quickSwitch";
+import { formSave } from "./SaveFeedback";
 import {
   createSearch,
   mostSigns,
@@ -58,6 +59,9 @@ function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
   const button = useRef<HTMLButtonElement>(null);
   const goBack = useRef(() => {}); // to what had the focus
   const jump = useJump();
+  const { key } = useLocation();
+  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the page closes its picker, even with Back
+  useLayoutEffect(() => setOpen(false), [key]);
 
   // At once, because a phone only shows its keyboard as a direct answer to a tap.
   const show = useCallback((from: Element | null) => {
@@ -332,7 +336,7 @@ function WorkspaceWindow(
   const [problem, setProblem] = useState("");
   const [starting, setStarting] = useState(false);
   const closed = useRef(false);
-  useEffect(() => {
+  useLayoutEffect(() => {
     closed.current = false;
     return () => {
       closed.current = true;
@@ -363,6 +367,7 @@ function WorkspaceWindow(
   ].filter(Boolean);
   return (
     <JumpWindow
+      starting={starting}
       onClose={props.onClose}
       label="Jump to a channel, person, project or ticket"
       hint="A ticket's number works too, such as APP-12."
@@ -398,11 +403,13 @@ function JumpWindow(props: {
   places: Jump[];
   /** An answer is still missing. */
   looking?: boolean;
+  starting?: boolean;
   problem?: string;
   onPick: (place: Jump) => void;
   onClose: () => void;
 }) {
   const { typed, places, looking, onPick, onClose } = props;
+  const saving = formSave(!!props.starting);
   const id = useId();
   const box = useRef<HTMLDialogElement>(null);
   const field = useRef<HTMLInputElement>(null);
@@ -489,6 +496,7 @@ function JumpWindow(props: {
         </div>
         <input
           ref={field}
+          readOnly={saving.readOnly}
           id={id}
           // Not "text", because what stands here is nothing that anyone wants to keep.
           type="search"
@@ -515,6 +523,7 @@ function JumpWindow(props: {
             {props.hint}
           </p>
         )}
+        {saving.status}
         {props.problem && <Note kind="problem">{props.problem}</Note>}
         {places.length > 0 && (
           <>
