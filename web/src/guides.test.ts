@@ -40,6 +40,7 @@ const examples = [
   "If it doesn't start",
   "Offer https",
   "What is missing in this version",
+  "Choose folders for agents",
 ];
 
 function productLabels() {
@@ -79,6 +80,8 @@ function productLabels() {
       continue;
     const source = read(file)
       .replace(/^\s*\/\/.*$/gm, "")
+      // A beta has another name. The guides are about the stable app.
+      .replace(/"([^"\n]*)\{\}", channel::NAME/g, '"$1Workngn"')
       .replace(/\/\*[\s\S]*?\*\//g, "");
     const patterns = [/"([^"\n]+)"/g, /`([^`\n]+)`/g];
     if (/\.(tsx|html)$/.test(file)) patterns.push(/>([^<>]+)</g);
