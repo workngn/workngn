@@ -106,3 +106,11 @@ func TestNoCompanyKeyInACommand(t *testing.T) {
 		}
 	}
 }
+
+func TestHelpOmitsUnavailableKey(t *testing.T) {
+	for line := range strings.Lines(help()) {
+		if strings.HasPrefix(strings.TrimSpace(line), "key ") {
+			t.Errorf("help offers an unavailable command: %s", line)
+		}
+	}
+}
