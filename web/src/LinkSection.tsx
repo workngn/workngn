@@ -213,7 +213,7 @@ function Name(props: { ticket: Ticket; projects: Project[] }) {
       {project && (
         <span className="ticket-number">{nameOf(project, ticket)}</span>
       )}{" "}
-      {titleOf(ticket)}
+      <bdi>{titleOf(ticket)}</bdi>
     </span>
   );
 }

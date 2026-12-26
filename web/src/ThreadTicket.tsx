@@ -172,7 +172,7 @@ export function useThreadTicket(props: Props): {
           to={`${base}/${ticketPath(ticket.projectId, ticket.id)}`}
         >
           {project && `${ticketNumber(project.prefix, ticket.number)} `}
-          {titleOf(ticket)}
+          <bdi>{titleOf(ticket)}</bdi>
         </Link>
       </p>
     );

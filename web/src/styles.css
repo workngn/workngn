@@ -49,6 +49,12 @@ select,
 textarea {
   font-size: var(--w-size-field);
 }
+/* Arabic or Hebrew runs from right to left, each paragraph by its first letter. */
+.text,
+textarea,
+input:is([type="text"], [type="search"], :not([type])) {
+  unicode-bidi: plaintext;
+}
 button {
   cursor: pointer;
   font-size: 0.875rem;
@@ -453,7 +459,7 @@ h3 {
   margin-top: 0.5rem;
 }
 .message :is(ul, ol) {
-  padding-left: 1.75rem;
+  padding-inline-start: 1.75rem;
 }
 /* The files of a message are a list too, but not one that somebody wrote. */
 .message .w-files ul {
@@ -465,8 +471,8 @@ h3 {
   unicode-bidi: isolate; /* text around a link can't turn its name around */
 }
 .message blockquote {
-  padding-left: 0.75rem;
-  border-left: 3px solid var(--w-border);
+  padding-inline-start: 0.75rem;
+  border-inline-start: 3px solid var(--w-border);
 }
 .message blockquote > :first-child {
   margin-top: 0;

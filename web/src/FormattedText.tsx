@@ -20,6 +20,7 @@ type Props = {
 /**
  * A message with its formatting. It is read again only when its text changes. Signs that nobody could
  * see are written out only here, after the reading, so they never change the formatting.
+ * Each paragraph runs in the direction of its own words (see .text in styles.css), and so do lists.
  */
 export const FormattedText = memo((props: Props) => {
   const { text, mentions, me, tickets, plainLinks = false } = props;
@@ -79,16 +80,18 @@ function showBlock(block: Block, leaves: Leaves) {
             <p className="code-label">{showHidden(block.label)}</p>
           )}
           {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard must reach it to scroll long lines */}
-          <pre className="code" tabIndex={0}>
+          <pre className="code" dir="ltr" tabIndex={0}>
             <code>{showHidden(block.text)}</code>
           </pre>
         </>
       );
     case "quote":
-      return <blockquote>{showBlocks(block.blocks, leaves)}</blockquote>;
+      return (
+        <blockquote dir="auto">{showBlocks(block.blocks, leaves)}</blockquote>
+      );
     case "list":
       return (
-        <ul>
+        <ul dir="auto">
           {showAll(block.items, (item) => (
             <li>{showBlocks(item, leaves)}</li>
           ))}
@@ -99,7 +102,10 @@ function showBlock(block: Block, leaves: Leaves) {
         ...block.items.map((item) => item.number.length),
       );
       return (
-        <ol style={{ paddingLeft: `max(1.75rem, ${longest + 1}ch)` }}>
+        <ol
+          dir="auto"
+          style={{ paddingInlineStart: `max(1.75rem, ${longest + 1}ch)` }}
+        >
           {showAll(block.items, (item) => showNumbered(item, leaves))}
         </ol>
       );
@@ -130,7 +136,7 @@ function showPart(part: Inline, leaves: Leaves): ReactNode {
     case "italics":
       return <em>{showInline(part.parts, leaves)}</em>;
     case "code":
-      return <code>{showHidden(part.text)}</code>;
+      return <code dir="ltr">{showHidden(part.text)}</code>;
     case "mention":
       return leaves.mention(part);
     case "link":

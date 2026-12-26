@@ -1604,6 +1604,7 @@ a.w-mention:hover {
   margin: 0 calc(-1 * var(--w-gap-small)) 0 auto;
 }
 .w-ticket-title {
+  unicode-bidi: plaintext; /* in the direction of its own words */
   display: -webkit-box;
   overflow: hidden;
   border-radius: var(--w-corner-small);
@@ -2395,6 +2396,7 @@ a.w-file-row:hover {
   font-weight: var(--w-weight-strong);
 }
 .w-ticket-link-title {
+  unicode-bidi: plaintext;
   min-width: 0;
   max-width: 16rem;
   overflow: hidden;

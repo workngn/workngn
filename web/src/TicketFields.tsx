@@ -460,7 +460,7 @@ export function TicketTexts(props: TextsProps) {
           ref={startHere}
           aria-describedby={props.navigation ? "ticket-position" : undefined}
         >
-          {titleOf(ticket)}
+          <bdi>{titleOf(ticket)}</bdi>
         </h1>
         {props.navigation}
       </header>

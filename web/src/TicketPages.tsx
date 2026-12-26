@@ -416,7 +416,7 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
                       <span className="ticket-number">
                         {nameOf(project, ticket)}
                       </span>{" "}
-                      {titleOf(ticket)}{" "}
+                      <bdi>{titleOf(ticket)}</bdi>{" "}
                       <LabelTags ticket={ticket} labels={labels} short />
                     </span>
                   </ListRow>
