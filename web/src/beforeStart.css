@@ -1,0 +1,27 @@
+/* Hide the message only during the delay. Without animations it stays readable. */
+#before-start {
+  animation: show-start-help 0s 8s backwards;
+  max-width: 36em;
+  margin: 2em auto;
+  padding: 0 5%;
+  overflow-wrap: break-word;
+  font:
+    1.125rem / 1.5 system-ui,
+    sans-serif;
+}
+
+@keyframes show-start-help {
+  from {
+    visibility: hidden;
+  }
+}
+
+#before-start h1 {
+  font-size: 1.25em;
+  margin-bottom: 0.5em;
+}
+
+/* Only a browser with scripting off parses the paragraph inside noscript. */
+#before-start noscript:has(p) + p {
+  display: none;
+}
