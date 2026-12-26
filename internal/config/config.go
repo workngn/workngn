@@ -64,26 +64,26 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 	if config.ListenAddr == "" {
 		config.ListenAddr = "127.0.0.1:8080" // only this computer can connect
 	}
-	switch value := getenv("OPEN_SIGN_UP"); value {
+	switch getenv("OPEN_SIGN_UP") {
 	case "", "false":
 	case "true":
 		config.OpenSignUp = true
 	default:
-		return Config{}, fmt.Errorf("OPEN_SIGN_UP must be true or false, not %q", value)
+		return Config{}, errors.New("OPEN_SIGN_UP must be true or false")
 	}
 	var err error
 	if config.PublicURL, err = publicURL(getenv("PUBLIC_URL")); err != nil {
 		return Config{}, err
 	}
-	switch value := getenv("ONLY_PUBLIC_URL"); value {
+	switch getenv("ONLY_PUBLIC_URL") {
 	case "", "false":
 	case "true":
 		if config.PublicURL == "" {
-			return Config{}, errors.New("ONLY_PUBLIC_URL is true, but PUBLIC_URL is not set. Set the address where people open the page")
+			return Config{}, errors.New("ONLY_PUBLIC_URL is true, but PUBLIC_URL is not set. Set the address where people open the page, like https://chat.example.com")
 		}
 		config.OnlyPublicURL = true
 	default:
-		return Config{}, fmt.Errorf("ONLY_PUBLIC_URL must be true or false, not %q", value)
+		return Config{}, errors.New("ONLY_PUBLIC_URL must be true or false")
 	}
 	if config.SourceURL, err = sourceURL(getenv("SOURCE_URL")); err != nil {
 		return Config{}, err
@@ -156,7 +156,7 @@ func filesFrom(folder, limit string) (Files, error) {
 	}
 	number, err := strconv.ParseInt(limit, 10, 64)
 	if err != nil || number < 1 || number > 1_000_000 {
-		return Files{}, errors.New("FILES_LIMIT_GB must be a whole number from 1 to 1000000")
+		return Files{}, errors.New("FILES_LIMIT_GB must be a whole number from 1 to 1000000, like 10")
 	}
 	return Files{Folder: folder, Limit: number << 30}, nil
 }
@@ -220,8 +220,8 @@ func sourceURL(value string) (string, error) {
 		return "", nil
 	}
 	address, err := url.Parse(value)
-	if err != nil || address.Hostname() == "" || address.User != nil || (address.Scheme != "https" && address.Scheme != "http") {
-		return "", errors.New("SOURCE_URL must look like https://git.example.com/our-workngn, without a password")
+	if err != nil || address.Hostname() == "" || address.User != nil || (address.Port() != "" && !validPort(address.Port())) || (address.Scheme != "https" && address.Scheme != "http") {
+		return "", errors.New("SOURCE_URL must look like https://git.example.com/our-workngn, without a password. A port must be from 1 to 65535")
 	}
 	return address.String(), nil
 }
@@ -260,7 +260,7 @@ func (c Config) checkMail() error {
 		return errors.New("MAIL_SERVER must be a name and a port from 1 to 65535, like smtp.example.com:587, without spaces")
 	}
 	if _, err := mail.ParseAddress(c.Mail.From); err != nil {
-		return errors.New("MAIL_FROM must be an email address. Emails are sent from it")
+		return errors.New("MAIL_FROM must be an email address like team@example.com. Emails are sent from it")
 	}
 	if (c.Mail.User == "") != (c.Mail.Password == "") {
 		return errors.New("MAIL_USER and MAIL_PASSWORD belong together. Set both or neither")

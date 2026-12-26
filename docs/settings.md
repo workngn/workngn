@@ -17,7 +17,7 @@ Inside the container, the server listens on `0.0.0.0:8080` and stores uploads in
 
 | Setting | What it is |
 |---|---|
-| `DATABASE_URL` | Required Postgres connection string. If the server can't read it or connect, startup fails |
+| `DATABASE_URL` | Required Postgres connection string, like `postgres://localhost/workngn`. If the server can't read it or connect, startup fails |
 | `LISTEN_ADDR` | TCP host and port. An empty host, as in `:8080`, listens on all interfaces. Defaults to `127.0.0.1:8080`, reachable only on this computer. Numeric ports range from 0 to 65535. Port 0 lets the system choose a free port. If the server can't listen there, startup fails |
 | `PUBLIC_URL` | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. There is no default. Email and `reset-link` require it. Tools with a sign-in in the browser send people back there, so it must start with `https://` unless it is this computer |
 | `ONLY_PUBLIC_URL` | Only without Docker, where nothing passes it on. Only `true` and `false` work. With `true`, the server answers only at the address in `PUBLIC_URL` and refuses every other name and port with status 421. A proxy in front of it then has to pass on the name that people typed. The default is `false` |
@@ -29,10 +29,12 @@ Inside the container, the server listens on `0.0.0.0:8080` and stores uploads in
 | `MAIL_FROM` | One valid sender address, such as `Workngn <workngn@example.com>` |
 | `MAIL_USER`, `MAIL_PASSWORD` | Set both to sign in to the mail server, or leave both empty |
 | `AI_LOCAL_SERVICES` | By default, only public addresses over HTTPS work. List exceptions as numeric IP addresses with ports from 1 to 65535, such as `192.168.1.20:11434` or `[::1]:11434`. Names, `0.0.0.0` and `::` are refused |
-| `TOOLS_LOCAL_ADDRESSES` | The same for tools that owners connect, such as `192.168.1.30:8443` |
+| `TOOLS_LOCAL_ADDRESSES` | By default, only public addresses over HTTPS work. List exceptions for tools as numeric IP addresses with ports from 1 to 65535, such as `192.168.1.30:8443` |
 | `TRUSTED_PROXIES` | By default, the server ignores `X-Forwarded-For`. List trusted proxy IP addresses or networks, such as `172.18.0.1` or `172.18.0.0/16`. Use the network's first address. No names, ports, `/0` or IPv4-mapped IPv6 networks |
 | `FILES_LIMIT_GB` | Total space for uploads across all workspaces. Use a whole number from 1 to 1,000,000. Omit the setting for the default of 10 GiB. An empty value stops the command, including with Docker. Each GiB is 1,073,741,824 bytes. The server refuses uploads that would exceed the limit |
-| `SOURCE_URL` | Only if you changed the program and others use it: where they find your source, which the [license](../LICENSE) asks for. The page links to it. Without it, the link leads to ours |
+| `SOURCE_URL` | Only if you changed the program and others use it: where they find your source, which the [license](../LICENSE) asks for. The page links to it. Use `http://` or `https://` and a host, without credentials. A port from 1 to 65535 and a path are fine. Without it, the link leads to ours |
+
+If a name is one letter away from a setting, such as `OPEN_SIGN_UPP`, `serve` says so in its log and starts without it. With Docker, a misspelled name never reaches the server, so nothing warns you. Check the spelling in `.env` yourself.
 
 Separate entries in `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES` and `TRUSTED_PROXIES` with commas. Spaces around entries are fine. Empty entries and IPv6 zone names are refused. The server treats individual IPv4-mapped IPv6 addresses as IPv4.
 

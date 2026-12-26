@@ -179,8 +179,8 @@ func TestASilentServerIsGivenUp(t *testing.T) {
 	}()
 	select {
 	case err := <-result:
-		if !errors.Is(err, ErrTemporary) {
-			t.Errorf("err=%v, want ErrTemporary", err)
+		if !errors.Is(err, ErrTemporary) || !strings.Contains(err.Error(), "MAIL_SERVER") {
+			t.Errorf("err=%v, want ErrTemporary and the setting", err)
 		}
 	case <-time.After(5 * time.Second):
 		t.Error("it waits forever")
@@ -224,8 +224,8 @@ func TestWhatIsWorthTryingAgain(t *testing.T) {
 		}
 		listener.Close()
 		err = New(config.Mail{Server: listener.Addr().String(), From: "a@example.com"}).Send(soon(t), "ana@example.com", "Hi", text)
-		if !errors.Is(err, ErrTemporary) {
-			t.Errorf("err=%v, want ErrTemporary", err)
+		if !errors.Is(err, ErrTemporary) || !strings.Contains(err.Error(), "MAIL_SERVER") {
+			t.Errorf("err=%v, want ErrTemporary and the setting", err)
 		}
 	})
 }
