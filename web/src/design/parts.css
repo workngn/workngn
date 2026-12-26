@@ -60,6 +60,9 @@
   flex-wrap: wrap;
   gap: var(--w-gap-small);
 }
+.w-buttons:where(:has(.w-send > .w-late)) {
+  align-items: start;
+}
 
 /* A line that opens what is rarely needed */
 .w-details {
@@ -978,6 +981,15 @@ a.w-mention:hover {
   display: grid;
   justify-items: start;
   gap: var(--w-gap-small);
+}
+
+/* Waiting: beside the buttons, or below its own one */
+.w-buttons > .w-late {
+  align-self: center;
+}
+/* It takes no room until it says something */
+.w-late:empty {
+  position: absolute;
 }
 
 /* Note: one or two sentences beside the work */

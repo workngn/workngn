@@ -86,6 +86,20 @@ type SendProps<Success> = {
   children: ReactNode;
 };
 
+/** Says that an answer takes longer. A quick one comes first, so nothing jumps on the page. */
+export function Waiting({ children }: { children: string }) {
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLate(true), 400);
+    return () => window.clearTimeout(timer);
+  }, []);
+  return (
+    <span className="w-late" role="status">
+      {late && children}
+    </span>
+  );
+}
+
 /**
  * A button that asks for something once, however often it is pressed, and shows why it failed.
  * While it waits, the keyboard still finds it.
@@ -121,6 +135,7 @@ export function SendButton<Success extends { ok: true }>(
       >
         {props.children}
       </Button>
+      {busy && <Waiting>Waiting for a reply…</Waiting>}
       {problem && <Note kind="problem">{problem}</Note>}
     </form>
   );
