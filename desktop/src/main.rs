@@ -99,7 +99,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         .about(Some(about))
         .text("updates", "Updates…")
         .separator()
-        .text("change-server", "Change Address…")
+        .text("change-server", "Switch Server…")
         .text("computer", "This Computer…")
         .text("shortcut", "Keyboard Shortcut…")
         .text("licenses", "Licenses")
@@ -132,7 +132,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
     let about = AboutMetadata { name: Some(channel::NAME.into()), version: Some(app.package_info().version.to_string()), copyright: app.config().bundle.copyright.clone(), ..Default::default() };
     let own = SubmenuBuilder::new(app, channel::NAME)
-        .text("change-server", "Change Address…")
+        .text("change-server", "Switch Server…")
         .text("computer", "This Computer…")
         .text("shortcut", "Keyboard Shortcut…")
         .text("licenses", "Licenses")
@@ -179,6 +179,8 @@ fn main() {
             shell::connect,
             shell::unread,
             shell::notify,
+            shell::switch_server,
+            shell::own_forget_server,
             shell::own_answer,
             shell::own_online,
             shell::own_folders,

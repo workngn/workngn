@@ -43,14 +43,15 @@ The runner is a program of its own beside the app. It has the computer's key and
 
 ## What the page can ask
 
-The page comes from the server that the person chose. Inside the app, `window.__TAURI_INTERNALS__` exists, and the page can make four requests with its `invoke`:
+The page comes from the server that the person chose. Inside the app, `window.__TAURI_INTERNALS__` exists, and the page can make five requests with its `invoke`:
 
 | Request | What it does | What it can't do |
 |---|---|---|
-| `about` | Answers `version`, `connected` (this computer belongs to this server) `canConnect` (show the button only then) and `links` (the first part of the links that open this app) | Say anything about another server |
+| `about` | Answers `version`, `connected` (this computer belongs to this server), `canConnect` (show the button only then), `links` (the first part of the links that open this app) and `canSwitch` (the app knows `switch_server`) | Say anything about another server |
 | `connect` | Answers `code` and `secondsLeft`, or fails with a sentence. The page enters the code for the signed-in person. Then the app's own window asks that person. Call it only after a click: the app allows five tries in 10 minutes | Say yes, or learn the answer. The page sees the computer in its list |
 | `unread` with `{ count }` | Shows a number on the app's icon, at most 999. On Linux, only some desktops show it. 0 removes it, together with all notifications. Send it after every page load, and 0 when the person signs out. When they lose a channel, send 0, wait for the answer, then send the real number | Show a text there |
 | `notify` with `{ title, text, page }` | Shows a notification: at most 80 characters for the title and 200 for the text, without formatting. A click opens `page`, which starts with `/w/`. The first one makes the Mac ask the person. It fails if they said no, or after five in a minute | Lead to another server |
+| `switch_server` | Opens the list of servers in the app's own window, for "Switch server" in the menu behind the person's name. It fails if the person isn't using the page's window, or if the app's own window is open already | Learn what is in the list, or what the person does there |
 
 The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 
@@ -65,7 +66,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 
 | On a Mac | Where | Who can read it |
 |---|---|---|
-| Server, zoom, shortcut, the switch for updates | `~/Library/Application Support/ai.workngn.desktop/settings.json` | Nothing in it is secret. The address is checked again at every start |
+| Server, the servers from before, zoom, shortcut, the switch for updates | `~/Library/Application Support/ai.workngn.desktop/settings.json` | Nothing in it is secret. The address is checked again at every start |
 | The sign-in, a cookie | `~/Library/WebKit/ai.workngn.desktop/`. Every server has a store of its own | The person's account on the Mac |
 | The computer's key, the allowed folders and their rules | `~/Library/Application Support/workbench-runner/` | Only this person. The runner writes it, and the app never reads the key |
 
@@ -78,7 +79,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 
 ## Rules
 
-- **The page gets these four requests and no more.** A fifth needs a decision first, and goes into `test/attack.mjs`.
+- **The page gets these five requests and no more.** A sixth needs a decision first, and goes into `test/attack.mjs`.
 - **Never leave out `on_permission_request`.** Without it, Tauri gives a page the camera and the microphone.
 - **No secrets in the app's own pages.** A page from a server can read them as text.
 - **Nothing from a server can approve anything.** Connecting the computer, approving a folder and choosing rules and limits happen only in the app's own window.
@@ -151,6 +152,7 @@ People can use Workngn alone, without a server of a team. The app starts the ser
 
 - **One click on "Use it on this computer" is enough.** A new account gets the full name of the Mac's account. The app asks for a name only if there is none, if it's longer than 80 characters, or if a workspace was here before and now has no account. Tests take the name from a file, never the real one.
 - **If a remembered address doesn't answer,** it stays remembered. One of this computer, such as `localhost`, leads to the first page with "Try again". A team's server keeps a page that says it can't be reached, with a button for the workspace on this computer. The app never switches by itself, because that would look as if all messages were gone.
+- **"Switch Server…" in the menu** shows this computer and the servers that somebody has opened with this app. They are in `servers` in the settings, the latest first. Taking one out of the list only removes its address there: its data is on that server, and its sign-in stays in the store of that address.
 - **The app never looks for a Workngn on this computer.** It opens only the server that it started itself, or an address that a person entered. Another program could answer at a port.
 
 | From the server | Fields |

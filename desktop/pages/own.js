@@ -62,6 +62,7 @@ function show(view) {
   const wasBusy = waits.some((page) => !one(page).hidden);
   for (const page of [
     "places",
+    "servers",
     "name",
     "starting",
     "fault",
@@ -98,9 +99,10 @@ function show(view) {
   for (const place of document.querySelectorAll(".address"))
     place.textContent = view.address;
   if (part === "places") places(view);
+  if (part === "servers") servers(view);
   if (view.page === "local") local(view.local, before);
   if (view.page === "choose") {
-    one("back").hidden = !view.here;
+    one("back").hidden = !view.back;
     one("address").value = view.address;
     say(view.problem);
     one("address").focus();
@@ -169,6 +171,56 @@ const useHere = () => once("own_place", { here: true });
 one("p-here").addEventListener("click", useHere);
 one("use-here").addEventListener("click", useHere);
 one("p-team").addEventListener("click", () =>
+  once("own_place", { here: false }),
+);
+// The servers that this person has opened, and Workngn on this computer. The buttons say the address too, for those who
+// hear them.
+function servers({ servers: known, here, opens, uses_here: usesHere }) {
+  one("s-wrong").textContent = "";
+  const fails = (problem) => {
+    one("s-wrong").textContent = problem;
+  };
+  const row = (name, note, open, forget) => {
+    const item = document.createElement("li");
+    const about = document.createElement("div");
+    const title = line("address", name);
+    title.dir = "auto";
+    about.append(title);
+    if (note) about.append(line("w-quiet", note));
+    const buttons = line("w-buttons", "", "div");
+    const add = (words, act, quiet) => {
+      const button = line(
+        quiet ? "w-button w-button-quiet" : "w-button",
+        words,
+        "button",
+      );
+      button.type = "button";
+      button.setAttribute("aria-label", `${words} ${name}`);
+      button.addEventListener("click", act);
+      buttons.append(button);
+    };
+    if (forget) add("Remove", forget, true);
+    add("Open", open);
+    item.append(about, buttons);
+    return item;
+  };
+  const now = "You use this one now.";
+  const rows = known.map(({ address, current }) =>
+    row(
+      address,
+      current && now,
+      () => once("own_open", { address }, fails),
+      current ? undefined : () => once("own_forget_server", { address }, fails),
+    ),
+  );
+  const alone = opens ? "For you alone." : "For you alone. Not set up yet.";
+  if (here === "yes")
+    rows.unshift(row("This computer", usesHere ? now : alone, useHere));
+  one("s-servers").replaceChildren(...rows);
+  one("s-stays").hidden = !known.some(({ current }) => !current);
+  document.querySelector("#servers h1").focus();
+}
+one("s-other").addEventListener("click", () =>
   once("own_place", { here: false }),
 );
 const faults = {

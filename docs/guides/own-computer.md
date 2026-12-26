@@ -104,7 +104,7 @@ Changing the address in the app doesn't move your work. Add your email address a
 
 If you connected this Mac for agents, open "Computers" first and disconnect it there, because it can belong to only one workspace.
 
-In the app, choose "Change Address…" in the Workngn menu, then "Connect to another server", and enter the server's address. Sign in, connect your computer again if you use agents, and [invite people](/docs/workspace/).
+In the app, choose "Switch Server…" in the Workngn menu, then "Connect to another server", and enter the server's address. Sign in, connect your computer again if you use agents, and [invite people](/docs/workspace/).
 
 ## When something goes wrong
 
