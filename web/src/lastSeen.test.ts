@@ -27,6 +27,20 @@ test("keeps the last 20 places, and looking at one counts too", () => {
   expect(at("c3").find()).toBeDefined();
 });
 
+test("a ticket and its runs are one place", () => {
+  const { at } = setup();
+  at("ticket/1").keep({ text: "PAY-1", in: [] });
+  at("ticket/1#runs").keep({ text: "Run 1", in: [] });
+  for (let n = 1; n <= 19; n++) at(`c${n}`).keep({ text: `${n}`, in: [] });
+  expect(at("ticket/1").find()).toBeDefined();
+  expect(at("ticket/1#runs").find()).toBeDefined();
+  at("c20").keep({ text: "20", in: [] });
+  expect(at("c1").find()).toBeUndefined();
+  for (let n = 21; n <= 39; n++) at(`c${n}`).keep({ text: `${n}`, in: [] });
+  expect(at("ticket/1").find()).toBeUndefined();
+  expect(at("ticket/1#runs").find()).toBeUndefined();
+});
+
 test("belongs to one person in one workspace", () => {
   const { at } = setup();
   at("c1").keep({ text: "Ana's", in: [] });

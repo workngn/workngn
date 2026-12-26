@@ -792,7 +792,8 @@ export function OpenTicket(props: OpenProps) {
   const computers = useComputers(computerApi, live);
   const [work, setWork] = useState({ runs: none, reload: () => {} });
   const onRuns = useCallback(
-    (runs: Run[], again: () => void) => setWork({ runs, reload: again }),
+    (runs: Run[] | undefined, again: () => void) =>
+      setWork({ runs: runs ?? none, reload: again }),
     [],
   );
   const show = (ticket: Ticket) =>
@@ -923,6 +924,8 @@ export function OpenTicket(props: OpenProps) {
         )}
         <TicketRuns
           ticketId={id}
+          projectId={project.id}
+          channelId={ticket.channelId}
           address={addressOf(base, ticket)}
           status={ticket.status}
           retry={

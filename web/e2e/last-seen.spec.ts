@@ -1,6 +1,9 @@
 import { expect, type Locator } from "@playwright/test";
+import { agentTeam, work } from "./agentRuns";
 import { type Open, startTeam, test } from "./journey";
+import { accountButton } from "./menu";
 import type { Person } from "./person";
+import { title } from "./ticketing";
 
 const pictures = process.env.PICTURES;
 const notice = ({ page }: Person) => page.locator('main > [role="status"]');
@@ -11,6 +14,12 @@ const isOld = (person: Person) =>
 const side = ({ page }: Person, name: string | RegExp) =>
   page.getByRole("navigation").getByRole("link", { name });
 const path = ({ page }: Person) => new URL(page.url()).pathname;
+
+/** For pictures: until nothing moves any more. */
+const still = ({ page }: Person) =>
+  page.evaluate(() =>
+    Promise.all(document.getAnimations().map((one) => one.finished)),
+  );
 
 /** Goes to an address as a link in the page does, because a reload would forget everything. */
 async function goTo({ page }: Person, address: string) {
@@ -66,12 +75,15 @@ async function startShop(open: Open, hidden: boolean) {
     board: main.getByText("Prices with cents"),
   };
   await expect(side(bo, "PAY Checkout")).toBeVisible();
+  await pretendRun(bo);
   const names = Object.keys(places) as (keyof typeof places)[];
   for (const name of names) {
     await goTo(bo, places[name]);
     await expect(shows[name]).toBeVisible();
-    if (name === "ticket")
+    if (name === "ticket") {
       await expect(main.getByText("Since March")).toBeVisible();
+      await expect(work(bo)).toContainText("Ana stopped it.");
+    }
   }
   return { ana, bo, at, bos, inShop, say, places, shows, names, main };
 }
@@ -103,14 +115,10 @@ test("without a connection, Bo reads again what he had open, and goes on with th
   await goTo(bo, places.channel);
   await isOld(bo);
   if (pictures) {
-    const still = () =>
-      page.evaluate(() =>
-        Promise.all(document.getAnimations().map((one) => one.finished)),
-      );
-    await still();
+    await still(bo);
     await page.screenshot({ path: `${pictures}/old-channel.png` });
     await page.setViewportSize({ width: 390, height: 800 });
-    await still();
+    await still(bo);
     await page.screenshot({ path: `${pictures}/old-phone.png` });
     await page.setViewportSize({ width: 1280, height: 720 });
   }
@@ -126,6 +134,96 @@ test("without a connection, Bo reads again what he had open, and goes on with th
   await expect(notice(bo)).toBeEmpty();
   await expect(kept).toBeFocused();
 });
+
+test("without a connection, Bo reads what an agent did, but not as if it still worked", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const laptop = newRunner();
+  const { ana, bo } = await agentTeam(open, laptop, true, { cable: true });
+  await laptop.run();
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  const slow = { timeout: 30_000 }; // the copy for an agent takes a while
+  await expect(work(ana)).toContainText("It works on this ticket now.", slow);
+  const ticket = path(ana);
+  const leave = async () => {
+    await side(bo, "All channels").click();
+    await expect(work(bo)).toHaveCount(0);
+  };
+  await goTo(bo, ticket);
+  await expect(work(bo)).toContainText("It works on this ticket now.");
+
+  await leave();
+  await bo.loseConnection("now", false);
+  await goTo(bo, ticket);
+  await isOld(bo);
+  await expect(work(bo)).toContainText("There may be newer runs.");
+  await expect(work(bo)).toContainText("Unknown");
+  await expect(work(bo)).toContainText("It was working on this ticket.");
+  await expect(work(bo)).not.toContainText("Working");
+  await expect(work(bo).getByRole("alert")).toHaveCount(0);
+  if (pictures) {
+    await still(bo);
+    await bo.page.screenshot({ path: `${pictures}/old-run-working.png` });
+  }
+  // Nobody is asked whether to stop a run that may be over.
+  await bo.page.getByLabel("Status").selectOption("Backlog");
+  await expect(
+    bo.page
+      .getByText("The server can't be reached. Try again in a moment.")
+      .first(),
+  ).toBeVisible();
+  await expect(bo.button("Stop Claude")).toHaveCount(0);
+
+  laptop.letAgentFinish();
+  await expect(work(ana)).toContainText("Finished", slow);
+  await expect(work(bo)).toContainText("Unknown"); // he can't know it yet
+  await bo.getConnectionBack();
+  await expect(work(bo)).toContainText("Finished");
+  await expect(work(bo)).not.toContainText("There may be newer runs.");
+  await expect(notice(bo)).toBeEmpty();
+
+  await leave();
+  await bo.loseConnection("now", false);
+  await goTo(bo, ticket);
+  await isOld(bo);
+  await expect(work(bo)).toContainText("There may be newer runs.");
+  await expect(work(bo)).toContainText("It says that it has finished.");
+  await expect(work(bo).getByRole("alert")).toHaveCount(0);
+  if (pictures) {
+    await still(bo);
+    await bo.page.screenshot({ path: `${pictures}/old-run.png` });
+    await bo.page.setViewportSize({ width: 390, height: 800 });
+    await expect(accountButton(bo.page)).not.toBeInViewport();
+    await work(bo).evaluate((part) => part.scrollIntoView());
+    await still(bo);
+    await bo.page.screenshot({ path: `${pictures}/old-run-narrow.png` });
+  }
+});
+
+/** Bo's page gets a finished run of the ticket, as long as the server shows him the ticket. */
+const pretendRun = ({ page }: Person) =>
+  page.route(/\/tickets\/[^/]+\/runs$/, async (route) => {
+    const answer = await route.fetch().catch(() => undefined);
+    if (!answer) return route.abort().catch(() => {});
+    if (!answer.ok()) return route.fulfill({ response: answer });
+    const at = new Date().toISOString();
+    const run = {
+      id: crypto.randomUUID(),
+      number: 1,
+      agent: { id: crypto.randomUUID(), name: "Claude" },
+      starter: { id: crypto.randomUUID(), name: "Ana" },
+      state: "stopped",
+      reason: "person",
+      detail: "",
+      stoppedBy: "Ana",
+      createdAt: at,
+      endedAt: at,
+    };
+    return route.fulfill({ json: { runs: [run] } });
+  });
 
 test("what Bo writes in a channel from memory waits and goes out, and he keeps his place", async ({
   open,
@@ -181,6 +279,7 @@ test("a private channel that Bo lost meanwhile is gone with the first answer, fo
   // Nobody can know it yet.
   await goTo(bo, places.ticket);
   await expect(shows.ticket).toBeVisible();
+  await expect(work(bo)).toContainText("Ana stopped it.");
   await isOld(bo);
   await bo.getConnectionBack();
   await expect(shows.ticket).toHaveCount(0);
@@ -193,6 +292,7 @@ test("a private channel that Bo lost meanwhile is gone with the first answer, fo
         bo.page.getByRole("main").getByRole("heading").first(),
       ).toBeVisible();
       await expect(shows[name]).toHaveCount(0);
+      await expect(work(bo)).toHaveCount(0);
       await expect(notice(bo)).not.toContainText("may be old");
     }
   };
@@ -217,4 +317,14 @@ test("a server that answers with an error isn't a lost connection", async ({
   await expect(main.getByRole("alert")).toContainText("Something went wrong.");
   await expect(shows.channel).toHaveCount(0);
   await expect(notice(bo)).not.toContainText("may be old");
+  await bo.page.route(/\/tickets\/[^/]+\/runs$/, (route) =>
+    route.fulfill({
+      status: 500,
+      json: { code: "internal", message: "Something went wrong." },
+    }),
+  );
+  await goTo(bo, places.ticket);
+  await expect(shows.ticket).toBeVisible();
+  await expect(main.getByText("Runs can't be shown")).toBeVisible();
+  await expect(work(bo)).toHaveCount(0);
 });

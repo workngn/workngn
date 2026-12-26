@@ -45,6 +45,7 @@ type Props = {
   accountId: string;
   api: Tickets;
   address: string; // of the ticket's page
+  old?: boolean; // from memory, so nobody can answer it here
   /** Loads the runs again. */
   onChange: () => void;
 };
@@ -149,7 +150,19 @@ export function RunQuestion(props: Props) {
           </Note>
         ) : null,
       )}
-      {!question ? null : needsYes(question) ? (
+      {!question ? null : props.old ? (
+        <Card>
+          <h3 className="run-question-title">{titleOf(run, question)}</h3>
+          {needsYes(question) ? (
+            <Asked {...shared} />
+          ) : (
+            <QuestionText question={question} />
+          )}
+          <p className="run-question-hint">
+            Nobody can answer it here while the server can't be reached.
+          </p>
+        </Card>
+      ) : needsYes(question) ? (
         <Approval {...shared} mine={run.computerOwner?.id === accountId} />
       ) : mayAnswer ? (
         <AnswerForm
@@ -170,6 +183,13 @@ export function RunQuestion(props: Props) {
     </div>
   );
 }
+
+const titleOf = ({ agent, computerName }: Run, question: Question) =>
+  !needsYes(question)
+    ? `${agent.name} asks`
+    : question.call
+      ? `${agent.name} wants to use ${question.call.tool}`
+      : `${agent.name} wants to run a command${computerName ? ` on ${computerName}` : ""}`;
 
 /** Always plain text, because an agent wrote it. Nothing in it is a link or a mention. */
 export function QuestionText({ question }: { question: Question }) {
@@ -353,6 +373,13 @@ function ActionFacts({ run, question }: Shared) {
   );
 }
 
+const Asked = (props: Shared) =>
+  props.question.call ? (
+    <ActionFacts {...props} />
+  ) : (
+    <CommandFacts {...props} />
+  );
+
 /** What needs a yes from the owner of the computer. */
 function Approval(props: Shared & { mine: boolean }) {
   const { run, question, agents, api, mine, onDone, onRefuse } = props;
@@ -360,10 +387,8 @@ function Approval(props: Shared & { mine: boolean }) {
   const [busy, setBusy] = useState(false);
   const now = useNow();
   const over = until !== undefined && Date.parse(until) <= now;
-  const title = call
-    ? `${run.agent.name} wants to use ${call.tool}`
-    : `${run.agent.name} wants to run a command${run.computerName ? ` on ${run.computerName}` : ""}`;
-  const facts = call ? <ActionFacts {...props} /> : <CommandFacts {...props} />;
+  const title = titleOf(run, question);
+  const facts = <Asked {...props} />;
   if (over)
     return (
       <Card>

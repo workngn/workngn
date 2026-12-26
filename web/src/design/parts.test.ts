@@ -83,8 +83,8 @@ test("each state of a run has its own word and its own shape", () => {
     expect(html).toContain(runStates[state].word);
     return /<svg[^>]*>(.*)<\/svg>/.exec(html)?.[1];
   });
-  expect(states).toHaveLength(7);
-  expect(new Set(shapes).size).toBe(7);
+  expect(states).toHaveLength(8);
+  expect(new Set(shapes).size).toBe(8);
 });
 
 test("the count of 'needs you' shows nothing when nothing waits", () => {

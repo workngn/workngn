@@ -134,6 +134,8 @@ createRoot(root).render(
           <div className="projects">
             <TicketRuns
               ticketId="ticket"
+              projectId="project"
+              channelId="home"
               address="/t"
               status="in_progress"
               name="APP-12"

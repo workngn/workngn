@@ -36,6 +36,8 @@ function watchTicket() {
       null,
       createElement(TicketRuns, {
         ticketId: "1",
+        projectId: "4",
+        channelId: "2",
         address: "/tickets/1",
         status: "todo",
         name: "APP-1",

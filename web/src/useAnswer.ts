@@ -15,7 +15,8 @@ const pause = 3000; // milliseconds before asking again after a problem
  * "reload" never interrupts a question. It asks once more after it, however often it's called.
  * Otherwise news that comes faster than the answers would keep every answer off the page.
  * "kept" is the copy of what this tab showed here last. It comes back while the server can't be
- * reached, and only then. The last result says whether it's on the page.
+ * reached, and only then. The last result says up to when it was right, while it's
+ * on the page.
  * "ask", "isProblem", "merge" and "kept" must stay the same between redraws.
  */
 export function useAnswer<T>(
@@ -110,6 +111,6 @@ export function useAnswer<T>(
     change,
     reload,
     failed?.ask === ask ? failed.result : undefined,
-    since !== undefined,
+    since,
   ] as const;
 }

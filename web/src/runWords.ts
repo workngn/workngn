@@ -180,6 +180,20 @@ export function runWords(
   }
 }
 
+/** The same for a run from memory that hadn't ended. Nobody may take it for one that still works. */
+export function oldRunWords({ state, stopping, question }: Run): string {
+  const did = stopping
+    ? "It had been asked to stop."
+    : state === "working"
+      ? "It was working on this ticket."
+      : state === "waiting"
+        ? "It was waiting to start."
+        : question && !question.answer
+          ? "It was waiting for an answer."
+          : "It was waiting for its computer.";
+  return `${did} What happened since then shows here once the server can be reached.`;
+}
+
 /**
  * Whether nobody can reach the computer where the agent works. An agent can move meanwhile, and then
  * its status is about another computer.

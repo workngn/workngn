@@ -42,7 +42,7 @@ Run `make dev`, then open `/src/design/look/index.html` on the page's address. T
 ## Rules
 
 - **Amber is only for "needs you".** A test fails if another part uses it.
-- **Never color alone.** Every label has a sign and a word. The seven states of a run each have their own shape.
+- **Never color alone.** Every label has a sign and a word. The seven states of a run each have their own shape, and so has "Unknown", for a run from memory while the server can't be reached.
 - **People, agents and the logo differ by shape.** A person is a filled square with round corners. An agent is an outline with six corners. The logo is a filled square with the W. This also works in grey and at the smallest size.
 - **Switch a button off with `aria-disabled`,** so the keyboard still finds it and a screen reader can say why.
 - **Parts hardly move.** A color changes under the pointer, and the side panel slides in a little. With reduced motion, nothing moves.

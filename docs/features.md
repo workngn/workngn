@@ -108,7 +108,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Files that aren't in a message yet also survive a reload, once they are uploaded. One whose upload was cut off is still listed by name, says so, and has to be added again. Until then the message can't be sent without removing it.
 - If the page stays open, an interrupted upload starts again once when the server answers. After that, "Try again" does it.
 - After a lost connection, missed messages appear in order without refreshing.
-- While the server can't be reached, the last 20 channels, conversations, threads, tickets, ticket lists and boards that were open in this tab still show what was there. A line on top says since when it may be old. It's never stored: it goes with a reload, with signing out, and as soon as the server says that the person can't see it any more.
+- While the server can't be reached, the last 20 channels, conversations, threads, tickets, ticket lists and boards that were open in this tab still show what was there. A line on top says since when it may be old. A ticket also shows what agents did. A run that hadn't ended says "Unknown" instead of "Working", there may be newer ones, and nobody can stop, answer or decide anything there until the server answers. It's never stored: it goes with a reload, with signing out, and as soon as the server says that the person can't see it any more.
 
 **Threads (F2.1)**
 - Replies open in the side panel. The channel shows the number of replies and the latest reply time.

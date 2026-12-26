@@ -86,13 +86,14 @@ export function useMessages<H extends History>(
     [channelId],
   );
   const kept = useKept(`messages/${channelId}/${threadId ?? ""}`, needs);
-  const [result, setResult, reload, , old] = useAnswer<H | Failure>(
+  const [result, setResult, reload, , since] = useAnswer<H | Failure>(
     ask,
     isProblem,
     merge,
     "messages",
     kept,
   );
+  const old = since !== undefined;
   const history = result?.ok ? result : undefined;
   useEffect(() => {
     oldFrom.current = old ? history?.messages[0]?.number : undefined;
