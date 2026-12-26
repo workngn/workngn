@@ -283,7 +283,7 @@ test("guide commands and their options appear together in program help", () => {
       );
       if (run?.[1]) check(run[1], runner);
       const serve = snippet.match(
-        /(?:^(?:\.\/)?(?:workngn|server) |docker compose (?:exec server workngn|run .*?server) )([^<>;&|]+)/,
+        /(?:^(?:\.\/)?(?:workngn|server) |docker compose (?:exec server workngn|run .*?server) )([^<>;&|{]+)/,
       );
       if (serve?.[1]) check(serve[1].trim(), server);
       if (file === "runner.md" && line.startsWith("| `"))
