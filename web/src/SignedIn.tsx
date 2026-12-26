@@ -302,7 +302,15 @@ type OpenProps = Omit<
 function OpenWorkspace({ workspaces, ...rest }: OpenProps) {
   const { workspaceId } = useParams();
   const workspace = workspaces.find((one) => one.id === workspaceId);
-  if (!workspace) return rest.frame(null, <WorkspaceNotFound />);
+  const [last, setLast] = useState(workspace);
+  if (workspace && workspace !== last) setLast(workspace);
+  if (!workspace)
+    return rest.frame(
+      null,
+      <WorkspaceNotFound
+        was={last?.id === workspaceId ? last?.name : undefined}
+      />,
+    );
   return (
     <WorkspaceArea
       key={workspace.id}

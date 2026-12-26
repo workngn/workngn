@@ -88,6 +88,10 @@ test("Ana removes Bo with the keyboard", { tag: "@webkit" }, async ({
   // Bo may still have a link, so none of them works any more.
   await expect(ana.page.getByLabel("New invite link")).toHaveCount(0);
   await expect(ana.heading("Invite links")).toHaveCount(0);
+  // Bo's open page says what happened. After a reload, it doesn't know the name any more.
+  await expect(bo.heading("You are no longer in Acme")).toBeVisible();
+  await expect(bo.page.locator("main")).toContainText("a new invite link");
+  await bo.page.reload();
   await expect(bo.heading("You can't open this workspace")).toBeVisible();
 });
 
