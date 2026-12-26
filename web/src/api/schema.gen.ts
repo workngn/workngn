@@ -772,7 +772,7 @@ export interface paths {
         put?: never;
         /**
          * Find messages that you may see, newest first
-         * @description At most 50 results, also from threads and conversations. All of the conditions must fit, and without any it finds nothing. A channel that you can't see gives the same answer as one that doesn't exist. Deleted messages are never found, and edited ones only by their new text. This changes nothing. It's a POST because the address of a request often ends up in a log.
+         * @description At most 50 results, also from threads and conversations, and what agents answered there. All of the conditions must fit, and without any it finds nothing. A channel that you can't see gives the same answer as one that doesn't exist. Deleted messages are never found, and edited ones only by their new text. This changes nothing. It's a POST because the address of a request often ends up in a log.
          */
         post: operations["searchMessages"];
         delete?: never;
@@ -5094,7 +5094,7 @@ export interface components {
         MessageSearch: {
             /** @description At most 200 characters. Each word must be in the text, or be the beginning of a word there */
             words?: string;
-            /** @description The ID of the person who wrote the message */
+            /** @description The ID of the person who wrote the message. It leaves out what agents answered */
             person?: string;
             /** @description The ID of a channel or a conversation */
             channel?: string;

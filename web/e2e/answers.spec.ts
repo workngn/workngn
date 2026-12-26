@@ -150,6 +150,26 @@ test("Bo asks Claude in the channel, and its answer comes into the thread", asyn
     /From Web app, main at 3f2a91c\. \d+ s, about US\$0\.05\./,
   );
 
+  // The search shows it as Claude's, also to Bo, who asked.
+  for (const person of [ana, bo]) {
+    await openMenu(person.page);
+    const field = person.page
+      .getByRole("banner")
+      .getByRole("searchbox", { name: "Search" });
+    await field.fill("login.go");
+    await field.press("Enter");
+    const found = person.page
+      .getByRole("list", { name: "Messages", exact: true })
+      .locator("> li");
+    await expect(found).toHaveCount(1);
+    await expect(found).toContainText("Claude replied in a thread in #general");
+    await expect(found).not.toContainText(/You|Bo/);
+  }
+  await ana.page
+    .getByRole("link", { name: "Open message from Claude" })
+    .click();
+  await expect(answer).toBeVisible();
+
   // It leads on to a ticket, and nobody can change its words.
   await answer.hover();
   await expect(answer.getByRole("button", { name: "Edit" })).toHaveCount(0);

@@ -67,6 +67,8 @@ func TestAQuestionToAnAgent(t *testing.T) {
 		}
 	}
 	ana.expect("GET", acme+"/inbox", "", 200, `"In login.go"`)
+	ana.expect("POST", acme+"/search/messages", `{"words":"login.go"}`, 200, `"answer":{"agent":{"id":"`+claude.Id+`","name":"Claude"}`)
+	ana.expect("POST", acme+"/search/messages", `{"words":"login.go","person":"`+people["Ana"].Id+`"}`, 200, `{"earlier":false,"results":[]}`)
 	// Both the name in the question and the author of the answer are the agent's.
 	export := ana.export(acme)["channels/general.json"]
 	for _, want := range []string{`"text":"@Claude where?"`, `"author":{"id":"` + claude.Id + `","name":"Claude"},"agent":true,`} {

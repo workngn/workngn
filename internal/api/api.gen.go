@@ -3153,7 +3153,7 @@ type MessageSearch struct {
 	// From Leaves out what was sent before it
 	From *time.Time `json:"from,omitempty"`
 
-	// Person The ID of the person who wrote the message
+	// Person The ID of the person who wrote the message. It leaves out what agents answered
 	Person *string `json:"person,omitempty"`
 
 	// Until Leaves out what was sent then or later
