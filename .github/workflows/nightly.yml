@@ -30,6 +30,7 @@ jobs:
     permissions:
       contents: read
       actions: read # check.yml asks what is checked already
+      pull-requests: read # check.yml asks for it, and GitHub starts nothing if a right is missing here
     uses: ./.github/workflows/check.yml
 
   release:
