@@ -146,3 +146,42 @@
 .skills-give .w-field-input {
   width: 100%;
 }
+/* The number comes a moment after the last letter. The list doesn't move meanwhile. */
+.skills-count {
+  min-height: var(--w-line-text);
+}
+.skill-page {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.skill-page > [role="status"]:empty {
+  display: contents;
+}
+.skill-change h2,
+.skill-change pre {
+  margin: 0;
+}
+.skill-change pre {
+  max-height: 60vh;
+  overflow: auto;
+  padding-inline: var(--w-gap-small);
+  white-space: pre;
+  font-family: var(--w-font-code);
+  font-size: var(--w-size-small);
+  line-height: var(--w-line-small);
+}
+.skill-change summary,
+.skill-change p {
+  padding: var(--w-gap-small);
+}
+.skill-change summary {
+  cursor: pointer;
+}
+.skill-line {
+  display: block;
+  min-height: 1lh;
+}
+.skill-change pre:focus-visible {
+  outline: var(--w-focus-width) solid var(--w-focus);
+  outline-offset: calc(-1 * var(--w-focus-width));
+}

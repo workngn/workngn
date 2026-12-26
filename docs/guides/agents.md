@@ -76,6 +76,10 @@ If a run is stopped or cut off, nobody knows what it really cost. So it counts w
 
 A skill is a text that says how your team does something, such as "how we write database changes". You find them under "Skills" in the menu. On the agent's page, choose one under "Give a skill". You read all of it before the agent gets it. If somebody changes the skill later, the agent keeps the old version until you have read the new one and said yes. Everyone in the workspace can read a skill, so don't write passwords or anything private. Earlier runs keep the text they got, even after a change.
 
+With ten or more skills, type part of a name or of the sentence about when to use it in "Find a skill". You can sort by name or by what changed last. Choose "Show archived skills" to see matches there too. Go back to return to the same row.
+
+Open a skill and choose "See what changed" under a version to compare it with the one before. Use "Compare with" to pick another version. A plus marks added lines and a minus marks removed lines. Open a group of unchanged lines to read more. You can share the address with anyone in the workspace.
+
 ## Archive an agent
 
 An agent that you don't need can be archived. Nobody can use it then, until you restore it.

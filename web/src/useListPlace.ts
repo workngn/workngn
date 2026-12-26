@@ -6,6 +6,7 @@ import { type Owner, remembered } from "./remembered";
 import { type TicketOrder, ticketOrder } from "./ticketOrder";
 
 type Depth = {
+  skills?: { search: string; recent: boolean; showArchived: boolean };
   channelSearch?: string;
   membership?: string;
   entries?: InboxOrder["entries"];
@@ -103,7 +104,10 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
       replace: true,
       state: { ...location.state, listPlace },
     });
-    if ("entries" in depth) {
+    if ("skills" in depth) {
+      event.preventDefault();
+      navigate(link.pathname, { state: { listPlace } });
+    } else if ("entries" in depth) {
       const entry = depth.entries?.find((one) => one.id === row);
       if (!entry) return;
       event.preventDefault();

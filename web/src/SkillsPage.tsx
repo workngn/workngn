@@ -1,7 +1,15 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { timeOf } from "./computers";
-import { Button, Card, EmptyState, ListRow, Scene } from "./design";
+import {
+  Button,
+  Card,
+  ChoiceField,
+  EmptyState,
+  Field,
+  ListRow,
+  Scene,
+} from "./design";
 import type { Live } from "./live";
 import { CantShow, Loading } from "./NotLoaded";
 import { RowLink } from "./RowLink";
@@ -9,6 +17,7 @@ import type { SkillForms } from "./skillForms";
 import type { Skill, SkillList, Skills } from "./skills";
 import "./skills.css";
 import { useAnswer } from "./useAnswer";
+import { useReturnToRow, useSavedList } from "./useListPlace";
 import type { Workspace } from "./workspaces";
 
 export type SkillProps = {
@@ -38,14 +47,67 @@ export function SkillsProblem({ message }: { message: string }) {
   return <CantShow title="The skills can't be shown" message={message} />;
 }
 
+const plain = (text: string) =>
+  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+export function matchingSkills(
+  skills: Skill[],
+  search: string,
+  recent: boolean,
+) {
+  const part = plain(search.trim());
+  return skills
+    .filter(
+      (skill) =>
+        !part ||
+        plain(skill.name).includes(part) ||
+        plain(skill.description).includes(part),
+    )
+    .sort(
+      (a, b) =>
+        (recent && Date.parse(b.changedAt) - Date.parse(a.changedAt)) ||
+        a.name.localeCompare(b.name),
+    );
+}
+
+function matchCount(count: number, active: number) {
+  if (!count) return "No skills match.";
+  if (!active)
+    return count === 1
+      ? "Only 1 archived skill matches."
+      : `Only ${count} archived skills match.`;
+  return count === 1 ? "1 skill" : `${count} skills`;
+}
+
 /** Shows all skills of the workspace. Everyone can write one. */
-export function SkillsPage(props: SkillProps) {
+export function SkillsPage(props: SkillProps & { accountId: string }) {
   const { base, workspace } = props;
   const { result } = useSkills(props);
-  const [showArchived, setShowArchived] = useState(false);
+  const [place, keep] = useSavedList({
+    accountId: props.accountId,
+    workspaceId: workspace.id,
+  });
+  useReturnToRow(place, result?.ok === true);
+  const [search, setSearch] = useState(place?.skills?.search ?? "");
+  const [recent, setRecent] = useState(place?.skills?.recent ?? false);
+  const [showArchived, setShowArchived] = useState(
+    place?.skills?.showArchived ?? false,
+  );
+  const field = useRef<HTMLInputElement>(null);
   const skills = result?.ok ? result.skills : [];
-  const archived = skills.filter((skill) => skill.archived);
-  const inUse = skills.filter((skill) => !skill.archived);
+  const many = skills.length >= 10;
+  const matches = many ? matchingSkills(skills, search, recent) : skills;
+  const archived = matches.filter((skill) => skill.archived);
+  const inUse = matches.filter((skill) => !skill.archived);
+  const finding = many && !!search.trim();
+  const count = matches.length;
+  const message = matchCount(count, inUse.length);
+  const [announced, setAnnounced] = useState("");
+  useEffect(() => {
+    if (!many) return;
+    const timer = window.setTimeout(() => setAnnounced(message), 350);
+    return () => window.clearTimeout(timer);
+  }, [many, message]);
   const actions = (
     <div className="skills-actions">
       <Link className="w-button w-button-main" to={`${base}/skills/new`}>
@@ -60,7 +122,7 @@ export function SkillsPage(props: SkillProps) {
     <Card>
       <ul className="skills-list">
         {list.map((skill) => (
-          <li key={skill.id}>
+          <li key={skill.id} data-list-row={skill.id}>
             <ListRow href={`${base}/skills/${skill.id}`} link={RowLink}>
               <span className="skills-row">
                 <strong>{skill.name}</strong>
@@ -78,15 +140,55 @@ export function SkillsPage(props: SkillProps) {
   );
 
   return (
-    <div className="stack">
+    <div
+      className="stack"
+      onClickCapture={keep({ skills: { search, recent, showArchived } })}
+    >
       <title>{`Skills of ${workspace.name} – Workngn`}</title>
       <div className="skills-head">
         <h1>Skills</h1>
-        {inUse.length > 0 && actions}
+        {(finding || inUse.length > 0) && actions}
       </div>
       {!result && <Loading />}
       {result && !result.ok && <SkillsProblem message={result.message} />}
-      {result?.ok && inUse.length === 0 && (
+      {many && (
+        <>
+          <div className="channel-filters">
+            <Field
+              label="Find a skill"
+              ref={field}
+              type="search"
+              autoComplete="off"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+            <ChoiceField
+              label="Sort by"
+              value={recent ? "recent" : "name"}
+              onChange={(e) => setRecent(e.target.value === "recent")}
+            >
+              <option value="name">Name</option>
+              <option value="recent">Last changed</option>
+            </ChoiceField>
+          </div>
+          <div role="status" className="quiet skills-count">
+            {announced === message && message}
+          </div>
+          {count === 0 && (
+            <div>
+              <Button
+                onClick={() => {
+                  setSearch("");
+                  field.current?.focus();
+                }}
+              >
+                Clear search
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {result?.ok && !finding && inUse.length === 0 && (
         <EmptyState
           align="left"
           title={archived.length > 0 ? "No skills in use" : "No skills yet"}

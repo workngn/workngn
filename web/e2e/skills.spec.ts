@@ -308,3 +308,126 @@ test("a skill keeps oversized instructions and file text", async ({ open }) => {
   await expect(file).toHaveAccessibleDescription(/200,002 bytes/);
   await expect(ana.button("Save skill")).toBeDisabled();
 });
+
+const skillPath = (person: Person) =>
+  `/workspaces/${new URL(person.page.url()).pathname.split("/")[2]}/skills`;
+
+test("find a skill with the keyboard and return to its row after a reload", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  for (let n = 1; n <= 25; n++) {
+    await ana.ask("POST", skillPath(ana), {
+      id: crypto.randomUUID(),
+      name: `notes-${String(n).padStart(2, "0")}`,
+      content: {
+        description: n === 1 ? "Archive this." : "Café notes.",
+        instructions: "Write.",
+        files: [],
+      },
+    });
+  }
+  await link(ana, "Skills").press("Enter");
+  await expect(lines(ana)).toHaveCount(25);
+  await link(ana, /^notes-01/).press("Enter");
+  await ana.button("Archive skill").press("Enter");
+  await ana.button("Archive skill").press("Enter");
+  await expect(ana.button("Restore skill")).toBeVisible();
+  await page.goBack();
+  const find = page.getByLabel("Find a skill");
+  await find.pressSequentially("nothing");
+  await expect(main(ana)).toContainText("No skills match.");
+  await ana.button("Clear search").press("Enter");
+  await expect(find).toBeFocused();
+  await page.keyboard.type("archive");
+  await expect(main(ana)).toContainText("Only 1 archived skill matches.");
+  await ana.button("Show archived skills").press("Enter");
+  await expect(link(ana, /^notes-01/)).toBeVisible();
+  await find.press("ControlOrMeta+a");
+  await page.keyboard.type("CAFE");
+  await expect(lines(ana)).toHaveCount(24);
+  await page.keyboard.press("Tab");
+  const sort = page.getByLabel("Sort by");
+  await expect(sort).toBeFocused();
+  await sort.selectOption("recent"); // on a Mac, an arrow key opens the choice first
+  await expect(lines(ana).first()).toContainText("notes-25");
+  for (let n = 0; n < 20; n++) await page.keyboard.press("Tab");
+  const row = link(ana, /^notes-06/);
+  await expect(row).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ana.heading("notes-06")).toBeFocused();
+  await page.reload();
+  await expect(ana.heading("notes-06")).toBeVisible();
+  await page.goBack();
+  await expect(row).toBeFocused();
+  await page.reload();
+  await expect(row).toBeFocused();
+  await expect(row).toBeInViewport();
+  await expect(find).toHaveValue("CAFE");
+  await expect(sort).toHaveValue("recent");
+  expect(page.url()).not.toContain("CAFE");
+  await find.press("ControlOrMeta+a");
+  await page.keyboard.press("Backspace");
+  await expect(ana.button("Hide archived skills")).toBeVisible();
+  await expect(lines(ana)).toHaveCount(25);
+});
+
+test("compare files on a phone while someone saves another version", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  const { page } = bo;
+  await page.setViewportSize({ width: 320, height: 640 });
+  const id = crypto.randomUUID();
+  const content = {
+    description: "Write notes.",
+    instructions: "Keep it short.",
+    files: [
+      { path: "old.txt", text: "old" },
+      { path: "keep.txt", text: "before" },
+    ],
+  };
+  await ana.ask("POST", skillPath(ana), { id, name: "notes", content });
+  const versions = `${skillPath(ana)}/${id}/versions`;
+  const edited = {
+    ...content,
+    files: [
+      { path: "new.txt", text: "added" },
+      { path: "keep.txt", text: "x".repeat(500) },
+    ],
+  };
+  await ana.ask("POST", versions, { from: 1, content: edited });
+  await openSkills(bo);
+  await link(bo, /^notes/).click();
+  await link(bo, "See what changed in version 2").press("Enter");
+  const title = bo.heading("notes, version 2 compared with version 1");
+  await expect(title).toBeFocused();
+  await expect(bo.heading("Added new.txt")).toBeVisible();
+  await expect(bo.heading("Changed keep.txt")).toBeVisible();
+  await expect(bo.heading("Removed old.txt")).toBeVisible();
+  const long = main(bo)
+    .locator("pre")
+    .filter({ hasText: "x".repeat(500) });
+  expect(await long.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+    true,
+  );
+  await fits(bo);
+  const address = page.url();
+  await page.reload();
+  await expect(title).toBeFocused();
+  await expect(long).toBeVisible();
+  await ana.ask("POST", versions, {
+    from: 2,
+    content: { ...edited, instructions: "Later." },
+  });
+  await expect(main(bo)).toContainText("There is a newer version.");
+  await expect(long).toBeVisible();
+  expect(page.url()).toBe(address);
+  await page.getByLabel("Compare with").selectOption("3");
+  await expect(main(bo)).toContainText("Later.");
+  await page.goBack();
+  await expect(bo.heading("notes")).toBeVisible();
+  await expect(main(bo)).toContainText("This is version 2.");
+  await expect(main(bo)).toContainText("Keep it short.");
+});
