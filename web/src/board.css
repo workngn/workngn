@@ -162,3 +162,12 @@
     font-size: var(--w-size-small);
   }
 }
+
+@media (forced-colors: active) {
+  .view-switch :is(a, button):hover {
+    text-decoration: underline;
+  }
+  .view-switch :is([aria-current="page"], [aria-pressed="true"]) {
+    border-bottom: 3px solid Highlight;
+  }
+}

@@ -2804,3 +2804,131 @@ a.w-file-row:hover {
   ); /* as high as its button, which comes and goes */
   color: var(--w-quiet);
 }
+
+@media (forced-colors: active) {
+  /* Selection has an edge of its own, so the focus ring can move independently. */
+  .w-row[aria-current],
+  .w-side-list .w-row[aria-current],
+  .w-people-option[aria-selected="true"],
+  .w-button[aria-current="page"],
+  .w-button[aria-pressed="true"],
+  .w-tag-color[aria-pressed="true"],
+  .w-phone-bar .w-button[aria-expanded="true"],
+  [data-touch] .w-message-more[aria-expanded="true"],
+  .w-step-next .w-step-sign {
+    border-inline-start: 4px solid Highlight;
+  }
+  .w-button-main {
+    font-weight: var(--w-weight-heading);
+  }
+  .w-button-danger,
+  .w-field-input[aria-invalid="true"],
+  .w-people-wrong,
+  .w-ticket-back,
+  .w-waiting-failed {
+    border: 3px double ButtonText;
+  }
+  button:disabled,
+  button[aria-disabled="true"],
+  .w-button[aria-disabled="true"],
+  .w-move-choice[aria-disabled="true"] {
+    border: 1px dashed GrayText;
+    color: GrayText;
+  }
+
+  /* Dots for the pointer, a solid ring for the keyboard. */
+  .w-button:hover,
+  .w-button-main:hover,
+  .w-button-danger:hover,
+  .w-phone-bar .w-button:hover,
+  .w-details > .w-details-name:hover,
+  .w-people-remove:hover,
+  .w-people-option:hover,
+  .w-row:hover,
+  .w-side-list .w-row:hover,
+  .w-side-add:hover,
+  .w-run-fold-line:hover,
+  .w-ticket:hover,
+  .w-move-choice:hover,
+  a.w-file-row:hover,
+  .w-add-files:hover,
+  .w-waiting-remove:hover,
+  .w-tag-option:hover,
+  .w-tag-remove:hover,
+  .w-tag-color:hover,
+  .w-ticket-link:hover {
+    outline: 1px dotted ButtonText;
+    outline-offset: -2px;
+  }
+  :is(button, a, summary, input, .w-ticket):hover:focus-visible {
+    outline: var(--w-focus-width) solid Highlight;
+  }
+
+  .w-row-new,
+  .w-needs-count,
+  .w-label,
+  .w-note,
+  .w-people-one,
+  .w-sign:not(.w-sign-agent, .w-sign-group),
+  .w-loading-lines > span,
+  .w-limit-bar {
+    border: 1px solid CanvasText;
+  }
+  .w-agent-word,
+  .w-step-done .w-step-sign,
+  .w-inbox-done {
+    border: 1px dashed CanvasText;
+  }
+  .w-label-active {
+    border-inline-start: 3px solid CanvasText;
+  }
+  /* Only the swatch keeps its own ink. Its name uses the person's colors. */
+  .w-tag-dot {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+  }
+  .w-label-needs-you,
+  .w-label-problem,
+  .w-needs-card,
+  .w-note-warning,
+  .w-note-problem,
+  .w-mention-me,
+  .w-mention-everyone {
+    border: 3px double CanvasText;
+  }
+  .w-mention-agent {
+    border: 1px solid CanvasText;
+  }
+  .w-mention-gone {
+    text-decoration: line-through;
+  }
+  .w-log-refused .w-log-kind,
+  .w-priority-urgent {
+    text-decoration: underline;
+  }
+
+  .w-column-target,
+  .w-ticket-picked {
+    border: 3px double Highlight;
+  }
+  .w-drop-line,
+  .w-limit-bar > span {
+    border-top: 4px solid Highlight;
+  }
+  .w-limit-near > span {
+    border-top-style: dashed;
+  }
+  .w-waiting-progress progress {
+    appearance: auto;
+  }
+
+  /* Shadows disappear, including the one separating a panel from the page. */
+  .w-panel-above,
+  .w-phone-frame > .w-phone-menu-open,
+  .w-people-list,
+  .w-move-list,
+  .w-tag-list,
+  .w-picture-view {
+    border: 2px solid CanvasText;
+  }
+}

@@ -1243,3 +1243,48 @@ textarea {
     appearance: none;
   }
 }
+
+@media (forced-colors: active) {
+  .account[aria-expanded="true"],
+  .reactions .reaction[aria-pressed="true"],
+  .suggestion-long .suggestion-new {
+    border-inline-start: 4px solid Highlight;
+  }
+  .sidebar .w-button:hover,
+  .account:hover,
+  .fold:hover {
+    text-decoration: underline;
+  }
+  .jump,
+  .shortcuts,
+  .reaction-who,
+  .menu-edge {
+    border: 2px solid CanvasText;
+  }
+  .menu-scroll[data-more] > .person {
+    border-top: 3px double CanvasText;
+  }
+  .new-bar {
+    border-top: 1px solid CanvasText;
+  }
+  button[aria-disabled="true"] {
+    color: GrayText;
+    border-color: GrayText;
+  }
+  .problem,
+  button.primary {
+    font-weight: var(--w-weight-heading);
+  }
+  .example-yours::before {
+    border-style: dashed;
+  }
+  .example-stop:not(:last-child)::after {
+    border-left: 2px solid CanvasText;
+  }
+  select,
+  .w-field-input:is(select),
+  .sidebar .w-field-input:is(select) {
+    appearance: auto;
+    background-image: none;
+  }
+}
