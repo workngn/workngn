@@ -22,23 +22,23 @@ Then run `sudo systemctl reload caddy`. Caddy gets the certificate by itself, if
 
 With another program, let it pass on live connections (WebSocket), set `X-Forwarded-Proto`, and add the visitor's address at the end of `X-Forwarded-For`.
 
-Then tell the server to believe that program. Otherwise everyone behind it shares one limit: after 20 failed sign-ins, all of them have to wait. In Docker, the program appears under an address of Docker's own. This shows it:
+Then tell the server to believe that program. Otherwise everyone behind it shares one limit: after 20 failed sign-ins, all of them have to wait. In Docker, the program appears under an address of Docker's own. This command shows the gateway IP.
 
 ```bash
 docker network inspect workngn_outside --format '{{(index .IPAM.Config 0).Gateway}}'
 ```
 
-Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d --wait`. Look again after `docker compose down`, because the address can change. Trust only the proxy's address. Keep `127.0.0.1` in `ADDRESS`, also with another port. Anyone connecting from a trusted address can invent visitor addresses and get around these limits.
+If that IP is the proxy's address, put it in `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d --wait`. Look again after `docker compose down`, because the address can change. Trust only the proxy's address. Keep `127.0.0.1` in `ADDRESS`, also with another port. Anyone connecting from a trusted address can invent visitor addresses and get around these limits.
 
 ## Settings
 
-They go into the file `.env`, one on each line. Run `docker compose up -d --wait` after a change. If a setting is wrong, it fails, and `docker compose logs server` names the setting.
+They go into the file `.env`, one on each line. Run `docker compose up -d --wait` after a change. Expect a healthy server. For invalid values, check `docker compose logs server` and Compose's own error. Check names yourself. Compose ignores misspelled settings.
 
 Invalid settings stop startup. Empty values use the defaults, except for `FILES_LIMIT_GB`. `ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup.
 
 | Setting                      | What it is                                                                                                                                                                                                                                                               |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `PUBLIC_URL`                 | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. There is no default. Email and `reset-link` require it    |
+| `PUBLIC_URL`                 | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. There is no default. Email and `reset-link` require it. For tools with browser sign-in use `https` except on `localhost` or a loopback IP    |
 | `OPEN_SIGN_UP`               | Only `true` and `false` work. With `true`, anyone can create an account. With the default `false`, the first person needs the link or the setup code from the server's log, and later people need an invite link                                                         |
 | `MAIL_SERVER`                | A host name or IP address and a port, such as `smtp.example.com:587`. The port must be 1 to 65535                                                                                                                                                                        |
 | `MAIL_FROM`                  | One valid sender address, such as `Workngn <workngn@example.com>`                                                                                                                                                                                                        |
@@ -61,6 +61,6 @@ Leave all four `MAIL_` settings empty to turn email off. If you set any of them,
 
 Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If an email can't be sent, the reason is in the server's log, after a few minutes at the latest. The page doesn't say so. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container. Some companies that rent out servers block the ports 25 and 465. Use port 587 there.
 
-To try it, ask for a link with "Forgot your password?" for your own account.
+To try it, choose "Forgot your password?" on the sign-in page and request a link for your account. Check your inbox and, if nothing arrives, the server log.
 
 Without a mail server, people get no password reset links by email and no notice at their old address when they change it. Use the [password reset command](/docs/commands/).

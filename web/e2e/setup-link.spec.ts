@@ -82,3 +82,28 @@ test("a link from before a restart asks for the newest code and keeps the rest",
   await ana.button("Create account").click();
   await expect(ana.heading("Welcome, Ana")).toBeVisible();
 });
+
+test.describe("open sign-up", () => {
+  test.use({ settings: { PUBLIC_URL: pageAddress, OPEN_SIGN_UP: "true" } });
+
+  test("the first and next person can sign up without a link", async ({
+    open,
+    server,
+  }) => {
+    for (const name of ["Ana", "Bo"]) {
+      const person = await open(name);
+      await person.page.goto("/");
+      if (name === "Bo") {
+        await person.page
+          .getByRole("link", { name: "Create an account" })
+          .click();
+      }
+      await expect(person.heading("Create an account")).toBeVisible();
+      await expect(person.page.getByLabel("Setup code")).toHaveCount(0);
+      await fillIn(person);
+      await person.button("Create account").click();
+      await expect(person.heading(`Welcome, ${name}`)).toBeVisible();
+    }
+    expect(server.setupCode() === undefined).toBe(true);
+  });
+});

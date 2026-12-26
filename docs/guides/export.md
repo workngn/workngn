@@ -11,9 +11,9 @@ An owner can download the public part of a workspace as one zip file. It's made 
 ## Download it
 
 1. Open "Workspace settings" in the menu.
-2. Under "Export", choose "Download export".
+2. Under "Export", choose "Download export". If the page says only owners can export, ask an owner.
 
-Your browser saves the file. People can go on working meanwhile. If the download breaks off, the browser says that it failed. Start again then, because half a file is never a whole export.
+Look for a zip file with the workspace name and date in your downloads. People can go on working meanwhile. If the download breaks off, the browser says that it failed. Start again then, because half a file is never a whole export.
 
 ## What is in the file
 
@@ -38,7 +38,7 @@ The JSON files show one moment. The server checks each attachment again before s
 - **Tickets of private channels,** and links to them.
 - **The text of deleted messages.** A deleted message with replies stays marked as deleted.
 - **Files that were uploaded but never sent.**
-- **Agents and skills,** with their instructions and settings.
+- **Agent settings, instructions and skills.**
 - **The history of tickets,** which says who changed what.
 - **What an answer is based on,** if its project isn't public any more.
 - **Agent runs.** Public messages by agents are included and marked with `agent`. Public tickets also say which agent created them, if any.

@@ -28,7 +28,7 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 
 Once version 0.1 is public, one small file is enough, and you won't need the code. Until then, build it:
 
-1. Get the code with [Git](https://git-scm.com/downloads), and go into its folder:
+1. Get the code with [Git](https://git-scm.com/downloads). Enter the folder containing `compose.yaml`.
 
    ```
    git clone https://github.com/workngn/workngn.git
@@ -67,25 +67,25 @@ Once version 0.1 is public, one small file is enough, and you won't need the cod
    ```
 :::
 
-   The command ends when the server is ready. If it ends with an error, read "If it doesn't start" below.
+   On success, `docker compose ps` shows a healthy database and server. If startup fails, read "If it doesn't start" below.
 
 4. If people outside this computer will use the server, it needs `https`. Follow "Offer https" in [Https and settings](/docs/settings/) to its end before you open the address.
 
-5. Find the link for the first account. Skip this step with `OPEN_SIGN_UP=true`. Anyone can then create an account without a code or an invite link.
+5. Find the link for the first account. With `OPEN_SIGN_UP=true`, open the address instead. Anyone can create an account without a code or invitation.
 
    ```
    docker compose logs server
    ```
 
-6. Open the last link after "Open this link to create the first one", fill in the form, and choose "Create account". The link works for one account. If you restart the server before that, use the new link. You can also open the address by hand and type the "Setup code" that stands below the link.
+6. By default, open the last link after "Open this link to create the first one". It works once. After a restart use the new link, or open the address and type the "Setup code" below the link. On "Create an account", enter your name, email and password and choose "Create account".
 
-7. Name your workspace and choose "Create workspace". An example opens, and you can go on from there. At an address only this computer can reach, such as `localhost`, Workngn skips the invite page. Otherwise choose "Copy link" and then "Go on", or "Not now". You can make one later under "Members". By default, a new person needs an invite link.
+7. On the welcome page, name your workspace and choose "Create workspace". If there's no reply, reload Home and check before trying again. At `localhost` the example opens at once. Elsewhere, if "Invite people" opens, choose "Copy link" then "Go on", or "Not now", to reach the example. You can make an invite link later under "Members". By default, a new person needs an invite link.
 
 ::: with release
 
 ## Build it from the code
 
-You also need [Git](https://git-scm.com/downloads). Instead of step 1, get the code and go into its folder:
+You also need [Git](https://git-scm.com/downloads). For step 1, get the code and enter the folder containing `compose.yaml`.
 
 ```
 git clone https://github.com/workngn/workngn.git
@@ -98,7 +98,7 @@ Do step 2 there. Then build and start it, instead of step 3. The first time take
 docker compose up -d --build --wait
 ```
 
-Both ways keep the data in the same place, so you can change from one to the other later. [Make a backup](/docs/backup/) first.
+With the default project name, both use the same Docker volumes, so you can change from one to the other later. [Make a backup](/docs/backup/) first.
 :::
 
 ## If it doesn't start
@@ -109,12 +109,12 @@ Both ways keep the data in the same place, so you can change from one to the oth
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `address already in use`                       | Another program uses port 8080. Write another one into `.env`, such as `ADDRESS=127.0.0.1:8090`. With `https`, write the same port into the `Caddyfile`. Without it, add `PUBLIC_URL=http://localhost:8090` |
 | `workngn-server-1 is unhealthy`                | Often a wrong setting in `.env`. `docker compose logs server` names it. After an update, read "If the upgrade fails" in [Back up, restore and upgrade](/docs/backup/)                                                                                |
-| `No space left on device`                      | Make space on the disk. If the server was already running, it goes on by itself                                                                          |
-| `database unavailable` in the log              | The database is stopped or restarting. `docker compose logs database` says why                                                                           |
+| `No space left on device`                      | Make space on the disk. If the server was already running, it goes on by itself. Check both services                                                                          |
+| `database unavailable` in the log              | Check `docker compose logs database` for startup or connection problems                                                                           |
 | `That isn't the setup code`                    | Each start makes a new link and a new code until someone has an account. The last ones in `docker compose logs server` count                             |
 | The address doesn't open from another computer | The server answers only on its own computer until you offer `https`: [Https and settings](/docs/settings/)                                               |
 
-**If the very first start was cut off,** by a power cut for example, and the log says `pg_control` or `no pg_hba.conf entry`, the database is only half made. Start again with an empty one. **Do this only if nobody ever had an account on this server,** because it deletes every message:
+**If the very first start was cut off,** by a power cut for example, and the log says `pg_control` or `no pg_hba.conf entry`, the database may be incomplete. Start again with an empty one. **Do this only if nobody ever had an account on this server,** because it deletes every message. Docker should remove `workngn_database` and both services should become healthy.
 
 ```
 docker compose down &&

@@ -150,11 +150,12 @@ People can go on working meanwhile. The backup takes the database and list of up
 
 Restore into an empty database. If the backup lists uploads, the files folder must be empty too. The server must support the backup format and the database changes in the backup.
 
-On a new computer, do steps 1 and 2 of [Install](#install). Use your backup's name. Start the server only if the restore succeeds:
+On a new computer, do steps 1 and 2 of [Install](#install). Copy the backup there and put its name below. Don't start the server first:
 
 ```bash
 BACKUP=workngn-2026-12-25-0930.tar
 docker compose build &&
+docker compose run --rm -T --no-deps server check-backup < "$BACKUP" &&
 docker compose run --rm -T server restore < "$BACKUP" &&
 docker compose up -d --wait
 ```
@@ -173,10 +174,11 @@ docker compose run --rm -T --no-deps server check-backup < "$BACKUP"
 
 Read the whole result, and go on only if it says "The backup is whole". **Look for a line that starts with "Warning: files that were already missing".** It counts the uploads that this backup doesn't have. Look for them in an older backup before you decide to go on without them.
 
-**The next commands delete every message and uploaded file on this server.** Only what is in the backup comes back. The first line makes sure that this terminal still knows the backup's name. If nothing happens, do the check again:
+**The next commands delete every message and uploaded file on this server.** Only what is in the backup comes back. The commands check the backup again before they stop the server. If nothing happens, repeat the check above:
 
 ```bash
 [ -s "$BACKUP" ] &&
+docker compose run --rm -T --no-deps server check-backup < "$BACKUP" &&
 docker compose down &&
 docker volume rm -f workngn_database workngn_files &&
 docker compose run --rm -T server restore < "$BACKUP" &&
@@ -245,6 +247,7 @@ People can't use the server meanwhile. Do this **with the old files** of the pro
 
    ```bash
    docker compose down &&
+   docker volume inspect workngn_database workngn_files > /dev/null &&
    docker run --rm -v workngn_database:/from:ro -v workngn_database_18:/to alpine sh -c '[ -z "$(ls -A /to)" ] || { echo "There is something in workngn_database_18 already."; exit 1; }; cp -a /from/. /to/' &&
    docker run --rm -v workngn_files:/from:ro -v workngn_files_18:/to alpine sh -c '[ -z "$(ls -A /to)" ] || { echo "There is something in workngn_files_18 already."; exit 1; }; cp -a /from/. /to/' &&
    echo "Both copies are complete."
@@ -267,6 +270,7 @@ People can't use the server meanwhile. Do this **with the old files** of the pro
 
    ```bash
    [ -s "$BACKUP" ] &&
+   docker compose run --rm -T --no-deps server check-backup < "$BACKUP" &&
    docker compose down &&
    docker volume rm -f workngn_database workngn_files &&
    docker compose run --rm -T server restore < "$BACKUP" &&
