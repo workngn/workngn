@@ -28,7 +28,9 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/channel.rs` | What differs between Workngn, Workngn Beta and Workngn Canary |
 | `src/updates.rs` | Looks for a new version, checks it, and installs it when the app quits |
 | `update-key.pub`, `update-key-beta.pub`, `update-key-canary.pub` | The public half of the update key of each app. Without it, that app has no updates |
-| `update.mjs` | Packs and signs an update for a release |
+| `pack-update.mjs` | Packs an app into the file for updates |
+| `update.mjs` | Signs the updates of a release |
+| `sign-channel.mjs` | Signs the updates of a beta or a canary, in a job on GitHub |
 | `src/quiet.rs` | Shows every window. In the test build, nobody sees them |
 | `src/linux.rs` | Only on Linux: talks to the desktop over its bus, and keeps a second start from opening a second app |
 | `src/windows.rs` | Only on Windows: keeps a second start from opening a second app, and opens the browser |
@@ -194,6 +196,8 @@ On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished in
 ## Updates
 
 [Note 0008](decisions/0008-updates.md) says how updates work and why. The app looks at `https://workngn.ai/desktop/updates.json`, which doesn't exist yet. A beta and a canary have [their own address](#workngn-workngn-beta-and-workngn-canary) and their own key, and take only versions with their own ending. The build stops if two of the apps have the same key.
+
+**The updates of a beta and a canary are signed on GitHub,** because those versions publish themselves. `desktop/build.sh installer` packs the file for updates beside the installer. A job then runs `desktop/sign-channel.mjs`, which uses only Node, signs the files of both kinds of Mac and writes the list. It signs only files with the checksums that the build gave, and only a version of this project. A canary also has to end with the number of the run on GitHub. It can't sign for Workngn. [How the owner makes the two keys](release.md#the-keys-of-beta-and-canary). The addresses of these two may send the app on to another https address, never to http.
 
 **Without a key, updates are switched off:** the app asks nobody, and "Updates…" says that this build doesn't update itself.
 
