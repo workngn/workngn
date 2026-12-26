@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -253,6 +255,76 @@ func TestThePasswordIsNotShown(t *testing.T) {
 	if _, _, err := connection("host=db.example.com password=secret"); err == nil || strings.Contains(err.Error(), "secret") {
 		t.Errorf("%v", err)
 	}
+}
+
+// On a Mac, programs keep their data in "Application Support". A server on one computer reaches its database there.
+func TestASocketInAFolderWithASpaceAndAPlus(t *testing.T) {
+	t.Parallel()
+	old, fresh := newPlace(t), emptyPlace(t)
+	old.fill()
+	before := old.content()
+	old.address, fresh.address = throughSocket(t, old.address), throughSocket(t, fresh.address)
+	copied, _ := old.backUp()
+	if _, err := Restore(t.Context(), fresh.address, fresh.folder, bytes.NewReader(copied)); err != nil {
+		t.Fatal(err)
+	}
+	if after := fresh.content(); after != before {
+		t.Errorf("something is different.\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+}
+
+func TestEverySettingOfTheAddressArrives(t *testing.T) {
+	const folder = "/Users/ana/Application Support/a+b"
+	want := "postgres:///workngn?host=" + strings.ReplaceAll(url.QueryEscape(folder), "+", "%20") + "&sslmode=disable&user=workngn"
+	for _, address := range []string{ // a plus sign can be written in both ways
+		"postgres:///workngn?host=/Users/ana/Application%20Support/a%2Bb&user=workngn&sslmode=disable&password=a%20b%2Bc",
+		"postgres:///workngn?host=/Users/ana/Application%20Support/a+b&user=workngn&sslmode=disable&password=a%20b+c",
+	} {
+		arguments, environment, err := connection(address)
+		if err != nil || arguments != want || environment != "PGPASSWORD=a b+c" {
+			t.Errorf("%q %q %v, want %q", arguments, environment, err, want)
+		}
+	}
+}
+
+// throughSocket makes a way to the same database through a socket file, in a folder with a space and a plus.
+func throughSocket(t *testing.T, address string) string {
+	t.Helper()
+	to, err := url.Parse(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	folder, err := os.MkdirTemp("", "a b+c") // t.TempDir is too long for a socket file
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.RemoveAll(folder) })
+	listener, err := net.Listen("unix", filepath.Join(folder, ".s.PGSQL.5432"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { listener.Close() })
+	server := to.Host
+	go func() {
+		for {
+			from, err := listener.Accept()
+			if err != nil {
+				return
+			}
+			database, err := net.Dial("tcp", server)
+			if err != nil {
+				from.Close()
+				continue
+			}
+			go func() { io.Copy(database, from); database.Close() }()
+			go func() { io.Copy(from, database); from.Close() }()
+		}
+	}()
+	settings := to.Query()
+	settings.Set("host", folder)
+	settings.Set("port", "5432")
+	to.Host, to.RawQuery = "", strings.ReplaceAll(settings.Encode(), "+", "%20")
+	return to.String()
 }
 
 const password = "correct horse battery"

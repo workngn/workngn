@@ -55,7 +55,7 @@ func Pooled(address string) string {
 	}
 	settings := pooled.Query()
 	settings.Set("pool_max_conns", "5")
-	pooled.RawQuery = settings.Encode()
+	pooled.RawQuery = strings.ReplaceAll(settings.Encode(), "+", "%20") // Postgres takes a + for a plus sign
 	return pooled.String()
 }
 
