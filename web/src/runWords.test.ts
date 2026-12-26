@@ -10,8 +10,10 @@ import {
   sentWords,
   startWords,
   toolWords,
+  waitsBecause,
   workspaceWords,
 } from "./runWords";
+import { nextNews } from "./TicketRuns";
 import type { Preview, Run } from "./tickets";
 
 const run: Run = {
@@ -94,6 +96,51 @@ test("a waiting run says what it waits for", () => {
   ).toContain(
     "in the Workngn Beta app there, or runs this: workngn-runner-beta allow PAY <folder>",
   );
+});
+
+test("people who hear the page get each reason for waiting in a few words", () => {
+  const computers = [{ id: "l" }] as Computer[];
+  const says = (more: Partial<Run>, status: Agent["status"] = "online") =>
+    waitsBecause(
+      { ...run, ...more },
+      { ...agent, computerId: "l", status } as Agent,
+      computers,
+    );
+  const blockedBy = { tickets: ["PAY-2"], unseen: false };
+  expect(says({ blockedBy }, "offline")).toBe(
+    "because this ticket is blocked by PAY-2",
+  );
+  expect(says({}, "offline")).toBe("because Laptop is offline");
+  expect(says({}, "needs_computer")).toBe("because it has no computer");
+  expect(says({})).toBe("for its turn on Laptop");
+  expect(says({ needsFolder: true })).toContain("no folder");
+  expect(says({ pausedUntil: "2026-12-25T00:00:00Z" })).toContain("cost limit");
+  expect(says({ textChanged: true, blockedBy })).toContain("ticket changed");
+  // Not loaded yet, so nobody knows the reason.
+  expect(waitsBecause(run, undefined, computers)).toBeUndefined();
+  expect(
+    waitsBecause(run, { ...agent, status: "offline" } as Agent, []),
+  ).toBeUndefined();
+});
+
+test("a new reason for waiting is said once, and one that was only loaded never", () => {
+  let known: Parameters<typeof nextNews>[0];
+  const hear = (state: string, reason?: string) => {
+    const next = nextNews(known, state, reason);
+    known = next.known;
+    return next.say;
+  };
+  expect(hear("it waits")).toBeUndefined();
+  expect(hear("it waits", "because of PAY-2")).toBeUndefined();
+  expect(hear("it waits", "because Laptop is offline")).toBe(
+    "it waits because Laptop is offline",
+  );
+  expect(hear("it waits", "because Laptop is offline")).toBeUndefined();
+  expect(hear("it waits")).toBeUndefined();
+  expect(hear("it waits", "because Laptop is offline")).toBeUndefined();
+  expect(hear("it works now")).toBe("it works now");
+  expect(hear("it works now")).toBeUndefined();
+  expect(hear("it waits", "for its turn")).toBe("it waits for its turn");
 });
 
 test("a run over the day's cost limit says when it goes on", () => {

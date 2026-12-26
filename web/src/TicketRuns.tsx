@@ -48,6 +48,7 @@ import {
   runWords,
   sentWords,
   stateWords,
+  waitsBecause,
 } from "./runWords";
 import { sentWhen } from "./sentWhen";
 import { saidBy, seenWords } from "./summaryWords";
@@ -193,6 +194,9 @@ export function TicketRuns(props: Props) {
           accountId,
           readOnly,
         )
+      : undefined,
+    result?.ok && lastContact === undefined
+      ? waitReason(result.runs[0], agents, computers)
       : undefined,
   );
   const works =
@@ -406,15 +410,44 @@ export function TicketRuns(props: Props) {
 }
 
 /** What a screen reader says when the newest run changes. It says nothing about how it was at the start. */
-function useStateNews(now: string | undefined): string {
-  const known = useRef<string>(undefined);
+function useStateNews(state: string | undefined, reason?: string): string {
+  const known = useRef<StateSaid>(undefined);
   const [news, setNews] = useState("");
   useEffect(() => {
-    if (now === undefined || known.current === now) return;
-    if (known.current !== undefined) setNews(now);
-    known.current = now;
-  }, [now]);
+    if (state === undefined) return;
+    const next = nextNews(known.current, state, reason);
+    known.current = next.known;
+    if (next.say !== undefined) setNews(next.say);
+  }, [state, reason]);
   return news;
+}
+
+type StateSaid = { state: string; reason?: string } | undefined;
+
+/** What to say after a change, and what is known then. A reason that only got loaded isn't news. */
+export function nextNews(
+  known: StateSaid,
+  state: string,
+  reason: string | undefined,
+): { say?: string; known: StateSaid } {
+  const same = known?.state === state;
+  const next = { state, reason: reason ?? (same ? known.reason : undefined) };
+  const isNews =
+    known && (!same || (known.reason && next.reason !== known.reason));
+  return {
+    say: isNews ? `${state}${reason ? ` ${reason}` : ""}` : undefined,
+    known: next,
+  };
+}
+
+function waitReason(
+  run: Run | undefined,
+  agents: Agent[],
+  computers: Computer[],
+) {
+  if (run?.state !== "waiting") return undefined;
+  const agent = agents.find((one) => one.id === run.agent.id);
+  return waitsBecause(run, agent, computers);
 }
 
 function ticketLook(

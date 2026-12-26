@@ -610,6 +610,47 @@ test("An agent waits while the ticket is blocked, and then starts by itself", as
   await expect(work(ana)).toContainText("It says that it has finished.");
 });
 
+test("Ana hears why an agent waits when the reason changes", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await agentTeam(open, newRunner()); // its computer is off
+  for (const text of ["New card reader", "Paying fails"]) {
+    await openProject(ana);
+    await title(ana).fill(text);
+    await ana.button("Create ticket").click();
+    await expect(ana.heading(text)).toBeVisible();
+  }
+  await ana.button("Link a ticket").click();
+  await ana.page.getByLabel("This ticket").selectOption("is blocked by");
+  await ana.page.getByLabel("Which ticket").fill("PAY-1");
+  await ana.button("Find").click();
+  await ana.button("Link New card reader").click();
+  const blocker = ana.page
+    .getByRole("region", { name: "Blocked by", exact: true })
+    .getByRole("link");
+  await expect(blocker).toBeVisible();
+  const address = new URL(
+    (await blocker.getAttribute("href")) ?? "",
+    ana.page.url(),
+  );
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await expect(work(ana)).toContainText("this ticket is blocked by PAY-1.");
+  await ana.page.reload();
+  await expect(work(ana)).toContainText("this ticket is blocked by PAY-1.");
+  const spoken = work(ana).getByRole("status").first();
+  await expect(spoken).toHaveText(""); // nothing has changed since the page opened
+
+  const tab = await ana.page.context().newPage();
+  await tab.goto(address.href);
+  await tab.getByLabel("Status").selectOption("Done");
+  await expect(work(ana)).toContainText("is offline");
+  await expect(spoken).toHaveText(
+    /^Run 1 by Claude: it waits because .+ is offline$/,
+  );
+});
+
 test("an agent looks things up, and people see what", async ({
   open,
   newRunner,

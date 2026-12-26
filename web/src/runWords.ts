@@ -337,6 +337,34 @@ export const canWake = (
   agent.ownerId === me &&
   !isTooEarly(run, agent, computers);
 
+/**
+ * Why a run waits, in a few words for people who hear the page. The reasons and their order are those of
+ * runWords. Without a time or a command, so that the words change only with the reason. Nothing if the agents
+ * or the computers aren't loaded yet, because then the reason isn't known.
+ */
+export function waitsBecause(
+  run: Run,
+  agent: Agent | undefined,
+  computers: Computer[],
+): string | undefined {
+  if (run.computerChanged)
+    return `because ${run.agent.name} moved to another computer`;
+  if (run.commentsGone) return "because its comments were changed or deleted";
+  if (run.textChanged) return "because the ticket changed";
+  if (run.blockedBy)
+    return `because this ticket is blocked by ${blockers(run.blockedBy)}`;
+  if (!agent) return undefined;
+  const { computerName: on } = agent;
+  if (run.needsFolder) return `because no folder is approved on ${on}`;
+  if (agent.status === "needs_computer") return "because it has no computer";
+  if (computers.length === 0) return undefined;
+  if (isTooEarly(run, agent, computers))
+    return `because agents can't work on ${on} yet`;
+  if (agent.status === "offline") return `because ${on} is offline`;
+  if (run.pausedUntil) return `because of the cost limit of ${on}`;
+  return `for its turn on ${on}`;
+}
+
 /** Whether agents can't work on this one's computer yet, so that nothing on this page helps. */
 const isTooEarly = (run: Run, agent: Agent, computers: Computer[]) =>
   mustWait(
