@@ -6,11 +6,11 @@ group: server
 order: 2
 ---
 
-**Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop. The Linux servers ran inside Docker. **Not tried yet:** a real address with a public certificate, and Linux on x86-64.
+**Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop. The Linux servers ran inside Docker. On 2026-12-26, all of it also worked on Ubuntu 24.04 on x86-64, at GitHub. **Not tried yet:** a real address with a public certificate.
 
 ## Offer https
 
-By default, Docker makes the server available only on this computer, without encryption. Put a program in front of it that offers `https`. With [Caddy](https://caddyserver.com/docs/install), this is the whole `Caddyfile`. On Linux, it's `/etc/caddy/Caddyfile`:
+By default, Docker makes the server available only on this computer, without encryption. Put a program in front of it that offers `https`. With [Caddy](https://caddyserver.com/docs/install), this is the whole `Caddyfile`. On Linux, it's `/etc/caddy/Caddyfile`. Replace everything in it, for example with `sudo nano /etc/caddy/Caddyfile`:
 
 ```
 chat.example.com {
@@ -18,7 +18,7 @@ chat.example.com {
 }
 ```
 
-Then run `sudo systemctl reload caddy`. Caddy gets the certificate by itself, if your address leads to this computer and the ports 80 and 443 are open to the internet.
+Then run `sudo systemctl reload caddy`. Caddy gets the certificate by itself, if your address leads to this computer and the ports 80 and 443 are open to the internet. If the page doesn't open after a minute, `sudo journalctl -u caddy --since -10min` says why.
 
 With another program, let it pass on live connections (WebSocket), set `X-Forwarded-Proto`, and add the visitor's address at the end of `X-Forwarded-For`.
 
@@ -59,7 +59,7 @@ Any workspace owner can use the exact addresses and ports in `AI_LOCAL_SERVICES`
 
 Leave all four `MAIL_` settings empty to turn email off. If you set any of them, you need `MAIL_SERVER`, `MAIL_FROM` and `PUBLIC_URL`. The server checks the connection and sign-in when it sends mail.
 
-Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If an email can't be sent, the reason is in the server's log, after a few minutes at the latest. The page doesn't say so. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container.
+Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If an email can't be sent, the reason is in the server's log, after a few minutes at the latest. The page doesn't say so. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container. Some companies that rent out servers block the ports 25 and 465. Use port 587 there.
 
 To try it, ask for a link with "Forgot your password?" for your own account.
 

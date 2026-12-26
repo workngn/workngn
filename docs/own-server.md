@@ -4,11 +4,13 @@
 
 How to run Workngn for your team on a computer of your own. Everything is in one small file, `compose.yaml`: the server with the page, and its Postgres database. The server sends no usage data to anyone.
 
-**Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop: installing, `https` with Caddy, email, a backup, restoring it, an upgrade and the way back. The Linux servers ran inside Docker. **Not tried yet:** a real address with a public certificate, and Linux on x86-64.
+**Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop: installing, `https` with Caddy, email, a backup, restoring it, an upgrade and the way back. The Linux servers ran inside Docker. On 2026-12-26, all of it also worked on Ubuntu 24.04 on x86-64, at GitHub. **Not tried yet:** a real address with a public certificate.
 
 ## Install
 
 You need a computer with [Docker](https://docs.docker.com/engine/install/) and its Compose plugin, in a current version. You don't need the code. On Linux, only root may use Docker: put `sudo` in front of every `docker` command here.
+
+**On a server that you rent,** 2 GB of memory are enough, also to build Workngn from the code. Before step 4, let your address lead to the server, with an A record at the company where you have the domain. In the server's firewall, open the ports 22 (for you), 80 and 443. Leave 8080 closed: Workngn answers there only on the server itself.
 
 1. Make an empty folder, go into it, and get the small file. **This works once version 0.1 is public:**
 
@@ -86,7 +88,7 @@ docker compose up -d --wait
 
 ## Offer https
 
-The server listens only on the computer it runs on, without encryption. Put a program in front of it that offers `https`. With [Caddy](https://caddyserver.com/docs/install), this is the whole `Caddyfile`. On Linux, it's `/etc/caddy/Caddyfile`:
+The server listens only on the computer it runs on, without encryption. Put a program in front of it that offers `https`. With [Caddy](https://caddyserver.com/docs/install), this is the whole `Caddyfile`. On Linux, it's `/etc/caddy/Caddyfile`. Replace everything in it, for example with `sudo nano /etc/caddy/Caddyfile`:
 
 ```
 chat.example.com {
@@ -94,7 +96,7 @@ chat.example.com {
 }
 ```
 
-Then run `sudo systemctl reload caddy`. Caddy gets the certificate by itself, if your address leads to this computer and the ports 80 and 443 are open to the internet.
+Then run `sudo systemctl reload caddy`. Caddy gets the certificate by itself, if your address leads to this computer and the ports 80 and 443 are open to the internet. If the page doesn't open after a minute, `sudo journalctl -u caddy --since -10min` says why.
 
 With another program, let it pass on live connections (WebSocket), set `X-Forwarded-Proto`, and add the visitor's address at the end of `X-Forwarded-For`.
 
@@ -122,7 +124,7 @@ Use the full path to `bin/workngn-runner` in place of `workngn-runner`. This bui
 
 They go into `.env`, one on each line. Run `docker compose up -d --wait` after a change. If a setting is wrong, it fails, and `docker compose logs server` names the setting. [Settings](settings.md) explains each one: `PUBLIC_URL`, `OPEN_SIGN_UP`, `MAIL_SERVER`, `MAIL_FROM`, `MAIL_USER`, `MAIL_PASSWORD`, `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES`, `TRUSTED_PROXIES` and `FILES_LIMIT_GB`.
 
-- **To try email,** ask for a link with "Forgot your password?" for your own account. If none comes, the reason is in the log, after a few minutes at the latest. `localhost` as `MAIL_SERVER` doesn't lead to this computer, because the server runs in a container.
+- **To try email,** ask for a link with "Forgot your password?" for your own account. If none comes, the reason is in the log, after a few minutes at the latest. `localhost` as `MAIL_SERVER` doesn't lead to this computer, because the server runs in a container. Some companies that rent out servers block the ports 25 and 465. Use port 587 there.
 - **Put a password in single quotes,** such as `MAIL_PASSWORD='pa$word'`. Otherwise `$` has a meaning of its own.
 - `ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup. If another program already uses 8080, set `ADDRESS=127.0.0.1:8090` and point your proxy at that port. For a local trial without a proxy, set `PUBLIC_URL=http://localhost:8090` too.
 
@@ -219,6 +221,8 @@ Upgrade the server first, then the runners. An older server may not understand r
 ```bash
 docker image rm IMAGE_ID
 ```
+
+What Docker keeps from building needs far more space, a gigabyte and more. `docker builder prune` removes it, also that of other projects on this computer. Your data stays, and only the next build takes longer.
 
 To go back, get the old files again. For the small file, put the old version into the address: `curl -fLO https://github.com/workngn/workngn/releases/download/v0.1.0/compose.yaml`. Then do everything under "On the same computer" in [Restore](#restore), with the backup from step 1. A backup made after the upgrade may not work with the old version. What people wrote since then is lost.
 
