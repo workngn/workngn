@@ -87,8 +87,8 @@ test("a refusal and a broken answer are not a conversation", async () => {
 test("a conversation is called by its people, and says why it is closed", () => {
   expect(namesOf(withBo)).toBe("Bo");
   expect(namesOf(withBoth)).toBe("Bo, Cy");
-  expect(whyClosed(withBo)).toMatch(/^Bo was removed/);
-  expect(whyClosed(withBoth)).toMatch(/^Someone here was removed/);
+  expect(whyClosed(withBo)).toMatch(/^Bo isn't in this workspace/);
+  expect(whyClosed(withBoth)).toMatch(/^Someone here isn't in this/);
 });
 
 test("a new message moves its conversation to the top", () => {

@@ -44,8 +44,9 @@ test("Ana deletes the workspace, and brings it back", {
     bo.page.getByRole("button", { name: /^Bring back/ }),
   ).toHaveCount(0);
 
+  // Her own channel opens, not the example for a new workspace.
   await ana.button("Bring back Acme").click();
-  await ana.page.getByRole("link", { name: "# general", exact: true }).click();
+  await expect(ana.heading("# general")).toBeVisible();
   await expect(ana.message("The plan is ready")).toBeVisible();
   await bo.page.reload();
   await bo.page.locator("main").getByRole("link", { name: "Acme" }).click();

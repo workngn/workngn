@@ -10,9 +10,11 @@ type HomeProps = {
   workspaces: Workspace[];
   api: Workspaces;
   onCreated: (workspace: Workspace) => void;
+  onRestored: (workspace: Workspace) => void;
 };
 
-export function Home({ account, workspaces, api, onCreated }: HomeProps) {
+export function Home(props: HomeProps) {
+  const { account, workspaces, api, onCreated, onRestored } = props;
   return (
     <>
       <title>Home – Workngn</title>
@@ -40,7 +42,7 @@ export function Home({ account, workspaces, api, onCreated }: HomeProps) {
           write code for those tickets on a computer you connect.
         </p>
       )}
-      <DeletedWorkspaces api={api} onRestored={onCreated} />
+      <DeletedWorkspaces api={api} onRestored={onRestored} />
       <NameForm
         title="Create a workspace"
         button="Create workspace"
