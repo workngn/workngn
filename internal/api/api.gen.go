@@ -2922,10 +2922,19 @@ type InvitationList struct {
 	Invitations []Invitation `json:"invitations"`
 }
 
+// InvitationRequest defines model for InvitationRequest.
+type InvitationRequest struct {
+	// Welcome One sentence that everybody who has the link reads before they join. At most 200 characters
+	Welcome *string `json:"welcome,omitempty"`
+}
+
 // InvitedTo defines model for InvitedTo.
 type InvitedTo struct {
 	// InvitedBy The name of the person who made the link. Missing once they have left the workspace
-	InvitedBy     *string `json:"invitedBy,omitempty"`
+	InvitedBy *string `json:"invitedBy,omitempty"`
+
+	// Welcome What this person wrote for the people they invite. Missing if they wrote nothing, or have left
+	Welcome       *string `json:"welcome,omitempty"`
 	WorkspaceName string  `json:"workspaceName"`
 }
 
@@ -5396,6 +5405,9 @@ type ClearInboxJSONRequestBody = ClearInbox
 
 // UnclearInboxJSONRequestBody defines body for UnclearInbox for application/json ContentType.
 type UnclearInboxJSONRequestBody = InboxCleared
+
+// CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
+type CreateInvitationJSONRequestBody = InvitationRequest
 
 // ChangeRoleJSONRequestBody defines body for ChangeRole for application/json ContentType.
 type ChangeRoleJSONRequestBody = NewRole

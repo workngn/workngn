@@ -408,6 +408,12 @@ paths:
     post:
       operationId: createInvitation
       summary: Create a link that works for 7 days. Only owners can
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvitationRequest"
       responses:
         "201":
           description: The link. This is the only time its code is shown
@@ -415,6 +421,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/NewInvitation"
+        "400":
+          description: The sentence is too long, or can't be shown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
         "401":
           description: Nobody is signed in
           content:
@@ -9662,6 +9674,13 @@ components:
         code:
           type: string
 
+    InvitationRequest:
+      type: object
+      properties:
+        welcome:
+          description: One sentence that everybody who has the link reads before they join. At most 200 characters
+          type: string
+
     InvitationCode:
       type: object
       required: [code]
@@ -9678,6 +9697,9 @@ components:
         invitedBy:
           type: string
           description: The name of the person who made the link. Missing once they have left the workspace
+        welcome:
+          type: string
+          description: What this person wrote for the people they invite. Missing if they wrote nothing, or have left
 
     Channel:
       type: object

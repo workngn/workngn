@@ -6,12 +6,16 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
 	"workbench/internal/channels"
 	"workbench/internal/messages"
+	"workbench/internal/names"
 	"workbench/internal/unread"
 )
 
@@ -28,8 +32,16 @@ type Invitation struct {
 	ExpiresAt time.Time
 }
 
+// ErrInvalidWelcome is for a sentence that is too long or can't be shown.
+var ErrInvalidWelcome = errors.New("the sentence for invited people isn't valid")
+
 // Invite creates a link. The second result is its secret code, which can't be shown again.
-func (s *Service) Invite(ctx context.Context, workspace Workspace, userID string) (Invitation, string, error) {
+// welcome is what the person wrote for everybody who opens it, or "".
+func (s *Service) Invite(ctx context.Context, workspace Workspace, userID, welcome string) (Invitation, string, error) {
+	welcome = strings.TrimSpace(welcome)
+	if welcome != "" && (utf8.RuneCountInString(welcome) > 200 || strings.ContainsFunc(welcome, unicode.IsControl) || !names.Visible(welcome)) {
+		return Invitation{}, "", ErrInvalidWelcome
+	}
 	code := rand.Text() // 26 random characters, far too many to guess
 	var created Invitation
 	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
@@ -39,11 +51,11 @@ func (s *Service) Invite(ctx context.Context, workspace Workspace, userID string
 		// Not now(), which is before any waiting. A link made after a removal must also look newer.
 		err := tx.QueryRow(ctx, `
 			WITH new AS (
-				INSERT INTO invitations (workspace_id, code_hash, created_by, created_at, expires_at)
-				VALUES ($1, $2, $3, clock_timestamp(), $4) RETURNING id, created_by, expires_at
+				INSERT INTO invitations (workspace_id, code_hash, created_by, created_at, expires_at, welcome)
+				VALUES ($1, $2, $3, clock_timestamp(), $4, $5) RETURNING id, created_by, expires_at
 			)
 			SELECT new.id::text, u.name, new.expires_at FROM new JOIN users AS u ON u.id = new.created_by`,
-			workspace.ID, hashCode(code), userID, time.Now().Add(invitationLength)).
+			workspace.ID, hashCode(code), userID, time.Now().Add(invitationLength), welcome).
 			Scan(&created.ID, &created.CreatedBy, &created.ExpiresAt)
 		if err != nil {
 			return err
@@ -102,17 +114,18 @@ func (s *Service) CancelInvitation(ctx context.Context, workspace Workspace, use
 type InvitedTo struct {
 	WorkspaceName string
 	InvitedBy     string // a person's name, or "" once they have left the workspace
+	Welcome       string // what this person wrote, or "" as above
 }
 
-// LookUp says which workspace a link is for, and who made it.
+// LookUp says which workspace a link is for, who made it, and what they wrote.
 func (s *Service) LookUp(ctx context.Context, code string) (InvitedTo, error) {
 	var to InvitedTo
 	err := s.db.QueryRow(ctx, `
-		SELECT w.name, coalesce(u.name, '')
+		SELECT w.name, coalesce(u.name, ''), CASE WHEN u.id IS NULL THEN '' ELSE i.welcome END
 		FROM invitations AS i JOIN workspaces AS w ON w.id = i.workspace_id
 		LEFT JOIN members AS m ON m.workspace_id = i.workspace_id AND m.user_id = i.created_by AND m.removed_at IS NULL
 		LEFT JOIN users AS u ON u.id = m.user_id
-		WHERE i.code_hash = $1 AND i.expires_at > now()`, hashCode(code)).Scan(&to.WorkspaceName, &to.InvitedBy)
+		WHERE i.code_hash = $1 AND i.expires_at > now()`, hashCode(code)).Scan(&to.WorkspaceName, &to.InvitedBy, &to.Welcome)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return InvitedTo{}, ErrInvitationEnded
 	}

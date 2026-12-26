@@ -572,7 +572,7 @@ func TestComingBackToAWorkspace(t *testing.T) {
 	s.reply(t, s.ana, 1, 4, "four")
 	s.reply(t, s.ana, 3, 5, "five")
 	s.send(t, s.ana, 6, "six")
-	_, code, err := places.Invite(t.Context(), acme, s.ana)
+	_, code, err := places.Invite(t.Context(), acme, s.ana, "")
 	if err != nil {
 		t.Fatal(err)
 	}

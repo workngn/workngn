@@ -234,6 +234,8 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusForbidden, api.WrongSetupCode, "That isn't the setup code. Each start of the server makes a new link and a new code. The last ones in its log count.")
 	case errors.Is(err, workspaces.ErrInvalidName):
 		reply(http.StatusBadRequest, api.InvalidRequest, "The name needs a visible character, and at most 80 in all.")
+	case errors.Is(err, workspaces.ErrInvalidWelcome):
+		reply(http.StatusBadRequest, api.InvalidRequest, "Write one line with at most 200 characters for the people you invite, or nothing.")
 	case errors.Is(err, workspaces.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This workspace doesn't exist, or you don't belong to it.")
 	case errors.Is(err, workspaces.ErrInvitationEnded):

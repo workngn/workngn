@@ -96,7 +96,11 @@ export function JoinAsMyself({
       <title>{`Join ${found.workspaceName} – Workngn`}</title>
       <h1>Join {found.workspaceName}</h1>
       {found.invitedBy && (
-        <InvitedBy name={found.invitedBy} to={found.workspaceName} />
+        <InvitedBy
+          name={found.invitedBy}
+          to={found.workspaceName}
+          welcome={found.welcome}
+        />
       )}
       <p>
         You'll join as {account.name} ({account.email}). To use another account,

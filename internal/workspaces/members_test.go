@@ -442,7 +442,7 @@ func TestARemovedOwnerCannotInviteThemselves(t *testing.T) {
 	go func() { removed <- service.Remove(t.Context(), acme, ana, bo) }()
 	waitForLocks(t, pool, 1)
 	go func() {
-		_, _, err := service.Invite(t.Context(), acme, bo)
+		_, _, err := service.Invite(t.Context(), acme, bo, "")
 		invited <- err
 	}()
 	select {
@@ -473,7 +473,7 @@ func TestALinkThatWaitedForARemovalWorks(t *testing.T) {
 	go func() { removed <- service.Remove(t.Context(), acme, ana, bo) }()
 	waitForLocks(t, pool, 1)
 	go func() {
-		_, code, _ := service.Invite(t.Context(), acme, ana)
+		_, code, _ := service.Invite(t.Context(), acme, ana, "")
 		invited <- code
 	}()
 	waitForLocks(t, pool, 2)

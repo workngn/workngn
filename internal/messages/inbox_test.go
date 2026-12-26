@@ -454,7 +454,7 @@ func TestLeavingTheWorkspaceEndsItems(t *testing.T) {
 	if sent := s.send(t, s.ana, 2, at(s.bo)); names(sent.Unreached) != "bo" || names(sent.Mentions) != "bo" {
 		t.Errorf("%+v", sent)
 	}
-	_, code, err := places.Invite(t.Context(), acme, s.ana)
+	_, code, err := places.Invite(t.Context(), acme, s.ana, "")
 	must(t, err)
 	_, err = places.Join(t.Context(), code, s.bo)
 	must(t, err)

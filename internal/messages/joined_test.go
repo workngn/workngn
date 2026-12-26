@@ -19,7 +19,7 @@ func TestSomeoneJoins(t *testing.T) {
 	}
 	join := func() {
 		t.Helper()
-		_, code, err := places.Invite(t.Context(), acme, s.ana)
+		_, code, err := places.Invite(t.Context(), acme, s.ana, "")
 		must(t, err)
 		_, err = places.Join(t.Context(), code, s.cy)
 		must(t, err)

@@ -25,7 +25,7 @@ func (s setup) person(t *testing.T, name string) (id string) {
 func (s setup) comeBack(t *testing.T, person string) {
 	t.Helper()
 	places := workspaces.New(s.pool, s.log)
-	_, code, err := places.Invite(t.Context(), workspaces.Workspace{ID: s.acme}, s.ana)
+	_, code, err := places.Invite(t.Context(), workspaces.Workspace{ID: s.acme}, s.ana, "")
 	must(t, err)
 	_, err = places.Join(t.Context(), code, person)
 	must(t, err)

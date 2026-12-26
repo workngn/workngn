@@ -66,7 +66,7 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 
 6. Open the last link after "Open this link to create the first one", fill in the form, and choose "Create account". The link works for one account. If you restart the server before that, use the new link. You can also open the address by hand and type the "Setup code" that stands below the link.
 
-7. Name your workspace and choose "Create workspace". Open "Members" and choose "Create invite link". By default, a new person needs an invite link.
+7. Name your workspace and choose "Create workspace". The next page offers an invite link: choose "Copy link", or "Not now". You can make one later under "Members". By default, a new person needs an invite link.
 
 ## If it doesn't start
 

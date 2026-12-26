@@ -48,6 +48,7 @@ import {
 import { ExamplePage } from "./ExamplePage";
 import { FilesContext, filesAt } from "./files";
 import { DoneInboxPage, InboxLink, InboxPage } from "./InboxPage";
+import { InvitePage } from "./InvitePage";
 import { type InboxState, readInbox } from "./inbox";
 import { Confirmations } from "./JustArrived";
 import { createLive, type Live } from "./live";
@@ -791,6 +792,23 @@ export function WorkspaceArea(props: Props) {
           ) : (
             // An owner who becomes a member while this is open sees their new role instead.
             <Navigate to={`${base}/members`} replace />
+          )
+        }
+      />
+      <Route
+        path="invite"
+        element={
+          workspace.role === "owner" ? (
+            <InvitePage
+              workspace={workspace}
+              accountId={accountId}
+              say={(text) =>
+                general && outbox.add({ channelId: general.id }, text)
+              }
+              onSessionEnded={onSessionEnded}
+            />
+          ) : (
+            <Navigate to={base} replace />
           )
         }
       />

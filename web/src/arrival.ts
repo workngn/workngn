@@ -1,3 +1,4 @@
+import { opensOnlyHere } from "./invitations";
 import type { Workspace } from "./workspaces";
 
 /** Goes with the address after signing in. So the page knows that nobody chose Home. */
@@ -11,6 +12,13 @@ type Place = { pathname: string; key: string; state: unknown };
  */
 export const firstPage = ({ id, example }: Workspace) =>
   example === "open" ? `/w/${id}/example` : `/w/${id}`;
+
+/**
+ * What opens right after somebody named a new workspace: the invite link, because a team needs people next.
+ * Nobody else could open a link from an address that means "this computer", so it isn't offered there.
+ */
+export const afterNaming = (workspace: Workspace, hostname: string) =>
+  opensOnlyHere(hostname) ? firstPage(workspace) : `/w/${workspace.id}/invite`;
 
 /**
  * Where someone starts who just arrived: in their only workspace. Nothing if they stay where they are,

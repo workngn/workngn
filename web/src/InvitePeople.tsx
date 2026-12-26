@@ -51,7 +51,7 @@ export function InvitePeople(props: Props) {
   const list = result?.ok ? result.invitations : [];
 
   const { busy, problem, submit } = useSubmit(
-    () => api.create(workspaceId),
+    (text) => api.create(workspaceId, text("welcome")),
     ({ invitation, code }) => {
       setCreated({
         id: invitation.id,
@@ -104,14 +104,9 @@ export function InvitePeople(props: Props) {
         Anyone who has the link can join as a member. A link works for 7 days,
         and you can cancel it at any time.
       </p>
-      {opensOnlyHere(window.location.hostname) && (
-        <Note kind="warning">
-          Only this computer can open a link made here, because Workngn is open
-          at {window.location.host}. To invite others, open Workngn at an
-          address that they can reach, and make the link there.
-        </Note>
-      )}
+      <OnlyHere />
       <form onSubmit={submit}>
+        <Welcome hint="One sentence, if you like. They read it before they join." />
         <Button type="submit" kind="main" aria-disabled={busy}>
           Create invite link
         </Button>
@@ -158,9 +153,34 @@ export function InvitePeople(props: Props) {
   );
 }
 
-/** Shows a new link. The server keeps only a hash of its code, so it can't be shown again. */
-function NewLink({ link }: { link: string }) {
+/** Says that nobody else can open a link, if that is so. */
+export const OnlyHere = () =>
+  opensOnlyHere(window.location.hostname) && (
+    <Note kind="warning">
+      Only this computer can open a link made here, because Workngn is open at{" "}
+      {window.location.host}. To invite others, open Workngn at an address that
+      they can reach, and make the link there.
+    </Note>
+  );
+
+/** Where whoever invites writes to the people who will open the link. */
+export const Welcome = ({ hint }: { hint: string }) => (
+  <Field
+    label="What should they know first?"
+    hint={hint}
+    name="welcome"
+    maxLength={200}
+    autoComplete="off"
+  />
+);
+
+/**
+ * Shows a new link. The server keeps only a hash of its code, so it can't be shown again. With "copyNow",
+ * the click that made the link copies it too.
+ */
+export function NewLink({ link, copyNow }: { link: string; copyNow?: true }) {
   const field = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const [message, setMessage] = useState("");
 
   async function copy() {
@@ -176,11 +196,20 @@ function NewLink({ link }: { link: string }) {
     }
   }
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: once, for the click that made the link
+  useEffect(() => {
+    if (!copyNow) return;
+    button.current?.focus(); // the one that was pressed is gone
+    copy();
+  }, []);
+
   return (
     <Card soft>
       <div className="new-link">
         <Field label="New invite link" ref={field} readOnly value={link} />
-        <Button onClick={copy}>Copy link</Button>
+        <Button ref={button} onClick={copy}>
+          Copy link
+        </Button>
         <p role="status">{message || "Copy it now. It's shown only once."}</p>
       </div>
     </Card>

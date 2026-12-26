@@ -62,6 +62,8 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - A workspace that takes longer than half a second to load says so. If it can't be loaded, the page says why, keeps trying, and has a button to try again.
 
 **Invitations and members (F1.4, F1.9)**
+- After naming a workspace, a page offers the invite link, and "Not now" skips it. It doesn't come at an address that only this computer reaches. A sentence written there is also the first message in # general.
+- Whoever makes a link can write one sentence of at most 200 characters. Everybody with the link reads it before they join, with the name of whoever wrote it. It isn't shown once that person has left.
 - An invite link says who made it and for which workspace. It expires after 7 days and can be cancelled at any time. If the page is open at an address that only its own computer reaches, such as `localhost`, it says before a link is made that nobody else could open it. Removing someone ends all links of the workspace, because that person may still have one.
 - Removing someone ends their access immediately, disconnects their computers and stops their agents' runs. Their messages and tickets stay under their name.
 - Everyone can leave by themselves, except the only owner. It has the same effect as being removed.

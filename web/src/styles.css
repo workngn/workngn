@@ -231,6 +231,17 @@ h3 {
 .invite p {
   margin: 0;
 }
+.invited-by {
+  display: flex;
+  gap: var(--w-gap);
+}
+.invited-by p {
+  margin: 0;
+}
+.invited-by .invited-welcome {
+  margin-top: var(--w-gap-small);
+  overflow-wrap: anywhere;
+}
 .new-link {
   display: grid;
   grid-template-columns: 1fr auto;

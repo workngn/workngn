@@ -23,7 +23,9 @@ The link works for one account. After a restart there is a new link, until someo
 
 A workspace is the place for one team. The next page welcomes you by name and has "Create a workspace". Enter a name, such as "Acme", and choose "Create workspace". You are its owner.
 
-The workspace opens in its first channel, `#general`. Write a first message there, in the field "Message #general". Enter sends it.
+The next page offers a link to invite people. Choose "Copy link", or "Not now" to do it later. It's missing if you opened Workngn at an address that only your own computer reaches, such as `localhost`. Then you see a small made-up example of what Workngn is for. "Go to # general" leads on.
+
+`#general` is the workspace's first channel. Write a first message there, in the field "Message #general". Enter sends it.
 
 ## 3. Create a channel of your own
 
