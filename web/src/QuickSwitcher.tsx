@@ -38,6 +38,7 @@ import {
 } from "./search";
 import type { Ticket, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
+import { useOpenOverPage } from "./useOpenOverPage";
 import type { Workspace } from "./workspaces";
 import "./quickSwitch.css";
 
@@ -55,23 +56,23 @@ type WindowProps = {
  * The window lies over the page, so nothing below it changes and nothing that was typed is lost.
  */
 function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useOpenOverPage();
   const button = useRef<HTMLButtonElement>(null);
   const goBack = useRef(() => {}); // to what had the focus
   const jump = useJump();
-  const { key } = useLocation();
-  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the page closes its picker, even with Back
-  useLayoutEffect(() => setOpen(false), [key]);
 
   // At once, because a phone only shows its keyboard as a direct answer to a tap.
-  const show = useCallback((from: Element | null) => {
-    goBack.current = wayBackTo(from);
-    flushSync(() => setOpen(true));
-  }, []);
+  const show = useCallback(
+    (from: Element | null) => {
+      goBack.current = wayBackTo(from);
+      flushSync(() => setOpen(true));
+    },
+    [setOpen],
+  );
   const close = useCallback(() => {
     flushSync(() => setOpen(false));
     goBack.current();
-  }, []);
+  }, [setOpen]);
 
   useEffect(() => {
     const onKey = (event: globalThis.KeyboardEvent) => {

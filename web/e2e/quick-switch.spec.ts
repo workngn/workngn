@@ -184,6 +184,54 @@ test("a person without a conversation, and nothing that is hidden", async ({
   await expect(bos.places.filter({ hasText: "secret-plans" })).toHaveCount(0);
 });
 
+test("it stays open when a page arrives that was already on its way", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const jump = switcherOf(ana);
+  const { page } = ana;
+  /** Goes away and opens the window in the same moment, so the page can only arrive after it. */
+  const leaveAndOpen = (way: "click" | "back") =>
+    page.evaluate((way) => {
+      const mac = /Mac|iPhone|iPad/.test(navigator.userAgent);
+      const press = () =>
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "k",
+            code: "KeyK",
+            metaKey: mac,
+            ctrlKey: !mac,
+            bubbles: true,
+          }),
+        );
+      if (way === "click") {
+        document
+          .querySelector<HTMLElement>('.sidebar a[href$="/inbox"]')
+          ?.click();
+        return press();
+      }
+      window.addEventListener("popstate", press, { once: true });
+      history.back();
+    }, way);
+
+  await leaveAndOpen("click");
+  await expect(page).toHaveTitle(/^Inbox/);
+  await expect(jump.field).toBeFocused();
+  await jump.field.fill("general");
+  await expect(jump.active).toContainText("general");
+  await page.keyboard.press("Escape");
+  await expect(jump.window).toHaveCount(0);
+
+  await leaveAndOpen("back");
+  await expect(page).toHaveTitle(/^#general/);
+  await expect(jump.field).toBeFocused();
+
+  // A way that begins after it opened still closes it.
+  await page.goForward();
+  await expect(page).toHaveTitle(/^Inbox/);
+  await expect(jump.window).toHaveCount(0);
+});
+
 test("on a phone, from the menu", { tag: "@webkit" }, async ({ open }) => {
   const { bo } = await startTeam(open, { phone: true });
   const jump = switcherOf(bo);
