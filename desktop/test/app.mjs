@@ -187,10 +187,12 @@ export const health = {
 };
 
 // Whoever works at this computer must not notice the tests, see src/quiet.rs. So the tests watch that it is true.
-const seen = { looks: 0, nobody: 0, windows: 0, most: 0, wrong: "" };
+const seen = { looks: 0, nobody: 0, windows: 0, most: 0, wrong: "", sizes: "" };
 let watcher;
 /** How many windows of the test app are open. Nobody can see them. */
 export const windows = () => seen.windows;
+/** On Windows also how large they are, which tells the app's own window from the workspace. */
+export const sizes = () => seen.sizes || String(seen.windows);
 
 /** On Linux and Windows, nobody can be disturbed. So this only counts the windows. */
 function count() {
@@ -200,7 +202,7 @@ function count() {
     watcher = spawn("powershell", [...how, script, program]);
     watcher.stdout.on("data", (text) => {
       const last = String(text).trim().split(/\s+/).at(-1);
-      if (last) seen.windows = Number(last);
+      if (last) [seen.windows, seen.sizes] = [Number.parseInt(last, 10), last];
       seen.most = Math.max(seen.most, seen.windows);
     });
     return;
@@ -267,6 +269,8 @@ export async function prepare() {
 }
 /** Call it after the last test. */
 export async function finish() {
+  // Nobody can look into a test computer of GitHub afterwards.
+  if (pc && existsSync(said)) console.log(readFileSync(said, "utf8"));
   await cleanUp();
   stopWatching();
 }

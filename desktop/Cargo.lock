@@ -4279,6 +4279,7 @@ dependencies = [
  "tauri-plugin-updater",
  "tray-icon",
  "webkit2gtk",
+ "webview2-com",
  "windows",
 ]
 

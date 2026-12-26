@@ -1,14 +1,20 @@
 //! What only Windows needs. A second start of the app doesn't open a second one: it hands its link to the first,
 //! which shows itself, and ends.
-use crate::{quiet::QUIET, shell};
+use crate::{address::{self, Way}, quiet::QUIET, shell};
 use std::{
     ffi::c_void,
     mem::size_of,
-    sync::OnceLock,
+    sync::{Arc, OnceLock, atomic::{AtomicBool, Ordering}},
     thread,
     time::{Duration, Instant},
 };
-use tauri::{AppHandle, Url, image::Image};
+use tauri::{AppHandle, Url, WebviewWindow, image::Image, webview::PlatformWebview};
+use webview2_com::{
+    Microsoft::Web::WebView2::Win32::{
+        COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL, ICoreWebView2_22,
+    },
+    NavigationStartingEventHandler, WebResourceRequestedEventHandler, take_pwstr,
+};
 use windows::{
     Win32::{
         Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, WPARAM},
@@ -27,7 +33,7 @@ use windows::{
             },
         },
     },
-    core::{HSTRING, PCWSTR, Result, w},
+    core::{HSTRING, Interface, PCWSTR, PWSTR, Result, w},
 };
 
 /// Marks our own messages, because other programs can send some of the same kind.
@@ -155,6 +161,64 @@ pub fn open(to: String) {
             eprintln!("not opened: {to}");
         }
     });
+}
+
+/// Lets the window load this page, but only once nothing in it can show another server. Tauri asks us only where the
+/// page itself goes. Here, Windows also asks about every frame, and about every document before it's fetched.
+pub fn load(window: &WebviewWindow, server: &Url, page: &Url, new: Arc<AtomicBool>) -> tauri::Result<()> {
+    let (server, page) = (server.clone(), page.clone());
+    window.with_webview(move |view| {
+        new.store(false, Ordering::Relaxed); // by time, because the engine may never have asked about the empty page
+        // Without the guard, the window stays empty.
+        if let Err(e) = unsafe { guard(&view, server).and_then(|()| view.controller().CoreWebView2()?.Navigate(&HSTRING::from(page.as_str()))) } {
+            eprintln!("the page wasn't loaded: {e}");
+        }
+    })
+}
+
+unsafe fn guard(view: &PlatformWebview, server: Url) -> Result<()> {
+    fn stays(to: PWSTR, server: &Url) -> bool {
+        Url::parse(&take_pwstr(to)).is_ok_and(|to| address::way(&to, server) == Way::Stay)
+    }
+    let (engine, mut token) = (unsafe { view.controller().CoreWebView2()? }, 0);
+    let home = server.clone();
+    let frame = NavigationStartingEventHandler::create(Box::new(move |_, start| {
+        let Some(start) = start else { return Ok(()) };
+        unsafe {
+            start.SetCancel(true)?; // also if something below fails
+            let mut to = PWSTR::null();
+            start.Uri(&mut to)?;
+            let stays = stays(to, &home);
+            if !stays {
+                eprintln!("a frame may not show another server");
+            }
+            start.SetCancel(!stays)
+        }
+    }));
+    unsafe { engine.add_FrameNavigationStarting(&frame, &mut token)? };
+    // A cancelled step can already have asked the other server. So such a request gets its answer here: 204, "nothing
+    // to show", which leaves the page where it is. After a redirect, any other answer would replace it.
+    let makes = view.environment();
+    let document = WebResourceRequestedEventHandler::create(Box::new(move |_, asked| {
+        let Some(asked) = asked else { return Ok(()) };
+        unsafe {
+            let mut to = PWSTR::null();
+            asked.Request()?.Uri(&mut to)?;
+            if stays(to, &server) {
+                return Ok(());
+            }
+            eprintln!("a page may not get a document of another server");
+            asked.SetResponse(&makes.CreateWebResourceResponse(None, 204, w!("No Content"), w!(""))?)
+        }
+    }));
+    unsafe {
+        engine.add_WebResourceRequested(&document, &mut token)?;
+        // Older versions of the engine ask only about the page and frames of the same server. The first guard is there for all.
+        match engine.cast::<ICoreWebView2_22>() {
+            Ok(engine) => engine.AddWebResourceRequestedFilterWithRequestSourceKinds(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT, COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL),
+            Err(_) => engine.AddWebResourceRequestedFilter(w!("*"), COREWEBVIEW2_WEB_RESOURCE_CONTEXT_DOCUMENT),
+        }
+    }
 }
 
 /// A dot for the app's icon in the taskbar. Windows has no place for a number there.
