@@ -139,6 +139,8 @@ function Controls(props: Props & { order: InboxOrder; pageId: string }) {
             <span className="inbox-prefix">Inbox, </span>
             {position.number} of {position.total}
           </>
+        ) : position ? (
+          "Not in your inbox any more"
         ) : null}
       </span>
       {answer && !answer.ok && <Note kind="problem">{answer.message}</Note>}
@@ -190,7 +192,7 @@ function Controls(props: Props & { order: InboxOrder; pageId: string }) {
               {next ? <Icon name="opens" /> : "Inbox"}
             </span>
           </Button>
-          {answer?.ok && answer.empty && (
+          {answer?.ok && answer.empty && position.number > 0 && (
             <span className="inbox-empty">Nothing waits for you.</span>
           )}
         </>

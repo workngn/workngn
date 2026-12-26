@@ -442,3 +442,13 @@ test("Next skips a lost channel without counting it", async ({ open }) => {
   await expect(threadsOf(bo).panel).toContainText("Last stop");
   await expect(page.getByRole("main")).not.toContainText("Private stop");
 });
+
+test("nothing covers the button that closes the list of people", async ({
+  open,
+}) => {
+  const { ana, people } = await startPlans(open);
+  const close = people.panel.getByRole("button", { name: "Close" });
+  await close.click({ position: { x: 5, y: 3 } }); // near its upper edge
+  await expect(people.panel).toHaveCount(0);
+  await expect(ana.heading("# plans Private")).toBeVisible();
+});
