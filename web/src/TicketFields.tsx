@@ -47,6 +47,11 @@ import { useOpen } from "./useOpen";
 import { agentNotes, personNotes } from "./whoToName";
 
 type Send = (changes: TicketChanges) => Promise<TicketResult>;
+/** Gets the ticket as it is now, and shows it. */
+type Latest = {
+  get: () => Promise<TicketResult>;
+  show: (ticket: Ticket) => void;
+};
 
 /**
  * A short field that is saved as soon as something is chosen. Whoever chooses again during a
@@ -59,13 +64,19 @@ function Choice(props: {
   /** What a person reads for this value. */
   word: string;
   save: (value: string) => Promise<TicketResult>;
+  /** The field's value in a ticket. */
+  read: (ticket: Ticket) => string;
+  latest: Latest;
   children: ReactNode;
 }) {
-  const next = useRef<string>(undefined);
+  type Picked = { value: string; word: string; again?: true };
+  const next = useRef<Picked>(undefined);
+  const field = useRef<HTMLSelectElement>(null);
   const mine = useRef(false); // from the choice of this person until the ticket has it
   const busy = useRef(false);
   const [chosen, setChosen] = useState<string>();
   const [problem, setProblem] = useState("");
+  const [retry, setRetry] = useState<Picked>();
   const [news, setNews] = useState("");
 
   // The field changes without a sound when someone else, or an agent, changes the ticket.
@@ -74,47 +85,86 @@ function Choice(props: {
   useEffect(() => {
     if (known.current === value) return;
     known.current = value;
+    setRetry(undefined);
+    setProblem("");
     if (!mine.current) setNews(`${label} is now ${word}`);
   }, [label, value, word]);
   useEffect(() => {
     if (chosen === undefined) mine.current = false; // the ticket was drawn before or with this
   }, [chosen]);
 
-  async function choose(value: string) {
-    next.current = value;
+  async function choose(pick: Picked) {
+    next.current = pick;
+    setRetry(undefined);
     mine.current = true;
     setNews("");
-    setChosen(value);
+    setChosen(pick.value);
     setProblem("");
     if (busy.current) return;
     busy.current = true;
-    let result: TicketResult | undefined;
+
     while (next.current !== undefined) {
-      const wanted: string = next.current;
+      const wanted: Picked = next.current;
+      const before = known.current;
       next.current = undefined;
-      result = await props.save(wanted);
+      let result: TicketResult | undefined;
+      if (wanted.again) {
+        // The connection may just be back, and the page not know yet what others chose, or that the
+        // lost answer was a yes. Then that stays.
+        result = await props.latest.get();
+        if (next.current) continue;
+        if (result.ok && props.read(result.ticket) !== before) {
+          mine.current = false;
+          props.latest.show(result.ticket);
+          continue;
+        }
+      }
+      if (!result || result.ok) result = await props.save(wanted.value);
+      if (!result.ok && !next.current && known.current === before) {
+        if (result.unreachable) setRetry(wanted);
+        else setProblem(result.message);
+      }
     }
     busy.current = false;
     setChosen(undefined);
-    if (result && !result.ok) setProblem(result.message);
   }
 
   return (
-    <>
+    <div>
       <ChoiceField
+        ref={field}
         label={props.label}
         hint={props.hint}
         value={chosen ?? props.value}
-        onChange={(event) => choose(event.target.value)}
-        problem={problem}
+        onChange={({ currentTarget }) =>
+          choose({
+            value: currentTarget.value,
+            word: currentTarget.selectedOptions[0]?.label ?? label,
+          })
+        }
+        problem={
+          retry
+            ? `${retry.word} wasn't saved. The server can't be reached.`
+            : problem
+        }
         aria-busy={chosen !== undefined}
       >
         {props.children}
       </ChoiceField>
+      {retry && (
+        <Button
+          onClick={() => {
+            field.current?.focus();
+            void choose({ ...retry, again: true });
+          }}
+        >
+          Try again
+        </Button>
+      )}
       <p className="w-hidden-text" role="status">
         {news}
       </p>
-    </>
+    </div>
   );
 }
 
@@ -128,6 +178,7 @@ const options = (words: Record<string, string>) =>
 type ChoicesProps = {
   ticket: Ticket;
   send: Send;
+  latest: Latest;
   /** Those that this person may use. */
   agents: Agent[];
   /** Whether the workspace has others too. */
@@ -140,7 +191,7 @@ type ChoicesProps = {
 
 /** Status, priority and assignee. */
 export function TicketChoices(props: ChoicesProps) {
-  const { ticket, send, agents, members, live } = props;
+  const { ticket, send, latest, agents, members, live } = props;
   const [result, , reload] = useAnswer<MemberList>(members.list, isProblem);
   useEffect(
     () =>
@@ -161,6 +212,8 @@ export function TicketChoices(props: ChoicesProps) {
           value={ticket.status}
           word={statusWords[ticket.status]}
           save={(value) => send({ status: value as Status })}
+          read={(one) => one.status}
+          latest={latest}
         >
           {options(statusWords)}
         </Choice>
@@ -169,6 +222,8 @@ export function TicketChoices(props: ChoicesProps) {
           value={ticket.priority}
           word={priorityWords[ticket.priority]}
           save={(value) => send({ priority: value as Priority })}
+          read={(one) => one.priority}
+          latest={latest}
         >
           {options(priorityWords)}
         </Choice>
@@ -185,6 +240,8 @@ export function TicketChoices(props: ChoicesProps) {
               .join(" ") || undefined
           }
           value={assignee ? choiceOf(assignee) : ""}
+          read={(one) => (one.assignee ? choiceOf(one.assignee) : "")}
+          latest={latest}
           word={assignee?.name ?? "Nobody"}
           save={(value) => {
             const [kind, id = ""] = value.split(":");

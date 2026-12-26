@@ -44,6 +44,9 @@
   gap: var(--w-gap);
   margin-bottom: var(--w-gap);
 }
+.ticket-choices .w-button {
+  margin-top: var(--w-gap-small);
+}
 /* The question before an agent starts keeps its distance from the labels below it. */
 .projects .w-card > .w-needs-card {
   margin-bottom: var(--w-gap);

@@ -144,3 +144,27 @@ test("after a night offline Bo decides whether to send yesterday's message", asy
   await ana.sees("Lunch today?");
   await bo.hasSentAll();
 });
+
+test("a channel explains that it keeps trying and comes back on its own", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { cable: true });
+  const { page } = bo;
+  await page.getByRole("link", { name: "All channels" }).click();
+  await expect(bo.heading("All channels")).toBeVisible();
+  await ana.say("Back in range");
+  await ana.hasSentAll();
+  await bo.loseConnection("now", false);
+  await page
+    .getByRole("navigation", { name: "Channels" })
+    .getByRole("link", { name: /^# general/ })
+    .click();
+  const alert = page.locator(".channel .history").getByRole("alert");
+  await expect(alert).toHaveText(
+    "The server can't be reached. This page keeps trying.",
+  );
+  await expect(bo.button("Reload page")).toHaveCount(0);
+  await bo.getConnectionBack();
+  await bo.sees("Back in range");
+  await expect(alert).toHaveCount(0);
+});

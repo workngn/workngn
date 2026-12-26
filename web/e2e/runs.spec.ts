@@ -480,6 +480,48 @@ test("Moving a card to Todo on the board starts nothing without a yes", async ({
   await expect(work(ana)).toContainText("Waiting");
 });
 
+test("Try again asks once more before an agent starts, and a lost answer starts no second run", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await agentTeam(open, newRunner());
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  const status = ana.page.getByLabel("Status");
+  await status.selectOption("Backlog");
+  await expect(status).toHaveAttribute("aria-busy", "false");
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await expect(
+    ana.page.getByLabel("Assignee").locator("option:checked"),
+  ).toHaveText("Claude");
+  let lost = 0;
+  await ana.page.route(/\/tickets\/[^/]+$/, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    const yes = route.request().postDataJSON().start !== undefined;
+    if (lost === 0 || yes) {
+      lost++;
+      if (yes) await route.fetch(); // it arrives, and only the answer is lost
+      return route.abort();
+    }
+    return route.fallback();
+  });
+  await status.selectOption("Todo");
+  await expect(ana.page.getByText("Todo wasn't saved")).toBeVisible();
+  const question = ana.page.getByRole("group", {
+    name: /^Start Claude on PAY-1/,
+  });
+  await expect(question).toHaveCount(0);
+  await ana.button("Try again").click();
+  await expect(question).toBeVisible();
+  await expect(work(ana).getByRole("listitem")).toHaveCount(0);
+  await ana.button("Start Claude").click();
+  await expect(work(ana).getByRole("listitem")).toHaveCount(1);
+  await expect(status).toHaveValue("todo");
+  await expect(ana.button("Try again")).toHaveCount(0);
+  await expect(question).toHaveCount(0);
+  expect(lost).toBe(2);
+});
+
 test("Without an approved folder nothing starts, and the page says what to do", async ({
   open,
   newRunner,

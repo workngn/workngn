@@ -579,6 +579,7 @@ export function OpenTicket(props: OpenProps) {
                     }
                     ticket={ticket}
                     send={send}
+                    latest={{ get: ask, show }}
                     agents={usableAgents(agents, rest.accountId)}
                     hasOtherAgents={
                       usableAgents(agents, rest.accountId).length <

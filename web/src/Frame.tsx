@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useLocation, useMatch, useNavigate } from "react-router";
 import { AccountMenu } from "./AccountMenu";
+import { connection } from "./api/client";
 import {
   Button,
   ChoiceField,
@@ -17,7 +18,9 @@ import {
   Wordmark,
 } from "./design";
 import { exampleName } from "./ExamplePage";
+import { loadHealth } from "./health";
 import { newsOf } from "./menuFacts";
+import { keepsTrying } from "./NotLoaded";
 import { focusOnTitle, opensPage, skipToPage, useNewPage } from "./newPage";
 import { unreachable } from "./replies";
 import { SideLink } from "./SideLink";
@@ -46,6 +49,28 @@ export function Frame(props: Props) {
   const [problem, setProblem] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const health = useHealth();
+  const [recent, setRecent] = useState(false);
+  useEffect(() => {
+    setRecent(health?.kind === "ok" && navigator.onLine);
+    const lost = () => setRecent(false);
+    connection.addEventListener("lost", lost);
+    window.addEventListener("offline", lost);
+    // Health normally answers every three seconds. Don't rely on it through a stalled request.
+    const timer = window.setTimeout(lost, 5000);
+    return () => {
+      connection.removeEventListener("lost", lost);
+      window.removeEventListener("offline", lost);
+      window.clearTimeout(timer);
+    };
+  }, [health]);
+
+  // The connection can drop while the button is already on screen.
+  async function reload() {
+    const answer = await loadHealth(window.location.origin);
+    if (answer.kind === "ok" && navigator.onLine) window.location.reload();
+    else setRecent(false);
+  }
+
   const stale = useSyncExternalStore(watchStale, staleText, staleText);
   const [update, setUpdate] = useState<string>();
   useEffect(() => {
@@ -228,34 +253,40 @@ export function Frame(props: Props) {
         <div role="status" ref={status}>
           {health?.kind === "problem" ? (
             <p className="problem">{health.message} Trying again…</p>
+          ) : (stale || update) && !recent ? (
+            <p className="problem">{keepsTrying(unreachable)}</p>
           ) : props.late ? (
             <p className="problem">
               New messages may be late. Connecting again…
             </p>
           ) : null}
           {/* Without a connection, a reload would only show the browser's own error. */}
-          {(stale || update) && !props.late && health?.kind !== "problem" && (
-            <div className="version-notice">
-              <span key={update}>
-                {update && "Workngn was updated. "}
-                {stale && `${stale} Reload the page to see the latest changes.`}
-              </span>
-              <Button kind="quiet" onClick={() => window.location.reload()}>
-                Reload page
-              </Button>
-              {update && !stale && (
-                <Button
-                  kind="quiet"
-                  onClick={() => {
-                    notice.dismiss(update);
-                    setUpdate(undefined);
-                  }}
-                >
-                  Dismiss
+          {(stale || update) &&
+            !props.late &&
+            recent &&
+            health?.kind === "ok" && (
+              <div className="version-notice">
+                <span key={update}>
+                  {update && "Workngn was updated. "}
+                  {stale &&
+                    `${stale} Reload the page to see the latest changes.`}
+                </span>
+                <Button kind="quiet" onClick={reload}>
+                  Reload page
                 </Button>
-              )}
-            </div>
-          )}
+                {update && !stale && (
+                  <Button
+                    kind="quiet"
+                    onClick={() => {
+                      notice.dismiss(update);
+                      setUpdate(undefined);
+                    }}
+                  >
+                    Dismiss
+                  </Button>
+                )}
+              </div>
+            )}
         </div>
         {props.children}
       </main>

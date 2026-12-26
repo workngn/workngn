@@ -430,3 +430,19 @@ test("an agent that began after the page looked isn't stopped without a yes", as
     }
   }
 });
+
+test("a lost ticket change can be retried, a refusal with the same words cannot", async () => {
+  const api = createTickets(url, "1", "a", vi.fn(), async () => {
+    throw new TypeError("No connection");
+  });
+  const change = { priority: "high" } as const;
+  expect(await api.change("t", change)).toMatchObject({
+    ok: false,
+    unreachable: true,
+  });
+  const refused = setup(403, { code: "forbidden", message: unreachable });
+  expect(await refused.api.change("t", change)).toEqual({
+    ok: false,
+    message: unreachable,
+  });
+});
