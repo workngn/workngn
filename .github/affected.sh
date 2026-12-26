@@ -20,6 +20,8 @@ while read -r file; do
 	case "$file" in # the first line that fits counts, and * also covers folders inside folders
 	checked) checked=true ;;
 	LICENSE) image=true later=true ;; # both contain it
+	docs/guides/install.md | docs/guides/settings.md | docs/guides/backup.md) go=true web=true ;; # tests in deploy read their commands
+	docs/own-server.md) go=true ;; # the same tests
 	docs/guides/* | docs/architecture.md) web=true ;; # tests of the page read them
 	docs/settings.md) go=true ;; # a test of internal/config reads it
 	docs/* | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
