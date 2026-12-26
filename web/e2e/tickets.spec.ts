@@ -4,6 +4,7 @@ import { startTeam, test } from "./journey";
 import { tabKey } from "./keys";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
+import { slowList } from "./slowList";
 import {
   description,
   main,
@@ -12,6 +13,7 @@ import {
   title,
   ways,
 } from "./ticketing";
+import { afterMessage } from "./wait";
 
 const thread = (person: Person) =>
   person.page.getByRole("region", { name: /^Thread of / });
@@ -489,28 +491,29 @@ test("a busy list keeps up on a slow line, without a load for each ticket", asyn
   await startProject(ana);
   await openProject(bo);
   await expect(main(bo)).toContainText("No tickets yet");
-  let loads = 0;
-  await bo.page.route(/\/tickets$/, async (route: Route) => {
-    loads++;
-    const response = await route.fetch();
-    await new Promise((done) => setTimeout(done, 700));
-    await route.fulfill({ response });
-  });
-  // A new ticket always arrives before the last load is done.
+  const list = await slowList(bo.page, /\/tickets$/);
+  // Create more tickets while each of the first two answers is on its way.
   const rows = main(bo).getByRole("listitem");
   for (let n = 1; n <= 8; n++) {
     await createMany(ana, [`Busy ${n}`]);
-    await bo.page.waitForTimeout(300);
+    if (n === 1 || n === 5) await list.held();
+    if (n === 4) {
+      list.next();
+      await expect(rows.first()).toBeVisible();
+    }
   }
   expect(await rows.count()).toBeGreaterThan(0); // while it's still busy
+  list.release();
   await expect(rows).toHaveCount(8); // and it doesn't stop too early
-  loads = 0;
+  list.reset();
   await createMany(
     ana,
     Array.from({ length: 40 }, (_, n) => `Fast ${n}`),
   );
+  await list.held();
+  list.release();
   await expect(rows).toHaveCount(48);
-  expect(loads).toBeLessThan(10);
+  expect(list.loads()).toBeLessThan(10);
 });
 
 test("the settings of a project are easy to find below many tickets", async ({
@@ -530,19 +533,24 @@ test("the settings of a project are easy to find below many tickets", async ({
 async function withoutTicketNews(person: Person) {
   type Update = { kind: string; number?: number; reload?: boolean };
   let say = (_: Update) => {};
+  let missed = false;
   let number = 0;
   await person.page.routeWebSocket(/\/live/, (page) => {
     const server = page.connectToServer();
     server.onMessage((text) => {
       const update: Update = JSON.parse(String(text));
       number = update.number ?? number;
-      if (update.kind !== "tickets_changed") page.send(text);
+      if (update.kind === "tickets_changed") missed = true;
+      else page.send(text);
     });
     say = (update) => page.send(JSON.stringify({ number, ...update }));
   });
   await person.page.reload();
   await expect(person.heading("Checkout")).toBeVisible();
-  return (update: Update) => say(update);
+  return {
+    say: (update: Update) => say(update),
+    missed: () => missed,
+  };
 }
 
 for (const [name, update] of [
@@ -553,15 +561,24 @@ for (const [name, update] of [
     const { ana, bo } = await startTeam(open);
     await startProject(ana);
     await openProject(bo);
-    const say = await withoutTicketNews(bo);
+    const news = await withoutTicketNews(bo);
     await expect(main(bo)).toContainText("No tickets yet");
     await title(ana).fill("Paying fails");
     await ana.button("Create ticket").click();
     await expect(ana.heading("Paying fails")).toBeVisible();
-    // The page has heard the news before this one, and still shows no ticket.
-    await bo.page.waitForTimeout(500);
+    await expect.poll(news.missed).toBe(true);
+    // The next message reaches Bo, but the ticket must still be missing.
+    await ways(ana, "Channels")
+      .getByRole("link", { name: "# general" })
+      .click();
+    await afterMessage(
+      ana,
+      bo,
+      "Ticket saved",
+      ways(bo, "Channels").getByRole("link", { name: "# general New" }),
+    );
     await expect(main(bo)).toContainText("No tickets yet");
-    say(update);
+    news.say(update);
     await expect(main(bo).getByRole("listitem")).toHaveText([/PAY-1/]);
   });
 }

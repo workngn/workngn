@@ -4,6 +4,7 @@ import { startTeam, test } from "./journey";
 import { openMore } from "./more";
 import { refuse } from "./refusal";
 import { threadsOf } from "./thread";
+import { afterPaint } from "./wait";
 
 const numberedText = /^(Ana|Bo) \d+$/;
 
@@ -287,8 +288,12 @@ test("the end of a thread stays in view when there is less space", async ({
   // Whoever reads further up stays there.
   await threads.body.evaluate((box) => box.scrollTo(0, 200));
   await expect(last).not.toBeInViewport();
+  const height = await threads.body.evaluate((box) => box.clientHeight);
   await ana.page.setViewportSize({ width: 1280, height: 400 });
-  await ana.page.waitForTimeout(300);
+  await expect
+    .poll(() => threads.body.evaluate((box) => box.clientHeight))
+    .not.toBe(height);
+  await afterPaint(ana.page);
   expect(await threads.body.evaluate((box) => box.scrollTop)).toBe(200);
 });
 

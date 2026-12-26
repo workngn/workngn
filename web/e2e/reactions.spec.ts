@@ -4,6 +4,7 @@ import { startTeam, test } from "./journey";
 import { tabKey } from "./keys";
 import { openMore } from "./more";
 import { threadsOf } from "./thread";
+import { afterAnswer, afterPaint } from "./wait";
 
 const thumb = (place: Locator, who: string) =>
   place.getByRole("button", { name: `👍 ${who}`, exact: true });
@@ -128,10 +129,12 @@ test("reactions in a thread show in the channel too, with the keyboard", {
   const asked: string[] = [];
   bo.page.on("request", (request) => asked.push(request.url()));
   await seen.click({ force: true }); // Playwright would wait until it is switched on
-  await bo.page.waitForTimeout(300);
+  await afterPaint(bo.page);
   expect(asked.filter((url) => url.includes("/reactions/"))).toEqual([]);
   await expect(seen).toHaveAttribute("aria-pressed", "false");
   await bo.button("Join channel").click();
+  await expect(seen).toBeEnabled();
+  expect(asked.filter((url) => url.includes("/reactions/"))).toEqual([]);
   await seen.click();
   await expect(thumb(release, "You and Bo")).toBeVisible();
 });
@@ -231,9 +234,7 @@ test("a late answer leaves a choice open that Ana opened since", async ({
   await expect(row.getByRole("group")).toHaveCount(0);
   await react.click();
   await expect(ana.button("👍")).toBeFocused();
-  answer();
-  await (await answered).finished();
-  await ana.page.waitForTimeout(300); // a wrong page needs time to close it
+  await afterAnswer(ana.page, answered, answer);
   await expect(ana.button("👍")).toBeFocused();
 });
 

@@ -4,6 +4,7 @@ import { accountButton } from "./menu";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
 import { threadsOf } from "./thread";
+import { afterAnswer } from "./wait";
 
 // What one person wrote is never sent as someone else, whoever signs in to the same browser.
 
@@ -56,8 +57,15 @@ for (const place of ["channel", "thread"] as const) {
     await signOut(bo.page, true);
     await signIn(bo.page, "ana"); // Ana at Bo's computer
     await expect(bo.heading("# general")).toBeVisible();
-    answer();
-    await bo.page.waitForTimeout(700);
+    await afterAnswer(
+      bo.page,
+      bo.page.waitForResponse(
+        (reply) =>
+          reply.request().method() === "POST" &&
+          /\/(messages|replies)$/.test(reply.url()),
+      ),
+      answer,
+    );
 
     // It never even leaves the page. The server would refuse it too, but only as a second guard.
     expect(sent.filter((body) => body.includes("First of Bo"))).toHaveLength(1);
@@ -96,9 +104,7 @@ test("a late answer for Bo doesn't sign the next person out", {
   await expect(bo.page.getByText("Sending…")).toBeVisible();
   await signOut(bo.page, true);
   await signIn(bo.page, "ana");
-  answer();
-  await late;
-  await bo.page.waitForTimeout(300);
+  await afterAnswer(bo.page, late, answer);
   await expect(accountButton(bo.page)).toBeVisible();
 });
 
@@ -135,9 +141,8 @@ for (const what of ["a new message", "a waiting message", "a deletion"]) {
       await bo.button("Delete message").click();
     }
     answer();
-    await bo.page.waitForTimeout(500);
-    await expectOnly(ana, ["Old one"], ["Second of Bo"]);
     await expect(bo.page.getByLabel("Password")).toBeVisible(); // Bo has to sign in again
+    await expectOnly(ana, ["Old one"], ["Second of Bo"]);
     await expect(accountButton(other)).toBeVisible();
   });
 }

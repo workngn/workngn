@@ -3,6 +3,7 @@ import { type Open, startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { threadsOf } from "./thread";
+import { afterAnswer } from "./wait";
 
 /** What someone does and sees with the people of a channel. */
 function peopleOf({ page, button }: Person, channel: string) {
@@ -76,7 +77,7 @@ async function holdAnswer({ page }: Person, address: string) {
     await waiting;
     await route.fulfill({ response });
   });
-  return () => answer();
+  return () => afterAnswer(page, page.waitForResponse(address), answer);
 }
 
 test("Bo hears once about losing #plans while reading My work", async ({
@@ -278,8 +279,7 @@ for (const elsewhere of [false, true]) {
     await expect(isGone(bo)).toBeVisible(); // the live update was faster
     if (elsewhere)
       await bo.page.getByRole("link", { name: "# general" }).click();
-    answer();
-    if (elsewhere) await bo.page.waitForTimeout(300); // to do something wrong
+    await answer();
     await expect(
       bo.heading(elsewhere ? "# general" : "All channels"),
     ).toBeVisible();
@@ -296,9 +296,8 @@ test("late answers don't change who sees a channel", async ({ open }) => {
   await expect(sideLink(bo, "plans")).toHaveCount(0);
   await people.add("Bo");
   await expect(sideLink(bo, "plans")).toBeVisible();
-  answer();
+  await answer();
   await expect(bo.heading("All channels")).toBeVisible();
-  await bo.page.waitForTimeout(300); // to do something wrong
   await expect(sideLink(bo, "plans")).toBeVisible();
 
   // He archives it, and is removed before his page hears that it's archived.
@@ -310,8 +309,7 @@ test("late answers don't change who sees a channel", async ({ open }) => {
   await expect(people.panel).toContainText("This channel is archived");
   await people.remove("Bo");
   await expect(isGone(bo)).toBeVisible();
-  answer();
-  await bo.page.waitForTimeout(300);
+  await answer();
   await expect(sideLink(bo, "plans")).toHaveCount(0);
   await expect(isGone(bo)).toBeVisible();
 });

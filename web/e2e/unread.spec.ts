@@ -3,6 +3,7 @@ import { startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { threadsOf } from "./thread";
+import { pastReadWindow, wheel } from "./wait";
 
 /** What someone sees of their unread marks. */
 function marksOf({ page }: Person) {
@@ -124,8 +125,7 @@ test("a long absence: Bo starts where the new messages start", {
   await expect(marks.goThere).toHaveCount(0);
   for (let i = 0; i < 40; i++) {
     await bo.page.mouse.move(600, 300);
-    await bo.page.mouse.wheel(0, 200);
-    await bo.page.waitForTimeout(30);
+    await wheel(bo.page, 200);
   }
   await expect(marks.channel).toBeVisible();
 
@@ -174,7 +174,10 @@ test("new replies lead to their thread, on a phone too", {
   await laptops.leave();
   await ana.say("In the channel");
   await expect(laptops.newInChannel).toBeVisible();
-  await phone.page.waitForTimeout(1500); // marks can wait a second
+  await expect(
+    phoneThread.channel.locator(".message", { hasText: "In the channel" }),
+  ).toHaveCount(1);
+  await pastReadWindow(phone.page);
   await expect(laptops.newInChannel).toBeVisible();
   // Closing the thread brings the phone back to the channel, with the message in view.
   // So it is read at once.
@@ -191,7 +194,7 @@ test("new replies lead to their thread, on a phone too", {
   await expect(
     phoneThread.channel.locator(".message", { hasText: "Under the thread" }),
   ).toHaveCount(1);
-  await phone.page.waitForTimeout(1500); // marks can wait a second
+  await pastReadWindow(phone.page);
   await expect(laptops.newInChannel).toBeVisible();
   await phoneThread.panel.getByRole("button", { name: "Close" }).click();
   await expect(laptops.channel).toBeVisible();

@@ -4,6 +4,7 @@ import { startTeam, test } from "./journey";
 import type { Person } from "./person";
 import { refuse } from "./refusal";
 import { threadsOf } from "./thread";
+import { afterMessage } from "./wait";
 
 // What someone writes in a thread is never lost, and an open thread shows what the server knows.
 
@@ -234,6 +235,11 @@ test("Close closes the thread and nothing more", async ({ open }) => {
   await ana.say("Lunch?");
   await reloadList(ana);
   const channel = page.url();
+  const visits = await page.evaluateHandle(() => {
+    const urls: string[] = [];
+    window.addEventListener("popstate", () => urls.push(location.href));
+    return urls;
+  });
   for (let round = 0; round < 2; round++) {
     await threads.open("Lunch?");
     await ana.button("Close").evaluate((button: HTMLButtonElement) => {
@@ -241,12 +247,12 @@ test("Close closes the thread and nothing more", async ({ open }) => {
       button.click();
     });
     await expect(threads.panel).toHaveCount(0);
-    await page.waitForTimeout(200); // a second step back would come now
     await expect(page).toHaveURL(channel);
   }
   // The same thread again with the browser's own button, which keeps its place in the history.
   await page.goForward();
   await expect(threads.panel).toBeVisible();
+  expect(await visits.jsonValue()).toEqual([channel, channel, page.url()]);
   await close(ana);
   await expect(threads.panel).toHaveCount(0);
   // Closing went back. So one more step leaves the channel, instead of opening the thread.
@@ -271,9 +277,12 @@ test("the button knows whether Ana follows, as the server decides it", async ({
   await expect(ana.button("Follow thread")).toBeVisible();
   await deleteMessage(bo, "At 12");
   await expect(anas.inThread("At 12")).toHaveCount(0);
+  // The first reply after a deletion makes the page ask who follows again.
+  const following = ana.page.waitForResponse("**/replies");
   await bos.reply("At 1");
   await expect(anas.inThread("At 1")).toBeVisible();
-  await ana.page.waitForTimeout(300); // for a wrong guess, or an answer that comes later
+  await (await following).finished();
+  await afterMessage(bo, ana, "Still at 1", "thread");
   await expect(ana.button("Follow thread")).toBeVisible();
   await ana.page.reload();
   await expect(ana.button("Follow thread")).toBeVisible();
@@ -410,6 +419,7 @@ test("a reply that was deleted while the thread was closed doesn't come back", a
   await expect(bos.inChannel("Lunch?")).toContainText("1 reply");
   await bos.open("Lunch?");
   await expect(bos.inThread("At 12")).toBeVisible();
-  await bo.page.waitForTimeout(200); // it would come back after the thread
+  await expect(bos.inThread("Or at 1")).toHaveCount(0);
+  await afterMessage(ana, bo, "See you then", "thread");
   await expect(bos.inThread("Or at 1")).toHaveCount(0);
 });
