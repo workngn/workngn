@@ -241,12 +241,16 @@ function Decision(props: Props) {
   const onward = (
     <p>
       {decided ? "Now start" : "Or start"} with your own work.{" "}
-      {props.noProjects && (
+      {props.noProjects ? (
         <>
           <Link to={`${base}/projects`} state={{ createProject: true }}>
             Create project
           </Link>{" "}
           for your first ticket.{" "}
+        </>
+      ) : (
+        <>
+          <Link to={`${base}/projects`}>Open your projects</Link>.{" "}
         </>
       )}
       <Link to={base}>Go to # general</Link>
