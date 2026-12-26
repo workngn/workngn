@@ -31,6 +31,12 @@ On a Mac with macOS 14 or newer, you can work alone with just your name. The Mac
 2. Name the project App, keep the prefix APP and choose `# general` under "Home channel". Choose "Create project".
 3. Choose "Create ticket", give it a title and choose "Create ticket" again. Your first ticket is APP-1.
 
+## Agents can't work beside it yet
+
+You can connect this Mac and [prepare an agent](/docs/agents/), but it can't work with Claude Code on this Mac. Nothing would keep Claude Code away from the messages of the workspace here. "Agents" and the ticket say so, and a run that you start waits.
+
+[The Mac app](/docs/mac-app/) says what agents can do in this version at all.
+
 ## Where your work stays
 
 Workngn keeps your messages, tickets, uploaded files and backups in `~/Library/Application Support/Workngn Local`. In Finder, press Shift-Command-G and paste that path to see the folder.

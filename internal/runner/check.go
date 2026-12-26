@@ -64,7 +64,7 @@ func (r *Runner) lookForClaude(ctx context.Context) api.ToolOnComputer {
 	found := api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolUnknown, Key: r.hasKey(ctx)}
 	looked := r.claude().Look(ctx)
 	found.State, found.Version = api.ToolState(looked.State), looked.Version // the same words
-	return found
+	return r.unlessBeside(found)
 }
 
 func (r *Runner) lookForCodex(ctx context.Context) api.ToolOnComputer {
@@ -72,7 +72,24 @@ func (r *Runner) lookForCodex(ctx context.Context) api.ToolOnComputer {
 		return r.onlyFind(api.ToolCodex)
 	}
 	looked := r.codex().Look(ctx)
-	return api.ToolOnComputer{Tool: api.ToolCodex, State: api.ToolState(looked.State), Version: looked.Version, Key: api.KeyUnsupported}
+	return r.unlessBeside(api.ToolOnComputer{Tool: api.ToolCodex, State: api.ToolState(looked.State), Version: looked.Version, Key: api.KeyUnsupported})
+}
+
+// unlessBeside says "found" of a tool that works, but can't start beside a Workngn on this same computer. So people
+// learn it before they start an agent.
+func (r *Runner) unlessBeside(one api.ToolOnComputer) api.ToolOnComputer {
+	if one.State == api.ToolReady && r.besideOwn() {
+		one.State, one.Version = api.ToolFound, "" // the server takes no version with this state
+	}
+	return one
+}
+
+// cantUse is why a tool that is there can't be used.
+func (r *Runner) cantUse(name api.CodingTool) string {
+	if slices.Contains(r.codingTools(), name) && name != api.ToolOpenCode && r.besideOwn() {
+		return "Agents can't use " + titleOf(name) + " on this computer yet, because it has a Workngn of its own, and nothing would keep " + titleOf(name) + " away from its messages."
+	}
+	return "This version can't use " + titleOf(name) + " yet."
 }
 
 // lookForOpenCode says that it's ready only if there is also somebody who answers it.
@@ -99,7 +116,7 @@ func (r *Runner) lookForKimi(ctx context.Context) api.ToolOnComputer {
 	if looked.State == tool.Ready || looked.State == tool.TooOld {
 		found.Version = looked.Version
 	}
-	return found
+	return r.unlessBeside(found)
 }
 
 // kimi keeps its sessions in our own folder too.
@@ -147,7 +164,7 @@ func claudeIn(found api.RunnerTools) api.ToolOnComputer {
 }
 
 // whatToDo says what is wrong and what helps. It's empty if both programs are there.
-func whatToDo(found api.RunnerTools) (all []string) {
+func (r *Runner) whatToDo(found api.RunnerTools) (all []string) {
 	switch found.Git {
 	case api.GitReady:
 	case api.GitMissing:
@@ -166,7 +183,7 @@ func whatToDo(found api.RunnerTools) (all []string) {
 	case api.ToolNeedsPackages:
 		all = append(all, "Agents need the system packages bubblewrap and socat. Install them, then check again.")
 	case api.ToolFound: // checking again never helps
-		all = append(all, "This version can't use Claude Code yet.")
+		all = append(all, r.cantUse(api.ToolClaude))
 	case api.ToolUnsupported:
 		return []string{"Agents can't work on this system yet, only on macOS and Linux."}
 	default:
@@ -182,7 +199,7 @@ func (r *Runner) Check(ctx context.Context) error {
 	if ctx.Err() != nil {
 		return ending{"stopped", "the check was stopped"}
 	}
-	advice, one := whatToDo(found), claudeIn(found)
+	advice, one := r.whatToDo(found), claudeIn(found)
 	for _, line := range advice {
 		r.say("%s\n", line)
 	}
