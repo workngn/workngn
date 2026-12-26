@@ -419,6 +419,27 @@ test("Ana sends a message to an agent while it works", async ({
   ).toContainText("“Use blue” by Ana: Claude has it.");
   await reply.hover();
   await expect(ana.button("Send to Claude")).toHaveCount(0); // it has it
+  await reply.getByRole("button", { name: "Edit", exact: true }).click();
+  const edit = ana.page.getByLabel("Edit message");
+  await edit.fill("Use green");
+  await edit.press("Enter");
+  const corrected = ana.page
+    .getByRole("region", { name: "Thread of PAY-1" })
+    .getByRole("listitem")
+    .filter({ hasText: "Use green" });
+  await corrected.hover();
+  await corrected.getByRole("button", { name: "Send to Claude" }).click();
+  const confirm = corrected.getByRole("group", {
+    name: "Send this to Claude?",
+  });
+  await expect(confirm).toContainText("Use green");
+  await confirm.getByRole("button", { name: "Send to Claude" }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(
+    work(ana).getByRole("list", { name: "Sent to Claude" }),
+  ).toContainText("“Use green” by Ana: Claude has it.");
+  await corrected.hover();
+  await expect(ana.button("Send to Claude")).toHaveCount(0);
   laptop.letAgentFinish();
   await expect(spoken).toHaveText("Run 1 by Claude: it has finished");
 });
