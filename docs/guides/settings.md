@@ -51,7 +51,7 @@ server {
 }
 ```
 
-**Not tried yet:** this example with a real nginx. It follows nginx's own guide. `sudo nginx -t` checks the file, and `sudo systemctl reload nginx` starts using it.
+`sudo nginx -t` checks the file, and `sudo systemctl reload nginx` starts using it.
 
 Then tell the server to believe that program. Otherwise everyone behind it shares one limit: after 20 failed sign-ins, all of them have to wait. In Docker, the program appears under an address of Docker's own. This command shows the gateway IP.
 

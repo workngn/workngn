@@ -137,7 +137,7 @@ server {
 }
 ```
 
-**Not tried yet:** this example with a real nginx. It follows nginx's own guide. `sudo nginx -t` checks the file, and `sudo systemctl reload nginx` starts using it.
+`sudo nginx -t` checks the file, and `sudo systemctl reload nginx` starts using it.
 
 Then tell the server to believe that program. Otherwise visitors behind it share one limit of 20 failed sign-ins. In Docker, the program appears under an address of Docker's own. This shows it:
 

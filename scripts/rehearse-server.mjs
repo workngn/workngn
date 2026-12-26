@@ -44,6 +44,22 @@ function browser() {
 
 const signIn = (who, email, password) => who.send("POST", "/api/v1/session", { email, password });
 
+// The live connection of one person. arrives waits until it says something of this kind that nobody has waited for yet.
+function listen(who, path) {
+  const live = who.live(path);
+  const news = [];
+  live.addEventListener("message", ({ data }) => news.push(JSON.parse(data)));
+  const arrives = async (kind) => {
+    for (let i = 0; i < 100; i++) {
+      const at = news.findIndex((item) => item.kind === kind);
+      if (at >= 0) return news.splice(at, 1)[0];
+      await sleep(100);
+    }
+    assert.fail(`the live connection never said "${kind}"`);
+  };
+  return { live, arrives };
+}
+
 const steps = {
   async begin(setupCode) {
     const plain = await fetch("http://chat.example.com/", { redirect: "manual" });
@@ -65,21 +81,13 @@ const steps = {
 
     const { code } = await ana.ask("POST", `${workspace}/invitations`);
     const bo = browser();
+    const bosPassword = randomUUID();
     const account = await bo.ask("POST", "/api/v1/accounts", {
-      name: "Bo", email: "bo@example.com", password: randomUUID(), invitation: code,
+      name: "Bo", email: "bo@example.com", password: bosPassword, invitation: code,
     });
     await bo.ask("PUT", `${workspace}/channels/${channel.id}/membership`);
 
-    const live = bo.live(`${workspace}/live?account=${account.id}`);
-    const news = [];
-    live.addEventListener("message", ({ data }) => news.push(JSON.parse(data)));
-    const arrives = async (kind) => {
-      for (let i = 0; i < 100; i++) {
-        if (news.some((item) => item.kind === kind)) return;
-        await sleep(100);
-      }
-      assert.fail(`the live connection never said "${kind}"`);
-    };
+    const { live, arrives } = listen(bo, `${workspace}/live?account=${account.id}`);
     await arrives("ready");
     const content = randomBytes(300_000);
     const file = await ana.ask("POST", `${workspace}/files`, content, { "workbench-file-name": "plan.bin" });
@@ -87,7 +95,7 @@ const steps = {
     await ana.ask("POST", messages, { id: randomUUID(), text, files: [file.id] });
     await arrives("message_sent");
     live.close();
-    writeFileSync(stateFile, JSON.stringify({ password, messages, text, file: `${workspace}/files/${file.id}`, content: content.toString("base64") }));
+    writeFileSync(stateFile, JSON.stringify({ password, bosPassword, workspace, bo: account.id, messages, text, file: `${workspace}/files/${file.id}`, content: content.toString("base64") }));
     await steps.look();
   },
 
@@ -111,6 +119,41 @@ const steps = {
     }
     assert.deepEqual(statuses, [...Array(20).fill(401), 429]);
     console.log("After 20 wrong sign-ins, this address has to wait.");
+  },
+
+  // What a proxy can get wrong: a quiet live connection, and the largest file.
+  async proxy() {
+    await steps.look();
+    const state = JSON.parse(readFileSync(stateFile, "utf8"));
+    const ana = browser();
+    const bo = browser();
+    assert.equal((await signIn(ana, "ana@example.com", state.password)).status, 200);
+    assert.equal((await signIn(bo, "bo@example.com", state.bosPassword)).status, 200);
+    const { live, arrives } = listen(bo, `${state.workspace}/live?account=${state.bo}`);
+    let closed = false;
+    live.addEventListener("close", () => {
+      closed = true;
+    });
+    await arrives("ready");
+    const say = (text, files) => ana.ask("POST", state.messages, { id: randomUUID(), text, files });
+    await say("Before the quiet time");
+    await arrives("message_sent");
+    await sleep(125_000);
+    assert.ok(!closed, "the live connection was closed while nobody wrote");
+    await say("After two quiet minutes");
+    await arrives("message_sent");
+    assert.ok(!closed, "the live connection was closed");
+    console.log("A message arrives at once, also after two quiet minutes on the same connection.");
+
+    const content = randomBytes(25 << 20); // the most that one file can have
+    const file = await ana.ask("POST", `${state.workspace}/files`, content, { "workbench-file-name": "largest.bin" });
+    await say("The largest file", [file.id]);
+    await arrives("message_sent");
+    const back = await bo.send("GET", `${state.workspace}/files/${file.id}`);
+    assert.equal(back.status, 200);
+    assert.ok(content.equals(Buffer.from(await back.arrayBuffer())), "the largest file is different");
+    live.close();
+    console.log(`A file of exactly ${content.length} bytes went up and came back whole.`);
   },
 
   async reset() {
