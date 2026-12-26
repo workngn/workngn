@@ -56,7 +56,7 @@ import type { Unread } from "./unread";
 import { useAddress } from "./useAddress";
 import type { GoTo } from "./useGoTo";
 import { useLinkedMessage } from "./useLinkedMessage";
-import { useReturnToRow, useSavedList } from "./useListPlace";
+import { sectionPlace, useReturnToRow, useSavedList } from "./useListPlace";
 import { useOpen } from "./useOpen";
 import { WorkspaceTitle } from "./WorkspaceTitle";
 import { WriteBox } from "./WriteBox";
@@ -471,7 +471,7 @@ function ChannelSettings(props: SettingsProps) {
             <div ref={thenToHeading} style={{ display: "contents" }}>
               <AskFirst
                 button="Archive channel"
-                text={`Archive #${name}? The channel becomes read-only. Any waiting, working or paused runs in its projects will stop.`}
+                text={`Archive #${name}? The channel, its projects and their tickets become read-only for everyone. The tickets leave My work, and runs that wait, work or are paused stop. You can restore the channel later: it stays under "Archived" in "All channels".`}
                 yes="Archive channel"
                 keep="Keep channel open"
                 send={() => api.archive(id)}
@@ -515,7 +515,6 @@ export function BrowseChannels(
   const navigate = useNavigate();
   const here = useOpen();
   const [place, keep] = useSavedList(props);
-  useReturnToRow(place, true);
   const [search, setSearch] = useState(place?.channelSearch ?? "");
   const [membership, setMembership] = useState(place?.membership ?? "all");
   // A live update can arrive before the answer to Join.
@@ -539,6 +538,7 @@ export function BrowseChannels(
   );
   const active = rows.filter((channel) => !channel.archived);
   const archived = rows.filter((channel) => channel.archived);
+  useReturnToRow(sectionPlace(place, active, archived), true);
   const count = rows.length;
   useLayoutEffect(() => {
     if (wanted)
@@ -556,6 +556,7 @@ export function BrowseChannels(
             <li
               key={channel.id}
               data-list-row={channel.id}
+              data-archived={channel.archived}
               data-index={index + offset}
             >
               <Link to={`${base}/c/${channel.id}`}>
