@@ -72,6 +72,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Whoever makes a link can write one sentence of at most 200 characters. Everybody with the link reads it before they join, with the name of whoever wrote it. It isn't shown once that person has left.
 - An invite link says who made it and for which workspace. It expires after 7 days and can be cancelled at any time. If the page is open at an address that only its own computer reaches, such as `localhost`, it says before a link is made that nobody else could open it. Removing someone ends all links of the workspace, because that person may still have one.
 - Removing someone ends their access immediately, disconnects their computers and stops their agents' runs. Their messages and tickets stay under their name.
+- After a removal, the page says how many open tickets the person and their agents still have, and leads to a list of them from every project. If somebody leaves by themselves or deletes their account, each owner gets one item in the inbox that leads to the same list. Owners only see and count tickets that they can open. Results in review come first, and tickets in archived channels are left out.
 - Everyone can leave by themselves, except the only owner. It has the same effect as being removed.
 
 **App frame (F1.5)**

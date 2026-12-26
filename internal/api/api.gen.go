@@ -3037,7 +3037,7 @@ type InboxGroup struct {
 
 // InboxItem defines model for InboxItem.
 type InboxItem struct {
-	// About What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number
+	// About What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number. For "member_left", which only owners get, the person's ID
 	About     *string   `json:"about,omitempty"`
 	ChannelId *string   `json:"channelId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -5514,6 +5514,12 @@ type WatchWorkspaceParams struct {
 	After *string `form:"after,omitempty" json:"after,omitempty"`
 }
 
+// ListMyTicketsParams defines parameters for ListMyTickets.
+type ListMyTicketsParams struct {
+	// Left For owners, show open tickets left with this former member or their archived agents, in review first.
+	Left *string `form:"left,omitempty" json:"left,omitempty"`
+}
+
 // ListTicketsParams defines parameters for ListTickets.
 type ListTicketsParams struct {
 	// Older "true" to get those that were finished long ago too
@@ -6329,9 +6335,9 @@ type ServerInterface interface {
 	// ListMyRuns The runs that wait for you, to answer their agent, to decide about their result or to go on after they failed
 	// (GET /api/v1/workspaces/{workspaceId}/my-runs)
 	ListMyRuns(w http.ResponseWriter, r *http.Request, workspaceId string)
-	// ListMyTickets The open tickets that are assigned to you, in every project, without their descriptions
+	// ListMyTickets Open tickets across projects, without descriptions
 	// (GET /api/v1/workspaces/{workspaceId}/my-tickets)
-	ListMyTickets(w http.ResponseWriter, r *http.Request, workspaceId string)
+	ListMyTickets(w http.ResponseWriter, r *http.Request, workspaceId string, params ListMyTicketsParams)
 	// ChooseNotifications Pause system notifications, turn them off, or turn them on again
 	// (PUT /api/v1/workspaces/{workspaceId}/notifications)
 	ChooseNotifications(w http.ResponseWriter, r *http.Request, workspaceId string)
@@ -10433,8 +10439,19 @@ func (siw *ServerInterfaceWrapper) ListMyTickets(w http.ResponseWriter, r *http.
 
 	workspaceId = r.PathValue("workspaceId")
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListMyTicketsParams
+
+	// ------------- Optional query parameter "left" -------------
+
+	if paramValue := r.URL.Query().Get("left"); paramValue != "" {
+
+		params.Left = &paramValue
+
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListMyTickets(w, r, workspaceId)
+		siw.Handler.ListMyTickets(w, r, workspaceId, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {

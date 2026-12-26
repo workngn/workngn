@@ -89,14 +89,21 @@ function useCompletionUpdates(
 ) {
   const last = view?.ok
     ? view.rows.findLast(
-        (row) => row.kind === "ticket_finished" && row.done === done,
+        (row) =>
+          (row.kind === "ticket_finished" || row.kind === "member_left") &&
+          row.done === done,
       )?.id
     : undefined;
   useEffect(() => {
     if (!last) return;
     let round = 0;
     const unsubscribe = live.subscribe((news) => {
-      if (news.kind !== "tickets" && news.kind !== "reload") return;
+      if (
+        !["reload", "tickets", "channels", "agents", "members"].includes(
+          news.kind,
+        )
+      )
+        return;
       const current = ++round;
       void listDownTo((before) => api.list(before, done), last).then((next) => {
         if (current === round && next.ok)
@@ -136,8 +143,13 @@ export function InboxPage(props: Props) {
   useEffect(
     () =>
       live.subscribe((news) => {
-        // A ticket's line has its title.
-        if (news.kind === "reload" || news.kind === "tickets") reload();
+        // Ticket titles and departure counts can change.
+        if (
+          ["reload", "tickets", "channels", "agents", "members"].includes(
+            news.kind,
+          )
+        )
+          reload();
         if (news.kind === "changed")
           change((old) => old && updateMessage(old, news.message));
       }),
@@ -428,20 +440,22 @@ function Item({ ref, row, base, where, send, onDone }: ItemProps) {
               state={{ goTo: firstOf(row) }}
             >
               <span>
-                {row.kind === "ticket_assigned" ||
-                row.kind === "ticket_finished"
-                  ? "Open ticket"
-                  : row.kind === "run_ended" || row.kind === "run_accepted"
-                    ? "Open run"
-                    : row.kind === "run_asks"
-                      ? "Open question"
-                      : message?.threadId && !(row.kind === "direct" && group)
-                        ? "Open thread"
-                        : row.kind === "direct"
-                          ? "Open conversation"
-                          : row.kind === "message"
-                            ? "Open channel"
-                            : "Open message"}
+                {row.kind === "member_left"
+                  ? "Open tickets"
+                  : row.kind === "ticket_assigned" ||
+                      row.kind === "ticket_finished"
+                    ? "Open ticket"
+                    : row.kind === "run_ended" || row.kind === "run_accepted"
+                      ? "Open run"
+                      : row.kind === "run_asks"
+                        ? "Open question"
+                        : message?.threadId && !(row.kind === "direct" && group)
+                          ? "Open thread"
+                          : row.kind === "direct"
+                            ? "Open conversation"
+                            : row.kind === "message"
+                              ? "Open channel"
+                              : "Open message"}
                 {who && <span className="w-hidden-text"> from {who}</span>}
               </span>
             </Link>

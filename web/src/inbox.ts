@@ -5,6 +5,7 @@ import { isMessage, type Message } from "./messages";
 import { failure, hasTexts, limit, done as succeeded } from "./replies";
 import { placeOfRun } from "./runWords";
 import { ticketPath } from "./ticketWords";
+import { leftPath } from "./useLeftOpen";
 
 export type InboxItem = components["schemas"]["InboxItem"];
 /** How many rows of the list wait, and a mark that changes with the list. */
@@ -210,7 +211,7 @@ export function addEarlier(view: InboxView, page: Page): InboxView {
   return { ...view, rows: [...view.rows, ...added], earlier: page.earlier };
 }
 
-/** Recheck ticket outcomes that stay on screen for Take back, even after a reload. */
+/** Recheck ticket outcomes and counts that stay on screen for Take back, even after a reload. */
 export function refreshCompletions(
   old: InboxView,
   next: InboxView,
@@ -218,7 +219,11 @@ export function refreshCompletions(
 ): InboxView {
   if (!old.ok || !next.ok) return old;
   const rows = old.rows.flatMap((row) => {
-    if (row.kind !== "ticket_finished" || row.done !== done) return row;
+    if (
+      (row.kind !== "ticket_finished" && row.kind !== "member_left") ||
+      row.done !== done
+    )
+      return row;
     return next.rows.find(({ id }) => id === row.id) ?? [];
   });
   return { ...old, rows };
@@ -271,6 +276,7 @@ export function updateMessage(view: InboxView, message: Message): InboxView {
  */
 export function placeOf(item: InboxItem) {
   const { kind, channelId, message, group } = item;
+  if (kind === "member_left" && item.about) return leftPath(item.about);
   if (kind === "ticket_assigned" || kind === "ticket_finished") {
     const [projectId, ticketId] = item.about?.split("/") ?? [];
     return projectId && ticketId ? ticketPath(projectId, ticketId) : undefined;

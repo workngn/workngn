@@ -35,7 +35,16 @@ func (s server) ListTickets(w http.ResponseWriter, r *http.Request, _, projectID
 	writeJSON(w, http.StatusOK, reply)
 }
 
-func (s server) ListMyTickets(w http.ResponseWriter, r *http.Request, _ string) {
+func (s server) ListMyTickets(w http.ResponseWriter, r *http.Request, _ string, params api.ListMyTicketsParams) {
+	if params.Left != nil {
+		list, err := s.tickets.LeftOpen(r.Context(), workspaceOf(r).ID, accountOf(r).ID, *params.Left)
+		if err != nil {
+			writeTicketProblem(w, err)
+			return
+		}
+		writeTickets(w, list)
+		return
+	}
 	list, err := s.tickets.Mine(r.Context(), workspaceOf(r).ID, accountOf(r).ID)
 	if err != nil {
 		writeTicketProblem(w, err)

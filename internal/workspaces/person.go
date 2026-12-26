@@ -11,6 +11,7 @@ import (
 
 	"workbench/internal/accounts"
 	"workbench/internal/channels"
+	"workbench/internal/tickets"
 )
 
 // ErrOthersNow protects a workspace that somebody didn't know they would delete together with their account.
@@ -208,7 +209,11 @@ func (p place) finish(ctx context.Context, tx pgx.Tx, person accounts.Leaver) er
 			return err
 		}
 	}
-	return recordMembers(ctx, tx, p.id)
+	if err := recordMembers(ctx, tx, p.id); err != nil || !belongs || p.closed {
+		return err
+	}
+	// Their name is gone everywhere, so the owners don't read it here either.
+	return tickets.TellOwners(ctx, tx, p.id, person.ID, accounts.DeletedName, otherOwners(p.roles, person.ID))
 }
 
 // eraseSoon lets the next Erase delete a workspace, without the 30 days.

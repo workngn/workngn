@@ -99,6 +99,12 @@ func (s *Service) WithTitles(ctx context.Context, workspaceID, userID string, it
 	byThread := map[string][]*inbox.Item{}
 	var ids, threads []string
 	for _, item := range items {
+		if item.Kind == memberLeft {
+			if err := s.addCount(ctx, workspaceID, userID, item); err != nil {
+				return err
+			}
+			continue
+		}
 		if item.Kind == inbox.Reply && item.ThreadID != "" {
 			byThread[item.ThreadID] = append(byThread[item.ThreadID], item)
 			threads = append(threads, item.ThreadID)

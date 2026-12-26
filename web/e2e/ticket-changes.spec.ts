@@ -429,3 +429,57 @@ test("Try again right after the connection is back keeps what Ana chose meanwhil
   await expect(priority(ana)).toHaveValue("urgent");
   expect(changes).toEqual([]);
 });
+
+test("an owner can follow the removal notice and reassign the ticket", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await assignee(ana).selectOption("Bo");
+  await expect(assignee(bo).locator("option:checked")).toHaveText("Bo");
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await ana.button("Remove Bo").click();
+  await ana.button("Remove Bo").last().click();
+  await expect(main(ana)).toContainText(
+    "You removed Bo. 1 open ticket needs somebody else",
+  );
+  await main(ana)
+    .getByRole("link", { name: "1 open ticket needs somebody else" })
+    .press("Enter");
+  await expect(ana.heading("Tickets to reassign")).toBeVisible();
+  const list = ana.page.url();
+  await main(ana)
+    .getByRole("link", { name: /PAY-1 Paying fails/ })
+    .click();
+  const saved = ana.page.waitForResponse(
+    (response) =>
+      response.request().method() === "PATCH" &&
+      response.url().includes("/tickets/"),
+  );
+  await assignee(ana).selectOption("Ana");
+  expect((await saved).ok()).toBe(true);
+  await ana.page.goto(list);
+  await expect(main(ana)).toContainText("No tickets need somebody else.");
+});
+
+test("an owner can open the tickets from the inbox when Bo leaves", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await openTicket(ana, bo);
+  await assignee(ana).selectOption("Bo");
+  await expect(assignee(bo).locator("option:checked")).toHaveText("Bo");
+  await bo.page.getByRole("link", { name: "Members" }).click();
+  await bo.button("Leave workspace").click();
+  await bo.button("Leave workspace").click();
+  await expect(bo.heading("Welcome, Bo")).toBeVisible();
+  await ana.page.getByRole("link", { name: /^Inbox/ }).click();
+  await expect(main(ana)).toContainText(
+    "Bo left. 1 open ticket needs somebody else",
+  );
+  await main(ana).getByRole("link", { name: "Open tickets" }).click();
+  await expect(ana.heading("Tickets to reassign")).toBeVisible();
+  await expect(
+    main(ana).getByRole("link", { name: /PAY-1 Paying fails/ }),
+  ).toBeVisible();
+});

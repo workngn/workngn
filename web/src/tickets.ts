@@ -141,10 +141,10 @@ export function createTickets(
         }),
       ),
     /** The person's own open tickets in every project, the most important first. */
-    mine: () =>
+    mine: (left?: string) =>
       ticketsFrom(
         client.GET(`${workspace}/my-tickets`, {
-          params: { path: { workspaceId } },
+          params: { path: { workspaceId }, query: left ? { left } : {} },
           ...limit(),
         }),
       ),

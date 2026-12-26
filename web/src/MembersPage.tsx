@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { changeRole, removeMember } from "./confirmationWords";
 import {
   Button,
@@ -35,7 +35,9 @@ import {
   personWords,
 } from "./personList";
 import { goneWords } from "./secrets";
+import { createTickets, type Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
+import { leftPath, useLeftOpen } from "./useLeftOpen";
 import { useRowFocus } from "./useRowFocus";
 import type { Workspace } from "./workspaces";
 
@@ -53,7 +55,39 @@ type Props = {
 
 type Action = "remove" | "step down" | Role;
 type Place = { person: Person; index: number };
-type Notice = Place & { text: string };
+type Notice = Place & { text: React.ReactNode };
+
+function Removal({
+  workspaceId,
+  name,
+  person,
+  api,
+  live,
+}: {
+  workspaceId: string;
+  name: string;
+  person: string;
+  api: Tickets;
+  live: Live;
+}) {
+  const result = useLeftOpen(api, live, person);
+  const count = result?.ok ? result.tickets.length : 0;
+  return (
+    <>
+      You removed {name}.
+      {count > 0 && (
+        <>
+          {" "}
+          <Link to={`/w/${workspaceId}/${leftPath(person)}`}>
+            {count === 1
+              ? "1 open ticket needs somebody else"
+              : `${count} open tickets need somebody else`}
+          </Link>
+        </>
+      )}
+    </>
+  );
+}
 
 function focusMember(row: HTMLElement, fallback: HTMLElement | null) {
   const button = Array.from(row.querySelectorAll("button")).find(
@@ -177,7 +211,25 @@ export function MembersPage(props: Props) {
     update((old) => old.filter((one) => one.id !== person.id));
     reload();
     setActive(undefined);
-    setNotice({ ...place, text: `You removed ${person.name}.` });
+    const tickets = createTickets(
+      window.location.origin,
+      workspace.id,
+      accountId,
+      onSessionEnded,
+    );
+    setNotice({
+      ...place,
+      text: (
+        <Removal
+          workspaceId={workspace.id}
+          key={person.id}
+          name={person.name}
+          person={person.id}
+          api={tickets}
+          live={live}
+        />
+      ),
+    });
   }
 
   const named = matchingPeople(members, typed);
@@ -314,7 +366,13 @@ export function MembersPage(props: Props) {
   );
 }
 
-function Feedback({ text, before }: { text?: string; before?: boolean }) {
+function Feedback({
+  text,
+  before,
+}: {
+  text?: React.ReactNode;
+  before?: boolean;
+}) {
   return (
     <div className="member-feedback" data-before={before} aria-live="polite">
       {text && <Note kind="good">{text}</Note>}
@@ -330,7 +388,7 @@ type RowProps = {
   asking?: Action;
   toggle: () => void;
   ask: (action?: Action) => void;
-  feedback?: string;
+  feedback?: React.ReactNode;
   before: boolean;
   sendRemoval: () => ReturnType<Members["remove"]>;
   sendRole: (role: Role) => ReturnType<Members["changeRole"]>;
