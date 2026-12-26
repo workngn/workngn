@@ -16,6 +16,7 @@ import (
 
 	"workbench/internal/api"
 	"workbench/internal/buildinfo"
+	"workbench/internal/prices"
 	"workbench/internal/runner/apikey"
 	"workbench/internal/runner/tool"
 	"workbench/internal/visible"
@@ -45,7 +46,8 @@ type Runner struct {
 	usedKeys  *usedKeys
 	codexOn   bool // see tool.CodexIsOn
 
-	openCodeOn bool // see tool.OpenCodeIsOn
+	openCodeOn bool                      // see tool.OpenCodeIsOn
+	companies  map[string]prices.Company // who gets a key of OpenAI or Google. Nil means the real ones. A test uses its own
 
 	Timing    Timing            // a test shortens it
 	transport http.RoundTripper // nil is the normal one. A test uses its own

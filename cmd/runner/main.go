@@ -24,7 +24,7 @@ import (
 // openCodeUsage is only shown by a runner that may start OpenCode.
 const openCodeUsage = `  opencode           show which AI service answers OpenCode on this computer
   opencode <address> <model>
-                     choose one that runs on this computer
+                     choose one that runs on this computer, or OpenAI or Google
   opencode --delete  take that back
   opencode key <openai or google>
                      save your API key of this company for OpenCode, or replace it
@@ -158,7 +158,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 		switch {
 		case len(args) == 0:
-			do = (*runner.Runner).ShowOpenCodeAI
+			do = func(r *runner.Runner) error { return r.ShowOpenCodeAI(ctx) }
 		case args[0] == "key" && args[1] == "--delete":
 			do = func(r *runner.Runner) error { return r.DeleteCompanyKey(ctx) }
 		case args[0] == "key":

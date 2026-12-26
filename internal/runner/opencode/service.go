@@ -48,17 +48,29 @@ func serviceFor(address, model string, known map[string]prices.Company, at time.
 	return service{address: address, model: model, free: true}, err
 }
 
-// Local checks the AI service that a person chose, and returns its address as we use it. For now it must be a program
-// on this computer, because there is no place for a second key yet.
-func Local(address, model string) (string, error) {
-	if !modelName.MatchString(model) {
-		return "", errors.New("this can't be the name of a model")
+// Choice is an AI service that a person may choose.
+type Choice struct {
+	Address string         // as we use it
+	Company prices.Company // empty for a program on this computer
+	Price   prices.Price   // empty for that one too
+}
+
+// Check says whether a person may choose this AI service: a company in our list, with a model whose price we know, or
+// a program on this computer.
+func (t Tool) Check() (Choice, error) {
+	if !modelName.MatchString(t.Model) {
+		return Choice{}, errors.New("this can't be the name of a model")
 	}
-	at, err := onThisComputer(strings.TrimRight(address, "/"))
+	if company := t.Company(); company != "" {
+		service, err := serviceFor(t.Address, t.Model, t.known(), time.Now())
+		return Choice{service.address, company, service.price}, err
+	}
+	at, err := onThisComputer(strings.TrimRight(t.Address, "/"))
 	if err != nil { // without the address, because one can hold a password
-		return "", errors.New("the address must be one of a program on this computer, such as http://127.0.0.1:11434/v1")
+		return Choice{}, errors.New("the address must be one of a program on this computer, such as http://127.0.0.1:11434/v1, or of OpenAI (https://api.openai.com/v1) " +
+			"or Google (https://generativelanguage.googleapis.com/v1beta/openai)")
 	}
-	return at, nil
+	return Choice{Address: at}, nil
 }
 
 var addressPath = regexp.MustCompile(`^(/[A-Za-z0-9_~-][A-Za-z0-9_~.-]*)*$`)

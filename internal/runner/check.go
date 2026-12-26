@@ -61,7 +61,7 @@ func (r *Runner) lookForCodex(ctx context.Context) api.ToolOnComputer {
 // lookForOpenCode says that it's ready only if there is also somebody who answers it.
 func (r *Runner) lookForOpenCode(ctx context.Context) api.ToolOnComputer {
 	service, err := r.openCodeAI()
-	if !r.openCodeOn || err != nil || service == (aiService{}) {
+	if !r.openCodeOn || err != nil || service == (aiService{}) || !r.hasKeyFor(ctx, service) {
 		return r.onlyFind(api.ToolOpenCode)
 	}
 	looked := r.openCode(service).Look(ctx)
@@ -73,8 +73,8 @@ func (r *Runner) lookForOpenCode(ctx context.Context) api.ToolOnComputer {
 }
 
 // openCode keeps its sessions in our own folder too.
-func (r *Runner) openCode(service aiService) tool.Tool {
-	return opencode.Tool{Helper: r.Helper, Find: r.find, Home: r.openCodeFolder(), Address: service.Address, Model: service.Model}
+func (r *Runner) openCode(service aiService) opencode.Tool {
+	return opencode.Tool{Companies: r.companies, Helper: r.Helper, Find: r.find, Home: r.openCodeFolder(), Address: service.Address, Model: service.Model}
 }
 
 func (r *Runner) openCodeFolder() string { return filepath.Join(r.store.folder, "opencode") }

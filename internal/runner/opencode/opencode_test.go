@@ -65,7 +65,7 @@ func writeFile(t *testing.T, path, text string) {
 }
 
 func aTool(t *testing.T, home string) Tool {
-	return Tool{Helper: helper(t), Find: find(nil), Home: home, Address: answers.URL, Model: priceModel, managed: []string{}, companies: pretendCompanies()}
+	return Tool{Helper: helper(t), Find: find(nil), Home: home, Address: answers.URL, Model: priceModel, managed: []string{}, Companies: pretendCompanies()}
 }
 
 func TestLikeEveryTool(t *testing.T) {
@@ -488,7 +488,7 @@ func TestOnThisComputer(t *testing.T) {
 	}))
 	defer local.Close()
 	opencode, job := aJob(t, "says Hello.")
-	opencode.companies, opencode.Address, opencode.Model = nil, local.URL, "qwen/qwen3-coder:30b"
+	opencode.Companies, opencode.Address, opencode.Model = nil, local.URL, "qwen/qwen3-coder:30b"
 	_, end := run(t, opencode, job)
 	if end.State != tool.Finished || end.Cost != 0 || !end.Known() || end.Model != opencode.Model || auth != "" {
 		t.Errorf("%+v, %q", end, auth)

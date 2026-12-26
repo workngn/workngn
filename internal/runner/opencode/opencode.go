@@ -48,18 +48,19 @@ type Tool struct {
 	// on this computer, and no server knows them. See serviceFor for what can be here.
 	Address string
 	Model   string
+	// Companies are the addresses that get a key. Nil means the real ones. Only a test uses others.
+	Companies map[string]prices.Company
 
-	managed   []string                                            // where a company keeps settings for this computer. Nil means the usual places
-	companies map[string]prices.Company                           // nil means the real ones
-	listen    func(network, address string) (net.Listener, error) // nil means net.Listen
+	managed []string                                            // where a company keeps settings for this computer. Nil means the usual places
+	listen  func(network, address string) (net.Listener, error) // nil means net.Listen
 }
 
 // Company says whose key a run needs. It's empty for a program on this computer.
 func (t Tool) Company() prices.Company { return t.known()[strings.TrimRight(t.Address, "/")] }
 
 func (t Tool) known() map[string]prices.Company {
-	if t.companies != nil {
-		return t.companies
+	if t.Companies != nil {
+		return t.Companies
 	}
 	return companies
 }

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -32,12 +33,19 @@ var (
 func (r *Runner) limitRisks() []string {
 	all := []string{
 		"They count for every project, and for everyone who can use an agent on this computer.",
-		"The costs are estimates. Your bill from Anthropic can differ.",
+		"",
 	}
+	bills := []string{"Anthropic"}
 	if r.codexOn {
-		all[1] = "The costs are estimates. Your bill from Anthropic or OpenAI can differ."
-		all = append(all, codexCostRisk)
+		bills, all = append(bills, "OpenAI"), append(all, codexCostRisk)
 	}
+	if company := r.openCodeAsks(); r.openCodeOn && company != "" {
+		all = append(all, "With OpenCode, too: "+openCodeCostRisk)
+		if !slices.Contains(bills, company) {
+			bills = append(bills, company)
+		}
+	}
+	all[1] = "The costs are estimates. Your bill from " + strings.Join(bills, " or ") + " can differ."
 	return all
 }
 
