@@ -4126,6 +4126,8 @@ export interface components {
             place: string;
             /** @description Always true. An open ticket blocks this one, maybe one that you can't see. Missing if none does */
             blocked?: boolean;
+            /** @description True while the assigned agent has a saved result waiting for a decision in review. Otherwise missing */
+            awaitingDecision?: boolean;
             /** @description True if its agent has failed, was stopped or was interrupted, and the ticket is still in progress. Otherwise it's missing. It can change without a new version */
             needsAttention?: boolean;
             creator: components["schemas"]["Author"];
