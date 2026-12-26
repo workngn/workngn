@@ -186,3 +186,14 @@ func TestSearchShowsOnlyTicketsThatThePersonMaySee(t *testing.T) {
 		t.Errorf("from another workspace: %+v %v", page, err)
 	}
 }
+
+func TestSearchLongFinishedTicket(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	ticket := s.create(t, s.ana, "Move checkout")
+	s.change(t, s.ana, ticket.ID, tickets.Changes{Status: to(tickets.Done)})
+	s.exec(t, "UPDATE tickets SET finished_at = now() - interval '6 months' WHERE title = 'Move checkout'")
+	if got := s.finds(t, s.bo, messages.Search{Words: "checkout"}); got != "Move checkout" {
+		t.Errorf("found %q", got)
+	}
+}

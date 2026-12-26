@@ -44,6 +44,7 @@ import {
   aroundMatch,
   createSearch,
   daysReversed,
+  emptyTitle,
   excerpt,
   type Found,
   filterSentence,
@@ -53,8 +54,10 @@ import {
   mergeFound,
   mergeTickets,
   mostSigns,
+  onlySigns,
   type Piece,
   readSearch,
+  refreshMessages,
   type Search,
   type SearchView,
   type TicketsView,
@@ -381,15 +384,27 @@ function Results(
   const { api, search, live } = props;
   const [place, keep] = useSavedList(props);
   const initial = useRef(place);
+  const messageCountToLoad = useRef(place?.messages);
   const find = useCallback(
-    () => api.find(search, undefined, initial.current?.messages),
+    () => api.find(search, undefined, messageCountToLoad.current),
     [api, search],
   );
   const findTickets = useCallback(
     () => api.findTickets(search, undefined, initial.current?.tickets),
     [api, search],
   );
-  const [found, change, reload] = useAnswer(find, isProblem, mergeFound);
+  const [found, change, reload] = useAnswer(
+    find,
+    isProblem,
+    search.words ? undefined : mergeFound,
+  );
+  useEffect(() => {
+    // An edit can change which rows belong on any of the pages already open.
+    if (found?.ok)
+      messageCountToLoad.current = search.words
+        ? found.results.length
+        : undefined;
+  }, [found, search.words]);
   const [tickets, changeTickets, reloadTickets] = useAnswer(
     findTickets,
     isProblem,
@@ -399,13 +414,13 @@ function Results(
     () =>
       live.subscribe((news) => {
         const everything = news.kind === "reload" || news.kind === "channels";
-        if (everything) reload();
+        if (everything || refreshMessages(search, news, found)) reload();
         if (everything || news.kind === "tickets") reloadTickets();
         if (news.kind === "deleted") leaveResult(news.messageId);
         if (news.kind === "changed" || news.kind === "deleted")
           change((old) => old && updateFound(old, news));
       }),
-    [live, reload, reloadTickets, change],
+    [live, reload, reloadTickets, change, search, found],
   );
   useEffect(() => {
     if (found?.ok && tickets?.ok) initial.current = null;
@@ -446,7 +461,7 @@ function Results(
     >
       <p role="status" className="quiet">
         {ready && empty ? (
-          <span className="w-hidden-text">Nothing found</span>
+          <span className="w-hidden-text">{emptyTitle(words)}</span>
         ) : ready ? (
           ticketCount && messageCount ? (
             <>
@@ -484,19 +499,22 @@ function Results(
           />
           {empty && (
             <EmptyState
-              title="Nothing found"
+              title={emptyTitle(words)}
               level={2}
               align="left"
               action={
-                props.filters && (
+                props.filters &&
+                !onlySigns(words) && (
                   <Button onClick={props.onClear}>
                     Search without filters
                   </Button>
                 )
               }
             >
-              {props.filters ||
-                "Try fewer words, only the beginning of a word, or more days. You only find what you can see."}
+              {onlySigns(words)
+                ? "The search looks for words, and ignores other signs."
+                : props.filters ||
+                  "Try fewer words, only the beginning of a word, or more days. You only find what you can see."}
             </EmptyState>
           )}
         </>

@@ -3,6 +3,7 @@ import { type Conversation, namesOf } from "./direct";
 import type { Person } from "./members";
 import type { Project } from "./projects";
 import { remembered } from "./remembered";
+import { unquoted } from "./search";
 import type { Ticket } from "./tickets";
 import { ticketNumber, ticketPath } from "./ticketWords";
 import type { Workspace } from "./workspaces";
@@ -146,8 +147,8 @@ export function findPlaces(
   typed: string,
   last: string[],
 ): Jump[] {
-  const wanted = plain(typed.replace(/^\s*[#@]/, ""));
-  const words = wanted.split(/\s+/).filter(Boolean);
+  const wanted = plain(unquoted(typed).replace(/^[#@]/, ""));
+  const words = wanted.match(/[\p{L}\p{N}]+/gu) ?? [];
   if (words.length === 0) return [];
   const rank = (name: string) => {
     if (name === wanted) return -1;
@@ -158,12 +159,17 @@ export function findPlaces(
     const at = last.indexOf(key);
     return at < 0 ? last.length : at;
   };
+  // Other workspaces only appear in Jump to. Keep the same local names as Search.
+  let local = 0;
+  let workspaces = 0;
   return places
     .map((place) => ({ place, name: plain(place.name) }))
     .filter(({ name }) => words.every((word) => name.includes(word)))
     .map(({ place, name }) => ({ place, rank: rank(name) }))
     .sort((a, b) => a.rank - b.rank || used(a.place) - used(b.place))
-    .slice(0, most)
+    .filter(({ place }) =>
+      place.sign === "workspace" ? ++workspaces <= most : ++local <= most,
+    )
     .map(({ place }) => place);
 }
 

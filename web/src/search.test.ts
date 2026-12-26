@@ -5,6 +5,7 @@ import {
   aroundMatch,
   createSearch,
   daysReversed,
+  emptyTitle,
   excerpt,
   type Found,
   filterSentence,
@@ -13,6 +14,7 @@ import {
   mergeFound,
   mergeTickets,
   readSearch,
+  refreshMessages,
   type SearchView,
   type TicketsView,
   updateFound,
@@ -338,4 +340,70 @@ test("the first day can be the last day but cannot follow it", () => {
   expect(daysReversed(first)).toBe(false);
   expect(daysReversed({ ...first, until: first.from })).toBe(false);
   expect(daysReversed({ ...first, until: "2026-02-28" })).toBe(true);
+});
+
+test("signs alone need a word, but one letter or digit is enough", () => {
+  for (const words of ["+", "#", '""', " · ! "])
+    expect(emptyTitle(words)).toBe("Enter a letter or number");
+  for (const words of ["", "C++", "日", "1"])
+    expect(emptyTitle(words)).toBe("Nothing found");
+  expect(isEmpty(readSearch({ words: "   " }))).toBe(true);
+});
+
+test("quotes around a ticket number do not hide the number from search", async () => {
+  const fetchFn = vi.fn(async (_request: Request) =>
+    Response.json({ tickets: [], earlier: false }),
+  );
+  const api = createSearch(url, "1", "a", vi.fn(), fetchFn as typeof fetch);
+  await api.findTickets(readSearch({ words: '"APP-12"' }));
+  expect(await fetchFn.mock.calls[0]?.[0].json()).toEqual({ words: "APP-12" });
+});
+
+test("an edit can add or remove a match even outside the current results", () => {
+  const search = readSearch({ words: "look" });
+  for (const text of ["New", "Look here"]) {
+    const news = {
+      kind: "changed" as const,
+      channelId: "5",
+      message: message(8, { text, editedAt: "2026-02-28T10:00:00Z" }),
+    };
+    expect(refreshMessages(search, news)).toBe(true);
+    expect(refreshMessages({ ...search, channel: "6" }, news)).toBe(false);
+  }
+});
+
+test("a reaction or a reply doesn't search again", () => {
+  const news = {
+    kind: "changed" as const,
+    channelId: "5",
+    message: message(8, { text: "Look here" }),
+  };
+  expect(refreshMessages(readSearch({ words: "look" }), news)).toBe(false);
+});
+
+test("deleting the last visible match must not hide earlier messages", () => {
+  const news = { kind: "deleted" as const, channelId: "5", messageId: "m9" };
+  const search = readSearch({ channel: "5" });
+  expect(refreshMessages(search, news, page([9], true))).toBe(true);
+  expect(refreshMessages(search, news, page([9]))).toBe(false);
+});
+
+test("Back follows two message cursors to restore the third page", async () => {
+  const cursors: (number | undefined)[] = [];
+  const fetchFn = async (request: Request) => {
+    const { before } = await request.json();
+    cursors.push(before);
+    return Response.json(
+      before === 3
+        ? page([2, 1])
+        : before === 5
+          ? page([4, 3], true)
+          : page([6, 5], true),
+    );
+  };
+  const api = createSearch(url, "1", "a", vi.fn(), fetchFn as typeof fetch);
+  expect(await api.find(readSearch({ words: "look" }), undefined, 6)).toEqual(
+    page([6, 5, 4, 3, 2, 1]),
+  );
+  expect(cursors).toEqual([undefined, 5, 3]);
 });
