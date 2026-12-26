@@ -179,7 +179,7 @@ func dump(ctx context.Context, address, snapshot string, to *writer) error {
 // Check reads a whole backup and says whether Restore would accept it. It needs no database and changes
 // nothing, so people can ask before they delete the data that the backup replaces.
 func Check(in io.Reader) (Report, error) {
-	from, _, err := begin(in)
+	from, _, err := begin(in, database.Latest())
 	if err != nil {
 		return Report{}, err
 	}
@@ -188,17 +188,17 @@ func Check(in io.Reader) (Report, error) {
 
 // CheckNewerToo says whether a backup is whole, also if only a newer program can restore it.
 func CheckNewerToo(in io.Reader) (Report, error) {
-	from, _, err := begin(in)
+	from, _, err := begin(in, database.Latest())
 	if err != nil && !errors.Is(err, database.ErrNewer) {
 		return Report{}, err
 	}
 	return check(from)
 }
 
-// Made says when a backup was made, and with which version of the database. The error is database.ErrNewer if only a
-// newer program can restore it.
-func Made(in io.Reader) (made time.Time, version int64, err error) {
-	_, first, err := begin(in)
+// Made says when a backup was made, and with which version of the database. The error is database.ErrNewer if only a newer program than one that knows the
+// changes of the database up to latest can restore it.
+func Made(in io.Reader, latest int64) (made time.Time, version int64, err error) {
+	_, first, err := begin(in, latest)
 	return first.Made, first.Database, err
 }
 
@@ -233,13 +233,13 @@ func check(from *reader) (Report, error) {
 }
 
 // begin reads the header, and refuses what this program can't restore. With database.ErrNewer, the rest can be read.
-func begin(in io.Reader) (*reader, header, error) {
+func begin(in io.Reader, latest int64) (*reader, header, error) {
 	from := &reader{tar: tar.NewReader(in), sum: sha256.New()}
 	var first header
 	if name, err := from.next(); err != nil || name != firstName || from.readJSON(&first) != nil || first.Format < 1 {
 		return nil, header{}, errNotOne
 	}
-	if first.Format > format || first.Database > database.Latest() {
+	if first.Format > format || first.Database > latest {
 		return from, first, database.ErrNewer
 	}
 	return from, first, nil
@@ -248,17 +248,17 @@ func begin(in io.Reader) (*reader, header, error) {
 // Restore brings a backup back into an empty database and an empty folder. If anything is wrong, both
 // are empty again afterwards.
 func Restore(ctx context.Context, address string, folder *files.Folder, in io.Reader) (Report, error) {
-	return restore(ctx, address, folder, in, false)
+	return restore(ctx, address, folder, in, database.Latest(), false)
 }
 
 // RestoreBeside brings a backup of this very server back into an empty database, while its files are still in the
-// folder. Those stay as they are, and only what is missing or cut off is added. Check the backup first.
-func RestoreBeside(ctx context.Context, address string, folder *files.Folder, in io.Reader) (Report, error) {
-	return restore(ctx, address, folder, in, true)
+// folder. Those stay as they are, and only what is missing or cut off is added. Check the backup first. It refuses one with changes of the database after latest.
+func RestoreBeside(ctx context.Context, address string, folder *files.Folder, in io.Reader, latest int64) (Report, error) {
+	return restore(ctx, address, folder, in, latest, true)
 }
 
-func restore(ctx context.Context, address string, folder *files.Folder, in io.Reader, beside bool) (report Report, err error) {
-	from, first, err := begin(in)
+func restore(ctx context.Context, address string, folder *files.Folder, in io.Reader, latest int64, beside bool) (report Report, err error) {
+	from, first, err := begin(in, latest)
 	if err != nil {
 		return Report{}, err
 	}

@@ -28,12 +28,17 @@ const (
 const (
 	beforeUpdate = "before-update-"
 	beforeBack   = "before-going-back-"
-	kept         = 3 // backups of each kind. A new one that was needed lets the oldest go
+	beforeOpen   = "before-opening-"
+	// So many backups of an update and of a way back stay. A new one that was needed lets the oldest go. Those from
+	// before opening another one all stay: somebody who looks into several still finds what was there at first.
+	kept = 3
 	// A backup has this before its name until the database has changed. So a try that failed never pushes out a
 	// good one: there is at most one of each kind, and the next try replaces it.
 	unused    = "unused-"
 	dropLimit = 30 * time.Second
 )
+
+var kinds = []string{beforeUpdate, beforeBack, beforeOpen}
 
 // Tests make a newer program of this one, and a full disk.
 var (
@@ -54,7 +59,9 @@ func (d *Database) Update(ctx context.Context, out io.Writer) error {
 	if err != nil {
 		return err
 	}
-	d.place.settle(version)
+	if err := d.settle(ctx); err != nil {
+		return err
+	}
 	if version >= latest() { // up to date, or too new, which migrate refuses
 		return migrate(ctx, d.Address)
 	}
@@ -64,11 +71,11 @@ func (d *Database) Update(ctx context.Context, out io.Writer) error {
 		return migrate(ctx, d.Address)
 	}
 	fmt.Fprintln(out, "This is a new version. First it saves a backup, then it updates your data. With many messages, this takes a while. Don't turn off the computer.")
-	path, err := d.save(ctx, beforeUpdate, out)
+	path, err := d.save(ctx, beforeUpdate, "", out)
 	if err != nil {
 		return fmt.Errorf("the update didn't begin, because there is no good backup. Nothing was changed, and the version from before still works: %w", err)
 	}
-	if err := d.replace(ctx, path, migrate); err != nil {
+	if err := d.replace(ctx, path, path, migrate); err != nil {
 		return fmt.Errorf("the update didn't work. Nothing was changed, and the version from before still works: %w", err)
 	}
 	fmt.Fprintln(out, "Your data is updated. The backup is", d.place.use(path))
@@ -88,29 +95,83 @@ func (d *Database) GoBack(ctx context.Context, out io.Writer) error {
 	if version <= latest() {
 		return errors.New("your data fits this version of Workngn, so nothing was changed. To go back to an older version, install that one first, and run this command with it")
 	}
-	d.place.settle(version)
+	if err := d.settle(ctx); err != nil {
+		return err
+	}
 	path, made := d.place.newest()
 	if path == "" {
 		return fmt.Errorf("there is no backup in %s that this version can open. Nothing was changed", d.place.path("backups"))
 	}
 	fmt.Fprintln(out, "Going back. With many messages, this takes a while. Don't turn off the computer.")
-	present, err := d.save(ctx, beforeBack, out)
+	present, err := d.save(ctx, beforeBack, path, out)
 	if err != nil {
 		return fmt.Errorf("nothing was changed, because what is there now can't be saved first: %w", err)
 	}
-	if err := d.replace(ctx, path, func(context.Context, string) error { return nil }); err != nil {
+	if err := d.replace(ctx, path, present, func(context.Context, string) error { return nil }); err != nil {
 		return fmt.Errorf("that didn't work, and nothing was changed: %w", err)
 	}
 	present = d.place.use(present)
-	fmt.Fprintf(out, "Everything is as it was on %s. You can start Workngn now.\n", made.Local().Format("2 January 2006 at 15:04"))
-	fmt.Fprintf(out, "What came after that is in %s. Only the newer version can open it.\n", present)
+	fmt.Fprintf(out, "Everything is as it was on %s. You can start Workngn now.\n", when(made))
+	fmt.Fprintf(out, "What came after that is in %s. Only the newer version can open it. To see it again, install that version, and run this command with it: %s\n", present, howToOpen(present))
 	return nil
 }
 
-// save makes a whole backup or none, and reads it once more from the disk.
-func (d *Database) save(ctx context.Context, kind string, out io.Writer) (path string, err error) {
+// OpenBackup puts a backup of the folder in the place of everything that is there now, which goes into a backup of its
+// own first. The two are never mixed. The backup can be from an older version, and then changes like in an update.
+func (d *Database) OpenBackup(ctx context.Context, name string, out io.Writer) error {
+	if err := d.clear(ctx); err != nil {
+		return err
+	}
+	version, err := d.version(ctx)
+	if err != nil {
+		return err
+	}
+	if version > latest() {
+		return errors.New("your data is from a newer version of Workngn, so nothing was changed. Run this command with that version")
+	}
+	if err := d.settle(ctx); err != nil {
+		return err
+	}
+	path, err := d.place.find(name)
+	if err != nil {
+		return err
+	}
+	made, _, err := madeAt(path)
+	if errors.Is(err, database.ErrNewer) {
+		return fmt.Errorf("only a newer version of Workngn can open %s. Nothing was changed", path)
+	} else if err != nil {
+		return fmt.Errorf("can't open %s, and nothing was changed: %w", path, err)
+	}
+	kind := beforeOpen
+	if version < latest() { // then this is an update too, and the way back from it has to find what is there now
+		kind = beforeUpdate
+	}
+	fmt.Fprintln(out, "Opening the backup. With many messages, this takes a while. Don't turn off the computer.")
+	present, err := d.save(ctx, kind, path, out)
+	if err != nil {
+		return fmt.Errorf("nothing was changed, because what is there now can't be saved first: %w", err)
+	}
+	if err := d.replace(ctx, path, present, migrate); err != nil {
+		return fmt.Errorf("that didn't work, and nothing was changed: %w", err)
+	}
+	present = d.place.use(present)
+	fmt.Fprintf(out, "Everything is as it was on %s. You can start Workngn now.\n", when(made))
+	fmt.Fprintf(out, "What was there until now is in %s. To bring that back, run: %s\n", present, howToOpen(present))
+	return nil
+}
+
+// howToOpen can't name the folder with Postgres, because another version can have another one.
+func howToOpen(path string) string {
+	return "server local-open-backup POSTGRES-FOLDER " + strings.TrimPrefix(filepath.Base(path), unused)
+}
+
+func when(made time.Time) string { return made.Local().Format("2 January 2006 at 15:04") }
+
+// save makes a whole backup or none, and reads it once more from the disk. Next is the backup that is loaded after
+// that, if it's another one.
+func (d *Database) save(ctx context.Context, kind, next string, out io.Writer) (path string, err error) {
 	p := d.place
-	if err := d.enoughSpace(ctx); err != nil {
+	if err := d.enoughSpace(ctx, next); err != nil {
 		return "", err
 	}
 	folder, err := files.OpenFolder(p.Files())
@@ -157,8 +218,9 @@ func (d *Database) save(ctx context.Context, kind string, out io.Writer) (path s
 }
 
 // enoughSpace asks before anything begins, because Postgres stops when the disk is full. An update needs the
-// backup, the second database, and what Postgres notes about loading it: each at most as large as the first one.
-func (d *Database) enoughSpace(ctx context.Context) error {
+// backup, the second database, and what Postgres notes about loading it: each at most as large as the first one. Another
+// backup, next, can bring back uploaded files, and hold more than there is now.
+func (d *Database) enoughSpace(ctx context.Context, next string) error {
 	var need int64
 	err := d.on(ctx, user, func(conn *pgx.Conn) error {
 		return conn.QueryRow(ctx, "SELECT 3 * pg_database_size(current_database())").Scan(&need)
@@ -179,6 +241,13 @@ func (d *Database) enoughSpace(ctx context.Context) error {
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return fmt.Errorf("look at the uploaded files: %w", err)
 	}
+	if next != "" {
+		info, err := os.Stat(next)
+		if err != nil {
+			return err
+		}
+		need += info.Size()
+	}
 	need += spareSpace
 	if free := d.place.space(); free < uint64(need) {
 		return &Fault{"diskFull", fmt.Sprintf("this needs %d MB of free space on the disk, and %d MB are missing. Make space, then start again", need>>20, (uint64(need)-free)>>20+1)}
@@ -187,14 +256,15 @@ func (d *Database) enoughSpace(ctx context.Context) error {
 }
 
 // replace loads a backup into a second database, lets change work on it, and puts it in the place of the first.
-func (d *Database) replace(ctx context.Context, path string, change func(ctx context.Context, address string) error) (err error) {
+// The new one notes which backup, present, has what was there before.
+func (d *Database) replace(ctx context.Context, path, present string, change func(ctx context.Context, address string) error) (err error) {
 	from, err := os.Open(path)
 	if err != nil {
 		return err
 	}
 	defer from.Close()
 	// Uploaded files are added from what the backup has, so it has to be whole before the first one.
-	if _, err := backup.Check(from); err != nil {
+	if _, err := backup.CheckNewerToo(from); err != nil {
 		return err
 	}
 	if _, err := from.Seek(0, io.SeekStart); err != nil {
@@ -216,7 +286,7 @@ func (d *Database) replace(ctx context.Context, path string, change func(ctx con
 	if err := d.exec(ctx, "CREATE DATABASE "+nextName); err != nil {
 		return err
 	}
-	if _, err := backup.RestoreBeside(ctx, next, folder, from); err != nil {
+	if _, err := backup.RestoreBeside(ctx, next, folder, from, latest()); err != nil {
 		return err
 	}
 	if err := change(ctx, next); err != nil {
@@ -227,7 +297,10 @@ func (d *Database) replace(ctx context.Context, path string, change func(ctx con
 	defer cancel()
 	err = d.on(ctx, "postgres", func(conn *pgx.Conn) error {
 		return pgx.BeginFunc(ctx, conn, func(tx pgx.Tx) error {
-			_, err := tx.Exec(ctx, "ALTER DATABASE "+user+" RENAME TO "+pastName)
+			_, err := tx.Exec(ctx, "COMMENT ON DATABASE "+nextName+" IS '"+strings.TrimPrefix(filepath.Base(present), unused)+"'")
+			if err == nil {
+				_, err = tx.Exec(ctx, "ALTER DATABASE "+user+" RENAME TO "+pastName)
+			}
 			if err == nil {
 				_, err = tx.Exec(ctx, "ALTER DATABASE "+nextName+" RENAME TO "+user)
 			}
@@ -309,17 +382,43 @@ func (p *Place) backups(kind string) []string {
 // newest finds the backup from before an update that this program can open.
 func (p *Place) newest() (path string, made time.Time) {
 	for _, path := range p.backups(beforeUpdate) {
-		from, err := os.Open(path)
-		if err != nil {
-			continue
-		}
-		made, _, err = backup.Made(from)
-		from.Close()
-		if err == nil {
+		if made, _, err := madeAt(path); err == nil {
 			return path, made
 		}
 	}
 	return "", time.Time{}
+}
+
+func madeAt(path string) (made time.Time, version int64, err error) {
+	from, err := os.Open(path)
+	if err != nil {
+		return time.Time{}, 0, err
+	}
+	defer from.Close()
+	return backup.Made(from, latest())
+}
+
+// find returns the backup that somebody named, with or without its folder. Those of failed tries don't count: the
+// next one replaces them.
+func (p *Place) find(name string) (string, error) {
+	if filepath.Dir(name) == p.path("backups") {
+		name = filepath.Base(name)
+	}
+	var all []string
+	for _, kind := range kinds {
+		for _, path := range p.backups(kind) {
+			if filepath.Base(path) == name {
+				return path, nil
+			}
+			if made, _, err := madeAt(path); err == nil {
+				all = append(all, fmt.Sprintf("\n  %s, from %s", filepath.Base(path), when(made)))
+			}
+		}
+	}
+	if len(all) == 0 {
+		return "", fmt.Errorf("there is no backup in %s that this version can open. Nothing was changed", p.path("backups"))
+	}
+	return "", fmt.Errorf("there is no backup %q in %s. Nothing was changed. This version can open:%s", name, p.path("backups"), strings.Join(all, ""))
 }
 
 // use gives a backup its lasting name, after the database has changed, and lets the oldest go. If that doesn't work,
@@ -339,19 +438,34 @@ func (p *Place) use(path string) string {
 	return lasting
 }
 
-// settle finds a backup whose update was cut off right after the database had changed: it has another version.
-func (p *Place) settle(version int64) {
-	for _, path := range p.backups(unused) {
-		from, err := os.Open(path)
-		if err != nil {
-			continue
+// settle finds a backup whose program was cut off right after the database had changed: the database names it.
+// Programs from before this note left none. They never exchanged two databases of the same version, so there a backup
+// with another version is in use, and one with the same version is from a try that failed.
+func (d *Database) settle(ctx context.Context) error {
+	var name string
+	err := d.on(ctx, user, func(conn *pgx.Conn) error {
+		return conn.QueryRow(ctx, "SELECT coalesce(shobj_description(oid, 'pg_database'), '') FROM pg_database WHERE datname = current_database()").Scan(&name)
+	})
+	if err != nil {
+		return err
+	}
+	if name != "" {
+		if path := d.place.path("backups", unused+name); isThere(path) {
+			d.place.use(path)
 		}
-		_, before, err := backup.Made(from)
-		from.Close()
+		return nil
+	}
+	version, err := d.version(ctx)
+	if err != nil {
+		return err
+	}
+	for _, path := range d.place.backups(unused) {
+		_, before, err := madeAt(path)
 		if (err == nil || errors.Is(err, database.ErrNewer)) && before != version {
-			p.use(path)
+			d.place.use(path)
 		}
 	}
+	return nil
 }
 
 // deleteOld never deletes the one that was just made, whatever the clock says.
