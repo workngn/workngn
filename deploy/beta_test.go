@@ -34,8 +34,8 @@ func TestWhichBeta(t *testing.T) {
 		}
 		return strings.Join(all, ",")
 	}
-	base := []string{"WORD=on", "GITHUB_RUN_NUMBER=3", "ZIPS=" + filepath.Join(c.folder, "zips"), "ARTIFACTS=" + left(3, 2, 1), "GREEN=" + c.first + " " + c.second + " " + third + " " + text + " " + side,
-		"NIGHT=" + c.second, `NIGHTS={"head_sha":"` + c.first + `"}`}
+	base := []string{"GITHUB_EVENT_NAME=schedule", "WORD=on", "GITHUB_RUN_NUMBER=3", "ZIPS=" + filepath.Join(c.folder, "zips"), "ARTIFACTS=" + left(3, 2, 1), "GREEN=" + c.first + " " + c.second + " " + third + " " + text + " " + side,
+		"NIGHT=" + c.second, `NIGHTS={"event":"schedule","head_sha":"` + c.first + `"}`}
 	want := func(name, answer string, settings ...string) {
 		t.Helper()
 		said, _, ok := c.run(append(append([]string{}, base...), settings...), "look")

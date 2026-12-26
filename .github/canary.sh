@@ -12,12 +12,14 @@ step=${1:-} folder=${2:-}
 keep=10
 
 look() {
-	local public last night commits commit chosen=""
+	local public last night all commits commit chosen=""
+	started_right
 	switched_on || return 0
 	last=$(before canary-of-main) || exit 1
 	commits=$(git rev-list --first-parent -n 30 "${last:+$last..}$GITHUB_SHA")
-	# Once a day, exactly the commit that the night has checked. A beta comes only from such a canary.
-	night=$(gh api "$here/actions/workflows/nightly.yml/runs?branch=main&event=schedule&status=success&per_page=1" | jq -r '.workflow_runs[0].head_sha // empty')
+	# After each night, exactly the commit that it has checked. A beta comes only from such a canary.
+	all=$(nights) || exit 1
+	night=$(head -1 <<<"$all")
 	for commit in $([ -z "$night" ] || grep -xF "$night" <<<"$commits" || true) $commits; do
 		[ -z "$last" ] || programs "$last" "$commit" || continue
 		if green "$commit"; then

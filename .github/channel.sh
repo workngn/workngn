@@ -45,6 +45,28 @@ before() { # NAME
 	! git merge-base --is-ancestor "$commit" "$GITHUB_SHA" 2>/dev/null || echo "$commit"
 }
 
+# Everybody who can write may press "Run workflow" or run something again. For a canary or a beta, only an admin's press counts.
+admin() { # LOGIN
+	[[ "$1" =~ ^[A-Za-z0-9-]{1,39}$ ]] && [ "$(gh api "$here/collaborators/$1/permission" | jq -r .permission)" = admin ]
+}
+started_right() {
+	[ "${GITHUB_EVENT_NAME:?}" = schedule ] && [ "${GITHUB_RUN_ATTEMPT:?}" = 1 ] && return
+	case "$GITHUB_EVENT_NAME" in
+	schedule | workflow_dispatch) admin "${GITHUB_TRIGGERING_ACTOR:-}" || fail "only an admin can start this by hand, or run it again" ;;
+	*) fail "\"$GITHUB_EVENT_NAME\" can't start this" ;;
+	esac
+}
+# The commits that a whole nightly check has passed, the newest first. The clock or an admin has started it.
+nights() {
+	local all event who commit
+	all=$(gh api "$here/actions/workflows/nightly.yml/runs?branch=main&status=success&per_page=30" |
+		jq -r '.workflow_runs[] | "\(.event) \(.triggering_actor.login) \(.head_sha)"') || fail "GitHub didn't say how the nights went"
+	while read -r event who commit; do
+		[ "$event" = schedule ] || { [ "$event" = workflow_dispatch ] && admin "$who"; } || continue
+		echo "$commit"
+	done <<<"$all"
+}
+
 # "on" makes hidden drafts, "public" publishes, and any other word of SIGN_CHANNELS does nothing.
 switched_on() {
 	# shellcheck disable=SC2034

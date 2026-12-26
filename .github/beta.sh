@@ -11,14 +11,15 @@ set -euo pipefail
 step=${1:-} folder=${2:-}
 
 look() {
-	local public last nights canaries id commit chosen="" number
+	local public last checked canaries id commit chosen="" number
+	started_right
 	switched_on || return 0
 	last=$(before beta-of-main) || exit 1
 	canaries=$(runs_left canary-of-main) || exit 1
-	nights=$(gh api "$here/actions/workflows/nightly.yml/runs?branch=main&event=schedule&status=success&per_page=30" | jq -r '.workflow_runs[].head_sha') || fail "GitHub didn't say how the nights went"
+	checked=$(nights) || exit 1
 	for id in $(head -60 <<<"$canaries"); do
 		commit=$(commit_of "$id") || exit 1
-		if grep -qxF "$commit" <<<"$nights"; then
+		if grep -qxF "$commit" <<<"$checked"; then
 			chosen=$commit
 			break
 		fi
