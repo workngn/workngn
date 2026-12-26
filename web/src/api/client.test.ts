@@ -35,3 +35,20 @@ test("only connect and the live connection reach the server", () => {
     .filter((file) => ways.test(readFileSync(src + file, "utf8")));
   expect(files.sort()).toEqual(["api/client.ts", "live.ts"]);
 });
+
+test("only a retired request asks the page to reload", async () => {
+  const { staleText } = await import("../versionNotice");
+  const client = connect(
+    "http://test.local",
+    "ana",
+    vi.fn(),
+    server(404) as typeof fetch,
+  );
+  await client.GET("/api/v1/me");
+  expect(staleText()).toBe("");
+  const old = connect("http://test.local", "ana", vi.fn(), async () =>
+    Response.json({}, { status: 404, headers: { "Workbench-Reload": "1" } }),
+  );
+  await old.GET("/api/v1/me");
+  expect(staleText()).toContain("This page is out of date.");
+});

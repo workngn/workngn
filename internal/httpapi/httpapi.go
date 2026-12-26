@@ -92,6 +92,8 @@ func (s server) handler() http.Handler {
 	mux := http.NewServeMux()
 	// Also for a known address with the wrong method. Without this, the answer would be plain text.
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
+		// Only an unknown route calls for a new page. A missing item is also a 404.
+		w.Header().Set("Workbench-Reload", "1")
 		writeJSON(w, http.StatusNotFound, api.Problem{Code: api.NotFound, Message: noAddress})
 	})
 	routes := api.HandlerFromMux(s, mux)

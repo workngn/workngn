@@ -23,7 +23,16 @@ export function watchStale(listener: () => void) {
   };
 }
 
+let retired = false;
+
+export function requestReload() {
+  if (retired) return;
+  retired = true;
+  notify();
+}
+
 export function staleText() {
+  if (retired) return "This page is out of date.";
   if (stale.messages && stale.list)
     return "Messages and lists may be out of date.";
   if (stale.messages) return "Messages may be missing.";

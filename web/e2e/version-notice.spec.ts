@@ -52,3 +52,34 @@ test("Ana can keep writing after an update and choose when to reload", {
   await page.waitForResponse(health);
   await expect(notice).toHaveCount(0);
 });
+
+test("a request the server no longer knows offers a reload", async ({
+  open,
+  server,
+}) => {
+  const ana = await open("Ana");
+  const { page } = ana;
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await expect(ana.writeBox).toBeVisible();
+  await ana.writeBox.fill("Still working");
+  await server.kill();
+  await server.start();
+  await expect(ana.writeBox).toHaveValue("Still working");
+  const messages = /\/channels\/[^/]+\/messages$/;
+  await page.route(messages, (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    return route.continue({ url: new URL("/api/v1/retired", page.url()).href });
+  });
+  await ana.writeBox.press("Enter");
+  const reload = ana.button("Reload page");
+  await expect(page.getByText(/This page is out of date\./)).toBeVisible();
+  await expect(reload).toBeInViewport();
+  await page.setViewportSize({ width: 360, height: 740 });
+  await expect(reload).toBeInViewport();
+  await page.unroute(messages);
+  page.once("dialog", (dialog) => dialog.accept());
+  await Promise.all([page.waitForEvent("load"), reload.press("Enter")]);
+  await expect(ana.writeBox).toBeVisible();
+  await expect(reload).toHaveCount(0);
+});

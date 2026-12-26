@@ -387,33 +387,7 @@ func cleanUpHourly(ctx context.Context, cleanUps ...func(context.Context) error)
 // Live connections would never finish by themselves, so they are told to end. Then it waits for
 // each finish. All of this together may take as long as stopLimit.
 func serveUntilStopped(ctx context.Context, listener net.Listener, handler http.Handler, live *events.Log, finish ...func(context.Context) error) error {
-	server := newServer(handler)
-	server.RegisterOnShutdown(live.Stop)
-	failed := make(chan error, 1)
-	go func() { failed <- server.Serve(listener) }()
-
-	select {
-	case err := <-failed:
-		return err
-	case <-ctx.Done():
-	}
-	// ctx has ended, so this limit needs a fresh one.
-	limit, cancel := context.WithTimeout(context.Background(), stopLimit)
-	defer cancel()
-	if err := server.Shutdown(limit); err != nil {
-		server.Close()
-		return fmt.Errorf("stopped before every request was finished: %w", err)
-	}
-	// Shutdown doesn't wait for live connections, and they still need the database.
-	if err := live.Wait(limit); err != nil {
-		return fmt.Errorf("stopped before every live connection was finished: %w", err)
-	}
-	for _, wait := range finish {
-		if err := wait(limit); err != nil {
-			return fmt.Errorf("stopped before everything was finished: %w", err)
-		}
-	}
-	return nil
+	return httpapi.ServeUntilStopped(ctx, listener, newServer(handler), live, stopLimit, finish...)
 }
 
 // The limits don't end live connections. Those stop being requests once they are open.
