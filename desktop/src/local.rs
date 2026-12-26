@@ -76,10 +76,21 @@ pub struct Backups {
     pub text: String,
 }
 
+/// The page for somebody who forgot their password.
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct Forgotten {
+    /// A button was clicked, and the server hasn't answered yet.
+    pub busy: bool,
+    pub problem: String,
+    /// No account here can be opened this way, so there is nothing to click.
+    pub nobody: bool,
+}
+
 #[derive(Default)]
 struct Inside {
     shown: Shown,
     backups: Backups,
+    forgotten: Forgotten,
     /// The backup that the next start opens, once.
     open: Option<String>,
     /// Why a backup wasn't opened. The person reads that before the workspace opens as it was.
@@ -117,6 +128,15 @@ impl Local {
         self.with(|i| Backups { runs: runs(i), ..i.backups.clone() })
     }
 
+    pub fn forgotten(&self) -> Forgotten {
+        self.with(|i| i.forgotten.clone())
+    }
+
+    /// Whether the app can help after a forgotten password: only while the server that it started itself runs.
+    pub fn helps(&self) -> bool {
+        self.with(|i| helps(i))
+    }
+
     pub fn shown(&self) -> Shown {
         self.with(|i| Shown { apart: if channel::NAME == "Workngn" { "" } else { channel::NAME }, ..i.shown.clone() })
     }
@@ -125,6 +145,10 @@ impl Local {
 /// Whether our own server runs, and nobody has asked it to stop.
 fn runs(inside: &Inside) -> bool {
     inside.address.is_some() && !inside.elsewhere && !inside.asked
+}
+
+fn helps(inside: &Inside) -> bool {
+    runs(inside) && inside.wanted && inside.account == "password"
 }
 
 fn say(inside: &mut Inside, message: serde_json::Value) {
@@ -229,6 +253,7 @@ pub fn leave(app: &AppHandle) {
         }
     });
     shell::forget_sign_in(app);
+    crate::show_here_entries(app);
 }
 
 /// Whether the server at this address still runs, as far as we know.
@@ -252,6 +277,21 @@ pub fn quit(app: &AppHandle) -> bool {
         thread::sleep(Duration::from_millis(20));
     }
     local.with(|i| i.input.is_none())
+}
+
+/// Asks for a link that opens the account, or one that sets a new password. Only after a click in the app's own window.
+pub fn help(app: &AppHandle, kind: &str) -> Result<(), &'static str> {
+    app.state::<Local>().with(|i| {
+        if !helps(i) {
+            return Err("Your workspace isn't open yet. Wait a moment, then try again.");
+        }
+        if !std::mem::replace(&mut i.forgotten, Forgotten { busy: true, ..Default::default() }).busy {
+            say(i, serde_json::json!({"kind": kind}));
+        }
+        Ok(())
+    })?;
+    shell::forgotten_changed(app);
+    Ok(())
 }
 
 /// Asks the server which backups there are.
@@ -412,6 +452,7 @@ fn hear(app: &AppHandle, message: Message) {
             } else if local.with(|i| i.wanted) {
                 shell::local_changed(app);
             }
+            crate::show_here_entries(app);
         }
         "signIn" | "passwordNeeded" => {
             let Some(address) = local.with(|i| i.address.clone().filter(|_| i.wanted)) else { return };
@@ -419,6 +460,27 @@ fn hear(app: &AppHandle, message: Message) {
                 None if message.kind == "signIn" => fault(app, "signIn", String::new()),
                 page => arrive(app, address, page),
             }
+        }
+        // The account got a password while the workspace was open.
+        "account" => {
+            local.with(|i| i.account = message.account);
+            crate::show_here_entries(app);
+        }
+        // A link that nobody waits for isn't opened.
+        "forgotten" => {
+            let asked = local.with(|i| std::mem::take(&mut i.forgotten).busy);
+            let Some(address) = local.with(|i| i.address.clone().filter(|_| asked && i.wanted)) else { return };
+            match page(&message.link, &address) {
+                None => {
+                    local.with(|i| i.forgotten.problem = "Workngn couldn't open your account. Try again.".into());
+                    shell::forgotten_changed(app);
+                }
+                page => arrive(app, address, page),
+            }
+        }
+        "notForgotten" => {
+            local.with(|i| i.forgotten = Forgotten { problem: cut(&message.text, 1000), nobody: message.reason == "noAccount", ..Default::default() });
+            shell::forgotten_changed(app);
         }
         "backups" => {
             local.with(|i| (i.backups.kept, i.backups.list) = (message.kept, Some(message.backups)));
@@ -446,10 +508,12 @@ fn hear(app: &AppHandle, message: Message) {
         // can stay open long after "stopping", and a server that crashes only closes it.
         "stopping" | "closed" => {
             let address = local.with(|i| {
-                i.backups = Backups::default();
+                (i.backups, i.forgotten) = Default::default();
                 i.address.take_if(|_| !i.elsewhere)
             });
             shell::backups_changed(app);
+            shell::forgotten_changed(app);
+            crate::show_here_entries(app);
             if let Some(address) = address {
                 shell::forget(app, &address);
             }

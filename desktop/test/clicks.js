@@ -324,3 +324,16 @@ setInterval(() => {
   if (row) return row.querySelector("button").click();
   if (!saved) click("b-save");
 }, 200);
+
+// Somebody forgot their password. They open their account, or choose a new password if the answer says "NEW".
+let forgot = "";
+setInterval(() => {
+  if (document.getElementById("forgotten").hidden) return;
+  const problem = document.getElementById("lost-problem").textContent;
+  const next = problem.includes("NEW")
+    ? "Choose a new password"
+    : "Open my account";
+  if (forgot === next || (problem && next === "Open my account")) return;
+  forgot = next;
+  press(next);
+}, 200);

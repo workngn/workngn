@@ -1,6 +1,7 @@
 package accounts
 
 import (
+	"context"
 	"errors"
 	"sync"
 	"testing"
@@ -13,7 +14,7 @@ import (
 func startHere(t *testing.T) (*Service, *pgxpool.Pool) {
 	t.Helper()
 	service, pool := newService(t, false)
-	if state, err := service.StartHere(t.Context()); err != nil || state != Nobody {
+	if state, err := service.StartHere(t.Context(), nil); err != nil || state != Nobody {
 		t.Fatalf("%q %v", state, err)
 	}
 	return service, pool
@@ -55,7 +56,7 @@ func TestANameIsEnoughOnOnesOwnComputer(t *testing.T) {
 
 	// The app starts the server again: whoever has an old sign-in can't use it.
 	next := New(pool, false)
-	if state, err := next.StartHere(t.Context()); err != nil || state != OnlyName {
+	if state, err := next.StartHere(t.Context(), nil); err != nil || state != OnlyName {
 		t.Fatalf("%q %v", state, err)
 	}
 	if _, _, err := next.SignedIn(t.Context(), session); !errors.Is(err, ErrNotSignedIn) {
@@ -140,11 +141,16 @@ func TestTheAppOpensNobodyElsesAccount(t *testing.T) {
 	service, pool := newService(t, false)
 	signUp(t, service)
 	here := New(pool, false)
-	if state, err := here.StartHere(t.Context()); err != nil || state != WithPassword {
+	if state, err := here.StartHere(t.Context(), nil); err != nil || state != WithPassword {
 		t.Fatalf("%q %v", state, err)
 	}
 	if code, err := here.SignInHere(t.Context(), "Ana"); !errors.Is(err, ErrNeedsPassword) || code != "" {
 		t.Errorf("%v", err)
+	}
+	for _, ask := range []func(context.Context) (string, error){here.OpenHere, here.ResetHere} {
+		if code, err := ask(t.Context()); !errors.Is(err, ErrNobodysHere) || code != "" {
+			t.Errorf("%v", err)
+		}
 	}
 	if _, _, err := here.SignIn(t.Context(), "ana@example.com", goodPassword, "127.0.0.1"); err != nil {
 		t.Errorf("signing in as usual: %v", err)
@@ -224,13 +230,82 @@ func TestAPasswordIsAddedOnce(t *testing.T) {
 
 	// From now on a start keeps the sign-ins, and the way back after a forgotten password stays open.
 	next := New(pool, false)
-	if state, err := next.StartHere(t.Context()); err != nil || state != WithPassword {
+	if state, err := next.StartHere(t.Context(), nil); err != nil || state != WithPassword {
 		t.Fatalf("%q %v", state, err)
 	}
 	if _, _, err := next.SignedIn(t.Context(), won.session); err != nil {
 		t.Errorf("signed out by a start: %v", err)
 	}
-	if again, _ := signInHere(t, next, ""); again.ID != ana.ID {
-		t.Errorf("%+v", again)
+	if code, err := next.SignInHere(t.Context(), ""); !errors.Is(err, ErrNeedsPassword) || code != "" {
+		t.Errorf("the app's own start opened an account with a password: %v", err)
+	}
+	code, err := next.OpenHere(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if again, _, err := next.UseOneTimeCode(t.Context(), code); err != nil || again.ID != ana.ID {
+		t.Errorf("%+v %v", again, err)
+	}
+}
+
+func TestAForgottenPasswordIsReplacedOnlyThroughTheApp(t *testing.T) {
+	t.Parallel()
+	service, pool := startHere(t)
+	added := 0
+	service.here.added = func() { added++ }
+	refused := func(what string, s *Service, want error) {
+		t.Helper()
+		for _, ask := range []func(context.Context) (string, error){s.OpenHere, s.ResetHere} {
+			if code, err := ask(t.Context()); !errors.Is(err, want) || code != "" {
+				t.Errorf("%s: %v", what, err)
+			}
+		}
+	}
+	refused("nobody yet", service, ErrNobodysHere)
+	ana, session := signInHere(t, service, "Ana")
+	refused("only a name", service, ErrNobodysHere)
+	refused("a server that the app didn't start", New(pool, false), ErrNotHere)
+	if _, err := service.AddPassword(t.Context(), session, "ana@example.com", goodPassword); err != nil || added != 1 {
+		t.Fatalf("%v, told %d times", err, added)
+	}
+	if err := service.RequestReset(t.Context(), "ana@example.com", "127.0.0.1"); !errors.Is(err, ErrAskApp) {
+		t.Errorf("the page's own form: %v", err)
+	}
+
+	// Whoever came in with a click still needs the present password on the page.
+	open, err := service.OpenHere(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, opened, err := service.UseOneTimeCode(t.Context(), open)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ResetPassword(t.Context(), open, "another good password"); !errors.Is(err, ErrResetLinkEnded) {
+		t.Errorf("the code that opens the account sets a password: %v", err)
+	}
+
+	if err := service.ChangePassword(t.Context(), opened, "a guess", "another good password"); !errors.Is(err, ErrWrongPasswordHere) {
+		t.Errorf("changing the password on the page: %v", err)
+	}
+
+	code, err := service.ResetHere(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := service.UseOneTimeCode(t.Context(), code); !errors.Is(err, ErrOneTimeCodeEnded) {
+		t.Errorf("the code for a password opens the account: %v", err)
+	}
+	if err := service.ResetPassword(t.Context(), code, "another good password"); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.ResetPassword(t.Context(), code, goodPassword); !errors.Is(err, ErrResetLinkEnded) {
+		t.Errorf("a second time: %v", err)
+	}
+	if _, _, err := service.SignedIn(t.Context(), opened); !errors.Is(err, ErrNotSignedIn) {
+		t.Errorf("still signed in: %v", err)
+	}
+	if again, _, err := service.SignIn(t.Context(), "ana@example.com", "another good password", "127.0.0.1"); err != nil || again.ID != ana.ID {
+		t.Errorf("%+v %v", again, err)
 	}
 }

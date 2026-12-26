@@ -48,7 +48,7 @@ const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtec
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
 pub struct View {
-    page: &'static str, // "places", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "coding", "updates", "backups" or "quit"
+    page: &'static str, // "places", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "coding", "updates", "backups", "forgotten" or "quit"
     address: String,
     problem: Option<String>,
     shortcut: Option<String>,
@@ -61,6 +61,7 @@ pub struct View {
     coding: Option<coding::Shown>,
     local: Option<local::Shown>,
     backups: Option<local::Backups>,
+    forgotten: Option<local::Forgotten>,
     /// Whether Workngn can also be used on this computer: "yes" or "later".
     here: Option<&'static str>,
 }
@@ -268,7 +269,7 @@ pub fn belongs_here(app: &AppHandle, server: &Url, page: Option<String>) {
         }
     });
     shell.save();
-    crate::show_backups_entry(app);
+    crate::show_here_entries(app);
     if !known {
         computer::cancel(app);
         notices::clear();
@@ -406,6 +407,27 @@ pub fn backups_changed(app: &AppHandle) {
     let view = app.state::<Shell>().with(|i| {
         i.view.backups = Some(shown);
         (i.view.page == "backups").then(|| i.view.clone())
+    });
+    if let (Some(view), Some(own)) = (view, app.get_webview_window(OWN)) && let Ok(view) = serde_json::to_string(&view) {
+        let _ = own.eval(format!("show({view})"));
+    }
+}
+
+/// Helps somebody who forgot the password of their Workngn on this computer.
+pub fn show_forgotten(app: &AppHandle) {
+    if !app.state::<Local>().helps() {
+        return;
+    }
+    show_own(app, View { page: "forgotten", forgotten: Some(app.state::<Local>().forgotten()), ..Default::default() });
+}
+
+pub fn forgotten_changed(app: &AppHandle) {
+    let shown = app.state::<Local>().forgotten();
+    let view = app.state::<Shell>().with(|i| {
+        (i.view.page == "forgotten").then(|| {
+            i.view.forgotten = Some(shown);
+            i.view.clone()
+        })
     });
     if let (Some(view), Some(own)) = (view, app.get_webview_window(OWN)) && let Ok(view) = serde_json::to_string(&view) {
         let _ = own.eval(format!("show({view})"));
@@ -569,7 +591,7 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
                         i.wanted = None; // it was a page of the server before
                     });
                     shell.save();
-                    crate::show_backups_entry(&app);
+                    crate::show_here_entries(&app);
                     computer::cancel(&app);
                     notices::clear();
                 }
@@ -598,7 +620,7 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
                     Err(e) => eprintln!("the workspace's window didn't open: {e}"),
                 }
                 // A question about this computer stays until somebody answers it.
-                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "service" | "coding" | "updates" | "backups" | "quit")) {
+                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "service" | "coding" | "updates" | "backups" | "forgotten" | "quit")) {
                     let _ = own.destroy();
                 }
                 // A link came meanwhile.
@@ -1332,6 +1354,20 @@ pub fn own_open_backup(window: WebviewWindow, shell: State<Shell>, name: String)
         return Err("not possible now");
     }
     local::open_backup(window.app_handle(), &name)
+}
+
+/// The two buttons of the page about a forgotten password. No page of a workspace can ask for this, whoever is signed in there.
+#[tauri::command]
+pub fn own_forgotten(window: WebviewWindow, shell: State<Shell>, what: String) -> Result<(), &'static str> {
+    is_own(&window)?;
+    if !shell.is_here() || shell.with(|i| i.view.page != "forgotten") {
+        return Err("not possible now");
+    }
+    match what.as_str() {
+        "open" => local::help(window.app_handle(), "openAccount"),
+        "password" => local::help(window.app_handle(), "newPassword"),
+        _ => Err("not known"),
+    }
 }
 
 /// Shows the window for the AI service of OpenCode, if the check has offered this. Only the person can open it.

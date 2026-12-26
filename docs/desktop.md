@@ -151,7 +151,10 @@ People can use Workngn alone, without a server of a team. The app starts the ser
 | `ready` | `address`, and `account`: `none`, `name` for one that only the app can open, or `password` |
 | `signIn`: a page that signs this person in once | `link` |
 | `nameAgain`, `signInFailed` | `text` for people |
-| `passwordNeeded`: no account belongs to this computer | |
+| `passwordNeeded`: the account has a password by now, or none belongs to this computer | |
+| `account`: the account got a password | `account` |
+| `forgotten`: a page that opens the account or sets a new password, once | `link` |
+| `notForgotten` | `reason`: `noAccount` if no account with a password belongs to this computer, and `text` for people |
 | `opening`: a backup takes the place of the data. Then `backupOpened`, or `backupNotOpened` with a `text`, which the app shows before the workspace opens as it was | |
 | `backups`, `backupSaved`, `backupNotSaved`, see [Architecture](architecture.md#how-the-desktop-app-talks-to-the-server-on-the-same-computer) | |
 | `running`: somebody else has started it | `address`. The app opens it, and doesn't stop it. No other line follows |
@@ -163,6 +166,7 @@ People can use Workngn alone, without a server of a team. The app starts the ser
 - **A link can sign somebody in.** The app opens it only if it leads to the address from `ready`, and writes it down nowhere. The address must be `127.0.0.1` with a port. A page that another link asked for comes right after it.
 - **At the very first start, no agent may be able to work here.** After `agentsWork`, the app stops its own runner if no agent works, tries once more, and starts the runner again after `ready`.
 - **"Backups…" in the menu** is there only for whoever uses Workngn on this computer. The page saves a backup, shows where it is and lists all of them. To open one, the app asks first, stops the server and starts it once with that backup. It never does this while an agent works on this computer.
+- **"Forgot Your Password…" in the menu** is there only while the server that the app started runs, and only for an account with a password. The app's own window then offers "Open my account" and "Choose a new password", and sends `{"kind":"openAccount"}` or `{"kind":"newPassword"}`. No page of a workspace can ask for either. The start of the app never does, so whoever signed out stays signed out. The app drops an answer that nobody asked for.
 - **Quitting** waits up to 3 seconds. If the server needs longer to save, it goes on by itself. An update is installed only once it has ended.
 - **What the app has inside for it:** the server with the page, beside the app's own program, and [our small Postgres](postgres.md) in `Contents/Resources/postgres`. They make it about 32 MB larger, 47 MB in all, and the download about 12 MB, 20 MB in all.
 - **Two tests use the real server:** `test/packed.mjs` goes through the test app, from the name to quitting, with a made-up home folder. `test/packed-server.sh` starts the server inside a finished app, and on GitHub then the app itself, which has to open that Workngn signed in. It runs for each installer for the Mac, and again after a real signing. Only the click on "Use it on this computer" and the name are left for a person to try. Both use Workngn's own port, 8470, so quit a Workngn that runs on this computer first.

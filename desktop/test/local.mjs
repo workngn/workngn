@@ -557,3 +557,94 @@ test("a team's server has no page about backups", async () => {
   if (!locked()) assert.equal(windows(), before);
   assert.deepEqual(log(), []);
 });
+
+test("after a forgotten password, a click opens the account, and another one leads to a new password", async () => {
+  const page = await site();
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "password" },
+        "hear",
+        { kind: "forgotten", link: `${page.address}/open#BY-CLICK` },
+        "hear",
+        { kind: "notForgotten", text: "NEW" },
+        "hear",
+        { kind: "forgotten", link: `${page.address}/reset-password#OTHER` },
+        "stay",
+      ],
+    },
+    alone(page),
+  );
+  await page.wait("/alive");
+  await pause(1000);
+  assert.deepEqual(log(), [started]); // the start alone opens nothing
+  act("forgotten");
+  await page.wait("/seen/open%23BY-CLICK");
+  assert.deepEqual(log(), [started, '{"kind":"openAccount"}']);
+  await until("the window is gone", () => windows() === 0 || locked());
+  act("forgotten");
+  await page.wait("/seen/reset-password%23OTHER");
+  assert.deepEqual(log().slice(2), [
+    '{"kind":"openAccount"}',
+    '{"kind":"newPassword"}',
+  ]);
+  for (const file of ["settings.json", "app.log"])
+    assert.ok(!/BY-CLICK|OTHER/.test(read(file).join()), file);
+});
+
+test("the app helps only an account with a password, on a server that it started", async () => {
+  const page = await site();
+  const link = (code) => ({
+    kind: "forgotten",
+    link: `${page.address}/open#${code}`,
+  });
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "name" },
+        "hear",
+        { kind: "signIn", link: `${page.address}/open#BACK` },
+        link("NOBODY-ASKED"),
+        "until the link",
+        { kind: "account", account: "password" },
+        "hear",
+        { kind: "forgotten", link: "http://127.0.0.1:9/open#ELSEWHERE" },
+        "stay",
+      ],
+    },
+    alone(page),
+  );
+  await page.wait("/seen/open%23BACK");
+  act("forgotten");
+  await pause(1500);
+  assert.deepEqual(log(), [started, '{"kind":"signIn"}']);
+  writeFileSync(join(folder, "local.end"), "");
+  await pause(500);
+  act("forgotten");
+  await until("the click", () => log().length > 2);
+  assert.equal(log().at(-1), '{"kind":"openAccount"}');
+  await pause(1500);
+  assert.ok(!page.visits.some((visit) => /NOBODY|ELSEWHERE/.test(visit)));
+
+  // Somebody else started this one, so whoever may help is there, not here.
+  await begin(
+    {
+      local: [
+        { kind: "running", address: page.address, account: "password" },
+        "stay",
+      ],
+    },
+    alone(page),
+  );
+  const seen = page.visits.length;
+  await until("the page", () => page.visits.length > seen + 3);
+  act("forgotten");
+  await pause(1500);
+  assert.deepEqual(log(), [started]);
+
+  await begin({ local: ["stay"] }, { server: `${page.address}/` });
+  await pause(1500);
+  act("forgotten");
+  await pause(1500);
+  assert.deepEqual(log(), []);
+});

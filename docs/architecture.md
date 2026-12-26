@@ -734,7 +734,10 @@ The app starts `server local --app POSTGRES-FOLDER`. As with [the runner](#how-t
 | `ready` | The page answers at `address`. `account` is `none`, `name` (one that has only a name) or `password` |
 | `signIn` | `link` signs the person in, once and within a minute |
 | `nameAgain`, `signInFailed` | `text` for people. The app can ask again |
-| `passwordNeeded` | No account belongs to this computer. People sign in on the page |
+| `passwordNeeded` | The account has a password by now, or none belongs to this computer. People sign in on the page |
+| `account` | The account with only a name got a password. `account` is `password` |
+| `forgotten` | The answer to `openAccount` or `newPassword`. `link` works once: within a minute it opens the account, or within an hour it sets a new password |
+| `notForgotten` | `text` for people, and the `reason` `noAccount` if no account with a password belongs to this computer |
 | `backups` | The answer to `backups`, and after each saved one. `backups` is the list, the newest first: `name`, `path`, `why` (`saved`, `update`, `back`, `opening`), `made` in milliseconds, `size` in bytes, `files` that it holds, `missing`, `opens` with this version, and `newer` if only a newer one can. `kept` is how many stay from before an update, and as many from before going back |
 | `backupSaved`, `backupNotSaved` | `backup`, as in the list, or `reason` and `text` |
 | `opening` | Only after a start with `--open-backup`. It saves what is there now, and opens the backup |
@@ -743,12 +746,13 @@ The app starts `server local --app POSTGRES-FOLDER`. As with [the runner](#how-t
 | `stopping` | At once, also if the database crashes. From now on, nobody of ours answers at `address`, so the app closes the page. Saving can take over a minute, so the app must not end the command by force |
 | `ended`, otherwise the last line | `reason`, and `text` for people |
 
-- **To the command:** `{"kind":"signIn","name":"Ana"}`, without a name if there is an account, `{"kind":"backups"}`, `{"kind":"saveBackup"}` and `{"kind":"stop"}`. A line longer than 8 KB doesn't count.
+- **To the command:** `{"kind":"signIn","name":"Ana"}`, without a name if there is an account, `{"kind":"openAccount"}`, `{"kind":"newPassword"}`, `{"kind":"backups"}`, `{"kind":"saveBackup"}` and `{"kind":"stop"}`. A line longer than 8 KB doesn't count.
 - **To open a backup,** the app stops the command and starts it once with `local --app --open-backup BACKUP POSTGRES-FOLDER`. The name is that of the list.
 - **If the app is gone**, also after a crash, the pipe closes. That counts as `stop`. No other program holds an end of the pipe, so if the command is killed, the app notices at once too.
 - **Why it ended:** `stopped`, `diskFull`, `noRights`, `portsTaken`, `agentsWork` (only at a first start), `busy`, `tooNew`, `crashed` (the database ended by itself, and the next start repairs it), `broken` (something is wrong with the folder) or `error`. If the output closes without a last line, the command was killed, and the next start repairs what is left.
 - **An update that fails** ends with `diskFull` or `error`, and the text says that nothing was changed. The way back to an older version isn't in these lines yet.
-- **The link is a secret.** It goes only through this pipe. Logs go to the error output, and nobody is told the setup code.
+- **`signIn` never opens an account with a password,** because the app also sends it by itself. `openAccount` and `newPassword` do, so the app sends them only after a click in its own window. No request over the network leads there: being signed in on a page isn't enough for a new password, it always needs the present one or such a link. Whoever can open the app as this person of the Mac can use it, and could read the data in the folder anyway.
+- **Each link is a secret.** It goes only through this pipe. Logs go to the error output, and nobody is told the setup code.
 
 ## If a part of the page breaks
 

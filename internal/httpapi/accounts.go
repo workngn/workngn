@@ -257,8 +257,12 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusUnauthorized, api.WrongCredentials, "The email or password is wrong.")
 	case errors.Is(err, accounts.ErrWrongPassword): // not 401, because they are still signed in
 		reply(http.StatusForbidden, api.WrongCredentials, "That isn't your password.")
+	case errors.Is(err, accounts.ErrWrongPasswordHere):
+		reply(http.StatusForbidden, api.WrongCredentials, "That isn't your password. If you forgot it, choose “Forgot Your Password…” in the menu of the Workngn app.")
 	case errors.Is(err, accounts.ErrMailNotSetUp):
 		reply(http.StatusConflict, api.MailNotSetUp, "This server can't send email. Ask its administrator for a reset link.")
+	case errors.Is(err, accounts.ErrAskApp):
+		reply(http.StatusConflict, api.MailNotSetUp, "Workngn sends no email from this computer. In the menu of the Workngn app, choose “Forgot Your Password…”.")
 	case errors.Is(err, accounts.ErrResetLinkEnded):
 		reply(http.StatusNotFound, api.ResetLinkEnded, "This reset link doesn't work any more. Ask for a new one.")
 	case errors.Is(err, accounts.ErrNotSignedIn):
