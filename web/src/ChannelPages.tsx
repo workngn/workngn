@@ -1,6 +1,7 @@
 import {
   type ComponentProps,
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -55,6 +56,7 @@ import {
 import { type TicketHelp, useThreadTicket } from "./ThreadTicket";
 import type { Unread } from "./unread";
 import { useAddress } from "./useAddress";
+import { useAnswer } from "./useAnswer";
 import type { GoTo } from "./useGoTo";
 import { useLinkedMessage } from "./useLinkedMessage";
 import { sectionPlace, useReturnToRow, useSavedList } from "./useListPlace";
@@ -168,6 +170,39 @@ function UnfinishedMessage({
   );
 }
 
+type Alone = { ok: true; alone: boolean } | { ok: false; message: string };
+const isProblem = (result: Alone) => !result.ok;
+
+/**
+ * Whether this person is the only one in a private channel, as right after creating it, although there
+ * are others to add. Undefined until it's known.
+ */
+function useAlone(
+  { id, private: hidden, joined, archived }: Channel,
+  { inside, members }: Pick<TicketHelp, "inside" | "members">,
+  live: Live,
+) {
+  const wanted = hidden && joined && !archived;
+  const ask = useCallback(async (): Promise<Alone> => {
+    if (!wanted) return { ok: true, alone: false };
+    const here = await inside(id);
+    if (!here.ok) return here;
+    if (here.people.length > 1) return { ok: true, alone: false };
+    const all = await members.list();
+    return all.ok ? { ok: true, alone: all.members.length > 1 } : all;
+  }, [wanted, inside, members, id]);
+  const [result, , reload] = useAnswer<Alone>(ask, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (["channels", "members", "reload"].includes(news.kind)) reload();
+      }),
+    [live, reload],
+  );
+  if (!wanted) return false;
+  return result && (result.ok ? result.alone : false);
+}
+
 type OpenProps = Omit<Props, "channels"> & ChannelChat & { channel: Channel };
 
 function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
@@ -191,6 +226,7 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
   const help = useHelpHere(chat.help, "summaries", channel, aiHere);
   const newHelp = useHelpHere(chat.newHelp, "summaries", channel, aiHere);
   const ticketHelp = useHelpHere(chat.ticketHelp, "drafts", channel, aiHere);
+  const alone = useAlone(channel, chat.ticketHelp, chat.live);
   const [fresh, setFresh] = useState<Fresh>();
   const [shown, setShown] = useState<GoTo | undefined>(
     threadId ? undefined : goTo,
@@ -254,6 +290,14 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
         onNew={setFresh}
         goTo={shown}
         openThread={threadId}
+        peopleUnknown={alone === undefined}
+        addPeople={
+          alone && (
+            <Link className="w-button" {...linkTo("people")}>
+              Add people
+            </Link>
+          )
+        }
         linkToThread={(first) => linkTo(`t/${first}`)}
       >
         {!threadId && note}
