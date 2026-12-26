@@ -53,7 +53,7 @@ func (m *Mailer) Send(ctx context.Context, to, subject, text string) error {
 	}
 	conn, err := m.dial(ctx, "tcp", m.settings.Server)
 	if err != nil {
-		return fmt.Errorf("reach the mail server: %w (%w)", err, ErrTemporary)
+		return fmt.Errorf("can't reach the mail server. Check the name and the port in MAIL_SERVER: %w (%w)", err, ErrTemporary)
 	}
 	defer conn.Close()
 	// When ctx ends, everything that waits for the server fails at once.
@@ -150,7 +150,9 @@ func explain(err error) error {
 		return fmt.Errorf("it refused with code %d", refused.Code)
 	case errors.As(err, &unclear):
 		return errors.New("its answer can't be understood")
-	case errors.As(err, &network) && network.Timeout(), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF),
+	case errors.As(err, &network) && network.Timeout():
+		return fmt.Errorf("it didn't answer in time. Check the name and the port in MAIL_SERVER (%w)", ErrTemporary)
+	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF),
 		errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE):
 		return fmt.Errorf("%w (%w)", err, ErrTemporary)
 	}

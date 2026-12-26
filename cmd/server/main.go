@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
@@ -100,6 +101,12 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	case "migrate":
 		command = migrate
 	case "serve":
+		for _, entry := range os.Environ() {
+			name, _, _ := strings.Cut(entry, "=")
+			if suggestion := config.Suggest(name); suggestion != "" {
+				fmt.Fprintf(out, "Warning: the setting %q is unknown and does nothing. Did you mean %s?\n", name, suggestion)
+			}
+		}
 		command = serve
 	case "backup":
 		command = backUp

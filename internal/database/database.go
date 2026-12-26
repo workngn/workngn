@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -16,9 +17,17 @@ const connectLimit = 5 * time.Second
 // errAddress leaves out the details on purpose: they could contain the password.
 var errAddress = errors.New("DATABASE_URL is invalid. Use a Postgres address like postgres://localhost/workngn")
 
-// cantConnect keeps the reason, such as a wrong password or a missing database. The library names the
-// user, the database and the host in it, but never the password.
+// cantConnect says what to do about the two most likely mistakes. For all others it keeps the reason. The
+// library names the user, the database and the host in it, but never the password.
 func cantConnect(err error) error {
+	if problem, ok := errors.AsType[*pgconn.PgError](err); ok {
+		switch problem.Code {
+		case "28P01":
+			return errors.New("Postgres refused the password. Check the user and the password in DATABASE_URL")
+		case "3D000":
+			return errors.New("the database in DATABASE_URL doesn't exist. Create it, or correct its name")
+		}
+	}
 	return fmt.Errorf("can't connect to Postgres. Check DATABASE_URL, and that Postgres is running: %w", err)
 }
 
