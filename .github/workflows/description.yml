@@ -1,10 +1,11 @@
-# Looks whether the text of a pull request says what a reader needs. It also runs when somebody changes only the text
-# or a label, takes seconds, and doesn't start the other checks again. scripts/check-description.mjs has the rules.
+# Looks whether the text of a pull request says what a reader needs. It also runs when somebody changes only the text,
+# takes seconds, and doesn't start the other checks again. A label starts nothing, because each new pull request gets
+# several at once. The run reads the labels of that moment, so one that comes later counts from the next change on. scripts/check-description.mjs has the rules.
 name: Description
 
 on:
   pull_request: # never pull_request_target, which would give more rights to code from outside
-    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+    types: [opened, edited, reopened, synchronize]
 
 # It can read and change nothing.
 permissions:
