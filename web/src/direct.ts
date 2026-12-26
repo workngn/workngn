@@ -77,6 +77,22 @@ export const namesOf = ({ people }: Conversation) =>
     .map(({ name }) => (people.length > 1 ? nameInList(name) : name))
     .join(", ");
 
+/** Until the first message, the list can't tell us about departures or returns. */
+export function emptyConversation(
+  open: Conversation,
+  members: Conversation["people"],
+): Conversation {
+  const current = new Map(members.map((person) => [person.id, person]));
+  return {
+    ...open,
+    closed: open.people.some(({ id }) => !current.has(id)),
+    people: open.people.map(({ id, name }) => ({
+      id,
+      name: current.get(id)?.name ?? name,
+    })),
+  };
+}
+
 /** Why nobody can write in a closed conversation. Whoever deleted their account never comes back. */
 export function whyClosed({ people }: Conversation): string {
   const [one, ...others] = people;

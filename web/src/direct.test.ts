@@ -222,3 +222,46 @@ test("each right-to-left name stays in its place in a group", () => {
     "\u2068نور\u2069, \u2068טל\u2069",
   );
 });
+
+test("the picker says what happens with one more person", () => {
+  const html = draw(
+    make(
+      MemoryRouter,
+      null,
+      make(NewConversation, {
+        people: [bo, cy],
+        start: async () => ({ ok: false as const, message: "" }),
+        onDone: () => {},
+        onCancel: () => {},
+      }),
+    ),
+  );
+  expect(html).toContain(
+    "With one more person, a new conversation begins, and the earlier messages stay where they are.",
+  );
+});
+
+test("an empty group closes and reopens with its original members", async () => {
+  const { emptyConversation } = await import("./direct");
+  const empty = { id: "3", people: [bo, cy], closed: false };
+  const closed = emptyConversation(empty, [bo, { id: "d", name: "Cy" }]);
+  expect(closed.closed).toBe(true);
+  expect(closed.people).toEqual([bo, cy]);
+  expect(emptyConversation(empty, [bo, cy])).toEqual(empty);
+});
+
+test("groups differ in the menu, even when two people share a name", () => {
+  const conversations = [
+    withBoth,
+    { ...withBoth, id: "3", people: [bo, cy, { id: "d", name: "Cy" }] },
+  ];
+  const menu = draw(
+    make(
+      MemoryRouter,
+      null,
+      make(DirectLinks, { base: "/w/1", outbox, conversations, places: [] }),
+    ),
+  );
+  expect(menu).toMatch(/w-sign-group[^>]*>2<.*Bo, Cy</);
+  expect(menu).toMatch(/w-sign-group[^>]*>3<.*Bo, Cy, Cy</);
+});

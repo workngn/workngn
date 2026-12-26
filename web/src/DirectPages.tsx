@@ -16,6 +16,7 @@ import {
   type Conversation,
   type ConversationList,
   type Direct,
+  emptyConversation,
   freshFrom,
   freshState,
   namesOf,
@@ -75,6 +76,9 @@ export function ConversationPage(all: PlaceProps) {
 type OpenProps = Chat & { base: string; open: Conversation };
 
 function OpenConversation({ base, open, ...chat }: OpenProps) {
+  const members = useDirectMembers(chat, !open.lastAt);
+  if (!open.lastAt && members?.ok)
+    open = emptyConversation(open, members.members);
   const { id, closed } = open;
   const names = namesOf(open);
   const address = `${base}/c/${id}`;
@@ -193,10 +197,17 @@ type AllProps = Pick<
 
 const isProblem = (result: MemberList) => !result.ok;
 
-/** Starts a conversation, and shows every one there is. */
-export function DirectPage(props: AllProps) {
-  const { base, workspaceId, accountId, api, list, live, onSessionEnded } =
-    props;
+const noMembers = async (): Promise<MemberList> => ({ ok: true, members: [] });
+
+function useDirectMembers(
+  {
+    workspaceId,
+    accountId,
+    live,
+    onSessionEnded,
+  }: Pick<AllProps, "workspaceId" | "accountId" | "live" | "onSessionEnded">,
+  needed = true,
+) {
   const members = useMemo(
     () =>
       createMembers(
@@ -207,7 +218,10 @@ export function DirectPage(props: AllProps) {
       ),
     [workspaceId, accountId, onSessionEnded],
   );
-  const [people, , reload] = useAnswer<MemberList>(members.list, isProblem);
+  const [people, , reload] = useAnswer<MemberList>(
+    needed ? members.list : noMembers,
+    isProblem,
+  );
   useEffect(
     () =>
       live.subscribe((news) => {
@@ -215,6 +229,13 @@ export function DirectPage(props: AllProps) {
       }),
     [live, reload],
   );
+  return people;
+}
+
+/** Starts a conversation, and shows every one there is. */
+export function DirectPage(props: AllProps) {
+  const { base, workspaceId, accountId, api, list } = props;
+  const people = useDirectMembers(props);
   const navigate = useNavigate();
   // Whoever came through "New message" in the menu writes at once.
   const { key, state } = useLocation();

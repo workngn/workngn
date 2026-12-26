@@ -292,6 +292,27 @@ test("without the text, nothing says what it is", () => {
   );
 });
 
+test("a notification says which group it is, even when two people share a name", () => {
+  const bo = { id: "8", name: "Bo" };
+  const cem = { id: "9", name: "Cem" };
+  const dan = { id: "10", name: "Cem" };
+  const notice = (kind: string, people: (typeof bo)[]) =>
+    noticeFor(
+      item("9", { kind }),
+      "/w/1",
+      [],
+      [{ id: "5", closed: false, people }],
+    );
+  expect(notice("direct", [bo, cem]).title).toBe(
+    "Bo wrote to you in your group with Bo, Cem",
+  );
+  const reply = notice("reply", [bo, cem, dan]);
+  expect(reply.title).toBe(
+    "Bo replied in a thread in your group with Bo, Cem, Cem",
+  );
+  expect(withoutText(reply).title).toBe("New message in Workngn");
+});
+
 test("what the person is looking at", () => {
   const at = (path: string, change: Partial<InboxItem> = {}) =>
     isAt(`/w/1/${path}`, "/w/1", item("9", change));

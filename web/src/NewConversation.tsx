@@ -85,7 +85,7 @@ export function NewConversation(props: NewProps) {
       <PeopleChoice
         label="Write to"
         readOnly={saving.readOnly}
-        hint="One person or a small group. Only the people in a conversation can see it."
+        hint="One person or a small group. Only they can see it. With one more person, a new conversation begins, and the earlier messages stay where they are."
         problem={
           left
             ? "Remove anyone who left before starting."

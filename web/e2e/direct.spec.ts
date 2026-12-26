@@ -327,3 +327,116 @@ test("Escape closes the list of people and keeps the typed name", async ({
   await expect(choice).toHaveValue("Bo");
   await expect(choice).toBeFocused();
 });
+
+test("a draft waits for a member to return, even before the first message", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const cem = await open("Cem");
+  await cem.joinWith(await ana.createInviteLink(), "Acme");
+  const direct = directOf(bo);
+  await direct.start("Ana", "Cem");
+  const box = direct.box("Ana, Cem");
+  await box.fill("Still here?");
+  await bo.page.reload();
+  await expect(box).toHaveValue("Still here?");
+  await expect(directOf(cem).link("Ana, Bo")).toHaveCount(0);
+  await expect(directOf(ana).link("Bo, Cem")).toHaveCount(0);
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await ana.button("Remove Cem").press("Enter");
+  await ana.button("Remove Cem").press("Enter");
+  await expect(
+    bo.page.getByText(/isn't in this workspace any more/),
+  ).toBeVisible();
+  await expect(box).toHaveCount(0);
+  await expect(bo.page.getByLabel("Your unfinished reply")).toHaveValue(
+    "Still here?",
+  );
+  await cem.page.goto(await ana.createInviteLink());
+  await cem.button("Join Acme").press("Enter");
+  await expect(box).toHaveValue("Still here?");
+  await expect(directOf(ana).link("Bo, Cem")).toHaveCount(0);
+  await box.press("Enter");
+  await expect(directOf(ana).link("Bo, Cem")).toHaveAccessibleName(/new/i);
+  await expect(directOf(cem).link("Ana, Bo")).toHaveAccessibleName(/new/i);
+});
+
+test("Bo's first visit has one inbox row for two direct messages", async ({
+  open,
+}) => {
+  const ana = await open("Ana");
+  const bo = await open("Bo");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  const general = new URL(ana.page.url()).pathname;
+  const acme = `/workspaces/${general.split("/")[2]}`;
+  const invite = await ana.ask("POST", `${acme}/invitations`);
+  await bo.createAccount({ invitation: invite.code });
+  const direct = directOf(ana);
+  await direct.start("Bo");
+  await direct.write("Bo", "Hello");
+  await direct.write("Bo", "Are you there?");
+  await ana.hasSentAll();
+  await bo.arriveAt(general);
+  const link = directOf(bo).link("Ana");
+  await expect(link).toHaveAccessibleName(/new/i);
+  await bo.page
+    .getByRole("link", { name: "Inbox 1 waiting for you" })
+    .press("Enter");
+  const inbox = bo.page.getByRole("list", { name: "Your inbox" });
+  await expect(inbox).toContainText("2 messages");
+  await expect(inbox).toContainText("Are you there?");
+  await link.press("Enter");
+  await bo.sees("Hello");
+  await bo.sees("Are you there?");
+  await expect(link).not.toHaveAccessibleName(/new/i);
+  await expect(
+    bo.page.getByRole("link", { name: "Inbox", exact: true }),
+  ).toBeVisible();
+});
+
+test("a picture and a ticket link stay in the pair when Ana starts a group", async ({
+  open,
+}) => {
+  const { choose } = await import("./choosing");
+  const { startProject, title } = await import("./ticketing");
+  const { ana, bo, cy } = await startThree(open);
+  await startProject(ana);
+  await title(ana).fill("Fix the receipt");
+  await ana.button("Create ticket").click();
+  const pair = directOf(ana);
+  await pair.start("Bo");
+  const address = new URL(ana.page.url()).pathname;
+  await choose(ana, [
+    {
+      name: "receipt.png",
+      mimeType: "image/png",
+      buffer: await ana.page.screenshot(),
+    },
+  ]);
+  const files = ana.page.getByRole("list", { name: "Files of this message" });
+  await expect(files).toContainText("receipt.png");
+  await expect(files.getByRole("progressbar")).toHaveCount(0);
+  await expect(ana.button("Send")).toBeEnabled();
+  await ana.button("Send").press("Enter");
+  const other = directOf(bo);
+  await other.link("Ana").press("Enter");
+  const picture = bo.page.getByRole("img", { name: "receipt.png" });
+  await expect(picture).toBeVisible();
+  await other.write("Ana", "See PAY-1");
+  const link = ana.page.getByRole("link", { name: /PAY-1/ });
+  await expect(link).toBeVisible();
+  await pair.start("Bo", "Cy");
+  await pair.write("Bo, Cy", "Can we meet?");
+  await directOf(cy).link("Ana, Bo").press("Enter");
+  await cy.sees("Can we meet?");
+  await expect(cy.page.getByRole("img", { name: "receipt.png" })).toHaveCount(
+    0,
+  );
+  await expect(cy.page.getByRole("link", { name: /PAY-1/ })).toHaveCount(0);
+  await pair
+    .link("Bo")
+    .and(ana.page.locator(`a[href="${address}"]`))
+    .press("Enter");
+  await expect(link).toBeVisible();
+});
