@@ -91,3 +91,18 @@ test("in a full store, what people wrote goes before their places in lists", () 
   expect(all.page(ana, page)).toBeNull();
   expect(ofTab.length).toBe(0);
 });
+
+test("reading holds only numbers for this person, workspace and run until sign-out", () => {
+  const store = memory();
+  const all = createRemembered(() => store);
+  const reading = { read: [2], open: [1, 3], file: 3, offset: 72 };
+  const extra = { ...reading, name: "private.txt" };
+  all.saveReading(ana, "run", extra);
+  expect(all.reading(ana, "run")).toEqual(reading);
+  expect(all.reading(bo, "run")).toBeNull();
+  expect(all.reading({ ...ana, workspaceId: "2" }, "run")).toBeNull();
+  expect(all.reading(ana, "next")).toBeNull();
+  expect(store.getItem(store.key(0) ?? "")).not.toContain("private.txt");
+  all.forget(() => true);
+  expect(store.length).toBe(0);
+});

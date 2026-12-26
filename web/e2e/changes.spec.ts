@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
 import { connectComputer, createAgent, fits } from "./agentPages";
 import { type Open, startTeam, test } from "./journey";
+import { tabKey } from "./keys";
 import type { Person } from "./person";
 import type { Runner } from "./runner";
 import { main, openProject, startProject, title } from "./ticketing";
@@ -220,4 +221,212 @@ test("Ana keeps her place when she keeps or deletes the changes", {
     hasText: "The changed lines were deleted from this server.",
   });
   await expect(notice).toBeFocused();
+});
+
+async function manyChanges(person: Person, size = 35) {
+  const asked = new Set<number>();
+  const files = Array.from({ length: size }, (_, at) =>
+    file(at + 1, `src/part-${at + 1}.txt`, {
+      added: 20,
+      removed: 0,
+      ...(at === 4 && { missing: "binary" as const }),
+    }),
+  );
+  let deleted = false;
+  await person.page.route(/\/runs\/[^/]+\/changes(\/\d+)?$/, (route) => {
+    if (route.request().method() === "DELETE") {
+      deleted = true;
+      return route.fulfill({ status: 204 });
+    }
+    const number = Number(/\/changes\/(\d+)$/.exec(route.request().url())?.[1]);
+    if (!number)
+      return route.fulfill({
+        json: deleted
+          ? { state: "deleted", files: [] }
+          : { state: "here", files, mayDelete: true },
+      });
+    asked.add(number);
+    const lines = Array.from({ length: 20 }, (_, at) => `+Change ${at + 1}`);
+    return route.fulfill({
+      json: {
+        file: files[number - 1],
+        parts: [{ oldStart: 1, newStart: 1, lines, hidden: [] }],
+      },
+    });
+  });
+  await main(person)
+    .getByRole("link", { name: "Read the changes" })
+    .press("Enter");
+  return asked;
+}
+
+test("Ana reviews 35 files by keyboard and resumes after a reload and a ticket visit", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const { ana } = await finishedRun(open, newRunner());
+  await manyChanges(ana);
+  const { page } = ana;
+  const index = main(ana).locator(".changes-index");
+  const row = main(ana).locator('[data-file="18"]');
+  const name = row.getByRole("button", { name: /src\/part-18.txt/ });
+  const mark = row.getByRole("button", { name: "Mark as read" });
+  await expect(index.getByRole("button", { name: /part-5.txt/ })).toContainText(
+    "Not shown",
+  );
+  await index.getByLabel("Find a file").pressSequentially("part-18");
+  await expect(index.getByRole("button")).toHaveCount(1);
+  await page.keyboard.press(tabKey(page));
+  await page.keyboard.press("Enter");
+  await expect(name).toBeFocused();
+  await page.keyboard.press(tabKey(page));
+  await expect(mark).toBeFocused();
+  await expect(mark).toHaveAccessibleDescription("src/part-18.txt");
+  await page.keyboard.press("Space");
+  const undo = row.getByRole("button", { name: "Mark as unread" });
+  await expect(undo).toBeFocused();
+  await expect(name).toHaveAttribute("aria-expanded", "false");
+  await expect(index.getByRole("button")).toContainText("Read");
+  await expect(main(ana)).toContainText("34 files aren't marked as read.");
+  await page.keyboard.press("Enter");
+  await expect(mark).toBeFocused();
+  await expect(name).toHaveAttribute("aria-expanded", "true");
+  await expect(main(ana)).toContainText("0 of 35 files read");
+
+  await row
+    .getByRole("button", { name: "Comment on line 1", exact: true })
+    .press("Enter");
+  const draft = row.getByRole("textbox");
+  await expect(draft).toBeFocused();
+  await page.keyboard.type("Keep this");
+  await mark.press("Enter");
+  await expect(index.getByRole("button")).toContainText("Unsent comment");
+  await name.press("Enter");
+  await expect(draft).toHaveValue("Keep this");
+  await name.press("Enter");
+  await ana.button("Next unread file").press("Enter");
+  const next = main(ana).getByRole("button", { name: /src\/part-19.txt/ });
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport();
+  await page.reload();
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport();
+  await expect(name).toHaveAttribute("aria-expanded", "false");
+  await expect(main(ana)).toContainText("1 of 35 files read");
+  await main(ana)
+    .getByRole("link", { name: "PAY-1 Paying fails" })
+    .press("Enter");
+  await main(ana)
+    .getByRole("link", { name: "Read the changes" })
+    .press("Enter");
+  await expect(next).toBeInViewport();
+  await expect(name).toHaveAccessibleName(/Read/);
+  await ana.button("Delete the changes from this server").press("Enter");
+  await ana.button("Delete the changes").press("Enter");
+  await expect(main(ana)).toContainText("The changed lines were deleted");
+  await expect(main(ana)).not.toContainText("part-18.txt");
+  expect(
+    await page.evaluate(() => JSON.stringify([localStorage, sessionStorage])),
+  ).not.toContain("part-18.txt");
+});
+
+test("A new run starts fresh and signing out clears both runs", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await finishedRun(open, newRunner());
+  await manyChanges(ana);
+  await ana.button("Mark as read").first().click();
+  await expect(main(ana)).toContainText("1 of 35 files read");
+  await ana.page
+    .getByLabel("Comment on the whole result")
+    .fill("Please revise");
+  await ana.button("Add comment").click();
+  await ana.button("Send back to Claude").click();
+  await ana.button("Send back").click();
+  await main(ana).getByRole("link", { name: "See run 2" }).click();
+  await expect(ana.page.getByLabel("Status")).toHaveValue("in_review");
+  await main(ana)
+    .getByRole("link", { name: "Read the changes" })
+    .first()
+    .click();
+  await expect(main(ana)).toContainText("all changes since run 1");
+  await expect(main(ana)).toContainText("0 of 35 files read");
+  const runs = () =>
+    ana.page.evaluate(() =>
+      Object.keys(localStorage).filter((key) => key.startsWith("reading.")),
+    );
+  expect(await runs()).toHaveLength(2);
+  const { signOut } = await import("./signing");
+  await signOut(ana.page);
+  expect(await runs()).toHaveLength(0);
+});
+
+test("At 320 pixels the folded list and progress leave room to read", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await finishedRun(open, newRunner());
+  await ana.page.setViewportSize({ width: 320, height: 800 });
+  await manyChanges(ana);
+  const summary = main(ana).getByText("Files by folder");
+  await expect(summary).toBeVisible();
+  await expect(main(ana).getByLabel("Find a file")).toBeHidden();
+  await summary.click();
+  await fits(ana);
+  await main(ana)
+    .getByRole("button", { name: /^part-24.txt/ })
+    .click();
+  const name = main(ana).getByRole("button", { name: /src\/part-24.txt/ });
+  await expect(name).toBeInViewport();
+  await expect(ana.button("Next unread file")).toBeInViewport();
+  await expect
+    .poll(() =>
+      name.evaluate(
+        (node) =>
+          node.getBoundingClientRect().top -
+          (document.querySelector(".changes-progress")?.getBoundingClientRect()
+            .bottom ?? Infinity),
+      ),
+    )
+    .toBeGreaterThanOrEqual(0);
+  await fits(ana);
+});
+
+test("Opening 100 files asks only for nearby lines", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const { ana } = await finishedRun(open, newRunner());
+  const asked = await manyChanges(ana, 100);
+  await ana.button("Close all").click();
+  let release = () => {};
+  const slow = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await ana.page.route(/\/changes\/98$/, async (route) => {
+    await slow;
+    await route.fallback();
+  });
+  await ana.button("Open all").click();
+  await expect(
+    main(ana).getByRole("table", { name: /part-1.txt/ }),
+  ).toBeVisible();
+  expect(asked.size).toBeLessThan(10);
+  expect(asked.has(99)).toBe(false);
+  await main(ana)
+    .getByRole("button", { name: /^part-99.txt/ })
+    .click();
+  await expect(
+    main(ana).getByRole("table", { name: /part-99.txt/ }),
+  ).toBeVisible();
+  const top = () =>
+    main(ana)
+      .locator('[data-file="99"]')
+      .evaluate((node) => node.getBoundingClientRect().top);
+  const before = await top();
+  release();
+  await expect(
+    main(ana).getByRole("table", { name: /part-98.txt/ }),
+  ).toBeVisible();
+  await expect.poll(top).toBeCloseTo(before, 0);
+  expect(asked.has(50)).toBe(false);
 });

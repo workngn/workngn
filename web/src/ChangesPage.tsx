@@ -30,6 +30,7 @@ import { notOnBranch, workWords } from "./workWords";
 import "./changes.css";
 
 type Props = {
+  workspaceId: string;
   base: string;
   projects: ProjectList | undefined; // nothing until the first answer
   api: Tickets;
@@ -188,6 +189,7 @@ function ReadRun(
         />
       )}
       <ChangesView
+        owner={{ accountId, workspaceId: props.workspaceId }}
         runId={run.id}
         api={api.changes}
         live={live}
@@ -208,7 +210,7 @@ function ReadRun(
         ownersPrefix={
           run.computerOwner?.id === accountId ? props.project.prefix : undefined
         }
-        foot={(know, readable) => (
+        foot={(know, readable, unread) => (
           <>
             <RunTalk talk={talk} agent={run.agent.name} />
             <RunDecision
@@ -226,6 +228,7 @@ function ReadRun(
               api={api}
               know={[...careful, ...know]}
               readable={readable}
+              unread={unread}
               onChange={props.onChange}
             />
           </>

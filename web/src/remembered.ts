@@ -8,11 +8,17 @@ import { createLastSeen } from "./lastSeen";
  * history of the browser.
  */
 export type Owner = { accountId: string; workspaceId: string };
-type Kind = "places" | "told" | "folded" | "page" | "unsent";
+export type Reading = {
+  read: number[];
+  open: number[];
+  file?: number;
+  offset: number;
+};
+type Kind = "reading" | "places" | "told" | "folded" | "page" | "unsent";
 
 const keyOf = (kind: Kind, { accountId, workspaceId }: Owner, id?: string) =>
   [kind, accountId, workspaceId, ...(id ? [id] : [])].join(".");
-const pattern = /^(?:places|told|folded|page|unsent)\.([^.]*)\.([^.]*)/;
+const pattern = /^(?:reading|places|told|folded|page|unsent)\.([^.]*)\.([^.]*)/;
 const before = "workngn-told"; // older versions kept it for everyone together
 
 /** The browser's own stores can be blocked. Then nothing is remembered, except pages in "own". */
@@ -58,6 +64,35 @@ export function createRemembered(
         lasting().setItem(keyOf(kind, owner), JSON.stringify(ids));
       } catch {
         // Some browsers block storage. Everything works without it.
+      }
+    },
+    reading(owner: Owner, run: string): Reading | null {
+      const value = read(
+        lasting,
+        keyOf("reading", owner, run),
+      ) as Reading | null;
+      const numbers = (list: unknown) =>
+        Array.isArray(list) && list.every(Number.isSafeInteger);
+      return value &&
+        numbers(value.read) &&
+        numbers(value.open) &&
+        (value.file === undefined || Number.isSafeInteger(value.file)) &&
+        Number.isFinite(value.offset)
+        ? value
+        : null;
+    },
+    saveReading(
+      owner: Owner,
+      run: string,
+      { read, open, file, offset }: Reading,
+    ) {
+      try {
+        lasting().setItem(
+          keyOf("reading", owner, run),
+          JSON.stringify({ read, open, file, offset }),
+        );
+      } catch {
+        // The marks still work on this page.
       }
     },
     /** Keeps something for a page of this tab, also after a reload. The page's state gets the ID. */

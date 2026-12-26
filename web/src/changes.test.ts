@@ -137,3 +137,31 @@ test("the page says everything that it doesn't show", () => {
     "The lines of 1 file aren't shown. 12 more files changed, but aren't in this list.",
   );
 });
+
+test("root files come first, then folders and names in order, including missing files", async () => {
+  const { byFolder } = await import("./changes");
+  const files = [
+    file(1, { name: "web/z" }),
+    file(2, { name: "api/x", missing: "binary" }),
+    file(3, { name: "web/a" }),
+    file(4),
+  ];
+  expect(byFolder(files)).toEqual([
+    ["", [files[3]]],
+    ["api", [files[1]]],
+    ["web", [files[2], files[0]]],
+  ]);
+});
+
+test("next follows the page, skips read files and wraps, including the last unread file", async () => {
+  const { nextUnread } = await import("./changes");
+  const files = [file(8), file(3), file(5)];
+  const read = new Set([3]);
+  expect(nextUnread(files, read)).toBe(8);
+  expect(nextUnread(files, read, 8)).toBe(5);
+  expect(nextUnread(files, read, 5)).toBe(8);
+  read.add(8);
+  expect(nextUnread(files, read, 5)).toBe(5);
+  read.add(5);
+  expect(nextUnread(files, read, 5)).toBeUndefined();
+});
