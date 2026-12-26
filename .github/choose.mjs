@@ -112,6 +112,7 @@ const readers = {
   "web/src/mergeExamples.json": "internal/runner/copies",
   "desktop/src/setup.rs": "internal/runner/programs",
   "docs/settings.md": "internal/config",
+  "docs/guides/export.md": "internal/export",
 };
 
 // The most important ways through the product, for every change that starts browser tests.

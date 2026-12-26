@@ -149,7 +149,7 @@ func TestWhatAPullRequestRuns(t *testing.T) {
 		}
 	}
 	// Nothing runs that could be left out.
-	for _, file := range []string{"docs/roadmap.md", "desktop/src/main.rs", "web/src/inbox.test.ts"} {
+	for _, file := range []string{"docs/roadmap.md", "docs/architecture.md", "web/src/inbox.test.ts"} {
 		if got := choice(t, "pull_request", "main", file); got["everything"] != "true" {
 			t.Errorf("%s: %v", file, got)
 		}
@@ -165,6 +165,7 @@ func TestWhatAPullRequestRuns(t *testing.T) {
 		{"web/src/readiness.ts", `["chosen, 1 of 1"]`, "./internal/runner/programs e2e/computers.spec.ts", "./internal/runner"},
 		{"web/src/mergeExamples.json", "", "./internal/runner/copies", "./internal/runner"},
 		{"deploy/notes.md", "", "./deploy", "./internal/tickets"},
+		{"desktop/src/main.rs", "", "./deploy", "./internal/tickets"},
 		{"docs/settings.md", "", "./internal/config ./deploy", "./internal/tickets"},
 		{"docs/own-server.md", "", "./deploy", "./internal/tickets"},
 		{"docs/guides/backup.md", "", "./deploy", "./internal/tickets"},

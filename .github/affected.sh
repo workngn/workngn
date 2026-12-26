@@ -22,6 +22,7 @@ while read -r file; do
 	LICENSE) image=true later=true ;; # both contain it
 	docs/guides/install.md | docs/guides/settings.md | docs/guides/backup.md) go=true web=true ;; # tests in deploy read their commands
 	docs/own-server.md) go=true ;; # the same tests
+	docs/guides/export.md) go=true web=true ;; # a test of internal/export reads it too
 	docs/guides/* | docs/architecture.md) web=true ;; # tests of the page read them
 	docs/settings.md) go=true ;; # a test of internal/config reads it
 	docs/* | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
@@ -45,21 +46,22 @@ while read -r file; do
 	deploy/workngn.sh) go=true image=true ;; # the image starts it
 	deploy/*) go=true ;;
 	desktop/eject.sh) go=true mac=true ;; # its test is in deploy
-	desktop/installer.sh | desktop/sign.sh | desktop/sign-parts.sh | desktop/sign-runners.sh | desktop/check-signed.sh | desktop/notarize.sh) mac=true ;; # no other system uses them
-	desktop/*.go) go=true app=true ;;
-	desktop/src/windows.rs | desktop/tauri.windows.conf.json | desktop/test/*.ps1) app=true windows=true ;; # no other system uses them
-	desktop/test/*.mjs | desktop/test/*.js) later=true ;; # no pull request runs them. The night does
+	desktop/installer.sh | desktop/sign.sh | desktop/sign-parts.sh | desktop/sign-runners.sh | desktop/check-signed.sh | desktop/notarize.sh) go=true mac=true ;; # no other system uses them, and their tests are in deploy
+	desktop/src/windows.rs) go=true web=true app=true windows=true ;; # no other system uses it. Tests read it like the rest of desktop/src
+	desktop/tauri.windows.conf.json | desktop/test/*.ps1) go=true app=true windows=true ;; # the same
+	desktop/test/*.mjs | desktop/test/*.js) go=true later=true ;; # no pull request runs them. The night does, and a test in deploy reads them
 	desktop/pages/*) web=true app=true ;; # a test of the page reads them
-	desktop/src/setup.rs) go=true app=true ;; # a test of the runner reads it
-	desktop/*) app=true ;;
+	desktop/src/*) go=true web=true app=true ;; # the page's test of the guides looks for the names in it, and Go tests read it
+	desktop/*) go=true app=true ;; # tests in deploy read its scripts and settings
 	cmd/*_test.go | internal/*_test.go | web/*_test.go) go=true ;; # not part of any program
-	internal/api/*) go=true generated=true browser=true builds=true image=true later=true ;;
+	internal/api/*) go=true generated=true web=true browser=true builds=true image=true later=true ;;
 	cmd/licenses/*) go=true generated=true web=true builds=true image=true later=true ;; # which licenses are allowed
+	# The page's tests compare the guides and docs/architecture.md with all of cmd and internal, so web=true.
 	# What the runner is made of. The desktop app has it inside. deploy/affected_test.go says if a folder is missing here.
 	cmd/runner/* | internal/runner/* | internal/buildinfo/* | internal/known/* | internal/mcp/* | internal/models/* | \
-		internal/prices/* | internal/visible/*) go=true browser=true builds=true image=true later=true ;;
+		internal/prices/* | internal/visible/*) go=true web=true browser=true builds=true image=true later=true ;;
 	# The Mac app has the server and the page inside too. Almost every change touches them, so its build at night has to do.
-	cmd/* | internal/* | web/*.go) go=true browser=true builds=true image=true ;;
+	cmd/* | internal/* | web/*.go) go=true web=true browser=true builds=true image=true ;;
 	web/src/api/*) generated=true web=true browser=true builds=true image=true ;;
 	web/pictures/*) web=true ;; # takes the picture for the README, by hand
 	web/e2e/*) web=true browser=true ;;

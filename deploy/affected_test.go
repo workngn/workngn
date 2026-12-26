@@ -43,11 +43,11 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 	want := map[string]string{ // a file in the folder that stands for the others, and its jobs
 		".github/workflows/check.yml": everyJob,
 		"api/openapi.yaml":            everyJob,
-		"cmd/server/main.go":          "go browser builds image",
+		"cmd/server/main.go":          "go web browser builds image",
 		"deploy/notes.md":             "go",
-		"desktop/src/main.rs":         "app",
+		"desktop/src/main.rs":         "go web app",
 		"docs/roadmap.md":             "",
-		"internal/tickets/tickets.go": "go browser builds image",
+		"internal/tickets/tickets.go": "go web browser builds image",
 		"scripts/db.sh":               everyJob,
 		"web/src/App.tsx":             "web browser builds image",
 	}
@@ -76,6 +76,7 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"docs/guides/install.md":              "go web",
 		"docs/guides/settings.md":             "go web",
 		"docs/guides/backup.md":               "go web",
+		"docs/guides/export.md":               "go web",
 		"docs/own-server.md":                  "go",
 		"docs/architecture.md":                "web",
 		"docs/settings.md":                    "go",
@@ -98,7 +99,7 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"web/e2e/files.spec.ts":               "web browser",
 		"desktop/test/pretend/main.go":        "go app",
 		"desktop/pages/own.js":                "web app",
-		"desktop/src/setup.rs":                "go app",
+		"desktop/src/setup.rs":                "go web app",
 		"web/src/mergeExamples.json":          "go web",
 		"web/src/readiness.ts":                "go web browser builds image",
 		"cmd/licenses/main.go":                "go generated web builds image app",
@@ -108,6 +109,69 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 	} {
 		if got := affected(t, file); got != jobs {
 			t.Errorf("%s starts %q, not %q", file, got, jobs)
+		}
+	}
+}
+
+// Tests of the page and of Go also compare other files with the product: the guides, the names in the desktop app, scripts.
+// Whoever changes such a file must start the test in the same pull request. Otherwise only the next one fails.
+func TestAFileStartsTheTestsThatReadIt(t *testing.T) {
+	out, err := exec.Command("git", "-C", "..", "ls-files").Output()
+	if err != nil {
+		t.Skip("this isn't a copy from Git: ", err)
+	}
+	all := strings.Fields(string(out))
+	isTest := regexp.MustCompile(`_test\.go$|\.test\.tsx?$`)
+	named := regexp.MustCompile(`"((?:\.\./)+[\w.*/-]+)"`)
+	read := map[[2]string]string{} // a file and the job that it needs, with the test that reads it
+	for _, test := range all {
+		job, from := "go", filepath.Dir(test)
+		if strings.HasPrefix(test, "web/src/") {
+			job, from = "web", "web" // the page's tests run there
+		}
+		if !isTest.MatchString(test) {
+			continue
+		}
+		text, err := os.ReadFile(filepath.Join("..", test))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range named.FindAllStringSubmatch(string(text), -1) {
+			path := filepath.Join(from, name[1])
+			if path == ".github" {
+				continue // only the start of a longer name
+			}
+			// A folder with a slash at its end gets a name added. The names stand elsewhere in the test, with or without their ending.
+			start := strings.HasSuffix(name[1], "/")
+			folders := map[string]bool{}
+			for _, file := range all {
+				fits, _ := filepath.Match(path, file)
+				rest, inside := strings.CutPrefix(file, path+"/")
+				if start {
+					inside = inside && (strings.Contains(string(text), `"`+rest+`"`) || strings.Contains(string(text), `"`+strings.TrimSuffix(rest, filepath.Ext(rest))+`"`))
+				} else {
+					inside = inside && !folders[filepath.Dir(file)] // one of each folder is enough
+				}
+				if (fits || inside) && !isTest.MatchString(file) {
+					folders[filepath.Dir(file)] = true
+					read[[2]string{file, job}] = test
+				}
+			}
+		}
+	}
+	if read[[2]string{"docs/settings.md", "go"}] == "" || read[[2]string{"docs/architecture.md", "web"}] == "" {
+		t.Fatal("this test doesn't find what the others read any more")
+	}
+	for one, test := range read {
+		file, job := one[0], one[1]
+		if jobs := affectedIn(t, "pull_request", file); !slices.Contains(strings.Fields(jobs), job) {
+			t.Errorf("%s reads %s, and a change of it starts only %q", test, file, jobs)
+		}
+		if job != "go" || !strings.HasPrefix(file, "docs/") && !strings.HasPrefix(file, "web/") && !strings.HasPrefix(file, "desktop/") {
+			continue
+		}
+		if got := choice(t, "pull_request", "main", file); got["everything"] != "true" && !slices.Contains(strings.Fields(got["go_packages"]), "./"+filepath.Dir(test)) {
+			t.Errorf("%s reads %s, and a change of it doesn't run that package. Add it to readers in .github/choose.mjs", test, file)
 		}
 	}
 }
@@ -130,21 +194,21 @@ func TestEveryWorkflowStartsTheTestOfItsRights(t *testing.T) {
 func TestPullRequestsSpareTheMacs(t *testing.T) {
 	const withoutApp = "go generated web browser builds image"
 	for files, jobs := range map[string]string{
-		"desktop/src/main.rs":                          "app",
-		"desktop/src/windows.rs":                       "app windows",
-		"desktop/installer.sh":                         "mac",
+		"desktop/src/main.rs":                          "go web app",
+		"desktop/src/windows.rs":                       "go web app windows",
+		"desktop/installer.sh":                         "go mac",
 		"desktop/eject.sh":                             "go mac",
 		".github/workflows/desktop-mac.yml":            "go mac",
 		".github/workflows/desktop-linux.yml":          "go app",
-		"desktop/sign.sh\ndesktop/src/main.rs":         "app mac",
-		"desktop/tauri.windows.conf.json":              "app windows",
-		"desktop/test/install.ps1":                     "app windows",
-		"desktop/test/attack.mjs":                      "",
-		"desktop/test/clicks.js":                       "",
-		"desktop/test/packed-server.sh":                "app",
+		"desktop/sign.sh\ndesktop/src/main.rs":         "go web app mac",
+		"desktop/tauri.windows.conf.json":              "go app windows",
+		"desktop/test/install.ps1":                     "go app windows",
+		"desktop/test/attack.mjs":                      "go",
+		"desktop/test/clicks.js":                       "go",
+		"desktop/test/packed-server.sh":                "go app",
 		".github/workflows/desktop-windows.yml":        "go windows",
-		"internal/runner/work.go":                      "go browser builds image",
-		"internal/api/api.gen.go":                      "go generated browser builds image",
+		"internal/runner/work.go":                      "go web browser builds image",
+		"internal/api/api.gen.go":                      "go generated web browser builds image",
 		"web/src/design/parts.css":                     "web browser builds image",
 		"LICENSE":                                      "image",
 		"go.sum":                                       withoutApp,
