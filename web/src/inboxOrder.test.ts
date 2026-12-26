@@ -16,6 +16,9 @@ test("only the changes of the run in the inbox keep its place", () => {
   expect(isInboxPlace(run, `${ticket}/changes/1`, "")).toBe(false);
   expect(isInboxPlace(run, "/w/a/p/p/t/other/changes/2", "")).toBe(false);
   expect(isInboxPlace(ticket, `${ticket}/changes/2`, "")).toBe(false);
+  const left = "/w/a/my-work?left=bo";
+  expect(isInboxPlace(left, "/w/a/my-work", "", "?left=bo")).toBe(true);
+  expect(isInboxPlace(left, "/w/a/my-work", "", "?left=cem")).toBe(false);
 });
 
 const entries = ["5", "4", "3", "2", "1"].map((id) => ({

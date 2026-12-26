@@ -25,7 +25,7 @@ type Props = Owner & {
 };
 
 export function InboxStrip(props: Props) {
-  const { state, pathname, hash } = useLocation();
+  const { state, pathname, search, hash } = useLocation();
   const id = state?.inboxOrder;
   const [visit, setVisit] = useState("");
   const { accountId, workspaceId } = props;
@@ -43,7 +43,7 @@ export function InboxStrip(props: Props) {
   const here =
     order &&
     current &&
-    isInboxPlace(`${props.base}/${current.place}`, pathname, hash);
+    isInboxPlace(`${props.base}/${current.place}`, pathname, hash, search);
   // Every entry starts afresh, even two messages in the same channel. Whoever goes on from there,
   // for example to a thread, keeps the page and their place in it.
   const now = here ? `${id} ${order.row}` : visit;

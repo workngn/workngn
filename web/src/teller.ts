@@ -77,7 +77,11 @@ export function createTeller(ways: Ways) {
     let failures = 0;
     while (seen !== wanted && !stopped && failures < mostAttempts) {
       const mark = wanted;
-      const page = await listDownTo(ways.list, told);
+      // An older notification can still be open below the newest page.
+      let last = told;
+      for (const ids of onScreen.values())
+        for (const id of ids) if (last === undefined || id < last) last = id;
+      const page = await listDownTo(ways.list, last);
       if (!page.ok) {
         failures++;
         await ways.wait();
@@ -114,7 +118,9 @@ export function createTeller(ways: Ways) {
     // once more, and nothing else happens between its answer and the notification.
     const rows = await listNow(mine.at(-1));
     if (stopped || !ways.isWanted()) return;
-    const still = rows.filter(({ id }) => mine.includes(id)).reverse();
+    const still = rows
+      .filter((item) => mine.includes(item.id) && !ways.isLookedAt(item))
+      .reverse();
     if (still.length > mostAtOnce) show(ways.manyNotice(still.length), still);
     else for (const item of still) show(ways.noticeFor(item), [item]);
   }

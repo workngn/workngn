@@ -6,8 +6,15 @@ import {
   placeOf,
 } from "./inbox";
 
-export function isInboxPlace(address: string, pathname: string, hash: string) {
-  if (address === pathname + hash) return true;
+export function isInboxPlace(
+  address: string,
+  pathname: string,
+  hash: string,
+  search = "",
+) {
+  // The tickets of somebody who left are at "my-work?left=…".
+  if (address === pathname + hash || address === pathname + search + hash)
+    return true;
   const run = /^(.*)#run-(\d+)$/.exec(address);
   return !!run && pathname === `${run[1]}/changes/${run[2]}`;
 }
