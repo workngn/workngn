@@ -135,6 +135,21 @@ test("a summary that fails says why, and another service needs a new yes", async
   await offer.click(); // the yes still counts
   await expect(text).toBeVisible();
   await button("Hide summary").click();
+
+  // A new try that fails takes nothing away.
+  await reply("Thanks");
+  await button("Show summary").click();
+  await expect(text).toContainText("out of date");
+  fake.refuse(503);
+  await button("Summarize again").click();
+  await expect(panel.getByRole("alert")).toContainText(
+    "You still have the summary from before.",
+  );
+  await expect(text).toContainText("The login is slow");
+  await expect(panel.getByText("The summary is ready.")).toHaveCount(0);
+  fake.refuse(0);
+  await ana.page.keyboard.press("Escape"); // closes what went wrong
+  await button("Hide summary").click();
   await reply("One more");
 
   // An owner gives the service another path. Someone else could be behind it.
