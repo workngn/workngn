@@ -73,6 +73,7 @@ test("Bo writes a skill, and two people edit it", async ({ open }) => {
   await link(ana, "Version 1").click();
   await expect(main(ana)).toContainText("This is version 1.");
   await expect(main(ana)).toContainText("Write a migration.");
+  await expect(main(ana)).toContainText("The newest is version 3");
   await ana.button("Restore version 1").click();
   await expect(main(ana)).toContainText("Version 4 has the content of version");
   await expect(main(bo)).toContainText("Same content as version 1");
