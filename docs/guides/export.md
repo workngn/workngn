@@ -20,13 +20,17 @@ Your browser saves the file. People can go on working meanwhile. If the download
 | Part                | What it holds                                                                       |
 | ------------------- | ----------------------------------------------------------------------------------- |
 | `README.txt`        | What this is, and what is left out                                                  |
-| `workspace.json`    | The workspace, its members, and a list of the channels and projects                 |
-| `channels/`         | Every public channel with its messages, threads and reactions, also archived ones   |
-| `tickets/`          | Tickets whose project channel and thread channel are both public                    |
+| `workspace.json`    | The workspace, its members, who was a member before, and a list of the channels and projects |
+| `channels/`         | Every public channel with its messages, threads and reactions, also archived ones. With an agent's answer, it says what the answer is based on, and what it cost |
+| `tickets/`          | Tickets whose project channel and thread channel are both public, with their labels and colors |
 | `files/`            | The files that people sent in these channels. Each message says where its files are |
 | `missing-files.txt` | Lists skipped files. It appears only if the server left files out                   |
 
 The JSON files show one moment. The server checks each attachment again before sending it.
+
+- **Mentions:** a message has the names in `text`, and the text with the marks `<@person:ID>` and `<@agent:ID>` in `original`. A ticket has the marks in its description. `mentions` says which name belongs to which ID.
+- **People who left** keep their name. Whoever deleted their account is called "Deleted person".
+- **Names of files** can be shorter or a little different in the export, so that every computer can save them. The JSON files have the right paths, and `name` is always the full name.
 
 ## What is not in the file
 
@@ -36,6 +40,7 @@ The JSON files show one moment. The server checks each attachment again before s
 - **Files that were uploaded but never sent.**
 - **Agents and skills,** with their instructions and settings.
 - **The history of tickets,** which says who changed what.
+- **What an answer is based on,** if its project isn't public any more.
 - **Agent runs.** Public messages by agents are included and marked with `agent`. Public tickets also say which agent created them, if any.
 - **Account email addresses, passwords and service keys.** Check what people wrote or uploaded before you share the file.
 
