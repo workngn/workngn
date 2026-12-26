@@ -1922,6 +1922,10 @@ a.w-mention:hover {
   max-width: 100%;
   margin: 0;
 }
+/* Give the caption room even when the picture itself is tiny. */
+.w-file-picture {
+  min-width: min(10rem, 100%);
+}
 .w-picture-retry {
   padding: 0;
   border: 0;
@@ -1965,7 +1969,8 @@ a.w-mention:hover {
 .w-file-picture figcaption,
 .w-file-tile figcaption {
   display: flex;
-  gap: var(--w-gap-small);
+  flex-wrap: wrap;
+  gap: 0 var(--w-gap-small);
   min-width: 0;
   font-size: var(--w-size-small);
   line-height: var(--w-line-small);
@@ -1990,6 +1995,9 @@ a.w-mention:hover {
   max-width: 24rem;
 }
 .w-file-name {
+  overflow-wrap: anywhere;
+}
+.w-waiting-file .w-file-name {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2694,6 +2702,5 @@ a.w-file-row:hover {
   }
   .w-waiting-file .w-file-name {
     white-space: normal;
-    overflow-wrap: anywhere;
   }
 }

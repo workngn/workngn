@@ -261,7 +261,10 @@ function PictureLink(props: {
                 onOpen(file);
               })
             }
-            style={{ aspectRatio }}
+            style={{
+              aspectRatio,
+              maxWidth: props.large ? box.width : undefined,
+            }}
           >
             <img
               onError={onError}

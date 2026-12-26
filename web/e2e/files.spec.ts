@@ -419,3 +419,61 @@ test("a picture loads again with Enter and on reconnect", async ({ open }) => {
     .poll(() => large.evaluate((one: HTMLImageElement) => one.naturalWidth))
     .toBeGreaterThan(0);
 });
+
+test("long names wrap in messages and the large picture view", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await page.getByRole("link", { name: /^# general/ }).click();
+  const offer =
+    "Offer for the new office in the harbour, second floor, with furniture - ";
+  const long = "w".repeat(251);
+  const picture = `${long}.png`;
+  await choose(ana, [
+    text(`${offer}draft.pdf`, "%PDF-1.4 draft"),
+    text(`${offer}final.pdf`, "%PDF-1.4 final"),
+    text(`${long}.txt`),
+    { name: picture, mimeType: "image/png", buffer: await page.screenshot() },
+  ]);
+  await expect(waiting(ana).getByRole("progressbar")).toHaveCount(0);
+  await ana.say("Compare the files");
+  const files = page.locator(".messages .w-files");
+  const dialog = page.getByRole("dialog", { name: picture });
+  async function checkFrame(frame: typeof files) {
+    const items = frame.locator(".w-file-name, .w-file-does, .w-button");
+    const clipped = await items.evaluateAll((items) =>
+      items
+        .filter((item) => {
+          const box = item.getBoundingClientRect();
+          const bounds = item
+            .closest(".w-file-row, figure, dialog")
+            ?.getBoundingClientRect();
+          return (
+            !bounds ||
+            box.left < Math.max(0, bounds.left) ||
+            box.right > Math.min(innerWidth, bounds.right) ||
+            item.scrollWidth > item.clientWidth ||
+            item.scrollHeight > item.clientHeight
+          );
+        })
+        .map((item) => item.textContent),
+    );
+    expect(clipped).toEqual([]);
+  }
+  await expect(files.locator(".w-file-name")).toHaveText([
+    picture,
+    `${offer}draft.pdf`,
+    `${offer}final.pdf`,
+    `${long}.txt`,
+  ]);
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await checkFrame(files);
+    await files.getByRole("link", { name: picture }).press("Enter");
+    await expect(dialog.getByText(picture, { exact: true })).toBeVisible();
+    await checkFrame(dialog);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+});
