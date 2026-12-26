@@ -141,7 +141,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Reading a conversation clears its messages from the inbox, except mentions.
 
 **Reactions (F2.8)**
-- Any standard emoji. The names show on hover, and with "Show names" on a touch screen: 20 of them, then "and 181 others". Reactions don't send notifications.
+- Any standard emoji. The names show on hover, and with "Show names" on a touch screen. Hover shows 20 of them, then "and 181 others". After more than 20, "Show all names" is there for everyone. Reactions don't send notifications.
 - Who can write in the channel can react there, but not to a line from the product, such as "Bo joined". A message can have 20 different emoji.
 - Deleting a message deletes its reactions, and nobody can add new ones, also when it stays for its thread.
 

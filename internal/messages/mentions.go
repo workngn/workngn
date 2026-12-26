@@ -8,7 +8,6 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"workbench/internal/inbox"
-	"workbench/internal/unread"
 )
 
 // A mention is written into the text with the person's ID, so it survives a new name. The page shows
@@ -127,27 +126,23 @@ func FollowTicket(ctx context.Context, tx pgx.Tx, workspaceID, channelID, thread
 }
 
 func addFollowers(ctx context.Context, tx pgx.Tx, workspaceID, channelID, threadID string, candidates []string, except string, from int64) error {
-	rows, _ := tx.Query(ctx, `
-		INSERT INTO thread_followers (workspace_id, thread_id, user_id, following)
-		SELECT m.workspace_id, $2, m.user_id, true FROM members AS m
-		WHERE m.workspace_id = $1 AND m.user_id = ANY($3::uuid[]) AND m.user_id IS DISTINCT FROM NULLIF($4, '')::uuid AND m.removed_at IS NULL
-			AND $5::uuid IN (SELECT channel_id FROM visible_channels($1, m.user_id))
-		ON CONFLICT DO NOTHING RETURNING user_id::text`, workspaceID, threadID, candidates, except, channelID) // CollectRows reports the error
-	people, err := pgx.CollectRows(rows, pgx.RowTo[string])
-	if err != nil {
-		return err
-	}
-	for _, personID := range people {
-		if from == 0 {
-			err = unread.Start(ctx, tx, workspaceID, personID, channelID, threadID)
-		} else {
-			err = unread.StartAt(ctx, tx, workspaceID, personID, channelID, threadID, from)
-		}
-		if err != nil {
-			return err
-		}
-	}
-	return nil
+	// Start marks only for the people just added. A zero start means the current
+	// end of the workspace. Otherwise the calling message itself is new.
+	_, err := tx.Exec(ctx, `
+		WITH added AS (
+			INSERT INTO thread_followers (workspace_id, thread_id, user_id, following)
+			SELECT m.workspace_id, $2, m.user_id, true FROM members AS m
+			WHERE m.workspace_id = $1 AND m.user_id = ANY($3::uuid[]) AND m.user_id IS DISTINCT FROM NULLIF($4, '')::uuid AND m.removed_at IS NULL
+				AND $5::uuid IN (SELECT channel_id FROM visible_channels($1, m.user_id))
+			ON CONFLICT DO NOTHING RETURNING workspace_id, user_id, thread_id
+		)
+		INSERT INTO read_marks (workspace_id, user_id, channel_id, thread_id, read_to)
+		SELECT a.workspace_id, a.user_id, $5, a.thread_id,
+			CASE WHEN $6::bigint = 0 THEN w.last_number ELSE $6 - 1 END
+		FROM added AS a JOIN workspaces AS w ON w.id = a.workspace_id
+		ON CONFLICT (workspace_id, user_id, channel_id, thread_id) DO UPDATE SET read_to = excluded.read_to`,
+		workspaceID, threadID, candidates, except, channelID, from)
+	return err
 }
 
 // tellMentioned puts a message into the inbox of everyone it calls. Only people who can see the
