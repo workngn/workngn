@@ -64,6 +64,11 @@ test("Ana jumps with the keyboard, and her text stays", {
   await jump.open();
   await ana.page.keyboard.type("xyz");
   await expect(jump.window).toContainText("Nothing found");
+  // The computer's correction would lie over the first result and take the click.
+  const typed = jump.window.getByRole("combobox");
+  await expect(typed).toHaveAttribute("autocorrect", "off");
+  await expect(typed).toHaveAttribute("autocapitalize", "off");
+  await expect(typed).toHaveAttribute("spellcheck", "false");
   await ana.page.keyboard.press("Escape");
   await expect(jump.window).toHaveCount(0);
   await expect(ana.writeBox).toBeFocused();

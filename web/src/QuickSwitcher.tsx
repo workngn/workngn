@@ -12,7 +12,7 @@ import {
 import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import type { Channel } from "./channels";
-import { Button, GroupSign, Icon, Note, PersonSign } from "./design";
+import { asTyped, Button, GroupSign, Icon, Note, PersonSign } from "./design";
 import type { Conversation, Direct } from "./direct";
 import { limitInput } from "./excess";
 import { focusOn } from "./focus";
@@ -508,6 +508,7 @@ function JumpWindow(props: {
           aria-activedescendant={activeId}
           aria-describedby={props.hint && `${id}-hint`}
           autoComplete="off"
+          {...asTyped}
           enterKeyHint="go"
           value={typed}
           onChange={({ target }) => {

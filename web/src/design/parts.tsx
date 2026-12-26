@@ -268,7 +268,20 @@ function describe(id: string, frame: FrameProps, problemId?: string) {
   };
 }
 
-/** One line to type in, with its name above and, if needed, a hint or a problem below. */
+/**
+ * For a field that finds something: names and parts of words stay as they were typed. Otherwise a
+ * Mac or a phone corrects them, and its bubble lies over the first result and takes the click.
+ */
+export const asTyped = {
+  autoCorrect: "off",
+  autoCapitalize: "off",
+  spellCheck: false,
+} as const;
+
+/**
+ * One line to type in, with its name above and, if needed, a hint or a problem below. With the type
+ * "search", nothing corrects what somebody types.
+ */
 export function Field(
   props: FrameProps & { problemId?: string } & Omit<
       ComponentProps<"input">,
@@ -279,7 +292,11 @@ export function Field(
   const id = useId();
   return (
     <FieldFrame id={id} label={label} hint={hint} problem={problem}>
-      <input {...rest} {...describe(id, props, problemId)} />
+      <input
+        {...(rest.type === "search" && asTyped)}
+        {...rest}
+        {...describe(id, props, problemId)}
+      />
     </FieldFrame>
   );
 }
@@ -514,6 +531,7 @@ export function PeopleChoice(props: {
             aria-describedby={describedBy || undefined}
             aria-invalid={props.problem ? true : undefined}
             autoComplete="off"
+            {...asTyped}
             value={text}
             onChange={(event) => type(event.target.value)}
             onKeyDown={props.readOnly ? undefined : onKey}
