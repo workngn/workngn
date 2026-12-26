@@ -43,7 +43,7 @@ func writeAgentTools(w http.ResponseWriter, list []connected.ToolChoice, err err
 	}
 	reply := api.AgentToolList{Tools: []api.AgentTool{}} // an empty list, never null
 	for _, one := range list {
-		tool := api.AgentTool{Id: one.ID, Name: one.Name, Address: one.Address, On: one.On, Program: one.Program, Actions: actionsToAPI(one.Actions)}
+		tool := api.AgentTool{Id: one.ID, Name: one.Name, Address: one.Address, On: one.On, Program: one.Program, NeedsOwner: one.Problem.NeedsOwner(), Actions: actionsToAPI(one.Actions)}
 		for i := range tool.Actions {
 			if level, limited := one.Limits[tool.Actions[i].Name]; limited {
 				tool.Actions[i].Limit = new(api.ActionLevel(level))
@@ -82,6 +82,10 @@ func (s server) OpenRunTool(w http.ResponseWriter, r *http.Request, runID, toolI
 		return
 	case err != nil:
 		writeToolProblem(w, err)
+		return
+	case problem.NeedsOwner():
+		reply.State = api.RunToolNeedsOwner
+		writeJSON(w, http.StatusOK, reply)
 		return
 	case problem != connected.Works:
 		reply.State = api.RunToolProblem

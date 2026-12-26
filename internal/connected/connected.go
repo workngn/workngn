@@ -195,11 +195,11 @@ func usedBy(ctx context.Context, tx pgx.Tx, toolID string) ([]Use, error) {
 }
 
 // forAgents returns the tools of a workspace with what they can do, for someone who owns an agent. Nothing
-// about their keys is in there. The caller checks the person.
+// about their keys is in there, and of a problem they hear only NeedsOwner. The caller checks the person.
 func forAgents(ctx context.Context, tx pgx.Tx, workspaceID string) ([]Tool, error) {
-	rows, _ := tx.Query(ctx, "SELECT t.id::text, t.name, t.address FROM connected_tools AS t WHERE t.workspace_id = $1"+isThere+" ORDER BY lower(t.name)", workspaceID) // CollectRows reports the error
+	rows, _ := tx.Query(ctx, "SELECT t.id::text, t.name, t.address, t.problem FROM connected_tools AS t WHERE t.workspace_id = $1"+isThere+" ORDER BY lower(t.name)", workspaceID) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (one Tool, err error) {
-		return one, row.Scan(&one.ID, &one.Name, &one.Address)
+		return one, row.Scan(&one.ID, &one.Name, &one.Address, &one.Problem)
 	})
 	for i := range list {
 		if err == nil {

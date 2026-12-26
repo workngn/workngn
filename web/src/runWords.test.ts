@@ -367,6 +367,10 @@ test("a program on the computer isn't called a connected tool", () => {
   expect(words(tool("Sentry"), tool("Notes", true))).toContain(
     "allow it. It can use the program Notes",
   );
+  const ended = { ...tool("Sentry"), needsOwner: true };
+  expect(words(ended)).toBe(
+    "It works without Sentry, until an owner of the workspace puts that right under Connected tools.",
+  );
 });
 
 test("a stopped run names the person, and nobody if only the computer stopped it", () => {

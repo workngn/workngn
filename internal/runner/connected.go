@@ -51,6 +51,9 @@ func openTools(ctx context.Context, from server, run api.RunForRunner, hide *too
 		case err == nil && got.State == api.RunToolGone:
 			tell(tool.Event{Kind: tool.Note, Text: fmt.Sprintf("The agent can't use %s any more, so it works without.", quoted(one.Name))})
 			continue
+		case err == nil && got.State == api.RunToolNeedsOwner:
+			tell(tool.Event{Kind: tool.Note, Text: fmt.Sprintf("%s doesn't work until an owner of the workspace opens Connected tools and puts it right, so the agent works without it.", quoted(one.Name))})
+			continue
 		case err != nil || got.State != api.RunToolReady:
 			tell(tool.Event{Kind: tool.Note, Text: fmt.Sprintf("%s didn't answer properly, so the agent works without it.", quoted(one.Name))})
 			continue

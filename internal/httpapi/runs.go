@@ -194,7 +194,7 @@ func agentText(text runs.Text) api.AgentText {
 	if len(text.Tools) > 0 {
 		list := []api.AgentTextTool{}
 		for _, one := range text.Tools {
-			list = append(list, api.AgentTextTool{ToolId: one.ID, Name: one.Name, TakenAway: one.TakenAway, Program: one.Program})
+			list = append(list, api.AgentTextTool{ToolId: one.ID, Name: one.Name, TakenAway: one.TakenAway, Program: one.Program, NeedsOwner: one.NeedsOwner})
 		}
 		shown.Tools = &list
 	}

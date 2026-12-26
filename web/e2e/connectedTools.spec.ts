@@ -423,6 +423,62 @@ test("an agent uses a connected tool, and people see every call", async ({
   laptop.letAgentFinish();
 });
 
+test("a sign-in ended, and everybody who counts on the tool reads it", async ({
+  open,
+  newRunner,
+  fake,
+}) => {
+  fake.wantSignIn();
+  const laptop = newRunner();
+  const { ana } = await agentTeam(open, laptop);
+  const { page, button } = ana;
+  await openTools(ana);
+  await button("Connect a tool").click();
+  await page.getByLabel("Name").fill("Sentry");
+  await page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
+  await button("Connect this tool").click();
+  await button("Sign in to Sentry").click();
+  await page.getByRole("link", { name: "Yes" }).click();
+  await page.getByRole("link", { name: "an agent of yours" }).click();
+  await link(ana, "Claude").click();
+  await page.getByLabel("Let it use Sentry").click();
+  await expect(page.getByText("What it may do with Sentry")).toBeVisible();
+  await openProject(ana);
+  await title(ana).fill("Paying fails");
+  await button("Create ticket").click();
+  await page.getByLabel("Assignee").selectOption("Claude");
+  const question = page.getByRole("group", { name: /^Start Claude on PAY-1/ });
+  await expect(question).toContainText("It can use the connected tool Sentry");
+
+  // It ends just then, so the run is the first that notices.
+  fake.endSignIn();
+  await button("Start Claude").click();
+  await laptop.run();
+  await expect(work(ana)).toContainText(
+    "doesn't work until an owner of the workspace",
+    { timeout: 15_000 },
+  );
+  laptop.letAgentFinish();
+  await openAgents(ana);
+  await link(ana, "Claude").click();
+  const words = page.getByText("so Claude works without it");
+  await expect(words).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await fits(ana);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await openProject(ana);
+  await title(ana).fill("Paying is slow");
+  await button("Create ticket").click();
+  await expect(ana.heading("Paying is slow")).toBeVisible();
+  await page.getByLabel("Assignee").selectOption("Claude");
+  const next = page.getByRole("group", { name: /^Start Claude on PAY-2/ });
+  await expect(next).toContainText("It works without Sentry, until an owner");
+  await button("Don't start agent").click();
+
+  await openTools(ana);
+  await expect(button("Sign in to Sentry")).toBeVisible();
+});
+
 test("an agent uses a program on its owner's computer, once after a yes", async ({
   open,
   newRunner,

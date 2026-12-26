@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"workbench/internal/computers"
+	"workbench/internal/connected"
 	"workbench/internal/mcp"
 )
 
@@ -23,6 +24,9 @@ type Tool struct {
 	ID, Name  string
 	TakenAway bool `json:",omitempty"` // before the run's computer asked for it, so the agent never had it
 	Program   bool `json:",omitempty"` // on the computer. That one makes the calls, and only in runs that its owner starts
+	// NeedsOwner says that it didn't work, and won't until an owner of the workspace does something. Only before a
+	// start. A yes doesn't depend on it, because the server asks the tool again at the start.
+	NeedsOwner bool `json:"-"`
 }
 
 const (
@@ -40,11 +44,11 @@ func toolsFor(ctx context.Context, tx pgx.Tx, workspaceID, ticketID, agentID, pe
 	if open, err := isPublic(ctx, tx, workspaceID, ticketID); err != nil || !open {
 		return nil, err
 	}
-	return readTools(ctx, tx, `SELECT id, name, false, program FROM (
-			SELECT t.id::text, t.name, false FROM agent_tools AS g JOIN connected_tools AS t ON t.id = g.tool_id WHERE g.agent_id = $1 AND t.removed_at IS NULL
-			UNION ALL SELECT p.id::text, p.name, true FROM agent_programs AS g JOIN computer_programs AS p ON p.computer_id = g.computer_id AND p.id = g.program_id
+	return readTools(ctx, tx, `SELECT id, name, false, program, problem = ANY ($3) FROM (
+			SELECT t.id::text, t.name, false, t.problem FROM agent_tools AS g JOIN connected_tools AS t ON t.id = g.tool_id WHERE g.agent_id = $1 AND t.removed_at IS NULL
+			UNION ALL SELECT p.id::text, p.name, true, '' FROM agent_programs AS g JOIN computer_programs AS p ON p.computer_id = g.computer_id AND p.id = g.program_id
 			JOIN agents AS a ON a.id = g.agent_id AND a.computer_id = g.computer_id WHERE a.id = $1 AND a.owner_id = $2
-		) AS t (id, name, program) ORDER BY lower(name), id`, agentID, personID)
+		) AS t (id, name, program, problem) ORDER BY lower(name), id`, agentID, personID, connected.NeedOwner)
 }
 
 // isPublic says if everyone in the workspace can see a ticket and its thread.
@@ -55,7 +59,7 @@ func isPublic(ctx context.Context, tx pgx.Tx, workspaceID, ticketID string) (boo
 
 // toolsOf returns what a run's yes was about.
 func toolsOf(ctx context.Context, db querier, runID string) ([]Tool, error) {
-	return readTools(ctx, db, "SELECT tool_id::text, name, taken_away, program FROM run_tools WHERE run_id = $1 ORDER BY lower(name)", runID)
+	return readTools(ctx, db, "SELECT tool_id::text, name, taken_away, program, false FROM run_tools WHERE run_id = $1 ORDER BY lower(name)", runID)
 }
 
 func readTools(ctx context.Context, db querier, sql string, args ...any) ([]Tool, error) {
