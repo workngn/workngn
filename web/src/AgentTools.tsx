@@ -69,9 +69,10 @@ export function AgentTools(props: Props) {
         <section className="agents-users" aria-labelledby={id}>
           <h2 id={id}>Connected tools</h2>
           <p>
-            Owners of {workspace.name} connected these. {agent.name} has them
-            from its next run on, whoever starts it, but not for tickets in
-            private channels. What a tool answers goes to the AI company.
+            Owners of {workspace.name} connected these. {agent.name} has the
+            ones that are on from its next run on, whoever starts it, but not
+            for tickets in private channels. What a tool answers goes to the AI
+            company.
           </p>
           {!result.ok && <Note kind="problem">{result.message}</Note>}
           {rows(connected)}
