@@ -456,7 +456,7 @@ The two never share keys. The key for a coding tool stays on the computer and go
 - Each tool action can be allowed, need approval or be blocked. Actions start as needing approval.
 - They work only on tickets that everyone in the workspace can see.
 - Tools already set up on the computer aren't used unless its owner turns them on.
-- Every tool action appears in the run log. A removed tool is gone for new runs. Runs at work keep it until they end, unless the owner chooses to end that access too.
+- Every tool action appears in the run log. A removed tool is gone for new runs. Runs that already use it keep it until they end, unless the owner chooses to end that access too.
 
 **Skills (F6.8)**
 - A skill is a reusable set of instructions, with optional files, such as "how we write database changes".
