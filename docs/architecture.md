@@ -14,13 +14,13 @@ How the parts fit together today, and where new code goes. [Features](features.m
 +----------------+                     +----------------+         +----------------+
 ```
 
-| Part | Today | Planned |
-|---|---|---|
-| Web page | Sign-up, sign-in, password reset, the app frame, workspaces, their members, computers, agents, invite links, channels and messages with formatting, threads, reactions, unread marks, projects and their tickets, kept current by live updates. Owners can connect AI services and limit what they cost. People can queue runs and review results | Runs with real coding tools |
-| Server | Handles accounts, signing in, password reset by email, workspaces, their members, invite links, channels, messages, threads, reactions, how far each person has read, projects, tickets, connecting computers, preparing agents and who may enter. Sends live updates. Asks AI services to test a key, to summarize a thread or what is new in a channel, or to draft a ticket, and counts what each request costs. Queues runs and keeps their results | Runs with real coding tools |
-| Database | Holds accounts, signed-in browsers, recent attempts, password reset links, new email addresses that aren't confirmed yet, workspaces, their members, invite links, channels, messages, who follows a thread, reactions, how far each person has read, projects, tickets, computers, agents, AI services with their encrypted keys, what they are used for, what each request to them cost, runs, file details and a 7-day list of what changed. [File contents](#how-files-work) live on disk | — |
-| Runner, `cmd/runner` | Connects a person's computer to a workspace with a code, and keeps it online until it is closed or disconnected. Only a runner built with a pretend tool takes runs and reports how they end. A normal build can't start Claude Code | Starts coding agents on a person's computer |
-| Desktop app, `desktop/` | Shows the server's page in its own window on a Mac, Linux or Windows: choose a server, sign in, stay signed in. The page can ask it only for its version and connection status, for a code to connect this computer, to show a number on its icon, and to show a notification. In the app's own window, a person can connect the runner and choose folders, project rules and spending limits. It can update itself from our website, but only once [our update key](desktop.md#updates) exists | — |
+| Part | What it does |
+|---|---|
+| Web page | Sign-up, sign-in, password reset, the app frame, workspaces, their members, computers, agents, invite links, channels, direct messages, messages with formatting, threads, reactions, unread marks, the inbox, search, projects and their tickets, kept current by live updates. Owners can connect AI services and limit what they cost. People can queue runs and review results |
+| Server | Handles accounts, signing in, password reset by email, workspaces, their members, invite links, channels, messages, threads, reactions, how far each person has read, projects, tickets, connecting computers, preparing agents and who may enter. Sends live updates. Asks AI services to test a key, to summarize a thread or what is new in a channel, or to draft a ticket, and counts what each request costs. Connects tools, queues runs and keeps their results |
+| Database | Holds accounts, signed-in browsers, recent attempts, password reset links, new email addresses that aren't confirmed yet, workspaces, their members, invite links, channels, messages, who follows a thread, reactions, how far each person has read, projects, tickets, computers, agents, AI services with their encrypted keys, what they are used for, what each request to them cost, connected tools, skills, the inbox, runs, file details and a 7-day list of what changed. [File contents](#how-files-work) live on disk |
+| Runner, `cmd/runner` | Connects a person's computer to a workspace with a code, and keeps it online until it is closed or disconnected. Manages approved folders and project rules. Only a build with a pretend coding tool takes queued runs. See [how work starts](#how-an-agent-gets-to-work) |
+| Desktop app, `desktop/` | Shows the server's page in its own window on a Mac, Linux or Windows: choose a server, sign in, stay signed in. The page can ask it only for its version and connection status, for a code to connect this computer, to show a number on its icon, and to show a notification. In the app's own window, a person can connect the runner and choose folders, project rules and spending limits. The Mac app can also start [a local server](#workngn-on-one-computer). Updates use [the key for the build channel](desktop.md#updates) |
 
 The page and the server never share code. They share one description of every request, [api/openapi.yaml](../api/openapi.yaml), and the types on both sides are generated from it.
 
@@ -41,21 +41,22 @@ The page asks "are you healthy?" and waits 3 seconds after each answer before as
 
 In the finished program, step 3 is gone: the server sends the page itself, as the next part explains.
 
-Starting up is a separate path: [main.go](../cmd/server/main.go) reads the settings, opens the file folder if configured, calls `net.Listen`, then opens and checks the database before serving requests.
+At startup [main.go](../cmd/server/main.go) reads the settings and calls `net.Listen`. Then `serveOn` checks that the file folder is writable if configured, opens the database and checks its version before serving requests.
 
 ## How the server sends the page
 
-`make build` builds the page into `web/dist` and puts it inside the server, with the Go tag `page` ([built.go](../web/built.go)). Without the tag, as in `make dev` and the Go tests, the server only answers requests. [page.go](../internal/page/page.go) decides what an address gets:
+`make build` builds the page into `web/dist` and puts it inside the server, with the Go tag `page` ([built.go](../web/built.go)). Without the tag, as in `make dev` and the Go tests, the server only answers requests. [page.go](../internal/page/page.go) decides what a GET or HEAD request gets. Other methods outside `/api` get 405 in the built server.
 
 | Address | Answer | How long the browser keeps it |
 |---|---|---|
-| Below `/api` | The request's answer. An unknown address is a 404 in JSON | Never, unless the request says otherwise |
-| Below `/assets` | That file, or a 404 | A year. The name holds a hash of the content, so a changed file has a new name |
-| Everything else, such as `/w/.../c/...` | The page, which then finds out what to show | It asks each time, so an update shows at once |
+| At or below `/api` | The request's answer. An unknown address is a 404 in JSON | Never, unless the request says otherwise |
+| Below `/assets/` | That file with a hash in its name, or a 404 | A year for a file, no storage for errors |
+| `/licenses.txt` | The licenses of bundled software | Revalidate each time |
+| Other page addresses, such as `/w/.../c/...` | The page, which then finds out what to show | It asks each time, so an update shows at once |
 
 - **The page has a strict security policy.** Scripts, styles, pictures, fonts and requests may come only from our own address, and nothing written into the page itself runs. Only a picture may also come from the page's own memory, to show it before it is uploaded. Even if someone slips a script into a message, the browser refuses it. Nobody can show our page inside theirs.
-- **If the page needs something new,** such as pictures from another address, change `Policy` in `page.go` and get it reviewed. The browser test [one-program.spec.ts](../web/e2e/one-program.spec.ts) fails if the policy refuses something the page uses there. `make dev` has no policy, so try new things with `make start` too.
-- **A new type of file** in the build needs a line in `types` in `page.go`. Without it, the server refuses to start and says so.
+- **If the page needs something new,** such as pictures from another address, change `Policy` in [page.go](../internal/page/page.go) and get it reviewed. The browser test [one-program.spec.ts](../web/e2e/one-program.spec.ts) fails if the policy refuses something the page uses there. `make dev` has no policy, so try new things with `make start` too.
+- **A new type of file** in the build needs a line in `types` in [page.go](../internal/page/page.go). Without it, the server refuses to start and says so.
 
 ## The path of one live update
 
@@ -73,7 +74,7 @@ After a lost connection, the page connects again with its last number, and step 
 
 ### A person's own state
 
-What only one person sees, such as what they have read, will change far more often than messages. So it has no numbers, and nobody waits for it. It holds unread marks, the inbox count and change mark, and notification settings. Say Bo reads a channel on his phone, and also has the page open on a laptop:
+What only one person sees, such as what they have read, changes far more often than messages. So it has no numbers, and nobody waits for it. It holds unread marks, the inbox count and change mark, and notification settings. Say Bo reads a channel on his phone, and also has the page open on a laptop:
 
 | Step | Where | What happens |
 |---|---|---|
@@ -103,7 +104,7 @@ A reply is an ordinary message with one more field: the ID of the first message 
 
 - **Reading:** they come along with the messages in the same query, `selectMessages`. So a page of 50 messages needs one query.
 - **Live updates:** a reaction is an ordinary change of its message, and open pages get the whole message again. Doing the same twice records nothing.
-- **Which emoji:** the server accepts only what is in [emoji.txt](../internal/messages/emoji.txt), a list of Unicode's 3,948 emoji. When there are new ones, run `node scripts/emoji.mjs` with a newer Node, and correct the number in its test.
+- **Which emoji:** the server accepts only what is in [emoji.txt](../internal/messages/emoji.txt), a list of Unicode's 3,948 emoji. When there are new ones, run [the emoji script](../scripts/emoji.mjs) with a newer Node, and correct the number in its test.
 - **On the page:** [MessageReactions.tsx](../web/src/MessageReactions.tsx) shows them and offers a few common ones. The styles are in [reactions.css](../web/src/reactions.css), with only values of the [design system](../web/src/design/README.md).
 - **Clicks and answers:** a click shows at once, and the last click on an emoji wins. If a live update about the message came after the click, the page ignores the answer, because the update is newer or brings the same (`change` in [useMessages.ts](../web/src/useMessages.ts)).
 - **Holding still:** `StillView` in [useScrolling.ts](../web/src/useScrolling.ts) keeps the text that someone reads in its place when messages, edits or reactions change something above it. Only a new message takes a person to the end.
@@ -113,7 +114,7 @@ A reply is an ordinary message with one more field: the ID of the first message 
 `read_marks` holds one number for each person and place: they have read everything in it up to that message. A place is a channel or a thread. The number only goes up, so a slow device can't make old messages new again. The code is in [unread.go](../internal/unread/unread.go).
 
 - **What is new:** `Load` finds it for every channel the person is in and every thread they follow, for the person's own state. It looks only at the ends of what they haven't read, so a long history costs nothing.
-- **What doesn't count:** the person's own messages, deleted ones, and everything in archived channels or channels the person can't see. A notice counts for everyone except the person it is about, and a quiet one for nobody.
+- **What doesn't count:** the person's own messages, deleted ones, and everything in archived channels or channels the person can't see. A notice counts for everyone except the person it is about, and a quiet one for nobody. What an agent writes counts for everyone, also for the person who asked it.
 - **Where people start:** whoever joins a channel, or starts to follow a thread, starts from now. The author of a first message is the exception, because the reply that makes them follow it is meant for them.
 - **Who comes back:** someone who was removed and returns also starts from now, everywhere. They still follow their threads in public channels, but the replies sent while they were away count as read. So they start like someone new, without a pile of old news, and hear about the next reply.
 - **Losing a channel:** when someone leaves a channel, is removed from it, or it becomes private, their own state is sent again, without it. If they are added later, they start from now. Only the line that says who added them is new.
@@ -125,7 +126,7 @@ A reply is an ordinary message with one more field: the ID of the first message 
 
 ## What an agent is
 
-An agent is a line in `agents`, and never a person. It has no account, no role and no line in `members`, so no access check lets it in. Only a runner built with a pretend coding tool can start one. The code is in [agents.go](../internal/agents/agents.go).
+An agent is a line in `agents`, and never a person. It has no account, no role and no line in `members`, so no access check lets it in. The code is in [agents.go](../internal/agents/agents.go).
 
 - **Whose it is:** it belongs to one person and is on one of that person's computers. The database refuses any other computer, because the line points to the computer together with its owner and workspace ([00019](../internal/database/migrations/00019_agents.sql)). Only that person can change it. The workspace's owners can't.
 - **Its state** is never stored. The server works it out each time: "online" from the open connection, "needs a computer" when the computer was disconnected. So when a computer comes or goes, open pages load the agents again.
@@ -135,7 +136,7 @@ An agent is a line in `agents`, and never a person. It has no account, no role a
 - **Who may use it:** the owner, and members whom the owner added ([00023](../internal/database/migrations/00023_agent_users.sql)). The page shows them to everyone in the workspace. Someone who is removed from the workspace loses this for good. While an agent is archived, nobody may use it.
 - **A default agent** is each person's own, one for each workspace ([default.go](../internal/agents/default.go)). It comes with the list of agents, only while the person may use the agent. It changes no right, and starts nothing: the page suggests it, and the question before a start stays.
 - **Asking from another package:** `agents.MayUse` in [sharing.go](../internal/agents/sharing.go) answers inside the caller's own step, and locks nothing. Adding and taking back lock the person whom it is about. So the answer stays true until the end of the step, if the caller has locked that person with `members.Lock` and the agent with `FOR SHARE`.
-- **Secrets** are keys that an agent may use at one website, such as one to publish packages. **They are off:** the server never calls `KeepSecrets`, so the requests answer as if they didn't exist, and no page mentions them. No computer can use them yet. The code is in [secrets.go](../internal/agents/secrets.go).
+- **Secrets** are keys that an agent may use at one website, such as one to publish packages. **They are off:** the server never calls `KeepSecrets`, so the requests answer as if they didn't exist, and no page mentions them. The code is in [secrets.go](../internal/agents/secrets.go).
   - Only the agent's owner sees the list and changes it. The workspace's owners can't. No answer, event or log holds a value.
   - A value is encrypted with `SECRETS_KEY` for exactly one workspace, agent, computer, name and website. In any other line of the database, it doesn't open.
   - Archiving or moving the agent, disconnecting its computer, removing its owner and a password reset delete its secrets in the same step. The database refuses to move an agent that still has some ([00060](../internal/database/migrations/00060_agent_secrets.sql)).
@@ -147,32 +148,32 @@ An agent is a line in `agents`, and never a person. It has no account, no role a
 
 ## How a folder is approved
 
-Agents may work on a project only in a copy of a folder that the computer's owner approved. They do that with `workngn-runner allow APP <folder>` on the computer itself. The code is in [folders.go](../internal/runner/folders.go) for the runner, and in [folders.go](../internal/computers/folders.go) for the server.
+Agents may work on a project only in a copy of a folder that the computer's owner approved. They do that with `workngn-runner allow APP <folder>` or in the desktop app on that computer. The code is in [folders.go](../internal/runner/folders.go) for the runner, and in [folders.go](../internal/computers/folders.go) for the server.
 
 - **The computer decides.** Its list is in `folders.json`, beside the computer's key. The server has a copy for the page ([approved_folders](../internal/database/migrations/00027_approved_folders.sql)), with only the last part of each path.
 - **The page can only take away.** Each yes has its own random ID, made by the computer. "Remove" marks that one. The server then sends `folders`, the runner sends its list, and the answer names what to remove. A computer that is offline does the same as soon as it is back. A later yes has another ID, so an old removal can't hit it.
-- **Before every use**, `Runner.Folder` looks at the folder again. It must have the same path without links, and the same two numbers from the system: the folder's and the one of its `.git`. On Windows, only the path counts so far.
+- **Before every use**, `Runner.Folder` looks at the folder again. It must have the same path without links, and the same two numbers from the system: the folder's and the one of its `.git`. On Windows, only the path counts.
 - **Always refused:** a folder that isn't the top of a Git project, one whose Git data lies elsewhere, one that holds the home folder or the runner's settings, or lies in those settings, and one that is, holds or lies in a place for keys, such as `~/.ssh`. The only list of these places is in [keyplaces.go](../internal/runner/keyplaces/keyplaces.go).
 - **A new connection starts empty.** The list belongs to the key of one connection. After disconnecting, it's deleted, and wouldn't count anyway.
 - **Who sees it:** everyone who can see the project. The computer can't name a project that its owner can't see.
 
 ## How mentions and the inbox work
 
-A mention is written into the text as `<@person:ID>`, and `<@channel>` means everyone in the channel. The page shows the name instead. The word before the ID says what kind it is: `<@agent:ID>` names an agent. That is only a name and starts nothing, see "Asking an agent in a channel". The code is in [mentions.go](../internal/messages/mentions.go). `inbox_items` holds one line for each person and thing to know, and its code is in [inbox.go](../internal/inbox/inbox.go).
+A mention is written into the text as `<@person:ID>`, and `<@channel>` addresses the channel. The page shows the name instead. The word before the ID says what kind it is: `<@agent:ID>` names an agent. That is only a name and starts nothing, see "Asking an agent in a channel". The code is in [mentions.go](../internal/messages/mentions.go). `inbox_items` holds one line for each person and thing to know, and its code is in [inbox.go](../internal/inbox/inbox.go).
 
-- **Who is told:** only people who can see the channel, and never the writer. In a public channel, that includes people who aren't in it. The answer to the writer names the mentioned people who weren't told (`unreached`).
+- **Who is told.** A personal mention can reach anyone who can see the channel, including a nonmember of a public channel. `<@channel>` reaches channel members except those who muted it. Muting keeps personal mentions and replies to followed threads. The writer gets no item and sees who could not be reached (`unreached`).
 - **Once for each message:** a reply that also mentions a follower is one item, a mention. Sending again after a lost answer adds nothing, because the items are saved together with the message.
 - **Following:** a mention by name makes the person follow the thread, unless they stopped before. `<@channel>` doesn't.
-- **Editing:** whoever is newly mentioned is told. Who isn't mentioned any more loses the item, or keeps it as a reply if they follow the thread. Nobody is told twice: an item that is done stays done, also if the mention goes and comes back.
-- **Deleting** a message ends its mentions and replies in every inbox.
+- **Editing.** A new mention notifies the person. When a mention disappears, `Unmention` in [inbox.go](../internal/inbox/inbox.go) drops the open item unless it still counts as a direct message, a channel message for someone who wants all messages, or a reply to a followed thread. Completed items stay done.
+- **Deleting** a message ends its mention, reply, direct and channel message items in every inbox.
 - **Losing a channel** ends its items in the same step, done ones too, through `LoseChannel`. Reading the inbox asks `visible_channels` again. Whoever is removed from the workspace comes back to an empty inbox.
 - **Tickets:** whoever is given a ticket gets the item `ticket_assigned`, unless they took it themselves. It ends when the ticket isn't theirs any more, and is marked as done when the ticket is done or cancelled. Whoever created a ticket gets `ticket_finished` when somebody else finishes or cancels it, until it's open again. A ticket can have its thread in another channel than its project, so an item can name two channels, and losing either one ends it. The inbox keeps no copy of the title, because somebody may have changed one that said too much. The server adds it when the inbox is read. The code is in [assigned.go](../internal/tickets/assigned.go).
 - **Done:** people mark items as done, one by one or all up to the newest one they saw. Reading a thread also clears its replies, but not its mentions. Done items can come back for 30 days, and then they are deleted.
-- **One row for several items:** the direct messages of a conversation, and the mentions and replies of a thread. The items stay separate in the database, and `row` in `inbox.go` puts them together for the list, for the number and for marking as done. `first` in the answer is the oldest message that the person hasn't read.
+- **One row for several items:** the direct messages of a conversation, and the mentions and replies of a thread. The items stay separate in the database, and `row` in [inbox.go](../internal/inbox/inbox.go) puts them together for the list, for the number and for marking as done. `first` in the answer is the oldest message that the person hasn't read.
 - **Clearing is undone by its moment:** everything cleared together has the same `done_at`. The answer names it, and sending it back opens exactly those items again.
 - **Mentions in the menu:** each unread place has the number of its newest message that mentions the person and is still open in their inbox. The page compares it with how far they have read.
 - **Decided by oneself:** whoever changes the status of a ticket, also by accepting a result, has the ends of its runs marked as done through `Settle`. Only their own items change.
-- **Order of locks:** items come last of all, even after the workspace's counter. A change to other people's items takes the counter first, and the functions in `inbox.go` do that themselves. People change their own items without the counter, and lock nothing afterwards. Several items of one person are always locked in the order of their IDs. This way, someone who is being removed can't keep an item that was added at the same moment.
+- **Order of locks:** items come last of all, even after the workspace's counter. A change to other people's items takes the counter first, and the functions in [inbox.go](../internal/inbox/inbox.go) do that themselves. People change their own items without the counter, and lock nothing afterwards. Several items of one person are always locked in the order of their IDs. This way, someone who is being removed can't keep an item that was added at the same moment.
 - **Live:** the person's own state has the number of open items, and a mark that changes whenever the list does. The page then loads the list. So the state stays small, however full the inbox is.
 - **The page** ([InboxPage.tsx](../web/src/InboxPage.tsx)) moves nothing that the person is reading. New items wait behind a button, and done ones stay in their place until the person leaves, so a mistake can be taken back. Clearing goes up to the newest item on the page. After a change, the page loads the list again down to its last row, so it also learns what was done further down on another device. How a new list and the one on the page come together is in [inbox.ts](../web/src/inbox.ts).
 - **Ordinary notices** mention nobody and put nothing into an inbox, because anyone can choose any name. The end of an agent's run reaches the inbox in its own way, see [How an agent gets to work](#how-an-agent-gets-to-work).
@@ -201,16 +202,29 @@ A coding agent never works in a person's own folder. [copies.go](../internal/run
 
 ## Asking an agent in a channel
 
-A new message can ask an agent. This is off until the computer's owner switches it on for a project, and then the runner says so with the approved folder. The code is in [internal/answers](../internal/answers/answers.go), and each question is a line in `agent_answers`, never a run.
+Channel questions are off in the standard runner. The project rules have a field for answers, but neither the terminal nor the app offers it. The server keeps each question in `agent_answers`, separate from runs ([answers.go](../internal/answers/answers.go)).
 
 1. **The page asks who can answer** (`Offers`). If nobody has switched answers on for a project of this channel, the list is empty and the page shows nothing. Otherwise [asking.ts](../web/src/asking.ts) says before sending who answers, where and for how much at most, or why not.
 2. **Sending is the yes.** The message carries `ask` with the agent, the project and the computer that the person saw. The server saves both in one step, or refuses both. A name typed into a text asks nobody, and neither does an edit.
-3. **The computer takes the question** (`Take`), one at a time. Until it has ended that one, it gets the same again. It gets up to 40,000 characters of the thread ending with the question. Earlier agent answers count, but other notices stay out.
+3. **The computer takes the question** (`Take` in [take.go](../internal/answers/take.go)), one at a time. Until it has ended that one, it gets the same again. It gets up to 40,000 characters of the thread ending with the question. Earlier agent answers count, but other notices stay out.
 4. **The answer comes back** (`End`). `Place.PostAnswer` in [messages](../internal/messages/answers.go) makes it a reply. Names in it call nobody. The reply counts as unread for followers. Only the person who asked gets an inbox item.
 
-**Everyone in the channel reads the answer,** so `problem` in answers.go checks the same things at the question, at the taking and before posting: the person who asked and the computer's owner see the channel, the channel is the project's home, the folder is still approved with answers on, and the person may use the agent. Before posting, `hold` locks all of that, so nobody can leave the channel in between. If something is missing, the answer is thrown away, and only its cost is kept. A waiting question ends after an hour, and a taken one after 10 minutes.
+**Everyone in the channel reads the answer,** so `problem` in [answers.go](../internal/answers/answers.go) checks the same things at the question, at the taking and before posting: the person who asked and the computer's owner see the channel, the channel is the project's home, the folder is still approved with answers on, and the person may use the agent. Before posting, `hold` locks all of that, so nobody can leave the channel in between. If something is missing, the answer is thrown away, and only its cost is kept. A waiting question ends after an hour, and a taken one after 10 minutes.
 
 **Who may delete an answer:** the person who asked, the agent's owner and the workspace's owners. Nobody can edit it. The page shows its links as text, because nobody checked them.
+
+### How an agent answers a question from a channel
+
+The runner requires a starting branch and permission to answer in the project rules. The code is in [answering.go](../internal/runner/answering.go) for one answer, and in [answers_work.go](../internal/runner/answers_work.go) for fetching and sending.
+
+- **What the agent gets:** the thread, and the files of the last commit on the branch in the rules, in a new folder ([reading.go](../internal/runner/copies/reading.go)). Files that aren't in the commit aren't there, and neither are Git's data and files that usually hold keys. A link becomes a small file with its target as text, so it opens nothing.
+- **What it can do:** `Read`, `Glob` and `Grep`. If Claude Code names or uses any other tool, or looks outside of the folder, it is ended and the answer is thrown away.
+- **The rules are asked again and again:** before the server is asked, before the agent starts, while it works, and right before the answer is sent. After a no, the server gets the cost and no text.
+- **If a program of an answer may still work,** nothing else starts on this computer, neither a run nor an answer.
+- **Limits:** 5 minutes and US$1 for an answer, US$10 a day for all of them. An answer goes before waiting runs, but never beside a run.
+- **After a crash,** the server hands the same question out again. The computer has already counted what it may have cost, so it says that there is no answer and pays nothing more.
+- **The server never gets an error's text,** only one word, because an error can name a path.
+- **What only a real run can show:** whether Claude Code's three tools really can't leave the folder. The sandbox covers only commands. Our own second look sees what the agent asked for, not what the tool then did. All tests use a pretend Claude Code. A real run must come before answers are switched on.
 
 ## What agents may cost in a day
 
@@ -225,25 +239,27 @@ All runs on a computer together may cost an estimated US$50 a day. That is the u
 
 ## How a run's log is kept
 
-A separate package can save a run's events on disk before sending them. [journal.go](../internal/runner/journal/journal.go) does the writing. Nothing calls it yet: runs use the simpler one in [internal/runner/journal.go](../internal/runner/journal.go), which keeps the lines only in memory.
+**Runs keep unsent lines in memory.** [journal.go](../internal/runner/journal.go) counts the lines and sends them about once a second. It retries after a lost connection and sends the rest before it tells the end. It drops a group of lines if the server replies `not_found` or `invalid_request`. [log.go](../internal/runs/log.go) saves each number once, up to 10 MB for a run. An open log on the page asks for new lines every 2 seconds, and each time the server checks that the person can still see the ticket. After 90 days, the log and the agent's text are deleted. If the runner itself crashes, lines that it hasn't sent yet are lost.
+
+The separate [disk journal](../internal/runner/journal/journal.go) has its own recovery protocol. The runner does not use it for live runs.
 
 - **The order:** `Open`, then `Append` for each event. `Next` gives the next group to send, and `Confirmed` remembers what the server has. Only one can have the log of a run open.
 - **A number always means the same event,** so sending twice changes nothing. A half line from a killed runner is cut off, and its number is free, because nobody was told about it. A damaged line keeps its number and becomes a note. `Next` waits until the events are safe from a power cut before it hands them out.
 - **`Resume` comes first on every connection,** with the highest number that the server has. The highest number that was handed out is saved in a file of its own before `Next` returns, so a log that lost its end goes on behind it, also after several restarts. If that file is lost too, the log goes on behind the server's number. Then it rather stores an event twice, under a note, than loses it.
 - **What the server can't keep is replaced:** broken UTF-8 and the zero character. Otherwise one event would hold up all others. An event that can't be read counts as damaged after three tries.
-- **It never stops a run.** The log ends at 10 MB with a note. If the disk is full, `Append` returns an error, and the run goes on. The next event that fits comes after a note that says how many are missing. `State` shows the problem at once. If the runner is killed before that note, nothing in the log tells about them.
+- **Size and write errors.** The log ends at 10 MB with a note. If the disk is full, `Append` returns an error, and the caller can continue. The next event that fits comes after a note that says how many are missing. `State` shows the problem at once. If the runner is killed before that note, nothing in the log tells about them.
 - **Removing:** `Remove` for one run, and `RemoveOlder` for all whose last event is older than a time. Both also delete what the server doesn't have yet.
 
 ## Whether a computer is ready for agents
 
-Agents need Git and Claude Code on the computer. The runner looks when it goes online, and when the computer's owner clicks "Check again" on the Computers page. The code is in [check.go](../internal/runner/check.go) for the runner, and in [tools.go](../internal/computers/tools.go) for the server.
+Agents need Git and their chosen coding tool on the computer. The runner looks when it goes online, and when the computer's owner clicks "Check again" on the Computers page. The code is in [check.go](../internal/runner/check.go) for the runner, and in [tools.go](../internal/computers/tools.go) for the server.
 
-- **What is started:** `git --version`. The runner asks Claude Code for `--version` only if this build may start it. Otherwise it reports `found` when the program is there. Codex and OpenCode are only looked for and never started, because agents can't use them yet. A runner with Codex switched on also starts `codex --version`, and one with OpenCode switched on and an AI service for it `opencode --version` and `srt --version`. On a Mac without Apple's tools, starting `git` would open a window that offers to install them. So the runner asks `xcode-select -p` first, and then starts Apple's real Git. Each program gets 20 seconds and a helper that ends it, together with everything it started ([programs.go](../internal/runner/programs/programs.go)).
+- **What is started:** `git --version`. The runner asks Claude Code for `--version` only if this build may start it. Otherwise it reports `found` when the program is there. With the corresponding tool enabled, the runner checks Codex's version, OpenCode's if a service is configured, and Kimi's if a key is available. OpenCode and Kimi also require Sandbox Runtime. On a Mac without Apple's tools, starting `git` would open a window that offers to install them. So the runner asks `xcode-select -p` first, and then starts Apple's real Git. Each program gets 20 seconds and a helper that ends it, together with everything it started ([programs.go](../internal/runner/programs/programs.go)).
 - **What the server gets:** one fixed word for Git ([computer_tools](../internal/database/migrations/00032_computer_tools.sql)), its version if it is too old, and for each coding tool a fixed word, its version, and whether there is a key ([computer_coding_tools](../internal/database/migrations/00048_computer_coding_tools.sql)). An older runner says it only for Claude Code. The server refuses everything else, and adds the time. What a program printed never leaves the runner, not even in an error.
-- **Other AI programs** that we know, such as Kimi and the apps ChatGPT and Claude, are only named to the person at the computer ([others.go](../internal/runner/others.go)). We look whether a file with the right name is there, and open or start nothing. The server never hears of them, because they say something about the person.
+- **Other AI programs** that we know, including ChatGPT, the Claude app and Kimi when its adapter is off, are only named to the person at the computer ([others.go](../internal/runner/others.go)). We look whether a file with the right name is there, and open or start nothing. The server never hears of them, because they say something about the person.
 - **Unknown is never ready.** This covers no answer, a strange answer, and a runner that wasn't built to start the real Claude Code.
-- **An agent's coding tool** is a field of the agent. Claude Code is always possible. Codex and OpenCode are possible only on a computer that says they're `ready` there, which no released runner says (`canUse` in [agents.go](../internal/agents/agents.go)). The form shows all three, and what isn't possible can't be chosen.
-- **These checks are for the page.** `startWork` in [work.go](../internal/runner/work.go) checks `tool.Pretend` before asking for work. [events.go](../internal/runner/claude/events.go) checks the version Claude Code reports at the start.
+- **Choosing an agent's tool.** [agents.go](../internal/agents/agents.go) checks `canUse`. A tool reported as disconnected is refused. Claude Code needs no readiness report. Codex, OpenCode and Kimi must be `ready`. [AgentForm.tsx](../web/src/AgentForm.tsx) also shows Kimi when it needs connecting or the agent already uses it.
+- [events.go](../internal/runner/claude/events.go) checks the version Claude Code reports at startup. [Taking work](#how-an-agent-gets-to-work) has a separate check.
 - **"Before this agent can work"** on the agent's page lists what is missing, in the order in which someone does it: a computer, online, the programs, a folder, a key. The page works it out from the computers and the approved folders ([beforeWork.ts](../web/src/beforeWork.ts)), so the server has no answer of its own. Only the agent's owner sees the steps. Others read that something is missing, but not about folders, because a folder may belong to a project that they can't see. A runner that can't keep a key adds no step for it.
 - **At most one check in 5 seconds.** An earlier question waits.
 - **Programs that an app can't find:** the runner adds `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin` to its list of program folders when it starts, and nvm's newest folder that has Claude Code, because an app that wasn't started from a terminal doesn't know them.
@@ -252,7 +268,7 @@ Agents need Git and Claude Code on the computer. The runner looks when it goes o
 
 Each person uses their own key from Anthropic. The code is in [key.go](../internal/runner/key.go) and [apikey.go](../internal/runner/apikey/apikey.go).
 
-- **There is no real place for it yet**, so no normal runner can keep a key, and says so. Two places are possible: the Mac's Keychain, or a file beside the computer's own key. The [first real runs](../internal/runner/claude/firstruns/README.md) must show which one an agent can't read. Each will be an `apikey.Place`. Tests use one in memory.
+- **Storage.** The standard runner has no `apikey.Place` for saving a key and reports `unsupported`. Tests use an in-memory store. The [standalone trials](../internal/runner/claude/firstruns/README.md) cover storage on a Mac.
 - **It never leaves the computer**, except to Anthropic. The server only hears `there`, `missing`, `unknown` or `unsupported`. No message, error or log contains it.
 - **How it gets there:** the person types it after `workngn-runner key`, where it stays invisible, or in the Mac app's own window, which answers the runner's `keyQuestion` ([key.rs](../desktop/src/key.rs)). The app offers this only if `check` says that the runner has a place for a key. A key in a command or from another program is refused, because the shell would remember it.
 - **What we check:** its form, so nothing in it can become an order for another program. A key pasted in more than one line is refused, because its first line can look like a whole one. After saving, the runner reads it again.
@@ -261,16 +277,16 @@ Each person uses their own key from Anthropic. The code is in [key.go](../intern
 
 **A second key, of OpenAI or Google, is only for OpenCode** ([company_key.go](../internal/runner/company_key.go), [company.go](../internal/runner/apikey/company.go)). Only a runner that may start OpenCode has the command for it: `opencode key openai`, `opencode key google` or `opencode key --delete`.
 
-**A key of Moonshot AI is only for Kimi,** and has a place of its own, so somebody can have it beside one of OpenAI for OpenCode. Its form refuses other companies' newer keys, and those of the Kimi subscription that name it: the subscription has no price for a request, so there would be no cost limit. `kimi key` says first that what is sent may be used for training. In the app, the same window as for Claude Code's key asks for it, with the runner's text for Kimi. The command exists only in a runner built with `tool.kimi=on` ([real.go](../internal/runner/tool/real.go)), which no release is.
+**A key of Moonshot AI is only for Kimi,** and has a place of its own, so somebody can have it beside one of OpenAI for OpenCode. Its form refuses other companies' newer keys, and those of the Kimi subscription that name it: the subscription has no price for a request, so there would be no cost limit. `kimi key` says first that what is sent may be used for training. In the app, the same window as for Claude Code's key asks for it, with the runner's text for Kimi.
 
-- **It lies in a place of its own,** and there is no real one yet either. When there is one, it needs two names, one for each key. The company's name and the key are saved as one text, so a key never stands beside the wrong name, also if something fails while it's replaced.
+- **Separate stores.** Claude Code, OpenCode and Kimi have separate key stores. The standard runner supplies none. The company's name and the key are saved as one text, so a key never stands beside the wrong name, also if something fails while it's replaced.
 - **Each company gets only its own key.** `keyFor` in [coding.go](../internal/runner/coding.go) compares the company of the address with that of the key, right before each start. If they differ, nothing starts. The key for Claude Code is never asked for here.
 - **It's in no start settings and no arguments,** because on a Mac every program of the person can read those of the others. Only the runner has it in memory, and its relay adds it to each request. In the tests, every pretend program refuses to start if it finds the key there.
 - **It counts as a known key** for the checks that keep keys out of saved work, changed lines and the log. If the place can't be read, no work is saved on the branch until it can.
 
 ## How the desktop app talks to the runner
 
-The desktop app starts the same runner program with `--app` right after the command. The runner accepts `connect <address>`, `run`, `status`, `allow <prefix> <folder>`, `folders`, `forbid <prefix>`, `rules <prefix>` for a project, `rules` for the computer's limits, `check`, `coding-tools` with nothing, `connect [name]` or `disconnect <name>` after it, `key` or `key --delete`, and `opencode` or `opencode --delete` if it can start OpenCode. Then the runner writes messages instead of sentences, one JSON object on each line, and reads the answers in the same way. The code is in [app.go](../internal/runner/app.go).
+The desktop app starts the same runner program with `--app` right after the command. The runner accepts `connect <address>`, `run`, `status`, `allow <prefix> <folder>`, `folders`, `forbid <prefix>`, `rules <prefix>` for a project, `rules` for the computer's limits, `check`, `coding-tools` with nothing, `connect [name]` or `disconnect <name>` after it, `key` or `key --delete`, `opencode` or `opencode --delete` if it can start OpenCode, and `kimi key` or `kimi key --delete` when Kimi is enabled. Then the runner writes messages instead of sentences, one JSON object on each line, and reads the answers in the same way. The code is in [app.go](../internal/runner/app.go).
 
 | From the runner | Fields |
 |---|---|
@@ -292,25 +308,25 @@ The desktop app starts the same runner program with `--app` right after the comm
 | `codingTools`, only for `coding-tools` | `list`, each with `tool`, `name`, `state`, `version`, `connected` and `problem` (why agents can't use it now, or empty), and `others` as in `tools` |
 | `codingToolQuestion`: may agents use this one? | `tool`, `name`, `version`, `risks` and `problem`. "Connect all" sends one after the other, each after the answer to the one before |
 | `keyQuestion`: the person's API key, after `key` or `kimi key` | `saved` (whether there is one, as `key` above), and `text`, which the window must show |
-| `ended`, always the last line except after a successful `status` | `reason`, and `text` for people |
+| `ended`, the last line except after a successful `status` | `reason`, and `text` for people |
 
-- **To the runner:** `{"kind":"answer","yes":true}` and `{"kind":"stop"}`. An answer counts only while a question waits. Anything but `true` is a no. The app sends edited `rules` or `limits`, or a `service`, under a field of the same name. Sending valid limits saves them. After `keyQuestion`: `{"kind":"key","key":"…"}`, or an empty key if the person changed their mind. The longest key has 213 characters. The app keeps no copy and writes it into no log.
+- **To the runner:** `{"kind":"answer","yes":true}` and `{"kind":"stop"}`. An answer counts only while a question waits. Anything but `true` is a no. The app sends edited `rules` or `limits`, or a `service`, under a field of the same name. Sending valid limits saves them. After `keyQuestion`: `{"kind":"key","key":"…"}`, or an empty key if the person changed their mind. The runner checks the format for each provider. The app keeps no copy and writes it into no log.
 - **A yes replaces only what was shown.** Rules and limits can change in another window at any time. So the runner compares under its lock, right before it saves. If something else counts by now, it saves nothing. The app's fields keep what the person typed, and take the new value where they had left the old one. The terminal ends with a sentence instead.
-- **What only the app can do:** `forbid`, `key --delete`, `coding-tools disconnect` and `opencode --delete` don't ask. The app asks before each. The person starts `allow` in the app's own window, and picks both the project and the folder there. A page names neither. The window shows the whole question, and says that the project's own scripts can run with the person's rights.
+- **Confirming changes in the app:** `forbid`, `key --delete`, `coding-tools disconnect`, `kimi key --delete` and `opencode --delete` don't ask. The app asks before each. The person starts `allow` in the app's own window, and picks both the project and the folder there. A page names neither. The window shows the whole question, and says that the project's own scripts can run with the person's rights.
 - **Why it ended:** `done` (then `text` also says what didn't work, such as a server that didn't hear of it), `badFolder`, `badKey`, `noPlace` (this runner can't keep a key), `stopped`, `refused`, `codeExpired`, `notConnected`, `alreadyConnected`, `unfinished`, `alreadyOpen`, `disconnected`, `takenOver`, `unsupported` (agents can't work on this system at all, such as Windows), `wrongVersion` or `error`. After `unfinished`, `status` says which server to connect to again.
 - **If the app crashes**, the pipe closes. That counts as `stop`, so the runner still tells the server, and ends by itself.
 - **The app is only a window.** The runner makes and keeps the computer's key, and no message from it contains any key.
-- **More kinds and fields will come.** Both sides ignore what they don't know.
+- Both sides ignore unknown kinds and fields.
 
 ## How files work
 
 The code is in [files.go](../internal/files/files.go), and the requests are in [files.go](../internal/httpapi/files.go) of `httpapi`. `files` has a line for each file, and its content is in the folder `FILES_FOLDER`, under the file's ID. Only [folder.go](../internal/files/folder.go) knows about the folder, so another kind of storage can replace it.
 
 - **Two steps:** the page uploads each file and gets an ID. A message or reply then takes up to 10 of those IDs, and only unsent files of the same person.
-- **Who can open one:** whoever can see its message at that moment, by the rule in "Who can see a channel". An unsent file is only for its uploader. Everyone else gets the same answer as for a file that doesn't exist, so a copied link gives nothing away. The browser may keep a copy, but must ask again each time before it shows it.
+- **Who can open one:** whoever can see its message at that moment, by the rule in "Who can see a channel". An unsent file is only for its uploader. Everyone else gets the same answer as for a file that doesn't exist, so a copied link gives nothing away. API responses use `Cache-Control: no-store`. The file ID serves as the `ETag` so an interrupted download can resume.
 - **Nothing uploaded runs in our site:** the server looks at the content, never at the name. PNG, JPEG, GIF, WebP and PDF may open in the browser. Everything else, web pages and SVG included, is only downloaded. A PDF only opens in its own tab, never inside our page, because its script could ask for a password there. If you add a type, make sure that it can't contain a script.
 - **The size of a picture** comes with it, as people see it, so the page can keep its place free. [pictures.go](../internal/files/pictures.go) reads it from the header and never unpacks the picture. A picture without a usable size is only downloaded.
-- **A picture forgets its place:** after the upload and before anyone can open the file, [place.go](../internal/files/place.go) writes zeros or spaces over the place where it was taken. The file keeps its length and nothing in it moves, so a damaged or unusual picture is never cut. What it can't read, it doesn't change. [features.md](features.md) says which files are covered. Files from before this came stay as they are.
+- **A picture forgets its place:** after the upload and before anyone can open the file, [place.go](../internal/files/place.go) writes zeros or spaces over the place where it was taken. The file keeps its length and nothing in it moves, so a damaged or unusual picture is never cut. What it can't read, it doesn't change. [features.md](features.md) says which files are covered. The check runs only on upload.
 - **Nothing is left over:** the line is written before the content, and deleted after it. Deleting a message closes its files in the same step, and then deletes the contents. If that fails, the hourly clean-up does it. It also deletes uploads that nobody sent within a day. Someone who is removed from the workspace loses their unsent files, and what they sent stays.
 - **The limit:** an upload counts from its start, with the size that the browser announced. So many at once can't pass the limit together. Each person can have 20 unsent files. After that, those older than an hour give way.
 - **A message can have files and no text.** Whatever shows or sends on a message's text must also use the names of its files. A summary gets the names, never the contents.
@@ -371,7 +387,7 @@ One small function in the database decides: `visible_channels`, in [00025](../in
 ## How an agent gets to work
 
 1. **A person gives the ticket to an agent, and it's in Todo.** Which one comes last doesn't matter. [change.go](../internal/tickets/change.go) then asks [runs.go](../internal/runs/runs.go) to start a run in the same transaction, so there is never a ticket in Todo with a lost run. Changing the agent stops its run. Leaving Todo stops a waiting run. A working run continues when the ticket moves to In progress and stops if it moves to another status outside Todo.
-2. **The computer asks for work.** [work.go](../internal/runner/work.go) asks every 30 seconds, and at once when the server says that there is something. It saves a claim ID first and reuses it after a lost answer. It confirms an open run with the server before starting it.
+2. **The computer asks for work.** `startWork` in [work.go](../internal/runner/work.go) starts polling only when `tool.Pretend` names a program. It asks every 30 seconds, and at once when the server says that there is something. It saves a claim ID first and reuses it after a lost answer. It confirms an open run with the server before starting it.
 3. **It writes the run down, and then starts it.** After a crash, it reports the saved pause if there is one. Otherwise it reports an unfinished stretch as interrupted. It never starts the same stretch twice.
 4. **The page hears about it as about any change of a ticket,** and loads the runs again. So nobody outside a private channel notices them.
 
@@ -400,7 +416,7 @@ One small function in the database decides: `visible_channels`, in [00025](../in
 - **A linked ticket** goes along only if every private channel that it needs is one that this ticket needs too, see `SeenByAll` in [links.go](../internal/tickets/links.go). So everyone who can see this ticket can see the other one, also people who come later. This is asked again when a computer takes the run and each time someone reads the text. The starter's own rights aren't enough, because others read the text and the log.
 - **The project's file** has the name that the coding tool gives, see `ProjectFiles` in [tool.go](../internal/runner/tool/tool.go). [first.go](../internal/runner/copies/first.go) reads it from the commit where the ticket's first run began, so an agent can't write rules for the next one. The runner hides secrets, saves the text on the server, and only then gives the same text to the agent. If saving fails, the agent starts without it, and the log says so.
 
-**The log** goes the same way. [journal.go](../internal/runner/journal.go) counts the lines and sends them about once a second. It retries after a lost connection and sends the rest before it tells the end. It drops a group of lines if the server replies `not_found` or `invalid_request`. [log.go](../internal/runs/log.go) saves each number once, up to 10 MB for a run. An open log on the page asks for new lines every 2 seconds, and each time the server checks that the person can still see the ticket. After 90 days, the log and the agent's text are deleted. If the runner itself crashes, lines that it hasn't sent yet are lost.
+[How a run's log is kept](#how-a-runs-log-is-kept) covers delivery, retries and retention.
 
 **The summary** is what people read first. `judge` in [working.go](../internal/runner/tool/working.go) takes the agent's last message, and `Did` counts the commands that really ran, how each ended the last time, and whether files changed after the last one. So the page can show the agent's words and what its computer saw apart from each other. The summary travels with the run's end, is saved in `runs.summary`, and stays when the log is deleted. The server cuts a text that is too long and never refuses it, because a refused end would leave the run open.
 
@@ -479,7 +495,7 @@ Only a real run can show if Claude Code starts our program before its first mess
 
 ## What every coding tool has in common
 
-The runner gets Claude Code from `Runner.claude` in [check.go](../internal/runner/check.go) and works with it through [tool](../internal/runner/tool/tool.go): a `Job` goes in, events come out, and an `End` says how it went. Claude Code is the first tool, in [claude](../internal/runner/claude/claude.go).
+[coding.go](../internal/runner/coding.go) selects an adapter with `codingFor`. Each implements [tool](../internal/runner/tool/tool.go). A `Job` goes in, events come out, and an `End` says how it went. [Claude Code](../internal/runner/claude/claude.go) is the default.
 
 - **In `tool`:** the check that this program may only start a pretend tool, the limits for time, programs and text, stopping, messages to a working agent, hiding secrets, the agent's question, and the decision how a run ended.
 - **In a tool's package:** its arguments and settings, which folders and commands they open, how its messages become events, and the check of what it loaded. If something is different from the job, it calls `Wrong`, and the program ends at once.
@@ -488,7 +504,7 @@ The runner gets Claude Code from `Runner.claude` in [check.go](../internal/runne
 
 ## Which model an agent uses
 
-An agent has a model and a thinking level. Empty means the coding tool's own choice. The names are in [models.go](../internal/models/models.go).
+[models.go](../internal/models/models.go) checks the model and thinking level. Claude Code and Codex support levels. OpenCode uses the service and model selected on the computer. Codex and Kimi use fixed lists of models. Empty fields leave the choice to the adapter.
 
 - **What can be chosen for Claude Code:** `fable`, `opus`, `sonnet` and `haiku`, which Claude Code documents, or a full name that begins with `claude-`. Names such as `best` are refused, because they could be any model. The name becomes an argument of a program, so nothing else gets through.
 - **For one run,** the question before the start shows both, and the person can change them. A full name is only there if it's the agent's, because its owner typed it. The run keeps what was said yes to, also after a pause.
@@ -500,10 +516,10 @@ An agent has a model and a thinking level. Empty means the coding tool's own cho
 Each coding tool means another company that reads the project, another key and other prices. So the owner of a computer connects each one there, with a question of its own: `workngn-runner coding-tools connect`. The code is in [coding_tools.go](../internal/runner/coding_tools.go).
 
 - **Only on the computer:** the choice is in `coding-tools.json` in the runner's folder, for all projects.
-- **Without a choice, only Claude Code is connected,** as on every computer from before. If the file can't be read, no agent starts.
+- **Without a choice, only Claude Code is connected.** If the file can't be read, no agent starts.
 - **The runner looks before each start:** when it gets a run, also one that goes on after an answer, and again right before the tool starts, because preparing a copy can take minutes. An answer in a channel needs Claude Code to be connected. A run that isn't allowed ends with the reason.
 - **In the desktop app,** the same choice is under "This Computer…", "Check programs" and "Coding tools". The app shows the runner's list and questions, and has no rules of its own.
-- **Connecting opens no project.** Codex and OpenCode still need a yes in the rules of each one.
+- **Three separate checks.** [real.go](../internal/runner/tool/real.go) has independent build switches for Codex, OpenCode and Kimi. Each also needs a connection on the computer and approval in the project rules. No release enables them.
 - **Disconnecting** stops new starts. A run that already works goes on, and a key stays saved.
 - **The server hears it with the check of the computer,** and again when the choice changes while it's online. An agent can't get a tool that isn't connected, and keeps the one that it has. This is only for the page: the runner still decides. An older runner says nothing, which is stored as unknown, and nothing changes there. An older server refuses the new word, so the runner sends the answer again without it.
 - **A connected tool stays connected** if its program is gone or too old. The list says what is wrong, and nothing switches to another tool.
@@ -598,44 +614,27 @@ Nothing can start Kimi yet, and no release may before its first runs with the re
 - **The relay is the one of OpenCode.** It sends requests only to the Kimi Open Platform for the whole world, and only for a model in our list of prices.
 - **The cost:** Moonshot AI keeps repeated text for five minutes at the normal price of reading. An hour costs twice as much, so the relay leaves out that wish of a request. Text that it reads again costs a tenth, and we count it in full. So our number can be too high, as with the other companies.
 
-## How an agent answers a question from a channel
-
-This is off. A computer answers only for projects with `"answers": true` and a starting branch in their rules, and no command asks for that yet, because it isn't decided whether an answer may quote code in a channel. What the server does is in "Asking an agent in a channel". The code is in [answering.go](../internal/runner/answering.go) for one answer, and in [answers_work.go](../internal/runner/answers_work.go) for fetching and sending.
-
-- **What the agent gets:** the thread, and the files of the last commit on the branch in the rules, in a new folder ([reading.go](../internal/runner/copies/reading.go)). Files that aren't in the commit aren't there, and neither are Git's data and files that usually hold keys. A link becomes a small file with its target as text, so it opens nothing.
-- **What it can do:** `Read`, `Glob` and `Grep`. If Claude Code names or uses any other tool, or looks outside of the folder, it is ended and the answer is thrown away.
-- **The rules are asked again and again:** before the server is asked, before the agent starts, while it works, and right before the answer is sent. After a no, the server gets the cost and no text.
-- **If a program of an answer may still work,** nothing else starts on this computer, neither a run nor an answer.
-- **Limits:** 5 minutes and US$1 for an answer, US$10 a day for all of them. An answer goes before waiting runs, but never beside a run.
-- **After a crash,** the server hands the same question out again. The computer has already counted what it may have cost, so it says that there is no answer and pays nothing more.
-- **The server never gets an error's text,** only one word, because an error can name a path.
-- **What only a real run can show:** whether Claude Code's three tools really can't leave the folder. The sandbox covers only commands. Our own second look sees what the agent asked for, not what the tool then did. All tests use a pretend Claude Code. A real run must come before answers are switched on.
-
 ## How the programs of a run end
 
-An agent starts other programs, and those must not go on when the run is over. [process.go](../internal/runner/process/process.go) takes care of that. The runner calls it through `Launch` in [working.go](../internal/runner/tool/working.go), so far only with a pretend Claude Code.
+An agent starts other programs, and those must not go on when the run is over. [process.go](../internal/runner/process/process.go) takes care of that. The runner calls it through `Launch` in [working.go](../internal/runner/tool/working.go).
 
-- **A helper stands in between.** The runner starts itself a second time, and only this helper starts Claude Code. If the runner dies, the helper ends the run. If the helper dies or doesn't answer, the runner does it. If both are gone, `CleanUp` does it at the next start, from a list on disk.
+- **A helper stands in between.** The runner starts itself a second time, and only this helper starts the coding tool. If the runner dies, the helper ends the run. If the helper dies or doesn't answer, the runner does it. If both are gone, `CleanUp` does it at the next start, from a list on disk.
 - **We end a program only with proof that it belongs to the run:** its parent, also one that has ended since, the run's label in its environment, or its group or session. A group or session only counts while someone we know lives in it or was there at the last check less than five seconds ago, because the system gives its number out again later. So an old list on disk proves nothing about it.
 - **A second lock sits right before every signal** (`mayEnd`). We never end ourselves, whoever started us, anyone older than the run, or someone who is only in our own group or session.
 - **Without proof, we only name it.** A newer program that has the run's folders open could be the person's editor. [family.go](../internal/runner/process/family.go) waits up to 2 seconds for it to leave. If it stays, it's in `Left`, and nobody may save the copy until `Left` is empty.
 - **Workngn ends every program that it can find, not every program.** On macOS, one that quickly starts twice and has nothing open in the run's folders isn't found. The system's sandbox still holds it, because every program inherits it. `TestSandboxHoldsWhoGetsAway` shows this with rules of our own. Claude Code's own rules are only tried in the first real runs.
 - **The list of programs must describe ourselves correctly.** Otherwise a new macOS could have changed it, and we end nothing.
-- **Every program names its area.** Workngn shall also run on somebody's own computer, right beside the agents. [area.go](../internal/runner/area/area.go) keeps programs away from it. A program without an area doesn't start at all. Workngn, Workngn Beta, Workngn Canary and the test build of a pull request can each have one, with a folder and a port of its own. [keyplaces.go](../internal/runner/keyplaces/keyplaces.go) has the only list of them. As long as none of the three folders is there, nothing else changes. Only the command `server local` makes them, see [Workngn on one computer](#workngn-on-one-computer). Once one is there, all three folders and ports are closed to every agent, whichever app started it:
+- **Every program names its area.** Workngn shall also run on somebody's own computer, right beside the agents, and the area keeps programs away from it. A program without an area doesn't start at all. On macOS, `Find` in [area.go](../internal/runner/area/area.go) checks the four locations in [keyplaces.go](../internal/runner/keyplaces/keyplaces.go) for [local servers](#workngn-on-one-computer). If any exists, the area covers existing folders, all four default ports and any other recorded ports. This also applies while the local server is stopped.
   - OpenCode works in our area: Sandbox Runtime with one more rule, which [area.mjs](../internal/runner/srt/area.mjs) adds. Checks of versions run in a light area, which closes only what belongs to Workngn.
   - The prepare command and programs on this computer that agents use as tools run in the light area too. Everything else stays open to them. A program that starts a sandbox of its own fails inside, for example `swift build` without `--disable-sandbox`. The runner then says so. Docker, OrbStack, Colima, Podman, Rancher Desktop and Apple's own program for containers stay closed too, because a container could open any folder. The files that a shell or a sign-in starts by itself can be read but not changed (`runLater`), because they would run outside of the area later. If one is a link, the file behind it is closed too. The rules also close the folders above by name, so the runner makes the missing ones first, such as `.config`: otherwise no program could. Git hooks and programs in the home folder stay open, and the text before the yes says so.
   - Claude Code works in our area too, see [Claude Code beside a Workngn](#claude-code-beside-a-workngn).
-  - Kimi works in the same area as OpenCode, see [Kimi, being built](#kimi-being-built).
-  - Codex doesn't start there yet, because nothing of ours closes it off.
+  - [Kimi](#kimi-being-built) uses the same area as OpenCode.
+  - Codex cannot start beside a local server.
   - Before each start, a small probe tries to look into the folders and to reach the pages, in the same area. If anything works, or fails for another reason, nothing starts.
   - [areatest.go](../internal/runner/area/areatest/areatest.go) has one list of attacks for all areas. Each has to work without the area and fail in it.
 - **Change this code only with care.** A mistake can end everything on your computer. First build the tests with a `kill` that only writes down whom it would end (`onlyWrite` in [proof_test.go](../internal/runner/process/proof_test.go)), and read that list. Start your tests' victims in a session of their own, and never invent a small `Birth`.
 
-Later, because nobody will run into it soon:
-
-- A program that wrote into the copy through mapped memory, closed the file and got away isn't found. This is part of the gap above.
-- A program of another person or of the system in the run's folders isn't named, because we can't look into it.
-- No test notices if we name programs that only pass by, look at programs without a `Birth`, end someone in the same round in which we stopped someone new, don't try again when the list can't be read once, or forget the system's own spelling of a folder.
+The runner cannot inspect every program owned by another person or the system. Tests do not cover every timing, missing process record or folder spelling.
 
 ## How direct messages work
 
@@ -667,7 +666,7 @@ Search finds messages by words, person, channel and date, newest first. The code
 - **Who may find what:** `visible_channels` is part of the query that finds the messages, so nothing hidden leaves the database. A hidden channel gives the same answer as one that doesn't exist.
 - **Words:** Postgres keeps the words of each message in the column `words` and fills it from the text itself. So an edit counts at once, and a deleted message leaves no words behind. The function `search_words` splits both the texts and what people search for. Every word must be there, whole or as the beginning of a longer one. Neither case nor accents matter: the function takes them off, and the page marks the words in the same way. The names of files have no such column, but an index of their words (`files_words`), which a second search in the same query uses.
 - **What an agent answered** is a notice whose author is the person who asked. The search finds it for people, but not with "Written by", and the page shows the agent's name. The search that agents use leaves it out.
-- **Names in mentions:** the text of a message only has the ID of whoever it mentions, because names change. So `message_words` also keeps each ID as a word that nobody can type. Each word of a search then also stands for the people and agents of the workspace whose name has it now. Whoever isn't in the workspace is "someone" on the page, and the search doesn't tell their name either. Agents search without this.
+- **Names in mentions:** the text of a message only has the ID of whoever it mentions, because names change. So `message_words` also keeps each ID as a word that nobody can type. Each word of a search then also stands for the people and agents of the workspace whose name has it now. A former member with a membership record still counts. An ID with no matching record displays as "someone" and contributes no name to the search. Agents search without this.
 - **Not found:** all other notices, and the middle of a word. In languages without spaces between words, such as Japanese, only the beginning of a run of text is found.
 - **Speed:** `Search.Prepare` asks Postgres to plan each search anew, because the best way depends on how rare the words are.
 - **On the page:** the tab stores the search under an ID, and the entry of [SearchPage.tsx](../web/src/SearchPage.tsx) in the browser's history only has that ID. So going back or reloading brings it back, until the person signs out. It isn't in the address of the page, and the request to the server is a POST with the search in its body. Addresses often end up in a log. A result opens in the panel of its thread. The message to show comes along with the address (`goTo` in [useAddress.ts](../web/src/useAddress.ts)). What the page shows of a long message is in [search.ts](../web/src/search.ts).
@@ -771,7 +770,7 @@ The app starts `server local --app POSTGRES-FOLDER`. As with [the runner](#how-t
 - **To open a backup,** the app stops the command and starts it once with `local --app --open-backup BACKUP POSTGRES-FOLDER`. The name is that of the list.
 - **If the app is gone**, also after a crash, the pipe closes. That counts as `stop`. No other program holds an end of the pipe, so if the command is killed, the app notices at once too.
 - **Why it ended:** `stopped`, `diskFull`, `noRights`, `portsTaken`, `agentsWork` (only at a first start), `busy`, `tooNew`, `crashed` (the database ended by itself, and the next start repairs it), `broken` (something is wrong with the folder) or `error`. If the output closes without a last line, the command was killed, and the next start repairs what is left.
-- **An update that fails** ends with `diskFull` or `error`, and the text says that nothing was changed. The way back to an older version isn't in these lines yet.
+- **An update that fails** ends with `diskFull` or `error`, and the text says that nothing was changed. Restoring the earlier version uses the separate `local-back` command.
 - **`signIn` never opens an account with a password,** because the app also sends it by itself. `openAccount` and `newPassword` do, so the app sends them only after a click in its own window. No request over the network leads there: being signed in on a page isn't enough for a new password, it always needs the present one or such a link. Whoever can open the app as this person of the Mac can use it, and could read the data in the folder anyway.
 - **Each link is a secret.** It goes only through this pipe. Logs go to the error output, and nobody is told the setup code.
 
@@ -794,7 +793,7 @@ A new panel or a new area that works by itself gets its own net.
 
 ## How an AI service is asked
 
-An owner connects a service on the page `/w/<workspace>/ai`, which is "AI help" in the menu. A test only asks a model to reply with "OK". The only text from a conversation that is ever sent is a thread that someone asks to summarize or to draft a ticket from, and what is new in a channel if someone asks for a summary of it. Both are described below.
+An owner connects a service on the page `/w/<workspace>/ai`, which is "AI help" in the menu. A test only asks a model to reply with "OK". The conversation text sent through AI help is a thread that someone asks to summarize or to draft a ticket from, and what is new in a channel if someone asks for a summary of it.
 
 | Step | Where | What happens |
 |---|---|---|
@@ -817,7 +816,7 @@ An owner connects a service on the page `/w/<workspace>/ai`, which is "AI help" 
 - **Names of models** are shown to owners when they choose a model. A name that shares 6 letters or digits with the key is left out. A bad service can still hide the key in a name, for example backwards. It has the key anyway, and only owners see the names.
 - **A name that leads inside our network** gets the same words as one that doesn't exist, after at least 2 seconds. Two things still show: a lookup that itself takes longer than 2 seconds, and a service that the administrator listed, because it answers.
 
-Without a `SECRETS_KEY`, the server starts and everything else works. A malformed one stops the start. The AI help page says what the administrator has to do.
+The server accepts `SECRETS_KEY` or `SECRETS_KEY_FILE` ([config.go](../internal/config/config.go)). An invalid setting stops startup. Without either, the server can start, but features that require stored credentials are unavailable. The AI help page explains the setup.
 
 ## How a connected tool is asked
 
@@ -858,7 +857,7 @@ Some tools want a sign-in in the browser instead of a key. That is OAuth 2.1, as
 
 ## How an agent calls a connected tool
 
-No agent and no computer ever has the key of a tool. A call goes from the agent to our helper, the runner, our server and then the tool.
+No agent and no computer ever has the key of a tool. A call to a workspace tool goes from the agent to our helper, the runner, our server and then the tool.
 
 | Step | Where | What happens |
 |---|---|---|
@@ -894,7 +893,7 @@ No agent and no computer ever has the key of a tool. A call goes from the agent 
 - **The yes counts for files:** the program and the scripts among its arguments. The runner compares their fingerprints at each start ([program.go](../internal/runner/localtools/program.go)). After a change, agents work without the program until a new yes.
 - **An approval** also needs "Approve on the page" in the project's rules on that computer. The runner keeps the exact call itself. After the yes, it makes the call only if the server names the same one and nothing has changed. It notes that before the call, so a crash never leads to a second one.
 - **Its processes** end with the agent. After a crash of the runner, the next cleaning ends them.
-- **No keys yet:** a program that needs one is refused, and so are starters that fetch code, such as `npx`. A program gets only `HOME`, `PATH`, `LANG` and `TMPDIR`.
+- **No keys:** a program that needs one is refused, and so are starters that fetch code, such as `npx`. A program gets only `HOME`, `PATH`, `LANG` and `TMPDIR`.
 
 ## How a thread is summarized
 
@@ -962,13 +961,27 @@ It takes two decisions. An owner who belongs to the channel can make both. [priv
 | A secret to store | Encrypt it with a `Box` from [secrets.go](../internal/secrets/secrets.go), and tie it to where it belongs. Never put it in a log, an error or an answer |
 | A request to a connected tool | Send it through `internal/connected/`. Test it against the pretend tool in `internal/connectedtest/`, never a real one |
 | A request to an AI service | Send it through `internal/ai/`, never directly. Test it against the fake service in `internal/aitest/`, never a real one |
+| Accounts and access | `internal/accounts/` signs people in, `internal/workspaces/` manages invitations and workspace lifetime, `internal/members/` locks membership during changes |
+| Conversation | `internal/channels/` handles visibility and direct conversations, `internal/messages/` handles threads, reactions and search |
+| Personal state | `internal/unread/` tracks reading positions, `internal/inbox/` groups notifications, `internal/events/` announces changes |
+| Project work | `internal/projects/` manages projects and labels, `internal/tickets/` manages ticket changes and links |
+| Agents | `internal/computers/` pairs machines, `internal/agents/` controls sharing, `internal/skills/` keeps versions of instructions, `internal/answers/` handles channel questions, `internal/runs/` queues ticket work and stores results |
+| Storage | `internal/database/` connects and migrates, `internal/files/` handles uploads, `internal/export/` builds public archives, `internal/backup/` saves and restores the server |
+| Server and page | `internal/config/` reads settings, `internal/buildinfo/` identifies the build, `internal/local/` runs a local server, `internal/page/` serves built assets, `internal/compress/` compresses responses |
+| API, email, text and secrets | `internal/api/` holds the generated Go interface and types, `internal/mail/` sends email. `internal/names/` validates names, `internal/visible/` renders untrusted text, `internal/known/` masks known values, `internal/secrets/` encrypts stored credentials |
+| Requests to others, and prices | `internal/addresses/` checks destinations, `internal/places/` limits concurrency, `internal/mcp/` reads tool actions and replies. `internal/models/` validates choices, `internal/prices/` lists rates |
+| Only for tests and trials | `internal/dbtest/` sets up databases, `internal/porttest/` assigns ports to tests. `internal/runner/area/areatest/` checks isolation, `internal/runner/tool/tooltest/` checks adapters, `internal/runner/tool/testdata/` contains fixtures including `internal/runner/tool/testdata/ordinary/` for executable checks. `internal/runner/codex/codextest/`, `internal/runner/opencode/opencodetest/` and `internal/runner/kimi/kimitest/`. `internal/runner/claude/firstruns/` checks Claude Code, `internal/runner/opencode/tryreal/` checks OpenCode with a pretend service |
+| Runner | `internal/runner/` connects, checks project rules and coordinates work |
+| Copies and programs of a run | `internal/runner/copies/` manages worktrees, `internal/runner/journal/` stores the separate disk log. `internal/runner/programs/` checks installations, `internal/runner/process/` starts and stops programs. `internal/runner/area/` protects local servers, `internal/runner/keyplaces/` lists sensitive locations, `internal/runner/srt/` configures Sandbox Runtime |
+| Keys and tools of a run | `internal/runner/apikey/` handles personal keys, `internal/runner/apikey/pretend/` supplies test storage, `internal/runner/relay/` forwards model requests. `internal/runner/workspace/` serves workspace actions, `internal/runner/localtools/` runs tools on the computer |
+| Coding tools | `internal/runner/tool/` defines the interface, `internal/runner/claude/`, `internal/runner/codex/`, `internal/runner/opencode/` and `internal/runner/kimi/` implement it |
 | A decision | Add the next numbered note in `docs/decisions/` |
 
-Then open a pull request. GitHub runs the parts of `make check` for it that your change can affect, with the Go and browser tests that fit it ([how](how-we-work.md#what-github-checks)), and builds what people get: the server, the runner, the Docker image, and the desktop app for Mac and Linux. Every night it checks everything on `main`, and rehearses a release without publishing it. The [contributing guide](../CONTRIBUTING.md#4-check-it) says what to run yourself.
+The [contributing guide](../CONTRIBUTING.md#4-check-it) lists local checks. [How we work](how-we-work.md#what-github-checks) covers pull requests, nightly checks and release rehearsals.
 
 ### Which browser tests run in WebKit too
 
-Every browser test runs in Chromium. The desktop app draws our pages with WebKit on macOS and Linux, and so does Safari. So `make check` runs some tests in WebKit too, but only those where the browser can make a difference, because everyone waits for them:
+Every test runs in Chromium. Safari and the desktop app on macOS and Linux use WebKit. [Playwright configuration](../web/playwright.config.ts) selects additional browser coverage by tag.
 
 - **Add the tag** if the test is about layout, scrolling, focus, the keyboard, a phone, cookies, or a connection that is lost or a page that closes: `test("Bo scrolls", { tag: "@webkit" }, async ({ open }) => {`
 - **`@webkit-first`** instead is for about 20 of them, on a phone or about scrolling and layout. `E2E_PROJECTS=webkit-first scripts/e2e.sh` runs only those, in about half a minute. So if you add one, take another away.
@@ -976,21 +989,12 @@ Every browser test runs in Chromium. The desktop app draws our pages with WebKit
 - **To move with the keyboard,** press `tabKey(page)` from [keys.ts](../web/e2e/keys.ts) and not "Tab". On a Mac, WebKit skips links and buttons without Option.
 - **If a test can't work in another browser,** call `leaveOut` from the same file and say why.
 
-What runs where:
-
-| When | Chromium | WebKit | Firefox |
-|---|---|---|---|
-| `make check` on your computer | Every test | With one of the two tags | — |
-| Each night, on GitHub | Every test, on Linux | With one of the two tags, on a Mac | The same, on Linux |
-
-The checks of a pull request run no test in WebKit or Firefox. So look at the nightly run: [Browsers](https://github.com/workngn/workngn/actions/workflows/browsers.yml). If it was red, each new pull request shows a warning on its first job.
+`make check` runs all tests in Chromium and tagged tests in WebKit. The [main checks](../.github/workflows/check.yml) run Chromium on Linux each night. The [browser workflow](../.github/workflows/browsers.yml) runs tagged tests in WebKit on a Mac and Firefox on Linux. Pull requests use Chromium only and warn if the nightly run failed.
 
 `E2E_PROJECTS` chooses the browsers: `scripts/e2e.sh` has the normal choice, and the files in `.github/workflows` set their own. To try every test in one of the others, run `E2E_PROJECTS=webkit-all scripts/e2e.sh` or `E2E_PROJECTS=firefox-all scripts/e2e.sh`.
 
 ## Three rules
 
 1. **Never edit generated files.** They are `internal/api/api.gen.go` and `web/src/api/schema.gen.ts`. Change the description instead.
-2. **Check permissions on the server.** The page can hide a button, but only the server can refuse a request.
-3. **Save first, then announce.** A change is stored in the database before anyone is told about it live, so a lost connection never loses data.
-
-Rule 2 lives in `internal/httpapi/access.go`, and rule 3 in `internal/events/events.go`.
+2. **Check permissions on the server.** The page can hide a button, but only the server can refuse a request. [access.go](../internal/httpapi/access.go) checks the workspace, and [one function in the database](#who-can-see-a-channel) the channel.
+3. **Save first, then announce.** A change is stored in the database before anyone is told about it live, so a lost connection never loses data. The code is in [events.go](../internal/events/events.go).
