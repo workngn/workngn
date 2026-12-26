@@ -1,3 +1,4 @@
+import type { KeptTickets } from "./keptTickets";
 import { type Problems, tooLong } from "./newTickets";
 import { sameText, type Ticket, type Tickets } from "./tickets";
 
@@ -18,8 +19,13 @@ const nothing: Edit = { busy: false, problems: {} };
  * Keeps the unsaved texts of tickets, also while the person looks at another page. A save goes on
  * meanwhile, and its answer changes the text that is here, not a form that is no longer shown.
  */
-export function createTicketEdits(change: Tickets["change"]) {
+export function createTicketEdits(
+  change: Tickets["change"],
+  kept?: KeptTickets,
+) {
   const edits = new Map<string, Edit>();
+  for (const [key, edit] of kept?.edits ?? [])
+    edits.set(key, { ...edit, ...nothing });
   const listeners = new Set<() => void>();
 
   /** Always the same object until something changes. */
@@ -29,6 +35,13 @@ export function createTicketEdits(change: Tickets["change"]) {
     const edit = { ...read(ticketId), ...part };
     if (edit.busy || isTyped(edit)) edits.set(ticketId, edit);
     else edits.delete(ticketId);
+    if (kept) {
+      const { title, titleFrom, description, version } = edit;
+      if (isTyped(edit))
+        kept.edits.set(ticketId, { title, titleFrom, description, version });
+      else kept.edits.delete(ticketId);
+      kept.save();
+    }
     for (const listener of listeners) listener();
   }
 

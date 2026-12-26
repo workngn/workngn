@@ -60,9 +60,10 @@ export function createRemembered(
         : null;
     },
     /** What this tab keeps through a reload, see keptUnsent.ts. */
-    unsent: (owner: Owner) => read(ofTab, keyOf("unsent", owner)),
-    saveUnsent(owner: Owner, value: unknown) {
-      const key = keyOf("unsent", owner);
+    unsent: (owner: Owner, part?: "tickets") =>
+      read(ofTab, keyOf("unsent", owner, part)),
+    saveUnsent(owner: Owner, value: unknown, part?: "tickets") {
+      const key = keyOf("unsent", owner, part);
       try {
         if (value === undefined) ofTab().removeItem(key);
         else ofTab().setItem(key, JSON.stringify(value));

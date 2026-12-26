@@ -1,5 +1,6 @@
 import { type AgentForms, createAgentForms } from "./agentForms";
 import type { Agents } from "./agents";
+import { type KeptTickets, keepTickets } from "./keptTickets";
 import { createKeeper } from "./keptUnsent";
 import type { NewMessage, SendResult } from "./messages";
 import { createNewTickets, type NewTickets } from "./newTickets";
@@ -8,6 +9,7 @@ import { createProjectChanges } from "./projectChanges";
 import { remembered } from "./remembered";
 import { createSkillForms, type SkillForms } from "./skillForms";
 import type { Skills } from "./skills";
+import { createThreadDrafts } from "./threadDrafts";
 import { createTicketEdits, type TicketEdits } from "./ticketEdits";
 import type { Tickets } from "./tickets";
 import type { FileApi } from "./uploads";
@@ -26,7 +28,7 @@ export type Own = ReturnType<Unsaved["of"]>;
 /**
  * Keeps what each person wrote but didn't send, also after someone else signed in to the same
  * browser. It only gives it to its writer. It lives in this tab's memory, so closing the tab ends
- * it. While the writer is signed in, messages are also in the browser's storage for this one tab,
+ * it. While the writer is signed in, messages and tickets are also in the browser's storage for this one tab,
  * see keptUnsent.ts.
  */
 export function createUnsaved() {
@@ -63,6 +65,18 @@ function createOwn(accountId: string) {
   let isLost = (_workspaceId: string) => false; // whether they left it, or were removed
   let typedNow = (): readonly Typed[] => []; // in the forms of the page that is open
 
+  const kept = new Map<string, KeptTickets>();
+  function keptFor(workspaceId: string) {
+    const known = kept.get(workspaceId);
+    if (known) return known;
+    const drafts: KeptTickets = keepTickets(
+      { accountId, workspaceId },
+      () => here && !isLost(workspaceId) && kept.get(workspaceId) === drafts,
+    );
+    kept.set(workspaceId, drafts);
+    return drafts;
+  }
+
   /** For texts that no other place here has already. */
   function keep(fields: readonly Typed[]) {
     const drafts = [...outboxes.values()]
@@ -90,6 +104,7 @@ function createOwn(accountId: string) {
     arrive(typedOnPage = typedNow) {
       here = true;
       typedNow = typedOnPage;
+      for (const drafts of kept.values()) drafts.save();
       for (const outbox of outboxes.values()) {
         outbox.save();
         outbox.wake();
@@ -101,6 +116,12 @@ function createOwn(accountId: string) {
       isLost = (workspaceId) => !open.has(workspaceId);
       for (const [id, outbox] of outboxes)
         if (isLost(id)) outbox.clearEdits(() => true);
+      for (const id of kept.keys()) {
+        if (open.has(id)) continue;
+        kept.delete(id);
+        tickets.delete(id);
+        ticketEdits.delete(id);
+      }
     },
     /**
      * For a part of the page that breaks while the rest stays. Call it before the part goes away,
@@ -149,7 +170,7 @@ function createOwn(accountId: string) {
     newTickets(workspaceId: string, create: Tickets["create"]) {
       const known = tickets.get(workspaceId);
       if (known) return known;
-      const forms = createNewTickets(create);
+      const forms = createNewTickets(create, keptFor(workspaceId));
       tickets.set(workspaceId, forms);
       // After the person left, only the answer to a save still changes a form.
       forms.subscribe(() => {
@@ -161,12 +182,18 @@ function createOwn(accountId: string) {
     ticketEdits(workspaceId: string, change: Tickets["change"]) {
       const known = ticketEdits.get(workspaceId);
       if (known) return known;
-      const edits = createTicketEdits(change);
+      const edits = createTicketEdits(change, keptFor(workspaceId));
       ticketEdits.set(workspaceId, edits);
       edits.subscribe(() => {
         if (!here) tellLateSave();
       });
       return edits;
+    },
+    threadDrafts(
+      workspaceId: string,
+      ask: Parameters<typeof createThreadDrafts>[0],
+    ) {
+      return createThreadDrafts(ask, keptFor(workspaceId));
     },
     /** What they typed for projects that exist. */
     projectChanges,

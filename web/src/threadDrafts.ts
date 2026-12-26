@@ -1,4 +1,5 @@
 import type { AIDraft, ChosenService, DraftAnswer } from "./ai";
+import type { KeptTickets } from "./keptTickets";
 import type { News } from "./live";
 import type { Message } from "./messages";
 import { changeFrom, nothingYet, type Since } from "./sinceAsked";
@@ -49,16 +50,21 @@ const missedWords =
   "This page was offline, so the thread may have changed since this draft. Check it before you create the ticket.";
 
 /**
- * Keeps the tickets that somebody started from threads, in this page's memory and nowhere else.
+ * Keeps the tickets that somebody started from threads.
  * They stay while the person looks elsewhere. A draft costs money, so it isn't lost either if the
  * thread is closed while the AI writes.
  */
-export function createThreadDrafts(ask: Ask) {
-  const tickets = new Map<string, Unfinished>(); // by the ID of the first message, like the views
+export function createThreadDrafts(ask: Ask, kept?: KeptTickets) {
+  const tickets = kept?.threads ?? new Map<string, Unfinished>(); // by the ID of the first message, like the views
   const views = new Map<string, DraftView>();
   const reads = new Map<string, Read>();
   const listeners = new Set<() => void>();
   let agreed: string | undefined;
+
+  function keep(threadId: string, ticket: Unfinished) {
+    tickets.set(threadId, ticket);
+    kept?.save();
+  }
 
   function show(threadId: string, view: DraftView) {
     views.set(threadId, view);
@@ -74,13 +80,12 @@ export function createThreadDrafts(ask: Ask) {
     },
     of: (threadId: string) => views.get(threadId) ?? nothing,
     ticket: (threadId: string) => tickets.get(threadId),
-    keep: (threadId: string, ticket: Unfinished) => {
-      tickets.set(threadId, ticket);
-    },
+    keep,
     /** Says that a draft may no longer fit its thread. The draft stays, because the person may have changed it. */
     warning(threadId: string): string | undefined {
       const read = reads.get(threadId);
-      if (!read?.messageIds) return undefined;
+      if (!read?.messageIds)
+        return tickets.get(threadId)?.drafted ? missedWords : undefined;
       const { deleted, edited, sent, missed } = read.since;
       const isIn = (id: string) => read.messageIds?.includes(id);
       const changed =
@@ -105,6 +110,7 @@ export function createThreadDrafts(ask: Ask) {
     /** The ticket is created, or nobody wants it. */
     forget(threadId: string) {
       tickets.delete(threadId);
+      kept?.save();
       reads.delete(threadId);
       show(threadId, nothing);
     },
@@ -124,7 +130,7 @@ export function createThreadDrafts(ask: Ask) {
     ) {
       agreed = nameOf(service);
       if (views.get(messageId)?.waiting) return;
-      tickets.set(messageId, start);
+      keep(messageId, start);
       const read: Read = {
         channelId,
         edits: new Map(loaded.map(({ id, editedAt }) => [id, editedAt])),
@@ -133,12 +139,14 @@ export function createThreadDrafts(ask: Ask) {
       reads.set(messageId, read);
       show(messageId, { waiting: { service: service.service, messages } });
       const answer = await ask(channelId, messageId, start.projectId, service);
+      // The workspace may have reopened and the person changed or discarded the form.
+      if (tickets.get(messageId) !== start) return show(messageId, nothing);
       if (!answer.ok) return show(messageId, { problem: answer.message });
       const { messageIds, outdated, ...draft } = answer.draft;
       read.messageIds = messageIds;
       read.outdated = outdated;
       const { title, description, priority, labelIds, ...from } = draft;
-      tickets.set(messageId, {
+      keep(messageId, {
         ...start,
         title: start.ownTitle ? start.title : title,
         drafted: { description, priority, labelIds, from },

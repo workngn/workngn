@@ -7,7 +7,7 @@ import {
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
-import { startProject } from "./ticketing";
+import { openForm, openProject, startProject, title } from "./ticketing";
 
 // Nothing of a person may stay in the browser once they are out, however that happened. The next
 // person on a shared computer would find it.
@@ -272,6 +272,57 @@ test("a half edit is gone when Bo signs out in another tab or loses the workspac
   // The open tab gives it back to him, and stores it again until he loses the workspace.
   await signIn(page, "bo");
   await expect(page.getByText("My salary is too low")).toBeVisible();
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await ana.button("Remove Bo").click();
+  await ana.button("Remove Bo").click(); // the question
+  await expect(ana.page.getByText("You removed Bo.")).toBeVisible();
+  await expect.poll(() => stored(page)).toEqual([]);
+});
+
+/** Bo begins a ticket and doesn't create it. It survives a reload. */
+async function leaveTicket(bo: Person) {
+  await openProject(bo);
+  await openForm(bo);
+  await title(bo).fill("Raise my salary");
+  bo.page.on("dialog", (dialog) => dialog.accept());
+  await bo.page.reload();
+  await expect(title(bo)).toHaveValue("Raise my salary");
+  expect(await stored(bo.page)).toContain("unsent");
+}
+
+test("a half-written ticket is gone when Bo signs out, and Ana doesn't see it", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await startProject(ana);
+  await leaveTicket(bo);
+  await signOut(page, true);
+  expect(await stored(page)).toEqual([]);
+  await signIn(page, "ana");
+  await openProject(bo);
+  await openForm(bo);
+  await expect(title(bo)).toHaveValue("");
+  await expect(page.getByText("Raise my salary")).toHaveCount(0);
+  expect(await stored(page)).not.toContain("unsent");
+});
+
+test("a half-written ticket is gone when Bo signs out in another tab or loses the workspace", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await startProject(ana);
+  await leaveTicket(bo);
+  const second = await page.context().newPage();
+  await second.goto(page.url());
+  await signOut(second);
+  await expect(page.getByLabel("Password")).toBeVisible();
+  expect(await stored(page)).toEqual([]);
+
+  // The open tab gives it back to him, and stores it again until he loses the workspace.
+  await signIn(page, "bo");
+  await expect.poll(() => stored(page)).toContain("unsent");
   await ana.page.getByRole("link", { name: "Members" }).click();
   await ana.button("Remove Bo").click();
   await ana.button("Remove Bo").click(); // the question
