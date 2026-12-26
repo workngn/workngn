@@ -6,6 +6,7 @@ import (
 	"workbench/internal/tickets"
 )
 
+// The public page promises this: a finished run waits for a person, and never sets its ticket to Done.
 func TestTheTicketFollowsItsRun(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

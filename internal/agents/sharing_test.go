@@ -15,6 +15,7 @@ import (
 	"workbench/internal/workspaces"
 )
 
+// The public page promises this: at first only its owner can use an agent.
 func TestWhoMayUseAnAgent(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

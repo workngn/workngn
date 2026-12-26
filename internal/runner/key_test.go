@@ -48,6 +48,7 @@ func (w *session) lastAnswer(t *testing.T) api.RunnerTools {
 }
 
 // Someone types a key in a terminal. It is invisible there, and a run gets it. Later they delete it.
+// The public page promises this: the key for the coding tool never goes to the server.
 func TestTypingTheKey(t *testing.T) {
 	t.Parallel()
 	if runtime.GOOS != "darwin" {

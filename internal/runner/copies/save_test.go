@@ -55,6 +55,34 @@ func TestSavesEverythingAsOneCommit(t *testing.T) {
 	}
 }
 
+// The public page promises this: each run has a branch and a folder of its own, the person's files aren't touched, and
+// nothing is pushed or merged. The test fails at its end if anything in the project has changed, see newWorld.
+func TestTheWorkStaysOnItsBranch(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	remote := w.home + "/origin"
+	w.gitIn(w.project, "init", "--bare", "-q", remote)
+	w.gitIn(w.project, "remote", "add", "origin", remote)
+	w.gitIn(w.project, "push", "-q", "-u", "origin", "main")
+	w.gitIn(w.project, "config", "push.default", "matching")
+	w.write(w.project+"/README.md", "not committed yet\n")
+	w.remember()
+	there := w.gitIn(remote, "for-each-ref")
+
+	made := w.ready()
+	w.write(made.Folder+"/README.md", "by the agent\n")
+	first := w.save()
+	next := w.goOn()
+	w.write(next.Folder+"/later.txt", "later\n")
+	second := w.saveSecond()
+	if first.Commit == "" || second.Commit == "" || w.gitIn(w.project, "show", made.Branch+":README.md") != "by the agent" {
+		t.Errorf("the work isn't on its branch: %+v, %+v", first, second)
+	}
+	if now := w.gitIn(remote, "for-each-ref"); now != there {
+		t.Errorf("something was pushed: %s", now)
+	}
+}
+
 func TestSavesNothingWithoutChanges(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
