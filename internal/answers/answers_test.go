@@ -638,9 +638,14 @@ func TestLosingTheChannelAtTheSameMoment(t *testing.T) {
 		sent, question := w.taken()
 		var both sync.WaitGroup
 		var ended, lost error
-		both.Go(func() { ended = w.End(t.Context(), w.laptop, question.ID, good) })
+		// From 10 ms before the other to 9 ms after it, so that each side is first sometimes, on a fast and on a busy computer.
+		ahead := time.Duration(round/2-10) * time.Millisecond
 		both.Go(func() {
-			time.Sleep(time.Duration(round/2) * 500 * time.Microsecond) // so that each side is first sometimes
+			time.Sleep(-ahead) // a time below zero waits for nothing
+			ended = w.End(t.Context(), w.laptop, question.ID, good)
+		})
+		both.Go(func() {
+			time.Sleep(ahead)
 			if round%2 == 0 {
 				lost = w.messages.Delete(t.Context(), w.acme, w.room, sent.ID, w.ana)
 			} else {
