@@ -77,6 +77,7 @@ You read what happened, whether it may have cost money, and what to do next. Wor
 
 - **The key is refused, the money there is used up, or the model is gone.** The person who asked reads it, and "AI help" then shows owners "Doesn't work" with the reason. That goes away with the next answer that works.
 - **The service is busy or slow, or breaks off in the middle.** Try again later. We wait 2 minutes for an answer. If nobody knows what a failed request cost, it counts with its highest possible cost.
+- **The answer can't be used, or it's too long.** Try again. If it happens again, an owner should choose another model under "Change model", because some models can't answer in the form that we need.
 - **The monthly limit is reached.** Nothing is sent. An owner can raise the limit.
 
 ## Turn it all off

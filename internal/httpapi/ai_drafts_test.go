@@ -286,7 +286,8 @@ func TestAFailureMakesNoDraft(t *testing.T) {
 	t.Parallel()
 	ana, bo, acme, first, project := draftsInAcme(t)
 	ana.fake.Text = "I can't help with that."
-	bo.expect("POST", first+"/draft", bo.wantsDraft(first, project), 409, "Anthropic gave an answer that we can't use. There is no draft. It may still have cost money. Try again.")
+	bo.expect("POST", first+"/draft", bo.wantsDraft(first, project), 409, "Anthropic gave an answer that we can't use. There is no draft. It may still have cost money. Try again, or ask an owner to choose another model.")
+	ana.expect("POST", first+"/draft", bo.wantsDraft(first, project), 409, "Try again, or choose another model on the AI help page.")
 	ana.fake.Text = goodDraft
 	ana.during(func() { ana.read("DELETE", first, "") })
 	bo.expect("POST", first+"/draft", bo.wantsDraft(first, project), 409, "so the draft was thrown away. It may have cost money.")
