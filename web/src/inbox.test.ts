@@ -561,3 +561,25 @@ test("the done buttons name the sender and message or the ticket", () => {
     'aria-label="Take back: Bo gave you PAY-4: Fix checkout"',
   );
 });
+
+test("the inbox never adds the preview dots to a link", () => {
+  const row = (text: string) =>
+    drawList({
+      ok: true,
+      rows: [{ ...item("1", { message: { ...message, text } }), done: false }],
+      earlier: false,
+    });
+  const short = "https://example.com/report";
+  const long = `https://example.com/${"a".repeat(420)}/report`;
+  const html = row(long);
+  expect(html).toContain(long.slice(0, 100));
+  expect(html).not.toContain('href="https://example.com/');
+  expect(preview({ ...message, text: long }).length).toBeLessThanOrEqual(400);
+  for (const text of [
+    short,
+    `${short} ${long}`,
+    `1\n2\n3\n4\n5\n${short}\n7`,
+  ]) {
+    expect(row(text)).toContain(`href="${short}"`);
+  }
+});
