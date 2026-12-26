@@ -535,3 +535,57 @@ test("Ana creates an urgent ticket with a label for Bo", async ({ open }) => {
   await expect(bo.page.getByLabel("Priority")).toHaveValue("urgent");
   await expect(bo.button("Remove the label Bug")).toBeVisible();
 });
+
+test("Ana assigns an urgent ticket to Bo from a thread in another channel", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await startProject(ana);
+  const { page } = ana;
+  await page.getByText("Project settings").click();
+  await ana.button("New label").click();
+  await page.getByLabel("Name of the new label").fill("Bug");
+  await ana.button("Add label").click();
+  await expect(ana.button("Change the label Bug")).toBeVisible();
+  await page.getByRole("link", { name: "# general" }).first().click();
+  await ana.say("Cards fail");
+  const thread = threadsOf(ana);
+  await thread.open("Cards fail");
+  await page.setViewportSize({ width: 360, height: 640 });
+  const { panel } = thread;
+  const create = panel.getByRole("button", { name: "Create ticket" });
+  await create.press("Enter");
+  const more = panel.locator("form summary").filter({ hasText: /^More/ });
+  await expect(panel.getByLabel("Assignee")).toHaveCount(0);
+  await more.press("Enter");
+  await panel.getByLabel("Assignee").selectOption("Bo");
+  await panel.getByLabel("Priority").selectOption("Urgent");
+  const labels = panel.locator("summary", { hasText: "Labels" });
+  await labels.press("Enter");
+  await panel.getByRole("checkbox", { name: "Bug" }).check();
+  await page.keyboard.press("Escape");
+  await expect(labels).toBeFocused();
+  await expect(create).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
+  await expect(more).toHaveCount(0);
+  await create.press("Enter");
+  await expect(more).toContainText("Bo, Urgent, Bug");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.reload();
+  await create.press("Enter");
+  await expect(more).toContainText("Bo, Urgent, Bug");
+  await create.press("Enter");
+  await expect(
+    panel.getByRole("link", { name: "PAY-1 Cards fail" }),
+  ).toBeVisible();
+  await inbox.open();
+  await inbox.counts(1);
+  await inbox
+    .item("Ana assigned PAY-1 to you: Cards fail")
+    .getByRole("link", { name: "Open ticket" })
+    .click();
+  await expect(bo.heading("Cards fail")).toBeVisible();
+  await expect(bo.page.getByLabel("Priority")).toHaveValue("urgent");
+  await expect(bo.button("Remove the label Bug")).toBeVisible();
+});

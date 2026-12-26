@@ -138,3 +138,23 @@ test("a draft says that its thread changed, and stays as it is", async () => {
   offline.drafts.apply({ kind: "reload" });
   expect(offline.drafts.warning("1")).toMatch(/may have changed/);
 });
+
+test("a new AI draft starts unassigned with only its suggested priority and labels", async () => {
+  const { drafts, answer } = setup();
+  drafts.ask(
+    thread,
+    { ...start, assigneeId: "bo", priority: "low", labelIds: ["old"] },
+    openAI,
+    "2 messages",
+    [],
+  );
+  await answer({ ok: true, draft });
+  const ticket = drafts.ticket("1");
+  expect(ticket?.assigneeId).toBeUndefined();
+  expect(ticket?.priority).toBeUndefined();
+  expect(ticket?.labelIds).toBeUndefined();
+  expect(ticket?.drafted).toMatchObject({
+    priority: "high",
+    labelIds: ["bug"],
+  });
+});

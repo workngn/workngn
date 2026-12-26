@@ -1,7 +1,7 @@
 import { type Owner, remembered } from "./remembered";
 import type { Unfinished } from "./threadDrafts";
 import type { Edit } from "./ticketEdits";
-import type { Draft } from "./tickets";
+import type { Choices, Draft } from "./tickets";
 import { priorityWords } from "./ticketWords";
 
 type Changes = Omit<Edit, "busy" | "problems">;
@@ -21,7 +21,21 @@ function read<T>(entries: unknown, valid: (value: T) => boolean) {
   return result;
 }
 
-function validThread({ id, title, projectId, drafted }: Unfinished) {
+function validChoices({ assigneeId, priority, labelIds }: Choices) {
+  return (
+    (assigneeId === undefined || typeof assigneeId === "string") &&
+    (priority === undefined ||
+      (typeof priority === "string" &&
+        Object.hasOwn(priorityWords, priority))) &&
+    (labelIds === undefined ||
+      (Array.isArray(labelIds) &&
+        labelIds.every((id) => typeof id === "string")))
+  );
+}
+
+function validThread(ticket: Unfinished) {
+  const { id, title, projectId, drafted } = ticket;
+  if (!validChoices(ticket)) return false;
   if (
     typeof id !== "string" ||
     typeof title !== "string" ||
@@ -54,13 +68,7 @@ export function keepTickets(owner: Owner, isKept: () => boolean) {
       typeof id === "string" &&
       typeof title === "string" &&
       typeof description === "string" &&
-      (assigneeId === undefined || typeof assigneeId === "string") &&
-      (priority === undefined ||
-        (typeof priority === "string" &&
-          Object.hasOwn(priorityWords, priority))) &&
-      (labelIds === undefined ||
-        (Array.isArray(labelIds) &&
-          labelIds.every((id) => typeof id === "string"))),
+      validChoices({ assigneeId, priority, labelIds }),
   );
   const edits = read<Changes>(
     saved?.edits,

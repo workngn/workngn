@@ -184,3 +184,19 @@ test("a new ticket keeps its choices until sign-out", () => {
   p.all.forget("bo");
   expect(page().forms.read("pay").draft.assigneeId).toBeUndefined();
 });
+
+test("a thread keeps its choices alongside older forms without choices", () => {
+  const p = write();
+  const draft: Unfinished = {
+    id: "new",
+    title: "Cards",
+    projectId: "pay",
+    assigneeId: "bo",
+    priority: "urgent",
+    labelIds: ["bug"],
+  };
+  p.threads.keep("another", draft);
+  const again = page();
+  expect(again.threads.ticket("another")).toEqual(draft);
+  expect(again.threads.ticket("post")).toEqual(p.threads.ticket("post"));
+});

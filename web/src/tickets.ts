@@ -26,13 +26,12 @@ export type Draft = {
   labelIds?: string[];
   status?: Status; // the column of the board, or nothing for Todo
 };
+export type Choices = Pick<Draft, "assigneeId" | "priority" | "labelIds">;
 /** A thread, by its first message. */
 export type ThreadPlace = components["schemas"]["ThreadPlace"];
 /** What a ticket from a thread starts with. */
-export type FromThread = Pick<
-  components["schemas"]["NewTicket"],
-  "id" | "title" | "description" | "priority" | "labelIds"
->;
+export type FromThread = Choices &
+  Pick<components["schemas"]["NewTicket"], "id" | "title" | "description">;
 /** Whether a thread has a ticket. Without "ticket", this person can't see the one it has. */
 export type ThreadTicketResult =
   { ok: true; taken: boolean; ticket?: Ticket } | Failure;
