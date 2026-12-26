@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useNewMonth } from "./useCalendar";
 import "./AIHelpPage.css";
 import { monthName } from "./AIUse";
 import { createAI, type NoticeAnswer } from "./ai";
@@ -30,6 +31,7 @@ export function AINotice(props: Props) {
     api.notice,
     isProblem,
   );
+  useNewMonth(reload);
   useEffect(
     () =>
       live.subscribe((news) => {

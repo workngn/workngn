@@ -13,6 +13,7 @@ import { followFocus } from "./focus";
 import type { Live } from "./live";
 import { about, dollars, tooFine, toUnits } from "./money";
 import { useAnswer } from "./useAnswer";
+import { useNewMonth } from "./useCalendar";
 import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
 
@@ -83,6 +84,7 @@ type MonthProps = {
 function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
   const ask = useCallback(() => api.use(month), [api, month]);
   const [use, , reload] = useAnswer<UseAnswer>(ask, isProblem);
+  useNewMonth(reload, month);
   useEffect(
     () =>
       live.subscribe((news) => {

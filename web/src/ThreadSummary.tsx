@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
+import { useLocalDay } from "./useCalendar";
 import "./ThreadSummary.css";
 import type { AIPoint, AISummary, ChosenService } from "./ai";
 import type { Fresh } from "./ChannelMessages";
@@ -314,6 +315,7 @@ type PointsProps = {
 
 /** The text comes from a stranger, so it is never a link and has no formatting. */
 function Points({ title, points, onJump }: PointsProps) {
+  useLocalDay();
   return (
     <div>
       <h3>{title}</h3>

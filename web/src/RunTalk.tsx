@@ -37,6 +37,7 @@ import { showHidden } from "./showHidden";
 import { useTicketNews } from "./TicketPages";
 import type { Run } from "./tickets";
 import { useAnswer } from "./useAnswer";
+import { useLocalDay } from "./useCalendar";
 import { useOpen } from "./useOpen";
 import "./comments.css";
 
@@ -358,6 +359,7 @@ export function OneComment(props: {
 }
 
 function Head(props: { comment: RunComment; more?: ReactNode }) {
+  useLocalDay();
   const { author, createdAt, changed } = props.comment;
   return (
     <div className="talk-head">

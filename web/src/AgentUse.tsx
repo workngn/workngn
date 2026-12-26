@@ -7,6 +7,7 @@ import { Card, Note } from "./design";
 import { followFocus } from "./focus";
 import type { Live } from "./live";
 import { useAnswer } from "./useAnswer";
+import { useNewMonth } from "./useCalendar";
 
 const isProblem = (answer: AgentUseAnswer) => !answer.ok;
 
@@ -36,6 +37,7 @@ type MonthProps = Props & {
 function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
   const ask = useCallback(() => api.agentUse(month), [api, month]);
   const [use, , reload] = useAnswer<AgentUseAnswer>(ask, isProblem);
+  useNewMonth(reload, month);
   useEffect(
     () =>
       live.subscribe((news) => {

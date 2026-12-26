@@ -18,6 +18,7 @@ import { runAnchor } from "./runWords";
 import { NothingToSend, SendBack } from "./SendBack";
 import { sentWhen } from "./sentWhen";
 import type { Run, Ticket, Tickets } from "./tickets";
+import { useLocalDay } from "./useCalendar";
 import "./changes.css";
 
 type Props = {
@@ -45,6 +46,7 @@ type Props = {
 
 /** Accepts the result of a run or sends it back, and says afterwards what came of it. */
 export function RunDecision(props: Props) {
+  useLocalDay();
   const { run, status, agents, accountId, newest, latest, onChange } = props;
   // It stays, although the button goes away when the page learns what someone else did.
   const [refused, setRefused] = useState("");
