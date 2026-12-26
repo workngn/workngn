@@ -155,12 +155,13 @@ export function TicketLabels(props: OfTicketProps) {
       {retry && (
         <>
           <Note kind="problem">
+            {!problem && "No reply from the server. "}
             {retry.map(([id, on]) => {
               const name =
                 labels.find((one) => one.id === id)?.name ?? "the label";
-              return `${on ? "Adding" : "Removing"} ${name} wasn't saved. `;
+              return `${on ? "Adding" : "Removing"} ${name} ${problem ? "wasn't saved" : "may have worked"}. `;
             })}
-            {problem || "The server can't be reached."}
+            {problem}
           </Note>
           <Button onClick={() => save(retry)}>Try again</Button>
         </>
@@ -241,7 +242,13 @@ function useChoice(
         removeLabelIds: ids(false),
       });
       lastSaved = result.ok;
-      if (!result.ok && waiting.current.size) feedback.refused(result.message);
+      if (!result.ok && waiting.current.size) {
+        // Without a reply, nobody knows if these were saved. They go along with the newer ones.
+        if (result.unreachable) {
+          for (const [id, on] of now)
+            if (!waiting.current.has(id)) waiting.current.set(id, on);
+        } else feedback.refused(result.message);
+      }
       if (!result.ok && !waiting.current.size && known.current === before) {
         if (result.unreachable) setRetry(now);
         else {

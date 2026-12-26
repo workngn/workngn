@@ -71,7 +71,7 @@ export function createAnswer<T>(
       old = false;
     },
     change(make: Change<T>) {
-      changes.push(make);
+      if (before) changes.push(make);
       shown = make(shown);
     },
   };

@@ -222,6 +222,7 @@ export function createTickets(
           body: changes,
           ...limit(),
         }),
+        "change",
       ),
     /**
      * What would happen if an agent started. Without its ID, it's the one that the ticket has. "goOn"
@@ -450,10 +451,13 @@ async function ticketsFrom(
 
 async function ticketFrom(
   request: Promise<{ data?: unknown; error?: unknown }>,
+  operation?: "change",
 ): Promise<TicketResult> {
   try {
     const { data, error } = await request;
     if (isTicket(data)) return { ok: true, ticket: data };
+    if (operation === "change" && !isProblem(error))
+      return { ...failure(), unreachable: true };
     const code = isProblem(error) ? error.code : undefined;
     return {
       ...failure(error),
@@ -463,6 +467,7 @@ async function ticketFrom(
       ...(code === "changed_meanwhile" && { changed: true }),
     };
   } catch (error) {
+    if (operation === "change") return { ...failure(), unreachable: true };
     return noAnswer(error);
   }
 }

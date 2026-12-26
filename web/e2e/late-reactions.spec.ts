@@ -112,3 +112,37 @@ test("quick clicks count, and each one shows at once", async ({ open }) => {
   await expect(row.getByRole("alert")).toBeVisible();
   await expect(mine).toHaveAttribute("aria-pressed", "true");
 });
+
+test("taking a reaction back works even if only the first reply gets lost", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("Lunch?");
+  await bo.sees("Lunch?");
+  const sent: string[] = [];
+  let release!: () => void;
+  const takenBack = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await bo.page.route("**/reactions/*", async (route) => {
+    const method = route.request().method();
+    sent.push(method);
+    if (method !== "PUT") return route.continue();
+    await route.fetch();
+    await takenBack;
+    await route.abort();
+  });
+  const theirs = ana.message("Lunch?").getByRole("button", { name: "👍 Bo" });
+  const mine = bo.message("Lunch?").getByRole("button", { name: "👍 You" });
+  try {
+    await choose(bo, "Lunch?", "👍");
+    await expect(theirs).toBeVisible();
+    await mine.click();
+    await expect(mine).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(theirs).toHaveCount(0);
+  await expect(mine).toHaveCount(0);
+  expect(sent).toEqual(["PUT", "DELETE"]);
+});
