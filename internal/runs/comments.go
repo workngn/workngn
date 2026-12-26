@@ -65,8 +65,10 @@ type NewComment struct {
 }
 
 // sent is true for a comment that an agent got, or is about to get. A run that ended before its agent worked
-// got nothing, so its comments can be sent again.
-const sent = `EXISTS (SELECT 1 FROM runs AS s WHERE s.id = c.sent_with AND (s.ended_at IS NULL OR s.work IS NOT NULL))`
+// got nothing, so its comments can be sent again. Such a run can still have work: that of the run before, whose
+// copy it had already. Then it says for certain that it cost nothing, and names no version of a coding tool.
+const sent = `EXISTS (SELECT 1 FROM runs AS s WHERE s.id = c.sent_with AND (s.ended_at IS NULL OR
+	s.work IS NOT NULL AND (s.state = 'finished' OR s.version <> '' OR s.cost_known IS NOT TRUE OR s.cost <> 0)))`
 
 const selectComments = `
 	SELECT c.id::text, c.author_id::text, (SELECT name FROM users WHERE id = c.author_id),

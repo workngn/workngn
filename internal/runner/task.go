@@ -118,6 +118,7 @@ func forAgent(run api.RunForRunner, remembers bool, word string, may ruling, giv
 	if usesTools(run, may) {
 		instructions += toolRules
 	}
+	described := false // the description is here, and nobody took it out
 	for _, part := range run.Text.Parts {
 		switch {
 		case part.Gone != nil:
@@ -130,7 +131,7 @@ func forAgent(run api.RunForRunner, remembers bool, word string, may ruling, giv
 		case part.Kind == api.AgentTextPartKindTitle:
 			ticket.Title = part.Text
 		case part.Kind == api.AgentTextPartKindDescription:
-			ticket.Description = part.Text
+			ticket.Description, described = part.Text, true
 		case part.Kind == api.AgentTextPartKindMessage:
 			one := message{SentAt: part.SentAt, Text: part.Text}
 			if part.Author != nil {
@@ -149,7 +150,7 @@ func forAgent(run api.RunForRunner, remembers bool, word string, may ruling, giv
 				one.Author = *part.Author
 			}
 			if part.File != nil && part.Side != nil && part.Line != nil {
-				one.File, one.Line, one.Of = *part.File, *part.Line, "the file as you left it"
+				one.File, one.Line, one.Of = *part.File, *part.Line, "the file as reviewed"
 				if *part.Side == api.AgentTextPartSideOld {
 					one.Of = "the file before your work"
 				}
@@ -172,6 +173,13 @@ func forAgent(run api.RunForRunner, remembers bool, word string, may ruling, giv
 		if len(ticket.Comments) > 0 {
 			begin = "People have read your earlier work on this ticket and sent it back. Do what \"commentsOnYourWork\" asks for, and keep the rest. The work is in the files, and people may have changed them since.\n\n"
 		}
+		if described {
+			begin += "Use this ticket description in place of any earlier version. "
+		}
+		if len(ticket.Comments) > 0 {
+			begin += "The comments below are new. Keep earlier requests unless the new ones replace them."
+		}
+		begin = strings.TrimSpace(begin) + "\n\n"
 		if remembers {
 			begin = "These rules hold now. They replace the earlier ones.\n\n" + instructions + "\n" + begin
 		} else {
