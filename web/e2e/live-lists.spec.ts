@@ -8,6 +8,7 @@ test("owners see each other's invite links appear and disappear", async ({
   const { ana, bo } = await startTeam(open);
   await ana.page.getByRole("link", { name: "Members" }).click();
   await ana.button("Make owner Bo").click();
+  await ana.button("Make owner Bo").click(); // confirm
   await expect(ana.page.getByText("You made Bo an owner.")).toBeVisible();
   await bo.page.getByRole("link", { name: "Members" }).click();
   const links = bo.page.getByRole("button", { name: /^Cancel link:/ });

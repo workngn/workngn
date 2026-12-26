@@ -1019,3 +1019,55 @@ textarea {
     margin-inline: -1.25rem;
   }
 }
+
+.person-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap);
+  align-items: end;
+}
+.person-filters .w-field {
+  min-width: 0;
+}
+.person-filters > :first-child {
+  flex: 1 1 12rem;
+}
+.member-feedback {
+  flex-basis: 100%;
+}
+.member-feedback[data-before="true"] {
+  order: -1;
+}
+.member-feedback:empty {
+  position: absolute;
+}
+.invite .invite-toggle,
+.workspace-members .member-more {
+  display: none;
+}
+@media (max-width: 48rem) {
+  .invite .invite-toggle,
+  .workspace-members .member-more {
+    display: inline-flex;
+    min-width: var(--w-target);
+    min-height: var(--w-target);
+  }
+  .invite-title,
+  .invite[data-folded="true"] > :not(h2),
+  .workspace-members .joined {
+    display: none;
+  }
+  .workspace-members .member {
+    flex: 1 1 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .workspace-members .actions {
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+  .workspace-members li[data-open="false"] .only-owner,
+  .workspace-members li[data-open="false"] .actions {
+    display: none;
+  }
+}

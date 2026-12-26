@@ -541,7 +541,7 @@ export function PeopleChoice(props: {
 }
 
 // As in search_words, keep marks outside this range, including Japanese voicing marks.
-const forSearch = (name: string) =>
+export const forSearch = (name: string) =>
   name
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
