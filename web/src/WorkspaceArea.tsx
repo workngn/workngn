@@ -48,6 +48,7 @@ import {
 import { ExamplePage } from "./ExamplePage";
 import { FilesContext, filesAt } from "./files";
 import { DoneInboxPage, InboxLink, InboxPage } from "./InboxPage";
+import { InboxStrip } from "./InboxStrip";
 import { InvitePage } from "./InvitePage";
 import { type InboxState, readInbox } from "./inbox";
 import { Confirmations } from "./JustArrived";
@@ -896,7 +897,18 @@ export function WorkspaceArea(props: Props) {
               }
             >
               <PictureConnection value={connection}>
-                <Confirmations outbox={outbox}>{pages}</Confirmations>
+                <Confirmations outbox={outbox}>
+                  <InboxStrip
+                    base={base}
+                    workspaceId={workspace.id}
+                    accountId={accountId}
+                    mark={inbox?.mark}
+                    live={live}
+                    onSessionEnded={onSessionEnded}
+                  >
+                    {pages}
+                  </InboxStrip>
+                </Confirmations>
               </PictureConnection>
             </CommentDraftsContext>
           </TicketCardsContext>

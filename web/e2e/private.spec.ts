@@ -417,3 +417,28 @@ test("Ana learns that a name typed by hand reaches nobody", async ({
   await box.pressSequentially("Never mind");
   await expect(after).toHaveCount(0);
 });
+
+test("Next skips a lost channel without counting it", async ({ open }) => {
+  const { ana, bo, people } = await startPlans(open);
+  const general = sideLink(ana, "general");
+  await general.click();
+  await ana.saveAll(["<@channel> Last stop"]);
+  await sideLink(ana, "plans").click();
+  await ana.saveAll(["<@channel> Private stop"]);
+  await general.click();
+  await ana.saveAll(["<@channel> First stop"]);
+  const { page } = bo;
+  await page.getByRole("link", { name: /^Inbox 3/ }).click();
+  const items = page.getByRole("list", { name: "Your inbox" });
+  await items.getByRole("link").first().click();
+  const strip = page.locator(".inbox-strip");
+  await expect(strip).toContainText("Inbox, 1 of 3");
+  await sideLink(ana, "plans").click();
+  await people.opener.click();
+  await people.remove("Bo");
+  await expect(strip).toContainText("Inbox, 1 of 2");
+  await strip.getByRole("button", { name: "Next" }).click();
+  await expect(strip).toContainText("Inbox, 2 of 2");
+  await expect(threadsOf(bo).panel).toContainText("Last stop");
+  await expect(page.getByRole("main")).not.toContainText("Private stop");
+});

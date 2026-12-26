@@ -38,6 +38,7 @@ import {
   showNew,
   updateMessage,
 } from "./inbox";
+import { inboxEntries } from "./inboxOrder";
 import { howMany, whatHappened, whereIs } from "./inboxWords";
 import type { Live } from "./live";
 import { speakerOf } from "./messages";
@@ -46,7 +47,7 @@ import { SideLink } from "./SideLink";
 import { sentWhen } from "./sentWhen";
 import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
-import { useListPlace } from "./useListPlace";
+import { useListPlace, useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
 import "./inbox.css";
 
@@ -65,7 +66,7 @@ type Props = {
 const isProblem = (view: InboxView) => !view.ok;
 
 type Who = Pick<Props, "workspaceId" | "accountId" | "onSessionEnded">;
-const useInbox = ({ workspaceId, accountId, onSessionEnded }: Who) =>
+export const useInbox = ({ workspaceId, accountId, onSessionEnded }: Who) =>
   useMemo(
     () =>
       createInbox(
@@ -113,7 +114,7 @@ function useCompletionUpdates(
 export function InboxPage(props: Props) {
   const { mark, live } = props;
   const api = useInbox(props);
-  const [place, keep] = useListPlace(props);
+  const [place, keep] = useSavedList(props);
   const last = useRef<string>(undefined); // the lowest item on the page
   const list = useCallback(
     (): Promise<InboxView> =>
@@ -121,6 +122,7 @@ export function InboxPage(props: Props) {
     [api, place],
   );
   const [view, change, reload] = useAnswer(list, isProblem, mergeInbox);
+  useReturnToRow(place, view?.ok === true);
   useEffect(() => {
     last.current = view?.ok ? view.rows.at(-1)?.id : undefined;
   }, [view]);
@@ -152,6 +154,7 @@ export function InboxPage(props: Props) {
       onChange={(make) => change((old) => old && make(old))}
       onUndone={reload}
       onClickCapture={keep({
+        entries: inboxEntries(view?.ok ? view.rows : []),
         last: view?.ok ? view.rows.at(-1)?.id : undefined,
       })}
     />
