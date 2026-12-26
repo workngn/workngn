@@ -33,7 +33,7 @@ func TestPasswordResetJourney(t *testing.T) {
 	}
 	request.Host = "evil.example"
 	request.Header.Set("X-Forwarded-Host", "evil.example")
-	reply, err := http.DefaultClient.Do(request)
+	reply, err := testClient(t, nil).Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +74,8 @@ func TestAskingForALinkDoesNotShowWhoHasAnAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	ask := func(email string) (all string) {
-		client := http.Client{Timeout: 5 * time.Second}
+		client := testClient(t, nil)
+		client.Timeout = 5 * time.Second
 		reply, err := client.Post(browser.address+"/api/v1/password-resets", "application/json", strings.NewReader(email))
 		if err != nil {
 			t.Fatalf("the answer waits for the account: %v", err)

@@ -119,12 +119,13 @@ func TestAnEarlyYesAllowsNothing(t *testing.T) {
 	t.Parallel()
 	w, project := withFolders(t)
 	asked, goOn := make(chan bool), make(chan bool)
+	transport := w.runner.transport
 	w.runner.transport = roundTrip(func(r *http.Request) (*http.Response, error) {
 		if strings.Contains(r.URL.Path, "/projects/") {
 			asked <- true
 			<-goOn
 		}
-		return http.DefaultTransport.RoundTrip(r)
+		return transport.RoundTrip(r)
 	})
 	w.startApp(t, "allow", "APP", project)
 	<-asked

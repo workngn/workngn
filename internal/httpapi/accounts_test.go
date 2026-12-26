@@ -202,6 +202,13 @@ type browser struct {
 	tool    *connectedtest.Tool // the pretend tool that owners can connect
 }
 
+// Closing any httptest server also closes idle connections on the default transport.
+func testClient(t *testing.T, jar http.CookieJar) *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	t.Cleanup(transport.CloseIdleConnections)
+	return &http.Client{Transport: transport, Jar: jar}
+}
+
 func newBrowser(t *testing.T) (*browser, *pgxpool.Pool) {
 	t.Helper()
 	b := newBrowserWith(t, false)
@@ -250,7 +257,7 @@ func newBrowserOn(t *testing.T, address string, fake *aitest.Server, key secrets
 	t.Cleanup(started.Close)
 	t.Cleanup(log.Stop) // runs first, because closing the server waits for open connections
 	jar, _ := cookiejar.New(nil)
-	return &browser{t: t, client: &http.Client{Jar: jar}, address: started.URL, header: http.Header{}, pool: pool, log: log, people: people, files: uploads, ai: services, fake: fake, tools: tools, tool: tool}
+	return &browser{t: t, client: testClient(t, jar), address: started.URL, header: http.Header{}, pool: pool, log: log, people: people, files: uploads, ai: services, fake: fake, tools: tools, tool: tool}
 }
 
 // expect sends a request and checks the status and part of the reply.
@@ -386,7 +393,7 @@ func TestStrangersDoNotDisturbOpenPages(t *testing.T) {
 		}
 	}
 	stranger := *ana
-	stranger.client = &http.Client{}
+	stranger.client = testClient(t, nil)
 	stranger.header = http.Header{"Cookie": {"workbench_session=made-up; workbench_session_2=made-up-too"}}
 	stranger.expect("DELETE", "/api/v1/session", "", 204, "")
 	if signalled() {
@@ -413,7 +420,7 @@ func (b *browser) send(method, path, body string, status int) (late func()) {
 	for _, cookie := range b.client.Jar.Cookies(address) {
 		request.AddCookie(cookie)
 	}
-	reply, err := (&http.Client{}).Do(request) // it has no jar
+	reply, err := testClient(b.t, nil).Do(request)
 	if err != nil {
 		b.t.Fatal(err)
 	}

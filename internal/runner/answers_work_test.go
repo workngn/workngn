@@ -83,7 +83,7 @@ func aChannel(t *testing.T, c *channel, change func(w *worker)) (answer chan str
 	server := httptest.NewServer(c)
 	t.Cleanup(server.Close)
 	w, started := newWorker(t, &c.queue, t.TempDir())
-	w.server = (&Runner{limit: patient}).serverAt(server.URL, newKey())
+	w.server = (&Runner{limit: patient, transport: testTransport(t)}).serverAt(server.URL, newKey())
 	answer = make(chan string)
 	w.chat = &questions{server: w.server, say: t.Logf, projects: w.projects,
 		answer: func(ctx context.Context, ask asking) (chatAnswer, error) {

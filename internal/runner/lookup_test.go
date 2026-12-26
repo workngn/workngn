@@ -76,7 +76,7 @@ func TestNumbersOfRequests(t *testing.T) {
 	defer web.Close()
 	run := aRun
 	run.Stretch = &api.RunStretch{Number: 2}
-	ask := (&Runner{limit: 5 * time.Second}).serverAt(web.URL, newKey()).lookUp(run)
+	ask := (&Runner{limit: 5 * time.Second, transport: testTransport(t)}).serverAt(web.URL, newKey()).lookUp(run)
 	var ends []string
 	for range 7 {
 		answer, err := ask(t.Context(), api.NewWorkspaceRequest{Kind: api.WorkspaceRequestKindComment, Number: 77})
@@ -173,7 +173,7 @@ func TestAnAgentUsesTheWorkspace(t *testing.T) {
 	// The program's folders have a number after the name. On Linux, other tests put theirs into the same place.
 	folders := filepath.Join(os.TempDir(), "workngn-[0-9]*")
 	before, _ := filepath.Glob(folders)
-	begin := w.runner.beginner(self, (&Runner{limit: 5 * time.Second}).serverAt(web.URL, key), d)
+	begin := w.runner.beginner(self, (&Runner{limit: 5 * time.Second, transport: testTransport(t)}).serverAt(web.URL, key), d)
 	run := aRun
 	run.Workspace = new(true)
 	home := d.home(run.Id)

@@ -84,7 +84,7 @@ func newChanged(t *testing.T, files map[string]string) *changed {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	t.Cleanup(hears.Close)
-	c.server = (&Runner{limit: patient}).serverAt(hears.URL, newKey())
+	c.server = (&Runner{limit: patient, transport: testTransport(t)}).serverAt(hears.URL, newKey())
 	c.sender = &sender{desk: d, folder: filepath.Join(base, "sent"), home: base}
 	return c
 }

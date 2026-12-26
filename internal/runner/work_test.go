@@ -159,7 +159,7 @@ func newWorker(t *testing.T, q *queue, folder string) (w *worker, started chan *
 	q.server = server
 	started = make(chan *pretendAgent, 9)
 	return &worker{
-		server: (&Runner{limit: patient}).serverAt(server.URL, newKey()), folder: folder, say: t.Logf,
+		server: (&Runner{limit: patient, transport: testTransport(t)}).serverAt(server.URL, newKey()), folder: folder, say: t.Logf,
 		projects: func() ([]string, error) { return []string{appID}, nil },
 		requests: requests{filepath.Join(folder, "requests")},
 		approves: func(string) bool { return true },
