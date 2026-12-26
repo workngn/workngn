@@ -1,6 +1,7 @@
 #!/bin/bash
 # The steps of .github/workflows/release.yml. deploy/release_test.go tries them with programs that only pretend.
-#   check TAG          the tag is a version, its commit is on main, and "All checks" is green on exactly that commit
+#   check TAG          the tag is a version, its commit is on main, and both "All checks" and a whole "Nightly" are green on
+#                      exactly that commit
 #   together TAG FOLDER APPS
 #                      puts the desktop apps to the other files, with their checksums. Then nothing is missing, nothing is
 #                      unknown, and every checksum is right. The run's summary shows all checksums, which nobody can change
@@ -74,6 +75,31 @@ check() {
 	missing) fail "${commit:0:8} has no check of its own. Start one: gh workflow run check.yml --ref $tag. When it's green, start this run again" ;;
 	*) fail "\"All checks\" isn't green on ${commit:0:8}: $result" ;;
 	esac
+	night "$commit"
+}
+
+# After a merge, "All checks" leaves out much of the desktop app. Only "Nightly" tries all of it, on every system.
+night() { # COMMIT
+	local commit=$1 passed runs id status url bad start
+	# shellcheck source=/dev/null
+	passed=$(. "$(dirname "$0")/channel.sh" && nights "$commit") || exit 1
+	[ -z "$passed" ] || return 0
+	start="An admin starts one: gh workflow run nightly.yml --ref $tag. When it's green, start this run again"
+	runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?head_sha=$commit&per_page=1") || fail "GitHub didn't say how the nights went"
+	read -r id status url < <(jq -r '.workflow_runs[0] // empty | "\(.id) \(.conclusion // "running") \(.html_url)"' <<<"$runs") || true
+	case "${status:-none}" in
+	none) fail "no \"Nightly\" has checked ${commit:0:8}. $start" ;;
+	running) fail "\"Nightly\" is still checking ${commit:0:8}: $url. When it's green, start this run again" ;;
+	success) fail "\"Nightly\" is green on ${commit:0:8}, but it counts only if the clock or an admin has started it. $start" ;;
+	esac
+	# A job that got no computer has no steps. "All checks" is red then too, and says nothing more. Any other red job is a real one.
+	bad=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs?per_page=100" | jq -r '[.jobs[]
+		| select(.conclusion != "success" and .conclusion != "skipped" and (.name | endswith("All checks") | not))
+		| if .runner_id == 0 and (.steps | length) == 0 and (.name | contains("Mac")) then "no Mac" else .name end] | unique | join(", ")') || bad=""
+	if [ "$bad" = "no Mac" ]; then
+		fail "the last \"Nightly\" on ${commit:0:8} didn't get a Mac from GitHub, so nobody has tried the Mac app, and it doesn't count. Nothing else was red. An admin runs only the missing part again: gh run rerun $id --failed. When it's green, start this run again"
+	fi
+	fail "the last \"Nightly\" on ${commit:0:8} didn't pass${bad:+ ($bad)}: $url. If the fault is in the code, repair it on main and make the tag on the new commit. If it was chance, an admin runs the red part again: gh run rerun $id --failed. When it's green, start this run again"
 }
 
 files() {

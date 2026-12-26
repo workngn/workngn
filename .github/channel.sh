@@ -56,10 +56,11 @@ started_right() {
 	*) fail "\"$GITHUB_EVENT_NAME\" can't start this" ;;
 	esac
 }
-# The commits that a whole nightly check has passed, the newest first. The clock or an admin has started it.
-nights() {
+# The commits that a whole nightly check has passed, the newest first. The clock or an admin has started it. With a commit,
+# it says only whether that one has, also if somebody started its night on a tag instead of main.
+nights() { # [COMMIT]
 	local all event who commit
-	all=$(gh api "$here/actions/workflows/nightly.yml/runs?branch=main&status=success&per_page=30" |
+	all=$(gh api "$here/actions/workflows/nightly.yml/runs?$([ -n "${1:-}" ] && echo "head_sha=$1" || echo branch=main)&status=success&per_page=30" |
 		jq -r '.workflow_runs[] | "\(.event) \(.triggering_actor.login) \(.head_sha)"') || fail "GitHub didn't say how the nights went"
 	while read -r event who commit; do
 		[ "$event" = schedule ] || { [ "$event" = workflow_dispatch ] && admin "$who"; } || continue
