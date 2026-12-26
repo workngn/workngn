@@ -4,6 +4,7 @@ package runner
 
 import (
 	"errors"
+	"fmt"
 	"io"
 	"runtime"
 	"slices"
@@ -225,6 +226,100 @@ func TestTheKeyForKimi(t *testing.T) {
 	}
 	if got, err := w.runner.keyOf(t.Context(), prices.OpenAI); got != openAIKey || err != nil {
 		t.Errorf("OpenCode's key went too: %v", err)
+	}
+	w.checkPrivate(t)
+}
+
+// The app asks in its own window. Its person reads the same as in the terminal, and the server hears that there is a key.
+func TestTheAppEntersTheKeyForKimi(t *testing.T) {
+	t.Parallel()
+	const kimiKey = "sk-ms-made-up_KEY-0123456789"
+	w := withPlace(t, &pretend.Place{})
+	kimis := &pretend.Place{}
+	w.runner.kimiKeys, w.runner.kimiOn = kimis, true
+	state := func() any {
+		t.Helper()
+		w.startApp(t, "check")
+		<-w.done
+		all := w.lines()
+		return all[len(all)-2]["kimiKey"]
+	}
+	if got := state(); got != "missing" {
+		t.Errorf("before: %v", got)
+	}
+	enter := func(answer, saved string) map[string]any {
+		t.Helper()
+		before := len(w.lines())
+		w.startApp(t, "kimi", "key")
+		for start := time.Now(); len(w.lines()) == before; time.Sleep(5 * time.Millisecond) {
+			if time.Since(start) > patient {
+				t.Fatal("no question")
+			}
+		}
+		io.WriteString(w.keyboard, answer+"\n")
+		<-w.done
+		all := w.lines()
+		text := fmt.Sprint(all[before]["text"])
+		if all[before]["kind"] != "keyQuestion" || all[before]["saved"] != saved || len(text) > 1000 { // the app shows no longer one
+			t.Errorf("%v", all[before])
+		}
+		for _, part := range []string{kimi.Training, "Kimi Open Platform", "Every run costs money", "except to Moonshot AI"} {
+			if !strings.Contains(text, part) {
+				t.Errorf("%q is missing: %s", part, text)
+			}
+		}
+		return all[len(all)-1]
+	}
+	for _, wrong := range []string{"sk-kimi-made-up-0123456789", openAIKey, pretendKey} {
+		if end := enter(`{"kind":"key","key":"`+wrong+`"}`, "missing"); end["reason"] != "badKey" || strings.Contains(fmt.Sprint(end), "0123456789") {
+			t.Errorf("%v", end)
+		}
+	}
+	if end := enter(`{"kind":"key","key":""}`, "missing"); end["reason"] != "refused" || end["text"] != "Nothing was changed." {
+		t.Errorf("%v", end)
+	}
+	if end := enter(`{"kind":"stop"}`, "missing"); end["reason"] != "stopped" {
+		t.Errorf("%v", end)
+	}
+	if got := state(); got != "missing" {
+		t.Errorf("something was saved: %v", got)
+	}
+	told := len(w.server.answers())
+	if end := enter(`{"kind":"key","key":"`+kimiKey+`"}`, "missing"); end["reason"] != "done" {
+		t.Errorf("%v", end)
+	}
+	if len(w.server.answers()) == told {
+		t.Error("the server heard nothing of it")
+	}
+	if got, err := w.runner.kimiKey(t.Context()); got != kimiKey || state() != "there" {
+		t.Errorf("not saved: %v", err)
+	}
+	if there := w.runner.hasKey(t.Context()); there != api.KeyMissing {
+		t.Errorf("Claude Code got it: %v", there)
+	}
+	if end := enter(`{"kind":"key","key":""}`, "there"); end["reason"] != "refused" {
+		t.Errorf("%v", end)
+	}
+	w.startApp(t, "kimi", "key", "--delete")
+	<-w.done
+	all := w.lines()
+	if end := all[len(all)-1]; end["reason"] != "done" || !strings.Contains(fmt.Sprint(end["text"]), "still works at Moonshot AI") || state() != "missing" {
+		t.Errorf("%v", end)
+	}
+	kimis.Broken = errors.New("locked")
+	if got := state(); got != "unknown" {
+		t.Errorf("locked: %v", got)
+	}
+	w.runner.kimiKeys = nil
+	if got := state(); got != "unsupported" {
+		t.Errorf("without a place: %v", got)
+	}
+	w.runner.kimiOn = false
+	if got := state(); got != nil {
+		t.Errorf("a runner without Kimi says %v", got)
+	}
+	if all := fmt.Sprint(w.lines()); strings.Contains(all, kimiKey) || strings.Contains(w.text(), kimiKey) {
+		t.Error("the key is in a message")
 	}
 	w.checkPrivate(t)
 }

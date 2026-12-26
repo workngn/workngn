@@ -95,11 +95,14 @@ func (r *Runner) values(own Key) func(ctx context.Context, runs []string) ([]str
 	}
 }
 
-func (r *Runner) hasKey(ctx context.Context) api.KeyState {
-	if r.keys == nil {
+func (r *Runner) hasKey(ctx context.Context) api.KeyState { return lookForKey(ctx, r.keys) }
+
+// lookForKey looks whether a key lies there, without reading it.
+func lookForKey(ctx context.Context, place apikey.Place) api.KeyState {
+	if place == nil {
 		return api.KeyUnsupported
 	}
-	there, err := r.keys.Has(ctx)
+	there, err := place.Has(ctx)
 	switch {
 	case err != nil:
 		return api.KeyUnknown

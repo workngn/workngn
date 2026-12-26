@@ -32,7 +32,7 @@ pub struct Line {
     help: &'static str,
     /// What stands beside the name instead of "Ready" or "Not ready".
     word: &'static str,
-    /// What the person can do: "add", "replace" or "delete" the key, "choose", "change" or "remove" the AI service.
+    /// What the person can do: "add", "replace" or "delete" the key, the same with "Kimi" behind it for the one of Kimi, "choose", "change" or "remove" the AI service.
     can: &'static [&'static str],
 }
 
@@ -106,18 +106,30 @@ fn read(found: &Message) -> Shown {
         _ => line("Claude Code", false, AGAIN, ""),
     };
     let key = match found.key.as_str() {
-        "there" => Some(Line { can: &["replace", "delete"], ..line("API key", true, "Saved on this computer", "") }),
-        "missing" => Some(Line { can: &["add"], ..line("API key", false, "There is no API key for Claude Code yet.", "") }),
-        "unknown" => Some(line("API key", false, "This couldn't be checked. Check again.", "")),
+        "there" => Some(Line { can: &["replace", "delete"], ..line("API key for Claude Code", true, "Saved on this computer", "") }),
+        "missing" => Some(Line { can: &["add"], ..line("API key for Claude Code", false, "There is no API key for Claude Code yet.", "") }),
+        "unknown" => Some(line("API key for Claude Code", false, "This couldn't be checked. Check again.", "")),
         _ => None, // this runner can't keep one, so there is nothing to do about it
     };
     if found.claude == "unsupported" {
         return Shown { state: "done", lines: vec![claude], ..Default::default() };
     }
     let mut lines: Vec<Line> = [Some(git), Some(claude), key].into_iter().flatten().collect();
-    let good = lines.iter().all(|line| line.good); // nobody needs OpenCode for the other agents
+    let good = lines.iter().all(|line| line.good); // nobody needs OpenCode or Kimi for the other agents
     lines.extend(found.open_code.as_ref().map(service));
+    lines.extend(kimi_key(&found.kimi_key));
     Shown { state: "done", good, lines, tools: true, ..Default::default() }
+}
+
+/// The key for Kimi. Without a place for it, or without Kimi in the runner, there is nothing to do about it.
+fn kimi_key(state: &str) -> Option<Line> {
+    let line = Line { name: "API key for Kimi", good: true, ..Default::default() };
+    match state {
+        "there" => Some(Line { word: "Saved", text: "Saved on this computer".into(), can: &["replaceKimi", "deleteKimi"], ..line }),
+        "missing" => Some(Line { word: "Not added", text: "Before agents can use Kimi here, add a key of the Kimi Open Platform.".into(), can: &["addKimi"], ..line }),
+        "unknown" => Some(Line { good: false, text: "This couldn't be checked. Check again.".into(), ..line }),
+        _ => None,
+    }
 }
 
 /// Who answers OpenCode. Whether anything listens there is checked only when somebody chooses it.
@@ -216,6 +228,18 @@ mod tests {
             assert!(shown.good && shown.lines[2].can == can, "{state}");
         }
         assert_eq!(shown(Some("chosen")).lines[2].text, "coder at http://127.0.0.1:11434/v1");
+    }
+
+    #[test]
+    fn talks_about_kimi_only_if_the_runner_does() {
+        let shown = |key: &str| read(&Message { git: "ready".into(), claude: "ready".into(), key: "there".into(), kimi_key: key.into(), ..Default::default() });
+        for state in ["", "unsupported", "new word"] {
+            assert_eq!(shown(state).lines.len(), 3, "{state}");
+        }
+        for (state, can) in [("missing", &["addKimi"][..]), ("there", &["replaceKimi", "deleteKimi"]), ("unknown", &[])] {
+            let shown = shown(state);
+            assert!(shown.good && shown.lines[3].can == can && shown.lines[2].can == ["replace", "delete"], "{state}");
+        }
     }
 
     #[test]

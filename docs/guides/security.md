@@ -64,7 +64,7 @@ Only then can someone ask to send conversation text:
 - **Never what is in a file,** only its name.
 - **How long the company keeps the text** depends on the company. The page says what we know about it when an owner connects one.
 
-Once agents can work, the coding tool will also send what an agent reads to its AI company.
+Once agents can work, the coding tool will also send what an agent reads to its AI company. With Kimi, which comes in a later version, that is Moonshot AI, and what you send may be used to improve and train its services. [The runner](/docs/runner/) says more.
 
 Removing someone from a workspace ends their access at once. It also disconnects their computers. What they wrote stays under their name.
 
