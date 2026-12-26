@@ -366,7 +366,7 @@ func TestABusyThread(t *testing.T) {
 	go func() {
 		for ctx.Err() == nil {
 			page, err := s.List(t.Context(), s.acme, s.general, s.ana, 0)
-			if err != nil || len(page.Messages) != 1 || page.Messages[0].ReplyCount > (workers+1)*rounds {
+			if err != nil || len(page.Messages) != 1 || page.Messages[0].ReplyCount > workers*rounds {
 				watching <- fmt.Errorf("%+v %w", page, err)
 				return
 			}
@@ -408,7 +408,7 @@ func TestABusyThread(t *testing.T) {
 	if err := <-watching; err != nil {
 		t.Error(err)
 	}
-	const left = workers*(rounds/2+1) + rounds // the notices stay
+	const left = workers * (rounds/2 + 1) // the notices are no replies
 	if got := s.list(t, 0).Messages[0]; got.ReplyCount != left || got.Text != fmt.Sprint(rounds) {
 		t.Errorf("%+v, want %d replies", got, left)
 	}

@@ -94,8 +94,9 @@ type Service struct {
 
 func New(db *pgxpool.Pool, log *events.Log) *Service { return &Service{db: db, log: log} }
 
-// Every query for messages starts with this. A deleted message is only there while it has replies.
-// Replies are counted here each time, because a stored number could become wrong. The reactions and
+// Every query for messages starts with this. A deleted message is only there while something is in its
+// thread. Replies are counted here each time, because a stored number could become wrong. Lines that
+// Workbench wrote are no replies, but the answer of an agent is one, although it is stored as a notice. The reactions and
 // the names of mentioned people and the files come along in the same query, so a page of messages needs only one.
 const selectMessages = `
 	SELECT m.id::text, m.number, coalesce(m.agent_id, m.author_id)::text, coalesce(by.name, u.name), m.text, m.sent_at, m.edited_at,
@@ -105,7 +106,8 @@ const selectMessages = `
 			WHERE r.id = m.run_id AND (home.id = m.channel_id OR NOT home.private)),` + askedAndAnswer + `, m.agent_id IS NOT NULL
 	FROM messages AS m JOIN users AS u ON u.id = m.author_id LEFT JOIN agents AS by ON by.id = m.agent_id
 	CROSS JOIN LATERAL (
-		SELECT count(*), max(r.sent_at) AS last FROM messages AS r
+		SELECT count(*) FILTER (WHERE written) AS count, max(r.sent_at) FILTER (WHERE written) AS last, count(*) > 0 AS something
+		FROM messages AS r CROSS JOIN LATERAL (SELECT NOT r.notice OR r.answer_id IS NOT NULL AS written) AS kind
 		WHERE r.workspace_id = m.workspace_id AND r.thread_id = m.id AND r.deleted_at IS NULL
 	) AS replies
 	CROSS JOIN LATERAL (
@@ -120,7 +122,7 @@ const selectMessages = `
 		SELECT coalesce(json_agg(json_build_object('id', f.id, 'name', f.name, 'size', f.size, 'type', f.type, 'width', coalesce(f.width, 0), 'height', coalesce(f.height, 0)) ORDER BY f.place), '[]') AS list
 		FROM files AS f WHERE f.workspace_id = m.workspace_id AND f.message_id = m.id AND f.removed_at IS NULL
 	) AS attached
-	WHERE m.workspace_id = $1 AND (m.deleted_at IS NULL OR replies.count > 0)`
+	WHERE m.workspace_id = $1 AND (m.deleted_at IS NULL OR replies.something)`
 
 // oneMoment makes everything in a transaction read the database as it was at one moment. Otherwise a
 // person could lose sight of a channel after the check, and still get a text written after that.

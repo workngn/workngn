@@ -120,7 +120,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - While the server can't be reached, the last 20 channels, conversations, threads, tickets, ticket lists and boards that were open in this tab still show what was there. A line on top says since when it may be old. A ticket also shows what agents did. A run that hadn't ended says "Unknown" instead of "Working", there may be newer ones, and nobody can stop, answer or decide anything there until the server answers. It's never stored: it goes with a reload, with signing out, and as soon as the server says that the person can't see it any more.
 
 **Threads (F2.1)**
-- Replies open in the side panel. The channel shows the number of replies and the latest reply time.
+- Replies open in the side panel. The channel shows the number of replies and the latest reply time. Lines that the product writes itself, such as "Claude started on APP-12", don't count.
 - You follow a thread when you start it, reply to it or are mentioned in it by name, and you can stop following it. In a conversation, everyone follows a thread from its next reply on, because all of them are meant. After you stopped, a mention, someone else's reply or a ticket assignment doesn't start it again, but a reply of your own does.
 - When you create a ticket, even from someone else's thread, or become its assignee, you follow its thread from then on unless you stopped following it. You keep following when the assignment changes or ends. Agents don't follow threads. The inbox names the ticket by number and current title for replies if you can see the ticket.
 - A reply can also be sent to the channel.
