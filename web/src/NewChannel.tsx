@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import type { ChannelResult } from "./channels";
-import { Button, Buttons, ChoiceField, Field, Note } from "./design";
+import { Button, Buttons, ChoiceField, Field, Note, Waiting } from "./design";
 import { newId } from "./messages";
 import { channelNameProblem } from "./nameProblem";
 import { useSubmit } from "./useSubmit";
@@ -68,11 +68,11 @@ export function NewChannel({
     channelNameProblem(startName ?? ""),
   );
   const send = useChannelRequest(create);
-  const visibility = useChannelVisibility();
   const { busy, problem, submit } = useSubmit(
     (text) => send(text("name"), text("who")),
     onDone,
   );
+  const visibility = useChannelVisibility(busy);
   return (
     <form
       className="name-form"
@@ -84,6 +84,7 @@ export function NewChannel({
         hint={hint}
         name="name"
         defaultValue={startName}
+        readOnly={busy}
         problem={nameError}
         onChange={(event) =>
           setNameError(channelNameProblem(event.target.value))
@@ -97,7 +98,10 @@ export function NewChannel({
         <Button type="submit" kind="main" aria-disabled={busy || !!nameError}>
           Create channel
         </Button>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button aria-disabled={busy} onClick={busy ? undefined : onCancel}>
+          Cancel
+        </Button>
+        {busy && <Waiting>Creating…</Waiting>}
       </Buttons>
     </form>
   );

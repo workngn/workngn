@@ -153,6 +153,7 @@ test("the page says what a computer needs for agents, and Bo lets it look again"
   await expect(listOf(ana).getByRole("button", again)).toHaveCount(0);
   runner.installClaude("pretend");
   await listOf(bo).getByRole("button", again).click();
+  await expect(listOf(bo).locator(".w-late")).toHaveCount(0); // the button has its answer
   await expect(listOf(bo).getByRole("status")).toHaveText("Checking…");
   const good = "Git and Claude Code 2.1.400 are installed.";
   await expect(listOf(bo)).toContainText(good, { timeout: 20_000 });

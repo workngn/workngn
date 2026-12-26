@@ -26,6 +26,7 @@ import {
   ListRow,
   Note,
   Scene,
+  Waiting,
 } from "./design";
 import { focusOn } from "./focus";
 import type { Live } from "./live";
@@ -232,6 +233,7 @@ function CreateProject(
       <Field
         label="Name"
         name="name"
+        readOnly={busy}
         problem={nameError}
         onChange={(event) => setTyped({ ...typed, name: event.target.value })}
         autoComplete="off"
@@ -240,6 +242,7 @@ function CreateProject(
       <Field
         label="Prefix"
         name="prefix"
+        readOnly={busy}
         hint={prefixHint}
         value={prefix}
         problem={prefixError ?? (field === "prefix" ? problem : undefined)}
@@ -302,7 +305,10 @@ function CreateProject(
         >
           Create project
         </Button>
-        <Button onClick={onCancel}>Cancel</Button>
+        <Button aria-disabled={busy} onClick={busy ? undefined : onCancel}>
+          Cancel
+        </Button>
+        {busy && <Waiting>Creating…</Waiting>}
       </Buttons>
     </form>
   );

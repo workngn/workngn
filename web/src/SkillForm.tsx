@@ -8,7 +8,15 @@ import {
 import { Navigate, useNavigate, useParams } from "react-router";
 import { agentTextWarning } from "./agentTextWarning";
 import { CancelChanges, Discard } from "./Discard";
-import { Button, Buttons, Disclosure, Field, LongField, Note } from "./design";
+import {
+  Button,
+  Buttons,
+  Disclosure,
+  Field,
+  LongField,
+  Note,
+  Waiting,
+} from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { CantShow, Loading } from "./NotLoaded";
 import { skillNameProblem } from "./nameProblem";
@@ -147,8 +155,13 @@ function SkillForm(props: FormProps) {
         {!skill && (
           <Field
             label="Name"
-            hint={nameHint}
+            hint={
+              draft?.nameSent
+                ? "The server may have this name already. Save again to find out."
+                : nameHint
+            }
             value={name}
+            readOnly={busy || draft?.nameSent}
             onChange={(event) => edit({ name: event.target.value })}
             problem={problem}
             autoCapitalize="none"
@@ -272,6 +285,7 @@ function SkillForm(props: FormProps) {
           >
             {skill ? "Save new version" : "Save skill"}
           </Button>
+          {busy && <Waiting>Saving…</Waiting>}
           <CancelChanges
             changed={changedSkill(draft)}
             to={skill ? `${base}/skills/${skill.id}` : `${base}/skills`}

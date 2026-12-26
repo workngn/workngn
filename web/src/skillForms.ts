@@ -1,6 +1,7 @@
 import { excess, trimSpace } from "./excess";
 import { newId } from "./messages";
 import { skillNameProblem } from "./nameProblem";
+import { unreachable } from "./replies";
 import { fileLimit, mostFiles } from "./skillFolder";
 import type { Skill, SkillContent, SkillFile, Skills } from "./skills";
 
@@ -14,6 +15,8 @@ export type SkillDraft = {
   content: SkillContent;
   saved: SkillContent; // what the form began with
   busy: boolean;
+  unconfirmed?: SkillContent | "different"; // what might already be version 1
+  nameSent?: boolean; // the server may have this name already, and refuses another for the same ID
   problem?: string;
 };
 export type SkillForms = ReturnType<typeof createSkillForms>;
@@ -144,20 +147,54 @@ export function createSkillForms(
       const now = drafts.get(key);
       const mine = now?.id === id ? now : undefined; // they may have discarded it
       if (!result.ok) {
-        if (mine) put(key, { ...mine, busy: false, problem: result.message });
+        if (mine) {
+          let { unconfirmed } = mine;
+          const lost = from === 0 && result.message === unreachable;
+          if (lost)
+            unconfirmed =
+              !unconfirmed ||
+              (unconfirmed !== "different" && same(unconfirmed, content))
+                ? content
+                : "different";
+          put(key, {
+            ...mine,
+            unconfirmed,
+            nameSent: lost,
+            busy: false,
+            problem: result.message,
+          });
+        }
         return undefined;
       }
       const { skill } = result;
-      const complete = !mine || same(mine.content, content);
+      // A repeat can return the skill from the first try without saving any newer text.
+      const earlier = sent.unconfirmed;
+      const uncertain =
+        earlier === "different" || (earlier && !same(earlier, content));
+      const complete = !mine || (!uncertain && same(mine.content, content));
+      if (mine && !complete && key === newSkill && drafts.has(skill.id)) {
+        put(key, {
+          ...mine,
+          busy: false,
+          problem: `You also have unsaved changes in Edit ${skill.name}. Copy your text there before you discard this draft.`,
+        });
+        onSaved();
+        return undefined;
+      }
       if (mine) put(key, undefined);
       if (mine && !complete)
         put(skill.id, {
           ...mine,
           name: skill.name,
-          from: skill.version,
-          saved: content,
+          // Somebody may have added a version since, which this person hasn't seen.
+          from: from === 0 ? 1 : skill.version,
+          unconfirmed: undefined,
+          nameSent: undefined,
+          saved: uncertain ? emptyContent : content,
           busy: false,
-          problem: notAllSaved,
+          problem: uncertain
+            ? "The skill was created. Your latest changes may not be saved. Check them and save a new version."
+            : notAllSaved,
         });
       onSaved();
       return { skill, complete };

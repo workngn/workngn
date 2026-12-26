@@ -1,10 +1,11 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { agentTextWarning } from "./agentTextWarning";
-import { Button, Buttons, Card, Fact, Field, Note } from "./design";
+import { Button, Buttons, Card, Fact, Field, Note, Waiting } from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { newId } from "./messages";
 import { skillNameProblem } from "./nameProblem";
+import { unreachable } from "./replies";
 import { descriptionHint, nameHint, SkillTotal } from "./SkillForm";
 import { type SkillProps, useSkills } from "./SkillsPage";
 import { SkillFiles } from "./SkillTexts";
@@ -17,6 +18,7 @@ import {
   type SkillFolder,
 } from "./skillFolder";
 import { skillLimits, skillProblems } from "./skillForms";
+import { useOpen } from "./useOpen";
 
 type Picked = {
   id: string;
@@ -129,11 +131,13 @@ function Review(props: SkillProps & Picked) {
   const { content, leftOut, unused } = found;
   const { result } = useSkills(props);
   const navigate = useNavigate();
+  const open = useOpen();
   const [name, setName] = useState(found.name);
   const [description, setDescription] = useState(content.description);
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const lost = useRef(false); // whether an answer never came
   const nameError = skillNameProblem(name);
   const limits = skillProblems({ ...content, description });
   const known =
@@ -151,9 +155,14 @@ function Review(props: SkillProps & Picked) {
     setProblem("");
     const all = { ...content, description };
     // The version is the one that this page names above the button.
-    const saved = await (known
+    let saved = await (known
       ? api.edit(known.id, { from: known.version, content: all, source })
       : api.create({ id, name, content: all, source }));
+    // The first try may have made it, with an older description. The same content adds nothing.
+    if (saved.ok && !known && lost.current)
+      saved = await api.edit(saved.skill.id, { from: 1, content: all, source });
+    if (!saved.ok && saved.message === unreachable) lost.current = true;
+    if (!open.current) return;
     setBusy(false);
     if (!saved.ok) return setProblem(saved.message);
     const { skill } = saved;
@@ -170,6 +179,7 @@ function Review(props: SkillProps & Picked) {
         label="Name"
         hint={nameHint}
         value={name}
+        readOnly={busy}
         onChange={(event) => setName(event.target.value)}
         problem={nameError}
         autoCapitalize="none"
@@ -181,6 +191,7 @@ function Review(props: SkillProps & Picked) {
         label="When to use it"
         hint={descriptionHint}
         value={description}
+        readOnly={busy}
         onChange={(event) => setDescription(event.target.value)}
         problem={
           limits.description ??
@@ -242,6 +253,7 @@ function Review(props: SkillProps & Picked) {
         >
           {known && !known.archived ? "Save new version" : "Save skill"}
         </Button>
+        {busy && <Waiting>Saving…</Waiting>}
         <Link className="w-button" to={`${base}/skills`}>
           Cancel
         </Link>
