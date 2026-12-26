@@ -48,6 +48,7 @@ jobs:
       builds: ${{ steps.affected.outputs.builds }}
       image: ${{ steps.affected.outputs.image }}
       app: ${{ steps.affected.outputs.app }}
+      mac: ${{ steps.affected.outputs.mac }}
       windows: ${{ steps.affected.outputs.windows }}
       trial: ${{ steps.affected.outputs.trial }}
     # The long codes are exact copies of each step. A version name could be moved to other code.
@@ -224,7 +225,7 @@ jobs:
   mac:
     name: Mac app
     needs: affected
-    if: needs.affected.outputs.app == 'true'
+    if: needs.affected.outputs.app == 'true' || needs.affected.outputs.mac == 'true'
     uses: ./.github/workflows/desktop-mac.yml
     with:
       version: ${{ needs.affected.outputs.trial }}

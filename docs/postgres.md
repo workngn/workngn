@@ -12,7 +12,7 @@ For the Mac, we build a Postgres of our own, about 6 MB packed. It's for Workngn
 
 ## In the desktop app
 
-The app for the Mac has this Postgres inside: [On this computer](desktop.md#on-this-computer). The jobs that build the app call the job "Postgres for the Mac", and `desktop/build.sh` stops if the file has another checksum than the one that this job said.
+The app for the Mac has this Postgres inside: [On this computer](desktop.md#on-this-computer). The jobs that build the app for people call the job "Postgres for the Mac", a check takes the one that `main` has kept, and `desktop/build.sh` stops if the file has another checksum than the one that this job said.
 
 To pack the app on your own Mac, take the file from a run of that job, or build it with `scripts/postgres.sh build`, which prints the checksum. The path has to be a full one:
 

@@ -358,6 +358,24 @@ func TestPostgresOfAVersionIsBuiltFresh(t *testing.T) {
 	if !strings.Contains(call+"\n", "\n      fresh: ${{ !inputs.cache }}\n") {
 		t.Errorf("the Mac app takes a kept Postgres: %s", call)
 	}
+	// Only a check takes the kept one in the app's own job. For what people get, that never happens.
+	app, conditions := read("desktop-mac"), 0
+	for _, step := range strings.Split(app, "\n      - ")[1:] {
+		if !strings.Contains(step, "bin/postgres\n") && !strings.Contains(step, "scripts/postgres.sh ") && !strings.Contains(step, "id: postgres\n") {
+			continue
+		}
+		conditions++
+		want := "if: inputs.cache"
+		if strings.Contains(step, "download-artifact") {
+			want = "if: ${{ !inputs.cache }}\n"
+		}
+		if !strings.Contains(step, want) || strings.Contains(step, "||") {
+			t.Errorf("this step doesn't say %q: %s", want, step)
+		}
+	}
+	if conditions != 6 || !strings.Contains(app, "\n    if: ${{ !inputs.cache }}\n    uses: ./.github/workflows/postgres.yml\n") {
+		t.Errorf("%d steps with Postgres, or another condition for the job", conditions)
+	}
 	for _, name := range []string{"release", "canary", "beta"} {
 		_, call, found := strings.Cut(read(name), "uses: ./.github/workflows/desktop-mac.yml\n")
 		call, _, _ = strings.Cut(call, "\n\n")
