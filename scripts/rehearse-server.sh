@@ -270,7 +270,7 @@ here begin "$(setup_code)"
 back_up
 git switch -q --detach "$new"
 image=$(docker image ls -q --no-trunc workngn:latest)
-after="## Upgrade" follow "docker compose"
+after="## Upgrade" follow "docker compose build"
 healthy
 here look
 [ "$image" != "$(docker image ls -q --no-trunc workngn:latest)" ] || fail "the old program still runs"

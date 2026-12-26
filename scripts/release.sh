@@ -114,6 +114,8 @@ echo "== The project's files"
 git archive --format=tar --prefix="workngn-$version/" --add-virtual-file="workngn-$version/VERSION:$version" "$commit" |
 	"$work/pack" gzip >"$work/files/workngn-$version.tar.gz"
 
+"$work/new/scripts/compose-file.sh" "$version" >"$work/files/compose.yaml"
+
 echo "== The notes"
 if [[ "$version" == *-rc.* ]]; then # the key changes belong to the version itself
 	printf -- '---\nsummary: A trial version.\n---\n\n' >"$work/files/NOTES.md"

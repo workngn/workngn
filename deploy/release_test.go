@@ -60,7 +60,7 @@ esac
 	git("commit", "-q", "--allow-empty", "-m", "not on main")
 	git("tag", "v0.2.0")
 
-	names := []string{"workngn-0.1.0.tar.gz", "workngn-server-0.1.0-linux-amd64.tar.gz", "workngn-server-0.1.0-linux-arm64.tar.gz"}
+	names := []string{"compose.yaml", "workngn-0.1.0.tar.gz", "workngn-server-0.1.0-linux-amd64.tar.gz", "workngn-server-0.1.0-linux-arm64.tar.gz"}
 	for _, system := range []string{"linux-amd64", "linux-arm64", "macos-amd64", "macos-arm64"} {
 		names = append(names, "workngn-runner-0.1.0-"+system+".tar.gz")
 	}
@@ -326,5 +326,23 @@ func TestReleaseRights(t *testing.T) {
 		if strings.Contains(before+after, "secrets.") || !strings.Contains(sign, "\n    if: vars.SIGN_MAC == 'on'\n") || !strings.Contains(sign, "\n    environment: signing\n") {
 			t.Error("the certificate can reach a job without its lock")
 		}
+	}
+}
+
+// Whoever has only this file must not need the code: no build, and no link into the project.
+func TestComposeFileOfARelease(t *testing.T) {
+	out, err := exec.Command("bash", "../scripts/compose-file.sh", "0.1.0").CombinedOutput()
+	got := string(out)
+	if err != nil || strings.Count(got, "image: ghcr.io/workngn/workngn:0.1.0\n") != 1 {
+		t.Fatalf("%v: %s", err, got)
+	}
+	for _, wrong := range []string{"build:", "WORKNGN_IMAGE", "docs/own-server.md"} {
+		if strings.Contains(got, wrong) {
+			t.Errorf("the file still has %q", wrong)
+		}
+	}
+	ours, _ := os.ReadFile("../compose.yaml")
+	if left, want := strings.Count(got, "\n"), strings.Count(string(ours), "\n")-1; left != want {
+		t.Errorf("the file has %d lines, not %d", left, want)
 	}
 }

@@ -1,6 +1,6 @@
 ## Get it
 
-- **A server with Docker:** unpack `workngn-VERSION.tar.gz` and follow `docs/own-server.md` in it. For a finished image instead of a build, use `ghcr.io/workngn/workngn:VERSION`.
+- **A server with Docker:** the file `compose.yaml`. Put it into an empty folder and run `docker compose up -d --wait` there. [The guide](https://workngn.ai/docs/install/) has every step. To build it from the code instead, take `workngn-VERSION.tar.gz`.
 - **A server without Docker, on Linux:** the files `workngn-server-VERSION-…`, with a guide inside.
 - **Connecting your own computer:** the files `workngn-runner-VERSION-…` for macOS and Linux, with a guide inside.
 - **The desktop app for the Mac,** macOS 14 or newer: the file `Workngn-VERSION-apple…` for a Mac with an Apple chip, `Workngn-VERSION-intel…` for one with an Intel processor.

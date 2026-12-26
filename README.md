@@ -59,7 +59,7 @@ docker compose up -d --build --wait
 docker compose logs server
 ```
 
-The last command shows a link. Open it to create the first account. Before people outside that computer can use it, it needs `https`. We tried these commands on a Mac with Docker Desktop, and on Linux. There, put `sudo` in front of `docker`.
+Once version 0.1 is public, one small file is enough instead of the project, and nothing has to be built. The last command shows a link. Open it to create the first account. Before people outside that computer can use it, it needs `https`. We tried these commands on a Mac with Docker Desktop, and on Linux. There, put `sudo` in front of `docker`.
 
 - **[Your own server](docs/own-server.md)** has every step, with `https`, backups and upgrades.
 - **[Settings](docs/settings.md)** explains email, keys, files, proxies, forgotten passwords, and running it without Docker.

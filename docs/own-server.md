@@ -1,20 +1,19 @@
 # Your own server
 
-**There is no release yet, so don't use it for important data.** You can build it from this project and try it.
+**There is no release yet, so don't use it for important data.** Until version 0.1 is public, you can only [build it from the code](#build-it-from-the-code).
 
-How to run Workngn for your team on a computer of your own. Everything is in one file, [compose.yaml](../compose.yaml): the server with the page, and its Postgres database. The server sends no usage data to anyone.
+How to run Workngn for your team on a computer of your own. Everything is in one small file, `compose.yaml`: the server with the page, and its Postgres database. The server sends no usage data to anyone.
 
 **Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop: installing, `https` with Caddy, email, a backup, restoring it, an upgrade and the way back. The Linux servers ran inside Docker. **Not tried yet:** a real address with a public certificate, and Linux on x86-64.
 
 ## Install
 
-You need a computer with [Docker](https://docs.docker.com/engine/install/) and its Compose plugin, in a current version, and [Git](https://git-scm.com/downloads). On Linux, only root may use Docker: put `sudo` in front of every `docker` command here.
+You need a computer with [Docker](https://docs.docker.com/engine/install/) and its Compose plugin, in a current version. You don't need the code. On Linux, only root may use Docker: put `sudo` in front of every `docker` command here.
 
-1. Get the code, and go into its folder:
+1. Make an empty folder, go into it, and get the small file. **This works once version 0.1 is public:**
 
    ```bash
-   git clone https://github.com/workngn/workngn.git
-   cd workngn
+   curl -fLO https://github.com/workngn/workngn/releases/latest/download/compose.yaml
    ```
 
 2. In this folder, create a file named `.env` with the address that people will open:
@@ -25,13 +24,11 @@ You need a computer with [Docker](https://docs.docker.com/engine/install/) and i
 
    To try it only on this computer, leave the file out. The address is then <http://localhost:8080>.
 
-3. Build and start it. The first time takes a few minutes:
+3. Start it. The first time, Docker fetches the finished server and the database:
 
    ```bash
-   docker compose up -d --build --wait
+   docker compose up -d --wait
    ```
-
-   A published version also has a finished image, and its notes say the name. With that name in `.env`, such as `WORKNGN_IMAGE=ghcr.io/workngn/workngn:0.1.0`, nothing is built: run `docker compose pull && docker compose up -d --wait` instead.
 
    The command ends when the server is ready. If it ends with an error, see [If it doesn't start](#if-it-doesnt-start).
 
@@ -48,6 +45,23 @@ You need a computer with [Docker](https://docs.docker.com/engine/install/) and i
 7. Name your workspace and choose "Create workspace". Open "Members" and choose "Create invite link". By default, a new person needs an invite link.
 
 Whoever can run the server commands can administer it. The first account has no special rights on the page. Whoever creates a workspace owns it.
+
+### Build it from the code
+
+You also need [Git](https://git-scm.com/downloads). Instead of step 1, get the code and go into its folder:
+
+```bash
+git clone https://github.com/workngn/workngn.git
+cd workngn
+```
+
+Do step 2 there. Then build and start it, instead of step 3. The first time takes a few minutes:
+
+```bash
+docker compose up -d --build --wait
+```
+
+Go on with step 4. Both ways keep the data in the same place, so you can change from one to the other later. Make a [backup](#back-up) first.
 
 ## If it doesn't start
 
@@ -96,7 +110,7 @@ Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker comp
 
 To connect a computer from the browser, you need `workbench-runner` on it. On "Connect a computer", open "How to get the runner". For a numbered release it lists the Mac and Linux files, such as `workngn-runner-0.1.0-macos-arm64.tar.gz`. Give your team the matching file and `SHA256SUMS`. [The runner's own guide](../deploy/runner.md) is in each file.
 
-**Without such a file,** build it on the computer itself, from the same folder, with [Go](https://go.dev/dl/):
+**Without such a file,** build it on the computer itself, from a folder with the [code](#build-it-from-the-code), with [Go](https://go.dev/dl/):
 
 ```bash
 go build -o bin/workbench-runner ./cmd/runner
@@ -172,9 +186,17 @@ If you use `TRUSTED_PROXIES`, look at Docker's address again, because it may hav
 Upgrade the server first, then the runners. An older server may not understand requests from a newer runner.
 
 1. Make a backup, as above, and note its name. **Without one, you may have no way back:** a new version can change the database, and older versions then refuse to start with it.
-2. Get the new version of the project's files, for example with `git pull`. If they come in a new folder, copy your `.env` into it.
-3. Run `docker image ls workngn` and note the image ID for the tag `latest`.
-4. Build and start the server. The start updates the database by itself. People can't use the server for a moment, and their pages connect again:
+2. Get the new version and start it. The start updates the database by itself. People can't use the server for a moment, and their pages connect again.
+
+   **With the small file,** note your version first: `compose.yaml` has it in the line with `ghcr.io`. Then get the newest file:
+
+   ```bash
+   curl -fLO https://github.com/workngn/workngn/releases/latest/download/compose.yaml &&
+   docker compose pull &&
+   docker compose up -d --wait
+   ```
+
+   **With the code,** get the new version of the project's files, for example with `git pull`. If they come in a new folder, copy your `.env` into it. Run `docker image ls workngn` and note the image ID for the tag `latest`. Then build and start it:
 
    ```bash
    docker compose build --pull --no-cache &&
@@ -184,21 +206,19 @@ Upgrade the server first, then the runners. An older server may not understand r
 
    The first two commands also fetch the newest repairs of the system inside the containers. Without `--no-cache`, Docker reuses what it built before.
 
-   With a finished image, write the new version's name into `.env` first, such as `WORKNGN_IMAGE=ghcr.io/workngn/workngn:0.2.0`. Then run `docker compose pull && docker compose up -d --wait` instead. With the old name, the old version keeps running.
-
    If the server fails its health check, run `docker compose logs server` to see why.
 
-5. Once the server is healthy, update the runner on each computer to the same version and check that it reconnects.
+3. Once the server is healthy, update the runner on each computer to the same version and check that it reconnects.
 
-**Do step 4 once a month, also without a new version.** Make a backup first. The system inside the containers gets repairs of security holes more often than Workngn gets a new version.
+**Do step 2 once a month, also without a new version.** Make a backup first. The system inside the containers gets repairs of security holes more often than Workngn gets a new version. With the small file, you get those of the database this way. Those of the server come with its next version.
 
-**Free disk space only after the new version works.** Each build can leave an old image of about 70 MB. Run `docker image ls workngn` again. If the ID for `latest` has changed, replace `IMAGE_ID` below with the old ID from step 3. Docker removes only that image. Your data stays in the volumes. If it says "No such image", Docker has already removed it by itself.
+**Free disk space only after the new version works.** Each version can leave an old image of about 70 MB. Your data stays in the volumes. With the small file, remove the image of the version that you noted, such as `docker image rm ghcr.io/workngn/workngn:0.1.0`. With the code, run `docker image ls workngn` again. If the ID for `latest` has changed, replace `IMAGE_ID` below with the old ID from step 2. Docker removes only that image. If it says "No such image", Docker has already removed it by itself.
 
 ```bash
 docker image rm IMAGE_ID
 ```
 
-To go back, get the old files again. Then do everything under "On the same computer" in [Restore](#restore), with the backup from step 1. A backup that was made after the upgrade doesn't work with the old version. What people wrote since then is lost.
+To go back, get the old files again. For the small file, put the old version into the address: `curl -fLO https://github.com/workngn/workngn/releases/download/v0.1.0/compose.yaml`. Then do everything under "On the same computer" in [Restore](#restore), with the backup from step 1. A backup that was made after the upgrade doesn't work with the old version. What people wrote since then is lost.
 
 If the new version needs another main version of Postgres, it doesn't start, and your data stays as it is. Then follow [To a new Postgres](#to-a-new-postgres).
 

@@ -18,7 +18,10 @@ project="workngn-$version.tar.gz"
 
 work=$(mktemp -d)
 tries=()
-trap 'rm -rf "$work"; [ ${#tries[@]} -eq 0 ] || docker image rm "${tries[@]}" >/dev/null 2>&1 || true' EXIT
+empty="$work/empty" # with nothing but the release's compose.yaml, as for somebody who installs it
+compose() { (cd "$empty" && ADDRESS=127.0.0.1:0 docker compose --project-name "workngn-release-try-$$" "$@"); }
+stop() { [ ! -d "$empty" ] || compose down -v >/dev/null 2>&1 || true; }
+trap 'stop; rm -rf "$work"; [ ${#tries[@]} -eq 0 ] || docker image rm "${tries[@]}" >/dev/null 2>&1 || true' EXIT
 trap 'exit 130' INT TERM HUP
 tar -xzf "$out/$project" -C "$work"
 
@@ -47,6 +50,23 @@ for processor in amd64 arm64; do
 		fail "a license is missing, see docs/licenses.md:"$'\n'"$unknown"
 	fi
 done
+
+echo "== Starting it with compose.yaml, from an empty folder"
+mkdir "$empty"
+cp "$out/compose.yaml" "$empty"
+named="ghcr.io/workngn/workngn:$version"
+docker tag "workngn-release-try-$$:$(docker version --format '{{.Server.Arch}}')" "$named" # nobody can fetch it before the release
+tries+=("$named")
+compose up -d --wait --wait-timeout 180 >"$work/said" 2>&1 || {
+	cat "$work/said" >&2
+	compose logs --tail 40 >&2
+	fail "the server doesn't start with compose.yaml"
+}
+said=$(compose exec -T server server version)
+[ "$said" = "$version" ] || fail "compose.yaml started another version: $said"
+page=$(curl -fsS --max-time 10 "http://$(compose port server 8080)/")
+grep -q '/assets/[^"]*\.js' <<<"$page" || fail "the server answers without its page"
+stop
 
 # In the file, index.json names one list, and that list names the image for each processor.
 # shellcheck disable=SC2016

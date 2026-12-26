@@ -31,8 +31,8 @@ They say that there is no release or no download. The website and its guides are
 
 | File | What to change |
 | --- | --- |
-| [README.md](../README.md) | The note at the top, "The first release, 0.1" under what comes next, and "There is no release yet" where it says how to start a server |
-| [docs/own-server.md](own-server.md) | The first paragraph |
+| [README.md](../README.md) | The note at the top, "The first release, 0.1" under what comes next, and how to start a server: "There is no release yet", and the two commands with the small file instead of the build |
+| [docs/own-server.md](own-server.md) | The first paragraph, and "This works once version 0.1 is public" in step 1 |
 | [docs/roadmap.md](roadmap.md) | "Where we are" |
 | [SECURITY.md](../SECURITY.md) | Which versions get repairs |
 
