@@ -943,6 +943,7 @@ export function OpenTicket(props: OpenProps) {
           />
         )}
         <TicketRuns
+          readOnly={readOnly}
           ticketId={id}
           projectId={project.id}
           channelId={ticket.channelId}
@@ -979,7 +980,7 @@ export function OpenTicket(props: OpenProps) {
           value={{
             ...work,
             onChange: work.reload,
-            agents,
+            agents: readOnly ? [] : agents,
             accountId: rest.accountId,
             api,
           }}

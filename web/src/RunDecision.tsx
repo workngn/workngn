@@ -2,10 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import {
-  decidersWords,
   mayAccept,
   mayContinue,
   mergeWords,
+  moved,
+  movedWords,
+  reviewWords,
   waitsForDecision,
   whereWords,
 } from "./accept";
@@ -23,6 +25,7 @@ import "./changes.css";
 
 type Props = {
   run: Run;
+  readOnly?: boolean;
   newest: boolean; // of its ticket
   latest: boolean; // the last result of its ticket, see resultOf
   status: Ticket["status"];
@@ -99,6 +102,8 @@ export function RunDecision(props: Props) {
         </Note>
       </div>
     );
+  if (props.readOnly) return null;
+  const agent = agents.find((one) => one.id === run.agent.id);
   const back = (
     <SendBack
       run={run}
@@ -136,12 +141,14 @@ export function RunDecision(props: Props) {
   if (!waitsForDecision(run, status))
     return (
       problem ||
-      (earlier && waitsForDecision(run, "in_review") && (
-        <p className="changes-hint">
-          The runs after this one ended without a result. To accept this one,
-          first move {props.name} to In review.
-        </p>
-      )) ||
+      (earlier &&
+        !["done", "cancelled"].includes(status) &&
+        waitsForDecision(run, "in_review") && (
+          <p className="changes-hint">
+            The runs after this one ended without a result. To accept this one,
+            first move {props.name} to In review.
+          </p>
+        )) ||
       null
     );
   if (!latest)
@@ -154,11 +161,7 @@ export function RunDecision(props: Props) {
       </>
     );
   if (!mayAccept(run, latest, status, agents, accountId))
-    return (
-      <p className="changes-hint">
-        {decidersWords(agents.find((one) => one.id === run.agent.id))}
-      </p>
-    );
+    return <p className="changes-hint">{reviewWords(run, agent, earlier)}</p>;
   return (
     <div className="changes-decide" id="decide">
       {hint}
@@ -182,6 +185,10 @@ export function RunDecision(props: Props) {
         <p className="changes-hint">
           The runs after this one ended without a result, so you can still
           accept this one.
+        </p>
+      ) : moved(run, agent) ? (
+        <p className="changes-hint">
+          {movedWords(run)} To start again, move {props.name} to Todo.
         </p>
       ) : props.hasComments ? (
         back
@@ -208,7 +215,10 @@ export function DecisionOnTicket(
   if (work?.saved && work.files === 0 && !props.old)
     return <TalkOnTicket {...props} />;
   if (state === "finished" && !accepted)
-    return props.latest && !props.newest ? (
+    return !props.readOnly &&
+      props.latest &&
+      !props.newest &&
+      !["done", "cancelled"].includes(props.status) ? (
       <p className="changes-hint">
         This result can still be accepted, below its changes.
       </p>
@@ -226,7 +236,8 @@ function TalkOnTicket(
     live: props.live,
     home: props.home,
     accountId: props.accountId,
-    open: canTalk(run, newest),
+    readOnly: props.readOnly,
+    open: !props.readOnly && canTalk(run, newest),
   });
   return (
     <>

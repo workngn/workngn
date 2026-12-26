@@ -32,6 +32,28 @@ export function resultOf(runs: Run[]): Run | undefined {
 export const nextOf = (run: Run, runs: Run[]): Run | undefined =>
   runs.find((one) => one.continues === run.number && !neverBegan(one));
 
+/** A run names the computer that holds its work, even after the agent moves. */
+export const moved = (run: Run, agent: Agent | undefined) =>
+  !!run.computerName &&
+  !!agent &&
+  (agent.status === "needs_computer" ||
+    (!!agent.computerName && agent.computerName !== run.computerName));
+
+export function reviewWords(
+  run: Run,
+  agent: Agent | undefined,
+  earlier: boolean,
+) {
+  if (agent?.archived)
+    return `${agent.name} is archived. Its owner, ${agent.ownerName}, can restore it.`;
+  return earlier || moved(run, agent)
+    ? mayDoWords(agent, "accept this result")
+    : decidersWords(agent);
+}
+
+export const movedWords = (run: Run) =>
+  `The work is on ${run.computerName}. ${run.agent.name} no longer works there.`;
+
 /** Whether this person can say now that the result is good. "latest" is about the results of the ticket. */
 export const mayAccept = (
   run: Run,
@@ -56,6 +78,11 @@ export const mayContinue = (
   me: string,
 ) =>
   newest &&
+  !moved(
+    run,
+    agents.find((one) => one.id === run.agent.id),
+  ) &&
+  run.reason !== "branch-gone" &&
   ["failed", "stopped", "interrupted"].includes(run.state) &&
   !["todo", "done", "cancelled"].includes(status) &&
   (run.work ? run.work.saved : run.continues !== undefined) &&
@@ -85,9 +112,12 @@ export function turnWords(
   me: string,
 ): string {
   if (!waitsForDecision(run, status) || run.work.files === 0) return "";
+  const agent = agents.find((one) => one.id === run.agent.id);
   return mayAccept(run, true, status, agents, me)
-    ? " It's your turn: read the changes, then accept this result or send it back."
-    : ` ${decidersWords(agents.find((one) => one.id === run.agent.id))}`;
+    ? moved(run, agent)
+      ? ` ${movedWords(run)} You can still read the changes and accept this result.`
+      : " It's your turn: read the changes, then accept this result or send it back."
+    : ` ${reviewWords(run, agent, false)}`;
 }
 
 /**

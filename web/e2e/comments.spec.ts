@@ -365,3 +365,52 @@ test("Ana accepts the first result after all, because the next run was stopped",
     /^git merge [0-9a-f]{40}$/,
   );
 });
+
+test("a result stays readable after a move and an archive", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana, bo } = await workingRun(open, laptop);
+  await openProject(bo);
+  await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+  await expect(work(bo)).toContainText("Ana can stop this run.");
+  await expect(bo.button("Stop Claude")).toHaveCount(0);
+
+  laptop.letAgentFinish();
+  await main(ana).getByRole("link", { name: "Read the changes" }).click();
+  await comments(ana)
+    .getByLabel("Comment on the whole result")
+    .fill("Check the total.");
+  await ana.button("Add comment").click();
+  const back = ana.button("Send back to Claude");
+  await expect(back).toBeVisible();
+
+  // Only change where the page sees the agent. The work stays on the laptop.
+  await ana.page.route("**/agents", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.agents[0].computerName = "Other desk";
+    await route.fulfill({ response, json });
+  });
+  await ana.page.reload();
+  await expect(main(ana)).toContainText("Claude no longer works there.");
+  await expect(comments(ana)).toContainText("Check the total.");
+  await expect(ana.button("Accept result")).toBeVisible();
+  await expect(back).toHaveCount(0);
+
+  await ana.page.route("**/channels", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    for (const channel of json.channels) {
+      if (!channel.general) channel.archived = true;
+    }
+    await route.fulfill({ response, json });
+  });
+  await ana.page.reload();
+  await expect(comments(ana)).toContainText("Check the total.");
+  await expect(ana.button("Accept result")).toHaveCount(0);
+  await expect(ana.button("Add comment")).toHaveCount(0);
+  await expect(ana.button("Edit your comment")).toHaveCount(0);
+  await expect(back).toHaveCount(0);
+});

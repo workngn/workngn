@@ -48,6 +48,7 @@ type Props = {
   accountId: string;
   api: Tickets;
   address: string; // of the ticket's page
+  readOnly?: boolean;
   old?: boolean; // from memory, so nobody can answer it here
   /** Loads the runs again. */
   onChange: () => void;
@@ -175,7 +176,7 @@ export function RunQuestion(props: Props) {
           </Note>
         ) : null,
       )}
-      {!question ? null : props.old ? (
+      {!question ? null : props.old || props.readOnly ? (
         <Card>
           <h3 className="run-question-title">{titleOf(run, question)}</h3>
           {needsYes(question) ? (
@@ -184,7 +185,9 @@ export function RunQuestion(props: Props) {
             <QuestionText question={question} />
           )}
           <p className="run-question-hint">
-            Nobody can answer it here while the server can't be reached.
+            {props.readOnly
+              ? "Nobody can answer while the project's channel is archived."
+              : "Nobody can answer it here while the server can't be reached."}
           </p>
         </Card>
       ) : needsYes(question) ? (
