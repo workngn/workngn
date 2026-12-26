@@ -116,7 +116,7 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
     } as const;
   }
   const current = preview ?? first;
-  const words = goOnWords(current, name);
+  const words = goOnWords(current, name, run.work?.branch);
   return (
     <Question
       title={back ? `Send this back to ${agent}?` : `Continue with ${agent}?`}

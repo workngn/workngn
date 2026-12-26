@@ -999,6 +999,7 @@ export function OpenTicket(props: OpenProps) {
             channelId={ticket.channelId}
             address={addressOf(base, ticket)}
             status={ticket.status}
+            assignee={ticket.assignee?.id}
             retry={
               ticket.needsAttention && !readOnly
                 ? () => send({ status: "todo" })

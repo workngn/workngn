@@ -138,6 +138,7 @@ createRoot(root).render(
               channelId="home"
               address="/t"
               status="in_progress"
+              assignee={agent.id}
               name="APP-12"
               base="/w"
               home="home"

@@ -264,8 +264,7 @@ type Offer struct {
 	from           Run   // whose work it goes on with, if any
 }
 
-// Left is the newest result of a ticket, if a new run would begin without it. Once that one has finished, nobody can
-// accept this one any more.
+// Left names saved work that a fresh start would leave behind.
 type Left struct {
 	AgentName, Branch string
 	Number            int // of its run
@@ -276,7 +275,9 @@ func leftBy(ctx context.Context, tx pgx.Tx, workspaceID, ticketID string) (*Left
 		SELECT agent, branch, number FROM (
 			SELECT a.name AS agent, r.branch, r.number, r.accepted_at IS NULL AND (r.work->>'Saved')::boolean AND (r.work->>'Files')::integer > 0 AS counts
 			FROM runs AS r JOIN agents AS a ON a.id = r.agent_id
-			WHERE r.workspace_id = $1 AND r.ticket_id = $2 AND r.state = 'finished' ORDER BY r.number DESC LIMIT 1) AS newest
+			WHERE r.workspace_id = $1 AND r.ticket_id = $2 AND (r.state = 'finished'
+				OR r.state IN ('stopped', 'failed', 'interrupted') AND (r.work->>'Saved')::boolean AND (r.work->>'Files')::integer > 0)
+			ORDER BY r.number DESC LIMIT 1) AS newest
 		WHERE counts`, workspaceID, ticketID) // CollectExactlyOneRow reports the error
 	left, err := pgx.CollectExactlyOneRow(rows, pgx.RowToAddrOfStructByPos[Left])
 	if errors.Is(err, pgx.ErrNoRows) {

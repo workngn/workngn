@@ -29,6 +29,8 @@ type Props = {
   newest: boolean; // of its ticket
   latest: boolean; // the last result of its ticket, see resultOf
   status: Ticket["status"];
+  /** The ID of the person or the agent that has the ticket now. */
+  assignee: string | undefined;
   ticketId: string;
   address: string; // of the ticket's page
   /** The run that went on from this one. */
@@ -104,7 +106,14 @@ export function RunDecision(props: Props) {
     );
   if (props.readOnly) return null;
   const agent = agents.find((one) => one.id === run.agent.id);
-  const back = (
+  // The server lets only the agent that has the ticket go on.
+  const has = props.assignee === run.agent.id;
+  const back = !has ? (
+    <p className="changes-hint">
+      To let {run.agent.name} go on with this work, make {run.agent.name} the
+      assignee first.
+    </p>
+  ) : (
     <SendBack
       run={run}
       ticketId={props.ticketId}
@@ -131,10 +140,12 @@ export function RunDecision(props: Props) {
       <div className="changes-decide" id="decide">
         {hint}
         {back}
-        <p className="changes-hint">
-          It goes on with its earlier work and remembers it. Retry starts from
-          the beginning.
-        </p>
+        {has && (
+          <p className="changes-hint">
+            It goes on with its earlier work and remembers it. Retry starts from
+            the beginning.
+          </p>
+        )}
       </div>
     );
   const problem = refused && <Note kind="problem">{refused}</Note>;
@@ -190,7 +201,7 @@ export function RunDecision(props: Props) {
         <p className="changes-hint">
           {movedWords(run)} To start again, move {props.name} to Todo.
         </p>
-      ) : props.hasComments ? (
+      ) : props.hasComments || !has ? (
         back
       ) : (
         <NothingToSend agent={run.agent.name} />
