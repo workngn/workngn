@@ -322,3 +322,13 @@ test.each(["ticket_finished", "channel_removed"])(
     expect(one.shown).toEqual([]);
   },
 );
+
+test("a notification keeps the whole file name up to 200 characters", () => {
+  const name = `${"a".repeat(195)}🙂.pdf`;
+  const files = [{ id: "f", name, size: 1, type: "x" }];
+  const row = item("9", { message: message({ text: "", files }) });
+  expect(noticeFor(row, "/w/1", [app], []).text).toBe(name);
+  const text = `${"a".repeat(198)}🙂bc`;
+  const long = item("10", { message: message({ text }) });
+  expect(noticeFor(long, "/w/1", [app], []).text).toBe(`${"a".repeat(198)}🙂…`);
+});

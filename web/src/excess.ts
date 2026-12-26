@@ -28,3 +28,24 @@ export function excess(
   if (length <= limit) return undefined;
   return `That's ${length.toLocaleString(locale)} characters. ${what} can have ${limit.toLocaleString(locale)}.`;
 }
+
+// HTML maxlength counts a character like 🙂 twice. The server counts it once.
+export function firstCharacters(text: string, limit: number) {
+  if (text.length <= limit) return text;
+  // Even a long paste needs at most two UTF-16 units per character we keep.
+  return [...text.slice(0, limit * 2)].slice(0, limit).join("");
+}
+
+export function limitInput(
+  input: Pick<HTMLInputElement, "value" | "selectionEnd" | "setRangeText">,
+  limit: number,
+) {
+  if (input.value.length <= limit) return input.value;
+  // Keep the text after the cursor when someone pastes in the middle.
+  const end = input.selectionEnd ?? input.value.length;
+  const rest = input.value.slice(end);
+  const room = Math.max(0, limit - [...rest].length);
+  const start = firstCharacters(input.value.slice(0, end), room);
+  if (start.length < end) input.setRangeText("", start.length, end, "end");
+  return input.value;
+}

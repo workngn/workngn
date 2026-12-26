@@ -63,11 +63,13 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Workspaces (F1.2, F1.3)**
 - A new workspace has a small example for the person who made it: a made-up talk, a ticket, and an agent's result to accept or send back. It opens first. Every part is marked as an example, nothing in it starts an agent or costs anything, and nobody else sees it.
 - The example is no real project, ticket or run, so it is never in the inbox, the search, the costs or a list. One click removes it for good, and nothing else changes. Workspaces from before it have none.
+- With just one workspace, opening Workngn takes you straight there.
 - A person can belong to several workspaces and switch between them. Each workspace keeps its content private from the others.
 - A workspace that takes longer than half a second to load says so. If it can't be loaded, the page says why, keeps trying, and has a button to try again.
 - **Deleting a workspace:** an owner types its name and their password. Whoever has only a name, because the app opens their account, has no password and types only the name. It closes for everyone at once, computers are disconnected and agents stop. For 30 days, everyone who was an owner can bring it back from Home, with its people, messages, tickets and files. Computers have to be connected again, invite links made again, and keys and secrets entered again. After that, everything in it is deleted for good. Code on people's computers is never deleted.
 
 **Invitations and members (F1.4, F1.9)**
+- With 10 people or more, the Members page lets you find a name, show only owners or put the newest members first.
 - After naming a workspace, a page offers the invite link, and "Not now" skips it. It doesn't come at an address that only this computer reaches. A sentence written there is also the first message in # general.
 - Whoever makes a link can write one sentence of at most 200 characters. Everybody with the link reads it before they join, with the name of whoever wrote it. It isn't shown once that person has left.
 - An invite link says who made it and for which workspace. It expires after 7 days and can be cancelled at any time. If the page is open at an address that only its own computer reaches, such as `localhost`, it says before a link is made that nobody else could open it. Removing someone ends all links of the workspace, because that person may still have one.
@@ -77,13 +79,17 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **App frame (F1.5)**
 - Sidebar: inbox, my work, channels, direct messages, projects and agents. The main area shows the current page, and a side panel shows threads and tickets.
+- You can fold Channels, Direct messages, Projects and Workspace. The menu remembers which you folded.
+- When the server has a new version, the page offers to reload. You can dismiss the notice unless the page is already missing changes.
 - Light and dark follow the system unless changed. The choice and "Sign out" are behind the person's name at the foot of the menu.
 
 ## 4. Conversation
 
 **Channels (F1.6, F2.7)**
-- Every workspace starts with `#general`, which can't be left or archived.
-- Channel names are unique, lowercase and up to 80 characters.
+- Every workspace starts with `#general`, which can't be renamed, left, archived or made private.
+- Public channels have unique names. A channel name has up to 80 letters, numbers, `-` or `_`. Capitals become lowercase and spaces become `-`.
+- Find channels by name, show only those you joined or those you haven't joined, and join one from the list. Archived channels stand last.
+- In a channel with 10 people or more, you can find someone by name in the list of people.
 - Archived channels are read-only, stay searchable and can be restored.
 - A public channel can become private. A private one can't become public, so past messages are never exposed.
 - New members of a private channel can read its earlier messages, and are told so when they join.
@@ -100,7 +106,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - People edit and delete their own messages. A workspace owner can also delete those of others, where they can see them.
 - Someone who edits a message in two tabs is shown both versions, and chooses. If the message is deleted meanwhile, what they wrote stays until they discard it.
 - Edited messages are marked. Deleted messages disappear, but leave "Message deleted" if they had replies.
-- Several messages of one person within five minutes stand together, with the name and picture once. A new day, the line for new messages, a line by the product, a deleted message and a reply end such a group. The time of each later one shows with the mouse or the keyboard, and always on a phone, and screen readers always hear who wrote it.
+- Several messages of one person within five minutes of the first stand together, with the name and picture once. A new day, the line for new messages, a line by the product, a deleted message and a reply shown in the channel end such a group. The time of each later one shows with the mouse or the keyboard, and always on a phone, and screen readers always hear who wrote it.
 - On a phone, a small button with three dots at the end of a message opens its buttons below it. Only one message is open at a time, and a tap elsewhere or Escape closes it. A computer with a mouse and a touch screen has this too while somebody uses a finger.
 - "Copy link" is on every sent message, reply and ticket. The link opens at that message, also after signing in first. If the browser refuses to copy, the link stands selected in a field.
 - In a message, such a link shows what it leads to, and opens in the same window: a ticket as its live card, and a message as "Message in # shop" or "Direct message", never its text or author. A link with words of its own keeps them. To someone who can't see the target it's a plain address, exactly like one that leads nowhere, also after they lose a channel. A link to a deleted message says "Message deleted".
@@ -126,6 +132,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Adding a mention to a sent message notifies that person, and taking it out takes it from their inbox.
 
 **Direct messages (F2.6)**
+- Find conversations by the names of the people in them, show only groups or only conversations with new messages, or start one with someone you find.
 - Between 2 and 8 people. Nobody can be added later. Whoever wants one more person in it starts a new conversation with all of them, so earlier messages stay private.
 - The same people always have the same conversation. It has no name, and can't be left or archived.
 - The others see it after its first message, not when somebody opens it.
@@ -156,8 +163,10 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Search (F2.10)**
 - Search by words, person, channel and date, across messages the person can access, and by the names of their files. File contents aren't searched.
+- All words must fit, whole or at the start of a word.
 - Accents don't matter: "ubersicht" finds "Übersicht", and the other way round. A word with a typing mistake finds nothing.
-- Channels, projects and people whose name fits stand above tickets and messages, unless a person, a place or a day was chosen. The names fit as in "Jump to…", and nothing hidden is found or counted.
+- Channels, conversations, projects and people whose names fit stand above tickets and messages, unless a person, a place or a day was chosen. The names fit as in "Jump to…", and nothing hidden is found or counted.
+- Back and reload bring the search back in the same tab.
 - The newest messages come first. A result opens in the panel for its thread, at that message.
 
 ## 5. Notifications
@@ -171,6 +180,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - A mention or a reply opens in the panel for its thread, so an old one is in view at once. A direct message opens its conversation, and an item from "all messages" its channel, because reading there clears them.
 - Reading a thread clears its replies from the inbox. Mentions stay until they're marked as done.
 - What a person decides is done for them at once: when they accept a result or move its ticket to another status, the ends of its runs leave their own inbox. Everyone else keeps theirs.
+- From an open item, go to the previous one or the next one still waiting. You can mark it as done or take it back without leaving the message or ticket.
 - A done item can be put back for 30 days. "Done items" under the inbox leads to all of them.
 - The direct messages of a conversation are one row, with the newest line and their number. "Mark as done" covers the messages up to that line, so one that arrives in the meantime stays. Taking it back brings back the same messages. The number beside "Inbox" counts these rows.
 - The mentions and replies of one thread are one row too. It says how many messages there are and how many of them mention the person, and opens the first one they haven't read. Opening it counts nothing as read that wasn't in view.
@@ -188,7 +198,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | An agent on your computer wants to run a command that needs your yes | Yes | Yes |
 | An agent you started finishes, fails or is interrupted | Yes | Yes |
 | A limit or someone else stops an agent you started, while it works | Yes | Yes |
-| Someone accepts the work of an agent on your computer | Yes | No |
+| Someone else accepts changes to files by an agent on your computer | Yes | No |
 | Someone else takes you out of a private channel | Yes | No |
 | Other messages in a channel | Only with "all messages" | No |
 
@@ -218,7 +228,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 |---|---|
 | Number | Given in order within the project and never reused |
 | Title | Required, up to 200 characters |
-| Description | Optional, same formatting as messages |
+| Description | Optional, up to 10,000 characters, same formatting as messages |
 | Status | Backlog, Todo, In progress, In review, Done or Cancelled |
 | Priority | None, Low, Medium, High or Urgent |
 | Assignee | One person or one agent, or nobody |
@@ -230,7 +240,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - If two people edit the same title or description, the second is warned and shown both versions. The same goes for the name and prefix of a project, and the names of a channel and the workspace.
 
 **The ticket's thread (F3.3, F3.4)**
-- **Create ticket** on a thread in a channel suggests the first message as the title and links both ways. A thread in a public channel can join any public project. A thread in a private channel can join only a project whose home is that channel, so a private title never shows up in public. If the channel is home to one project, that project is preselected.
+- **Create ticket** on a thread in a channel suggests the first line of the message without its formatting as the title and links both ways. A thread in a public channel can join any public project. A thread in a private channel can join only a project whose home is that channel, so a private title never shows up in public. If the channel is home to one project, that project is preselected.
 - The thread stays where it is and becomes the ticket's thread. New tickets start in **Todo**.
 - A ticket created from the board gets a new thread in the project's home channel, and starts in the column where it was created.
 - A thread can have only one ticket. Direct messages can't become tickets, because that could expose private messages.
@@ -240,13 +250,15 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - The board has one column for each status. Cards move by dragging or by keyboard, and the order is shared by everyone.
 - "Create ticket" above the board starts a ticket in Todo, and "Add" does so in any column. On a phone, which shows one column, the board opens on one with tickets in it, work before what is over.
 - The board and list share filters for status, assignee, priority and label. Filters are part of the page address, so they can be shared. On the board, the columns take the place of the filter for the status.
+- Choose several labels to find tickets with any of them. You can also find tickets that nobody has.
 - The list starts with the newest ticket. It can also start with the oldest, or with the highest priority. The address keeps that too.
 - Done and Cancelled show the last 14 days unless expanded.
-- A label has a name and a color, and belongs to one project. Everyone who can see the project can add, change and delete its labels unless its home channel is archived. The history of a ticket keeps the name that a label had at the time. Deleting a label leaves a line on every ticket that had it.
+- A label has a name of up to 30 characters and a color, and belongs to one project. Everyone who can see the project can add, change and delete its labels unless its home channel is archived. The history of a ticket keeps the name that a label had at the time. Deleting a label leaves a line on every ticket that had it.
 
 **History and links (F3.8, F3.9, F3.10)**
 - The ticket's history shows who changed what and when. Nobody can edit it. Moving a card within the same column leaves no entry in the history. For a description, the history says only that it changed. The old text isn't kept, so a password pasted by mistake can be removed.
 - A ticket can have sub-tickets one level deep, and can block, be blocked by or relate to others. Links that would form a loop are refused.
+- Find a ticket to link by number or words. For a new sub-ticket, you can use those words as its title, right on its parent's page.
 - Two tickets can be linked if the same people see both. Everyone who sees both can add and remove links. A sub-ticket belongs to the same project as its parent.
 - If one of them becomes private later, people who can't see it don't find it on the other one or in its history. If it blocks theirs, it says "Blocked by: A ticket you can't see", without a number or a title, and that someone in the project can help. Otherwise nobody would understand why nothing moves.
 - A link can be refused because of a ticket that the person can't see, for example if it would close a loop. The answer never names one.
@@ -255,24 +267,26 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Finding work (F3.11, F3.12)**
 - **My work** lists the open tickets assigned to you, and the agent runs waiting for you. What waits for you stands above your tickets, and only for runs that you started: first the questions of agents, and then finished results, until someone accepts them, moves the ticket or takes it over. A command that needs a yes waits for the owner of the computer instead, whoever started the run. Tickets in progress or in review stand first, then Todo, then Backlog, each by priority.
-- Search covers ticket numbers, titles and descriptions. Tickets stand above messages, and someone who types exactly `APP-12` gets that ticket first. "Written by" is who created the ticket.
+- Search covers ticket numbers, titles and descriptions. Tickets stand above messages. `APP-12` and `app12` both put that ticket first. "Written by" is who created the ticket.
 - Whoever is given a ticket finds that in their inbox, unless they took it themselves. If it's taken back or given to someone else, the item goes. Once the ticket is done or cancelled, whoever did that, the item is done too.
 
 ## 7. Agents
 
 **Connecting a computer (F4.1, F4.2)**
-- Install the runner, then enter the short code it shows. The code works once and expires after 10 minutes.
+- Install the runner, then enter the short code it shows. The code works once and expires after 10 minutes. Check the person and workspace on the computer and type yes there. Closing the runner takes the computer offline.
 - Before connecting, the person is told that run logs, which can include source code, are sent to the server.
 - The computer shows as online, offline or disconnected.
 - Resetting a password also disconnects all of the person's computers. Each needs a new code afterwards.
 - The coding tool's sign-in stays on the computer and is never sent to the server. The accepted sign-in methods depend on each AI company's terms.
 
 **Creating an agent (F4.3)**
-- An agent has a name, computer, coding tool, model and standing instructions. Its sign shows its first letter, and it always carries an **Agent** label. It has no picture.
+- An agent has a name of up to 80 characters, a computer, a coding tool, a model and up to 10,000 characters of standing instructions. Its sign shows its first letter, and it always carries an **Agent** label. It has no picture.
 - It belongs to the person who created it, who can move it to another of their own computers.
 - Everyone in the workspace can read its instructions and see who may use it.
 - An agent handles one run at a time, and further runs wait in order. While a run needs someone, the agent can do another one.
-- An archived agent takes no new work, and its history stays.
+- Find agents by their name or their owner's. You can show only yours, those you can use or those that need a computer. An agent's page shows its owner what is still missing.
+- You can choose a default agent. It comes first when you give an unassigned ticket to an agent.
+- An archived agent takes no new work, and its history stays. Its owner can restore it.
 
 **Who may use it (F4.4)**
 - At first, only the computer's owner. They can add named people, and remove them at any time.
@@ -306,19 +320,19 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | Stopped | A person or a limit stopped it | In progress, marked "Needs attention" |
 | Interrupted | The runner stops work after 4 minutes without the server. The server marks the run interrupted after 6 minutes without word from the runner, or if the runner crashes. | In progress, marked "Needs attention" |
 
-- Failed, stopped and interrupted runs never restart by themselves. **Retry** moves the ticket back to Todo, which starts a new run with a new copy. **Continue**, with the earlier work, comes with follow-up runs (F5.5).
-- When a project is archived, its waiting runs end, and working ones are asked to stop. Their work is saved first.
+- Failed, stopped and interrupted runs never restart by themselves. **Retry** moves the ticket back to Todo, which starts a new run with a new copy. **Continue** goes on with the earlier work (F5.5).
+- When a project's home channel is archived, its waiting runs end, and working ones are asked to stop. Their work is saved first.
 - A waiting run ends as soon as its ticket leaves Todo. If someone stops it while it waits, the ticket goes to Backlog.
 - Moving the ticket to Done or Cancelled, or changing its assignee, stops its run after a confirmation. That holds for one run: if an agent begins just then, nothing changes, and the page asks about it. The same goes for the board, the ticket's page and an accepted suggestion.
 
 **Working copy (F4.7)**
-- Each run uses its own Git branch and folder. The person's own files are never touched.
+- Each new attempt starts on its own Git branch and in its own folder. A follow-up uses the earlier branch and can reuse its folder. The person's own files are never touched.
 - The agent never pushes or merges.
 - The folder is removed 7 days after the ticket is Done or Cancelled. The branch is kept. A folder with work that is on no branch, or with files that a person changed there, stays. `workbench-runner copies` lists all folders and how much room they use, and with `--remove` it removes one. It asks before work goes that is on no branch.
 - The ticket names the branch. It warns about changed files that Git would start by itself, and says which files aren't on the branch. If the work couldn't be saved, it says on which computer it still is.
 
 **What the agent receives (F4.8, F4.10)**
-- Its standing instructions, the ticket, the thread, and linked tickets that everyone who can see this ticket can see too. Files in the thread aren't sent yet.
+- Its standing instructions, the ticket, up to 40,000 characters of the thread and linked tickets that everyone who can see this ticket can see too. The first message and the newest replies that fit go along. Files in the thread aren't sent yet.
 - The project's own rules: the file `CLAUDE.md` in the project's top folder, or `AGENTS.md` if there is none. The computer reads it as people committed it before the first run of the ticket, never from the open folder, and follows no link. At most 40,000 characters are sent, and known kinds of secrets are hidden. Like the ticket, it can't change our rules, permissions or limits.
 - Of linked tickets, it gets the title and the description. Descriptions stop after 20,000 characters together, and at most 50 tickets are sent. If a linked ticket changes, or not everyone here can see it any more, its text goes away here too.
 - The ticket shows exactly what was sent.
@@ -332,24 +346,26 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Stopping keeps the work done so far.
 
 **Following along (F4.11, F4.12, F4.14)**
-- The ticket shows each step live: messages, files changed, commands and their output. Known secret formats are hidden, but this can't catch everything.
-- In the thread, the agent posts only when it starts, needs someone, finishes, fails, or is stopped or interrupted.
+- The log holds up to 10 MB per run. The ticket shows each step live: messages, files changed, commands and their output. Known secret formats are hidden, but this can't catch everything.
+- Workngn posts a line in the thread when the agent starts, needs someone, finishes, fails, or is stopped or interrupted. Comments by the agent itself are marked separately.
 - A short connection loss doesn't affect the run, and missing log entries are filled in afterwards.
 - The log and the text that was sent are deleted 90 days after the run. Its summary, state, time, cost and branch stay.
 
 ## 8. Reviewing and steering
 
 **The result (F5.1, F5.2, F5.10)**
-- A summary of what changed, what was tested and its outcome, and anything uncertain. The agent's own words stand apart from what the log shows, such as its last commands and whether they failed. If it ran no command, the page says that nothing was tested.
+- A summary of what changed, what was tested and its outcome, and anything uncertain. The agent's own words stand apart from what the log shows, such as its last commands and whether they failed. If it ran no command, the page says that nothing was tested. It also says if files changed after the last command.
 - Changed files can be viewed side by side or inline, by everyone who can see the ticket. This is off until the computer's owner switches on **Show changes** for the project, on the computer itself. Until then, people see only the names of the files and the number of lines.
 - Known kinds of keys are hidden, and each hidden place is marked. Files that usually hold keys show only their names. This can't catch everything, and the page says so.
+- Mark files as read and go to the next unread file. The browser remembers which you read and where you were, until you sign out.
 - The changed lines are on the server for 90 days after the run, at most 5 MB for a run and 200 KB for a file. The computer's owner and workspace owners can delete them earlier. The branch stays on the computer.
 - Time and estimated cost appear on each run and are totalled on the ticket. If nobody knows what a run cost, the page says so and doesn't invent a number.
 
 **Deciding (F5.3, F5.4, F5.5)**
 - The way to the changed lines stands first, above the summary. The log is open while the agent works and closes when it ends, unless the person has opened or closed it themselves.
 - Anyone who can see the ticket can read the result and comment. Accepting or sending back needs permission to use the agent.
-- **Accept** moves the ticket to **Done** and shows the branch name and how to merge it. It doesn't merge anything, and says so. If the computer belongs to someone else, its owner is told, because only they can merge.
+- You can edit or remove your own comments before they go to the agent.
+- **Accept result** moves the ticket to **Done** and shows the branch name and how to merge it. It doesn't merge anything, and says so. If files changed and the computer belongs to someone else, its owner is told. You can copy the commands to merge or push the branch for a pull request.
 - With **Send back**, you can leave out individual comments, including comments on lines of code. You must send the agent at least one comment. It continues on the same branch and remembers its earlier work. If the memory is gone, it starts a new one with its earlier summary. If the branch is gone or the agent moved to another computer, only **Retry** is possible.
 - After a failed, stopped or interrupted run, **Continue** does the same without a comment.
 
@@ -358,19 +374,19 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - While it waits, nothing runs on the computer, so it can also be switched off. The answer continues the same run, on the same branch, once the computer is online.
 - Waiting for an answer doesn't count towards the time limit. All parts of a run together stay within its limits for time and cost. If the computer's owner has lowered a limit meanwhile, the earlier parts count against the new one too. If nothing is left, the run stops, and the page says which limit it reached. After 24 hours without an answer, the run stops and can be continued later.
 - An answer never permits anything. The page says so, and warns against writing passwords.
-- An agent can ask at most 10 times in a run.
+- An agent can ask at most 10 times in a run. It can suggest answers to choose from.
 
 **Approvals (F5.7)**
 - An approval request shows the exact action. The computer's owner can allow it once, allow it for this run, or refuse it. Nobody else can, also no workspace owner. The agent's reason is marked as its own words.
 - **Allow once** is a step of its own: the agent runs that command one time, can't change files itself meanwhile, and then goes on with its work. **Allow for this run** ends with the run and doesn't count for a follow-up.
-- The owner finds the request in their inbox, and so does whoever started the run. It leaves there after a decision or when the time is over. With no answer after 30 minutes, it's refused and the agent is told. If a yes reaches the computer more than 24 hours after the request, it counts as a no.
+- Only the computer's owner gets the request in their inbox, because only they can decide. It leaves there after a decision or when the time is over. With no answer after 30 minutes, it's refused and the agent is told. If a yes reaches the computer more than 24 hours after the request, it counts as a no.
 - This is off until the computer's owner switches on **Approve on the page** for the project, on the computer itself. Until then, a command that isn't permitted is simply refused. Switching it off also ends what was allowed for a run.
 - People must see all that would run. The command must fit on one line of up to 200 bytes. That means fewer characters in some languages. It can't include signs that join commands or stand for others. If it doesn't fit, nobody is asked, and the agent is told why.
 - A yes is always a button. Text in a ticket, a thread or an answer never counts as one.
 - A yes opens one command, inside the same protections. It never opens a folder, keys, pushing or a higher limit. Whether it may open a website isn't decided yet, so it doesn't.
 
 **Steering (F5.8)**
-- **Send to agent** on a thread message adds it to the current run. Ordinary messages never reach a working agent.
+- **Send to** followed by the agent's name sends a message from the ticket's thread while the agent works or waits for an answer. Ordinary replies never reach a working agent by themselves.
 - The message shows whether the agent has it. If the agent had already finished, it can be sent back with the result.
 
 **Asking an agent in chat (F5.9)**
@@ -429,8 +445,9 @@ The two never share keys. Everything outside these two uses works with no AI con
 - Skills already in a project's own folder still work.
 
 **Workspace tools for agents (F6.9)**
-- An agent can search messages and tickets, read threads, comment on its ticket, create tickets and suggest changes to other tickets.
+- An agent can search messages and tickets, read threads and tickets, comment on its ticket, create tickets and suggest changes to other tickets.
 - It can reach only what both the person who started the run and everyone who can see the ticket can access. This stops private information leaking into a public thread.
+- For each run it can look things up 100 times, post 5 comments, create 10 tickets and suggest 10 changes. A person accepts or refuses each suggestion.
 - Tickets it creates start in Backlog, are marked as created by an agent, and are limited to 10 for each run.
 - It can't invite people, change permissions, start other agents, or accept its own work.
 
@@ -442,15 +459,18 @@ The two never share keys. Everything outside these two uses works with no AI con
 
 **Draft a ticket (F6.11)**
 - **Draft with AI**, next to **Create ticket**, suggests a title, description, priority and labels from the thread.
+- A draft leaves a title that you wrote yourself alone. If the thread changed since, the form says so.
 - Nothing is created until a person confirms.
 
 **Summaries (F6.12)**
-- Available for any thread, and for a channel's unread messages. Only the person who asked sees the result.
-- Each point links to the message it came from. Summaries are labelled as AI-written and may be wrong.
+- Available for threads and unread messages in channels with AI help. Only the person who asked sees the result.
+- A summary says when it is out of date. Deleting a message it used clears it.
+- Summaries are labelled as AI-written and may be wrong. Each point links back to its sources.
 
 **Usage and limits (F6.13)**
 - Owners see runs, time, tokens and estimated cost by agent, person, coding tool, model and service. Members see their own.
-- Built-in help has a monthly limit, at first an estimated US$50. Owners are told at 80%, and it stops at 100%.
+- You can go back to earlier months.
+- Built-in help has a monthly limit, at first an estimated US$50. A request that could go over the limit isn't sent. Owners are told at 80% or earlier if there's already too little left for another request.
 - Costs are estimates. The AI company's bill is the real figure.
 
 **Data settings (F6.14)**
@@ -461,8 +481,9 @@ The two never share keys. Everything outside these two uses works with no AI con
 ## 10. Desktop app
 
 - **Systems (F7.1, F7.2, F7.9):** macOS, Windows and Linux, with everything the web version has.
-- **Server (F7.3):** on first opening, the person pastes an invite link or enters their server's address. The app remembers the server.
-- **Built-in runner (F7.4):** connecting this computer takes one click, with the same warning as above.
+- **Server (F7.3):** to join a team, paste an invite link or enter the server's address. The app remembers it.
+- On a Mac, "Use it on this computer" starts a server for one person. The app stops it when you quit. You can save a backup with messages, tickets and uploaded files while you work. Before opening a backup or updating the database, Workngn saves what you have now.
+- **Built-in runner (F7.4):** choose "Connect this computer" and confirm in the app's own window, with the same warning as above. You don't need to type a code.
 - **Folders (F7.11):** the owner approves a folder in the app's own window, with the same rules as above. They also choose there what agents may do in each project, with the same choices and warnings as in the terminal, and the limits of time and money for this computer.
 - **Setup check (F7.5):** shows whether Git and at least one coding tool are installed and signed in, with a fix for each problem.
 - **Notifications (F7.6):** follow section 5. Clicking one opens the exact message, ticket or question. The app shows them itself, so the browser is never asked. The number on its icon is the one of the inbox. Whoever loses a channel or signs out loses all notifications on the screen at once.
@@ -479,8 +500,9 @@ The two never share keys. Everything outside these two uses works with no AI con
   - It finds names by any part of a word, without accents, and tickets like the search does. A ticket's number, such as APP-12, comes first. It only finds what the person can see.
   - Choosing a person opens the conversation with them. The others see it after its first message, as always.
   - It also leads to the person's other workspaces.
+  - The desktop app also lets you choose a shortcut to bring its window to the front.
   - Escape closes it. The text and the cursor are where they were.
-- **Updates (F7.10):** downloaded in the background and installed on restart, never during a run.
+- **Updates (F7.10):** downloaded in the background and installed when you choose "Restart to update", never during a run.
   - The app takes only a newer version that our own key has signed. It looks once a day, and a switch turns that off.
   - Where it can't replace itself, for example on Linux, it links to the new version.
 

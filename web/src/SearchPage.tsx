@@ -25,6 +25,7 @@ import {
   SendButton,
 } from "./design";
 import { type Conversation, type Direct, freshState, namesOf } from "./direct";
+import { limitInput } from "./excess";
 import { focusOn, neighborOf } from "./focus";
 import { fileNames } from "./inbox";
 import type { Live } from "./live";
@@ -92,7 +93,7 @@ export function SearchField(props: Owner & { base: string }) {
           name="words"
           enterKeyHint="search"
           autoComplete="off"
-          maxLength={mostSigns}
+          onChange={({ currentTarget }) => limitInput(currentTarget, mostSigns)}
           defaultValue={search.words}
         />
       </form>
@@ -245,7 +246,7 @@ export function SearchPage(props: Props) {
           name="words"
           enterKeyHint="search"
           autoComplete="off"
-          maxLength={mostSigns}
+          onChange={({ currentTarget }) => limitInput(currentTarget, mostSigns)}
           defaultValue={search.words}
         />
         <div className="search-more">

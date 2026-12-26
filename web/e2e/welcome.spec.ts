@@ -64,3 +64,20 @@ test("the page can be skipped, a sentence is never needed, and members don't see
   await expect(cem.heading("# general")).toBeVisible();
   await expect(cem.page.locator(".invited-welcome")).toHaveCount(0);
 });
+
+test("the 200th character of an invitation can be an emoji", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await page.goto(
+    `${new URL(page.url()).pathname.replace(/\/c\/.*/, "")}/invite`,
+  );
+  const field = page.getByLabel("What should they know first?");
+  const full = `${"a".repeat(199)}🙂`;
+  await field.fill(`${full}x`);
+  await expect(field).toHaveValue(full);
+  await field.press("Home");
+  await field.press("b");
+  await expect(field).toHaveValue(full);
+});

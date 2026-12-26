@@ -14,6 +14,7 @@ import { useLocation, useNavigate } from "react-router";
 import type { Channel } from "./channels";
 import { Button, GroupSign, Icon, Note, PersonSign } from "./design";
 import type { Conversation, Direct } from "./direct";
+import { limitInput } from "./excess";
 import { focusOn } from "./focus";
 import type { Live } from "./live";
 import { personChat } from "./MessagePerson";
@@ -508,10 +509,9 @@ function JumpWindow(props: {
           aria-describedby={props.hint && `${id}-hint`}
           autoComplete="off"
           enterKeyHint="go"
-          maxLength={mostSigns}
           value={typed}
           onChange={({ target }) => {
-            props.onType(target.value);
+            props.onType(limitInput(target, mostSigns));
             setChosen(undefined);
             setWaiting(false);
           }}

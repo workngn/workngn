@@ -128,3 +128,15 @@ test("Bo learns nothing about a hidden ticket but that it blocks", async ({
   await expect(main(bo)).toContainText("Nobody has changed this ticket.");
   await expect(bo.page.getByText(/Secret|PAY-/)).toHaveCount(0);
 });
+
+test("a new sub-ticket keeps all 200 characters of its title", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await create(ana, "Choose a name");
+  const name = `${"a".repeat(199)}🙂`;
+  await find(ana, "has the sub-ticket", name);
+  await ana.button(`Create “${name}” as a new sub-ticket`).click();
+  await expect(list(ana, "Sub-tickets")).toContainText(name);
+});
