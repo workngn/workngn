@@ -21,7 +21,7 @@ mkdir "$work/look"
 hdiutil attach -nobrowse -readonly -mountpoint "$work/look" "$1" >/dev/null
 app=$work/$(basename "$work"/look/*.app)
 ditto "$work"/look/*.app "$app"
-hdiutil detach "$work/look" >/dev/null
+"$(dirname "$0")/../desktop/eject.sh" "$work/look"
 xattr -r -w com.apple.quarantine "$mark" "$app"
 main=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
 runners=("$app"/Contents/MacOS/workbench-runner*)
