@@ -93,7 +93,7 @@ update() {
 		done
 		fail "the new files can't be put in place, so the version before is back."
 	}
-	files=("program" "$app" "Start Workngn.command" "Stop Workngn.command" "Update Workngn Trial.command" "Read me first.txt" "What is new.txt")
+	files=("program" "$app" "Start Workngn.command" "Stop Workngn.command" "Update Workngn Trial.command" "Read me first.txt" "What is new.txt" "First Runs")
 	if [ "$app" != Workngn.app ]; then files+=("Workngn.app"); fi # from before each pull request had an app of its own
 	if [ -n "$earlier" ]; then
 		for file in "${files[@]}"; do
