@@ -164,3 +164,44 @@ func TestSignsOnlyWhatWasBuilt(t *testing.T) {
 		}
 	}
 }
+
+// Apple refuses an app if a single program in it lacks our signature. Without a certificate, Postgres starts only if Apple's
+// hardened runtime is off, because that wants to see the same team on its libraries.
+func TestEveryPartIsSigned(t *testing.T) {
+	folder := t.TempDir()
+	parts := []string{"MacOS/workngn", "MacOS/workngn-server", "Resources/postgres/bin/initdb", "Resources/postgres/lib/a b.dylib", "Resources/text"}
+	for _, name := range append(parts, "bin/file", "bin/codesign") {
+		code := map[string]string{
+			"bin/file":     `case "$2" in *text) echo ASCII text ;; *) echo Mach-O 64-bit ;; esac`,
+			"bin/codesign": `for last; do :; done; echo "$last: $*"`,
+		}[name]
+		path := filepath.Join(folder, name)
+		if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("#!/bin/bash\n"+code+"\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, name := range []string{"Developer ID", "-"} {
+		command := exec.Command("bash", "../desktop/sign-parts.sh", folder, filepath.Join(folder, "MacOS/workngn"))
+		command.Env = append(os.Environ(), "PATH="+filepath.Join(folder, "bin")+":"+os.Getenv("PATH"), "WORKNGN_SIGN_AS="+name)
+		said, err := command.CombinedOutput()
+		if err != nil {
+			t.Fatalf("%v: %s", err, said)
+		}
+		for _, part := range parts {
+			_, how, signed := strings.Cut(string(said), filepath.Join(folder, part)+": ")
+			how, _, _ = strings.Cut(how, "\n")
+			if signed != (part != "MacOS/workngn" && part != "Resources/text") {
+				t.Errorf("%q, %s: signed %v", name, part, signed)
+			}
+			if signed && strings.Contains(how, "--options runtime") != (name != "-" || !strings.Contains(part, "postgres")) {
+				t.Errorf("%q, %s: %s", name, part, how)
+			}
+			if signed && strings.Contains(how, "--timestamp=none") != (name == "-") { // Apple also wants its own time
+				t.Errorf("%q, %s: %s", name, part, how)
+			}
+		}
+	}
+}

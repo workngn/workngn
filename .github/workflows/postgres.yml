@@ -10,6 +10,21 @@ on:
     paths: *paths
   workflow_dispatch: # by hand
   workflow_call: # so that the desktop app can take the files
+    inputs:
+      commit: # empty means the commit of the run
+        type: string
+        default: ""
+      kinds: # a list, such as '["apple"]'
+        type: string
+        default: '["apple","intel"]'
+      fresh: # what people get is built from the source each time
+        type: boolean
+        default: false
+    outputs: # the checksum of each file. Whoever packs one compares it
+      apple:
+        value: ${{ jobs.mac.outputs.apple }}
+      intel:
+        value: ${{ jobs.mac.outputs.intel }}
 
 # It can read the code and change nothing. It has no secrets.
 permissions:
@@ -17,7 +32,7 @@ permissions:
 
 # A newer push to a pull request stops its older run. Nothing stops any other run.
 concurrency:
-  group: postgres-${{ github.event.pull_request.number || github.run_id }}
+  group: postgres-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -31,19 +46,23 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [apple, intel]
+        kind: ${{ fromJSON(inputs.kinds || '["apple","intel"]') }}
     runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 45
+    outputs:
+      apple: ${{ steps.sum.outputs.apple }}
+      intel: ${{ steps.sum.outputs.intel }}
     # The long codes are exact copies of each step. A version name could be moved to other code.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Only main saves it, below, so a pull request can't put another file there. A release takes nothing from other runs,
-      # and whoever starts this by hand wants to see it built.
+          ref: ${{ inputs.commit }}
+      # Only main saves it, below, and only its own newest commit. A release takes nothing from other runs, and whoever
+      # starts this by hand wants to see it built.
       - id: kept
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event_name != 'workflow_dispatch' }}
+        if: ${{ !inputs.fresh && !startsWith(github.ref, 'refs/tags/') && github.event_name != 'workflow_dispatch' }}
         with:
           path: bin/postgres
           key: &key postgres-mac-${{ matrix.kind }}-${{ hashFiles('scripts/postgres.sh', '.github/workflows/postgres.yml', 'cmd/licenses/postgres.txt') }}
@@ -56,6 +75,8 @@ jobs:
           cache: false
       - if: steps.kept.outputs.cache-hit != 'true'
         run: scripts/postgres.sh try
+      - id: sum
+        run: echo "${{ matrix.kind }}=$(shasum -a 256 bin/postgres/*.tar.gz | cut -d ' ' -f 1)" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: postgres-mac-${{ matrix.kind }}
@@ -64,7 +85,7 @@ jobs:
           compression-level: 0
           retention-days: 14
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: steps.kept.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        if: steps.kept.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main' && !inputs.commit
         with:
           path: bin/postgres
           key: *key

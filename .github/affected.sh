@@ -30,7 +30,7 @@ while read -r file; do
 	.github/workflows/description.yml | .github/workflows/issues.yml) go=true ;; # a Go test looks at their rights
 	scripts/check-description.*) ;; # always checked
 	.github/postgres-news.sh) go=true ;; # its test
-	.github/workflows/postgres.yml | scripts/postgres.sh | cmd/licenses/postgres.txt) go=true ;; # postgres.yml checks them itself
+	.github/workflows/postgres.yml | scripts/postgres.sh | cmd/licenses/postgres.txt) go=true later=true ;; # postgres.yml checks them itself, and the Mac app has it inside
 	deploy/workngn.sh) go=true image=true ;; # the image starts it
 	deploy/*) go=true ;;
 	desktop/*.go) go=true app=true ;;
@@ -41,6 +41,7 @@ while read -r file; do
 	# What the runner is made of. The desktop app has it inside. deploy/affected_test.go says if a folder is missing here.
 	cmd/runner/* | internal/runner/* | internal/buildinfo/* | internal/known/* | internal/mcp/* | internal/models/* | \
 		internal/prices/* | internal/visible/*) go=true browser=true builds=true image=true later=true ;;
+	# The Mac app has the server and the page inside too. Almost every change touches them, so its build at night has to do.
 	cmd/* | internal/* | web/*.go) go=true browser=true builds=true image=true ;;
 	web/src/api/*) generated=true web=true browser=true builds=true image=true ;;
 	web/pictures/*) web=true ;; # takes the picture for the README, by hand

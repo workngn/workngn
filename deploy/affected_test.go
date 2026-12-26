@@ -84,8 +84,8 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"web/e2e/files.spec.ts":               "web browser",
 		"desktop/test/pretend/main.go":        "go app",
 		"cmd/licenses/main.go":                "go generated web builds image app",
-		"cmd/licenses/postgres.txt":           "go",
-		"scripts/postgres.sh":                 "go",
+		"cmd/licenses/postgres.txt":           "go app",
+		"scripts/postgres.sh":                 "go app",
 		"SECURITY.md\nweb/pictures/readme.ts": "web",
 	} {
 		if got := affected(t, file); got != jobs {
@@ -94,7 +94,8 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 	}
 }
 
-// GitHub gives us few Macs. A pull request builds the app only if the app itself changes, and main also for everything that it has inside.
+// GitHub gives us few Macs. A pull request builds the app only if the app itself changes, and main also for
+// what it has inside, except the server and its page, which almost every change touches.
 func TestPullRequestsSpareTheMacs(t *testing.T) {
 	const withoutApp = "go generated web browser builds image"
 	for files, jobs := range map[string]string{

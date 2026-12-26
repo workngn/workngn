@@ -26,7 +26,7 @@ const usage = `usage: licenses check
        licenses server VERSION FILE   after "vite build" in web/
        licenses image VERSION FILE INSTALLED   the same with the system around it, from Alpine's list of packages
        licenses runner VERSION FILE
-       licenses app VERSION FILE      needs cargo`
+       licenses app VERSION FILE [POSTGRES]   needs cargo. With the version of our small Postgres, the app has it and the server inside`
 
 //go:embed allowed.json
 var allowedFile []byte
@@ -59,7 +59,8 @@ func run(args []string) error {
 		return check(parts, slices.Concat(allowed.Inside, allowed.OnlyForBuildingToo))
 	}
 	image := len(args) == 4 && args[0] == "image"
-	if len(args) != 3 && !image {
+	withServer := len(args) == 4 && args[0] == "app"
+	if len(args) != 3 && !image && !withServer {
 		return errors.New(usage)
 	}
 	var parts []part
@@ -82,7 +83,17 @@ func run(args []string) error {
 	case "app":
 		allow = slices.Concat(allow, allowed.InsideTheAppToo)
 		add(rustParts)
-		add(func() ([]part, error) { return goParts("./cmd/runner") }) // it's packed into the app
+		if withServer {
+			allow = append(allow, "PostgreSQL")
+			add(func() ([]part, error) { return goParts("./cmd/runner", "./cmd/server") })
+			add(pageParts)
+			add(func() ([]part, error) {
+				text, err := os.ReadFile("cmd/licenses/postgres.txt")
+				return []part{{name: "PostgreSQL", version: args[3], license: "PostgreSQL", texts: []string{tidy(string(text))}}}, err
+			})
+		} else {
+			add(func() ([]part, error) { return goParts("./cmd/runner") }) // it's packed into the app
+		}
 		add(fontParts)
 	default:
 		return errors.New(usage)

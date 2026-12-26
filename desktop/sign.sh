@@ -25,9 +25,8 @@ hdiutil detach "$work/look" >/dev/null
 
 [ "$name" = - ] && moment=--timestamp=none || moment=--timestamp
 # The parts first, then the whole. "runtime" is what Apple asks for: no other code can be loaded into the app.
-for part in "$app/Contents/MacOS/workbench-runner$end" "$app"; do
-  codesign --force --options runtime "$moment" --sign "$name" "$part"
-done
+"$here/sign-parts.sh" "$app" "$app/Contents/MacOS/workngn$end"
+codesign --force --options runtime "$moment" --sign "$name" "$app"
 "$here/installer.sh" "$work" "$name" "$title"
 cp "$work"/installer/*.dmg "$to/"
 # The file that updates a beta or a canary has to hold this signed app, not the one that build.sh packed.

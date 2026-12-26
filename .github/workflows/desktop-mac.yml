@@ -40,8 +40,18 @@ defaults:
     shell: bash
 
 jobs:
+  # For Workngn on one computer. What people get is built from the source each time.
+  postgres:
+    name: Postgres
+    uses: ./.github/workflows/postgres.yml
+    with:
+      commit: ${{ inputs.commit }}
+      kinds: ${{ inputs.kinds || '["apple","intel"]' }}
+      fresh: ${{ !inputs.cache }}
+
   mac:
     name: Mac with ${{ matrix.kind }}
+    needs: postgres
     strategy:
       fail-fast: false
       matrix:
@@ -74,9 +84,17 @@ jobs:
         working-directory: desktop/tool
       - if: inputs.check
         run: desktop/build.sh test
-      - run: WORKNGN_VERSION=${VERSION#v} desktop/build.sh installer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: postgres-mac-${{ matrix.kind }}
+          path: bin/postgres
+      # The checksum comes from the job that made the file, so it stops if this is another one.
+      - run: WORKNGN_VERSION=${VERSION#v} WORKNGN_POSTGRES=$(ls "$PWD"/bin/postgres/*.tar.gz) desktop/build.sh installer
         env:
           VERSION: ${{ inputs.version }}
+          WORKNGN_POSTGRES_SUM: ${{ needs.postgres.outputs[matrix.kind] }}
+      - if: inputs.check
+        run: desktop/test/packed-server.sh desktop/target/release/bundle/macos/*.app
       - id: sum
         run: echo "${{ matrix.kind }}=$(shasum -a 256 desktop/target/installer/*.dmg | cut -d ' ' -f 1)" >>"$GITHUB_OUTPUT"
       # Everything except Apple's own answer, with a certificate made there. A real one never comes here.

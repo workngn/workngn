@@ -11,7 +11,7 @@ Our programs contain libraries and fonts of others. Their licenses ask that thei
 
 The person's menu on the page has both: the source of exactly this version, and the licenses. Whoever changes the program and lets others use it sets [`SOURCE_URL`](settings.md#all-settings) to their own source.
 
-The [small Postgres](postgres.md) that we build for the Mac has its own `LICENSES-OF-OTHERS.txt`. It's a copy of `cmd/licenses/postgres.txt`.
+The [small Postgres](postgres.md) that we build for the Mac has its own `LICENSES-OF-OTHERS.txt`. It's a copy of `cmd/licenses/postgres.txt`. The desktop app for the Mac has that Postgres and the server inside, so its list names their parts too.
 
 The image that `compose.yaml` takes for the database is not ours. It comes from Postgres directly.
 

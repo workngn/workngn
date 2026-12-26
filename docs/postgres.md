@@ -1,14 +1,26 @@
 # Our own small Postgres
 
-For the Mac, we build a Postgres of our own, about 6 MB packed. It's for Workngn on one computer, which is being built: nobody should have to install a database or Docker first. Servers don't use it. They keep the image in `compose.yaml` or their own Postgres.
+For the Mac, we build a Postgres of our own, about 6 MB packed. It's for Workngn on one computer, in the desktop app: nobody should have to install a database or Docker first. Servers don't use it. They keep the image in `compose.yaml` or their own Postgres.
 
 `scripts/postgres.sh build` makes it from the official source, and `scripts/postgres.sh try` starts it from another folder, and saves and loads a backup with our server. The job "Postgres for the Mac" does both on a Mac with Apple's processor and on one with Intel's.
 
-- **When it's built:** only when the script, the job or the licenses change, or when somebody starts the job by hand. Otherwise GitHub takes the files that `main` has kept. It deletes them after a week without use, and then the next run builds them again. A release always builds its own.
+- **When it's built:** only when the script, the job or the licenses change, or when somebody starts the job by hand. Otherwise GitHub takes the files that `main` has kept. It deletes them after a week without use, and then the next run builds them again. Every version that people get, also Workngn Beta and Workngn Canary, builds its own.
 - **What is in it:** `postgres`, `initdb`, `pg_ctl`, `pg_dump`, `pg_restore`, and the extension `citext`. No `psql`. It works in any folder.
 - **What isn't:** ICU, because we use the sorting that Postgres has built in. OpenSSL, because it answers only through a socket file and never over the network.
-- **Signing:** the programs have no signature that says who made them. Whoever puts them into an app signs all of them first, with the same certificate as the app, or Apple refuses it. That's five programs and four libraries, and `desktop/sign.sh` doesn't know them yet.
-- **Licenses:** `LICENSES-OF-OTHERS.txt` in the package is [cmd/licenses/postgres.txt](../cmd/licenses/postgres.txt). It has Postgres's license, and the notices of others whose code is inside. An app that contains this Postgres needs them in its own list too.
+- **Signing:** the programs have no signature that says who made them. Whoever puts them into an app signs all of them first, with the same certificate as the app, or Apple refuses it. `desktop/sign-parts.sh` does that. With Apple's hardened runtime, the programs load only libraries of the same team. So a build without a certificate leaves the hardened runtime off for Postgres, and only the first start after a real signing shows that both fit together.
+- **Licenses:** `LICENSES-OF-OTHERS.txt` in the package is [cmd/licenses/postgres.txt](../cmd/licenses/postgres.txt). It has Postgres's license, and the notices of others whose code is inside. The desktop app's own list has them too.
+
+## In the desktop app
+
+The app for the Mac has this Postgres inside: [On this computer](desktop.md#on-this-computer). The jobs that build the app call the job "Postgres for the Mac", and `desktop/build.sh` stops if the file has another checksum than the one that this job said.
+
+To pack the app on your own Mac, take the file from a run of that job, or build it with `scripts/postgres.sh build`, which prints the checksum. The path has to be a full one:
+
+```bash
+WORKNGN_POSTGRES="$PWD/bin/postgres/workngn-postgres-19.0-mac-arm64.tar.gz" WORKNGN_POSTGRES_SUM=… desktop/build.sh installer
+```
+
+`desktop/check.sh` with the same two settings also tries the app with the real server and this Postgres.
 
 ## When Postgres has a repair
 

@@ -103,8 +103,8 @@ You need a Mac (or [Linux](#on-linux) or [Windows](#on-windows)), Go, Rust 1.101
 |---|---|
 | `make desktop-check` | The Rust tests, a build under another name, the attacks on it, connecting, allowing folders, choosing rules, saving an API key and choosing an AI service with a pretend runner, and updates. About 6 minutes. Only one at a time on a computer, because every copy uses the same test app |
 | `desktop/build.sh test` | Only the Rust tests |
-| `desktop/build.sh app` | Builds the app into `desktop/target/release/bundle/macos/` |
-| `desktop/build.sh installer` | The same, and packs it into one file in `desktop/target/installer/`. It's for the kind of Mac that builds it: `apple` for Apple's own processors, `intel` for the others |
+| `desktop/build.sh app` | Builds the app into `desktop/target/release/bundle/macos/`. Without [our small Postgres](postgres.md#in-the-desktop-app), it lacks Workngn on this computer |
+| `desktop/build.sh installer` | The same, always with Postgres, and packs it into one file in `desktop/target/installer/`. It's for the kind of Mac that builds it: `apple` for Apple's own processors, `intel` for the others |
 | `desktop/build.sh attack && node --test desktop/test/attack.mjs` | Only the attacks |
 | `desktop/check.sh front` | One test that works only in front. It takes the screen for some seconds |
 | `node desktop/icons/make.mjs`, `node desktop/installer-background/make.mjs` | Draw the icons and the picture behind the installer again, after the logo changes |
@@ -139,7 +139,7 @@ They are three apps from the same code, and can stand beside each other. **The e
 
 ## On this computer
 
-**Not in any app yet:** the server's part is still missing. The pages and the app's side are there, and the tests use a pretend server.
+**Only on a Mac so far.** The apps for Linux and Windows ask for a team's address, as before.
 
 People can use Workngn alone, without a server of a team. The app starts the server program that is packed beside it, shows its page, and stops it when somebody quits. [local.rs](../desktop/src/local.rs) does that. The app starts `workngn-server local --app <Postgres folder>`, and both talk like the app and the runner: one JSON object on each line.
 
@@ -160,6 +160,8 @@ People can use Workngn alone, without a server of a team. The app starts the ser
 - **A link can sign somebody in.** The app opens it only if it leads to the address from `ready`, and writes it down nowhere. The address must be `127.0.0.1` with a port. A page that another link asked for comes right after it.
 - **At the very first start, no agent may be able to work here.** After `agentsWork`, the app stops its own runner if no agent works, tries once more, and starts the runner again after `ready`.
 - **Quitting** waits up to 3 seconds. If the server needs longer to save, it goes on by itself. An update is installed only once it has ended.
+- **What the app has inside for it:** the server with the page, beside the app's own program, and [our small Postgres](postgres.md) in `Contents/Resources/postgres`. They make it about 32 MB larger, 47 MB in all, and the download about 12 MB, 20 MB in all.
+- **Two tests use the real server:** `test/packed.mjs` goes through the test app, from the name to quitting, with a made-up home folder. `test/packed-server.sh` starts only the server inside a finished app. It runs for each build that is checked, and again after a real signing. Both use Workngn's own port, 8470, so quit a Workngn that runs on this computer first.
 - **To switch it on,** `build.sh` sets `WORKNGN_LOCAL` when it packs the server: `yes`, or `later` for a system where the app only says that it doesn't work yet. Without it, the app asks for a team's address, as before.
 
 ## On Linux
@@ -221,7 +223,7 @@ Without a certificate, the file ends with `-unsigned.dmg`, and the Mac blocks th
 
 For a release, put `WORKNGN_VERSION=0.1.0` in front, so that the runner inside says its number too. The script stops if the app has another one.
 
-The script then signs the app, sends it to Apple for its automatic check, and attaches the answer. It does the same with the installer. At the end, `desktop/check-signed.sh` stops if a Mac would refuse the file. **This part has never run,** because the project has no certificate yet.
+The script then signs every program and library in the app, and the app itself, sends it to Apple for its automatic check, and attaches the answer. It does the same with the installer. At the end, `desktop/check-signed.sh` stops if a Mac would refuse the file. **This part has never run,** because the project has no certificate yet.
 
 On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished installer with `desktop/sign.sh`, so that the certificate never lies where the libraries of others are built.
 ## Updates
