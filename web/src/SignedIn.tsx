@@ -22,6 +22,7 @@ import { Frame } from "./Frame";
 import { focusOn } from "./focus";
 import { JoinAsMyself } from "./JoinPages";
 import { KeptText } from "./KeptText";
+import { NamePage } from "./NamePage";
 import { NotLoaded } from "./NotLoaded";
 import { openLeftOutboxes } from "./openOutbox";
 import { PasswordPage } from "./PasswordPage";
@@ -42,6 +43,7 @@ import {
 type Props = {
   account: Account;
   session: Session;
+  onNameSaved: (account: Account) => void;
   unsaved: Own;
   onSessionEnded: (accountId: string) => void; // the server says so
   onSignedOut: (accountId: string, refused: boolean) => void; // the person chose to
@@ -214,6 +216,19 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
             frame={frame}
           />
         }
+      />
+      <Route
+        path="/account/name"
+        element={frame(
+          null,
+          <NamePage
+            name={account.name}
+            send={(name) =>
+              session.changeName(account.id, onSessionEnded, name)
+            }
+            onSaved={props.onNameSaved}
+          />,
+        )}
       />
       <Route
         path="/join"

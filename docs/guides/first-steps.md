@@ -18,6 +18,12 @@ If you already have an account on that server, choose "I already have an account
 
 A link works for up to 7 days. After that the page says "This link has ended". Ask for a new one.
 
+## Change your name
+
+Open the menu, choose your name at the bottom and select "Change name". Enter your name and choose "Save name". It changes in all your workspaces, including on earlier messages and tickets.
+
+Old notices like "Ana added Bo.", inbox entries and what agents received in earlier runs keep your old name.
+
 ## Sign in
 
 Open your server's address, and enter your email address and password.

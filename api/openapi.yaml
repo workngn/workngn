@@ -81,6 +81,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /api/v1/me/name:
+    put:
+      operationId: changeName
+      summary: Change your own name in every workspace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangeNameRequest"
+      responses:
+        "200":
+          description: Your account with the saved name
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        "400":
+          description: The request or name is invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in or the account ID differs from the session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /api/v1/session:
     post:
       operationId: signIn
@@ -8868,6 +8898,14 @@ components:
         database:
           type: string
           enum: [ok, unavailable]
+
+    ChangeNameRequest:
+      type: object
+      required: [name]
+      properties:
+        name:
+          description: 1 to 80 characters after trimming, with at least one visible character
+          type: string
 
     SignUpRequest:
       type: object

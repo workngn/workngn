@@ -30,6 +30,8 @@ test("on a laptop the whole menu is in view, and the person's name opens the res
   await page.keyboard.press("Tab");
   await expect(colors).toBeFocused();
   await colors.selectOption("Dark");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Change name" })).toBeFocused();
   const about = page.locator(".about");
   await expect(about).toContainText("Workngn dev");
   await expect(
@@ -107,4 +109,42 @@ test("the account menu shows the whole email address", {
     ).toBe(true);
     await page.keyboard.press("Escape");
   }
+});
+
+test("Bo changes his name on a phone and Ana sees it on his old message", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  await bo.say("Before the change");
+  const old = ana.message("Before the change");
+  await expect(old).toContainText("Bo");
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  const members = ana.page.locator(".members");
+  await expect(members).toContainText("Bo");
+
+  await openMenu(bo.page);
+  await accountButton(bo.page).click();
+  await bo.page.getByRole("link", { name: "Change name" }).click();
+  await expect(bo.heading("Your name")).toBeVisible();
+  const field = bo.page.getByRole("textbox", { name: "Name" });
+  await expect(field).toHaveValue("Bo");
+  await field.fill("   ");
+  await bo.button("Save name").click();
+  await expect(bo.page.getByRole("alert")).toHaveText(
+    "The name needs a visible character, and at most 80 in all.",
+  );
+  await expect(field).toHaveValue("   ");
+  await field.fill("  Beau  ");
+  await bo.button("Save name").click();
+  await expect(field).toHaveValue("Beau");
+  await expect(members).toContainText("Beau");
+  await openMenu(bo.page);
+  await expect(accountButton(bo.page)).toContainText("Beau");
+  await bo.page.goBack();
+  await bo.say("After the change");
+  await expect(bo.message("After the change")).toContainText("Beau");
+
+  await ana.page.goBack();
+  await ana.page.reload();
+  await expect(old).toContainText("Beau");
 });
