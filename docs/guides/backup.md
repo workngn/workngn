@@ -10,7 +10,7 @@ If you chose ["Use it on this computer"](/docs/own-computer/) in the Mac app, ch
 
 **Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop. On Linux, put `sudo` in front of every `docker` command here.
 
-A backup is the database and the uploaded files together, in one file.
+A backup is the database and the uploaded files together, in one file. Run the commands in the folder with `compose.yaml`.
 
 ## Back up
 
@@ -41,7 +41,7 @@ docker compose run --rm -T server restore < "$BACKUP" &&
 docker compose up -d --wait
 ```
 
-Write the name of your backup in the first line. If something fails, the server doesn't start. A damaged or cut-off backup is refused. If the server can't tell whether the database was restored, it leaves the files in place.
+Write the name of your backup in the first line. With the small file, `docker compose build` says "No services to build", here and below. That's fine. If something fails, the server doesn't start. A damaged or cut-off backup is refused. If the server can't tell whether the database was restored, it leaves the files in place.
 
 **On the same computer,** make another backup of the current data, even if something is wrong with it. Keep the older backups too. If the new backup reports missing uploads, look for them in the older ones before deleting anything. If it fails, don't rely on it.
 

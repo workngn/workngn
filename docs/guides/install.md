@@ -14,7 +14,7 @@ How to run Workngn for your team on a computer of your own. Everything is in one
 **The newest version is [VERSION](/download/).** It's early, so [keep a backup](/docs/backup/) of important data.
 :::
 
-**Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop: installing, `https` with Caddy, email, a backup, restoring it, an upgrade and the way back. The Linux servers ran inside Docker. **Not tried yet:** a real address with a public certificate, and Linux on x86-64.
+**Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop: installing, `https` with Caddy, email, a backup, restoring it, an upgrade and the way back. The Linux servers ran inside Docker. All of it but `https` and email also worked on 2026-12-26 with only the small file `compose.yaml` of a trial build, on a Mac. **Not tried yet:** a real address with a public certificate, and Linux on x86-64.
 
 ## What you need
 
