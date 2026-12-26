@@ -120,7 +120,12 @@ export function useReading(options: Options) {
       return;
     }
     const first = firstNew(history, now, me);
-    if (readAll.current && first.number !== undefined) {
+    // Keep the line under the keyboard while someone reads from it.
+    if (
+      readAll.current &&
+      first.number !== undefined &&
+      !list.current.querySelector(".new-line:focus")
+    ) {
       readAll.current = false;
       setNewFrom(first.number);
     }

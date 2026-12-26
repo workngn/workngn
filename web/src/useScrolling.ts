@@ -4,6 +4,18 @@ import { flushSync } from "react-dom";
 const page = globalThis.document?.documentElement; // the tests of single parts have none
 
 /**
+ * What the keyboard is in while someone reads with it. A click on a button doesn't count, and neither
+ * does a field, because browsers show its focus after a click too.
+ */
+export const readByKeyboard = ":focus-visible:not(textarea, input)";
+
+/** Even at the end, someone can be reading a message with the keyboard. */
+function reading(box: HTMLElement) {
+  const list = box === page ? ".channel .history" : ".history";
+  return box.querySelector(`${list} ${readByKeyboard}`);
+}
+
+/**
  * Opens a list at its newest message, and follows new ones if the person is at the end or
  * wrote them. A message grows when it can't be sent, so it follows that too, if the person is
  * at the end. The function it returns keeps the view still while earlier messages are added.
@@ -61,7 +73,8 @@ export function useScrolling(
       const grown = below.offsetHeight - height;
       height = below.offsetHeight;
       // Messages can come at the same moment. Whoever hasn't seen them isn't at the end.
-      if (grown > 0 && isAtEnd(box, grown)) box.scrollTo(0, box.scrollHeight);
+      if (grown > 0 && isAtEnd(box, grown) && !reading(box))
+        box.scrollTo(0, box.scrollHeight);
     });
     watch.observe(below);
     return () => watch.disconnect();
@@ -69,7 +82,8 @@ export function useScrolling(
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: only a new last message counts
   useLayoutEffect(() => {
-    if (newest && (atEnd.current || mine)) box.scrollTo(0, box.scrollHeight);
+    if (newest && (mine || (atEnd.current && !reading(box))))
+      box.scrollTo(0, box.scrollHeight);
   }, [newest]);
 
   useLayoutEffect(() => {
@@ -132,7 +146,7 @@ export class StillView extends Component<StillProps> {
     }
     // At the end, the newest message is the one to keep in view, clear of the buttons.
     const others = old.marks !== marks || old.cards !== cards;
-    if (view.atEnd && old.content === content && others) {
+    if (view.atEnd && old.content === content && others && !reading(box)) {
       box.scrollTo(0, box.scrollHeight - view.fromEnd);
       return;
     }
