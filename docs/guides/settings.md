@@ -28,7 +28,7 @@ Then tell the server to believe that program. Otherwise everyone behind the prox
 docker network inspect workngn_outside --format '{{(index .IPAM.Config 0).Gateway}}'
 ```
 
-Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d`. Look again after `docker compose down`, because the address can change. Trust only the proxy's address. Keep `ADDRESS` at its default, `127.0.0.1:8080`. Anyone connecting from a trusted address can invent visitor addresses and get around these limits.
+Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d --wait`. Look again after `docker compose down`, because the address can change. Trust only the proxy's address. Keep `ADDRESS` at its default, `127.0.0.1:8080`. Anyone connecting from a trusted address can invent visitor addresses and get around these limits.
 
 ## Settings
 
