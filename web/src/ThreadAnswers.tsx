@@ -1,17 +1,25 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { Link } from "react-router";
 import { moved, newestOf } from "./accept";
 import { type Agent, usableAgents } from "./agents";
 import { needsYes } from "./asking";
 import { Card, Question, SendButton } from "./design";
 import { focusOn, onFocusLost } from "./focus";
-import { type Message, newId } from "./messages";
+import type { Live } from "./live";
+import { type Message, newId, type Thread } from "./messages";
 import { toBox } from "./naming";
 import { answeredWords, isAbout, openQuestion } from "./questions";
 import { canTalk } from "./RunDecision";
 import { Exact, QuestionText } from "./RunQuestion";
 import { showHidden } from "./showHidden";
-import type { Run, Status, Tickets } from "./tickets";
+import type { Run, RunList, Status, Tickets } from "./tickets";
+import { useAnswer } from "./useAnswer";
 import "./questions.css";
 
 /** What the thread of a ticket knows about the ticket's runs. */
@@ -29,14 +37,55 @@ export const ThreadAnswersContext = createContext<Context | undefined>(
   undefined,
 );
 
+/**
+ * The runs, where people only read what an agent asks, such as in the channel. They answer on the
+ * ticket's page, so none of the actions below come with it.
+ */
+export const ThreadRunsContext = createContext<Run[] | undefined>(undefined);
+
+/** The runs of the ticket whose thread this is, wherever it's open. */
+export function useThreadRuns() {
+  const only = useContext(ThreadRunsContext);
+  return useContext(ThreadAnswersContext)?.runs ?? only;
+}
+
 /** The server writes the line: "Claude has a question on APP-12". Until 26 December 2026 it was "needs you on". */
 const asks = / (has a question|needs you) on /;
 
+const isAsking = ({ notice, text }: Message) =>
+  notice === true && asks.test(text);
+
+const noRuns: RunList = { ok: true, runs: [] };
+const isProblem = (result: RunList) => !result.ok;
+
+/** The runs for a thread outside the ticket's page. It only asks for them once an agent asked something. */
+export function useRunsOfThread(
+  api: Pick<Tickets, "runs">,
+  live: Live,
+  thread: Thread | undefined,
+  ticketId: string | undefined,
+): Run[] | undefined {
+  const wanted = thread?.messages.some(isAsking) ? ticketId : undefined;
+  const ask = useCallback(
+    async () => (wanted ? api.runs(wanted) : noRuns),
+    [api, wanted],
+  );
+  const [result, , reload] = useAnswer<RunList>(ask, isProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (["tickets", "channels", "reload"].includes(news.kind)) reload();
+      }),
+    [live, reload],
+  );
+  return wanted && result?.ok ? result.runs : undefined;
+}
+
 /** Below that line: what the agent asked, and who answered. Else nothing. */
 export function QuestionInThread({ message }: { message: Message }) {
-  const context = useContext(ThreadAnswersContext);
-  if (!message.notice || !asks.test(message.text)) return null;
-  const run = context?.runs.find((one) => one.number === message.run?.number);
+  const runs = useThreadRuns();
+  if (!isAsking(message)) return null;
+  const run = runs?.find((one) => one.number === message.run?.number);
   if (!run?.question) return null;
   // Only the last question comes with the run. Never repeat it under an older notice.
   if (!isAbout(message, run))

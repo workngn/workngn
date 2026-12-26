@@ -45,6 +45,7 @@ import { channelNameProblem } from "./nameProblem";
 import type { Outbox } from "./outbox";
 import type { Owner } from "./remembered";
 import { ThreadMessages } from "./Thread";
+import { ThreadRunsContext, useRunsOfThread } from "./ThreadAnswers";
 import { ThreadPanel } from "./ThreadPanel";
 import {
   type SummaryHelp,
@@ -350,13 +351,19 @@ function OpenThread({ list, channel, threadId, help, ...props }: ThreadProps) {
     () => ({ channelId: id, messageId: threadId }),
     [id, threadId],
   );
-  const { button, ticket, start } = useThreadTicket({
+  const { button, ticket, start, ticketId } = useThreadTicket({
     base: props.base,
     thread: place,
     loaded: thread,
     live: list.live,
     ...props.ticketHelp,
   });
+  const runs = useRunsOfThread(
+    props.ticketHelp.api,
+    list.live,
+    thread,
+    ticketId,
+  );
   const summary = useThreadSummary({
     help,
     channel,
@@ -380,34 +387,36 @@ function OpenThread({ list, channel, threadId, help, ...props }: ThreadProps) {
       }
     >
       {(box, followPlace) => (
-        <ThreadMessages
-          {...list}
-          threadId={threadId}
-          box={box}
-          followPlace={followPlace}
-          onThread={setThread}
-          goTo={goTo}
-          onTicket={start}
-        >
-          {props.note}
-          {channel.archived ? (
-            <CannotReply place={{ channelId: id, threadId }} outbox={outbox}>
-              <p>This channel is archived, so nobody can reply.</p>
-            </CannotReply>
-          ) : channel.joined ? (
-            <WriteBox
-              place={{ channelId: id, threadId }}
-              label="Reply"
-              outbox={outbox}
-              alsoLabel={`Also send to #${name}`}
-            />
-          ) : (
-            <CannotReply place={{ channelId: id, threadId }} outbox={outbox}>
-              <p>Join this channel to reply.</p>
-              {props.join}
-            </CannotReply>
-          )}
-        </ThreadMessages>
+        <ThreadRunsContext value={runs}>
+          <ThreadMessages
+            {...list}
+            threadId={threadId}
+            box={box}
+            followPlace={followPlace}
+            onThread={setThread}
+            goTo={goTo}
+            onTicket={start}
+          >
+            {props.note}
+            {channel.archived ? (
+              <CannotReply place={{ channelId: id, threadId }} outbox={outbox}>
+                <p>This channel is archived, so nobody can reply.</p>
+              </CannotReply>
+            ) : channel.joined ? (
+              <WriteBox
+                place={{ channelId: id, threadId }}
+                label="Reply"
+                outbox={outbox}
+                alsoLabel={`Also send to #${name}`}
+              />
+            ) : (
+              <CannotReply place={{ channelId: id, threadId }} outbox={outbox}>
+                <p>Join this channel to reply.</p>
+                {props.join}
+              </CannotReply>
+            )}
+          </ThreadMessages>
+        </ThreadRunsContext>
       )}
     </ThreadPanel>
   );
