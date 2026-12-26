@@ -50,7 +50,9 @@ import { sentWhen } from "./sentWhen";
 import { hint } from "./shortcuts";
 import { showHidden } from "./showHidden";
 import {
+  AddAsComment,
   type AnswerTarget,
+  CommentQuestion,
   QuestionInThread,
   SendQuestion,
   SendToAgent,
@@ -134,6 +136,7 @@ export function MessageRow(props: Props) {
     | AnswerTarget
     | "expired"
     | "sending"
+    | "commenting"
     | "linking"
     | undefined
   >(kept ? "editing" : undefined);
@@ -369,6 +372,9 @@ export function MessageRow(props: Props) {
         />
       )}
       {doing === "sending" && <SendQuestion message={message} onClose={stop} />}
+      {doing === "commenting" && (
+        <CommentQuestion message={message} onClose={stop} />
+      )}
       {doing === "linking" && address && (
         <BlockedLink
           label="Link to this message"
@@ -453,6 +459,7 @@ export function MessageRow(props: Props) {
           )}
           <UseAsAnswer message={message} onOpen={start} />
           <SendToAgent message={message} onOpen={() => start("sending")} />
+          <AddAsComment message={message} onOpen={() => start("commenting")} />
           {address && (
             <button type="button" ref={copyButton} onClick={copying.press}>
               {copying.word}

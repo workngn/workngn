@@ -7,6 +7,7 @@ import type { Message } from "./messages";
 import { RunQuestion } from "./RunQuestion";
 import { RunTextsContext } from "./RunTalk";
 import {
+  AddAsComment,
   SendToAgent,
   ThreadAnswersContext,
   UseQuestion,
@@ -32,6 +33,7 @@ const props = {
   agents: [agent],
   address: "",
   api: {} as Tickets,
+  status: "in_review" as const,
   onChange: vi.fn(),
 };
 function run(number: number, id = "run") {
@@ -123,4 +125,41 @@ test("a corrected reply can be sent again only until the run has that version", 
     gone: undefined,
   });
   expect(actions()).not.toContain("Send to Finch");
+});
+
+test("a late message can become a comment only while the agent can still get it", () => {
+  const ended = {
+    ...run(1),
+    state: "finished",
+    question: undefined,
+    computerName: "Laptop",
+    endedAt: "2026-12-25T10:00:00Z",
+    work: { saved: true, files: 1 },
+  } as unknown as Run;
+  const message = {
+    threadId: "thread",
+    text: "Please try only twice.",
+    author: { id: "bo", name: "Bo" },
+    sentAt: "2026-12-25T10:01:00Z",
+    mentions: [],
+  } as unknown as Message;
+  const offers = (changes: object, late = message) =>
+    renderToStaticMarkup(
+      createElement(
+        ThreadAnswersContext.Provider,
+        { value: { ...props, runs: [ended], ...changes } },
+        createElement(AddAsComment, { message: late, onOpen: vi.fn() }),
+      ),
+    ) !== "";
+  const at = (computerName: string) =>
+    [{ ...agent, status: "online", computerName }] as Agent[];
+  expect(offers({ agents: at("Laptop") })).toBe(true);
+  expect(offers({ agents: at("Server") })).toBe(false); // the work stayed on the laptop
+  expect(offers({ agents: [{ ...agent, archived: true }] })).toBe(false);
+  expect(offers({ agents: [] })).toBe(false); // the project is archived
+  expect(offers({ status: "done" })).toBe(false);
+  expect(offers({ runs: [{ ...ended, accepted: {} }] })).toBe(false);
+  expect(
+    offers({}, { ...message, sentAt: "2026-12-25T09:59:00Z" } as Message),
+  ).toBe(false);
 });

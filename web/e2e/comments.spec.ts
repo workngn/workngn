@@ -73,6 +73,45 @@ test("Ana can shorten a long comment without losing the end", async ({
   expect(sent).toEqual([text]);
 });
 
+test("what Bo writes in the thread after the end goes back to Claude as a comment", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana, bo } = await workingRun(open, laptop);
+  const reply = (text: string) =>
+    ana.page
+      .getByRole("region", { name: "Thread of PAY-1" })
+      .getByRole("listitem")
+      .filter({ hasText: text });
+  await openProject(bo);
+  await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+  await bo.button("Join channel").click();
+  const write = async (text: string) => {
+    await bo.page.getByLabel("Reply", { exact: true }).fill(text);
+    await bo.button("Send").click();
+    await expect(reply(text)).toBeVisible();
+  };
+  await write("Good luck");
+  laptop.letAgentFinish();
+  await expect(ana.page.getByLabel("Status")).toHaveValue("in_review");
+  await write("Please try only twice.");
+
+  const add = { name: "Add as a comment" };
+  await reply("Good luck").hover(); // from before the end
+  await expect(reply("Good luck").getByRole("button", add)).toHaveCount(0);
+  await reply("Please try").hover();
+  await reply("Please try").getByRole("button", add).click();
+  const question = reply("Please try").getByRole("group");
+  await expect(question).toContainText("doesn't read this thread");
+  await question.getByRole("button", add).click();
+  await expect(question).toContainText("It's a comment on the result now");
+  await expect(question.getByRole("button", { name: "Close" })).toBeFocused();
+  await question.getByRole("link", { name: "See the comments" }).click();
+  await expect(comments(ana)).toContainText("Bo wrote: Please try only twice.");
+  await expect(ana.button("Send back to Claude")).toBeVisible();
+});
+
 test("Bo comments on a line, and Ana sends the result back with it", async ({
   open,
   newRunner,

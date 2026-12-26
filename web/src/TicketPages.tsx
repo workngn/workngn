@@ -983,6 +983,8 @@ export function OpenTicket(props: OpenProps) {
             agents: readOnly ? [] : agents,
             accountId: rest.accountId,
             api,
+            address: addressOf(base, ticket),
+            status: ticket.status,
           }}
         >
           <TicketThread
