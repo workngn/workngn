@@ -79,6 +79,34 @@ async function holdAnswer({ page }: Person, address: string) {
   return () => answer();
 }
 
+test("Bo hears once about losing #plans while reading My work", async ({
+  open,
+}) => {
+  const { ana, bo, people } = await startPlans(open);
+  const { page } = bo;
+  await page.getByRole("link", { name: "My work" }).click();
+  await expect(bo.heading("My work")).toBeVisible();
+  await people.remove("Bo");
+  await expect(sideLink(bo, "plans")).toHaveCount(0);
+  const box = ana.page.getByRole("textbox", { name: "Message #plans" });
+  await box.fill("Only for those still in #plans");
+  await box.press("Enter");
+  await ana.sees("Only for those still in #plans");
+  await page.reload();
+  await page.getByRole("link", { name: /^Inbox 1\b/ }).click();
+  const items = page.getByRole("list", { name: "Your inbox" });
+  const note =
+    "You were removed from #plans. Anyone in the channel can add you again.";
+  await expect(items.getByText(note, { exact: true })).toBeVisible();
+  await expect(items.getByRole("link")).toHaveCount(0);
+  await expect(items).not.toContainText("Only for those still in #plans");
+  await items.getByRole("button", { name: `Mark as done: ${note}` }).click();
+  await expect(items.getByRole("button", { name: /Take back/ })).toBeVisible();
+  await page.reload();
+  await expect(bo.heading("Nothing waits for you")).toBeVisible();
+  await expect(page.getByText(note, { exact: true })).toHaveCount(0);
+});
+
 test("only the people in a private channel see it", async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   await createChannel(ana, "plans", true);
