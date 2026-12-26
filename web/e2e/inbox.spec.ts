@@ -376,6 +376,28 @@ test("a ticket for Bo arrives, opens, and goes when it's taken back", async ({
   await expect(inbox.empty).toBeVisible();
 });
 
+test("a mention and a ticket assignment still count separately after reload", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "Check the receipts");
+  await startProject(ana);
+  await title(ana).fill("Missing receipt");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Missing receipt")).toBeVisible();
+  await ana.page.getByLabel("Assignee").selectOption("Bo");
+  await inbox.counts(2);
+  await inbox.open();
+  await bo.page.reload();
+  await inbox.counts(2);
+  await expect(inbox.items).toHaveText([
+    /Ana assigned PAY-1 to you: Missing receipt/,
+    /Check the receipts/,
+  ]);
+  await bo.page.getByRole("link", { name: "My work" }).click();
+  await expect(bo.page.getByRole("main")).toContainText("Missing receipt");
+});
+
 test("Bo finds what he finished, and takes it back", async ({ open }) => {
   const { ana, bo, inbox } = await startInbox(open);
   await mention(ana, "First", "Second");

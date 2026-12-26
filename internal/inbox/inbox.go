@@ -238,7 +238,7 @@ func List(ctx context.Context, tx pgx.Tx, workspaceID, personID string, done boo
 				first_value(i.id) OVER (same ORDER BY i.kind = 'mention' DESC, i.id DESC) AS mention,
 				first_value(i.message_id) OVER (same ORDER BY i.kind = 'mention' DESC, i.id DESC) AS mentioned_in
 			FROM (SELECT * FROM inbox_items WHERE `+theirs+` AND (done_at IS NOT NULL) = $5) AS i
-			LEFT JOIN messages AS m ON m.workspace_id = i.workspace_id AND m.id = i.message_id
+			`+itemMessage+`
 			LEFT JOIN read_marks AS r ON r.workspace_id = i.workspace_id AND r.user_id = i.user_id
 				AND r.channel_id = m.channel_id AND r.thread_id IS NOT DISTINCT FROM m.thread_id
 			WINDOW same AS (PARTITION BY `+row+`, i.done_at)
@@ -251,6 +251,13 @@ func List(ctx context.Context, tx pgx.Tx, workspaceID, personID string, done boo
 	}
 	return items, nil
 }
+
+// Even for a full inbox, look up just the message of each item. Without the limit Postgres
+// can join the whole workspace's message history to the list.
+const itemMessage = `LEFT JOIN LATERAL (
+	SELECT id, channel_id, thread_id, number FROM messages
+	WHERE workspace_id = i.workspace_id AND id = i.message_id LIMIT 1
+) AS m ON true`
 
 // row is the same for all items that are one row of the list. The items are i, and their messages m.
 const row = `CASE WHEN i.kind = 'direct' THEN i.channel_id WHEN i.kind IN ('mention', 'reply') THEN coalesce(m.thread_id, m.id, i.id) ELSE i.id END`
@@ -267,7 +274,7 @@ func Summary(ctx context.Context, db *pgxpool.Pool, workspaceID, personID string
 	err = db.QueryRow(ctx, `
 		SELECT count(DISTINCT `+row+`), md5(coalesce(string_agg(i.id::text || i.kind, ',' ORDER BY i.id), ''))
 		FROM (SELECT * FROM inbox_items WHERE `+openItems+`) AS i
-		LEFT JOIN messages AS m ON m.workspace_id = i.workspace_id AND m.id = i.message_id`, workspaceID, personID).Scan(&open, &mark)
+		`+itemMessage, workspaceID, personID).Scan(&open, &mark)
 	if err != nil {
 		return 0, "", fmt.Errorf("sum up inbox: %w", err)
 	}

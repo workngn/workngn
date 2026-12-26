@@ -184,9 +184,11 @@ const fromTickets = `, t.status, t.creator_id::text, u.name, m.channel_id::text,
 		WHERE r.id = t.made_in AND s.channel_id IN (SELECT channel_id FROM visible_channels($1, $2))
 	) AS o ON true` + visibleTicket
 
-const ticketTables = `
+const ticketProjects = `
 	FROM tickets AS t
-	JOIN projects AS p ON p.workspace_id = t.workspace_id AND p.id = t.project_id
+	JOIN projects AS p ON p.workspace_id = t.workspace_id AND p.id = t.project_id`
+
+const ticketTables = ticketProjects + `
 	JOIN messages AS m ON m.workspace_id = t.workspace_id AND m.id = t.thread_id`
 
 const visibleTicket = `
@@ -222,13 +224,18 @@ func (s *Service) Recent(ctx context.Context, workspaceID, projectID, userID str
 	if err != nil {
 		return nil, nil, fmt.Errorf("list recent tickets: %w", err)
 	}
-	const inProject, isOld = selectForLists + " AND t.project_id = $3", "coalesce(t.finished_at < now() - interval '" + recent + "', false)"
-	rows, _ := s.db.Query(ctx, inProject+" AND NOT "+isOld+" ORDER BY t.number DESC", workspaceID, userID, project.ID) // CollectRows reports the error
+	const cutoff = "now() - interval '" + recent + "'"
+	const inProject = " AND t.project_id = $3"
+	rows, _ := s.db.Query(ctx, selectForLists+inProject+" AND (t.finished_at IS NULL OR t.finished_at >= "+cutoff+") ORDER BY t.number DESC", workspaceID, userID, project.ID) // CollectRows reports the error
 	if list, err = pgx.CollectRows(rows, pgx.RowToStructByPos[Ticket]); err != nil {
 		return nil, nil, fmt.Errorf("list recent tickets: %w", err)
 	}
 	older = map[Status]int{}
-	rows, _ = s.db.Query(ctx, "SELECT status, count(*) FROM ("+inProject+" AND "+isOld+") AS older GROUP BY status", workspaceID, userID, project.ID) // ForEachRow reports the error
+	// Only the thread's channel matters for the count. Look it up by ID instead of joining all messages.
+	const counts = "SELECT t.status, count(*)" + ticketProjects + `
+		JOIN LATERAL (SELECT channel_id FROM messages WHERE workspace_id = t.workspace_id AND id = t.thread_id LIMIT 1) AS m ON true` +
+		visibleTicket + inProject + " AND t.finished_at < " + cutoff + " GROUP BY t.status"
+	rows, _ = s.db.Query(ctx, counts, workspaceID, userID, project.ID) // ForEachRow reports the error
 	var status Status
 	var count int
 	if _, err = pgx.ForEachRow(rows, []any{&status, &count}, func() error { older[status] = count; return nil }); err != nil {
@@ -280,7 +287,7 @@ var selectAwaiting = strings.Replace(selectForLists, "\n\tFROM tickets AS t\n", 
 // the person may no longer use the agent: the ticket stays in progress, and nobody works on it. The results that
 // AcceptRun would take are last. Within each, the order is as in Mine, but the one that waits longest comes first.
 func (s *Service) Awaiting(ctx context.Context, workspaceID, userID string) ([]Awaiting, error) {
-	rows, _ := s.db.Query(ctx, selectAwaiting+` AND t.agent_id = r.agent_id AND CASE WHEN r.state = 'paused' AND q.kind <> 'question'
+	rows, _ := s.db.Query(ctx, selectAwaiting+` AND t.agent_id IS NOT NULL AND t.agent_id = r.agent_id AND CASE WHEN r.state = 'paused' AND q.kind <> 'question'
 			THEN EXISTS (SELECT FROM computers AS c WHERE c.id = r.computer_id AND c.user_id = $2) ELSE r.starter_id = $2 END AND (
 			r.state = 'paused' AND NOT r.goes_on AND q.number IS NOT NULL AND q.decision IS NULL AND (q.until IS NULL OR q.until > now()) AND NOT EXISTS (SELECT FROM run_parts AS a WHERE a.run_id = r.id AND a.kind = 'answer' AND a.question = q.number)
 			OR r.state IN ('failed', 'stopped', 'interrupted') AND t.status = 'in_progress'
