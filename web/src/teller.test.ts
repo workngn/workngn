@@ -270,6 +270,11 @@ test("what the person is looking at", () => {
   const reply = { message: message({ threadId: "m0" }) };
   expect(at("c/5", reply)).toBe(false); // the thread isn't open
   expect(at("c/5/t/m0", reply)).toBe(true);
+  for (const kind of ["run_asks", "run_ended"]) {
+    const run = { kind, about: "2/7/1", channelId: undefined };
+    expect(at("p/2/t/7", { ...run, message: undefined })).toBe(true);
+    expect(at("p/2/t/8", { ...run, message: undefined })).toBe(false);
+  }
 });
 
 test("new mentions on earlier pages count in the same notification", async () => {
