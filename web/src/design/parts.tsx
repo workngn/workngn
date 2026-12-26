@@ -1045,7 +1045,9 @@ export function SidePanel(props: {
   above?: boolean;
   /** Buttons for the whole panel. They stand in its head, under the title and "Close". */
   actions?: ReactNode;
-  /** Stays in view under the title, like a button and what it opens. It does not scroll. */
+  /** Let the title and the controls under it scroll with the body. */
+  scrollHead?: boolean;
+  /** A button and what it opens under the title. */
   top?: ReactNode;
   foot?: ReactNode;
   /** Gets the body, the only element that scrolls. */
@@ -1068,15 +1070,8 @@ export function SidePanel(props: {
     return () => window.removeEventListener("keydown", close);
   }, [onClose]);
 
-  return (
-    <aside
-      className={join(
-        "w-panel",
-        props.above && "w-panel-above",
-        props.className,
-      )}
-      aria-label={props.title}
-    >
+  const head = (
+    <>
       <header className="w-panel-head">
         <h2 className="w-panel-title" ref={props.titleRef} tabIndex={-1}>
           {props.title}
@@ -1087,7 +1082,21 @@ export function SidePanel(props: {
         {onClose && <Button onClick={onClose}>Close</Button>}
       </header>
       {props.top && <div className="w-panel-top">{props.top}</div>}
+    </>
+  );
+
+  return (
+    <aside
+      className={join(
+        "w-panel",
+        props.above && "w-panel-above",
+        props.className,
+      )}
+      aria-label={props.title}
+    >
+      {!props.scrollHead && head}
       <div className="w-panel-body" ref={props.bodyRef}>
+        {props.scrollHead && head}
         {props.children}
       </div>
       {props.foot && <div className="w-panel-foot">{props.foot}</div>}

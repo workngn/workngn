@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { moreOf } from "./more";
 
 // As if somebody chose very large text in the browser's settings.
 test.use({
@@ -62,4 +63,31 @@ test("names and a picture fit into a low window with large text", async ({
   expect((await picture.boundingBox())?.height).toBeGreaterThan(150);
   await view.getByRole("button", { name: "Next" }).click();
   await expect(page.getByRole("dialog", { name: "second.png" })).toBeVisible();
+});
+
+test("messages and replies stay readable in a low window with large text", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await page.setViewportSize({ width: 640, height: 360 });
+  await ana.sayAll(["First", "Second", "Third"]);
+
+  async function read(area: string, text: string) {
+    const words = page.locator(area).getByText(text, { exact: true });
+    await words.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await expect(page.locator(`${area} header`).first()).not.toBeInViewport();
+    await expect(words).toBeInViewport({ ratio: 1 });
+    await words.click({ trial: true });
+  }
+
+  await read(".channel", "Third");
+  const message = ana.message("Third");
+  await moreOf(message).click();
+  await message.getByRole("link", { name: "Reply" }).click();
+  const reply = page.getByRole("textbox", { name: "Reply" });
+  await reply.fill("Answer");
+  await expect(reply).toBeInViewport({ ratio: 1 });
+  await reply.press("Enter");
+  await read(".thread", "Answer");
 });

@@ -1,15 +1,30 @@
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useLocation } from "react-router";
 import { SidePanel } from "./design";
 import { focusAtEnd } from "./MessageRow";
 import { SafetyNet } from "./SafetyNet";
+
+const lowWindow = "(max-height: 25rem)"; // as in styles.css
+const isLow = () => globalThis.matchMedia?.(lowWindow).matches ?? false;
+
+function watchHeight(listener: () => void) {
+  const screen = window.matchMedia(lowWindow);
+  screen.addEventListener("change", listener);
+  return () => screen.removeEventListener("change", listener);
+}
 
 type Props = {
   title: string;
   /** Changes whenever somebody opens the thread, also if it is open already. */
   opened: string;
   onClose: () => void;
-  /** Stays in view under the title, above the messages: a button and what it opens. */
+  /** Under the title, above the messages: a button and what it opens. */
   top?: ReactNode;
   /** A button for the head, such as "Create ticket". */
   actions?: ReactNode;
@@ -25,6 +40,7 @@ export function ThreadPanel(props: Props) {
   const { title, opened, onClose, top, actions, children } = props;
   const [followPlace, setFollowPlace] = useState<HTMLElement | null>(null);
   const [box, setBox] = useState<HTMLElement | null>(null);
+  const low = useSyncExternalStore(watchHeight, isLow, isLow);
   const heading = useRef<HTMLHeadingElement>(null);
 
   // With a finger, the box brings up a keyboard, which covers half of what there is to read.
@@ -43,6 +59,7 @@ export function ThreadPanel(props: Props) {
       className="thread"
       title={title}
       onClose={onClose}
+      scrollHead={low}
       top={top}
       actions={
         <>

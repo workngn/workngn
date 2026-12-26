@@ -189,6 +189,8 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
             naming.changed();
             keep();
             setProblem("");
+            // In a low window it scrolls away, and the browser only follows the cursor in it.
+            box.current?.scrollIntoView({ block: "nearest" });
           }}
           onKeyDown={(event) => {
             if (!naming.onKeyDown(event)) sendOnEnter(event);

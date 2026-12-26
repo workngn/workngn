@@ -971,3 +971,19 @@ textarea {
     line-height: 1.5rem;
   }
 }
+
+/* In a low window the name and the box to write in can cover every message. */
+@media (max-height: 25rem) {
+  .channel > header,
+  :is(.channel, .thread) .below {
+    position: relative;
+  }
+  :is(.channel, .thread) .write {
+    padding-block: var(--w-gap-small);
+  }
+  /* ThreadPanel puts both inside the scrolling body, which already has side padding. */
+  .thread > .w-panel-body > :is(.w-panel-head, .w-panel-top) {
+    flex: none;
+    margin-inline: -1.25rem;
+  }
+}
