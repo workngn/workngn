@@ -89,7 +89,7 @@ func (job work) write(home string, between *relay.Relay) (settings string, err e
 }
 
 // check refuses a job whose folders, commands or programs could open more than they should.
-func (job work) check(home, sandbox string) error {
+func (job work) check(home string, protects ...string) error {
 	if !filepath.IsLocal(job.Run) || filepath.Base(job.Run) != job.Run || job.Run == "." {
 		return errors.New("the run's ID can't be the name of a folder")
 	}
@@ -102,9 +102,11 @@ func (job work) check(home, sandbox string) error {
 		}
 	}
 	// An agent could change what protects us the next time, also only the link to it.
-	for _, program := range []string{sandbox, tool.Spelled(sandbox), job.Program, tool.Spelled(job.Program)} {
-		if tool.Inside(program, job.Copy) || tool.Inside(program, job.Temp) {
-			return errors.New("Kimi or Sandbox Runtime lies in a folder that agents can change")
+	for _, program := range append(protects, job.Program) {
+		for _, way := range []string{program, tool.Spelled(program)} {
+			if tool.Inside(way, job.Copy) || tool.Inside(way, job.Temp) {
+				return errors.New("Kimi or Sandbox Runtime lies in a folder that agents can change")
+			}
 		}
 	}
 	for _, shut := range job.closed(home) {
