@@ -22,6 +22,7 @@ const (
 	Claude   Name = "claude"
 	Codex    Name = "codex"
 	OpenCode Name = "opencode"
+	Kimi     Name = "kimi"
 )
 
 // Title is the name that people know.
@@ -33,6 +34,8 @@ func (n Name) Title() string {
 		return "Codex"
 	case OpenCode:
 		return "OpenCode"
+	case Kimi:
+		return "Kimi"
 	}
 	return "The coding tool"
 }

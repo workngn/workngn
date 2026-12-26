@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"unicode"
@@ -13,6 +12,7 @@ import (
 	"workbench/internal/prices"
 	"workbench/internal/runner/keyplaces"
 	"workbench/internal/runner/relay"
+	"workbench/internal/runner/srt"
 	"workbench/internal/runner/tool"
 )
 
@@ -79,33 +79,14 @@ func (job work) closed(home string) []string {
 	return slices.Concat([]string{job.Folder, job.all}, keyplaces.In(home), job.Closed)
 }
 
-// sandbox are the settings of Sandbox Runtime. For reading, everything outside the home folder is open, and in
-// it only what is named. For writing and the network, only what is named is open.
+// sandbox are the settings of Sandbox Runtime.
 func (job work) sandbox(home, relay string) table {
-	write := []string{job.Copy, job.Temp, job.memory()}
-	read := slices.Concat(write, []string{job.settings()}, job.Read, tool.BothWays([]string{job.Program}))
-	git := filepath.Join(job.Copy, ".git")
-	websites := append([]string{}, job.Websites...)
-	mac := runtime.GOOS == "darwin"
-	if !mac { // see host
-		websites = append(websites, relay)
-	}
-	return table{
-		"network": table{
-			"allowedDomains": websites, "deniedDomains": []string{}, "strictAllowlist": true, "allowUnixSockets": []string{}, "allowAllUnixSockets": false,
-			// OpenCode talks to a second part of itself over a port that the system chooses. On a Mac, that can only
-			// be allowed for all ports together, see docs/architecture.md.
-			"allowLocalBinding": mac,
-		},
-		"filesystem": table{
-			// What is allowed by name comes first, and what is closed inside of that stays closed.
-			"denyRead":  tool.BothWays(slices.Concat([]string{home}, job.closed(home), tool.Shared(), []string{git})),
-			"allowRead": read,
-			// The last one is a folder of Sandbox Runtime that all programs would share.
-			"allowWrite": write, "denyWrite": slices.Concat(job.Read, []string{job.settings(), git}, tool.BothWays([]string{"/tmp/claude"})),
-		},
-		"enableWeakerNestedSandbox": false, "enableWeakerNetworkIsolation": false, "allowAppleEvents": false,
-	}
+	git := srt.Git(job.Copy)
+	return srt.Settings(home, srt.Open{
+		Write: []string{job.Copy, job.Temp, job.memory()}, Read: slices.Concat([]string{job.settings()}, job.Read, tool.BothWays([]string{job.Program})),
+		Shut: append(job.closed(home), git), Fixed: slices.Concat(job.Read, []string{job.settings(), git}),
+		Websites: job.Websites, Relay: relay, AllPorts: true,
+	})
 }
 
 const (

@@ -28,17 +28,14 @@ import (
 	"workbench/internal/prices"
 	"workbench/internal/runner/area"
 	"workbench/internal/runner/process"
-	"workbench/internal/runner/programs"
 	"workbench/internal/runner/relay"
+	"workbench/internal/runner/srt"
 	"workbench/internal/runner/tool"
 )
 
 // Only these versions are accepted, not even newer ones: another version could protect less, or say something
 // else. A new one comes here after it was tried.
-const (
-	Version        = "2.6.7"
-	SandboxVersion = "0.0.84"
-)
+const Version = "2.6.7"
 
 // Tool is OpenCode on this computer.
 type Tool struct {
@@ -81,7 +78,7 @@ func (t Tool) Remembers(session string) bool { return folderOf(t.Home, session) 
 
 // Look asks both programs only for their version, so it can't know if a key works.
 func (t Tool) Look(ctx context.Context) tool.Found {
-	switch err := system(); {
+	switch err := srt.System(); {
 	case errors.Is(err, process.ErrNotHere):
 		return tool.Found{State: tool.Unsupported}
 	case err != nil:
@@ -109,60 +106,27 @@ func (t Tool) Look(ctx context.Context) tool.Found {
 	return tool.Found{State: tool.Ready, Version: version}
 }
 
-// system says what is missing for the sandbox. Without it, no agent runs.
-func system() error {
-	switch runtime.GOOS {
-	case "darwin":
-		return nil
-	case "linux":
-		for program, name := range map[string]string{"bwrap": "bubblewrap", "socat": "socat", "rg": "ripgrep"} {
-			if _, err := exec.LookPath(program); err != nil {
-				return fmt.Errorf("agents need the system package %s. Install it and try again", name)
-			}
-		}
-		return nil
-	}
-	return process.ErrNotHere
-}
-
-var errNoSandbox = errors.New("OpenCode has no protection of its own. It needs the program Sandbox Runtime, version " + SandboxVersion)
+var errNoSandbox = errors.New("OpenCode has no protection of its own. It needs the program Sandbox Runtime, version " + srt.Version)
 
 var versionText = regexp.MustCompile(`^(?:opencode )?v?(\d+\.\d+\.\d+)\s*$`)
 
-// version asks one of the programs. It gets an empty home folder, which is gone afterwards.
+func (t Tool) finder() srt.Finder {
+	return srt.Finder{Helper: t.Helper, Find: t.Find, Environment: func(get func(string) string, empty string) []string {
+		return environment(get, folders{all: empty}, empty)
+	}}
+}
+
 func (t Tool) version(ctx context.Context, path string) (string, error) {
-	if err := tool.OnlyPretend(path); err != nil {
-		return "", err
-	}
-	empty, err := os.MkdirTemp("", "workbench-version-")
-	if err != nil {
-		return "", err
-	}
-	defer os.RemoveAll(empty)
-	out, err := programs.Ask(ctx, t.Helper, environment(os.Getenv, folders{all: empty}, empty), path, "--version")
-	if err != nil {
-		return "", err
-	}
-	found := versionText.FindStringSubmatch(out)
-	if found == nil {
-		return "", errors.New("this isn't a version")
-	}
-	return found[1], nil
+	return t.finder().Version(ctx, path, versionText)
 }
 
 // sandbox finds Sandbox Runtime. Any other version doesn't count, because we couldn't know if it protects.
 func (t Tool) sandbox(ctx context.Context) (string, error) {
-	path, err := t.Find("srt")
-	if err != nil {
+	path, err := t.finder().Program(ctx)
+	if errors.Is(err, srt.ErrMissing) {
 		return "", errNoSandbox
 	}
-	if err := tool.OnlyPretend(path); err != nil {
-		return "", err
-	}
-	if version, err := t.version(ctx, path); err != nil || version != SandboxVersion {
-		return "", errNoSandbox
-	}
-	return path, nil
+	return path, err
 }
 
 var sessionID = regexp.MustCompile(`^[A-Za-z0-9_-]{8,100}$`)
@@ -215,7 +179,7 @@ func something(path string) bool {
 
 // Start is called by tool.Start.
 func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
-	if err := errors.Join(system(), tool.OnlyPretend(asked.Program)); err != nil {
+	if err := errors.Join(srt.System(), tool.OnlyPretend(asked.Program)); err != nil {
 		return nil, err
 	}
 	if asked.Skills != "" {
