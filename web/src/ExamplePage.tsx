@@ -15,11 +15,14 @@ import {
 } from "./design";
 import { useSaveChoice } from "./SaveFeedback";
 import { WorkspaceTitle } from "./WorkspaceTitle";
-import type { ExampleDecision, Workspace, Workspaces } from "./workspaces";
+import {
+  type ExampleDecision,
+  exampleName,
+  type Workspace,
+  type Workspaces,
+} from "./workspaces";
 import "./changes.css";
 import "./example.css";
-
-export const exampleName = "Example: small shop";
 
 type State = NonNullable<Workspace["example"]>;
 type Props = {

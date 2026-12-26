@@ -16,13 +16,14 @@ import {
 import { justSignedIn } from "./arrival";
 import { LoadingState, Note } from "./design";
 import { icon } from "./desktopApp";
+import { loadFirstPage } from "./firstPage";
 import { codeFromHash, isInviteLink } from "./invitations";
 import { JoinAsNewPerson } from "./JoinPages";
 import { cleanAddress } from "./links";
+import { loadPage } from "./loadPage";
 import { TryAgain } from "./NotLoaded";
 import { ChoosePassword, ForgotPassword } from "./ResetPages";
 import { remembered } from "./remembered";
-import { SignedIn } from "./SignedIn";
 import { SignedOutNote } from "./SignedOutNote";
 import {
   Entrance,
@@ -41,6 +42,11 @@ import {
 import { onLateSave, type Unsaved } from "./unsaved";
 import { useAnswer } from "./useAnswer";
 
+const SignedIn = loadPage(
+  () => import("./SignedIn").then((m) => m.SignedIn),
+  true,
+);
+
 const session = createSession(window.location.origin, fetch, takeOneTimeCode());
 const signedOut: SessionState = { kind: "signed-out" };
 const isProblem = (state: SessionState) => state.kind === "problem";
@@ -52,6 +58,8 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
     isProblem,
     nextState,
   );
+  // After the question above: a browser asks for only a few things at a time, and that one comes first.
+  useEffect(() => loadFirstPage(window.location.pathname), []);
   const [, redraw] = useReducer((n: number) => n + 1, 0); // after a change in "unsaved"
   useEffect(() => onLateSave(redraw), []);
   // Also after a reload: the desktop app may still show something of the person before.

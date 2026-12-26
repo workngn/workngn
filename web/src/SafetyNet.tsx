@@ -6,6 +6,7 @@ import { focusOn } from "./focus";
 /** What isn't sent or saved. It must live outside of the nets, so that it survives a break. */
 export type Unsent = {
   isEmpty: () => boolean;
+  canReload?: () => boolean;
   /** Notes what is typed in forms. The result keeps what went away with a broken part. */
   beforeBreak: () => () => void;
 };

@@ -6,8 +6,8 @@ import {
   createInvitations,
   type InvitationList,
   inviteLink,
+  isLocal,
   type NewInvitation,
-  opensOnlyHere,
 } from "./invitations";
 import type { Live } from "./live";
 import { localFormat } from "./localTime";
@@ -216,10 +216,6 @@ export const OnlyHere = () =>
       first.
     </Note>
   );
-
-/** Whether nobody on another computer can open this address. */
-export const isLocal = () =>
-  typeof window !== "undefined" && opensOnlyHere(window.location.hostname);
 
 /** Where whoever invites writes to the people who will open the link. */
 export const Welcome = ({

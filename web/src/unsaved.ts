@@ -103,6 +103,38 @@ function createOwn(accountId: string) {
     typed = typed.concat(captured);
   }
 
+  // Storage can be full or blocked. Check the actual copy before offering a reload.
+  function stored(workspaceId: string, box: Outbox) {
+    const saved = createKeeper({ accountId, workspaceId }, () => false).read();
+    return box
+      .drafts()
+      .every(({ place, text }) =>
+        saved.drafts.some(
+          (draft) =>
+            draft.place.channelId === place.channelId &&
+            draft.place.threadId === place.threadId &&
+            draft.text === text,
+        ),
+      );
+  }
+
+  const nothingLeft = (allowStoredDrafts: boolean) =>
+    typedNow().length === 0 &&
+    typed.every((one) => one.isSaved?.()) &&
+    [...projects.values()].every((one) => one.isEmpty()) &&
+    runTexts().every((text) => !text.trim()) &&
+    [...ticketEdits.values()].every((one) => one.isEmpty()) &&
+    [...tickets.values()].every((one) => one.drafts().length === 0) &&
+    [...agents.values()].every((one) => one.texts().length === 0) &&
+    [...skills.values()].every((one) => one.texts().length === 0) &&
+    [...outboxes].every(
+      ([workspaceId, one]) =>
+        one.edits().length === 0 &&
+        one.entries().every((entry) => entry.sent) &&
+        (one.drafts().every((draft) => !wordsOf(draft).trim()) ||
+          (allowStoredDrafts && here && stored(workspaceId, one))),
+    );
+
   return {
     /** While the person's pages are open, their messages may leave. */
     arrive(typedOnPage = typedNow) {
@@ -238,21 +270,8 @@ function createOwn(accountId: string) {
     discardTyped() {
       typed = [];
     },
-    isEmpty: () =>
-      typedNow().length === 0 &&
-      typed.every((one) => one.isSaved?.()) &&
-      [...projects.values()].every((one) => one.isEmpty()) &&
-      runTexts().every((text) => !text.trim()) &&
-      [...ticketEdits.values()].every((one) => one.isEmpty()) &&
-      [...tickets.values()].every((one) => one.drafts().length === 0) &&
-      [...agents.values()].every((one) => one.texts().length === 0) &&
-      [...skills.values()].every((one) => one.texts().length === 0) &&
-      [...outboxes.values()].every(
-        (one) =>
-          one.edits().length === 0 &&
-          one.entries().every((entry) => entry.sent) &&
-          one.drafts().every((draft) => !wordsOf(draft).trim()),
-      ),
+    isEmpty: () => nothingLeft(false),
+    canReload: () => nothingLeft(true),
   };
 }
 

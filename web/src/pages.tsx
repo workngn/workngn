@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { DeletedWorkspaces } from "./DeletedWorkspaces";
 import { Scene } from "./design";
-import { isLocal } from "./InvitePeople";
+import { isLocal } from "./invitations";
 import { NameForm } from "./NameForm";
 import { unreachable } from "./replies";
 import type { Account } from "./session";
