@@ -235,6 +235,8 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusConflict, api.EmailTaken, "That email already has an account.")
 	case errors.Is(err, accounts.ErrWrongCredentials):
 		reply(http.StatusUnauthorized, api.WrongCredentials, "The email or password is wrong.")
+	case errors.Is(err, accounts.ErrWrongPassword): // not 401, because they are still signed in
+		reply(http.StatusForbidden, api.WrongCredentials, "That isn't your password.")
 	case errors.Is(err, accounts.ErrMailNotSetUp):
 		reply(http.StatusConflict, api.MailNotSetUp, "This server can't send email. Ask its administrator for a reset link.")
 	case errors.Is(err, accounts.ErrResetLinkEnded):
@@ -259,6 +261,8 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusBadRequest, api.InvalidRequest, "The name needs a visible character, and at most 80 in all.")
 	case errors.Is(err, workspaces.ErrInvalidWelcome):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Write one line with at most 200 characters for the people you invite, or nothing.")
+	case errors.Is(err, workspaces.ErrWrongName):
+		reply(http.StatusConflict, api.ChangedMeanwhile, "That isn't the name of this workspace. Someone may have renamed it. Load the page again.")
 	case errors.Is(err, workspaces.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This workspace doesn't exist, or you don't belong to it.")
 	case errors.Is(err, workspaces.ErrInvitationEnded):

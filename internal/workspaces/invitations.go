@@ -227,6 +227,14 @@ func joinIn(ctx context.Context, tx pgx.Tx, code, userID string) (Workspace, err
 	if err := recordMembers(ctx, tx, joined.ID); err != nil {
 		return Workspace{}, err
 	}
+	// Recording waits for a deletion that is under way. It couldn't remove this person, who isn't saved yet.
+	var deleted bool
+	if err := tx.QueryRow(ctx, "SELECT deleted_at IS NOT NULL FROM workspaces WHERE id = $1", joined.ID).Scan(&deleted); err != nil {
+		return Workspace{}, fmt.Errorf("look at the workspace: %w", err)
+	}
+	if deleted {
+		return Workspace{}, ErrInvitationEnded
+	}
 	if err := place.PostQuietNotice(ctx, name+" joined"); err != nil {
 		return Workspace{}, err
 	}

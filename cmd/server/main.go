@@ -297,7 +297,7 @@ func serveOn(ctx context.Context, listener net.Listener, settings config.Config,
 	queue := runs.New(pool, log, tickets.Rights{})
 	questions := answers.New(pool, log)
 	go checkOften(ctx, queue.Check, questions.Check, connections.Sweep)
-	go cleanUpHourly(ctx, people.CleanUp, places.CleanUp, machines.CleanUp, log.CleanUp, uploads.CleanUp, queue.CleanUp, func(ctx context.Context) error { return inbox.CleanUp(ctx, pool) })
+	go cleanUpHourly(ctx, people.CleanUp, places.CleanUp, machines.CleanUp, log.CleanUp, uploads.CleanUp, queue.CleanUp, func(ctx context.Context) error { return inbox.CleanUp(ctx, pool) }, func(ctx context.Context) error { return places.Erase(ctx, uploads.Sweep) })
 	requests := httpapi.New(pool, people, places, channels.New(pool, log), messages.New(pool, log), uploads, export.New(pool, uploads), projects.New(pool, log), tickets.New(pool, log, queue), queue, questions, machines, agents.New(pool, log, machines), skills.New(pool, log), services, connections, log, buildinfo.Version, cmp.Or(settings.SourceURL, buildinfo.Source()), settings.TrustedProxies)
 	handler, err := page.Handler(web.Built(), requests)
 	if err != nil {
@@ -339,7 +339,8 @@ func checkOften(ctx context.Context, checks ...func(context.Context) error) {
 	}
 }
 
-// cleanUpHourly deletes old sessions, sign-in attempts, reset links, invite links, computer codes, events, unsent files and done inbox items until ctx ends.
+// cleanUpHourly deletes old sessions, sign-in attempts, reset links, invite links, computer codes, events, unsent files, done inbox items and
+// workspaces that were deleted long ago, until ctx ends.
 func cleanUpHourly(ctx context.Context, cleanUps ...func(context.Context) error) {
 	for {
 		for _, cleanUp := range cleanUps {

@@ -139,6 +139,7 @@ People can go on working meanwhile. The backup takes the database and list of up
 - **Keep it somewhere else,** not only on this computer.
 - **Protect it.** It isn't encrypted, and private conversations are in it too.
 - **Keep the server's encryption key safe.** It stays in `workngn_secrets`. If you lose it, owners must enter the keys for AI services and connected tools again.
+- **A deleted workspace stays in older backups.** The server deletes it for good after 30 days, but every backup from before still holds all of it. Delete those backups too if it has to be gone. Restoring one brings the workspace back.
 - **Your settings in `.env` aren't in it.** Keep a copy of that file too.
 - **Try it once.** Restore a backup on another computer before you need one.
 

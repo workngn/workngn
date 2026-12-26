@@ -327,6 +327,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /api/v1/deleted-workspaces:
+    get:
+      operationId: listDeletedWorkspaces
+      summary: The deleted workspaces that you belonged to and that can still come back, the newest first
+      responses:
+        "200":
+          description: Your deleted workspaces
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeletedWorkspaceList"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/deleted-workspaces/{workspaceId}/restore:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    post:
+      operationId: restoreWorkspace
+      summary: Bring a deleted workspace back with its people, messages, tickets and files. Only those who were its owners can
+      description: >-
+        Computers and invite links have to be made again, and keys and secrets entered again.
+      responses:
+        "200":
+          description: The workspace, which is open again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Workspace"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: You were a member, not an owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: It isn't deleted, its 30 days are over, or you didn't belong to it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   # Everything below a workspace's address passes the access check in internal/httpapi/access.go.
   /api/v1/workspaces/{workspaceId}:
     parameters:
@@ -379,6 +437,68 @@ paths:
                 $ref: "#/components/schemas/Problem"
         "404":
           description: It doesn't exist, or you don't belong to it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/workspaces/{workspaceId}/deletion:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    post:
+      operationId: deleteWorkspace
+      summary: Delete a workspace. Only owners can
+      description: >-
+        It closes for everybody at once. Work of agents stops, computers are disconnected, and invite links, keys
+        and secrets are deleted. For 30 days, anyone who is an owner now can bring back the rest. After that,
+        everything is deleted for good.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WorkspaceDeletion"
+      responses:
+        "204":
+          description: It's deleted
+        "400":
+          description: The request can't be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: You're a member, not an owner, or the password is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: It doesn't exist, or you don't belong to it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: The name isn't the one it has now
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many wrong passwords. Wait a little
           content:
             application/json:
               schema:
@@ -9699,6 +9819,45 @@ components:
           type: boolean
         example:
           $ref: "#/components/schemas/ExampleState"
+
+    WorkspaceDeletion:
+      type: object
+      required: [name]
+      properties:
+        name:
+          description: The name of the workspace, typed by the person
+          type: string
+        password:
+          description: The person's own password. Only an account that has none, because it has only a name, can leave it out
+          type: string
+
+    DeletedWorkspaceList:
+      type: object
+      required: [workspaces]
+      properties:
+        workspaces:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeletedWorkspace"
+
+    DeletedWorkspace:
+      type: object
+      required: [id, name, deletedBy, until, mayRestore]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        deletedBy:
+          description: The name of the owner who deleted it
+          type: string
+        until:
+          description: Until then it can come back
+          type: string
+          format: date-time
+        mayRestore:
+          description: You were an owner, so you can bring it back
+          type: boolean
 
     ExampleState:
       description: >-

@@ -42,6 +42,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | Connect AI services and shared tools, and see all AI usage | No | Yes |
 | Create and edit skills | Yes | Yes |
 | Change workspace settings and export data | No | Yes |
+| Delete the workspace, and bring it back within 30 days | No | Yes |
 
 - A workspace always has at least one owner. The last owner can't leave or be demoted.
 - Workspace owners get no automatic right to use someone else's computer.
@@ -61,6 +62,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - The example is no real project, ticket or run, so it is never in the inbox, the search, the costs or a list. One click removes it for good, and nothing else changes. Workspaces from before it have none.
 - A person can belong to several workspaces and switch between them. Each workspace keeps its content private from the others.
 - A workspace that takes longer than half a second to load says so. If it can't be loaded, the page says why, keeps trying, and has a button to try again.
+- **Deleting a workspace:** an owner types its name and their password. Whoever has only a name, because the app opens their account, has no password and types only the name. It closes for everyone at once, computers are disconnected and agents stop. For 30 days, everyone who was an owner can bring it back from Home, with its people, messages, tickets and files. Computers have to be connected again, invite links made again, and keys and secrets entered again. After that, everything in it is deleted for good. Code on people's computers is never deleted.
 
 **Invitations and members (F1.4, F1.9)**
 - After naming a workspace, a page offers the invite link, and "Not now" skips it. It doesn't come at an address that only this computer reaches. A sentence written there is also the first message in # general.

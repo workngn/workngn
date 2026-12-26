@@ -1,13 +1,23 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { hasTexts, isProblem, limit, unreachable } from "./replies";
+import {
+  done,
+  failure,
+  hasTexts,
+  isProblem,
+  limit,
+  unreachable,
+} from "./replies";
 
 export type Workspace = components["schemas"]["Workspace"];
+export type DeletedWorkspace = components["schemas"]["DeletedWorkspace"];
 export type ExampleDecision =
   components["schemas"]["ExampleDecision"]["decision"];
 type Failure = { ok: false; message: string };
 export type ListResult = { ok: true; workspaces: Workspace[] } | Failure;
 export type WorkspaceResult = { ok: true; workspace: Workspace } | Failure;
+export type DeletedList =
+  { ok: true; workspaces: DeletedWorkspace[] } | Failure;
 type Done = { ok: true } | Failure;
 export type Workspaces = ReturnType<typeof createWorkspaces>;
 
@@ -54,6 +64,45 @@ export function createWorkspaces(
         client.PATCH("/api/v1/workspaces/{workspaceId}", {
           params: { path: { workspaceId } },
           body: { name, nameFrom },
+          ...limit(),
+        }),
+      );
+    },
+
+    /** Closes it for everybody. "name" is what the person typed. Someone with only a name has no password. */
+    delete(
+      workspaceId: string,
+      name: string,
+      password?: string,
+    ): Promise<Done> {
+      return done(
+        client.POST("/api/v1/workspaces/{workspaceId}/deletion", {
+          params: { path: { workspaceId } },
+          body: { name, password },
+          ...limit(),
+        }),
+      );
+    },
+
+    async listDeleted(): Promise<DeletedList> {
+      try {
+        const { data, error } = await client.GET(
+          "/api/v1/deleted-workspaces",
+          limit(),
+        );
+        const workspaces: unknown = data?.workspaces;
+        return Array.isArray(workspaces) && workspaces.every(isDeleted)
+          ? { ok: true, workspaces }
+          : failure(error);
+      } catch {
+        return failure();
+      }
+    },
+
+    restore(workspaceId: string): Promise<WorkspaceResult> {
+      return workspaceFrom(
+        client.POST("/api/v1/deleted-workspaces/{workspaceId}/restore", {
+          params: { path: { workspaceId } },
           ...limit(),
         }),
       );
@@ -109,6 +158,9 @@ async function workspaceFrom(
   }
   return { ok: false, message: unreachable };
 }
+
+const isDeleted = (value: unknown): value is DeletedWorkspace =>
+  hasTexts(value, ["id", "name", "deletedBy", "until"]);
 
 export function isWorkspace(value: unknown): value is Workspace {
   return hasTexts(value, ["id", "name", "role"]);

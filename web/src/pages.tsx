@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { DeletedWorkspaces } from "./DeletedWorkspaces";
 import { Scene } from "./design";
 import { NameForm } from "./NameForm";
 import type { Account } from "./session";
@@ -39,6 +40,7 @@ export function Home({ account, workspaces, api, onCreated }: HomeProps) {
           write code for those tickets on a computer you connect.
         </p>
       )}
+      <DeletedWorkspaces api={api} onRestored={onCreated} />
       <NameForm
         title="Create a workspace"
         button="Create workspace"

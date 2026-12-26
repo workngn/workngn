@@ -95,6 +95,32 @@ test("a lost connection is explained, and doesn't sign anyone out", async () => 
   expect(onSignedOut).not.toHaveBeenCalled();
 });
 
+test("deleting, and bringing it back", async () => {
+  const { api, fetchFn } = setup(200);
+  expect(await api.delete("1", "Acme", "secret words")).toEqual({ ok: true });
+  expect(await sentBy(fetchFn)).toEqual([
+    "POST",
+    `${url}/api/v1/workspaces/1/deletion`,
+    { name: "Acme", password: "secret words" },
+  ]);
+  const gone = {
+    id: "1",
+    name: "Acme",
+    deletedBy: "Ana",
+    until: "2027-01-25T10:00:00Z",
+    mayRestore: true,
+  };
+  expect(await setup(200, { workspaces: [gone] }).api.listDeleted()).toEqual({
+    ok: true,
+    workspaces: [gone],
+  });
+  expect((await setup(200, {}).api.listDeleted()).ok).toBe(false);
+  expect(await setup(200, acme).api.restore("1")).toEqual({
+    ok: true,
+    workspace: acme,
+  });
+});
+
 test("deciding about the example, and removing it", async () => {
   const pretend = (reply: Response) => {
     const fetchFn = vi.fn(async (_request: Request) => reply);

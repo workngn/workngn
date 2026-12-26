@@ -158,7 +158,11 @@ func lockMembers(ctx context.Context, tx pgx.Tx, workspaceID string) (map[string
 	rows, _ := tx.Query(ctx, `
 		SELECT user_id::text, role FROM members
 		WHERE workspace_id = $1 AND removed_at IS NULL
-		ORDER BY user_id FOR NO KEY UPDATE`, workspaceID) // ForEachRow reports the error
+		ORDER BY user_id FOR NO KEY UPDATE`, workspaceID) // rolesFrom reports the error
+	return rolesFrom(rows)
+}
+
+func rolesFrom(rows pgx.Rows) (map[string]Role, error) {
 	roles := map[string]Role{}
 	var id string
 	var role Role

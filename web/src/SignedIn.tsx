@@ -204,6 +204,7 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
           <OpenWorkspace
             accountId={account.id}
             accountName={account.name}
+            hasPassword={account.email !== ""}
             unsaved={unsaved}
             workspaces={list}
             api={api}
