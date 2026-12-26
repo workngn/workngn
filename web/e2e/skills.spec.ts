@@ -460,3 +460,81 @@ test("skill history comes back without leaving the instructions", async ({
   await expect(bo.heading("Versions")).toBeVisible();
   await expect(problem).toHaveCount(0);
 });
+
+test("an oversized SKILL.md explains the limit before saving", async ({
+  open,
+}, testInfo) => {
+  const { bo } = await startTeam(open);
+  const folder = testInfo.outputPath("notes");
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(`${folder}/SKILL.md`, "a".repeat(200_001));
+  await openSkills(bo);
+  await link(bo, "Import a skill").click();
+  const chooser = bo.page.waitForEvent("filechooser");
+  await bo.button("Choose a folder").click();
+  await (await chooser).setFiles(folder);
+  await expect(main(bo)).toContainText("SKILL.md is larger than 200 KB.");
+  await expect(bo.button("Save skill")).toHaveCount(0);
+});
+
+test("a different commit needs a new review of each script", async ({
+  open,
+}) => {
+  const { bo } = await startTeam(open);
+  const project = "https://github.com/acme/notes";
+  let revision = "a";
+  await bo.page.route("**/skill-imports", (route) =>
+    route.fulfill({
+      json: {
+        folder: "notes",
+        source: `${project}/tree/${revision.repeat(40)}`,
+        files: [
+          { path: "SKILL.md", text: "---\ndescription: Notes.\n---\nWrite." },
+          { path: "list.sh", text: `echo ${revision}` },
+          { path: "check.sh", text: "echo check" },
+          { path: "empty.txt", text: "" },
+        ],
+        leftOut: [
+          { path: "odd?.txt", why: "name" },
+          { path: "picture", why: "not_text" },
+          { path: "huge", why: "large" },
+        ],
+      },
+    }),
+  );
+  await openSkills(bo);
+  await link(bo, "Import a skill").click();
+  await bo.page.getByLabel("Or an address on GitHub").fill(project);
+  for (const commit of ["a", "b"]) {
+    revision = commit;
+    await bo.button("Read from GitHub").click();
+    await expect(main(bo)).toContainText(
+      `${project}/tree/${commit.repeat(40)}`,
+    );
+    await expect(main(bo)).toContainText(
+      "odd?.txt (its name doesn't work on every computer)",
+    );
+    await expect(main(bo)).toContainText("picture (not text)");
+    await expect(main(bo)).toContainText("huge (larger than 200 KB)");
+    await bo.page.getByText("empty.txt", { exact: true }).click();
+    await expect(main(bo)).toContainText("This file is empty.");
+    await expect(bo.button("Save skill")).toBeDisabled();
+    await bo.page.getByText("list.sh", { exact: true }).click();
+    await expect(
+      bo.page.getByText(`echo ${commit}`, { exact: true }),
+    ).toBeVisible();
+    await expect(bo.button("Save skill")).toBeDisabled();
+    await bo.page.getByText("check.sh", { exact: true }).click();
+    await expect(
+      bo.page.getByText("echo check", { exact: true }),
+    ).toBeVisible();
+    await expect(bo.button("Save skill")).toBeEnabled();
+  }
+  await bo.button("Save skill").click();
+  await expect(bo.heading("notes")).toBeFocused();
+  await expect(main(bo)).toContainText(
+    `Imported from ${project}/tree/${"b".repeat(40)}`,
+  );
+  await bo.page.getByText("list.sh", { exact: true }).click();
+  await expect(bo.page.getByText("echo b", { exact: true })).toBeVisible();
+});

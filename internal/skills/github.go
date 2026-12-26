@@ -352,6 +352,9 @@ func unpack(archive io.Reader, from place) (Imported, error) {
 			}
 		}
 		if why != "" {
+			if path == "SKILL.md" && (why == Large || why == NotText) {
+				return Imported{}, FileError{path, ErrInvalidFile}
+			}
 			if !leftOut[path] {
 				leftOut[path] = true
 				found.LeftOut = append(found.LeftOut, LeftOut{shown(path), why})

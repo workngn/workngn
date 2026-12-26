@@ -70,8 +70,10 @@ export async function readFolder(picked: PickedFile[]): Promise<FolderResult> {
       );
     } else if (!parts.every((part) => goodPart.test(part)) || path.length > 200)
       leftOut.set(path, reasons.name);
-    else if (file.size > fileLimit) leftOut.set(path, reasons.large);
-    else good.push({ ...file, path });
+    else if (file.size > fileLimit) {
+      if (path === "SKILL.md") return no(`SKILL.md is ${reasons.large}.`);
+      leftOut.set(path, reasons.large);
+    } else good.push({ ...file, path });
   }
   if (!good.some((file) => file.path === "SKILL.md"))
     return no("This folder has no file SKILL.md that can be used at its top.");

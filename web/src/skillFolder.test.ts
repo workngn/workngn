@@ -122,3 +122,12 @@ test("everything besides .md and .txt counts as a script", () => {
   for (const path of ["a.md", "docs/B.TXT"])
     expect(isScript({ path, text: "" })).toBe(false);
 });
+
+test("an oversized SKILL.md says how large it may be", async () => {
+  expect(
+    await readFolder([file("notes/SKILL.md", "a".repeat(200_001))]),
+  ).toEqual({
+    ok: false,
+    message: "SKILL.md is larger than 200 KB.",
+  });
+});
