@@ -513,11 +513,24 @@ export function isTicket(value: unknown): value is Ticket {
 
 function isMyRun(value: unknown): value is MyRun {
   if (!hasTexts(value, ["since"])) return false;
-  const { ticket, number, question, ended } = value as MyRun;
+  const {
+    ticket,
+    number,
+    question,
+    ended,
+    waiting,
+    reason,
+    detail,
+    workedSeconds,
+  } = value as MyRun;
   return (
     isTicket(ticket) &&
     typeof number === "number" &&
     (question === undefined || typeof question === "string") &&
+    (waiting === undefined || typeof waiting === "string") &&
+    (reason === undefined || typeof reason === "string") &&
+    (detail === undefined || typeof detail === "string") &&
+    (workedSeconds === undefined || typeof workedSeconds === "number") &&
     (ended === undefined || typeof ended === "string")
   );
 }

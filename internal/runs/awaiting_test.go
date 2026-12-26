@@ -203,3 +203,54 @@ func TestTicketAwaitsDecisionForOtherReaders(t *testing.T) {
 	w.exec("UPDATE tickets SET status = 'in_review' WHERE id = $1", run.TicketID)
 	check("already accepted", false)
 }
+
+func TestOvernightQueue(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.exec("INSERT INTO agent_users (workspace_id, agent_id, user_id) VALUES ($1, $2, $3)", w.acme, w.claude, w.ana)
+	run := w.waiting()
+	w.exec("UPDATE tickets SET agent_id = $2 WHERE id = $1", run.TicketID, run.AgentID)
+	check := func(waiting string) {
+		t.Helper()
+		list, err := w.withRuns().Awaiting(t.Context(), w.acme, w.ana)
+		if err != nil || len(list) != 1 || list[0].Waiting != waiting || !list[0].Since.Equal(run.CreatedAt) {
+			t.Fatalf("want %s since start, got %+v, %v", waiting, list, err)
+		}
+	}
+	check("turn")
+	if got := w.waits(w.bo); got != "" {
+		t.Fatalf("not the starter: %s", got)
+	}
+	w.exec("UPDATE approved_folders SET removed_at = now()")
+	check("folder")
+	w.approve(w.laptop)
+	w.exec("UPDATE computers SET paused_until = now() + interval '1 hour'")
+	check("day-limit")
+}
+
+func TestOvernightStop(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	run := w.working()
+	w.exec("UPDATE tickets SET agent_id = $2, status = 'in_progress' WHERE id = $1", run.TicketID, run.AgentID)
+	w.exec("UPDATE run_stretches SET taken_at = taken_at - interval '13 minutes' WHERE run_id = $1", run.ID)
+	w.end(run, Result{State: Failed, Reason: "cost-limit"})
+	list, err := w.withRuns().Awaiting(t.Context(), w.acme, w.ana)
+	if err != nil || len(list) != 1 || list[0].Reason != "cost-limit" || list[0].Worked == nil || *list[0].Worked < 780 {
+		t.Fatalf("missing limit or work time: %+v, %v", list, err)
+	}
+}
+
+func TestOvernightConnectionLost(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	run := w.working()
+	w.exec("UPDATE tickets SET agent_id = $2, status = 'in_progress' WHERE id = $1", run.TicketID, run.AgentID)
+	w.quiet(run, 240)
+	w.check()
+	w.expect(run, Interrupted, ConnectionLost)
+	list, err := w.withRuns().Awaiting(t.Context(), w.acme, w.ana)
+	if err != nil || len(list) != 1 || list[0].Reason != ConnectionLost || !list[0].Since.Equal(*w.now(run).EndedAt) {
+		t.Fatalf("missing interruption or end time: %+v, %v", list, err)
+	}
+}

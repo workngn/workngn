@@ -3419,19 +3419,31 @@ type MyRun struct {
 	// Command The question is a command that needs a yes from the owner of the computer
 	Command *bool `json:"command,omitempty"`
 
-	// Ended How it ended without a result. Missing if it asks or has finished
+	// Detail The explanation from the computer if the reason is unknown
+	Detail *string `json:"detail,omitempty"`
+
+	// Ended How it ended without a result. Missing if it waits, asks or has finished
 	Ended *MyRunEnded `json:"ended,omitempty"`
 
 	// Number The number of the run on its ticket
 	Number int `json:"number"`
 
 	// Question What its agent asks, as plain text. Missing if it has ended
-	Question *string   `json:"question,omitempty"`
-	Since    time.Time `json:"since"`
-	Ticket   Ticket    `json:"ticket"`
+	Question *string `json:"question,omitempty"`
+
+	// Reason Why it ended without a result, as on AgentRun
+	Reason *string   `json:"reason,omitempty"`
+	Since  time.Time `json:"since"`
+	Ticket Ticket    `json:"ticket"`
+
+	// Waiting What a run on a Todo ticket waits for before starting
+	Waiting *string `json:"waiting,omitempty"`
+
+	// WorkedSeconds Time spent working, excluding pauses. Missing before the computer takes it
+	WorkedSeconds *int `json:"workedSeconds,omitempty"`
 }
 
-// MyRunEnded How it ended without a result. Missing if it asks or has finished
+// MyRunEnded How it ended without a result. Missing if it waits, asks or has finished
 type MyRunEnded string
 
 // MyRunList defines model for MyRunList.
@@ -6468,7 +6480,7 @@ type ServerInterface interface {
 	// ChangeRole Make someone an owner or a member. Only owners can
 	// (PATCH /api/v1/workspaces/{workspaceId}/members/{personId})
 	ChangeRole(w http.ResponseWriter, r *http.Request, workspaceId string, personId string)
-	// ListMyRuns The runs that wait for you, to answer their agent, to decide about their result or to go on after they failed
+	// ListMyRuns Your runs that wait to start or need an answer or decision
 	// (GET /api/v1/workspaces/{workspaceId}/my-runs)
 	ListMyRuns(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// ListMyTickets Open tickets across projects, without descriptions

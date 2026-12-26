@@ -156,9 +156,7 @@ test("work that ended without a result stays under My work until Bo does somethi
   await ana.button("Stop sharing with Bo").click();
   await expect(bo.heading("Ended without a result")).toBeVisible();
   const row = main(bo).getByRole("listitem");
-  await expect(row).toHaveText([
-    /PAY-1 Refund twice.*Claude was stopped\. Nobody works on it now\./,
-  ]);
+  await expect(row).toHaveText([/PAY-1 Refund twice.*Claude was stopped\./]);
   await row.getByRole("link").click();
   expect(bo.page.url()).toContain(ticket);
   await bo.page.getByLabel("Assignee").selectOption("Bo");

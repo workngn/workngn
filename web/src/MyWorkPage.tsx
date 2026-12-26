@@ -25,6 +25,7 @@ import { OnlyOwners } from "./OnlyOwners";
 import type { ChannelPeopleApi } from "./people";
 import type { Project, ProjectList } from "./projects";
 import { RowLink } from "./RowLink";
+import { RunFacts } from "./RunFacts";
 import { type Owner, remembered } from "./remembered";
 import { runAnchor } from "./runWords";
 import { showHidden } from "./showHidden";
@@ -42,6 +43,7 @@ import type {
 } from "./tickets";
 import { priorityWords, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { useLocalDay } from "./useCalendar";
 import { useLeftOpen } from "./useLeftOpen";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
@@ -57,9 +59,9 @@ type Props = {
   live: Live;
 };
 
-/** Such as "Claude failed. Nobody works on it now". That lasts until the person does something. */
+/** Such as "Claude failed". The heading says what that means. */
 const endedWords = (ended: NonNullable<MyRun["ended"]>, agent = "The agent") =>
-  `${agent} ${ended === "failed" ? "failed" : `was ${ended}`}. Nobody works on it now.`;
+  `${agent} ${ended === "failed" ? "failed" : `was ${ended}`}.`;
 
 const noRuns = (answer: MyRunList) => !answer.ok;
 
@@ -141,6 +143,7 @@ export function MyWorkPage({
     };
   place?: ReturnType<typeof useSavedList>[0];
 }) {
+  useLocalDay();
   const [result, setResult, reload] = useAnswer<TicketList>(
     api.mine,
     isProblem,
@@ -155,6 +158,7 @@ export function MyWorkPage({
             "projects",
             "channels",
             "agents",
+            "computers",
             "members",
             "reload",
           ].includes(news.kind)
@@ -221,8 +225,13 @@ export function MyWorkPage({
       words: "",
     },
     {
+      name: "Waiting to start",
+      runs: runs.filter((run) => run.waiting),
+      words: "Queued for",
+    },
+    {
       name: "Waiting for your decision",
-      runs: runs.filter((run) => !run.question && !run.ended),
+      runs: runs.filter((run) => !run.question && !run.ended && !run.waiting),
       words: "Finished by",
     },
   ];
@@ -440,28 +449,30 @@ export function MyWorkPage({
               <h2>{name}</h2>
               <Card>
                 <ul>
-                  {runs.map(({ ticket, number, question, command, ended }) => (
-                    <li
-                      key={ticket.id}
-                      data-list-row={`run-${ticket.id}`}
-                      ref={rowRef(`run-${ticket.id}`)}
-                    >
-                      <TicketRow
-                        base={base}
-                        ticket={ticket}
-                        projects={projects}
-                        waits={{
-                          number,
-                          words: command
-                            ? `${ticket.assignee?.name} needs your yes for this`
-                            : ended
-                              ? endedWords(ended, ticket.assignee?.name)
-                              : `${words} ${ticket.assignee?.name}`,
-                          question,
-                        }}
-                      />
-                    </li>
-                  ))}
+                  {runs.map((run) => {
+                    const { ticket, command, ended } = run;
+                    return (
+                      <li
+                        key={ticket.id}
+                        data-list-row={`run-${ticket.id}`}
+                        ref={rowRef(`run-${ticket.id}`)}
+                      >
+                        <TicketRow
+                          base={base}
+                          ticket={ticket}
+                          projects={projects}
+                          waits={{
+                            run,
+                            words: command
+                              ? `${ticket.assignee?.name} needs your yes for this.`
+                              : ended
+                                ? endedWords(ended, ticket.assignee?.name)
+                                : `${words} ${ticket.assignee?.name}.`,
+                          }}
+                        />
+                      </li>
+                    );
+                  })}
                 </ul>
               </Card>
             </section>
@@ -582,7 +593,7 @@ function LeftOpen({
 type RowProps = Pick<Props, "base" | "projects"> & {
   ticket: Ticket;
   /** An agent's run that waits for the person. Its heading then says more than the status. */
-  waits?: { number: number; words: string; question: string | undefined };
+  waits?: { run: MyRun; words: string };
 };
 
 function TicketRow({ base, ticket, projects, waits }: RowProps) {
@@ -596,7 +607,7 @@ function TicketRow({ base, ticket, projects, waits }: RowProps) {
   return (
     <ListRow
       // On a phone, the run is far below the top of its ticket.
-      href={`${addressOf(base, ticket)}${waits ? `#${runAnchor(waits.number)}` : ""}`}
+      href={`${addressOf(base, ticket)}${waits ? `#${runAnchor(waits.run.number)}` : ""}`}
       link={RowLink}
       end={
         <>
@@ -608,7 +619,7 @@ function TicketRow({ base, ticket, projects, waits }: RowProps) {
             )}
           </span>
           {ticket.priority !== "none" && <Priority level={ticket.priority} />}
-          {waits?.question && <RunState state="needs-you" />}
+          {waits?.run.question && <RunState state="needs-you" />}
           {!waits && <StatusLabel status={ticket.status} />}
         </>
       }
@@ -618,10 +629,15 @@ function TicketRow({ base, ticket, projects, waits }: RowProps) {
           <span className="ticket-number">{nameOf(project, ticket)}</span>
         )}{" "}
         <bdi>{titleOf(ticket)}</bdi>
-        {waits?.question && (
-          <span className="ticket-asks">{showHidden(waits.question)}</span>
+        {waits?.run.question && (
+          <span className="ticket-asks">{showHidden(waits.run.question)}</span>
         )}
-        {waits && <span className="ticket-by">{waits.words}</span>}
+        {waits && (
+          <span className="ticket-by">
+            {waits.words}
+            <RunFacts run={waits.run} />
+          </span>
+        )}
       </span>
     </ListRow>
   );

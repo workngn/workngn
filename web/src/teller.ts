@@ -27,6 +27,8 @@ type Ways = {
 };
 
 const mostAtOnce = 3;
+const isRun = (item: InboxItem) =>
+  item.kind === "run_ended" || item.kind === "run_asks";
 const mostAttempts = 3;
 const quiet = [
   "reply",
@@ -86,8 +88,9 @@ export function createTeller(ways: Ways) {
       // Items go when they're read or done, and when the person loses the channel.
       const rows = newsIn(page.rows);
       const open = new Set(rows.map(({ id }) => id));
+      // One about several goes with the first of them: its number would be wrong, and the person has been there.
       for (const [close, ids] of onScreen)
-        if (!ids.some((id) => open.has(id))) takeAway(close);
+        if (!ids.every((id) => open.has(id))) takeAway(close);
       const before = told;
       const fresh = rows.filter(
         ({ id }) => before !== undefined && id > before,
@@ -111,13 +114,31 @@ export function createTeller(ways: Ways) {
     if (mine.length === 0) return;
     // Someone may have lost a channel or signed out, or a message changed. So the server is asked
     // once more, and nothing else happens between its answer and the notification.
-    const rows = await listNow(mine.at(-1));
+    const last = [...mine, ...Array.from(onScreen.values()).flat()].sort()[0];
+    const rows = await listNow(last);
     if (stopped || !ways.isWanted()) return;
     const still = rows
       .filter((item) => mine.includes(item.id) && !ways.isLookedAt(item))
       .reverse();
-    if (still.length > mostAtOnce) show(ways.manyNotice(still.length), still);
-    else for (const item of still) show(ways.noticeFor(item), [item]);
+    // Agents finish one after another in the night. More than three of them become one notification.
+    const active = new Set(rows.filter(isRun).map((item) => item.id));
+    const earlier = [...onScreen].filter(([, ids]) =>
+      ids.every((id) => active.has(id)),
+    );
+    const old = earlier.flatMap(([, ids]) => ids);
+    const runs = still.filter(isRun);
+    const combine = runs.length > 0 && old.length + runs.length > mostAtOnce;
+    const group = still.length > mostAtOnce ? still : combine ? runs : [];
+    if (group.length) {
+      const ids = group.map((item) => item.id);
+      if (combine) {
+        for (const [close] of earlier) takeAway(close);
+        ids.push(...old);
+      }
+      show(ways.manyNotice(ids.length), ids);
+    }
+    for (const item of still)
+      if (!group.includes(item)) show(ways.noticeFor(item), [item.id]);
   }
 
   async function listNow(last: string | undefined): Promise<InboxItem[]> {
@@ -129,11 +150,8 @@ export function createTeller(ways: Ways) {
     return [];
   }
 
-  function show(notice: Notice, items: InboxItem[]) {
-    onScreen.set(
-      ways.show(notice),
-      items.map(({ id }) => id),
-    );
+  function show(notice: Notice, ids: string[]) {
+    onScreen.set(ways.show(notice), ids);
   }
 
   function takeAway(close: () => void) {

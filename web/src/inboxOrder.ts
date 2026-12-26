@@ -5,6 +5,7 @@ import {
   listDownTo,
   placeOf,
 } from "./inbox";
+import type { MyRun } from "./tickets";
 
 export function isInboxPlace(
   address: string,
@@ -17,6 +18,29 @@ export function isInboxPlace(
     return true;
   const run = /^(.*)#run-(\d+)$/.exec(address);
   return !!run && pathname === `${run[1]}/changes/${run[2]}`;
+}
+
+/** Only exchange run rows. Messages stay put and the server order still drives pagination. */
+export function inboxRuns(rows: InboxRow[], runs: MyRun[]) {
+  const byRun = new Map(
+    runs.map((run) => [
+      `${run.ticket.projectId}/${run.ticket.id}/${run.number}`,
+      run,
+    ]),
+  );
+  const rank = (row: InboxRow) =>
+    row.kind === "run_asks" ? 0 : byRun.get(row.about ?? "")?.ended ? 1 : 2;
+  const isRun = (row: InboxRow) =>
+    row.kind === "run_asks" || row.kind === "run_ended";
+  const ordered = rows.filter(isRun).sort((a, b) => rank(a) - rank(b));
+  let i = 0;
+  return rows.map((row) => {
+    const item = isRun(row) ? (ordered[i++] ?? row) : row;
+    return {
+      row: item,
+      run: isRun(item) ? byRun.get(item.about ?? "") : undefined,
+    };
+  });
 }
 
 export function inboxEntries(rows: InboxRow[]) {
@@ -47,6 +71,8 @@ export function inboxPosition(
   open: string[],
   done: string[],
 ) {
+  let newest = "";
+  for (const { id } of entries) if (id > newest) newest = id;
   const waiting = new Set(open);
   const known = new Set([...open, ...done]);
   const visible = entries.filter((entry) => known.has(entry.id));
@@ -55,7 +81,7 @@ export function inboxPosition(
     number: visible.findIndex((entry) => entry.id === row) + 1,
     total: visible.length,
     done: !waiting.has(row),
-    fresh: open.filter((id) => id > (entries[0]?.id ?? "")).length,
+    fresh: open.filter((id) => id > newest).length,
     previous: entries.slice(0, index).findLast((entry) => known.has(entry.id)),
     next: entries.slice(index + 1).find((entry) => waiting.has(entry.id)),
   };
@@ -77,9 +103,12 @@ export async function checkInbox(api: Inbox, order: InboxOrder) {
     );
     if (entry) ids.push(entry.id);
   }
-  const missing = order.entries.findLast((entry) => !ids.includes(entry.id));
+  const missing = order.entries
+    .filter((entry) => !ids.includes(entry.id))
+    .map((entry) => entry.id)
+    .sort()[0];
   const done = missing
-    ? await listDownTo((before) => api.list(before, true), missing.id)
+    ? await listDownTo((before) => api.list(before, true), missing)
     : undefined;
   if (done && !done.ok) return done;
   return {

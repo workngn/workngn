@@ -39,13 +39,18 @@ import {
   showNew,
   updateMessage,
 } from "./inbox";
-import { inboxEntries } from "./inboxOrder";
+import { inboxEntries, inboxRuns } from "./inboxOrder";
 import { howMany, whatHappened, whereIs } from "./inboxWords";
 import type { Live } from "./live";
 import { speakerOf } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
+import { RunFacts } from "./RunFacts";
+import { placeOfRun } from "./runWords";
 import { SideLink } from "./SideLink";
 import { sentWhen } from "./sentWhen";
+import { showHidden } from "./showHidden";
+import type { MyRun, MyRunList, Tickets } from "./tickets";
+import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useListPlace, useReturnToRow, useSavedList } from "./useListPlace";
@@ -120,8 +125,12 @@ function useCompletionUpdates(
   }, [api, live, last, change, done, source]);
 }
 
+const noRuns = (answer: MyRunList) => !answer.ok;
+
 /** What waits for the person: mentions, replies, direct messages and tickets. */
-export function InboxPage(props: Props) {
+export function InboxPage(props: Props & Pick<Tickets, "myRuns">) {
+  const [mine, , refresh, failed] = useAnswer(props.myRuns, noRuns);
+  const runs = mine?.ok && !failed ? mine.runs : [];
   const { mark, live } = props;
   const api = useInbox(props);
   const [place, keep] = useSavedList(props);
@@ -132,7 +141,7 @@ export function InboxPage(props: Props) {
     [api, place],
   );
   const [view, change, reload] = useAnswer(list, isProblem, mergeInbox);
-  useReturnToRow(place, view?.ok === true);
+  useReturnToRow(place, view?.ok === true && !!mine);
   useEffect(() => {
     last.current = view?.ok ? view.rows.at(-1)?.id : undefined;
   }, [view]);
@@ -152,27 +161,27 @@ export function InboxPage(props: Props) {
           ["reload", "tickets", "channels", "agents", "members"].includes(
             news.kind,
           )
-        )
+        ) {
+          refresh();
           reload();
+        } else if (news.kind === "computers") refresh();
         if (news.kind === "changed")
           change((old) => old && updateMessage(old, news.message));
       }),
-    [live, reload, change],
+    [live, reload, change, refresh],
   );
 
   return (
     <InboxList
+      runs={runs}
       base={props.base}
       channels={props.channels}
       conversations={props.conversations}
-      view={view}
+      view={mine ? view : undefined}
       api={api}
       onChange={(make) => change((old) => old && make(old))}
       onUndone={reload}
-      onClickCapture={keep({
-        entries: inboxEntries(view?.ok ? view.rows : []),
-        last: view?.ok ? view.rows.at(-1)?.id : undefined,
-      })}
+      keep={keep}
     />
   );
 }
@@ -260,6 +269,7 @@ export function InboxLink(props: { base: string; open: number | undefined }) {
 }
 
 export type ListProps = {
+  runs?: MyRun[];
   base: string;
   channels: Channel[];
   conversations: Conversation[];
@@ -273,14 +283,19 @@ export function InboxList(
   props: Omit<ListProps, "view"> & {
     view: InboxView | undefined;
     onUndone: () => void;
-    onClickCapture?: React.MouseEventHandler;
+    keep?: ReturnType<typeof useSavedList>[1];
   },
 ) {
+  useLocalDay();
   const nothingWaits = useNothingWaits();
   const { base, view, api, onChange, onUndone } = props;
   const rows = view?.ok ? view.rows : [];
   const [cleared, setCleared] = useState<string>(); // the moment, until it's taken back
-  const { heading, rowRef } = useRowFocus(rows.map((row) => row.id));
+  // One that only waits for its turn needs nobody. My work shows it.
+  const queued =
+    props.runs?.filter((run) => run.waiting && run.waiting !== "turn") ?? [];
+  const displayed = inboxRuns(rows, props.runs ?? []);
+  const { heading, rowRef } = useRowFocus(displayed.map(({ row }) => row.id));
   const toHeading = () => focusOn(heading.current);
   const count = view ? newItems(view) : 0;
   const newest = rows[0];
@@ -293,7 +308,13 @@ export function InboxList(
     },
   };
   return (
-    <div className="inbox" onClickCapture={props.onClickCapture}>
+    <div
+      className="inbox"
+      onClickCapture={props.keep?.({
+        entries: inboxEntries(displayed.map(({ row }) => row)),
+        last: rows.at(-1)?.id,
+      })}
+    >
       <WorkspaceTitle>Inbox</WorkspaceTitle>
       <header>
         <h1 ref={heading}>Inbox</h1>
@@ -339,7 +360,22 @@ export function InboxList(
         <CantShow title="Your inbox can't be shown" message={view.message} />
       ) : (
         <>
-          {rows.length === 0 && (
+          {queued.length > 0 && (
+            <section className="w-inbox-text">
+              <h2>Can't start yet</h2>
+              {queued.map((run) => (
+                <p key={run.ticket.id}>
+                  <Link
+                    to={`${base}/${placeOfRun({ projectId: run.ticket.projectId, ticketId: run.ticket.id, number: run.number })}`}
+                  >
+                    {titleOf(run.ticket)}
+                  </Link>
+                  <RunFacts run={run} />
+                </p>
+              ))}
+            </section>
+          )}
+          {rows.length === 0 && !queued.length && (
             <EmptyState
               level={2}
               align="left"
@@ -354,6 +390,7 @@ export function InboxList(
             {...props}
             view={view}
             name="Your inbox"
+            displayed={displayed}
             rowRef={rowRef}
             load={(before) => api.list(before)}
           />
@@ -368,6 +405,7 @@ export function InboxList(
 }
 
 type ItemsProps = ListProps & {
+  displayed?: ReturnType<typeof inboxRuns>;
   rowRef?: ReturnType<typeof useRowFocus>["rowRef"];
   name: string;
   /** Gets the items below the last one. */
@@ -382,11 +420,14 @@ function Items(props: ItemsProps) {
   return (
     <>
       <Rows name={props.name}>
-        {view.rows.map((row) => (
+        {(
+          props.displayed ?? view.rows.map((row) => ({ row, run: undefined }))
+        ).map(({ row, run }) => (
           <Item
             key={row.id}
             ref={props.rowRef?.(row.id)}
             row={row}
+            run={run}
             base={base}
             where={whereIs(row, props.channels, props.conversations)}
             send={() => api.setDone(row.id, !row.done)}
@@ -410,6 +451,7 @@ function Items(props: ItemsProps) {
 }
 
 type ItemProps = {
+  run?: MyRun;
   ref?: React.Ref<HTMLLIElement>;
   row: InboxRow;
   base: string;
@@ -418,7 +460,7 @@ type ItemProps = {
   onDone: () => void;
 };
 
-function Item({ ref, row, base, where, send, onDone }: ItemProps) {
+function Item({ ref, row, run, base, where, send, onDone }: ItemProps) {
   const { message, done, group } = row;
   const place = placeOf(row);
   const who = message && speakerOf(message).name;
@@ -439,9 +481,11 @@ function Item({ ref, row, base, where, send, onDone }: ItemProps) {
       when={
         <>
           {group && `${howMany(row)}, `}
-          <time dateTime={row.createdAt}>
-            {sentWhen(new Date(row.createdAt))}
-          </time>
+          {!run && (
+            <time dateTime={row.createdAt}>
+              {sentWhen(new Date(row.createdAt))}
+            </time>
+          )}
         </>
       }
       done={done}
@@ -494,6 +538,14 @@ function Item({ ref, row, base, where, send, onDone }: ItemProps) {
         </>
       }
     >
+      {run && (
+        <>
+          {run.question && (
+            <span className="ticket-asks">{showHidden(run.question)}</span>
+          )}
+          <RunFacts run={run} />
+        </>
+      )}
       {message && (
         <div className="message">
           {message.text ? (
