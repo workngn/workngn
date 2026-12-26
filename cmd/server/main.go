@@ -333,7 +333,12 @@ func serveOn(ctx context.Context, listener net.Listener, settings config.Config,
 	go checkOften(ctx, queue.Check, questions.Check, connections.Sweep)
 	go cleanUpHourly(ctx, hourlyTasks(pool, people, places, machines, log, uploads, queue)...)
 	requests := httpapi.New(pool, people, places, channels.New(pool, log), messages.New(pool, log), uploads, export.New(pool, uploads), projects.New(pool, log), tickets.New(pool, log, queue), queue, questions, machines, agents.New(pool, log, machines), skills.New(pool, log), services, connections, log, buildinfo.Version, cmp.Or(settings.SourceURL, buildinfo.Source()), settings.TrustedProxies)
-	handler, err := page.Handler(web.Built(), requests)
+	var handler http.Handler
+	if settings.PreviousPublicURL != "" {
+		handler, err = page.AfterMove(web.Built(), requests, settings.PublicURL, settings.PreviousPublicURL, settings.TrustedProxies)
+	} else {
+		handler, err = page.Handler(web.Built(), requests)
+	}
 	if err != nil {
 		return err
 	}
@@ -356,6 +361,12 @@ func announce(ctx context.Context, people *accounts.Service, listener net.Listen
 	if setupCode != "" {
 		fmt.Fprintln(out, "Nobody has an account yet. Open this link to create the first one:", accounts.SetupLink(pageAddress(settings.PublicURL, listener.Addr()), setupCode))
 		fmt.Fprintln(out, "If the page asks for it, this is the code. Setup code for the first person:", setupCode)
+	}
+	if settings.PublicURL != "" {
+		fmt.Fprintln(out, "Open Workngn at PUBLIC_URL:", settings.PublicURL)
+	}
+	if settings.Mail.Server != "" {
+		fmt.Fprintln(out, "Forgotten password links now go by email. Check MAIL_SERVER and MAIL_FROM if they don't arrive.")
 	}
 	return nil
 }

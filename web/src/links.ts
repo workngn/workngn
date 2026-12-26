@@ -53,21 +53,28 @@ export function cleanAddress(path: string) {
   );
 }
 
-/**
- * An address copied in the Mac app keeps its workspace ID after a move. Only
- * the four local app addresses can stand for an old origin.
- */
+/** Links from the four local Mac app addresses, and from the address before the server moved, stay in their workspace. */
 function workspaceUrl(address: string, origin: string, base: string) {
   const url = URL.parse(address);
   if (!url || url.username || url.password) return undefined;
   const fromMac = /^http:\/\/127\.0\.0\.1:847[0-3]$/.test(url.origin);
-  if (url.origin !== origin && !fromMac) return undefined;
+  if (url.origin !== origin && !fromMac && url.origin !== previousOrigin())
+    return undefined;
   if (url.pathname === base || url.pathname.startsWith(`${base}/`)) return url;
 }
 
 export function workspacePath(address: string, origin: string, base: string) {
   const url = workspaceUrl(address, origin, base);
   return url && url.pathname + url.search + url.hash;
+}
+
+/** Where the server was before, if whoever runs it has said so in PREVIOUS_PUBLIC_URL. */
+export function previousOrigin() {
+  if (typeof document === "undefined") return;
+  const address = document.querySelector<HTMLMetaElement>(
+    'meta[name="previous-public-url"]',
+  )?.content;
+  return address && URL.parse(address)?.origin;
 }
 
 /** Reads an address, if it leads to a message or a ticket of this very workspace. */

@@ -205,10 +205,15 @@ func webPage(text []byte) bool {
 	return http.DetectContentType(bytes.TrimSpace(text)) == "text/html; charset=utf-8"
 }
 
+var errMoved = networkAdvice("check the new address with the server owner. If it changed, stop the runner with Ctrl+C and disconnect the computer in Workngn, then run " + ProgramName() + " disconnect and " + ProgramName() + " connect <new address>")
+
 // refused turns an answer that we didn't want into an error.
 func refused(status int, text []byte) error {
 	if status == http.StatusProxyAuthRequired {
 		return proxyLogin
+	}
+	if status == http.StatusMisdirectedRequest {
+		return errMoved
 	}
 	if status >= 300 && status < 400 {
 		return networkAdvice("the server sends us to another address. Open a browser to sign in to the network or check the server address")
