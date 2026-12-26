@@ -49,6 +49,9 @@ func Pretend() string {
 	return may
 }
 
+// IsReal says whether this program may start real tools. Any other one also has no reason to reach an AI company.
+func IsReal() bool { return may == anything && !testing.Testing() }
+
 // AllowReal is for a program that a person starts by hand, after their own yes. In a test of Go, it
 // changes nothing.
 func AllowReal() { may = anything }

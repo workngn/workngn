@@ -184,7 +184,10 @@ export function runWords(
           toolNames.claude,
           toolNames[run.tool ?? "claude"],
         ) ??
-        (run.detail || "We don't know why.")
+        (run.detail ||
+          (run.reason === "no-start"
+            ? "It didn't start. The program on its computer says why."
+            : "We don't know why."))
       );
   }
 }
@@ -355,6 +358,8 @@ const reasons: Record<string, string> = {
     "It didn't start, because its computer couldn't get the agent's skills. The program there says why.",
   "no-secrets":
     "It didn't start, because its computer couldn't get the agent's secrets. The program there says why.",
+  "no-key":
+    "It didn't start, because there's no API key for Claude Code on its computer. The program there says what to do.",
   "own-workngn":
     "It didn't start, because its computer has a Workngn of its own, and nothing would keep the agent's coding tool away from its messages. Agents can't work there yet.",
   "copy-changed":

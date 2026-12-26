@@ -244,7 +244,7 @@ function claudeLine(
       };
     case "needsPackages":
       return {
-        text: "Agents need two more system packages: bubblewrap and socat. Install them on the computer.",
+        text: "Agents need more programs there. On Linux: bubblewrap and socat. On a Mac with a Workngn of its own: Node and Sandbox Runtime 0.0.84. Install them on the computer.",
       };
     case "unsupported":
       return {

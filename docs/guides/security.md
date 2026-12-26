@@ -98,6 +98,7 @@ Nothing that people upload runs in the page. Only PNG, JPEG, GIF and WebP pictur
 - **No command without permission.** A command that the computer's rules don't permit is refused. The owner of the computer can choose to be asked instead, and then nobody else can say yes, not even an owner of the workspace.
 - **A yes before every start.** The person is asked which agent, on whose computer, and for how long and how much money at most.
 - **Limits.** Without a change, a run stops after 60 minutes or an estimated US$10, and all runs on a computer together at an estimated US$50 a day. The computer's owner can change this on the computer, up to 240 minutes, US$50 for a run and US$200 a day. The computer counts this itself.
+- **Beside a Workngn on the same Mac,** Claude Code and its commands work in a closed area. The messages there stay closed to them. [Workngn on your own computer](/docs/own-computer/) says what this area holds and what it doesn't.
 - **The API key for the coding tool stays on the computer.** Agents need one, and every run costs money on it. It's sent only to the AI company, never to your server.
 
 What does leave the computer: the log of a run, which can include source code, goes to your server, so that people can follow along. So does the project's `CLAUDE.md` or `AGENTS.md`, and the changed lines if the owner of the computer allows it. Everyone who can see the ticket can read them. Known forms of keys are hidden, but that can't catch everything.

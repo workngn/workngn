@@ -162,10 +162,15 @@ func (r *answerer) answer(ctx context.Context, ask asking) (got chatAnswer, err 
 	if err := r.mayUse(api.ToolClaude); err != nil { // disconnected just now, because copying can take a while
 		return got, noAnswer{"off", err}
 	}
-	run, err := tool.Start(r.claude(), tool.Job{
+	coding := r.claude()
+	key, err := r.keyFor(ctx, coding)
+	if err != nil {
+		return got, noAnswer{"no-start", err}
+	}
+	run, err := tool.Start(coding, tool.Job{
 		Program: r.pretend, Helper: []string{self, HelperCommand}, Run: ask.ID, Session: newUUID(), OnlyReads: true,
 		Folder: own, Copy: made.Folder, Temp: made.Temp, Closed: r.closedFor(made.Closed),
-		Instructions: instructions, Task: task, Time: answerTime, Budget: answerCost, Secrets: []string{r.key.reveal()},
+		Instructions: instructions, Task: task, Time: answerTime, Budget: answerCost, APIKey: key, Secrets: []string{r.key.reveal()},
 	})
 	if err != nil {
 		got.Known = !tool.PerhapsStarted(err)

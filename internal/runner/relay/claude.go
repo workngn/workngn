@@ -19,7 +19,7 @@ import (
 )
 
 // claude is the format of Anthropic. It checks that a conversation comes back exactly as it was, so messages and
-// tools aren't written anew here, as they are for the others. What we don't know is refused. Nothing starts Claude Code with it yet.
+// tools aren't written anew here, as they are for the others. What we don't know is refused.
 type claude struct{}
 
 const claudePath = "/v1/messages"
@@ -127,7 +127,7 @@ func (claude) request(to Service, body []byte) (Service, []byte, error) {
 		}
 	}
 	if length > mostText {
-		return to, nil, errors.New("too much text")
+		return to, nil, errTooLong
 	}
 	body, err := json.Marshal(send)
 	return to, body, err

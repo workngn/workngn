@@ -16,6 +16,7 @@ var (
 	errPicture = errors.New("a picture must be part of the request, not an address")
 	// Not all companies say what a picture costs at most. Our settings for the coding tools don't offer pictures either.
 	errPaidPicture = errors.New("nobody can say before what a picture will cost with this AI service, so it could pass the cost limit. Describe to the agent what is on it")
+	errTooLong     = errors.New("the conversation is too long. Start the agent again with a smaller task")
 	errContent     = errors.New("a message can only have texts and pictures")
 	errTool        = errors.New("only tools of the type function are allowed, not the AI service's own")
 	errShape       = errors.New("this isn't a request that we know")

@@ -3,6 +3,7 @@
 package runner
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -10,6 +11,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -20,6 +22,7 @@ import (
 	"workbench/internal/runner/codex/codextest"
 	"workbench/internal/runner/kimi/kimitest"
 	"workbench/internal/runner/opencode/opencodetest"
+	"workbench/internal/runner/srt"
 )
 
 // The test program also plays the helper, Git and Claude Code. The name says which, and how it behaves.
@@ -38,6 +41,15 @@ func TestMain(m *testing.M) {
 		os.Exit(opencodetest.Main(pretendOpenCode))
 	}
 	switch filepath.Base(os.Args[0]) {
+	case "srt":
+		fmt.Println(srt.Version)
+	case "node": // becomes the program that our script would start in the area, see srt.Beside
+		if strings.Contains(strings.Join(append(os.Environ(), os.Args...), "\n"), madeUpKey) {
+			fmt.Fprintln(os.Stderr, "a key is in the start settings")
+			os.Exit(97)
+		}
+		fmt.Fprintln(os.Stderr, syscall.Exec(os.Args[6], os.Args[6:], os.Environ()))
+		os.Exit(1)
 	case "git":
 		fmt.Println("git version 2.50.1")
 	case "old-git":
@@ -90,7 +102,7 @@ func (w *session) install(t *testing.T, git, claude string) {
 	}
 	folder := t.TempDir()
 	paths := map[string]string{}
-	for name, plays := range map[string]string{"git": git, "claude": claude} {
+	for name, plays := range map[string]string{"git": git, "claude": claude, "node": "node"} {
 		if plays == "" {
 			continue
 		}
@@ -98,6 +110,11 @@ func (w *session) install(t *testing.T, git, claude string) {
 		if err := os.Symlink(self, paths[name]); err != nil {
 			t.Fatal(err)
 		}
+	}
+	paths["srt"] = filepath.Join(folder, "srt") // Claude Code needs it and Node beside a Workngn
+	// Not a symbolic link, because its library is looked for where the program really lies.
+	if err := errors.Join(os.Link(self, paths["srt"]), os.WriteFile(filepath.Join(folder, "index.js"), nil, 0o600)); err != nil {
+		t.Fatal(err)
 	}
 	w.runner.Helper = []string{self, HelperCommand}
 	w.runner.find = func(name string) (string, error) {

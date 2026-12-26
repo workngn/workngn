@@ -58,7 +58,7 @@ const LongestInput = 100_000
 
 // From is the day on which the list below was compared with the companies' own pages:
 //
-//	Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
+//	Anthropic: https://platform.claude.com/docs/en/about-claude/pricing (compared again two days later)
 //	           https://platform.claude.com/docs/en/about-claude/model-deprecations (the names of the models)
 //	OpenAI:    https://developers.openai.com/api/docs/pricing
 //	Google:    https://aistudio.google.com/docs/pricing

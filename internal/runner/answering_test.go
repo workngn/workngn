@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -143,6 +144,24 @@ func TestAnAnswer(t *testing.T) {
 }
 
 // Without the owner's folder and branch, nothing starts and nothing counts.
+// Beside a Workngn on this same computer, an answer comes from our area too.
+func TestAnAnswerBesideAnOwnWorkngn(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("only a Mac can have one")
+	}
+	a, _, _ := canAnswer(t)
+	a.install(t, "git", "claude")
+	ownWorkngn(t, a.runner.home)
+	got, err := a.ask(t.Context(), answerID(9), question)
+	if err != nil || !strings.Contains(got.Text, "tools Read,Glob,Grep") || !got.Known {
+		t.Errorf("%+v %v", got, err)
+	}
+	if kept, _ := filepath.Glob(filepath.Join(a.runner.store.folder, "claude", "*")); len(kept) > 0 || there(filepath.Join(a.runner.home, ".claude")) {
+		t.Errorf("something of the answer stayed: %v", kept)
+	}
+	a.clean()
+}
+
 func TestNoAnswer(t *testing.T) {
 	a, project, _ := canAnswer(t)
 	refused := func(why string, id string, thread ...said) {

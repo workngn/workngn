@@ -50,6 +50,7 @@ type Relay struct {
 	unclear  bool         // a request broke, came without a count, or was longer than our prices hold
 	answered bool         // the model said something
 	over     bool         // no request goes out any more
+	problem  string       // why the last request got no answer, for people. Empty if it got one
 }
 
 // LongestAnswer is in tokens. Commands of the agent are held to it too.
@@ -155,6 +156,19 @@ func (r *Relay) Sum() (cost float64, known, answered bool) {
 	return float64(r.spent) / float64(prices.Dollar), !r.unclear, r.answered
 }
 
+// Problem says why the last request got no answer, and what helps. It's empty if there was one.
+func (r *Relay) Problem() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.problem
+}
+
+func (r *Relay) setProblem(text string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.problem = text
+}
+
 func (r *Relay) IsFull() bool   { return isClosed(r.Full) }
 func (r *Relay) IsBroken() bool { return isClosed(r.Broken) }
 
@@ -184,7 +198,7 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	}
 	to, body, err := format.request(r.service, body)
 	if err != nil {
-		r.answerNo(w, http.StatusBadRequest, "not_allowed", "The runner refused this request: "+err.Error())
+		r.refuseAsked(w, err.Error())
 		return
 	}
 	select {
@@ -204,7 +218,7 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	}
 	// The text of one request and its answer may pass the limit, because their length has an end. Pictures may not.
 	if to.Pictures > left {
-		r.answerNo(w, http.StatusBadRequest, "not_allowed", fmt.Sprintf("The runner refused this request: its pictures can cost up to US%s, and only US%s of this run's cost limit is left. Start the agent again with fewer pictures or a higher limit", to.Pictures.Up(), left.Down()))
+		r.refuseAsked(w, fmt.Sprintf("its pictures can cost up to US%s, and only US%s of this run's cost limit is left. Start the agent again with fewer pictures or a higher limit", to.Pictures.Up(), left.Down()))
 		return
 	}
 	r.pass(w, q, to, body)
@@ -232,6 +246,7 @@ func (r *Relay) pass(w http.ResponseWriter, came *http.Request, to Service, body
 		if connected.Load() { // otherwise nobody got the request
 			r.uncounted(to, len(body), 0)
 		}
+		r.setProblem("The runner couldn't reach the AI service. Check the internet connection of the agent's computer, then start the agent again.")
 		r.refuse(w, http.StatusBadGateway, "no_connection")
 		return
 	}
@@ -251,12 +266,17 @@ func (r *Relay) pass(w http.ResponseWriter, came *http.Request, to Service, body
 				}
 			}
 		}
+		if status == http.StatusUnauthorized {
+			r.setProblem("The AI service didn't accept the API key on the agent's computer. Save another one there, then start the agent again.")
+		} else {
+			r.setProblem("") // the coding tool says it itself
+		}
 		code, message := format.no(answer.StatusCode, answer.Body, key)
 		r.answerNo(w, status, code, message)
 		return
 	}
 	r.mu.Lock()
-	r.answered = true
+	r.answered, r.problem = true, ""
 	r.mu.Unlock()
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.WriteHeader(http.StatusOK)
@@ -337,6 +357,17 @@ func (r *Relay) look() {
 
 func saidNo(code string) string {
 	return "The AI service said no: " + strings.ReplaceAll(code, "_", " ")
+}
+
+// refuseAsked refuses a request for what is in it. Why has a second sentence if people can do something about it.
+func (r *Relay) refuseAsked(w http.ResponseWriter, why string) {
+	message := "The runner refused this request: " + why
+	if strings.Contains(why, ". ") {
+		r.setProblem(message + ".")
+	} else {
+		r.setProblem(message + ". Update Workngn on the agent's computer, then start the agent again.")
+	}
+	r.answerNo(w, http.StatusBadRequest, "not_allowed", message)
 }
 
 func (r *Relay) refuse(w http.ResponseWriter, status int, code string) {

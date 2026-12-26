@@ -7,7 +7,9 @@ import (
 	"strings"
 
 	"workbench/internal/api"
+	"workbench/internal/runner/apikey"
 	"workbench/internal/runner/area"
+	"workbench/internal/runner/claude"
 	"workbench/internal/runner/codex"
 	"workbench/internal/runner/kimi"
 	"workbench/internal/runner/opencode"
@@ -37,18 +39,23 @@ func (r *Runner) codingTools() []api.CodingTool {
 	return all
 }
 
-// besideOwn says whether there is a Workngn on this same computer, or whether we can't tell. Beside one, a coding tool
-// that closes itself off doesn't start, see area.Its.
+// besideOwn says whether there is a Workngn on this same computer, or whether we can't tell. Beside one, only
+// the tools start that work in an area of ours, see besideOwnToo.
 func (r *Runner) besideOwn() bool {
 	local, err := area.Find(r.home)
 	return local != nil || err != nil
+}
+
+// besideOwnToo says whether we have an area for a tool, which keeps it away from a Workngn on this same computer.
+func besideOwnToo(name api.CodingTool) bool {
+	return name == api.ToolClaude || name == api.ToolOpenCode
 }
 
 // startsHere are the coding tools that can start on this computer now. A Workngn can come and go meanwhile.
 func (r *Runner) startsHere() []api.CodingTool {
 	all := r.codingTools()
 	if r.besideOwn() {
-		all = slices.DeleteFunc(all, func(one api.CodingTool) bool { return one != api.ToolOpenCode })
+		all = slices.DeleteFunc(all, func(one api.CodingTool) bool { return !besideOwnToo(one) })
 	}
 	return all
 }
@@ -101,6 +108,26 @@ func noAIService() error {
 // OpenAI. The key in company_key.go is only for OpenCode so far.
 const madeUpKey = "pretend-key-that-opens-nothing"
 
+// noKey is why a run with Claude Code has no key.
+type noKey struct{ error }
+
+// keyForClaude returns the key for a run in our area. A program for tests, which can't reach the company, takes one that
+// opens nothing.
+func (r *Runner) keyForClaude(ctx context.Context) (string, error) {
+	if r.keys == nil && !tool.IsReal() {
+		r.usedKeys.add(madeUpKey)
+		return madeUpKey, nil
+	}
+	key, err := r.APIKey(ctx)
+	switch {
+	case errors.Is(err, apikey.ErrNoPlace):
+		return "", noKey{errNoPlace}
+	case errors.Is(err, apikey.ErrNoKey):
+		return "", noKey{errors.New("there is no API key for Claude Code yet. To save one, run: " + ProgramName() + " key")}
+	}
+	return key, err
+}
+
 // keyFor returns the key that a run with this tool needs, or nil. A company gets only a key of its own, and a program on
 // this computer gets none. Without the right key, nothing starts.
 func (r *Runner) keyFor(ctx context.Context, coding tool.Tool) (func() string, error) {
@@ -121,6 +148,14 @@ func (r *Runner) keyFor(ctx context.Context, coding tool.Tool) (func() string, e
 	case kimi.Tool:
 		var err error
 		if key, err = r.keyForKimi(ctx); err != nil {
+			return nil, err
+		}
+	case claude.Tool:
+		if !r.besideOwn() { // it signs in by itself
+			return nil, nil
+		}
+		var err error
+		if key, err = r.keyForClaude(ctx); err != nil {
 			return nil, err
 		}
 	default:

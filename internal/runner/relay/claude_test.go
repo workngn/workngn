@@ -224,6 +224,9 @@ func TestClaudePictures(t *testing.T) {
 			if status != test.want || status == 400 && (asked != 1 || !strings.Contains(text, "limit") || strings.Contains(text, "%!")) {
 				t.Errorf("%d %s, %d requests", status, text[:min(len(text), 400)], asked)
 			}
+			if problem := r.Problem(); (problem != "") != (status == 400) || len(problem) > 300 || status == 400 && !strings.Contains(problem, " the agent ") {
+				t.Errorf("people read %q", problem)
+			}
 		})
 	}
 	// Haiku 5.5 costs five times as much beside a long text.

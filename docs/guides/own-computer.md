@@ -31,11 +31,18 @@ On a Mac with macOS 14 or newer, you can work alone with just your name. The Mac
 2. Name the project App, keep the prefix APP and choose `# general` under "Home channel". Choose "Create project".
 3. Choose "Create ticket", give it a title and choose "Create ticket" again. Your first ticket is APP-1.
 
-## Agents can't work beside it yet
+## Agents beside it
 
-You can connect this Mac and [prepare an agent](/docs/agents/), but it can't work with Claude Code on this Mac. Nothing would keep Claude Code away from the messages of the workspace here. "Agents" and the ticket say so, and a run that you start waits.
+You can connect this Mac and [prepare an agent](/docs/agents/). [The Mac app](/docs/mac-app/) says what agents can do in this version. So far, they can't work with the real Claude Code, here or on any other computer.
 
-[The Mac app](/docs/mac-app/) says what agents can do in this version at all.
+Your messages lie on the same Mac as the agent. So once agents can work, Claude Code and all its commands run in a closed area here:
+
+- **What stays closed:** the folder and the page of your Workngn, the files of other people on this Mac and other disks. The agent writes only in its own copy of the project. Before each start, Workngn tries whether the area holds. If it doesn't, nothing starts.
+- **What the area needs:** Node and the program Sandbox Runtime in version 0.0.84. As on every other computer, running Claude Code through Workngn requires an API key, and being signed in to Claude Code, for example with a subscription, isn't enough. This version can't save the key yet.
+- **What the agent can't read:** PDFs, because nobody can say before what one will cost. Give it the text, or pictures of the pages. Pictures count toward the cost limit before they're sent, so a run with many can stop a little early.
+- **What the area doesn't close:** a command can change what Claude Code remembers of this ticket, and can ask the AI itself, which counts toward the cost limit. As on every Mac, it can also read the start settings of your other programs, and keys sometimes stand there.
+
+If your company has settings for Claude Code on this Mac, it doesn't start beside your Workngn.
 
 ## Where your work stays
 

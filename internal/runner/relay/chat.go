@@ -155,7 +155,7 @@ func (s Service) request(body []byte) ([]byte, error) {
 		return nil, errPaidPicture
 	}
 	if textIn(send) > mostText {
-		return nil, errors.New("too much text")
+		return nil, errTooLong
 	}
 	most := int64(LongestAnswer)
 	for _, name := range answerLimits {
