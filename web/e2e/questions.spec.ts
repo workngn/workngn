@@ -430,11 +430,13 @@ test("confirming a reply returns to it unless Ana moved on", {
     const text = name === "Send to Claude" ? "Check both" : "Use the newest";
     await box.fill(text);
     await box.press("Enter");
-    const reply = thread(ana).getByRole("listitem").filter({ hasText: text });
+    // Once Claude has its answer, the question shows the same words.
+    const own = { hasText: text, hasNotText: "Claude has a question" };
+    const reply = thread(ana).getByRole("listitem").filter(own);
     if (name === "Use as answer") {
       await other
         .getByRole("listitem")
-        .filter({ hasText: text })
+        .filter(own)
         .getByRole("button", { name })
         .press("Enter");
       await draft.focus();
