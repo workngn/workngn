@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { Link } from "react-router";
-import { moved, newestOf } from "./accept";
+import { canTalk, moved, newestOf } from "./accept";
 import { type Agent, usableAgents } from "./agents";
 import { needsYes } from "./asking";
 import { Card, Question, SendButton } from "./design";
@@ -15,7 +15,6 @@ import type { Live } from "./live";
 import { type Message, newId, type Thread } from "./messages";
 import { toBox } from "./naming";
 import { answeredWords, isAbout, openQuestion } from "./questions";
-import { canTalk } from "./RunDecision";
 import { Exact, QuestionText } from "./RunQuestion";
 import { placeOfComments } from "./runWords";
 import { showHidden } from "./showHidden";

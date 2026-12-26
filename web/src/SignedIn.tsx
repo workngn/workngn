@@ -17,17 +17,14 @@ import {
   useParams,
 } from "react-router";
 import { afterNaming, firstPage, startPage } from "./arrival";
-import { ConfirmEmail } from "./ConfirmEmail";
-import { DeleteAccount } from "./DeleteAccount";
 import { LoadingLines } from "./design";
 import { Frame, usePhoneMenu } from "./Frame";
 import { focusOn } from "./focus";
 import { JoinAsMyself } from "./JoinPages";
 import { KeptText } from "./KeptText";
-import { NamePage } from "./NamePage";
+import { loadPage, useIdlePages } from "./loadPage";
 import { NotLoaded } from "./NotLoaded";
 import { openLeftOutboxes } from "./openOutbox";
-import { PasswordPage } from "./PasswordPage";
 import { Home, NotFound } from "./pages";
 import { HomeSwitcher } from "./QuickSwitcher";
 import { remembered } from "./remembered";
@@ -41,6 +38,17 @@ import {
   type ListResult,
   type Workspace,
 } from "./workspaces";
+
+const PasswordPage = loadPage(() =>
+  import("./PasswordPage").then((m) => m.PasswordPage),
+);
+const NamePage = loadPage(() => import("./NamePage").then((m) => m.NamePage));
+const DeleteAccount = loadPage(() =>
+  import("./DeleteAccount").then((m) => m.DeleteAccount),
+);
+const ConfirmEmail = loadPage(() =>
+  import("./ConfirmEmail").then((m) => m.ConfirmEmail),
+);
 
 type Props = {
   account: Account;
@@ -57,6 +65,7 @@ const isProblem = (result: ListResult) => !result.ok;
 
 /** Everything a signed-in person sees. It keeps the list of their workspaces. */
 export function SignedIn({ account, session, unsaved, ...props }: Props) {
+  useIdlePages();
   const navigate = useNavigate();
   // An answer can come so late that someone else is signed in. It must not sign them out.
   const onSessionEnded = useCallback(
@@ -84,6 +93,7 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
   const unsent = useMemo<Unsent>(
     () => ({
       isEmpty: unsaved.isEmpty,
+      canReload: unsaved.canReload,
       beforeBreak() {
         const keep = unsaved.beforeBreak();
         return () => {

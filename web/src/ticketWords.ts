@@ -77,3 +77,6 @@ export const whoReads = (
           ? `Only the people in #${channel.name} can read it.`
           : `Everyone who can see #${channel.name} can read it.`
       }`;
+
+export const addressOf = (base: string, ticket: Ticket) =>
+  `${base}/${ticketPath(ticket.projectId, ticket.id)}`;

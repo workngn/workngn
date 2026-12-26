@@ -8,22 +8,12 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
-import { CreateAgent, EditAgent } from "./AgentForm";
-import { AgentPage } from "./AgentPage";
-import { AgentsPage } from "./AgentsPage";
-import { AIHelpPage } from "./AIHelpPage";
 import { useChosen } from "./AIKinds";
 import { AINotice } from "./AINotice";
 import { createAgents } from "./agents";
 import { createAgentsToAsk } from "./agentsToAsk";
 import { type AI, type AIKind, createAI } from "./ai";
-import { BoardPage } from "./BoardPage";
-import { ChangesPage } from "./ChangesPage";
 import { ChannelLinks } from "./ChannelLinks";
-import { BrowseChannels, ChannelPage } from "./ChannelPages";
-import { ComputersPage } from "./ComputersPage";
-import { ConnectComputer } from "./ConnectComputer";
-import { ConnectedToolsPage } from "./ConnectedToolsPage";
 import {
   type Channel,
   type ChannelList,
@@ -32,7 +22,6 @@ import {
 } from "./channels";
 import { createComputers } from "./computers";
 import { DirectLinks } from "./DirectLinks";
-import { ConversationPage, DirectPage } from "./DirectPages";
 import { LoadingLines, PictureConnection, SideList } from "./design";
 import {
   type ConversationList,
@@ -40,49 +29,42 @@ import {
   isKnown,
   newestFirst,
 } from "./direct";
-import { ExamplePage } from "./ExamplePage";
 import { FilesContext, filesAt } from "./files";
-import { DoneInboxPage, InboxLink, InboxPage } from "./InboxPage";
+import { InboxLink } from "./InboxLink";
 import { InboxStrip } from "./InboxStrip";
-import { InvitePage } from "./InvitePage";
-import { isLocal } from "./InvitePeople";
 import { type InboxState, readInbox } from "./inbox";
+import { isLocal } from "./invitations";
 import { Confirmations } from "./JustArrived";
+import { RunTextsContext } from "./keptRunTexts";
 import { createLinked, createLinks } from "./links";
 import { createLive, type Live } from "./live";
-import { MembersPage } from "./MembersPage";
+import { loadPage } from "./loadPage";
 import { MenuHeading, useMenuGroups } from "./MenuHeading";
 import { personChat } from "./MessagePerson";
-import { MyWorkRoute } from "./MyWorkPage";
 import { createMembers, type MemberList } from "./members";
 import { createMessages } from "./messages";
-import { NoticesPage, PauseLink } from "./NoticesPage";
 import { NotLoaded } from "./NotLoaded";
 import { createNoticeChoice, type NoticeChoice, readChoice } from "./notices";
 import { OnlyOwners } from "./OnlyOwners";
 import { openOutbox } from "./openOutbox";
+import { PauseLink } from "./PauseLink";
 import { LinksContext } from "./PlaceLink";
-import { AllProjects, homeOf, ProjectPage } from "./ProjectPages";
 import { NotFound } from "./pages";
 import { createChannelPeople } from "./people";
+import { homeOf } from "./projects";
 import { useJump, WorkspaceSwitcher } from "./QuickSwitcher";
-import { RunTextsContext } from "./RunTalk";
 import { remembered } from "./remembered";
 import { SafetyNet } from "./SafetyNet";
-import { SearchField, SearchPage } from "./SearchPage";
+import { SearchField } from "./SearchField";
 import { SideLink } from "./SideLink";
-import { CreateSkill, EditSkill } from "./SkillForm";
-import { SkillImport } from "./SkillImport";
-import { SkillPage } from "./SkillPage";
-import { SkillsPage } from "./SkillsPage";
 import { createSkills } from "./skills";
 import { createSummaries } from "./summaries";
 import type { SummaryHelp } from "./ThreadSummary";
-import { addressOf, TicketPage } from "./TicketPages";
 import { TicketCardsContext } from "./TicketText";
 import { createTicketCards } from "./ticketCards";
 import { createTicketLinks } from "./ticketLinks";
 import { createTickets, type Ticket } from "./tickets";
+import { addressOf } from "./ticketWords";
 import { createMarks, createUnread } from "./unread";
 import type { Own } from "./unsaved";
 import { Alone } from "./useAlone";
@@ -92,10 +74,103 @@ import { useMissedDrops } from "./useMissedDrops";
 import { useNotices } from "./useNotices";
 import { useProjects } from "./useProjects";
 import { useReturn } from "./useReturn";
-import { WorkspaceSettings } from "./WorkspaceSettings";
 import { WorkspaceName, WorkspaceTitle } from "./WorkspaceTitle";
 import { channelReach, createWhoToName, WhoToNameContext } from "./whoToName";
 import type { Workspace, Workspaces } from "./workspaces";
+
+const CreateAgent = loadPage(() =>
+  import("./AgentForm").then((m) => m.CreateAgent),
+);
+const EditAgent = loadPage(() =>
+  import("./AgentForm").then((m) => m.EditAgent),
+);
+const AgentPage = loadPage(() =>
+  import("./AgentPage").then((m) => m.AgentPage),
+);
+const AgentsPage = loadPage(() =>
+  import("./AgentsPage").then((m) => m.AgentsPage),
+);
+const AIHelpPage = loadPage(() =>
+  import("./AIHelpPage").then((m) => m.AIHelpPage),
+);
+const BoardPage = loadPage(() =>
+  import("./BoardPage").then((m) => m.BoardPage),
+);
+const ChangesPage = loadPage(() =>
+  import("./ChangesPage").then((m) => m.ChangesPage),
+);
+const BrowseChannels = loadPage(() =>
+  import("./ChannelPages").then((m) => m.BrowseChannels),
+);
+const ChannelPage = loadPage(() =>
+  import("./ChannelPages").then((m) => m.ChannelPage),
+);
+const ComputersPage = loadPage(() =>
+  import("./ComputersPage").then((m) => m.ComputersPage),
+);
+const ConnectComputer = loadPage(() =>
+  import("./ConnectComputer").then((m) => m.ConnectComputer),
+);
+const ConnectedToolsPage = loadPage(() =>
+  import("./ConnectedToolsPage").then((m) => m.ConnectedToolsPage),
+);
+const ConversationPage = loadPage(() =>
+  import("./DirectPages").then((m) => m.ConversationPage),
+);
+const DirectPage = loadPage(() =>
+  import("./DirectPages").then((m) => m.DirectPage),
+);
+const ExamplePage = loadPage(() =>
+  import("./ExamplePage").then((m) => m.ExamplePage),
+);
+const DoneInboxPage = loadPage(() =>
+  import("./InboxPage").then((m) => m.DoneInboxPage),
+);
+const InboxPage = loadPage(() =>
+  import("./InboxPage").then((m) => m.InboxPage),
+);
+const InvitePage = loadPage(() =>
+  import("./InvitePage").then((m) => m.InvitePage),
+);
+const MembersPage = loadPage(() =>
+  import("./MembersPage").then((m) => m.MembersPage),
+);
+const MyWorkRoute = loadPage(() =>
+  import("./MyWorkPage").then((m) => m.MyWorkRoute),
+);
+const NoticesPage = loadPage(() =>
+  import("./NoticesPage").then((m) => m.NoticesPage),
+);
+const AllProjects = loadPage(() =>
+  import("./ProjectPages").then((m) => m.AllProjects),
+);
+const ProjectPage = loadPage(() =>
+  import("./ProjectPages").then((m) => m.ProjectPage),
+);
+const SearchPage = loadPage(() =>
+  import("./SearchPage").then((m) => m.SearchPage),
+);
+const CreateSkill = loadPage(() =>
+  import("./SkillForm").then((m) => m.CreateSkill),
+);
+const EditSkill = loadPage(() =>
+  import("./SkillForm").then((m) => m.EditSkill),
+);
+const SkillImport = loadPage(() =>
+  import("./SkillImport").then((m) => m.SkillImport),
+);
+const SkillPage = loadPage(() =>
+  import("./SkillPage").then((m) => m.SkillPage),
+);
+const SkillsPage = loadPage(() =>
+  import("./SkillsPage").then((m) => m.SkillsPage),
+);
+const TicketPage = loadPage(() =>
+  import("./TicketPages").then((m) => m.TicketPage),
+);
+const WorkspaceSettings = loadPage(() =>
+  import("./WorkspaceSettings").then((m) => m.WorkspaceSettings),
+);
 
 type Props = {
   accountId: string;

@@ -26,7 +26,6 @@ import {
   SideList,
   Wordmark,
 } from "./design";
-import { exampleName } from "./ExamplePage";
 import { loadHealth } from "./health";
 import { oldSince, oldText, watchOld } from "./lastSeen";
 import { namedPlace, newsOf } from "./menuFacts";
@@ -37,7 +36,7 @@ import { SideLink } from "./SideLink";
 import type { Account, Session } from "./session";
 import { useHealth } from "./useHealth";
 import { createVersionNotice, staleText, watchStale } from "./versionNotice";
-import type { Workspace } from "./workspaces";
+import { exampleName, type Workspace } from "./workspaces";
 
 // Moving between workspaces can mount a new frame without reloading the page.
 const notice = createVersionNotice();

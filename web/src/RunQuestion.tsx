@@ -27,7 +27,7 @@ import {
 } from "./design";
 import { excess } from "./excess";
 import { focusOn, onFocusLost } from "./focus";
-import { choiceOf } from "./keptRunTexts";
+import { choiceOf, RunTextsContext } from "./keptRunTexts";
 import {
   answerFrom,
   decidedWords,
@@ -36,7 +36,6 @@ import {
   timeLeft,
   whoDecides,
 } from "./questions";
-import { RunTextsContext } from "./RunTalk";
 import { showHidden, unusualSigns } from "./showHidden";
 import type { Run, Tickets } from "./tickets";
 import { useAlone } from "./useAlone";

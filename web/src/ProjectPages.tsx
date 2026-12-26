@@ -50,7 +50,12 @@ import {
   type Typed,
 } from "./projectChanges";
 import { projectPrefix } from "./projectPrefix";
-import type { Project, ProjectList, Projects } from "./projects";
+import {
+  homeOf,
+  type Project,
+  type ProjectList,
+  type Projects,
+} from "./projects";
 import { RowLink } from "./RowLink";
 import type { Owner } from "./remembered";
 import { ProjectLabels } from "./TicketLabels";
@@ -674,9 +679,4 @@ function LoadProblem({ result }: Pick<Props, "result">) {
   return (
     <CantShow title="The projects can't be shown" message={result.message} />
   );
-}
-
-/** The project's home, unless the list of channels is a moment behind. */
-export function homeOf(project: Project, channels: Channel[]) {
-  return channels.find((channel) => channel.id === project.homeChannelId);
 }

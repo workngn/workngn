@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import type { Channel } from "./channels";
@@ -7,7 +7,6 @@ import {
   Button,
   EmptyState,
   Icon,
-  NeedsYouCount,
   PersonSign,
   InboxRow as Row,
   InboxList as Rows,
@@ -17,9 +16,9 @@ import {
 import type { Conversation } from "./direct";
 import { FormattedText } from "./FormattedText";
 import { focusOn } from "./focus";
+import { useInbox } from "./InboxLink";
 import {
   addEarlier,
-  createInbox,
   fileNames,
   firstOf,
   type Inbox,
@@ -46,7 +45,6 @@ import { speakerOf } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
 import { RunFacts } from "./RunFacts";
 import { placeOfRun } from "./runWords";
-import { SideLink } from "./SideLink";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import type { MyRun, MyRunList, Tickets } from "./tickets";
@@ -57,6 +55,8 @@ import { useListPlace, useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
 import { useNothingWaits, WorkspaceTitle } from "./WorkspaceTitle";
 import "./inbox.css";
+
+export { InboxLink } from "./InboxLink";
 
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
@@ -71,19 +71,6 @@ type Props = {
 };
 
 const isProblem = (view: InboxView) => !view.ok;
-
-type Who = Pick<Props, "workspaceId" | "accountId" | "onSessionEnded">;
-export const useInbox = ({ workspaceId, accountId, onSessionEnded }: Who) =>
-  useMemo(
-    () =>
-      createInbox(
-        window.location.origin,
-        workspaceId,
-        accountId,
-        onSessionEnded,
-      ),
-    [workspaceId, accountId, onSessionEnded],
-  );
 
 // The open list already reloads on changes. Rows kept for Undo and the Done
 // page need their own check because the open list can't say whether they still exist.
@@ -256,18 +243,6 @@ export function DoneInboxPage(props: Omit<Props, "mark">) {
         </>
       )}
     </div>
-  );
-}
-
-/** Leads to the inbox, with the number of open items. */
-export function InboxLink(props: { base: string; open: number | undefined }) {
-  return (
-    <SideLink
-      to={`${props.base}/inbox`}
-      count={<NeedsYouCount count={props.open ?? 0} />}
-    >
-      Inbox
-    </SideLink>
   );
 }
 

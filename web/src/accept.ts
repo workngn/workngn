@@ -156,3 +156,7 @@ export function whereWords(run: Run, me: string): string {
       : "To merge it, do this in the project's folder there:";
   return `${place} ${who}`;
 }
+
+/** Comments help as long as the agent could still get them. */
+export const canTalk = (run: Run, newest: boolean) =>
+  newest && run.endedAt !== undefined && !run.accepted;

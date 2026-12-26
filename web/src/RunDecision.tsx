@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import {
+  canTalk,
   mayAccept,
   mayContinue,
   mergeWords,
@@ -259,10 +260,7 @@ function TalkOnTicket(
   );
 }
 
-/** Comments help as long as the agent could still get them. */
-export const canTalk = (run: Run, newest: boolean) =>
-  newest && run.endedAt !== undefined && !run.accepted;
-
+export { canTalk } from "./accept";
 export const hasUnsent = (comments: RunComment[]) =>
   comments.some((one) => one.sentWith === undefined);
 

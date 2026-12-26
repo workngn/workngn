@@ -88,6 +88,7 @@ import {
   type Tickets,
 } from "./tickets";
 import {
+  addressOf,
   assigneeWords,
   lacksWorker,
   statusWords,
@@ -137,11 +138,9 @@ export const needsAttention = (
   </Label>
 );
 
+export { addressOf };
 export const nameOf = (project: Project, ticket: Ticket) =>
   ticketNumber(project.prefix, ticket.number);
-export const addressOf = (base: string, ticket: Ticket) =>
-  `${base}/${ticketPath(ticket.projectId, ticket.id)}`;
-
 const noRuns = (result: MyRunList) => !result.ok;
 
 /** Keep the recent tickets in place while asking for the rest. */
