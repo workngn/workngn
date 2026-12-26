@@ -187,6 +187,7 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
 /** What stands in the place of the question once there is nothing to send yet. */
 export const NothingToSend = ({ agent }: { agent: string }) => (
   <p className="changes-hint">
-    To send this back to {agent}, write a comment first.
+    To send this back to {agent}, write a comment first. For words from the
+    ticket's thread, choose “Add as a comment” there.
   </p>
 );

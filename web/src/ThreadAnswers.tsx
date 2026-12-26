@@ -1,14 +1,17 @@
 import { createContext, useContext, useEffect, useState } from "react";
+import { Link } from "react-router";
+import { moved, newestOf } from "./accept";
 import { type Agent, usableAgents } from "./agents";
 import { needsYes } from "./asking";
 import { Card, Question, SendButton } from "./design";
 import { focusOn, onFocusLost } from "./focus";
-import type { Message } from "./messages";
+import { type Message, newId } from "./messages";
 import { toBox } from "./naming";
 import { answeredWords, isAbout, openQuestion } from "./questions";
+import { canTalk } from "./RunDecision";
 import { Exact, QuestionText } from "./RunQuestion";
 import { showHidden } from "./showHidden";
-import type { Run, Tickets } from "./tickets";
+import type { Run, Status, Tickets } from "./tickets";
 import "./questions.css";
 
 /** What the thread of a ticket knows about the ticket's runs. */
@@ -17,6 +20,8 @@ type Context = {
   agents: Agent[];
   accountId: string;
   api: Tickets;
+  address: string; // of the ticket's page
+  status: Status;
   /** Loads the runs again. */
   onChange: () => void;
 };
@@ -112,6 +117,36 @@ export function SendToAgent(props: { message: Message; onOpen: () => void }) {
   );
 }
 
+/** The ended run that this message can be a comment on. No agent reads the thread after its end. */
+function useEndedRun(message: Message) {
+  const context = useContext(ThreadAnswersContext);
+  if (!context || !message.threadId || message.notice || message.deleted)
+    return undefined;
+  if (!message.text || message.answer) return undefined;
+  if (["done", "cancelled"].includes(context.status)) return undefined;
+  const run = newestOf(context.runs);
+  const agent = context.agents.find((one) => one.id === run?.agent.id);
+  // Without it, nobody can send the result back. An archived project has no agents here.
+  if (!agent || agent.archived) return undefined;
+  return run?.endedAt &&
+    !moved(run, agent) &&
+    run.work?.saved &&
+    canTalk(run, true) &&
+    Date.parse(message.sentAt) > Date.parse(run.endedAt)
+    ? { ...context, run }
+    : undefined;
+}
+
+/** In the actions of a message that was written after the agent had ended. */
+export function AddAsComment(props: { message: Message; onOpen: () => void }) {
+  if (!useEndedRun(props.message)) return null;
+  return (
+    <button type="button" onClick={props.onOpen}>
+      Add as a comment
+    </button>
+  );
+}
+
 function backToMessage(group: HTMLFieldSetElement | null) {
   const row = group?.closest<HTMLElement>(".message");
   return onFocusLost(group, () => focusOn(row));
@@ -176,6 +211,70 @@ export function SendQuestion(props: { message: Message; onClose: () => void }) {
           }}
         >
           Send to {name}
+        </SendButton>
+      )}
+    </Question>
+  );
+}
+
+/** Says that the agent doesn't know this message, and makes it a comment that it gets when it goes on. */
+export function CommentQuestion(props: {
+  message: Message;
+  onClose: () => void;
+}) {
+  const { message, onClose } = props;
+  const found = useEndedRun(message);
+  useCloseWhenGone(!!found, onClose);
+  const [id] = useState(newId); // trying again never makes two
+  const [added, setAdded] = useState(false);
+  if (!found) return null;
+  const { run, api, accountId, address } = found;
+  const { name } = run.agent;
+  const { text } = toBox(message.text, message.mentions);
+  const hasPage = run.work !== undefined && run.work.files > 0;
+  return (
+    <Question
+      key={added ? "added" : "asks"} // the focus then goes to its button
+      ref={backToMessage}
+      title={
+        added
+          ? "It's a comment on the result now"
+          : "Add this as a comment on the result?"
+      }
+      text={
+        added
+          ? `${name} gets it when somebody sends the result back or lets it continue.`
+          : `${name} has ended, and doesn't read this thread. It gets the comments on its result when it goes on.`
+      }
+      detail={
+        added ? (
+          hasPage && (
+            <Link to={`${address}/changes/${run.number}`}>
+              See the comments
+            </Link>
+          )
+        ) : (
+          <MessagePreview message={message} />
+        )
+      }
+      keep={added ? "Close" : "Don't add it"}
+      onKeep={onClose}
+    >
+      {!added && (
+        <SendButton
+          kind="main"
+          send={() =>
+            api.comments.add(
+              run.id,
+              id,
+              message.author.id === accountId
+                ? text
+                : `${message.author.name} wrote: ${text}`,
+            )
+          }
+          onDone={() => setAdded(true)}
+        >
+          Add as a comment
         </SendButton>
       )}
     </Question>
