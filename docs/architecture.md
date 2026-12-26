@@ -320,6 +320,16 @@ An owner downloads the public part of a workspace as one zip file ([export.go](.
 
 If you add something that belongs to a channel or a ticket, decide whether it belongs in here too.
 
+## How a workspace is deleted
+
+- **Deleting removes everybody at one moment.** Every member's `removed_at` gets the same time as the workspace's `deleted_at`. So the checks that keep a removed person out also close the workspace, for requests, live connections and computers. There is no second check that a new request could forget.
+- **Computers, invite links, keys and secrets go at once,** in the same transaction, and runs stop.
+- **Bringing it back** lets in only the people who were removed at exactly that moment. Whoever had left before stays out.
+- **After 30 days it is erased.** The hourly clean-up, which also runs at each start, first marks the workspace, so that nobody can bring it back any more. Then it deletes the contents of the files, and last everything in the database at once. After a stop in the middle, it goes on where it was.
+- **A new table goes with its workspace** through `ON DELETE CASCADE`. A foreign key without it has to be `DEFERRABLE`, because the tables point at each other. `TestEveryTableGoesWithItsWorkspace` fails when a table is forgotten.
+
+The code is in [delete.go](../internal/workspaces/delete.go).
+
 ## Who can see a channel
 
 One small function in the database decides: `visible_channels`, in [00025](../internal/database/migrations/00025_direct_messages.sql). It answers with every public channel of the workspace, and the private ones and conversations that the person is in. Workspace owners get no exception, and whoever was removed from the workspace sees nothing private.

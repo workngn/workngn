@@ -95,6 +95,8 @@ import type { Workspace, Workspaces } from "./workspaces";
 type Props = {
   accountId: string;
   accountName: string;
+  /** Someone whose account only the app opens has none. */
+  hasPassword: boolean;
   /** Keeps what this person hasn't sent. */
   unsaved: Own;
   workspace: Workspace;
@@ -799,9 +801,12 @@ export function WorkspaceArea(props: Props) {
         element={
           workspace.role === "owner" ? (
             <WorkspaceSettings
+              hasPassword={props.hasPassword}
               workspace={workspace}
               api={props.api}
               onSaved={props.onSaved}
+              isHere={props.unsaved.isHere}
+              onStale={onStale}
             />
           ) : (
             // An owner who becomes a member while this is open sees their new role instead.

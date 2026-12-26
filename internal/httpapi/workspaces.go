@@ -58,6 +58,63 @@ func (s server) RenameWorkspace(w http.ResponseWriter, r *http.Request, _ string
 	writeJSON(w, http.StatusOK, s.toAPI(renamed))
 }
 
+// DeleteWorkspace closes a workspace for everybody. Its people can see it in ListDeletedWorkspaces.
+func (s server) DeleteWorkspace(w http.ResponseWriter, r *http.Request, _ string) {
+	var body api.WorkspaceDeletion
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if workspaceOf(r).Role != workspaces.Owner {
+		writeProblem(w, workspaces.ErrOwnersOnly)
+		return
+	}
+	password := ""
+	if body.Password != nil {
+		password = *body.Password
+	}
+	if err := s.accounts.ConfirmPassword(r.Context(), accountOf(r).ID, password); err != nil {
+		writeProblem(w, err)
+		return
+	}
+	if err := s.workspaces.Delete(r.Context(), workspaceOf(r), accountOf(r).ID, body.Name); err != nil {
+		writeProblem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// ListDeletedWorkspaces returns those that can still come back, for the people who were in them.
+func (s server) ListDeletedWorkspaces(w http.ResponseWriter, r *http.Request) {
+	account, ok := s.signedIn(w, r)
+	if !ok {
+		return
+	}
+	list, err := s.workspaces.ListDeleted(r.Context(), account.ID)
+	if err != nil {
+		writeProblem(w, err)
+		return
+	}
+	reply := api.DeletedWorkspaceList{Workspaces: []api.DeletedWorkspace{}} // an empty list, never null
+	for _, one := range list {
+		reply.Workspaces = append(reply.Workspaces, api.DeletedWorkspace{Id: one.ID, Name: one.Name, DeletedBy: one.DeletedBy, Until: one.Until, MayRestore: one.MayRestore})
+	}
+	writeJSON(w, http.StatusOK, reply)
+}
+
+// RestoreWorkspace isn't below a workspace's address, because the check there refuses everybody.
+func (s server) RestoreWorkspace(w http.ResponseWriter, r *http.Request, workspaceID string) {
+	account, ok := s.signedIn(w, r)
+	if !ok {
+		return
+	}
+	restored, err := s.workspaces.Restore(r.Context(), workspaceID, account.ID)
+	if err != nil {
+		writeProblem(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s.toAPI(restored))
+}
+
 // DecideExample works only for the person whose example it is.
 func (s server) DecideExample(w http.ResponseWriter, r *http.Request, _ string) {
 	var body api.ExampleDecision

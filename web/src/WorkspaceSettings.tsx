@@ -1,4 +1,5 @@
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
+import { DeleteWorkspace } from "./DeleteWorkspace";
 import { Card } from "./design";
 import { ExportWorkspace } from "./ExportWorkspace";
 import { NameForm } from "./NameForm";
@@ -6,14 +7,20 @@ import { useHealth } from "./useHealth";
 import type { Workspace, Workspaces } from "./workspaces";
 
 type Props = {
+  /** Someone whose account only the app opens has none. */
+  hasPassword: boolean;
   workspace: Workspace;
   api: Workspaces;
   onSaved: (workspace: Workspace) => void;
+  /** Whether this person's pages are still open. */
+  isHere: () => boolean;
+  onStale: () => void;
 };
 
 /** What only owners can change. The server checks that too. */
 export function WorkspaceSettings(props: Props) {
   const { workspace, api } = props;
+  const navigate = useNavigate();
   return (
     <div className="stack">
       <title>Workspace settings – Workngn</title>
@@ -49,6 +56,19 @@ export function WorkspaceSettings(props: Props) {
       </Card>
       <Card>
         <ExportWorkspace workspaceId={workspace.id} />
+      </Card>
+      <Card>
+        <DeleteWorkspace
+          hasPassword={props.hasPassword}
+          workspace={workspace}
+          api={api}
+          onDeleted={() => {
+            // The answer can come so late that this is someone else's page.
+            if (!props.isHere()) return;
+            navigate("/");
+            props.onStale();
+          }}
+        />
       </Card>
       <Version />
     </div>

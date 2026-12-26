@@ -2761,6 +2761,25 @@ type ConversationList struct {
 	Conversations []Conversation `json:"conversations"`
 }
 
+// DeletedWorkspace defines model for DeletedWorkspace.
+type DeletedWorkspace struct {
+	// DeletedBy The name of the owner who deleted it
+	DeletedBy string `json:"deletedBy"`
+	Id        string `json:"id"`
+
+	// MayRestore You were an owner, so you can bring it back
+	MayRestore bool   `json:"mayRestore"`
+	Name       string `json:"name"`
+
+	// Until Until then it can come back
+	Until time.Time `json:"until"`
+}
+
+// DeletedWorkspaceList defines model for DeletedWorkspaceList.
+type DeletedWorkspaceList struct {
+	Workspaces []DeletedWorkspace `json:"workspaces"`
+}
+
 // EndedCall defines model for EndedCall.
 type EndedCall struct {
 	Number int `json:"number"`
@@ -5114,6 +5133,15 @@ type WorkspaceAnswer struct {
 // WorkspaceAnswerState "not-available" is the same answer for what is hidden and what doesn't exist. "limit" means that this run has asked too often
 type WorkspaceAnswerState string
 
+// WorkspaceDeletion defines model for WorkspaceDeletion.
+type WorkspaceDeletion struct {
+	// Name The name of the workspace, typed by the person
+	Name string `json:"name"`
+
+	// Password The person's own password. Only an account that has none, because it has only a name, can leave it out
+	Password *string `json:"password,omitempty"`
+}
+
 // WorkspaceDetails defines model for WorkspaceDetails.
 type WorkspaceDetails struct {
 	// Name 1 to 80 characters, and at least one that people can see
@@ -5427,6 +5455,9 @@ type ReplaceConnectedToolKeyJSONRequestBody = ConnectedToolKey
 // SetConnectedToolLevelJSONRequestBody defines body for SetConnectedToolLevel for application/json ContentType.
 type SetConnectedToolLevelJSONRequestBody = NewActionLevel
 
+// DeleteWorkspaceJSONRequestBody defines body for DeleteWorkspace for application/json ContentType.
+type DeleteWorkspaceJSONRequestBody = WorkspaceDeletion
+
 // StartConversationJSONRequestBody defines body for StartConversation for application/json ContentType.
 type StartConversationJSONRequestBody = NewConversation
 
@@ -5522,6 +5553,12 @@ type ServerInterface interface {
 	// SignUp Create an account and sign in
 	// (POST /api/v1/accounts)
 	SignUp(w http.ResponseWriter, r *http.Request)
+	// ListDeletedWorkspaces The deleted workspaces that you belonged to and that can still come back, the newest first
+	// (GET /api/v1/deleted-workspaces)
+	ListDeletedWorkspaces(w http.ResponseWriter, r *http.Request)
+	// RestoreWorkspace Bring a deleted workspace back with its people, messages, tickets and files. Only those who were its owners can
+	// (POST /api/v1/deleted-workspaces/{workspaceId}/restore)
+	RestoreWorkspace(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// GetHealth Is the server working, and can it reach its database?
 	// (GET /api/v1/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -5891,6 +5928,9 @@ type ServerInterface interface {
 	// SetConnectedToolLevel Set the most that any agent may do with an action
 	// (PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level)
 	SetConnectedToolLevel(w http.ResponseWriter, r *http.Request, workspaceId string, toolId string)
+	// DeleteWorkspace Delete a workspace. Only owners can
+	// (POST /api/v1/workspaces/{workspaceId}/deletion)
+	DeleteWorkspace(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// ListConversations Your direct messages, the conversation with the newest message first
 	// (GET /api/v1/workspaces/{workspaceId}/direct-messages)
 	ListConversations(w http.ResponseWriter, r *http.Request, workspaceId string)
@@ -6126,6 +6166,42 @@ func (siw *ServerInterfaceWrapper) SignUp(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignUp(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDeletedWorkspaces operation middleware
+func (siw *ServerInterfaceWrapper) ListDeletedWorkspaces(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDeletedWorkspaces(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) RestoreWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreWorkspace(w, r, workspaceId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9139,6 +9215,28 @@ func (siw *ServerInterfaceWrapper) SetConnectedToolLevel(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// DeleteWorkspace operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkspace(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListConversations operation middleware
 func (siw *ServerInterfaceWrapper) ListConversations(w http.ResponseWriter, r *http.Request) {
 
@@ -11279,7 +11377,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/password", wrapper.AddPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces", wrapper.ListWorkspaces)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces", wrapper.CreateWorkspace)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/deleted-workspaces", wrapper.ListDeletedWorkspaces)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/deleted-workspaces/{workspaceId}/restore", wrapper.RestoreWorkspace)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}", wrapper.RenameWorkspace)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/deletion", wrapper.DeleteWorkspace)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/example", wrapper.RemoveExample)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/example", wrapper.DecideExample)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/invitations", wrapper.ListInvitations)

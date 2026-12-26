@@ -29,6 +29,7 @@ var (
 	ErrSignUpClosed     = errors.New("new accounts need an invitation")
 	ErrEmailTaken       = errors.New("the email already has an account")
 	ErrWrongCredentials = errors.New("the email or password is wrong")
+	ErrWrongPassword    = errors.New("wrong password")
 	ErrNotSignedIn      = errors.New("not signed in")
 	ErrNoAccountYet     = errors.New("nobody has an account yet")
 	ErrSetupCodeNeeded  = errors.New("nobody has an account yet, and the first one needs the setup code")
@@ -188,6 +189,33 @@ func (s *Service) SignIn(ctx context.Context, email, password, address string) (
 		return Account{}, "", fmt.Errorf("sign in: %w", err)
 	}
 	return account, code, nil
+}
+
+// ConfirmPassword checks the password of someone who is signed in, before something that can't be undone
+// easily. Wrong ones are counted apart from signing in, so they keep nobody from doing that.
+//
+// An account with only a name has no password, so there is nothing to check, and the caller's own question has to
+// be enough. Every other account needs the right one, also if none was sent.
+func (s *Service) ConfirmPassword(ctx context.Context, userID, password string) error {
+	key := "confirm-password:" + userID
+	if err := s.countAlone(ctx, key, freeForEmail); err != nil {
+		return err
+	}
+	var hash *string
+	err := s.db.QueryRow(ctx, "SELECT password_hash FROM users WHERE id = $1", userID).Scan(&hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotSignedIn
+	}
+	if err != nil {
+		return fmt.Errorf("confirm password: %w", err)
+	}
+	if hash != nil && (len(password) > maxPassword || !passwordMatches(*hash, password)) {
+		return ErrWrongPassword
+	}
+	if _, err := s.db.Exec(ctx, "DELETE FROM sign_in_attempts WHERE key = $1", key); err != nil {
+		return fmt.Errorf("forget wrong passwords: %w", err)
+	}
+	return nil
 }
 
 // SignedIn returns the account behind a browser's code, or ErrNotSignedIn.

@@ -54,6 +54,7 @@ var changes = map[string]struct {
 	body       string
 	ownersOnly bool
 }{
+	"POST /api/v1/workspaces/{workspaceId}/deletion":                                                      {deleteAcme, true},
 	"PATCH /api/v1/workspaces/{workspaceId}":                                                              {`{"name":"New"}`, true},
 	"PUT /api/v1/workspaces/{workspaceId}/example":                                                        {`{"decision":"accepted"}`, false},
 	"DELETE /api/v1/workspaces/{workspaceId}/example":                                                     {"", false},
