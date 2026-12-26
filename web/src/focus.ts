@@ -60,6 +60,36 @@ export function followMessage(row: HTMLElement) {
   };
 }
 
+/** For the row of a message on its way. Once it's sent, another row stands in its place, and the
+ * keyboard goes on at the same link there. */
+export function followSent(row: HTMLElement | null) {
+  if (!row) return;
+  const { messageId } = row.dataset;
+  const list = row.closest(".messages");
+  return () => {
+    const page = row.ownerDocument;
+    const link = page.activeElement;
+    if (!link?.matches("a[href]") || !row.contains(link)) return;
+    const address = link.getAttribute("href");
+    const same = (place: Element) =>
+      [...place.querySelectorAll<HTMLElement>("a[href]")].filter(
+        (one) => one.getAttribute("href") === address,
+      );
+    const number = same(row).indexOf(link as HTMLElement);
+    queueMicrotask(() => {
+      if (row.isConnected || page.activeElement !== page.body) return;
+      const sent = [...(list?.children ?? [])].find(
+        (one) =>
+          one instanceof HTMLElement && one.dataset.messageId === messageId,
+      );
+      if (!(sent instanceof HTMLElement)) return;
+      const next = same(sent)[number];
+      if (next) next.focus({ preventScroll: true });
+      else focusOn(sent);
+    });
+  };
+}
+
 /** Share this ref between controls that replace each other. React detaches the old
  * refs before removing the controls, while we can still tell which had focus. */
 export function followFocus() {
