@@ -543,6 +543,9 @@ func (s *Service) SetLevel(ctx context.Context, workspace workspaces.Workspace, 
 	if !slices.Contains([]Level{Allowed, NeedsApproval, Blocked}, level) {
 		return Tool{}, ErrInvalidLevel
 	}
+	if strings.Contains(action, "\x00") { // the database can't even look for it
+		return Tool{}, ErrNoAction
+	}
 	saved, err := s.change(ctx, workspace.ID, userID, func(tx pgx.Tx) (string, error) {
 		tool, err := s.find(ctx, tx, workspace.ID, toolID)
 		if err != nil {

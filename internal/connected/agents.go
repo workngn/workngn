@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -59,6 +60,9 @@ func (s *Service) SetTool(ctx context.Context, workspaceID, userID, agentID, too
 func (s *Service) LimitAction(ctx context.Context, workspaceID, userID, agentID, toolID, action string, level Level) ([]ToolChoice, error) {
 	if level != Allowed && level != NeedsApproval && level != Blocked {
 		return nil, ErrInvalidLevel
+	}
+	if strings.Contains(action, "\x00") { // the database can't even look for it
+		return nil, ErrNoAction
 	}
 	return s.withTools(ctx, workspaceID, userID, agentID, func(tx pgx.Tx, agent agents.Agent) error {
 		id, err := lockTool(ctx, tx, workspaceID, toolID)
