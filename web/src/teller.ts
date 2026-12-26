@@ -169,7 +169,9 @@ export function noticeFor(
   conversations: Conversation[],
 ): Notice {
   const { id, message } = item;
-  const page = `${base}/${placeOf(item) ?? "inbox"}`;
+  // A notification can outlive its run. Links in the thread still name a specific run.
+  const place = placeOf(item) ?? "inbox";
+  const page = `${base}/${place.replace(/#run-\d+$/, "#current-run")}`;
   if (!message) return { id, title: whatHappened(item), text: "", page };
   const where = whereIs(item, channels, conversations);
   const title = `${speakerOf(message).name} ${whatHappened(item)}${where ? ` in ${where}` : ""}`;

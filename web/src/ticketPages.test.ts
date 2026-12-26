@@ -23,12 +23,16 @@ vi.mock("./useAnswer", () => ({
       number: id + 1,
       assignee,
     }));
-    return [{ ok: true, tickets, labels: [] }];
+    return [{ ok: true, tickets, labels: [], runs: [] }];
   },
 }));
 
 test("only assigned ticket links show a sign and a name", () => {
-  const props = { base: "", project: { prefix: "PAY" } } as InProject;
+  const props = {
+    api: {},
+    base: "",
+    project: { prefix: "PAY" },
+  } as InProject;
   const html = renderToStaticMarkup(
     createElement(MemoryRouter, null, createElement(ProjectTickets, props)),
   );

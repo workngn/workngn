@@ -26,6 +26,7 @@ import {
   RunResult,
   type RunStateName,
   RunSummary,
+  runStates,
   SendButton,
 } from "./design";
 import type { Live } from "./live";
@@ -185,7 +186,13 @@ export function TicketRuns(props: Props) {
   const list = useRef<HTMLOListElement>(null);
   const news = useStateNews(
     result?.ok
-      ? stateNews(result.runs[0], lastContact !== undefined)
+      ? stateNews(
+          result.runs[0],
+          lastContact !== undefined,
+          agents,
+          accountId,
+          readOnly,
+        )
       : undefined,
   );
   const works =
@@ -238,8 +245,16 @@ export function TicketRuns(props: Props) {
               run.state === "waiting" &&
               (run.computerChanged || run.textChanged || run.commentsGone);
             const wake = !readOnly && canWake(run, agent, accountId, computers);
-            const unknown = lastContact !== undefined && isActive(run);
-            const isLinked = hash === `#${runAnchor(run.number)}`;
+            const look = ticketLook(
+              run,
+              lastContact !== undefined,
+              agents,
+              accountId,
+              readOnly,
+            );
+            const isLinked =
+              hash === `#${runAnchor(run.number)}` ||
+              (hash === "#current-run" && index === 0);
             return (
               <li
                 key={run.id}
@@ -248,13 +263,7 @@ export function TicketRuns(props: Props) {
               >
                 <OneRun
                   run={run}
-                  look={
-                    unknown
-                      ? "unknown"
-                      : readOnly && run.state === "paused"
-                        ? "waiting"
-                        : lookOf(run, agents, accountId)
-                  }
+                  look={look}
                   now={now}
                   open={
                     index === 0 ||
@@ -264,7 +273,7 @@ export function TicketRuns(props: Props) {
                     (run === resultOf(result.runs) && !run.accepted)
                   }
                   reason={
-                    unknown ? (
+                    look === "unknown" ? (
                       oldRunWords(run)
                     ) : (
                       <>
@@ -408,10 +417,33 @@ function useStateNews(now: string | undefined): string {
   return news;
 }
 
-const stateNews = (run: Run | undefined, stale: boolean) =>
-  run
-    ? `Run ${run.number} by ${run.agent.name}: ${stale && isActive(run) ? "Unknown" : stateWords[run.state]}`
-    : "";
+function ticketLook(
+  run: Run,
+  stale: boolean,
+  agents: Agent[],
+  accountId: string,
+  readOnly = false,
+): RunStateName {
+  if (stale && isActive(run)) return "unknown";
+  if (readOnly && run.state === "paused") return "waiting";
+  return lookOf(run, agents, accountId);
+}
+
+export function stateNews(
+  run: Run | undefined,
+  stale: boolean,
+  agents: Agent[],
+  accountId: string,
+  readOnly = false,
+) {
+  if (!run) return "";
+  const look = ticketLook(run, stale, agents, accountId, readOnly);
+  const words =
+    look === "unknown" || run.state === "paused"
+      ? runStates[look].word
+      : stateWords[run.state];
+  return `Run ${run.number} by ${run.agent.name}: ${words}`;
+}
 
 /** What people sent to the agent while it worked, and whether it has it. */
 function Messages(props: {

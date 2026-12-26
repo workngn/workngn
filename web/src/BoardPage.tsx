@@ -35,7 +35,6 @@ import {
   type CardState,
   ChoiceField,
   DropLine,
-  Label,
   MoveMenu,
   PersonSign,
   Priority,
@@ -55,7 +54,6 @@ import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
 import { LabelTags, useLabels } from "./TicketLabels";
 import {
   nameOf,
-  needsAttention,
   OlderTickets,
   OpenTicket,
   type TicketPageProps,
@@ -92,7 +90,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   const { base, api, live } = rest;
   const heading = useOutletContext<RefObject<HTMLHeadingElement | null>>();
   const open = useOpenCard(`${base}/p/${project.id}/board`, rest, heading);
-  const { result, setResult, reload, moreTickets } = useProjectTickets(
+  const { result, setResult, reload, moreTickets, runMark } = useProjectTickets(
     api,
     project,
     live,
@@ -163,6 +161,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
             menu={menu}
             setMenu={setMenu}
             tickets={visible}
+            runMark={runMark}
             labels={labels}
             older={result.older}
             moreTickets={moreTickets}
@@ -242,6 +241,7 @@ type CardsProps = {
   leftBoard: (id: string) => string;
   menu: (CardPosition & { id: string }) | undefined;
   setMenu: (menu: CardsProps["menu"]) => void;
+  runMark: ReturnType<typeof useProjectTickets>["runMark"];
   filters: ReactNode;
   tickets: Ticket[];
   labels: TicketLabel[] | undefined;
@@ -433,6 +433,7 @@ function Cards(props: CardsProps) {
 
   function card(ticket: Ticket, isTabStop: boolean) {
     const { id, assignee } = ticket;
+    const mark = props.runMark(ticket);
     const title = titleOf(ticket);
     const name = nameOf(project, ticket);
     const at = positions.get(id);
@@ -499,19 +500,15 @@ function Cards(props: CardsProps) {
           )
         }
         marks={
-          (ticket.needsAttention ||
-            ticket.awaitingDecision ||
-            ticket.blocked ||
-            ticket.labelIds) && (
+          (mark || ticket.blocked || ticket.labelIds) && (
             <>
-              {ticket.needsAttention && needsAttention}
-              {ticket.awaitingDecision && (
-                <Label kind="needs-you" icon="needs-you">
-                  Waits for a decision
-                </Label>
-              )}
+              {mark}
               {ticket.blocked && <Blocked />}
-              <LabelTags ticket={ticket} labels={props.labels} short="board" />
+              <LabelTags
+                ticket={ticket}
+                labels={props.labels}
+                short={mark ? "marked" : true}
+              />
             </>
           )
         }

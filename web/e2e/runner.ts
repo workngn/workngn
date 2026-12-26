@@ -142,6 +142,8 @@ export function createRunner({
     keepAgentWorking: () => rmSync(`${home}/agent-may-finish`, { force: true }),
     /** The next time that the pretend Claude Code starts, it only asks a question. */
     letAgentAsk: () => writeFileSync(`${home}/agent-may-ask`, ""),
+    /** Ask about the review, then change the same line on the next start. */
+    letAgentRevise: () => writeFileSync(`${home}/agent-review`, ""),
     /** The next time that it starts, it only asks for a command. */
     letAgentWant: () => writeFileSync(`${home}/agent-may-want`, ""),
     /** Goes online again. */

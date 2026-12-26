@@ -19,7 +19,13 @@ const tickets = [1, 2, 3].map((number) => ({
 vi.mock("./useNarrow", () => ({ useNarrow: () => true }));
 vi.mock("./useAnswer", () => ({
   useAnswer: () => [
-    { ok: true, tickets, labels: [], members: [{ id: "b", name: "Bo" }] },
+    {
+      ok: true,
+      tickets,
+      labels: [],
+      runs: [],
+      members: [{ id: "b", name: "Bo" }],
+    },
   ],
 }));
 vi.mock("react", async (load) => ({
@@ -28,7 +34,11 @@ vi.mock("react", async (load) => ({
 }));
 
 function list(archived = false) {
-  const props = { base: "", project: { id: "p", prefix: "PAY" } } as InProject;
+  const props = {
+    api: {},
+    base: "",
+    project: { id: "p", prefix: "PAY" },
+  } as InProject;
   const create = { forms: createNewTickets(vi.fn()), assignees: vi.fn() };
   return renderToStaticMarkup(
     createElement(
