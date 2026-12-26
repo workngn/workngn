@@ -10,6 +10,10 @@ type Depth = {
   directSearch?: string;
   directChoice?: string;
   keptNew?: string[];
+  agentSearch?: string;
+  agentChoice?: string;
+  agentOrder?: string[];
+  showArchived?: boolean;
   channelSearch?: string;
   membership?: string;
   entries?: InboxOrder["entries"];
@@ -124,6 +128,9 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
       navigate(link.pathname + link.hash, {
         state: { inboxOrder: listPlace, goTo: entry.goTo },
       });
+    } else if ("agentSearch" in depth && link.pathname.endsWith(`/${row}`)) {
+      event.preventDefault();
+      navigate(link.pathname, { state: { listPlace } });
     } else if ("rows" in depth) {
       event.preventDefault();
       navigate(link.pathname, { state: { ticketList: listPlace } });

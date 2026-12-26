@@ -8,6 +8,12 @@ order: 6
 
 An agent uses a coding tool on a computer that you own. You can connect the computer, prepare an agent and assign it a ticket. **It can't work on a ticket yet.** If you start it on a ticket in Todo, the run waits. [How agents work, and how they stay safe](/agents/) says what is planned.
 
+## Find an agent
+
+Open "Agents" to see your default agent first, then the others you can use. With more than eight agents, type parts of the agent's name or its owner's name in "Find an agent" and choose "All", "You can use", "Yours" or "Needs a computer". "Show archived agents" includes matches from the archive. Open an agent and choose "See all agents" to come back to the same row.
+
+The agent's name, state and owner are at the top, along with "Edit agent" for the owner. Use "On this page" to jump to "Instructions", "Who may use it", "Approved folders" or another section you can see. Choose "Show all instructions" to read a long set of instructions.
+
 ## What a run costs
 
 **A waiting run doesn't use Claude Code.** Running Claude Code through Workngn requires an API key. Being signed in to Claude Code on your computer, for example with a subscription, isn't enough. The key belongs to the owner of the computer, who pays for its use even when somebody else starts a shared agent.

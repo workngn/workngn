@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { agentGroups } from "./AgentsPage";
 import {
   type Agent,
   createAgents,
@@ -209,4 +210,39 @@ test("a changed agent takes the place of the old one", () => {
   const renamed = { ...claude, name: "Zoe" };
   expect(putAgent([claude, other], renamed)).toEqual([renamed, other]);
   expect(putAgent([other], claude)).toEqual([other, claude]);
+});
+
+test("finds parts of both names in either order and counts each choice", () => {
+  const mine = { ...claude, name: "Café helper", ownerName: "João" };
+  const other = {
+    ...mine,
+    id: "8",
+    ownerId: "bo",
+    status: "needs_computer" as const,
+  };
+  const agents = [mine, other, { ...claude, id: "9" }];
+  for (const search of ["JOA afe", "CAFÉ   joa"]) {
+    expect(agentGroups(agents, search, mine.ownerId)).toEqual({
+      all: [mine, other],
+      usable: [mine],
+      yours: [mine],
+      needs: [other],
+    });
+  }
+});
+
+test("the default comes before usable agents, then the rest, by name", () => {
+  const shared = {
+    ...claude,
+    id: "8",
+    name: "Beta",
+    ownerId: "bo",
+    users: [{ id: claude.ownerId, name: "Ana" }],
+  };
+  const first = { ...claude, id: "9", name: "Zulu" };
+  const last = { ...shared, id: "10", name: "Alpha", users: [] };
+  expect(
+    agentGroups([last, claude, first, shared], "", claude.ownerId, first.id)
+      .all,
+  ).toEqual([first, shared, claude, last]);
 });

@@ -97,6 +97,7 @@ test("a draft waits while someone looks at other pages", async ({
   await openAgents(ana);
   await link(ana, "Claude").click();
   await expect(main(ana)).toContainText("changes to this agent that aren't");
+  await expect(link(ana, "See your changes")).toBeInViewport(); // without scrolling
   await link(ana, "See your changes").click();
   await expect(textOf(ana)).toHaveValue("Be kind.");
   await link(ana, "Cancel").click(); // the one way to throw it away
