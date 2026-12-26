@@ -39,7 +39,7 @@ import {
   isTyped,
   type TicketEdits,
 } from "./ticketEdits";
-import { describeChange, joinHistory } from "./ticketHistory";
+import { historyEntries, joinHistory, loadThrough } from "./ticketHistory";
 import type {
   Priority,
   Status,
@@ -58,6 +58,7 @@ import {
 } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import { useOpen } from "./useOpen";
+import { useTicketPlace } from "./useTicketPlace";
 import { agentNotes, personNotes } from "./whoToName";
 
 type Send = (changes: TicketChanges) => Promise<TicketResult>;
@@ -694,20 +695,44 @@ type HistoryProps = { ticket: Ticket; api: Tickets };
 
 /** Who changed what. It's loaded when somebody opens it. */
 export function TicketHistorySection(props: HistoryProps) {
-  const [open, setOpen] = useState(false);
+  const { history, oldest } = useTicketPlace(props.ticket.id);
+  const [open, setOpen] = useState(!!oldest);
   return (
     <Disclosure
+      ref={history}
       name="History"
+      open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      {open && <HistoryLines {...props} />}
+      {open && <HistoryLines {...props} oldest={oldest} />}
     </Disclosure>
   );
 }
 
-function HistoryLines({ ticket, api }: HistoryProps) {
+function HistoryLines({
+  ticket,
+  api,
+  oldest,
+}: HistoryProps & { oldest: number }) {
   const { id, version } = ticket;
-  const ask = useCallback(() => api.history(id), [api, id]);
+  const here = useOpen();
+  const target = useRef(oldest);
+  const earlierPage = useCallback(
+    (before: number) =>
+      here.current
+        ? api.history(id, before)
+        : Promise.resolve({ ok: false as const, message: "Ticket closed." }),
+    [api, here, id],
+  );
+  const ask = useCallback(async () => {
+    const page = await api.history(id);
+    if (!page.ok || !target.current) return page;
+    const back = await loadThrough(page, target.current, earlierPage);
+    if (back.ok) target.current = 0;
+    return back;
+  }, [api, id, earlierPage]);
+  const list = useRef<HTMLOListElement>(null);
+  const jump = useRef(false);
   const [result, setResult, reload] = useAnswer<TicketHistory>(
     ask,
     isProblem,
@@ -719,19 +744,45 @@ function HistoryLines({ ticket, api }: HistoryProps) {
     loaded.current = version;
     reload();
   }, [version, reload]);
+  const showFirst = useCallback(() => {
+    const first = list.current?.querySelector<HTMLElement>("li:last-child");
+    first?.focus({ preventScroll: true });
+    first?.scrollIntoView({ block: "center" });
+  }, []);
+  useEffect(() => {
+    if (!result?.ok || result.earlier || !jump.current) return;
+    jump.current = false;
+    showFirst();
+  }, [result, showFirst]);
   if (!result) return null;
   if (!result.ok) return <Note kind="problem">{result.message}</Note>;
   const { changes, earlier } = result;
   if (changes.length === 0)
     return <p className="ticket-history">Nobody has changed this ticket.</p>;
+  const format = localFormat("history");
   return (
-    <div className="ticket-history">
-      <ol>
-        {changes.map((one) => (
-          <li key={one.number}>
-            {(one.person ?? one.agent)?.name} {describeChange(one)}{" "}
+    <div className="ticket-history" data-oldest={changes.at(-1)?.number}>
+      {earlier ? (
+        <SendButton<Loaded>
+          send={() => loadThrough(result, 1, earlierPage)}
+          onDone={(more) => {
+            jump.current = true;
+            setResult((old) => (old ? addEarlier(old, more) : more));
+          }}
+        >
+          Go to the first change
+        </SendButton>
+      ) : (
+        changes.length >= 50 && (
+          <Button onClick={showFirst}>Go to the first change</Button>
+        )
+      )}
+      <ol ref={list}>
+        {historyEntries(changes).map((one) => (
+          <li key={one.number} tabIndex={-1}>
+            {one.text}{" "}
             <time dateTime={one.changedAt}>
-              {localFormat("history").format(new Date(one.changedAt))}
+              {format.format(new Date(one.changedAt))}
             </time>
           </li>
         ))}

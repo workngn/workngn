@@ -219,21 +219,23 @@ type author struct{ person, agent, suggester string }
 
 // write saves a changed ticket and its history.
 func write(ctx context.Context, tx pgx.Tx, workspaceID string, id pgtype.UUID, after Ticket, lines []Line, by author) error {
+	// All lines of one save have the same time. The page joins them by it.
+	var changedAt time.Time
 	// It counts as finished from the moment it was done or cancelled, whichever came first.
-	_, err := tx.Exec(ctx, `
+	err := tx.QueryRow(ctx, `
 		UPDATE tickets SET title = $3, description = $4, status = $5, priority = $6, assignee_id = NULLIF($7, '')::uuid,
 			version = version + 1, description_version = $8, place = $10,
 			finished_at = CASE WHEN $9 THEN coalesce(finished_at, clock_timestamp()) END, agent_id = NULLIF($11, '')::uuid
-		WHERE workspace_id = $1 AND id = $2`,
-		workspaceID, id, after.Title, after.Description, after.Status, after.Priority, after.AssigneeID, after.DescriptionVersion, after.Status.finished(), after.Place, after.AgentID)
+		WHERE workspace_id = $1 AND id = $2 RETURNING clock_timestamp()`,
+		workspaceID, id, after.Title, after.Description, after.Status, after.Priority, after.AssigneeID, after.DescriptionVersion, after.Status.finished(), after.Place, after.AgentID).Scan(&changedAt)
 	if err != nil {
 		return err
 	}
 	for _, line := range lines {
 		_, err := tx.Exec(ctx, `
-			INSERT INTO ticket_changes (workspace_id, ticket_id, number, person_id, agent_id, field, old_value, new_value, suggested_by)
-			SELECT $1, $2, coalesce(max(number), 0) + 1, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5, NULLIF($6, ''), NULLIF($7, ''), NULLIF($8, '')::uuid
-			FROM ticket_changes WHERE workspace_id = $1 AND ticket_id = $2`, workspaceID, id, by.person, by.agent, line.Field, line.From, line.To, by.suggester)
+			INSERT INTO ticket_changes (workspace_id, ticket_id, number, person_id, agent_id, field, old_value, new_value, suggested_by, changed_at)
+			SELECT $1, $2, coalesce(max(number), 0) + 1, NULLIF($3, '')::uuid, NULLIF($4, '')::uuid, $5, NULLIF($6, ''), NULLIF($7, ''), NULLIF($8, '')::uuid, $9
+			FROM ticket_changes WHERE workspace_id = $1 AND ticket_id = $2`, workspaceID, id, by.person, by.agent, line.Field, line.From, line.To, by.suggester, changedAt)
 		if err != nil {
 			return fmt.Errorf("write history: %w", err)
 		}

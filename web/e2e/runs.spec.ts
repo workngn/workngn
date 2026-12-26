@@ -771,7 +771,7 @@ test("an agent suggests a change to another ticket, and a person decides", async
   await bo.page.getByText("History", { exact: true }).click();
   await expect(
     bo.page.getByText(
-      "Bo changed the priority from None to High, as the agent Claude suggested",
+      /^Bo .*changed the priority from None to High.*, as the agent Claude suggested\./,
     ),
   ).toBeVisible();
 
