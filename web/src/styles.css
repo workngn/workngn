@@ -1126,3 +1126,32 @@ textarea {
     display: none;
   }
 }
+
+/* Safari and the Mac app give a <select> a low height of their own, unless the page draws all of it, also
+   the arrow. Only they know this font. */
+@supports (font: -apple-system-body) {
+  select,
+  .w-field-input:is(select),
+  .sidebar .w-field-input:is(select) {
+    padding-right: 1.75rem;
+    background-image:
+      linear-gradient(
+        45deg,
+        transparent 42%,
+        currentcolor 42% 58%,
+        transparent 58%
+      ),
+      linear-gradient(
+        -45deg,
+        transparent 42%,
+        currentcolor 42% 58%,
+        transparent 58%
+      );
+    background-position:
+      right 1rem center,
+      right 0.6875rem center;
+    background-repeat: no-repeat;
+    background-size: 0.3125rem 0.3125rem;
+    appearance: none;
+  }
+}

@@ -1148,9 +1148,9 @@ test("a refused choice goes back and a newer choice from Bo appears", async ({
   await expect(row.getByRole("alert")).toHaveCount(0);
 });
 
-test("a phone shows Nobody and room for every choice below the title", async ({
-  open,
-}) => {
+test("a phone shows Nobody and room for every choice below the title", {
+  tag: "@webkit",
+}, async ({ open }) => {
   const { ana } = await startTeam(open);
   await startProject(ana);
   await createMany(ana, ["A".repeat(120)]);
