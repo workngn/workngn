@@ -177,7 +177,7 @@ Start each command with `workngn-runner`. Replace `APP` with your project's pref
 | `coding-tools disconnect <name>` | Disconnect a coding tool. Its key stays saved.                        |
 | `check`                  | Check Git, Claude Code and other coding tools.                        |
 | `status`                 | Show which workspace and server this computer belongs to.             |
-| `help`                   | List all commands.                                                    |
+| `help`                   | List all commands. With a command after it, show only that one.       |
 
 ## Update
 
