@@ -112,13 +112,19 @@ function countUnclosed(text: string) {
 const letter =
   "(?![\\p{scx=Han}\\p{scx=Hira}\\p{scx=Kana}\\p{scx=Thai}\\p{scx=Laoo}\\p{scx=Khmr}\\p{scx=Mymr}])[\\p{L}\\p{M}\\p{N}]";
 const starsInWord = new RegExp(`(?<=${letter})\\*+(?=${letter})`, "gu");
+// Stars that stand for any name, as in src/**/*.ts, C:\logs\*error* and test*.ts. Two stars in front of a word
+// are bold, also after a slash.
+const wildcards =
+  /(?<=[/\\])(?:\*(?!\*)|\*+(?=[\s./\\]|$))|(?<!\S)\*+(?=[./])|(?<!\*)\*(?=\.\w)/g;
 
 class WordHooks extends Hooks {
   // The library asks which signs it should ignore. Stars inside a word or number, as in 2*3*4,
-  // and the first arm of ¯\_(ツ)_/¯ become letters here. This changes only its private copy.
+  // those in a file pattern, and the first arm of ¯\_(ツ)_/¯ become letters here. This changes
+  // only its private copy.
   override emStrongMask(text: string) {
     return text
       .replace(starsInWord, (stars) => "a".repeat(stars.length))
+      .replace(wildcards, (stars) => "a".repeat(stars.length))
       .replaceAll("¯_", "¯a");
   }
 }
@@ -165,8 +171,8 @@ class LimitedTokenizer extends Tokenizer {
     if (!/^\d{1,9}[.)] /.test(listed))
       return this.oneDeeper(() => super.list(listed));
 
-    // Some editors indent bullets by two spaces instead of aligning them with the text. What
-    // stands under such a bullet moves along, so that it stays under it.
+    // Some editors indent nested blocks by two spaces instead of aligning them with the text.
+    // Move their contents along with them.
     let extra = 0;
     let moves = false;
     const added: { index: number; extra: number }[] = [];
@@ -178,7 +184,9 @@ class LimitedTokenizer extends Tokenizer {
           moves = false;
           return prefix;
         }
-        moves ||= /^[-+*][ \t]/.test(listed.slice(index + 2, index + 4));
+        moves ||= /^(?:[-+*][ \t]|>|```|~~~)/.test(
+          listed.slice(index + 2, index + 5),
+        );
         if (!moves) return prefix;
         added.push({ index, extra });
         return prefix + " ".repeat(extra);
@@ -211,6 +219,15 @@ class LimitedTokenizer extends Tokenizer {
     return this.search(src, /^!?\[[^\]]*\]\(|^!?\[[^\]]*\[/, () =>
       this.oneDeeper(() => super.link(src)),
     );
+  }
+  override url(src: string) {
+    const link = super.url(src);
+    if (!link?.raw.endsWith("]")) return link;
+    // A bracket that was opened before the address closes behind it, and isn't part of it.
+    let extra = link.raw.split("]").length - link.raw.split("[").length;
+    let end = link.raw.length;
+    for (; extra > 0 && link.raw[end - 1] === "]"; extra--) end--;
+    return end < link.raw.length ? super.url(src.slice(0, end)) : link;
   }
   override codespan(src: string) {
     return this.search(src, /^`/, () => super.codespan(src));
@@ -454,7 +471,10 @@ function usefulBackslashes(text: string, tokens: Token[]): Set<number> {
   return new Set(
     // Each backslash before this one moved the sign one place to the left.
     found.filter(
-      (place, before) => signs.has(place - before) || startsBlock(text, place),
+      (place, before) =>
+        // The backslash after a drive letter is always part of the path.
+        !/\b[A-Za-z]:$/.test(text.slice(Math.max(0, place - 3), place)) &&
+        (signs.has(place - before) || startsBlock(text, place)),
     ),
   );
 }

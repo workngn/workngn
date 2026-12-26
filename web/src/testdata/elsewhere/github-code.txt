@@ -1,0 +1,4 @@
+1. Verify
+  ```sh
+  ls *.ts
+  ```
