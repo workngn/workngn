@@ -1,4 +1,5 @@
 import { createContext } from "react";
+import type { AgentList } from "./agents";
 import type { AgentsToAsk } from "./askingAgents";
 import type { Channel } from "./channels";
 import type { Choosable } from "./design";
@@ -14,6 +15,8 @@ export type Nameable = {
   outside: Somebody[];
   /** What the server says about the agents. Missing if it didn't answer. */
   agents?: AgentsToAsk | undefined;
+  /** All agents of the workspace, if none of them answers in this channel. */
+  silent?: Somebody[];
 };
 /** Whom people can name in a channel or conversation. Missing if the server doesn't answer. */
 export type WhoToName = (channelId: string) => Promise<Nameable | undefined>;
@@ -28,6 +31,7 @@ type Options = {
   members: () => Promise<MemberList>;
   inside: (channelId: string) => Promise<PeopleList>;
   agents?: (channelId: string) => Promise<AgentsToAsk | undefined>;
+  allAgents?: () => Promise<AgentList>;
 };
 
 /** Offers only people who can see the place, because the server tells nobody else. */
@@ -35,10 +39,11 @@ export function createWhoToName(options: Options): WhoToName {
   return async (channelId) => {
     const channel = options.channels.find(({ id }) => id === channelId);
     const open = channel !== undefined && !channel.private;
-    const [all, inside, agents] = await Promise.all([
+    const [all, inside, agents, every] = await Promise.all([
       options.members(),
       open ? undefined : options.inside(channelId),
       channel ? options.agents?.(channelId) : none, // no answers in a conversation
+      channel && options.allAgents?.(),
     ]);
     if (!all.ok || inside?.ok === false) return undefined;
     const here = inside && new Set(inside.people.map(({ id }) => id));
@@ -66,7 +71,11 @@ export function createWhoToName(options: Options): WhoToName {
         everyone: true,
         note: `everyone in #${channel.name}`,
       });
-    return { offered, outside, agents };
+    const silent =
+      agents && askable.length === 0 && every?.ok
+        ? every.agents.filter(({ archived }) => !archived)
+        : [];
+    return { offered, outside, agents, silent };
   };
 }
 

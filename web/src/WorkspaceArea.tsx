@@ -422,8 +422,9 @@ export function WorkspaceArea(props: Props) {
           accountId,
           onSessionEnded,
         ),
+        allAgents: agents.list,
       }),
-    [workspace.id, accountId, onSessionEnded, members, result, people],
+    [workspace.id, accountId, onSessionEnded, members, result, people, agents],
   );
   const naming = useMemo(() => ({ live, whoToName }), [live, whoToName]);
   const [connection, setConnection] = useState(0);

@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { Agent } from "./agents";
 import type { Channel } from "./channels";
 import type { Person } from "./members";
 import { createWhoToName } from "./whoToName";
@@ -111,6 +112,47 @@ test("agents come after the people, and not into a conversation", async () => {
   ]);
   const talk = await list("conversation");
   expect(talk?.offered.map(({ name }) => name)).toEqual(["Bo"]);
+});
+
+test("agents that don't answer in the channel are known, but not offered", async () => {
+  const agent = (id: string, archived: boolean) =>
+    ({ id, name: `Agent ${id}`, archived }) as Agent;
+  const claude = {
+    id: "a",
+    name: "Claude",
+    ownerName: "Bo",
+    computerId: "c",
+    computerName: "Mac",
+    online: true,
+    projects: [],
+  };
+  const ask = async (answering: boolean, reached = true) => {
+    const list = createWhoToName({
+      me: ana.id,
+      channels: [channel("app", false)],
+      members: async () => ({ ok: true, members: [ana, bo] }),
+      inside: async () => ({ ok: true, people: [ana, bo] }),
+      agents: async () =>
+        reached
+          ? {
+              agents: answering ? [claude] : [],
+              minutes: 5,
+              cost: 1,
+            }
+          : undefined,
+      allAgents: async () => ({
+        ok: true,
+        agents: [agent("a", false), agent("b", true)],
+      }),
+    });
+    const found = await list("app");
+    const offered = found?.offered.some((one) => one.agent) ?? false;
+    return { offered, silent: found?.silent?.map(({ id }) => id) };
+  };
+  expect(await ask(false)).toEqual({ offered: false, silent: ["a"] });
+  expect(await ask(true)).toEqual({ offered: true, silent: [] });
+  // Nobody knows whether they answer, so the page doesn't say that they don't.
+  expect(await ask(false, false)).toEqual({ offered: false, silent: [] });
 });
 
 test("both spellings of the same name show when each person joined", async () => {

@@ -204,7 +204,7 @@ A coding agent never works in a person's own folder. [copies.go](../internal/run
 
 Channel questions are off in the standard runner. The project rules have a field for answers, but neither the terminal nor the app offers it. The server keeps each question in `agent_answers`, separate from runs ([answers.go](../internal/answers/answers.go)).
 
-1. **The page asks who can answer** (`Offers`). If nobody has switched answers on for a project of this channel, the list is empty and the page shows nothing. Otherwise [asking.ts](../web/src/asking.ts) says before sending who answers, where and for how much at most, or why not.
+1. **The page asks who can answer** (`Offers`). If nobody has switched answers on for a project of this channel, the list is empty, and the page offers no agent. It only says that agents don't answer in channels yet, once someone types the name of one after "@". Otherwise [asking.ts](../web/src/asking.ts) says before sending who answers, where and for how much at most, or why not.
 2. **Sending is the yes.** The message carries `ask` with the agent, the project and the computer that the person saw. The server saves both in one step, or refuses both. A name typed into a text asks nobody, and neither does an edit.
 3. **The computer takes the question** (`Take` in [take.go](../internal/answers/take.go)), one at a time. Until it has ended that one, it gets the same again. It gets up to 40,000 characters of the thread ending with the question. Earlier agent answers count, but other notices stay out.
 4. **The answer comes back** (`End`). `Place.PostAnswer` in [messages](../internal/messages/answers.go) makes it a reply. Names in it call nobody. The reply counts as unread for followers. Only the person who asked gets an inbox item.

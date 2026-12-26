@@ -97,7 +97,7 @@ test("Bo asks Claude in the channel, and its answer comes into the thread", asyn
   const { ana, bo, computer, projects } = await startAsking(open);
   const [app = ""] = projects;
 
-  // While answers are off, nothing about them shows.
+  // While answers are off, the list offers no agent. Whoever types its name anyway reads that it won't answer.
   await computer.approve(false, app);
   await bo.writeBox.blur();
   const loaded = bo.page.waitForResponse(/\/channels\/[^/]+\/agents$/);
@@ -105,7 +105,14 @@ test("Bo asks Claude in the channel, and its answer comes into the thread", asyn
   await loaded;
   await bo.writeBox.pressSequentially("@cla");
   await expect(names(bo)).toHaveCount(0);
+  const silent = bo.page.getByText(
+    "Agents work on tickets, and don't answer in channels yet.",
+  );
+  await expect(silent).toHaveCount(0);
+  await bo.writeBox.pressSequentially("ude which file checks the date?");
+  await expect(silent).toBeVisible();
   await bo.writeBox.fill("");
+  await expect(silent).toHaveCount(0);
 
   // Ana may not use it, and reads that before she sends.
   await computer.approve(true, app);
