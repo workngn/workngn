@@ -233,6 +233,7 @@ jobs:
       version: ${{ needs.affected.outputs.trial }}
       kinds: ${{ github.event_name == 'pull_request' && '["intel"]' || github.event_name == 'push' && '["apple"]' || '["apple","intel"]' }}
       check: true
+      quick: ${{ github.event_name == 'pull_request' }} # the night and each version build it as people get it
       cache: true
 
   # If GitHub gave up, the other kind of Mac takes over, because one kind is enough for a change. "All checks" is then green, but
@@ -246,6 +247,7 @@ jobs:
       version: ${{ needs.affected.outputs.trial }}
       kinds: ${{ github.event_name == 'pull_request' && '["apple"]' || '["intel"]' }}
       check: true
+      quick: ${{ github.event_name == 'pull_request' }} # the night and each version build it as people get it
       cache: true
 
   linux:

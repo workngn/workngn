@@ -131,6 +131,11 @@ app | installer)
   [[ $name != *[\"\\]* ]] || { echo "WORKNGN_SIGN_AS isn't the name of a certificate."; exit 1; }
   [ "$name" = - ] || [ -n "${WORKNGN_NOTARY:-}" ] || { echo "Set WORKNGN_NOTARY too. See docs/desktop.md."; exit 1; }
   unset WORKNGN_TEST_CLICKS WORKNGN_TEST_FOLDER WORKNGN_TEST_NOTICES WORKNGN_TEST_QUIET WORKNGN_TEST_UPDATE_KEY WORKNGN_UPDATE_KEY # the real app never answers by itself, and has only our key
+  unset RUSTC_WORKSPACE_WRAPPER
+  if [ -n "${WORKNGN_QUICK:-}" ]; then
+    [ "$name" = - ] || { echo "A quick build is only for a check. Nobody signs it."; exit 1; }
+    export RUSTC_WORKSPACE_WRAPPER=$PWD/quick-rustc.sh
+  fi
   touch build.rs # packs the pages again. Otherwise, the test clicks of another build could stay in them
   runner real ./cmd/runner
   if [ -n "$packs" ]; then

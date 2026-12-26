@@ -17,6 +17,9 @@ on:
       check: # the tests of the Rust code. desktop.yml has the attacks
         type: boolean
         default: false
+      quick: # only for the check of a pull request, because the app gets larger: desktop/quick-rustc.sh
+        type: boolean
+        default: false
       cache: # a release takes nothing from other runs
         type: boolean
         default: false
@@ -115,6 +118,7 @@ jobs:
       - run: WORKNGN_VERSION=${VERSION#v} WORKNGN_POSTGRES=$(ls "$PWD"/bin/postgres/*.tar.gz) desktop/build.sh installer
         env:
           VERSION: ${{ inputs.version }}
+          WORKNGN_QUICK: ${{ inputs.quick && 'yes' || '' }}
           WORKNGN_POSTGRES_SUM: ${{ inputs.cache && steps.postgres.outputs.sum || needs.postgres.outputs[matrix.kind] }}
       # For every build, also one by hand. The installer is made already, so this can't change it.
       - run: desktop/test/packed-server.sh desktop/target/release/bundle/macos/*.app app
