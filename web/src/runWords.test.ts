@@ -6,6 +6,7 @@ import {
   getsWords,
   leavesWords,
   leftBehind,
+  releaseWords,
   runWords,
   sentWords,
   startWords,
@@ -490,4 +491,32 @@ test("a changed ticket says how to tell the agent until the run ends", () => {
     expect(words(state, true)).toBe(`${words(state, false)} ${notice}`);
   }
   expect(words("finished", true)).toBe("It says that it has finished.");
+});
+
+test("a stopped run that never began needs a new yes in Todo", () => {
+  const lost = { ...agent, users: [] } as Agent;
+  const over = { ...run, state: "stopped", reason: "no-right" } as Run;
+  expect(leftBehind(over, lost, "todo", "p")).toContain(
+    "Bo can move the ticket to Backlog and then to Todo",
+  );
+  expect(leftBehind(over, lost, "todo", "bo")).toContain(
+    "Move the ticket to Backlog and then to Todo",
+  );
+});
+
+test("only the last blocker warns about a run that can start by itself", () => {
+  const waiting = { ...run, blockedBy: { tickets: ["PAY-1"], unseen: false } };
+  expect(releaseWords(waiting, "PAY-1", "PAY-2")).toContain(
+    "Claude can start by itself on PAY-2",
+  );
+  expect(releaseWords(waiting, "PAY-3", "PAY-2")).toBe("");
+  const words = (changes: Partial<Run>) =>
+    releaseWords({ ...waiting, ...changes }, "PAY-1", "PAY-2");
+  expect(words({ textChanged: true })).toBe("");
+  expect(words({ state: "working" })).toBe("");
+  expect(words({ state: "stopped", reason: "no-right" })).toBe("");
+  expect(words({ blockedBy: { tickets: ["PAY-1"], unseen: true } })).toBe("");
+  expect(
+    words({ blockedBy: { tickets: ["PAY-1", "PAY-3"], unseen: false } }),
+  ).toBe("");
 });

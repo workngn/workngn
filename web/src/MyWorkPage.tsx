@@ -4,11 +4,13 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { putTicket } from "./board";
 import type { Channel } from "./channels";
 import {
+  Blocked,
   Card,
   ChoiceField,
   EmptyState,
   FindRows,
   holdsWords,
+  Label,
   ListRow,
   Priority,
   RunState,
@@ -565,6 +567,10 @@ type RowProps = Pick<Props, "base" | "projects"> & {
 };
 
 function TicketRow({ base, ticket, projects, waits }: RowProps) {
+  const [wasBlocked, setWasBlocked] = useState(!!ticket.blocked);
+  useEffect(() => {
+    if (ticket.blocked) setWasBlocked(true);
+  }, [ticket.blocked]);
   const project =
     projects?.ok &&
     projects.projects.find((one) => one.id === ticket.projectId);
@@ -575,6 +581,13 @@ function TicketRow({ base, ticket, projects, waits }: RowProps) {
       link={RowLink}
       end={
         <>
+          <span aria-live="polite">
+            {ticket.blocked ? (
+              <Blocked />
+            ) : (
+              wasBlocked && <Label>Unblocked</Label>
+            )}
+          </span>
           {ticket.priority !== "none" && <Priority level={ticket.priority} />}
           {waits?.question && <RunState state="needs-you" />}
           {!waits && <StatusLabel status={ticket.status} />}

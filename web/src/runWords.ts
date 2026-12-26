@@ -50,6 +50,27 @@ function limitWords(preview: Preview, ticket: string): string {
 
 type Blockers = NonNullable<Run["blockedBy"]>;
 
+/** On the ticket that still stands between a waiting agent and its work. */
+export function releaseWords(
+  run: Run | undefined,
+  blocker: string,
+  ticket: string,
+): string {
+  if (
+    run?.state !== "waiting" ||
+    run.stopping ||
+    run.textChanged ||
+    run.commentsGone ||
+    run.computerChanged ||
+    !run.blockedBy ||
+    run.blockedBy.unseen ||
+    run.blockedBy.tickets.length !== 1 ||
+    run.blockedBy.tickets[0] !== blocker
+  )
+    return "";
+  return `If you finish or cancel ${blocker}, ${run.agent.name} can start by itself on ${ticket}.`;
+}
+
 const goesOn = "It starts by itself when nothing blocks the ticket any more.";
 
 /** Such as "PAY-2, PAY-3 and a ticket that you can't see". */
@@ -269,6 +290,17 @@ export function leftBehind(
   status: Status,
   me: string,
 ): string {
+  if (
+    status === "todo" &&
+    run.state === "stopped" &&
+    run.reason === "no-right" &&
+    !run.takenAt
+  ) {
+    const step = "move the ticket to Backlog and then to Todo to start again";
+    return agent && mayUse(agent, me)
+      ? " Move the ticket to Backlog and then to Todo to start again."
+      : ` ${mayDoWords(agent, step)} Or choose another assignee.`;
+  }
   if (
     !agent ||
     status !== "in_progress" ||
