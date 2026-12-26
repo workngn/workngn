@@ -70,6 +70,9 @@
   flex: 1 1 8rem;
   max-width: 12rem;
 }
+.ticket-filters-missing {
+  flex: 0 0 100%;
+}
 .ticket-filters-count {
   margin: 0;
   line-height: var(--w-control); /* on the line of the buttons beside it */
