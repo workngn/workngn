@@ -1,71 +1,125 @@
-import { useEffect, useState } from "react";
-import { LinesChanged, RunLine, RunLog } from "./design";
+import { memo, useEffect, useRef, useState } from "react";
+import { Button, LinesChanged, RunLine, RunLog } from "./design";
 import { joinOutputs, type LogStep } from "./runLog";
 import { runTime } from "./runTime";
 import type { LogLine, Run, Tickets } from "./tickets";
 
 const askEvery = 2000; // milliseconds, while the agent works
 
+const pageSize = 200;
+
 /** What an agent did, line by line. While it works, new lines come by themselves. */
 export function RunLogView({ run, api }: { run: Run; api: Tickets }) {
-  const [lines, setLines] = useState<LogLine[]>([]);
+  return <Log key={run.id} run={run} api={api} />;
+}
+
+function Log({ run, api }: { run: Run; api: Tickets }) {
+  // Keep the history out of the render loop. Only copy the visible steps.
+  const history = useRef<LogStep[]>([]);
+  const last = useRef<number | undefined>(undefined);
+  const [end, setEnd] = useState<number>();
+  const [steps, setSteps] = useState<LogStep[]>([]);
+  const [total, setTotal] = useState(0);
+  const start = (end ?? total) - steps.length;
   const [problem, setProblem] = useState("");
   const [loaded, setLoaded] = useState(false);
   // What was there before must not be read out from the start, only what comes from now on.
   const [upToDate, setUpToDate] = useState(false);
   const [speaks, setSpeaks] = useState(false);
   useEffect(() => {
-    if (!upToDate) return;
+    if (!upToDate || end !== undefined || problem) return;
     const timer = setTimeout(() => setSpeaks(true), 500); // after the old lines are drawn
     return () => clearTimeout(timer);
-  }, [upToDate]);
+  }, [upToDate, end, problem]);
   const working = run.state === "working";
-  const last = lines.at(-1)?.number;
+  function show(until: number) {
+    setSpeaks(false);
+    setEnd(until < total ? until : undefined);
+    setSteps(history.current.slice(Math.max(0, until - pageSize), until));
+  }
 
-  // Each answer asks for the next one. "loaded" and "problem" are no reason to ask again.
-  const [round, setRound] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new round asks again
   useEffect(() => {
     let current = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    api.log(run.id, last).then((result) => {
-      if (!current) return;
-      setProblem(result.ok ? "" : result.message);
-      if (result.ok) {
+    async function read() {
+      while (current) {
+        const result = await api.log(run.id, last.current);
+        if (!current) return;
+        if (!result.ok) {
+          setProblem(result.message);
+          setSpeaks(false);
+          break;
+        }
+        setProblem("");
         setLoaded(true);
         if (result.lines.length > 0) {
-          setLines((old) => [...old, ...result.lines]);
-          if (result.more) return; // the new last line asks at once
+          const all = joinOutputs(result.lines, history.current);
+          last.current = result.lines.at(-1)?.number;
+          setTotal(all.length);
+          if (end === undefined) setSteps(all.slice(-pageSize));
+          if (result.more) continue;
         }
         setUpToDate(true);
+        break;
       }
-      if (working) timer = setTimeout(() => setRound((n) => n + 1), askEvery);
-    });
+      if (working) timer = setTimeout(read, askEvery);
+    }
+    void read();
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [api, run.id, last, working, round]);
+  }, [api, run.id, working, end]);
 
   if (problem) return <p role="alert">{problem}</p>;
-  if (loaded && lines.length === 0)
-    return <p>{working ? "Nothing yet." : "There is no log."}</p>;
+  const empty = loaded && total === 0;
   return (
     <>
+      {empty && <p>{working ? "Nothing yet." : "There is no log."}</p>}
+      {total > pageSize && (
+        <div className="w-log-pages">
+          <Button
+            kind="quiet"
+            aria-disabled={!start}
+            onClick={() => start && show(start)}
+          >
+            Earlier lines
+          </Button>
+          <span>
+            {start + 1}–{end ?? total} of {total}
+          </span>
+          <Button
+            kind="quiet"
+            aria-disabled={end === undefined}
+            onClick={() => end && show(Math.min(total, end + pageSize))}
+          >
+            Later lines
+          </Button>
+        </div>
+      )}
       <RunLog name={`Log of run ${run.number}`} quiet={!speaks}>
-        {joinOutputs(lines).map((step) => (
+        {steps.map((step) => (
           <Line key={step.line.number} step={step} />
         ))}
       </RunLog>
-      <p>
-        Everyone who can see this ticket can read this log. Known kinds of keys
-        and passwords are hidden, but that can't catch everything.
-      </p>
+      {!empty && (
+        <p>
+          Everyone who can see this ticket can read this log. Known kinds of
+          keys and passwords are hidden, but that can't catch everything.
+        </p>
+      )}
     </>
   );
 }
 
-function Line({ step }: { step: LogStep }) {
+function text(line: LogLine) {
+  if (line.cut && !/^\[\d+ bytes left out\]\n/.test(line.text)) {
+    return `…${line.text}`;
+  }
+  return line.text;
+}
+
+const Line = memo(function Line({ step }: { step: LogStep }) {
   const { line, output } = step;
   const changed = line.kind === "changed";
   return (
@@ -79,9 +133,9 @@ function Line({ step }: { step: LogStep }) {
           (output ?? line).failed && "failed"
         )
       }
-      more={output?.text && (output.cut ? `…${output.text}` : output.text)}
+      more={output && text(output)}
     >
-      {line.file || line.text}
+      {line.file || text(line)}
     </RunLine>
   );
-}
+});

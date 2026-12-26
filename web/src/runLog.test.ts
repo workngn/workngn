@@ -31,3 +31,16 @@ test("an output belongs to the command right before it", () => {
     [6, undefined],
   ]);
 });
+
+test("a missing command never gets another command's output", () => {
+  expect(joinOutputs([line(1, "ran"), line(3, "output")])).toHaveLength(2);
+});
+
+test("live pages keep earlier steps and join a split command like a reload", () => {
+  const lines = [line(1, "note"), line(2, "ran"), line(3, "output")];
+  const steps = joinOutputs(lines.slice(0, 2));
+  const first = steps[0];
+  joinOutputs(lines.slice(2), steps);
+  expect(steps).toEqual(joinOutputs(lines));
+  expect(steps[0]).toBe(first);
+});

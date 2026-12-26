@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"net/http"
 	"slices"
@@ -23,15 +24,11 @@ const (
 // journal is the log of one run. It keeps the lines until the server has them. So a lost connection only
 // delays them.
 type journal struct {
-	path    string // where to send it
-	sending sync.Mutex
-	mu      sync.Mutex
-	lines   []api.RunLogLine
-	last    int // the number of the newest line
-	size    int
-	full    bool
-	passed  map[string]int // messages that went to the agent: our ID, and the server's number
-	heard   []int          // the agent has them, and the server doesn't know yet
+	path string // where to send it
+	RunLog
+	mu     sync.Mutex
+	passed map[string]int // messages that went to the agent: our ID, and the server's number
+	heard  []int          // the agent has them, and the server doesn't know yet
 }
 
 // pass sends the messages to the agent that it didn't get before. Whether it has them comes later, as an
@@ -70,26 +67,93 @@ func (j *journal) add(event tool.Event) {
 		j.heard = append(j.heard, number)
 		event = tool.Event{Kind: tool.Note, Text: "The agent got a message that someone sent to it."}
 	}
-	if j.full {
+	j.Append(event)
+}
+
+// RunLog numbers clean events and keeps unsent batches for retries.
+// Keep the last part back so its numbers can still change if the log fills up.
+type RunLog struct {
+	sending             sync.Mutex
+	lock                sync.Mutex
+	lines, tail         []api.RunLogLine
+	last, size, omitted int
+}
+
+const almostFull = "The log is almost full. The rest comes when the agent has ended."
+
+func logBytes(line api.RunLogLine) int { return len(line.Text) + len(line.File) + 50 }
+
+// Append takes an event after the tool has hidden secrets.
+func (j *RunLog) Append(event tool.Event) {
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	text := strings.ToValidUTF8(event.Text, "")
+	if event.Omitted > 0 {
+		text = fmt.Sprintf("[%d bytes left out]\n", event.Omitted) + text
+	}
+	line := api.RunLogLine{
+		HappenedAt: time.Now(), Kind: api.RunLogLineKind(event.Kind), Text: text, File: strings.ToValidUTF8(event.File, ""),
+		Added: event.Added, Removed: event.Removed, Failed: event.Failed, Cut: event.Cut,
+	}
+	j.size += logBytes(line)
+	if j.size <= journalMax-(128<<10) && len(j.tail) == 0 && j.omitted == 0 {
+		j.number(line)
 		return
 	}
-	if j.size += len(event.Text) + len(event.File) + 50; j.size > journalMax-1000 {
-		j.full = true
-		event = tool.Event{Kind: tool.Note, Text: "The log is full, so the rest isn't shown."}
+	if len(j.tail) == 0 && j.omitted == 0 {
+		// Otherwise people would think that the agent stands still.
+		note := api.RunLogLine{Kind: "note", HappenedAt: line.HappenedAt, Text: almostFull}
+		j.number(note)
+		j.size += logBytes(note)
 	}
+	j.tail = append(j.tail, line)
+	if j.size > journalMax && j.omitted == 0 {
+		// This note stays private until Finish knows the count.
+		j.number(api.RunLogLine{Kind: "note", HappenedAt: j.tail[0].HappenedAt})
+		j.size += 100 // including the note's number and text
+	}
+	for j.size > journalMax && len(j.tail) > 0 {
+		j.size -= logBytes(j.tail[0])
+		j.tail[0] = api.RunLogLine{}
+		j.tail = j.tail[1:]
+		j.omitted++
+	}
+}
+
+func (j *RunLog) number(line api.RunLogLine) {
 	j.last++
-	j.lines = append(j.lines, api.RunLogLine{
-		Number: j.last, HappenedAt: time.Now(), Kind: api.RunLogLineKind(event.Kind), Text: strings.ToValidUTF8(event.Text, ""), File: strings.ToValidUTF8(event.File, ""),
-		Added: event.Added, Removed: event.Removed, Failed: event.Failed, Cut: event.Cut,
-	})
+	line.Number = j.last
+	j.lines = append(j.lines, line)
+}
+
+// Finish makes the final count and the retained end available for sending.
+func (j *RunLog) Finish() {
+	j.lock.Lock()
+	defer j.lock.Unlock()
+	if j.omitted > 0 {
+		noun := "lines"
+		if j.omitted == 1 {
+			noun = "line"
+		}
+		j.lines[len(j.lines)-1].Text = fmt.Sprintf("%d %s left out because the log is full.", j.omitted, noun)
+		j.omitted = 0
+	}
+	for _, line := range j.tail {
+		j.number(line)
+	}
+	j.tail = nil
 }
 
 // next returns the oldest lines that fit into one request.
-func (j *journal) next() []api.RunLogLine {
-	j.mu.Lock()
-	defer j.mu.Unlock()
+func (j *RunLog) next() []api.RunLogLine {
+	j.lock.Lock()
+	defer j.lock.Unlock()
 	count, size := 0, 0
-	for _, line := range j.lines[:min(len(j.lines), mostLines)] {
+	ready := len(j.lines)
+	if j.omitted > 0 {
+		ready--
+	}
+	for _, line := range j.lines[:min(ready, mostLines)] {
 		if size += len(line.Text) + len(line.File); size > mostBytes && count > 0 {
 			break
 		}
@@ -101,20 +165,31 @@ func (j *journal) next() []api.RunLogLine {
 // send sends everything that is there. If the server clearly refuses a part, that part is gone: a log must
 // never keep a run from ending.
 func (j *journal) send(ctx context.Context, server server) error {
+	err := j.Send(func(body api.NewRunLog) error {
+		return server.ask(ctx, "POST", j.path, body, http.StatusNoContent, nil)
+	})
+	if err != nil {
+		return err
+	}
+	return j.sendHeard(ctx, server)
+}
+
+// Send retries the oldest unconfirmed batch first.
+func (j *RunLog) Send(post func(api.NewRunLog) error) error {
 	j.sending.Lock()
 	defer j.sending.Unlock()
 	for {
 		lines := j.next()
 		if len(lines) == 0 {
-			return j.sendHeard(ctx, server)
+			return nil
 		}
-		err := server.ask(ctx, "POST", j.path, api.NewRunLog{Lines: lines}, http.StatusNoContent, nil)
+		err := post(api.NewRunLog{Lines: lines})
 		if err != nil && !refusedWith(err, api.NotFound) && !refusedWith(err, api.InvalidRequest) {
 			return err
 		}
-		j.mu.Lock()
+		j.lock.Lock()
 		j.lines = j.lines[len(lines):]
-		j.mu.Unlock()
+		j.lock.Unlock()
 	}
 }
 
@@ -154,5 +229,6 @@ func (j *journal) follow(ctx context.Context, server server, started agent) tool
 	end := started.End()
 	stop()
 	sender.Wait()
+	j.Finish()
 	return end
 }

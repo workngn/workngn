@@ -3,6 +3,7 @@ package tool
 import (
 	"bufio"
 	"io"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -23,9 +24,44 @@ func (h *Hider) Event(kind Kind, text, word string) Event {
 	if kind == Said {
 		text, _ = TakeQuestion(text, word)
 	}
-	text, e.Cut = h.last(strings.NewReader(text), mostRead, mostText)
-	e.Text = strings.TrimRight(text, "\n\t ")
+	// As in last, never show a fragment that might start inside a secret.
+	if len(text) > mostRead {
+		original := len(text)
+		_, text, _ = strings.Cut(text[len(text)-mostRead:], "\n")
+		e.Omitted = original - len(text)
+	}
+	// Only for output. In a command, everything counts: nobody may hide a part of it behind such signs.
+	if kind == Output {
+		text = terminalText(text)
+	}
+	text = h.Clean(text)
+	tail, _ := lastPart(text, mostText)
+	e.Omitted += len(text) - len(tail)
+	e.Cut = e.Omitted > 0
+	e.Text = strings.TrimRight(tail, "\n\t ")
 	return e
+}
+
+// CSI sets colors and moves the cursor. OSC sets titles and links, and ends with its line at the latest.
+var terminalCode = regexp.MustCompile("\x1b\\][^\x07\x1b\n]*(?:\x07|\x1b\\\\)?|(?:\x1b\\[|\u009b)[0-?]*[ -/]*[@-~]|\x1b[78DEM]")
+
+// terminalText leaves of each line what a terminal would show in the end.
+func terminalText(text string) string {
+	if strings.ContainsAny(text, "\x1b\u009b") {
+		text = terminalCode.ReplaceAllString(text, "")
+	}
+	if !strings.Contains(text, "\r") {
+		return text
+	}
+	var result strings.Builder
+	for line := range strings.SplitAfterSeq(text, "\n") {
+		body := strings.TrimRight(line, "\r\n")
+		result.WriteString(body[strings.LastIndexByte(body, '\r')+1:])
+		if strings.HasSuffix(line, "\n") {
+			result.WriteByte('\n')
+		}
+	}
+	return result.String()
 }
 
 // Short makes one line of a text from outside.

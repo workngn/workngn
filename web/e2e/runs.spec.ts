@@ -905,3 +905,78 @@ test("agent labels, the menu and a long name fit a narrow board card", {
   ).toContainText("Paying fails");
   await expect(card.getByText("Waits for a decision")).toHaveCount(0);
 });
+
+test("A full log reads out only new steps and looks the same after reload", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana } = await agentTeam(open, laptop);
+  const { page } = ana;
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await page.getByLabel("Assignee").selectOption("Claude");
+  const lines = Array.from({ length: 318 }, (_, index) => ({
+    number: index + 1,
+    happenedAt: "2026-12-24T10:00:00Z",
+    kind: index === 199 ? "ran" : index === 200 ? "output" : "note",
+    text: index === 199 ? "check" : `Step ${index + 1} ${"x".repeat(32740)}`,
+    file: "",
+    failed: false,
+    cut: false,
+    added: 0,
+    removed: 0,
+  }));
+  await page.route("**/runs/*/log*", async (route) => {
+    const url = new URL(route.request().url());
+    const after = Number(url.searchParams.get("after"));
+    await route.fulfill({
+      json: {
+        lines: lines.slice(after, after + 100),
+        more: after + 100 < lines.length,
+      },
+    });
+  });
+  await ana.button("Start Claude").click();
+  await laptop.run();
+  const log = work(ana).getByRole("log", { name: "Log of run 1" });
+  const rows = log.getByRole("listitem");
+  await expect(rows.last()).toContainText("Step 318", slowStart);
+  await expect(rows).toHaveCount(200);
+  await expect(log).not.toHaveAttribute("aria-live", "off");
+  await log.evaluate((node) => {
+    new MutationObserver((changes) => {
+      if (node.getAttribute("aria-live") === "off") return;
+      for (const change of changes) {
+        for (const added of change.addedNodes) {
+          if (added instanceof HTMLElement)
+            added.setAttribute("data-announced", "yes");
+        }
+      }
+    }).observe(node, { childList: true, subtree: true });
+  });
+  const first = lines[0];
+  if (!first) throw new Error("Missing first line");
+  lines.push({ ...first, number: 319, text: "The end" });
+  await expect(rows.last()).toContainText("The end");
+  await expect(log.locator("[data-announced]")).toHaveText([/The end/]);
+  await ana.button("Earlier lines").press("Enter");
+  await expect(rows.first()).toContainText("Step 1 ");
+  await expect(log).toHaveAttribute("aria-live", "off");
+  await ana.button("Later lines").press("Enter");
+  await expect(rows.last()).toContainText("The end");
+  await expect(log.locator("[data-announced]")).toHaveCount(0);
+  await log.getByText("Output", { exact: true }).press("Enter");
+  await expect(log.locator("details pre")).toContainText("Step 201 ");
+  const live = await rows.evaluateAll((items) =>
+    items.map((item) => item.textContent?.slice(0, 48)),
+  );
+  await page.reload();
+  await expect(rows.last()).toContainText("The end", slowStart);
+  expect(
+    await rows.evaluateAll((items) =>
+      items.map((item) => item.textContent?.slice(0, 48)),
+    ),
+  ).toEqual(live);
+  laptop.letAgentFinish();
+});
