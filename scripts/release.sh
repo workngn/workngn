@@ -45,6 +45,9 @@ free=$(df -Pk . | awk 'NR == 2 { print int($4 / 1024 / 1024) }')
 # The version before, and never a trial. The first one has none, so its upgrade starts from
 # the first commit of this repository, which has an older database.
 previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude "v$version" --exclude 'v*-rc.*' "$commit" 2>/dev/null || true)
+# Every check opens the backup of each version before. Without this, nobody would notice that one is missing.
+[[ "$version" == *-* || -z "$previous" ]] || git cat-file -e "$commit:internal/backup/testdata/released/${previous#v}.tar" 2>/dev/null ||
+	fail "internal/backup/testdata/released/${previous#v}.tar is missing. Make it first, as docs/release.md says under \"Keep a backup of the version\""
 old=$(git rev-parse --verify --quiet "${UPGRADE_FROM:-${previous:-a0621aa1353a8caefee27b7d0efdc11ab1aade0e}}^{commit}") ||
 	fail "the commit to upgrade from isn't in this copy. It needs the whole history"
 olds=("$old") names=("${previous:-commit ${old:0:8}}")

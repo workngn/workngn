@@ -3,6 +3,7 @@ package backup
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -69,6 +70,14 @@ func (p *place) goOn() {
 	p.check(err)
 	general := slices.IndexFunc(rooms, func(room channels.Channel) bool { return room.General })
 	p.ana, p.workspace, p.channel = ana.ID, spaces[0].ID, rooms[general].ID
+	var fileID string
+	p.check(p.db.QueryRow(ctx, "SELECT f.id::text FROM files f JOIN messages m ON m.id = f.message_id WHERE m.text = 'the plan'").Scan(&fileID))
+	_, file, err := p.uploads.Open(ctx, p.workspace, p.ana, fileID)
+	p.check(err)
+	defer file.Close()
+	if text, err := io.ReadAll(file); err != nil || string(text) != "the plan as text" {
+		p.t.Errorf("Ana's file says %q: %v", text, err)
+	}
 	old, err := p.chat.List(ctx, p.workspace, p.channel, p.ana, 0)
 	p.check(err)
 	p.say("after the update", "a new file")

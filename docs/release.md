@@ -43,7 +43,7 @@ Later, [a draft can also come by itself](#a-draft-that-came-by-itself), from a b
 
 ### Keep a backup of the version
 
-From then on, each check opens it with the newest program, and fails if a change of the database loses something that this version wrote. Betas and candidates need none. The version itself makes the file, with made-up people. This works on every computer that can run the Go tests:
+From then on, each check opens it with the newest program, and fails if a change of the database loses something that this version wrote. Betas and candidates need none. `scripts/release.sh` refuses the next version as long as this file is missing. The version itself makes the file, with made-up people. This works on every computer that can run the Go tests:
 
 ```bash
 export TEST_DATABASE_URL="$(scripts/db.sh start | sed 's/^.*running: //')"
