@@ -556,3 +556,61 @@ test("a deletion brings the next earlier match into the list", async ({
   await expect(search.results).toHaveCount(50);
   await expect(bo.button("Show earlier")).toHaveCount(0);
 });
+
+test("what a person loses with a channel goes from every page of the results", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const at = `/workspaces/${/\/w\/([^/]+)/.exec(ana.page.url())?.[1]}`;
+  const { members } = await ana.ask("GET", `${at}/members`);
+  const bos = members.find((one: { name: string }) => one.name === "Bo").id;
+  const { channels } = await ana.ask("GET", `${at}/channels`);
+  const plans = await ana.ask("POST", `${at}/channels`, {
+    name: "plans",
+    private: true,
+  });
+  await ana.ask("PUT", `${at}/channels/${plans.id}/members/${bos}`);
+  const startIn = (name: string, prefix: string, homeChannelId: string) =>
+    ana.ask("POST", `${at}/projects`, {
+      id: crypto.randomUUID(),
+      name,
+      prefix,
+      homeChannelId,
+    });
+  const hidden = await startIn("Plans", "PLA", plans.id);
+  const shop = await startIn("Shop", "SHO", channels[0].id);
+  // The first page has only the shop. What Bo loses stands on the second one, with more of the shop below it.
+  for (const [name, project, tickets, messages] of [
+    ["Shop", shop, 1, 1],
+    ["Plans", hidden, 2, 2],
+    ["Shop", shop, 10, 50],
+  ]) {
+    for (let n = 0; n < tickets; n++)
+      await ana.ask("POST", `${at}/projects/${project.id}/tickets`, {
+        id: crypto.randomUUID(),
+        title: `${name} ticket ${n}`,
+      });
+    for (let n = 0; n < messages; n++)
+      await ana.ask(
+        "POST",
+        `${at}/channels/${project.homeChannelId}/messages`,
+        { id: crypto.randomUUID(), text: `${name} message ${n}` },
+      );
+  }
+  const search = searchOf(bo);
+  await search.find("ticket");
+  await search.words.fill("");
+  await search.writer.selectOption({ label: "Ana" });
+  await search.go.click();
+  await expect(search.tickets).toHaveCount(10);
+  await expect(search.results).toHaveCount(50);
+  await bo.button("Show more tickets").click();
+  await bo.button("Show earlier").click();
+  await expect(search.tickets.filter({ hasText: "Plans" })).toHaveCount(2);
+  await expect(search.result("Plans message")).toHaveCount(2);
+  await ana.ask("DELETE", `${at}/channels/${plans.id}/members/${bos}`);
+  await expect(search.tickets.filter({ hasText: "Plans" })).toHaveCount(0);
+  await expect(search.result("Plans message")).toHaveCount(0);
+  await expect(search.tickets.filter({ hasText: "Shop" })).toHaveCount(11);
+  await expect(search.result("Shop message")).toHaveCount(51);
+});
