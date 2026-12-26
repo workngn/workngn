@@ -131,3 +131,16 @@ test("projects with the same name are sorted by prefix", () => {
   expect(putProject([second], web)).toEqual([web, second]);
   expect(putProject([web], second)).toEqual([web, second]);
 });
+
+test("only a refused prefix points to the prefix field", async () => {
+  const taken = vi.fn();
+  const other = setup(409, { code: "id_taken", message: "Try again." });
+  await other.api.create(web, taken);
+  expect(taken).not.toHaveBeenCalled();
+  const refused = setup(409, { code: "prefix_taken", message: "Taken." });
+  expect(await refused.api.create(web, taken)).toEqual({
+    ok: false,
+    message: "Taken.",
+  });
+  expect(taken).toHaveBeenCalledOnce();
+});

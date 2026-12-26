@@ -18,23 +18,51 @@ type Props = {
   onCancel: () => void;
 };
 
+export type CreateChannel = Props["create"];
+export const channelNameHint =
+  "Letters, numbers, - and _. Capitals become lowercase, and spaces become -.";
+
+export function useChannelRequest(create: CreateChannel) {
+  const last = useRef({ form: "", id: "" });
+  return async (name: string, who: string) => {
+    // Trying again with the same words after a lost answer is the same request.
+    const form = `${who} ${name}`;
+    if (last.current.form !== form) last.current = { form, id: newId() };
+    const result = await create(name, who === "private", last.current.id);
+    if (result.ok) last.current = { form: "", id: "" };
+    return result;
+  };
+}
+
+export function useChannelVisibility(disabled = false) {
+  const [who, setWho] = useState("public");
+  return (
+    <ChoiceField
+      label="Who can see it"
+      hint={
+        who === "private"
+          ? "Workspace owners can't see it either, unless someone adds them. It can never become public."
+          : undefined
+      }
+      disabled={disabled}
+      name="who"
+      value={who}
+      onChange={(event) => setWho(event.target.value)}
+    >
+      <option value="public">Everyone in the workspace</option>
+      <option value="private">Only you and people who are added</option>
+    </ChoiceField>
+  );
+}
+
 /** Creates a channel, for everyone or only for some people. */
 export function NewChannel({ hint, create, onDone, onCancel }: Props) {
   const [nameError, setNameError] = useState<string>();
-  const [who, setWho] = useState("public");
-  const last = useRef({ form: "", id: "" });
+  const send = useChannelRequest(create);
+  const visibility = useChannelVisibility();
   const { busy, problem, submit } = useSubmit(
-    (text) => {
-      // The answer may have got lost, so trying again with the same words is the same request.
-      const form = `${text("who")} ${text("name")}`;
-      if (last.current.form !== form) last.current = { form, id: newId() };
-      return create(text("name"), text("who") === "private", last.current.id);
-    },
-    (result) => {
-      // The same words again are another channel. The first one may be archived by then.
-      last.current = { form: "", id: "" };
-      onDone(result);
-    },
+    (text) => send(text("name"), text("who")),
+    onDone,
   );
   return (
     <form
@@ -53,20 +81,7 @@ export function NewChannel({ hint, create, onDone, onCancel }: Props) {
         autoComplete="off"
         required
       />
-      <ChoiceField
-        label="Who can see it"
-        hint={
-          who === "private"
-            ? "Workspace owners can't see it either, unless someone adds them. It can never become public."
-            : undefined
-        }
-        name="who"
-        value={who}
-        onChange={(event) => setWho(event.target.value)}
-      >
-        <option value="public">Everyone in the workspace</option>
-        <option value="private">Only you and people who are added</option>
-      </ChoiceField>
+      {visibility}
       {problem && <Note kind="problem">{problem}</Note>}
       <Buttons>
         <Button type="submit" kind="main" aria-disabled={busy || !!nameError}>

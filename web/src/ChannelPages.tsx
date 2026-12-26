@@ -29,10 +29,9 @@ import { backToWriter } from "./MessageList";
 import type { PersonChat } from "./MessagePerson";
 import type { Messages, Thread } from "./messages";
 import { NameForm } from "./NameForm";
-import { NewChannel } from "./NewChannel";
+import { type CreateChannel, channelNameHint, NewChannel } from "./NewChannel";
 import { channelNameProblem } from "./nameProblem";
 import type { Outbox } from "./outbox";
-import { createChannelPeople } from "./people";
 import { ThreadMessages } from "./Thread";
 import { ThreadPanel } from "./ThreadPanel";
 import {
@@ -74,9 +73,6 @@ type ChannelChat = Chat & {
   ticketHelp: TicketHelp;
 };
 type Saved = Extract<ChannelResult, { ok: true }>;
-
-const nameHint =
-  "Letters, numbers, - and _. Capitals become lowercase, and spaces become -.";
 
 export function ChannelPage(props: Props & ChannelChat) {
   const { base, channels, api, onSaved, ...chat } = props;
@@ -450,7 +446,7 @@ function ChannelSettings(props: SettingsProps) {
         <NameForm
           title="Rename this channel"
           button="Rename"
-          hint={nameHint}
+          hint={channelNameHint}
           checkName={channelNameProblem}
           startName={name}
           send={(newName, from) => api.rename(id, newName, from)}
@@ -461,22 +457,10 @@ function ChannelSettings(props: SettingsProps) {
   );
 }
 
-type BrowseProps = Props &
-  Pick<Chat, "workspaceId" | "accountId" | "onSessionEnded">;
-
-export function BrowseChannels(props: BrowseProps) {
-  const { base, channels, api, onSaved } = props;
-  const { workspaceId, accountId, onSessionEnded } = props;
-  const people = useMemo(
-    () =>
-      createChannelPeople(
-        window.location.origin,
-        workspaceId,
-        accountId,
-        onSessionEnded,
-      ),
-    [workspaceId, accountId, onSessionEnded],
-  );
+export function BrowseChannels(
+  props: Props & { createChannel: CreateChannel },
+) {
+  const { base, channels, api, onSaved, createChannel } = props;
   const navigate = useNavigate();
   const here = useOpen();
   const active = channels.filter((channel) => !channel.archived);
@@ -488,12 +472,8 @@ export function BrowseChannels(props: BrowseProps) {
       <CreateHead title="All channels" button="Create channel">
         {(close) => (
           <NewChannel
-            hint={nameHint}
-            create={(name, hidden, requestId) =>
-              hidden
-                ? people.createPrivate(name, requestId)
-                : api.create(name, requestId)
-            }
+            hint={channelNameHint}
+            create={createChannel}
             onDone={(result) => {
               save(result);
               // Creating can be slow. Whoever went elsewhere meanwhile stays there.

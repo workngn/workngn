@@ -332,23 +332,27 @@ export function WorkspaceArea(props: Props) {
       ),
     [workspace.id, accountId, onSessionEnded],
   );
-  const inside = useMemo(
+  const people = useMemo(
     () =>
       createChannelPeople(
         window.location.origin,
         workspace.id,
         accountId,
         onSessionEnded,
-      ).list,
+      ),
     [workspace.id, accountId, onSessionEnded],
   );
+  const createChannel = (name: string, hidden: boolean, requestId: string) =>
+    hidden
+      ? people.createPrivate(name, requestId)
+      : channelApi.create(name, requestId);
   const whoToName = useMemo(
     () =>
       createWhoToName({
         me: accountId,
         channels: result?.ok ? result.channels : [],
         members: members.list,
-        inside,
+        inside: people.list,
         agents: createAgentsToAsk(
           window.location.origin,
           workspace.id,
@@ -356,7 +360,7 @@ export function WorkspaceArea(props: Props) {
           onSessionEnded,
         ),
       }),
-    [workspace.id, accountId, onSessionEnded, members, inside, result],
+    [workspace.id, accountId, onSessionEnded, members, result, people],
   );
   const [connection, setConnection] = useState(0);
   const [late, setLate] = useState(false);
@@ -673,9 +677,7 @@ export function WorkspaceArea(props: Props) {
             channels={channels}
             api={channelApi}
             onSaved={save}
-            workspaceId={workspace.id}
-            accountId={accountId}
-            onSessionEnded={onSessionEnded}
+            createChannel={createChannel}
           />
         }
       />
@@ -684,7 +686,7 @@ export function WorkspaceArea(props: Props) {
         element={
           <ProjectPage
             members={members}
-            inside={inside}
+            inside={people.list}
             {...projectProps}
             changes={props.unsaved.projectChanges}
             tickets={tickets}
@@ -717,7 +719,16 @@ export function WorkspaceArea(props: Props) {
           />
         }
       />
-      <Route path="projects" element={<AllProjects {...projectProps} />} />
+      <Route
+        path="projects"
+        element={
+          <AllProjects
+            {...projectProps}
+            createChannel={createChannel}
+            onChannelSaved={save}
+          />
+        }
+      />
       <Route
         path="members"
         element={

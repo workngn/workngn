@@ -10,7 +10,7 @@ A ticket is work that somebody has to do. Tickets live in projects.
 
 ## Projects
 
-Go to "All projects", choose "Create project" and fill in the form:
+Go to "All projects" and choose "Create project". The name suggests a prefix until you edit it. Under "Home channel", choose "New channel" to give it a name and choose who can see it without leaving the form.
 
 - **Name.** Such as "Checkout".
 - **Prefix.** 2 to 6 letters from A to Z, such as PAY. The project's tickets are named PAY-1, PAY-2 and so on.

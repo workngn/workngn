@@ -32,6 +32,8 @@ test("an empty project list explains how to start", () => {
     make(AllProjects, {
       base: "/w/1",
       channels: [],
+      createChannel: vi.fn(),
+      onChannelSaved: vi.fn(),
       result: { ok: true, projects: [] },
       api: createProjects("http://test.local", "1", "2", vi.fn()),
       onSaved: vi.fn(),
