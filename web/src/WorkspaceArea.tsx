@@ -139,6 +139,7 @@ export function WorkspaceArea(props: Props) {
       ),
     [workspace.id, accountId, onSessionEnded],
   );
+  const writeToPerson = useJump(true);
   const chatWithPerson = personChat(
     { direct: directApi, base, accountId, workspaceId: workspace.id },
     useJump(),
@@ -735,6 +736,10 @@ export function WorkspaceArea(props: Props) {
         path="direct"
         element={
           <DirectPage
+            owner={workspace.role === "owner"}
+            places={places}
+            outbox={outbox}
+            writeToPerson={writeToPerson}
             base={base}
             workspaceId={workspace.id}
             accountId={accountId}

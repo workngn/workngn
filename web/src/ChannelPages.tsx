@@ -1,5 +1,4 @@
 import {
-  Component,
   type ComponentProps,
   type ReactNode,
   useEffect,
@@ -25,16 +24,9 @@ import { ChannelNotify } from "./ChannelNotify";
 import { ChannelPeople } from "./ChannelPeople";
 import { CreateHead } from "./CreateHead";
 import type { Channel, ChannelResult, Channels } from "./channels";
-import {
-  Button,
-  Card,
-  ChoiceField,
-  Disclosure,
-  Field,
-  LongField,
-  SendButton,
-} from "./design";
+import { Button, Card, Disclosure, LongField, SendButton } from "./design";
 import { focusOn, onFocusLost } from "./focus";
+import { KeepListRow, ListFilters } from "./ListFilters";
 import type { Live } from "./live";
 import { backToWriter } from "./MessageList";
 import type { PersonChat } from "./MessagePerson";
@@ -498,49 +490,6 @@ export function matchingChannels(channels: Channel[], search: string) {
   return channels.filter((channel) => plain(channel.name).includes(part));
 }
 
-// As in StillView, measure just before a live update changes the list.
-class KeepChannelRow extends Component<{ channels: Channel[] }> {
-  override getSnapshotBeforeUpdate(old: { channels: Channel[] }) {
-    if (old.channels === this.props.channels) return null;
-    const row = document.activeElement?.closest<HTMLElement>(
-      ".channel-list [data-list-row]",
-    );
-    if (!row) return null;
-    return {
-      id: row.dataset.listRow,
-      index: Number(row.dataset.index),
-      top: row.getBoundingClientRect().top,
-    };
-  }
-  override componentDidUpdate(
-    _: unknown,
-    __: unknown,
-    before: ReturnType<KeepChannelRow["getSnapshotBeforeUpdate"]>,
-  ) {
-    if (!before) return;
-    const rows = [
-      ...document.querySelectorAll<HTMLElement>(
-        ".channel-list [data-list-row]",
-      ),
-    ];
-    // The row may have moved to Archived or disappeared entirely.
-    const row =
-      rows.find((one) => one.dataset.listRow === before.id) ??
-      rows[Math.min(before.index, rows.length - 1)];
-    if (document.activeElement === document.body) {
-      const next =
-        row?.querySelector("a") ??
-        document.querySelector<HTMLInputElement>(".channel-filters input");
-      next?.focus({ preventScroll: !!row });
-    }
-    if (row?.contains(document.activeElement))
-      window.scrollBy(0, row.getBoundingClientRect().top - before.top);
-  }
-  override render() {
-    return null;
-  }
-}
-
 export function BrowseChannels(
   props: Props & Owner & { createChannel: CreateChannel },
 ) {
@@ -574,12 +523,6 @@ export function BrowseChannels(
   const active = rows.filter((channel) => !channel.archived);
   const archived = rows.filter((channel) => channel.archived);
   const count = rows.length;
-  const [announced, setAnnounced] = useState<number>();
-  useEffect(() => {
-    if (!many) return;
-    const timer = window.setTimeout(() => setAnnounced(count), 350);
-    return () => window.clearTimeout(timer);
-  }, [count, many]);
   useLayoutEffect(() => {
     if (wanted)
       document
@@ -629,7 +572,7 @@ export function BrowseChannels(
       className="stack channel-list"
       onClickCapture={keep({ channelSearch: search, membership })}
     >
-      <KeepChannelRow channels={channels} />
+      <KeepListRow items={channels} />
       <title>All channels – Workngn</title>
       <CreateHead
         title="All channels"
@@ -651,39 +594,23 @@ export function BrowseChannels(
         )}
       </CreateHead>
       {many && (
-        <>
-          <div className="channel-filters">
-            <Field
-              label="Find a channel"
-              type="search"
-              autoComplete="off"
-              ref={field}
-              value={search}
-              onChange={(event) => {
-                setSearch(event.target.value);
-                setKeepJoined([]);
-              }}
-            />
-            <ChoiceField
-              label="Membership"
-              value={membership}
-              onChange={(event) => {
-                setMembership(event.target.value);
-                setKeepJoined([]);
-              }}
-            >
-              <option value="all">All ({matches.length})</option>
-              <option value="other">
-                Not joined ({matches.length - joined})
-              </option>
-              <option value="joined">Joined ({joined})</option>
-            </ChoiceField>
-          </div>
-          <div role="status" className="quiet channel-count">
-            {announced === count &&
-              (count === 1 ? "1 channel" : `${count} channels`)}
-          </div>
-        </>
+        <ListFilters
+          field={field}
+          label="Find a channel"
+          search={search}
+          choiceLabel="Membership"
+          choice={membership}
+          onChange={(text, choice) => {
+            setSearch(text);
+            setMembership(choice);
+            setKeepJoined([]);
+          }}
+          result={count === 1 ? "1 channel" : `${count} channels`}
+        >
+          <option value="all">All ({matches.length})</option>
+          <option value="other">Not joined ({matches.length - joined})</option>
+          <option value="joined">Joined ({joined})</option>
+        </ListFilters>
       )}
       {count === 0 && (
         <Card>

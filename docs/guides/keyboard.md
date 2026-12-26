@@ -10,6 +10,8 @@ Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space 
 
 Tab to a menu heading and press Enter or Space to fold or open the group. In "All channels", joining leaves the keyboard on the channel name. If you open a channel and go back, the list remembers your filters and puts the keyboard back on that row.
 
+In "All direct messages", press Down from the search field, then Up or Down to move through conversations and people. Enter opens a conversation. Escape returns to the field and Escape again clears it. When you go back, the keyboard returns to your row.
+
 | Keys                             | What they do                                                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Cmd+K on a Mac, Ctrl+K elsewhere | Open or close "Jump to…" for channels, people, direct messages, projects, tickets and workspaces              |
