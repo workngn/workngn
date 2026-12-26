@@ -73,6 +73,10 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 	for file, jobs := range map[string]string{
 		"README.md":                           "",
 		"docs/guides/mac-app.md":              "web",
+		"docs/guides/install.md":              "go web",
+		"docs/guides/settings.md":             "go web",
+		"docs/guides/backup.md":               "go web",
+		"docs/own-server.md":                  "go",
 		"docs/architecture.md":                "web",
 		"docs/settings.md":                    "go",
 		"LICENSE":                             "image app",

@@ -165,6 +165,8 @@ func TestWhatAPullRequestRuns(t *testing.T) {
 		{"web/src/readiness.ts", `["chosen, 1 of 1"]`, "./internal/runner/programs e2e/computers.spec.ts", "./internal/runner"},
 		{"deploy/notes.md", "", "./deploy", "./internal/tickets"},
 		{"docs/settings.md", "", "./internal/config ./deploy", "./internal/tickets"},
+		{"docs/own-server.md", "", "./deploy", "./internal/tickets"},
+		{"docs/guides/backup.md", "", "./deploy", "./internal/tickets"},
 		{".github/workflows/canary.yml", "", "./deploy", "./internal/tickets"},
 	} {
 		got := choice(t, "pull_request", "main", one.files)
