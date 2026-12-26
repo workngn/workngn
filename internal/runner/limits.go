@@ -91,6 +91,20 @@ func (s *spending) setLimits(now limits) error {
 	return replaceFile(s.limitsPath(), text)
 }
 
+// changeLimits saves new limits, if the ones that the person was shown still count. Otherwise it saves nothing, and
+// returns those that count now: nobody has agreed to replace them.
+func (r *Runner) changeLimits(ctx context.Context, shown, chosen limits) (now limits, saved bool, err error) {
+	unlock, err := r.store.lockFolders(ctx) // also makes the folder
+	if err != nil {
+		return limits{}, false, err
+	}
+	defer unlock()
+	if now, err = r.spending().limits(); err != nil || now != shown {
+		return now, false, err
+	}
+	return chosen, true, r.spending().setLimits(chosen)
+}
+
 // watch says when the limits have changed.
 func (s *spending) watch(ctx context.Context, every time.Duration) <-chan struct{} {
 	return watchFile(ctx, s.limitsPath(), every)
@@ -141,6 +155,7 @@ func (r *Runner) Limits(ctx context.Context, change bool) error {
 		return nil
 	}
 	r.say("\nPress Enter to keep what is shown above.\n")
+	shown := now
 	w := openWindow(r.in, r.out)
 	for _, one := range []struct {
 		question string
@@ -161,13 +176,12 @@ func (r *Runner) Limits(ctx context.Context, change bool) error {
 		r.say("\n")
 		return errors.New("nothing was changed")
 	}
-	unlock, err := r.store.lockFolders(ctx) // also makes the folder
+	newest, saved, err := r.changeLimits(ctx, shown, now)
 	if err != nil {
 		return err
 	}
-	defer unlock()
-	if err := spent.setLimits(now); err != nil {
-		return err
+	if !saved {
+		return fmt.Errorf("the limits were changed in the meantime, so nothing was saved. Now they are %s", newest)
 	}
 	r.say("\nSaved. The limits count from the next run on.\n")
 	return nil

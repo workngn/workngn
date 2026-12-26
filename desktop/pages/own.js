@@ -310,6 +310,7 @@ const careful = [
   "n-yes",
   "m-yes",
   "e-yes",
+  "l-save",
 ];
 /** The window can appear right under a click that was meant for something else. So a yes waits a second. */
 function wait() {
@@ -831,9 +832,23 @@ function rules({ number, form: now }) {
   one("u-about").replaceChildren(
     "For ",
     ...project(now),
-    now.suggested
-      ? ". There are no rules yet. An agent can change files in its copy, but it can't run the project's tests. This is a suggestion, which doesn't count yet."
-      : ". These rules count now.",
+    now.news
+      ? "."
+      : now.suggested
+        ? ". There are no rules yet. An agent can change files in its copy, but it can't run the project's tests. This is a suggestion, which doesn't count yet."
+        : ". These rules count now.",
+  );
+  one("u-news").hidden = !now.news;
+  one("u-news-text").textContent = now.news;
+  one("u-changed").replaceChildren(
+    ...now.changed.map((line) =>
+      make(
+        "p",
+        "w-fact",
+        make("span", "w-fact-name", line.name),
+        make("bdi", "path", line.value),
+      ),
+    ),
   );
   one("u-left").hidden = !now.left.length;
   one("u-left").replaceChildren(
@@ -910,6 +925,9 @@ function limits({ number, limits: now }) {
     one(`l-${name}-hint`).textContent =
       `At least ${name === "day" ? "as much as for one run" : 1}. At most ${now.most[name]}.`;
   }
+  one("l-news").hidden = !now.news;
+  one("l-news").textContent = now.news;
+  if (now.news) wait(); // the second of two quick clicks is no yes to something new
   one("l-problem").textContent = now.problem;
   if (now.problem) return one("l-problem").scrollIntoView({ block: "center" });
   scrollTo(0, 0);
@@ -917,6 +935,7 @@ function limits({ number, limits: now }) {
 }
 one("limits").addEventListener("submit", (event) => {
   event.preventDefault();
+  if (one("l-save").hasAttribute("aria-disabled")) return;
   const typed = {};
   for (const name of amounts) typed[name] = one(`l-${name}`).value;
   ask("own_save_limits", { number: form, limits: typed });

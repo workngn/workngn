@@ -58,6 +58,8 @@ Then you can set:
 - **Rules for each folder.** "Rules…" sets which commands an agent may run, whether people may read the changed code, and whether it may ask you for one more command.
 - **Limits for this computer.** "Limits…" sets how long one run may work, what it may cost, and what all runs of a day may cost together.
 
+If somebody changes these in a terminal while the window is open, "Save" doesn't replace them. The window shows what counts now, and you decide again.
+
 "Remove folder…" takes your yes back. The folder itself stays as it is. You can also remove it on the agent's page. To allow a folder or change rules or limits, use the app's own windows or [the runner](/docs/runner/) in a terminal. A page from the server can't do it.
 
 The app can't save an API key for Claude Code yet. [Agents](/docs/agents/) says more about keys and costs.

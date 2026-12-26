@@ -68,6 +68,8 @@ func (r *Runner) Rules(ctx context.Context, prefix string, change bool) error {
 	}
 	now := mine.Rules
 	if now != nil {
+		copied := *now // the ones that were shown stay as they are, see saveRules
+		now = &copied
 		now.Read = r.readable(now.Read, mine.Folder.Path)
 		r.say("The rules for %s, %s\n\n", mine.Prefix, quoted(mine.Project))
 	} else {
@@ -100,7 +102,23 @@ func (r *Runner) Rules(ctx context.Context, prefix string, change bool) error {
 	return nil
 }
 
-// saveRules looks at everything once more, because the question can stay open for hours.
+// changedRules says that somebody else has changed the rules since the person saw them.
+type changedRules struct{ now approval }
+
+func (c changedRules) Error() string {
+	return fmt.Sprintf("the rules were changed in the meantime, so nothing was saved. To see them, run: %s rules %s", ProgramName(), c.now.Prefix)
+}
+
+// sameRules compares two sets of rules as they are saved. A project can also have none yet.
+func sameRules(one, two *rules) bool {
+	if one == nil || two == nil {
+		return one == two
+	}
+	return one.typed() == two.typed() && one.Answers == two.Answers
+}
+
+// saveRules looks at everything once more, because the question can stay open for hours. What the person was shown
+// is in mine. If other rules count by now, it saves nothing and returns changedRules.
 func (r *Runner) saveRules(ctx context.Context, computer saved, mine approval, chosen rules) error {
 	seen := chosen.Read
 	if err := errors.Join(r.stillThere(mine.Folder), r.checkRules(mine.Folder.Path, &chosen)); err != nil {
@@ -113,6 +131,9 @@ func (r *Runner) saveRules(ctx context.Context, computer saved, mine approval, c
 		at := slices.IndexFunc(list, func(one approval) bool { return one.ID == mine.ID })
 		if at < 0 {
 			return nil, errors.New("the folder was taken back or allowed again in the meantime, so nothing was changed")
+		}
+		if !sameRules(list[at].Rules, mine.Rules) {
+			return nil, changedRules{list[at]}
 		}
 		list[at].Rules = &chosen
 		return list, nil
