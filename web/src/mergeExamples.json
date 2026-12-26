@@ -1,0 +1,32 @@
+{
+  "normal": {
+    "branch": "agent/APP-12-1",
+    "wentOn": false,
+    "merge": "git merge agent/APP-12-1",
+    "push": "git push origin agent/APP-12-1"
+  },
+  "continued": {
+    "branch": "agent/APP-12-1",
+    "wentOn": true,
+    "merge": "git merge COMMIT",
+    "push": "git push origin COMMIT:refs/heads/agent/APP-12-1-accepted"
+  },
+  "quoted": {
+    "branch": "agent/l'été-\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+    "wentOn": false,
+    "merge": "git merge 'agent/l'\\''été-\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'",
+    "push": "git push origin 'agent/l'\\''été-\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'"
+  },
+  "quotedContinued": {
+    "branch": "agent/l'été-\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",
+    "wentOn": true,
+    "merge": "git merge COMMIT",
+    "push": "git push origin COMMIT:refs/heads/'agent/l'\\''été-\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"'-accepted"
+  },
+  "spaces": {
+    "branch": "agent/à revoir",
+    "wentOn": false,
+    "merge": "git merge COMMIT",
+    "push": "git push origin COMMIT:refs/heads/accepted-COMMIT"
+  }
+}

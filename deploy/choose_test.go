@@ -163,6 +163,7 @@ func TestWhatAPullRequestRuns(t *testing.T) {
 		{"internal/places/places.go", `["chosen, 1 of 1"]`, "./internal/places ./internal/connected ./internal/ai ./internal/httpapi ./cmd/server ./deploy", "./internal/mail"},
 		{"internal/tickets/links_test.go", "", "./internal/tickets ./deploy ./cmd/licenses", "./internal/httpapi"},
 		{"web/src/readiness.ts", `["chosen, 1 of 1"]`, "./internal/runner/programs e2e/computers.spec.ts", "./internal/runner"},
+		{"web/src/mergeExamples.json", "", "./internal/runner/copies", "./internal/runner"},
 		{"deploy/notes.md", "", "./deploy", "./internal/tickets"},
 		{"docs/settings.md", "", "./internal/config ./deploy", "./internal/tickets"},
 		{"docs/own-server.md", "", "./deploy", "./internal/tickets"},

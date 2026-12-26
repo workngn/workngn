@@ -109,6 +109,7 @@ const alwaysPackages = ["cmd/licenses", "deploy"];
 // Tests that read a file outside of their own package.
 const readers = {
   "web/src/readiness.ts": "internal/runner/programs",
+  "web/src/mergeExamples.json": "internal/runner/copies",
   "desktop/src/setup.rs": "internal/runner/programs",
   "docs/settings.md": "internal/config",
 };
@@ -403,7 +404,10 @@ export function choose(changed) {
       continue;
     }
 
-    if (inside(file, "web/pictures") || /^web\/src\/.*\.test\.tsx?$/.test(file))
+    if (
+      inside(file, "web/pictures") ||
+      /^web\/src\/(.*\.test\.tsx?|mergeExamples\.json)$/.test(file)
+    )
       continue; // page tests, which always run whole
     if (/^web\/src\/design\/(look\/.*|README\.md)$/.test(file)) continue; // no part of the product
     if (/^web\/e2e\/[\w-]+\.spec\.ts$/.test(file)) {

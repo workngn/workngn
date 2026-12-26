@@ -90,6 +90,14 @@ If **Show changes** is on for the project, choose **Read the changes** on the ti
 
 This browser remembers your marks, the open files and your place for each run until you sign out. Nobody else on the team sees your marks.
 
+## Merge an accepted result
+
+**Accept result** shows commands to run in your project. Check the current branch with `git status` and switch to the one that should get the work, for example with `git switch main`. If that branch is open in another folder, find it with `git worktree list` and run the merge there.
+
+If Git says your changes would be overwritten, commit them or set them aside with `git stash push -u` before trying again. After a successful merge, `git stash apply` brings them back and keeps a saved copy even if you have to resolve a conflict.
+
+If the merge stops with a conflict, `git merge --abort` takes you back. You can still merge or push the accepted result even after the runner removes its copy.
+
 ## Let it use more
 
 On the agent's page, "Let it use the workspace" allows it to search and read public channels and their tickets, comment on its ticket, create others and suggest changes to them. If its ticket and the ticket's thread are in the same private channel, it can read that one too. "Programs on your computer" lists [the programs that you added](/docs/runner/). What it reads goes to its AI company.
