@@ -5,9 +5,9 @@ For the Mac, we build a Postgres of our own, about 6 MB packed. It's for Workngn
 `scripts/postgres.sh build` makes it from the official source, and `scripts/postgres.sh try` starts it from another folder, and saves and loads a backup with our server. The job "Postgres for the Mac" does both on a Mac with Apple's processor and on one with Intel's.
 
 - **When it's built:** only when the script, the job or the licenses change, or when somebody starts the job by hand. Otherwise GitHub takes the files that `main` has kept. It deletes them after a week without use, and then the next run builds them again. Every version that people get, also Workngn Beta and Workngn Canary, builds its own.
-- **What is in it:** `postgres`, `initdb`, `pg_ctl`, `pg_dump`, `pg_restore`, and the extension `citext`. No `psql`. It works in any folder.
+- **What is in it:** `postgres`, `initdb`, `pg_ctl`, `pg_dump`, `pg_restore`, and the extensions `citext`, `plpgsql` and `dict_snowball`. No `psql`. It works in any folder.
 - **What isn't:** ICU, because we use the sorting that Postgres has built in. OpenSSL, because it answers only through a socket file and never over the network.
-- **Signing:** the programs have no signature that says who made them. Whoever puts them into an app signs all of them first, with the same certificate as the app, or Apple refuses it. `desktop/sign-parts.sh` does that. With Apple's hardened runtime, the programs load only libraries of the same team. So a build without a certificate leaves the hardened runtime off for Postgres, and only the first start after a real signing shows that both fit together.
+- **Signing:** the programs have no signature that says who made them. Whoever puts them into an app signs all of them first, with the same certificate as the app, or Apple refuses it. `desktop/sign-parts.sh` does that. With Apple's hardened runtime, the programs load only libraries of macOS and of the same team. So a build without a certificate leaves the hardened runtime off for Postgres, and only the first start after a real signing shows that both fit together.
 - **Licenses:** `LICENSES-OF-OTHERS.txt` in the package is [cmd/licenses/postgres.txt](../cmd/licenses/postgres.txt). It has Postgres's license, and the notices of others whose code is inside. The desktop app's own list has them too.
 
 ## In the desktop app
@@ -33,7 +33,7 @@ Postgres brings repairs about every three months, with a new small number such a
    curl -fsS https://ftp.postgresql.org/pub/source/v19.1/postgresql-19.1.tar.bz2.sha256
    ```
 
-3. In `scripts/postgres.sh`, change `version` and `checksum` together, in a pull request of their own. The build stops if the source has another checksum.
+3. In `scripts/postgres.sh`, change `version` and `checksum` together, in a pull request of their own, and the version in the example above. The build stops if the source has another checksum.
 4. If it stops because of the license text, compare `COPYRIGHT` in the source with the start of `cmd/licenses/postgres.txt`, and change that. Usually only the year is new. Once a year, also look whether code of others has come in.
 5. Wait for both jobs, "Postgres for a Mac with apple" and "with intel". They have started the new version, and saved and loaded a backup with it.
 6. After the merge, [publish a version](release.md) of ours. If the repair closes a hole that somebody can use against Workngn on one computer, do it at once, as a small version such as `0.1.1`, with only this change. Otherwise it goes along with the next one.
