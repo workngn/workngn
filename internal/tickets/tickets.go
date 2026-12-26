@@ -89,6 +89,7 @@ type Ticket struct {
 	DescriptionVersion       int    // goes up when the description changes
 	Place                    string // sorts the tickets of one column, from the top
 	Blocked                  bool   // an open ticket blocks it, maybe one that the person can't see
+	AwaitingDecision         bool   // the assigned agent has a saved result waiting for review
 	NeedsAttention           bool   // its agent has ended without finishing, and nobody has done anything about it yet
 	LabelIDs                 string // with a comma between them, so that two tickets can be compared
 
@@ -151,6 +152,13 @@ func New(db *pgxpool.Pool, log *events.Log, runs Runs) *Service {
 	return &Service{db: db, log: log, runs: runs}
 }
 
+const latestOpenOrFinished = `SELECT * FROM runs WHERE workspace_id = t.workspace_id AND ticket_id = t.id AND (ended_at IS NULL OR state = 'finished')
+		ORDER BY number DESC LIMIT 1`
+
+const homeIsOpen = `NOT EXISTS (SELECT FROM channels AS c WHERE c.workspace_id = $1 AND c.id = p.home_channel_id AND c.archived_at IS NOT NULL)`
+
+const resultAwaitsDecision = `r.state = 'finished' AND r.accepted_at IS NULL AND coalesce((r.work->>'Saved')::boolean, false)`
+
 // Every query for tickets contains this, after the choice of the description. A ticket is only there for
 // people who can see both its project's home channel and the channel of its thread.
 const fromTickets = `, t.status, t.creator_id::text, u.name, m.channel_id::text, t.thread_id::text, t.created_at,
@@ -158,6 +166,8 @@ const fromTickets = `, t.status, t.creator_id::text, u.name, m.channel_id::text,
 			SELECT FROM channels AS c WHERE c.workspace_id = t.workspace_id AND c.id IN (p.home_channel_id, m.channel_id) AND c.private
 				AND NOT EXISTS (SELECT FROM channel_members AS i WHERE i.channel_id = c.id AND i.user_id = w.user_id))),
 		coalesce(t.agent_id::text, ''), coalesce(g.name, ''), t.version, t.description_version, t.place, ` + IsBlocked + `,
+		t.status = 'in_review' AND g.archived_at IS NULL AND ` + homeIsOpen + ` AND EXISTS (
+			SELECT FROM LATERAL (` + latestOpenOrFinished + `) AS r WHERE r.agent_id = t.agent_id AND ` + resultAwaitsDecision + `),
 		t.status = 'in_progress' AND coalesce((SELECT r.agent_id = t.agent_id AND r.state IN ('failed', 'stopped', 'interrupted')
 			FROM runs AS r WHERE r.workspace_id = t.workspace_id AND r.ticket_id = t.id ORDER BY r.number DESC LIMIT 1), false),
 		coalesce((SELECT string_agg(l.label_id::text, ',' ORDER BY l.label_id) FROM ticket_labels AS l WHERE l.workspace_id = t.workspace_id AND l.ticket_id = t.id), ''),
@@ -273,9 +283,9 @@ func (s *Service) Awaiting(ctx context.Context, workspaceID, userID string) ([]A
 			THEN EXISTS (SELECT FROM computers AS c WHERE c.id = r.computer_id AND c.user_id = $2) ELSE r.starter_id = $2 END AND (
 			r.state = 'paused' AND NOT r.goes_on AND q.number IS NOT NULL AND q.decision IS NULL AND (q.until IS NULL OR q.until > now()) AND NOT EXISTS (SELECT FROM run_parts AS a WHERE a.run_id = r.id AND a.kind = 'answer' AND a.question = q.number)
 			OR r.state IN ('failed', 'stopped', 'interrupted') AND t.status = 'in_progress'
-			OR r.state = 'finished' AND t.status = 'in_review' AND r.accepted_at IS NULL AND coalesce((r.work->>'Saved')::boolean, false))
+			OR t.status = 'in_review' AND `+resultAwaitsDecision+`)
 		AND (r.state IN ('failed', 'stopped', 'interrupted') OR g.archived_at IS NULL AND (g.owner_id = $2 OR EXISTS (SELECT FROM agent_users AS may WHERE may.agent_id = g.id AND may.user_id = $2)))
-		AND NOT EXISTS (SELECT FROM channels AS c WHERE c.workspace_id = $1 AND c.id = p.home_channel_id AND c.archived_at IS NOT NULL)
+		AND `+homeIsOpen+`
 		ORDER BY CASE r.state WHEN 'paused' THEN 1 WHEN 'finished' THEN 3 ELSE 2 END, array_position(ARRAY['urgent', 'high', 'medium', 'low'], t.priority), coalesce(r.ended_at, q.asked_at), t.id`, workspaceID, userID) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Awaiting])
 	if err != nil {

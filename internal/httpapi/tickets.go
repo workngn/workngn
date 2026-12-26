@@ -349,6 +349,9 @@ func ticketToAPI(ticket tickets.Ticket) api.Ticket {
 			reply.MadeBy.Run = &api.TicketMakerRun{Number: ticket.MadeInNumber, TicketId: ticket.MadeInID, TicketName: ticket.MadeIn}
 		}
 	}
+	if ticket.AwaitingDecision {
+		reply.AwaitingDecision = &ticket.AwaitingDecision
+	}
 	if ticket.NeedsAttention {
 		reply.NeedsAttention = &ticket.NeedsAttention
 	}

@@ -212,3 +212,13 @@ test("a filtered move uses visible neighbours even after another move", () => {
   const changed = withMove(columns, "c", { status: "done", place: {} });
   expect(read(withMove(changed, "c", spot))).toBe("todo c,a,b | done x");
 });
+
+test("moving out of review clears the decision label before the server replies", () => {
+  const review = { ...ticket("r", "in_review", "n"), awaitingDecision: true };
+  const before = inColumns([review], []);
+  const move = (status: Status) =>
+    withMove(before, "r", { status, place: {} })[status][0];
+  expect(move("in_review")?.awaitingDecision).toBe(true);
+  expect(move("todo")?.awaitingDecision).toBeFalsy();
+  expect(before.in_review[0]?.awaitingDecision).toBe(true);
+});

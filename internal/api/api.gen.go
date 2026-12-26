@@ -5043,6 +5043,9 @@ type Ticket struct {
 	// Assignee Who works on a ticket. Missing if it's nobody
 	Assignee *Assignee `json:"assignee,omitempty"`
 
+	// AwaitingDecision True while the assigned agent has a saved result waiting for a decision in review. Otherwise missing
+	AwaitingDecision *bool `json:"awaitingDecision,omitempty"`
+
 	// Blocked Always true. An open ticket blocks this one, maybe one that you can't see. Missing if none does
 	Blocked *bool `json:"blocked,omitempty"`
 

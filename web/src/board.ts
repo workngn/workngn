@@ -73,6 +73,8 @@ export function withMove(columns: Columns, id: string, spot: Spot): Columns {
   const ticket = from && columns[from.status][from.index];
   if (!ticket) return columns;
   const { status, place } = spot;
+  const moved = { ...ticket, status };
+  if (status !== "in_review") moved.awaitingDecision = undefined;
   const rest = columns[from.status].filter((one) => one !== ticket);
   const others = status === from.status ? rest : columns[status];
   const below = others.findIndex((one) => one.id === place.below);
@@ -81,7 +83,7 @@ export function withMove(columns: Columns, id: string, spot: Spot): Columns {
   return {
     ...columns,
     [from.status]: rest,
-    [status]: others.toSpliced(index, 0, { ...ticket, status }),
+    [status]: others.toSpliced(index, 0, moved),
   };
 }
 
