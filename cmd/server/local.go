@@ -151,7 +151,9 @@ func withDatabase(ctx context.Context, at keyplaces.Place, programs string, may 
 	defer place.Close()
 	fmt.Fprintln(out, "Starting. The first time takes a few seconds longer.")
 	database, err := place.StartDatabase(ctx, programs)
-	if err != nil {
+	if err != nil && asked.Err() != nil {
+		return asked.Err() // somebody stopped it, which can end one of Postgres's programs by force
+	} else if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, database.Stop()) }()

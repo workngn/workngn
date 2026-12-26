@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io/fs"
 	"math"
-	"net"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -30,6 +29,7 @@ import (
 	"workbench/internal/database"
 	"workbench/internal/events"
 	"workbench/internal/files"
+	"workbench/internal/porttest"
 	"workbench/internal/workspaces"
 )
 
@@ -199,12 +199,7 @@ func aFolder(t *testing.T) home {
 	}
 	above, _ = filepath.EvalSymlinks(above)
 	t.Cleanup(func() { os.RemoveAll(above) })
-	free, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	free.Close()
-	return home{t, filepath.Join(above, "it's a+b"), postgres, free.Addr().(*net.TCPAddr).Port}
+	return home{t, filepath.Join(above, "it's a+b"), postgres, porttest.Free(t)}
 }
 
 func (h home) begin(step string) (*exec.Cmd, *strings.Builder) {
