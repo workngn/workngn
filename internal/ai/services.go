@@ -16,6 +16,7 @@ import (
 
 	"workbench/internal/events"
 	"workbench/internal/members"
+	"workbench/internal/messages"
 	"workbench/internal/places"
 	"workbench/internal/prices"
 	"workbench/internal/secrets"
@@ -228,13 +229,21 @@ func (s *Services) Replace(ctx context.Context, workspace workspaces.Workspace, 
 			WHERE id = $4`, service.Address, sealed, userID, service.ID)
 		if err == nil && service.Address != old.Address { // someone else may run it, at other prices
 			_, err = tx.Exec(ctx, "DELETE FROM ai_prices WHERE service_id = $1", service.ID)
-			if err == nil { // an owner must turn it on again, and then everyone hears about it
-				_, err = tx.Exec(ctx, "DELETE FROM ai_uses WHERE service_id = $1", service.ID)
+			var ended []Kind
+			if err == nil { // an owner must turn it on again
+				ended, err = endUses(ctx, tx, service.ID)
+			}
+			var general messages.Place
+			if err == nil {
+				general, err = generalPlace(ctx, tx, workspace.ID, userID)
 			}
 			if err == nil {
 				err = endInChannels(ctx, tx, workspace.ID, userID, ending{serviceID: service.ID}, func(person, help string) string {
 					return person + " gave the AI service another address. So " + help + " are off in this private channel."
 				})
+			}
+			if err == nil {
+				err = sayOff(ctx, tx, general, userID, "gave the AI service another address.", ended)
 			}
 		}
 		return service.ID, err
@@ -258,12 +267,23 @@ func (s *Services) Remove(ctx context.Context, workspace workspaces.Workspace, u
 		if err != nil {
 			return err
 		}
+		ended, err := endUses(ctx, tx, service.ID)
+		if err != nil {
+			return err
+		}
+		general, err := generalPlace(ctx, tx, workspace.ID, userID)
+		if err != nil {
+			return err
+		}
 		if err := endInChannels(ctx, tx, workspace.ID, userID, ending{serviceID: service.ID}, func(person, help string) string {
 			return person + " removed the AI service " + service.Name() + ". So " + help + " are off in this private channel."
 		}); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "DELETE FROM ai_services WHERE id = $1", service.ID); err != nil {
+			return err
+		}
+		if err := sayOff(ctx, tx, general, userID, "removed the AI service "+service.Name()+".", ended); err != nil {
 			return err
 		}
 		return record(ctx, tx, workspace.ID)

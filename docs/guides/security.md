@@ -49,7 +49,7 @@ Three things are out of our hands:
 
 Even before an owner turns on AI help, choosing and testing a model contacts the AI company. Testing a service, for example with "Test Anthropic", asks the company for a list of models. "Ask this model" asks the model to reply with "OK". These requests send no conversations.
 
-An owner can turn on summaries and ticket drafts separately. Each may use another company. "AI help" in the menu shows everyone which ones are on and which company gets the text, and a message in #general tells everyone when an owner turns one on.
+An owner can turn on summaries and ticket drafts separately. Each may use another company. "AI help" in the menu shows everyone which ones are on and which company gets the text, and a message in #general tells everyone when an owner turns one on or off.
 
 Only then can someone ask to send conversation text:
 

@@ -389,6 +389,9 @@ test("an owner turns summaries on and off, and someone else gets the button", as
   await button("Turn off summaries").click();
   await expect(section).toContainText("AI summaries are off");
   await expect(offer).toHaveCount(0);
+  await expect(
+    bo.page.getByText(/^Ana turned off AI summaries/).last(),
+  ).toBeVisible();
   await expect(menu).toHaveCount(0);
   expect(fake.asked).toHaveLength(0); // no thread was sent
 });

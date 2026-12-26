@@ -20,7 +20,7 @@ Only owners can do this. You need an API key from the AI company, and requests u
 4. AI help stops at an estimated US$50 a month. For another amount, choose "Change limit" under "Use of AI help".
 5. Under "Summaries" or "Ticket drafts", choose the button that sets it up with your service. Pick a model, read what it means, and turn it on. The cheapest model is first.
 
-Each kind has its own switch and can use another service. A message in #general tells everyone when you turn one on. For another model, choose "Change model": private channels keep their choice.
+Each kind has its own switch and can use another service. A message in #general tells everyone when you turn one on or off. For another model, choose "Change model": private channels keep their choice.
 
 To use a model in your own network, choose "Compatible service" and enter its address. The person who runs the server must allow that address first, with `AI_LOCAL_SERVICES` in the [settings](/docs/settings/). If the model costs nothing, enter 0 as its price.
 
@@ -81,4 +81,4 @@ You read what happened, whether it may have cost money, and what to do next. Wor
 
 ## Turn it all off
 
-"Turn off summaries" and "Turn off ticket drafts" stop each kind, also in every private channel. To delete the key here as well, choose the remove button, such as "Remove Anthropic", and confirm. That also turns off what uses it. The key itself still works until you delete it at the AI company. What was used stays in the list.
+"Turn off summaries" and "Turn off ticket drafts" stop each kind, also in every private channel. A message in #general tells everyone. To delete the key here as well, choose the remove button, such as "Remove Anthropic", and confirm. That also turns off what uses it. The key itself still works until you delete it at the AI company. What was used stays in the list.
