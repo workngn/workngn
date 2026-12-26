@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"workbench/internal/channels"
+	"workbench/internal/inbox"
 	"workbench/internal/members"
 	"workbench/internal/messages"
 	"workbench/internal/secrets"
@@ -282,7 +283,8 @@ func (s *Services) send(ctx context.Context, ask errand) (sent delivery, err err
 
 // remember keeps what an answer said about the service, because owners would otherwise read "Works" while
 // everyone else gets nothing. Only what an owner has to repair counts as a problem: the others pass. An
-// answer ends a problem of its own model, of a model that nobody uses any more, and of the whole account.
+// answer ends a problem of its own model, one of the whole account, and one of a model that nothing uses any more:
+// choosing another model is how an owner repairs that.
 func (s *Services) remember(ctx context.Context, workspaceID string, service stored, model string, problem Problem) error {
 	const update = "UPDATE ai_services SET tested_at = now(), test_model = $1, test_problem = $2 WHERE id = $3 AND key_id = $4"
 	var change string
@@ -290,11 +292,9 @@ func (s *Services) remember(ctx context.Context, workspaceID string, service sto
 	case KeyRefused, NotPermitted, NoModel, NoMoney:
 		change = update
 	case Works:
-		if service.Test == nil || service.Test.Problem == Works {
-			return nil
-		}
+		// Another request may have found a problem while this one was on its way.
 		change = update + ` AND test_problem <> '' AND (test_model IN ('', $1) OR test_problem IN ('key_refused', 'no_money')
-			OR NOT EXISTS (SELECT FROM ai_uses WHERE service_id = ai_services.id AND model = ai_services.test_model))`
+			OR NOT EXISTS (SELECT FROM ai_uses AS u WHERE u.service_id = ai_services.id AND u.model = ai_services.test_model))`
 	default:
 		return nil
 	}
@@ -303,7 +303,13 @@ func (s *Services) remember(ctx context.Context, workspaceID string, service sto
 		if err != nil || done.RowsAffected() == 0 {
 			return err
 		}
-		return record(ctx, tx, workspaceID)
+		if problem == Works {
+			return endProblem(ctx, tx, workspaceID, service.ID)
+		}
+		if err := record(ctx, tx, workspaceID); err != nil {
+			return err
+		}
+		return inbox.AddForOwners(ctx, tx, workspaceID, inbox.AINeedsOwner, service.ID, problem.Words(service.Name()))
 	})
 	if err != nil {
 		return fmt.Errorf("remember a problem of an AI service: %w", err)

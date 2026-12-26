@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"workbench/internal/events"
+	"workbench/internal/inbox"
 	"workbench/internal/members"
 	"workbench/internal/messages"
 	"workbench/internal/places"
@@ -286,7 +287,7 @@ func (s *Services) Remove(ctx context.Context, workspace workspaces.Workspace, u
 		if err := sayOff(ctx, tx, general, userID, "removed the AI service "+service.Name()+".", ended); err != nil {
 			return err
 		}
-		return record(ctx, tx, workspace.ID)
+		return endProblem(ctx, tx, workspace.ID, service.ID)
 	})
 	if err != nil {
 		return fmt.Errorf("remove AI service: %w", err)
@@ -437,6 +438,9 @@ func (s *Services) change(ctx context.Context, workspaceID, userID string, do fu
 		if saved, err = s.find(ctx, tx, workspaceID, id); err != nil || nothingNew {
 			return err
 		}
+		if saved.Test == nil || saved.Test.Problem == Works {
+			return endProblem(ctx, tx, workspaceID, id)
+		}
 		return record(ctx, tx, workspaceID)
 	})
 	var refused *pgconn.PgError
@@ -487,6 +491,14 @@ func lock(ctx context.Context, tx pgx.Tx, workspaceID, userID string) error {
 func lockServices(ctx context.Context, tx pgx.Tx, workspaceID string) error {
 	_, err := tx.Exec(ctx, "SELECT FROM ai_services WHERE workspace_id = $1 ORDER BY id FOR UPDATE", workspaceID)
 	return err
+}
+
+// endProblem tells open pages about the change before taking the inbox locks.
+func endProblem(ctx context.Context, tx pgx.Tx, workspaceID, serviceID string) error {
+	if err := record(ctx, tx, workspaceID); err != nil {
+		return err
+	}
+	return inbox.EndForAll(ctx, tx, workspaceID, inbox.AINeedsOwner, serviceID)
 }
 
 func record(ctx context.Context, tx pgx.Tx, workspaceID string) error {

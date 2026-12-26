@@ -17,6 +17,7 @@ order: 3
 - Requests to run commands on your computer. You also hear when work someone else accepted is ready to merge there.
 - Someone else took you out of a private channel. Anyone in it can add you again.
 - Someone left the workspace and still has open tickets that you can see. Only owners hear about this.
+- An AI service that doesn't work until an owner of the workspace repairs it. Only owners get this, once for each service. It goes away when the service works again.
 
 The number beside "Inbox" in the menu says how many wait.
 

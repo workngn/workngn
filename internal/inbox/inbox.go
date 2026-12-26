@@ -35,6 +35,10 @@ const (
 // TicketFinished tells the creator that someone finished or cancelled their ticket.
 const TicketFinished = "ticket_finished"
 
+// AINeedsOwner tells the owners of a workspace that an AI service doesn't work until one of them repairs it. Its
+// About is the service's ID.
+const AINeedsOwner = "ai_needs_owner"
+
 const textLimit = 500 // characters
 
 // News is something to tell some people.
@@ -135,7 +139,26 @@ func Unmention(ctx context.Context, tx pgx.Tx, workspaceID, messageID, threadID 
 	return tell(tx, "end mentions", rows)
 }
 
-// The next five take the workspace's counter too, so call them after every other lock.
+// AddForOwners tells every owner of the workspace about a thing that waits for one of them. Whoever was told
+// already isn't told again until EndForAll, also if they marked it as done. So it doesn't matter how often, or how
+// many at the same moment, notice the same thing. Like Add, it takes the workspace's counter first, and only then
+// looks who is an owner and who was told. LoseOwner is the other half: together, only owners have such an item.
+func AddForOwners(ctx context.Context, tx pgx.Tx, workspaceID, kind, about, text string) error {
+	if err := takeCounter(ctx, tx, workspaceID); err != nil {
+		return err
+	}
+	rows, _ := tx.Query(ctx, `
+		SELECT user_id::text FROM members AS m WHERE workspace_id = $1 AND role = 'owner' AND removed_at IS NULL
+			AND NOT EXISTS (SELECT 1 FROM inbox_items AS i WHERE i.workspace_id = $1 AND i.user_id = m.user_id AND i.kind = $2 AND i.about = $3)`,
+		workspaceID, kind, about) // CollectRows reports the error
+	people, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("look for the owners to tell: %w", err)
+	}
+	return Add(ctx, tx, workspaceID, News{Kind: kind, People: people, About: about, Text: text})
+}
+
+// The next seven take the workspace's counter too, so call them after every other lock.
 
 // EndMessage ends what a deleted message told people: mentions, replies and messages. Other kinds stay.
 func EndMessage(ctx context.Context, tx pgx.Tx, workspaceID, messageID string) error {
@@ -146,6 +169,16 @@ func EndMessage(ctx context.Context, tx pgx.Tx, workspaceID, messageID string) e
 // The done items go too, so nobody can take back one that is no longer true.
 func EndAbout(ctx context.Context, tx pgx.Tx, workspaceID, kind, about, personID string) error {
 	return end(ctx, tx, workspaceID, "kind = $2 AND about = $3 AND user_id = $4", kind, about, personID)
+}
+
+// EndForAll does that for everybody.
+func EndForAll(ctx context.Context, tx pgx.Tx, workspaceID, kind, about string) error {
+	return end(ctx, tx, workspaceID, "kind = $2 AND about = $3", kind, about)
+}
+
+// LoseOwner ends what only owners are told, for somebody who isn't one any more. Call it after that change.
+func LoseOwner(ctx context.Context, tx pgx.Tx, workspaceID, personID string) error {
+	return end(ctx, tx, workspaceID, "kind = $2 AND user_id = $3", AINeedsOwner, personID)
 }
 
 // Settle marks what a person was told about one thing as done, because they have just decided about it

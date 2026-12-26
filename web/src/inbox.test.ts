@@ -671,3 +671,17 @@ test("a departure kept for Take back shows the current count", () => {
   after.text = "Bo left. 1 open ticket needs somebody else";
   expect(refreshCompletions(old, next, true)).toEqual(next);
 });
+
+test("an AI service that needs an owner opens AI help", () => {
+  const needs = item("1", {
+    kind: "ai_needs_owner",
+    message: undefined,
+    about: "s1",
+    text: "Anthropic refused the workspace's key.",
+  });
+  expect(placeOf(needs)).toBe("ai");
+  const rows = [{ ...needs, done: false }];
+  expect(drawList({ ok: true, rows, earlier: false })).toContain(
+    "Open AI help",
+  );
+});
