@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import { timeOf } from "./computers";
 import {
@@ -6,8 +6,10 @@ import {
   Card,
   ChoiceField,
   EmptyState,
-  Field,
+  FindRows,
+  holdsWords,
   ListRow,
+  rowsToSearch,
   Scene,
 } from "./design";
 import type { Live } from "./live";
@@ -47,36 +49,20 @@ export function SkillsProblem({ message }: { message: string }) {
   return <CantShow title="The skills can't be shown" message={message} />;
 }
 
-const plain = (text: string) =>
-  text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-
 export function matchingSkills(
   skills: Skill[],
   search: string,
   recent: boolean,
 ) {
-  const part = plain(search.trim());
   return skills
-    .filter(
-      (skill) =>
-        !part ||
-        plain(skill.name).includes(part) ||
-        plain(skill.description).includes(part),
+    .filter((skill) =>
+      holdsWords(`${skill.name} ${skill.description}`, search.trim()),
     )
     .sort(
       (a, b) =>
         (recent && Date.parse(b.changedAt) - Date.parse(a.changedAt)) ||
         a.name.localeCompare(b.name),
     );
-}
-
-function matchCount(count: number, active: number) {
-  if (!count) return "No skills match.";
-  if (!active)
-    return count === 1
-      ? "Only 1 archived skill matches."
-      : `Only ${count} archived skills match.`;
-  return count === 1 ? "1 skill" : `${count} skills`;
 }
 
 /** Shows all skills of the workspace. Everyone can write one. */
@@ -93,21 +79,12 @@ export function SkillsPage(props: SkillProps & { accountId: string }) {
   const [showArchived, setShowArchived] = useState(
     place?.skills?.showArchived ?? false,
   );
-  const field = useRef<HTMLInputElement>(null);
   const skills = result?.ok ? result.skills : [];
-  const many = skills.length >= 10;
+  const many = skills.length >= rowsToSearch;
   const matches = many ? matchingSkills(skills, search, recent) : skills;
   const archived = matches.filter((skill) => skill.archived);
   const inUse = matches.filter((skill) => !skill.archived);
   const finding = many && !!search.trim();
-  const count = matches.length;
-  const message = matchCount(count, inUse.length);
-  const [announced, setAnnounced] = useState("");
-  useEffect(() => {
-    if (!many) return;
-    const timer = window.setTimeout(() => setAnnounced(message), 350);
-    return () => window.clearTimeout(timer);
-  }, [many, message]);
   const actions = (
     <div className="skills-actions">
       <Link className="w-button w-button-main" to={`${base}/skills/new`}>
@@ -152,41 +129,24 @@ export function SkillsPage(props: SkillProps & { accountId: string }) {
       {!result && <Loading />}
       {result && !result.ok && <SkillsProblem message={result.message} />}
       {many && (
-        <>
-          <div className="channel-filters">
-            <Field
-              label="Find a skill"
-              ref={field}
-              type="search"
-              autoComplete="off"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <ChoiceField
-              label="Sort by"
-              value={recent ? "recent" : "name"}
-              onChange={(e) => setRecent(e.target.value === "recent")}
-            >
-              <option value="name">Name</option>
-              <option value="recent">Last changed</option>
-            </ChoiceField>
-          </div>
-          <div role="status" className="quiet skills-count">
-            {announced === message && message}
-          </div>
-          {count === 0 && (
-            <div>
-              <Button
-                onClick={() => {
-                  setSearch("");
-                  field.current?.focus();
-                }}
-              >
-                Clear search
-              </Button>
-            </div>
-          )}
-        </>
+        <FindRows
+          label="Find a skill"
+          value={search}
+          onType={setSearch}
+          count={matches.length}
+          all={skills.length}
+          words={["skill", "skills"]}
+          onClear={search ? () => setSearch("") : undefined}
+        >
+          <ChoiceField
+            label="Sort by"
+            value={recent ? "recent" : "name"}
+            onChange={(e) => setRecent(e.target.value === "recent")}
+          >
+            <option value="name">Name</option>
+            <option value="recent">Last changed</option>
+          </ChoiceField>
+        </FindRows>
       )}
       {result?.ok && !finding && inUse.length === 0 && (
         <EmptyState
@@ -203,8 +163,13 @@ export function SkillsPage(props: SkillProps & { accountId: string }) {
       {archived.length > 0 && (
         <>
           <div>
-            <Button onClick={() => setShowArchived(!showArchived)}>
-              {showArchived ? "Hide archived skills" : "Show archived skills"}
+            <Button
+              aria-expanded={showArchived}
+              onClick={() => setShowArchived(!showArchived)}
+            >
+              {showArchived
+                ? "Hide archived skills"
+                : `Show archived skills (${archived.length})`}
             </Button>
           </div>
           {showArchived && rows(archived)}

@@ -19,7 +19,7 @@ Narrow it with the fields:
 
 On a phone, open **Filters** to see these choices. Choosing a person or place searches at once with the words in the field. For a day, finish the date and press Enter or leave the field.
 
-Choose **Clear filters** to keep your words and search everywhere again. If nothing fits, **Search without filters** does the same.
+Choose **Clear filters** to keep your words and search everywhere again. If nothing is found, **Search without filters** does the same.
 
 Type just a ticket's number, such as APP-12, to find that ticket first.
 

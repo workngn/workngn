@@ -4,7 +4,6 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
-  useRef,
   useState,
 } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -24,9 +23,18 @@ import { ChannelNotify } from "./ChannelNotify";
 import { ChannelPeople } from "./ChannelPeople";
 import { CreateHead } from "./CreateHead";
 import type { Channel, ChannelResult, Channels } from "./channels";
-import { Button, Card, Disclosure, LongField, SendButton } from "./design";
+import {
+  Button,
+  Card,
+  ChoiceField,
+  Disclosure,
+  FindRows,
+  LongField,
+  rowsToSearch,
+  SendButton,
+} from "./design";
 import { focusOn, onFocusLost } from "./focus";
-import { KeepListRow, ListFilters } from "./ListFilters";
+import { KeepListRow } from "./KeepListRow";
 import type { Live } from "./live";
 import { backToWriter } from "./MessageList";
 import type { PersonChat } from "./MessagePerson";
@@ -515,13 +523,12 @@ export function BrowseChannels(
   const [keepJoined, setKeepJoined] = useState<string[]>(
     place ? [place.row] : [],
   );
-  const field = useRef<HTMLInputElement>(null);
   const [wanted, setWanted] = useState<{ id: number; name: string }>();
   // Keep the field under the keyboard if the list shrinks.
   const [many, setMany] = useState(
-    channels.length >= 10 || !!search || membership !== "all",
+    channels.length >= rowsToSearch || !!search || membership !== "all",
   );
-  if (!many && channels.length >= 10) setMany(true);
+  if (!many && channels.length >= rowsToSearch) setMany(true);
   const matches = matchingChannels(channels, search);
   const joined = matches.filter((channel) => channel.joined).length;
   const rows = matches.filter(
@@ -577,6 +584,12 @@ export function BrowseChannels(
     );
   }
 
+  function change(text: string, choice: string) {
+    setSearch(text);
+    setMembership(choice);
+    setKeepJoined([]);
+  }
+
   const name = withoutSign(search);
   return (
     <div
@@ -605,50 +618,41 @@ export function BrowseChannels(
         )}
       </CreateHead>
       {many && (
-        <ListFilters
-          field={field}
+        <FindRows
           label="Find a channel"
-          search={search}
-          choiceLabel="Membership"
-          choice={membership}
-          onChange={(text, choice) => {
-            setSearch(text);
-            setMembership(choice);
-            setKeepJoined([]);
-          }}
-          result={count === 1 ? "1 channel" : `${count} channels`}
+          value={search}
+          onType={(text) => change(text, membership)}
+          count={count}
+          all={channels.length}
+          words={["channel", "channels"]}
+          onClear={
+            search || membership !== "all" ? () => change("", "all") : undefined
+          }
         >
-          <option value="all">All ({matches.length})</option>
-          <option value="other">Not joined ({matches.length - joined})</option>
-          <option value="joined">Joined ({joined})</option>
-        </ListFilters>
+          <ChoiceField
+            label="Show"
+            value={membership}
+            onChange={(event) => change(search, event.target.value)}
+          >
+            <option value="all">All ({matches.length})</option>
+            <option value="other">
+              Not joined ({matches.length - joined})
+            </option>
+            <option value="joined">Joined ({joined})</option>
+          </ChoiceField>
+        </FindRows>
       )}
-      {count === 0 && (
-        <Card>
-          <p>No channels match these filters.</p>
-          <div className="actions">
-            <Button
-              onClick={() => {
-                setSearch("");
-                setMembership("all");
-                setKeepJoined([]);
-                field.current?.focus();
-              }}
-            >
-              Clear filters
-            </Button>
-            {/* If the choice only hides a channel, creating it again would fail. */}
-            {name && matches.length === 0 && (
-              <Button
-                onClick={() =>
-                  setWanted((old) => ({ id: (old?.id ?? 0) + 1, name }))
-                }
-              >
-                Create #{name}
-              </Button>
-            )}
-          </div>
-        </Card>
+      {/* If the choice only hides a channel, creating it again would fail. */}
+      {name && matches.length === 0 && (
+        <div className="actions">
+          <Button
+            onClick={() =>
+              setWanted((old) => ({ id: (old?.id ?? 0) + 1, name }))
+            }
+          >
+            <span className="channel-wanted">Create #{name}</span>
+          </Button>
+        </div>
       )}
       {list(active, 0)}
       {archived.length > 0 && <h2>Archived</h2>}

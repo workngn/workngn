@@ -63,7 +63,7 @@ test("Ana jumps with the keyboard, and her text stays", {
   await ana.page.keyboard.press("ArrowLeft");
   await jump.open();
   await ana.page.keyboard.type("xyz");
-  await expect(jump.window).toContainText("Nothing fits");
+  await expect(jump.window).toContainText("Nothing found");
   await ana.page.keyboard.press("Escape");
   await expect(jump.window).toHaveCount(0);
   await expect(ana.writeBox).toBeFocused();
@@ -137,7 +137,7 @@ test("a person without a conversation, and nothing that is hidden", async ({
   const bos = switcherOf(bo);
   await bos.opener.click();
   await bos.field.fill("secret");
-  await expect(bos.window).toContainText("Nothing fits");
+  await expect(bos.window).toContainText("Nothing found");
 
   // The page for searching finds places too, and says nothing about the hidden ones.
   await bo.page.keyboard.press("Escape");
@@ -150,7 +150,7 @@ test("a person without a conversation, and nothing that is hidden", async ({
     await field.press("Enter");
   };
   await search("secret");
-  await expect(bo.heading("Nothing fits")).toBeVisible();
+  await expect(bo.heading("Nothing found")).toBeVisible();
   await expect(found).toHaveCount(0);
   await search("gén");
   await expect(found.getByRole("listitem")).toHaveCount(1);

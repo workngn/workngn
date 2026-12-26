@@ -175,7 +175,7 @@ test("on a phone the filters wait behind a button, and a card shows three labels
   await priority.selectOption("High");
   await filters(ana).getByText("Filters, 1 set").click();
   await expect(priority).toBeHidden();
-  await expect(filters(ana)).toContainText("0 of 2 tickets");
+  await expect(filters(ana)).toContainText("No tickets found.");
   await expect(row(ana, "Login fails")).toHaveCount(0);
   await filters(ana).getByRole("button", { name: "Clear filters" }).click();
   await expect(row(ana, "Login fails")).toBeVisible();

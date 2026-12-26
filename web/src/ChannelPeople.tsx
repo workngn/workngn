@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AskFirst } from "./AskFirst";
 import type { Channel } from "./channels";
-import { ChoiceField, Note, PersonSign, SendButton, SidePanel } from "./design";
+import {
+  ChoiceField,
+  FindRows,
+  Note,
+  PersonSign,
+  rowsToSearch,
+  SendButton,
+  SidePanel,
+} from "./design";
 import type { Live } from "./live";
 import { MessagePerson, type PersonChat } from "./MessagePerson";
 import { askOwner, createMembers, type MemberList } from "./members";
@@ -14,7 +22,7 @@ import {
   type Somebody,
   whoCanBeAdded,
 } from "./people";
-import { FindPerson, matchingPeople } from "./personList";
+import { matchingPeople, personWords } from "./personList";
 import { useAnswer } from "./useAnswer";
 import "./ChannelPeople.css";
 
@@ -156,12 +164,15 @@ export function PeoplePanel(props: PanelProps) {
       <h3 className="people-count" ref={heading} tabIndex={-1}>
         {people.length === 1 ? "1 person" : `${people.length} people`}
       </h3>
-      {(people.length >= 10 || typed) && (
-        <FindPerson
-          typed={typed}
+      {(people.length >= rowsToSearch || typed) && (
+        <FindRows
+          label="Find a person"
+          value={typed}
           onType={setTyped}
           count={visible.length}
-          clear={typed ? () => setTyped("") : undefined}
+          all={people.length}
+          words={personWords}
+          onClear={typed ? () => setTyped("") : undefined}
         />
       )}
       <ul className="rows members">

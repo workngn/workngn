@@ -337,12 +337,12 @@ test("find a skill with the keyboard and return to its row after a reload", asyn
   await page.goBack();
   const find = page.getByLabel("Find a skill");
   await find.pressSequentially("nothing");
-  await expect(main(ana)).toContainText("No skills match.");
-  await ana.button("Clear search").press("Enter");
+  await expect(main(ana)).toContainText("No skills found.");
+  await ana.button("Clear filters").press("Enter");
   await expect(find).toBeFocused();
   await page.keyboard.type("archive");
-  await expect(main(ana)).toContainText("Only 1 archived skill matches.");
-  await ana.button("Show archived skills").press("Enter");
+  await expect(main(ana)).toContainText("1 of 25 skills");
+  await ana.button("Show archived skills (1)").press("Enter");
   await expect(link(ana, /^notes-01/)).toBeVisible();
   await find.press("ControlOrMeta+a");
   await page.keyboard.type("CAFE");
@@ -352,7 +352,7 @@ test("find a skill with the keyboard and return to its row after a reload", asyn
   await expect(sort).toBeFocused();
   await sort.selectOption("recent"); // on a Mac, an arrow key opens the choice first
   await expect(lines(ana).first()).toContainText("notes-25");
-  for (let n = 0; n < 20; n++) await page.keyboard.press("Tab");
+  for (let n = 0; n < 21; n++) await page.keyboard.press("Tab");
   const row = link(ana, /^notes-06/);
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");

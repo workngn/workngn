@@ -10,7 +10,7 @@ An agent uses a coding tool on a computer that you own. You can connect the comp
 
 ## Find an agent
 
-Open "Agents" to see your default agent first, then the others you can use. With more than eight agents, type parts of the agent's name or its owner's name in "Find an agent" and choose "All", "You can use", "Yours" or "Needs a computer". "Show archived agents" includes matches from the archive. Open an agent and choose "See all agents" to come back to the same row.
+Open "Agents" to see your default agent first, then the others you can use. With ten or more agents, type parts of the agent's name or its owner's name in "Find an agent" and choose "All", "You can use", "Yours" or "Needs a computer". "Show archived agents" includes matches from the archive. Open an agent and choose "See all agents" to come back to the same row.
 
 The agent's name, state and owner are at the top, along with "Edit agent" for the owner. Use "On this page" to jump to "Instructions", "Who may use it", "Approved folders" or another section you can see. Choose "Show all instructions" to read a long set of instructions.
 

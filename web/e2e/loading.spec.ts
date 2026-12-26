@@ -65,7 +65,7 @@ test("a failed ticket search stops looking in the quick switcher", async ({
   const jump = page.getByRole("dialog", { name: "Jump to" });
   const field = jump.getByRole("combobox");
   await field.fill("xyz");
-  await expect(jump).toContainText("Nothing fits");
+  await expect(jump).toContainText("Nothing found");
   await page.route("**/search/tickets", (route) => route.abort());
   await field.fill("abc");
   await expect(jump).toContainText("Tickets can't be searched.");

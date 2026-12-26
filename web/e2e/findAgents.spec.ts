@@ -43,7 +43,7 @@ for (const width of [1280, 375]) {
     });
     await openAgents(ana);
     const field = main(ana).getByLabel("Find an agent");
-    const choice = main(ana).getByLabel("Show agents");
+    const choice = main(ana).getByLabel("Show", { exact: true });
     await expect(lines(ana).first()).toContainText("Café 10");
     await field.fill("bo CAFE");
     await expect(choice.locator("option")).toHaveText([
@@ -55,7 +55,7 @@ for (const width of [1280, 375]) {
     await ana.button("Show archived agents (1)").click();
     await expect(lines(ana).last()).toContainText("Archived");
     await choice.selectOption("yours");
-    await expect(main(ana)).toContainText("No agents match");
+    await expect(main(ana)).toContainText("No agents found.");
     await ana.button("Clear filters").press("Enter");
     await expect(field).toBeFocused();
     await expect(field).toHaveValue("");

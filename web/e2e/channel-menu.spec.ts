@@ -104,7 +104,7 @@ test("join, return and lose a search result while typing", async ({ open }) => {
   await expect(bo.heading("All channels")).toBeVisible();
   const address = page.url();
   const field = page.getByLabel("Find a channel");
-  const choice = page.getByLabel("Membership");
+  const choice = main(bo).getByLabel("Show", { exact: true });
   await field.fill("#TÉAM_2");
   await choice.selectOption({ label: "Not joined (10)" });
   const row = main(bo).getByRole("link", { name: "# team-27" });
@@ -135,9 +135,7 @@ test("join, return and lose a search result while typing", async ({ open }) => {
   await ana.page.getByRole("link", { name: "Show people" }).click();
   await ana.button("Make channel private").click();
   await ana.button("Make channel private").click();
-  await expect(
-    main(bo).getByText("No channels match these filters."),
-  ).toBeVisible();
+  await expect(main(bo).getByText("No channels found.")).toBeVisible();
   await expect(field).toBeFocused();
   await expect(choice.locator("option")).toHaveText([
     "All (0)",

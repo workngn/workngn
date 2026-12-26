@@ -344,9 +344,6 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
           A ticket is one piece of work, with a thread to talk about it.
         </EmptyState>
       )}
-      {tickets.length > 0 && shown.length === 0 && (
-        <p className="ticket-number">No ticket fits these filters.</p>
-      )}
       {shown.length > 0 && (
         <Card>
           <ul

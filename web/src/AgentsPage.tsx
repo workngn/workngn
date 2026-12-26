@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import type { AgentForms } from "./agentForms";
 import {
@@ -20,14 +20,17 @@ import {
   AgentWord,
   Button,
   Card,
+  ChoiceField,
   EmptyState,
-  forSearch,
+  FindRows,
+  holdsWords,
   Label,
   PersonSign,
+  rowsToSearch,
   Scene,
 } from "./design";
 import { rowOrder } from "./directList";
-import { KeepListRow, ListFilters } from "./ListFilters";
+import { KeepListRow } from "./KeepListRow";
 import type { Live } from "./live";
 import { NotYet } from "./NotYet";
 import type { Project } from "./projects";
@@ -112,12 +115,10 @@ export function agentGroups(
   accountId: string,
   defaultId?: string,
 ) {
-  const words = forSearch(search.trim()).split(/\s+/);
   const matches = agents
-    .filter((agent) => {
-      const name = forSearch(`${agent.name} ${agent.ownerName}`);
-      return words.every((word) => name.includes(word));
-    })
+    .filter((agent) =>
+      holdsWords(`${agent.name} ${agent.ownerName}`, search.trim()),
+    )
     .sort(
       (a, b) =>
         a.name.localeCompare(b.name) || a.ownerName.localeCompare(b.ownerName),
@@ -150,10 +151,9 @@ export function AgentsPage(props: AgentProps) {
   const [search, setSearch] = useState(place?.agentSearch ?? "");
   const [choice, setChoice] = useState(place?.agentChoice ?? "all");
   const [order, setOrder] = useState(place?.agentOrder ?? []);
-  const field = useRef<HTMLInputElement>(null);
   const agents = result?.ok ? result.agents : [];
   const [many, setMany] = useState(!!search || choice !== "all");
-  if (!many && agents.length > 8) setMany(true);
+  if (!many && agents.length >= rowsToSearch) setMany(true);
   const groups = agentGroups(
     agents,
     search,
@@ -166,6 +166,7 @@ export function AgentsPage(props: AgentProps) {
     setOrder(matches.map((agent) => agent.id));
   const archived = matches.filter((agent) => agent.archived);
   const inUse = matches.filter((agent) => !agent.archived);
+  const filtered = !!search || choice !== "all";
   const active = agents.some((agent) => !agent.archived);
   function change(text: string, filter: string) {
     setSearch(text);
@@ -218,60 +219,51 @@ export function AgentsPage(props: AgentProps) {
       {!result && <Loading />}
       {result && !result.ok && <AgentsProblem message={result.message} />}
       {many && result?.ok && (
-        <ListFilters
-          field={field}
+        <FindRows
           label="Find an agent"
-          search={search}
-          choiceLabel="Show agents"
-          choice={choice}
-          onChange={change}
-          result={matches.length === 1 ? "1 agent" : `${matches.length} agents`}
+          value={search}
+          onType={(text) => change(text, choice)}
+          count={matches.length}
+          all={agents.length}
+          words={["agent", "agents"]}
+          onClear={filtered ? () => change("", "all") : undefined}
         >
-          <option value="all">All ({groups.all.length})</option>
-          <option value="usable">You can use ({groups.usable.length})</option>
-          <option value="yours">Yours ({groups.yours.length})</option>
-          <option value="needs">
-            Needs a computer ({groups.needs.length})
-          </option>
-        </ListFilters>
+          <ChoiceField
+            label="Show"
+            value={choice}
+            onChange={(event) => change(search, event.target.value)}
+          >
+            <option value="all">All ({groups.all.length})</option>
+            <option value="usable">You can use ({groups.usable.length})</option>
+            <option value="yours">Yours ({groups.yours.length})</option>
+            <option value="needs">
+              Needs a computer ({groups.needs.length})
+            </option>
+          </ChoiceField>
+        </FindRows>
       )}
-      {result?.ok && matches.length === 0 && (search || choice !== "all") ? (
-        <Card>
-          <p>No agents match these filters.</p>
-          <Button
-            onClick={() => {
-              change("", "all");
-              field.current?.focus();
-            }}
-          >
-            Clear filters
-          </Button>
-        </Card>
-      ) : (
-        result?.ok &&
-        !active && (
-          <EmptyState
-            align="left"
-            title={archived.length > 0 ? "No agents in use" : "No agents yet"}
-            picture={<Scene name="side-desk" size="small" />}
-            action={
-              noComputer ? (
-                <Link
-                  className="w-button w-button-main"
-                  to={`${base}/computers/connect`}
-                >
-                  Connect a computer
-                </Link>
-              ) : (
-                create
-              )
-            }
-          >
-            {noComputer
-              ? "An agent belongs to you and works on your own computer. Connect your computer first, then create the agent."
-              : "An agent belongs to you and works on your own computer."}
-          </EmptyState>
-        )
+      {result?.ok && !filtered && !active && (
+        <EmptyState
+          align="left"
+          title={archived.length > 0 ? "No agents in use" : "No agents yet"}
+          picture={<Scene name="side-desk" size="small" />}
+          action={
+            noComputer ? (
+              <Link
+                className="w-button w-button-main"
+                to={`${base}/computers/connect`}
+              >
+                Connect a computer
+              </Link>
+            ) : (
+              create
+            )
+          }
+        >
+          {noComputer
+            ? "An agent belongs to you and works on your own computer. Connect your computer first, then create the agent."
+            : "An agent belongs to you and works on your own computer."}
+        </EmptyState>
       )}
       {inUse.length > 0 && rows(inUse)}
       {archived.length > 0 && (
@@ -281,8 +273,9 @@ export function AgentsPage(props: AgentProps) {
               aria-expanded={showArchived}
               onClick={() => setShowArchived(!showArchived)}
             >
-              {showArchived ? "Hide archived agents" : "Show archived agents"}
-              {search.trim() && ` (${archived.length})`}
+              {showArchived
+                ? "Hide archived agents"
+                : `Show archived agents (${archived.length})`}
             </Button>
           </div>
           {showArchived && rows(archived)}

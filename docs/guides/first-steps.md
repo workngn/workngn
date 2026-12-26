@@ -49,7 +49,7 @@ The menu is on the left. On a phone, the "Menu" button at the top opens it.
 - **Workspace.** The list at the top lets you change workspaces.
 - **Jump to… and Search.** The first takes you to a channel, person, direct message, project, ticket or another workspace. The second finds messages and tickets.
 - **Inbox.** What waits for you: mentions, direct messages, replies in threads you follow and tickets others assign to you. If you choose "All messages" for a channel, every message comes here too. Choose "Mark as done" when you have dealt with one.
-- **My work.** Agent runs that wait for you and open tickets assigned to you. With more than eight, you can search them by title or number and filter by project or priority. Projects whose home channel is archived are left out.
+- **My work.** Agent runs that wait for you and open tickets assigned to you. With ten or more, you can search them by title or number and filter by project or priority. Projects whose home channel is archived are left out.
 - **Channels, Direct messages, Projects.** Channels you've joined, recent or unread conversations and projects you can see. "All channels" and "All projects" show the rest, and "All direct messages" your conversations.
 - **Members, Agents, Skills, Computers, AI help, Workspace settings.** If these are hidden, open "Workspace" below Projects. In "Members" or a channel’s "Show people" list, choose "Message" beside a name to write to that person privately. Only owners see "Workspace settings". Members see "AI help" when an owner turns on summaries or ticket drafts. A skill is a text that says how your team does something. You can already [give skills to your own agent](/docs/agents/), but agents can't work yet.
 

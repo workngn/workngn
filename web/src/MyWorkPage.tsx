@@ -4,18 +4,18 @@ import { Link, useLocation, useSearchParams } from "react-router";
 import { putTicket } from "./board";
 import type { Channel } from "./channels";
 import {
-  Button,
   Card,
   ChoiceField,
   EmptyState,
-  forSearch,
+  FindRows,
+  holdsWords,
   ListRow,
   Priority,
   RunState,
+  rowsToSearch,
   Scene,
 } from "./design";
 import { focusOn } from "./focus";
-import { ListFilters } from "./ListFilters";
 import type { Live } from "./live";
 import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
@@ -135,24 +135,21 @@ export function MyWorkPage({
   const counts = new Map<string, number>();
   for (const { projectId } of [...all, ...waitingRuns.map((run) => run.ticket)])
     counts.set(projectId, (counts.get(projectId) ?? 0) + 1);
-  const filters = all.length + waitingRuns.length > 8;
+  const filters = all.length + waitingRuns.length >= rowsToSearch;
   const params = filters && controls ? controls.params : new URLSearchParams();
   const q = params.get("q") ?? "";
   const project = params.get("project") ?? "";
   const { priority } = readFilter(params);
-  const field = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
-  const wanted = forSearch(q.trim());
   function matches(ticket: Ticket) {
     const owner = byProject.get(ticket.projectId);
     return (
       (!project || project === ticket.projectId) &&
       (!priority || priority === ticket.priority) &&
-      (!wanted ||
-        forSearch(ticket.title).includes(wanted) ||
-        forSearch(
-          owner ? nameOf(owner, ticket) : String(ticket.number),
-        ).includes(wanted))
+      holdsWords(
+        `${owner ? nameOf(owner, ticket) : ticket.number} ${ticket.title}`,
+        q,
+      )
     );
   }
   const tickets = all.filter(matches);
@@ -315,57 +312,42 @@ export function MyWorkPage({
       <title>My work – Workngn</title>
       <h1 ref={heading}>My work</h1>
       {(open?.filters ?? filters) && (
-        <ListFilters
-          field={field}
+        <FindRows
           label="Find a ticket"
-          search={q}
-          choiceLabel="Project"
-          choice={project}
-          onChange={(text, id) => change(text, id, priority)}
-          extraValue={priority}
-          extra={
-            <ChoiceField
-              label="Priority"
-              value={priority}
-              onChange={(event) => change(q, project, event.target.value)}
-            >
-              <option value="">All priorities</option>
-              {Object.entries(priorityWords).map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
+          value={q}
+          onType={(text) => change(text, project, priority)}
+          count={count}
+          all={all.length + waitingRuns.length}
+          words={["ticket", "tickets"]}
+          onClear={filtered ? () => change("", "", "") : undefined}
+        >
+          <ChoiceField
+            label="Project"
+            value={project}
+            onChange={(event) => change(q, event.target.value, priority)}
+          >
+            <option value="">All projects</option>
+            {[...byProject.values()]
+              .filter((one) => counts.has(one.id))
+              .map((one) => (
+                <option key={one.id} value={one.id}>
+                  {one.name} ({counts.get(one.id)})
                 </option>
               ))}
-            </ChoiceField>
-          }
-          result={
-            !filtered
-              ? `${count} tickets`
-              : count
-                ? `${count} of ${all.length + waitingRuns.length} tickets`
-                : "No tickets found."
-          }
-        >
-          <option value="">All projects</option>
-          {[...byProject.values()]
-            .filter((one) => counts.has(one.id))
-            .map((one) => (
-              <option key={one.id} value={one.id}>
-                {one.name} ({counts.get(one.id)})
+          </ChoiceField>
+          <ChoiceField
+            label="Priority"
+            value={priority}
+            onChange={(event) => change(q, project, event.target.value)}
+          >
+            <option value="">All priorities</option>
+            {Object.entries(priorityWords).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
               </option>
             ))}
-        </ListFilters>
-      )}
-      {filtered && (
-        <Button
-          kind="quiet"
-          onClick={() => {
-            change("", "", "");
-            if (field.current) field.current.focus();
-            else focusOn(heading.current);
-          }}
-        >
-          Clear filters
-        </Button>
+          </ChoiceField>
+        </FindRows>
       )}
       <div className="work-notice" role="status">
         {notice}

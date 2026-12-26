@@ -21,7 +21,7 @@ function searchOf({ page, heading, button }: Person) {
     tickets,
     results,
     result: (text: string) => results.filter({ hasText: text }),
-    nothing: heading("Nothing fits"),
+    nothing: heading("Nothing found"),
     words: page.getByRole("searchbox", { name: "Words" }),
     writer: page.getByRole("combobox", { name: "Written by" }),
     where: page.getByRole("combobox", { name: "Where" }),
@@ -125,7 +125,7 @@ test("by person, place and day, and nothing hidden", async ({ open }) => {
   await expect(bos.nothing).toBeVisible();
   await expect(
     bo.page.getByRole("region", { name: "Results" }).getByRole("status"),
-  ).toHaveText("Nothing fits");
+  ).toHaveText("Nothing found");
 });
 
 test("searching fits on a phone", async ({ open }) => {

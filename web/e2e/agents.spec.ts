@@ -139,12 +139,12 @@ test("an agent outlives its computer, and can be archived", async ({
   await expect(link(bo, "Edit agent")).toHaveCount(0);
   await expect(ana.heading("No agents in use")).toBeVisible();
   await expect(lines(ana)).toHaveCount(0);
-  await ana.button("Show archived agents").click();
+  await ana.button("Show archived agents (1)").click();
   await expect(lines(ana)).toHaveText(/Claude.*Agent.*Bo.*Archived/);
   await bo.button("Restore agent").click();
   await expect(main(bo)).toContainText("You restored Claude.");
   await expect(lines(ana)).toContainText("Online");
-  await expect(ana.button("Show archived agents")).toHaveCount(0);
+  await expect(ana.button("Show archived agents (1)")).toHaveCount(0);
 });
 
 test("the list hears about removed people, and catches up after a gap", async ({
@@ -174,7 +174,7 @@ test("the list hears about removed people, and catches up after a gap", async ({
   await removal.getByRole("button", { name: "Remove Bo" }).click();
   await removal.getByRole("button", { name: "Remove Bo" }).click();
   await expect(lines(ana)).toHaveCount(1);
-  await expect(ana.button("Show archived agents")).toBeVisible();
+  await expect(ana.button("Show archived agents (1)")).toBeVisible();
 });
 
 /** The people under "Who may use it". */

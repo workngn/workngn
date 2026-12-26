@@ -286,7 +286,7 @@ function AddLink(props: AddProps) {
       </form>
       <div aria-live="polite">
         {choices?.length === 0 && (
-          <p className="ticket-number">No ticket fits that you can link.</p>
+          <p className="ticket-number">No tickets found that you can link.</p>
         )}
       </div>
       {choices && choices.length > 0 && (

@@ -17,6 +17,11 @@
   align-items: center;
   min-width: 0;
 }
+/* As wide as the fields above it. */
+.project-labels .w-find {
+  width: 100%;
+  max-width: 26rem;
+}
 .projects .project-labels ul {
   display: grid;
   gap: var(--w-gap-small);

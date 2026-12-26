@@ -39,6 +39,13 @@ export {
   WaitingFiles,
   type WaitingState,
 } from "./files";
+export {
+  FindRows,
+  foundWords,
+  holdsWords,
+  type RowWords,
+  rowsToSearch,
+} from "./find";
 export { Icon, type IconName, iconNames } from "./icons";
 export { mentionAt, useMentionList } from "./mentions";
 export * from "./parts";
@@ -86,7 +93,6 @@ export {
   type TagColor,
   TagColorChoice,
   type TagOne,
-  TagSearch,
   Tags,
   tagColors,
   tagSearch,

@@ -1,10 +1,19 @@
 import { type KeyboardEvent, useRef, useState } from "react";
 import { Link } from "react-router";
 import { ConversationSign } from "./DirectLinks";
-import { Button, Card, EmptyState, Note, PersonSign, Scene } from "./design";
+import {
+  Button,
+  Card,
+  ChoiceField,
+  EmptyState,
+  FindRows,
+  Note,
+  PersonSign,
+  Scene,
+} from "./design";
 import { type Conversation, type Direct, freshState, namesOf } from "./direct";
 import { conversationDay, directMatches, rowOrder } from "./directList";
-import { KeepListRow, ListFilters } from "./ListFilters";
+import { KeepListRow } from "./KeepListRow";
 import { NotSent, useUnsentPlaces } from "./NotSent";
 import type { Outbox } from "./outbox";
 import type { Somebody } from "./people";
@@ -181,21 +190,34 @@ export function DirectList(props: DirectListProps) {
     >
       <KeepListRow items={rows} />
       {show && (
-        <ListFilters
+        <FindRows
           field={field}
           label="Find a person or conversation"
-          search={search}
-          choiceLabel="Show"
-          choice={choice}
-          onChange={change}
-          result={!ready ? "" : count === 1 ? "1 result" : `${count} results`}
+          value={search}
+          onType={(text) => change(text, choice)}
+          count={count}
+          words={
+            // Only a search also finds people without a conversation.
+            search.trim()
+              ? ["result", "results"]
+              : ["conversation", "conversations"]
+          }
+          onClear={
+            search || choice !== "all" ? () => change("", "all") : undefined
+          }
         >
-          <option value="all">
-            All ({matches.conversations.length + matches.people.length})
-          </option>
-          <option value="new">New ({fresh.length})</option>
-          <option value="groups">Groups ({groups.length})</option>
-        </ListFilters>
+          <ChoiceField
+            label="Show"
+            value={choice}
+            onChange={(event) => change(search, event.target.value)}
+          >
+            <option value="all">
+              All ({matches.conversations.length + matches.people.length})
+            </option>
+            <option value="new">New ({fresh.length})</option>
+            <option value="groups">Groups ({groups.length})</option>
+          </ChoiceField>
+        </FindRows>
       )}
       {ready &&
         !count &&
@@ -211,27 +233,12 @@ export function DirectList(props: DirectListProps) {
               : "Nobody else is in this workspace yet. When someone joins, you can write to them here."}
           </EmptyState>
         ) : (
-          <Card>
-            <p>
-              {search.trim()
-                ? `No results for “${search.trim()}”.`
-                : "No conversations match these filters."}
-            </p>
-            {owner &&
-              search.trim() &&
-              !matches.people.length &&
-              !matches.conversations.length && (
-                <p>To invite someone, open Members and choose Invite people.</p>
-              )}
-            <Button
-              onClick={() => {
-                change("", "all");
-                field.current?.focus();
-              }}
-            >
-              Clear filters
-            </Button>
-          </Card>
+          owner &&
+          search.trim() &&
+          !matches.people.length &&
+          !matches.conversations.length && (
+            <p>To invite someone, open Members and choose Invite people.</p>
+          )
         ))}
       {rows.length > 0 && (
         <section>
