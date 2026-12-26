@@ -197,7 +197,7 @@ The package is for Debian and Ubuntu: Ubuntu 22.04, Debian 12 or something newer
 - **Every server has a folder of its own** for its sign-in, in `~/.local/share/ai.workngn.desktop/servers/`. Only this person can open it. The settings are in `~/.config/ai.workngn.desktop/`.
 - **To build it,** you need a Linux computer with the packages that [the job on GitHub](../.github/workflows/desktop-linux.yml) installs. `desktop/build.sh installer` makes the `.deb`.
 - **To check it,** run `desktop/check.sh` there. It brings its own screen, which exists only in memory, so nobody sees a window.
-- **What was tried on 2026-12-25,** in containers with a screen in memory: on ARM64 the checks, and the package with a real server on Ubuntu 22.04, Ubuntu 24.04 and Debian 12. For x64, the package was only built, and its programs started. Not tried yet: a real desktop such as GNOME or KDE, Wayland, the page on x64 and the job on GitHub.
+- **What was tried on 2026-12-25,** in containers with a screen in memory: on ARM64 the checks, and the package with a real server on Ubuntu 22.04, Ubuntu 24.04 and Debian 12. Since then, the job on GitHub runs the checks on x64 and ARM64. Not tried yet: a real desktop such as GNOME or KDE, and Wayland.
 - **A hidden page stays awake:** after 8 minutes with the window closed, a notification came within 2 seconds.
 - **For a release,** [the job that makes a version](release.md) builds the packages too. To try only them, start "Desktop app for Linux" under "Actions" on GitHub by hand. The packages then wait beside the run for 14 days.
 
