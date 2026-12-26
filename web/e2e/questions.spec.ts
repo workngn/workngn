@@ -875,3 +875,31 @@ test("one ticket from Bo's reply through a command and a second review", async (
   await expect(latest).toContainText("Accepted by Ana");
   await expect(work(bo)).toContainText("Accepted by Ana");
 });
+
+test("Ana reads what became of an answer that the server didn't confirm", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await startTeam(open);
+  const laptop = newRunner();
+  laptop.letAgentAsk();
+  await startClaude(ana, laptop);
+  const choice = card(ana).getByRole("radio", { name: "The older one" });
+  await choice.check(slowStart);
+  const lost = main(ana).getByText("your answer may not have arrived");
+  let arrives = false;
+  await ana.page.route(/\/runs\/[^/]+\/answer$/, async (route) => {
+    if (arrives) await route.fetch();
+    await route.abort();
+  });
+  await ana.button("Answer Claude").click();
+  await expect(lost).toBeVisible();
+  await expect(choice).toBeChecked();
+
+  // This time only the reply gets lost. The run has the answer, so nothing is left to worry about.
+  arrives = true;
+  await ana.button("Answer Claude").click();
+  await expect(main(ana)).toContainText("The older one", slowStart);
+  await expect(card(ana)).toHaveCount(0);
+  await expect(lost).toHaveCount(0);
+});
