@@ -124,6 +124,10 @@ test("touch controls use the full target height", () => {
     expect.arrayContaining([
       ".w-needs-card .w-button",
       ".w-panel-head > .w-button",
+      ".w-question .w-button",
+      ".w-inbox-action .w-button",
+      ".w-side-list .w-row",
+      ".w-add-files",
       ".w-waiting-retry",
       ".w-tag-remove",
       ".w-ticket-link",

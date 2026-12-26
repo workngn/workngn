@@ -240,6 +240,11 @@ h3 {
 .new-link p {
   grid-column: 1 / -1;
 }
+@media (pointer: coarse) {
+  .new-link :is(.w-field-input, .w-button) {
+    min-height: var(--w-target);
+  }
+}
 .rows {
   margin: 0;
   padding: 0;

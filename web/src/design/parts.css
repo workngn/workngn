@@ -2648,6 +2648,18 @@ a.w-file-row:hover {
   flex: none;
 }
 
+@media (pointer: coarse) {
+  .w-question .w-button,
+  .w-inbox-action .w-button,
+  .w-side-list .w-row,
+  .w-add-files {
+    min-height: var(--w-target);
+  }
+  .w-add-files {
+    width: var(--w-target);
+  }
+}
+
 @media (hover: none), (any-pointer: coarse), (max-width: 30rem) {
   .w-needs-card .w-button,
   .w-panel-head > .w-button,
