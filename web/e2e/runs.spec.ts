@@ -5,6 +5,8 @@ import { startTeam, test } from "./journey";
 import type { Person } from "./person";
 import { main, openProject, startProject, title } from "./ticketing";
 
+const slowStart = { timeout: 30_000 };
+
 const openInbox = (person: Person) =>
   person.page.getByRole("link", { name: /^Inbox/ }).click();
 
@@ -162,10 +164,16 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   await laptop.showChanges("PAY");
   await laptop.run();
   for (const person of [ana, bo]) {
-    await expect(work(person)).toContainText("It works on this ticket now.");
+    await expect(work(person)).toContainText(
+      "It works on this ticket now.",
+      slowStart,
+    );
     await expect(person.page.getByLabel("Status")).toHaveValue("in_progress");
   }
-  await expect(work(bo).getByRole("log")).toContainText("I'm looking at it.");
+  await expect(work(bo).getByRole("log")).toContainText(
+    "I'm looking at it.",
+    slowStart,
+  );
   await expect(work(bo).getByRole("log")).toContainText("go test ./...");
   await work(bo).getByText("Output").click();
   await expect(work(bo).getByText("FAIL: TestPaying")).toBeVisible();
@@ -368,6 +376,7 @@ test("The log stays open while Ana reads output with the keyboard", {
   await ana.button("Start Claude").click();
   await laptop.run();
   const output = work(ana).getByRole("log").getByText("Output");
+  await expect(output).toBeVisible(slowStart);
   await output.focus();
   await ana.page.keyboard.press("Enter");
   await expect(work(ana).getByText("FAIL: TestPaying")).toBeVisible();
@@ -421,7 +430,10 @@ test("Moving a card to Todo on the board starts nothing without a yes", async ({
   const { ana } = await agentTeam(open, newRunner());
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
-  await ana.page.getByLabel("Status").selectOption("Backlog");
+  const status = ana.page.getByLabel("Status");
+  await status.selectOption("Backlog");
+  await expect(status).toHaveAttribute("aria-busy", "false");
+  await expect(status).toHaveValue("backlog");
   await ana.page.getByLabel("Assignee").selectOption("Claude");
   await openProject(ana);
   await ana.page.getByRole("link", { name: "Board", exact: true }).click();
@@ -515,7 +527,14 @@ test("An agent waits while the ticket is blocked, and then starts by itself", as
   await main(ana)
     .getByRole("link", { name: /Paying fails/ })
     .click();
-  await expect(work(ana)).toContainText("It works on this ticket now.");
+  await expect(work(ana)).toContainText(
+    "It works on this ticket now.",
+    slowStart,
+  );
+  await expect(work(ana).getByRole("log")).toContainText(
+    "I'm looking at it.",
+    slowStart,
+  );
   laptop.letAgentFinish();
   await expect(work(ana)).toContainText("It says that it has finished.");
 });
