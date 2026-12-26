@@ -37,7 +37,7 @@ func (r *Runner) otherPrograms(found api.RunnerTools) (all []otherProgram) {
 			add(name, text)
 		}
 	}
-	if _, err := r.find("kimi"); err == nil || programs.Beside(r.home, "kimi") {
+	if _, err := r.find("kimi"); !r.kimiOn && (err == nil || programs.Beside(r.home, "kimi")) {
 		add("Kimi", "Found Kimi, but agents in Workngn can't use it yet.")
 	}
 	for _, chat := range []struct {

@@ -46,9 +46,12 @@ type Runner struct {
 	kimiKeys  apikey.Place  // where their key of Moonshot AI lies, for Kimi. Nil too
 	usedKeys  *usedKeys
 	codexOn   bool // see tool.CodexIsOn
+	kimiOn    bool // see tool.KimiIsOn
 
 	openCodeOn bool                      // see tool.OpenCodeIsOn
 	companies  map[string]prices.Company // who gets a key of OpenAI or Google. Nil means the real ones. A test uses its own
+
+	kimiAddress string // who answers Kimi. Empty means the real company. A test uses its own
 
 	Timing    Timing            // a test shortens it
 	transport http.RoundTripper // nil is the normal one. A test uses its own
@@ -74,7 +77,7 @@ func New(in io.Reader, out io.Writer) (*Runner, error) {
 		return nil, fmt.Errorf("find the home folder: %w", err)
 	}
 	return &Runner{
-		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), openCodeOn: tool.OpenCodeIsOn(),
+		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), kimiOn: tool.KimiIsOn(), openCodeOn: tool.OpenCodeIsOn(),
 		store: store{filepath.Join(folder, ProgramName())}, home: home, apps: appFolders(home), in: in, out: out,
 		every: 2 * time.Second, tries: 15, limit: 10 * time.Second, find: exec.LookPath, wake: make(chan struct{}, 1), Timing: normal,
 	}, nil

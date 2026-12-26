@@ -62,7 +62,7 @@ func writeFile(t *testing.T, path, text string) {
 }
 
 func aTool(t *testing.T, home string) Tool {
-	return Tool{Helper: helper(t), Find: find(nil), Home: home, Address: answers.URL, Model: priceModel, managed: []string{}}
+	return Tool{Helper: helper(t), Find: find(nil), Home: home, Address: answers.URL, managed: []string{}}
 }
 
 func TestLikeEveryTool(t *testing.T) {

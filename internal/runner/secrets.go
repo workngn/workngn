@@ -173,7 +173,7 @@ func (d desk) tidyNotes(sent string) {
 	}
 }
 
-// tidyMemory removes what Codex or OpenCode remembers of runs that have no copy any more, because everything that was
+// tidyMemory removes what Codex, OpenCode or Kimi remembers of runs that have no copy any more, because everything that was
 // said is in there. folder is that tool's own. Each session has a folder with the name of its first run. While there is a copy, a run can go on with it.
 // As in tidyNotes, the copy comes first, so we look for the copies last. After an error, something may be left.
 func (d desk) tidyMemory(folder string) error {
@@ -197,12 +197,12 @@ func (d desk) tidyMemory(folder string) error {
 	return err
 }
 
-// memoryTidier is tidyMemory for both tools, for somebody who calls it again and again. It says the same problem
+// memoryTidier is tidyMemory for all these tools, for somebody who calls it again and again. It says the same problem
 // only once.
 func (d desk) memoryTidier() func() {
 	said := map[tool.Name]string{}
 	return func() {
-		for name, folder := range map[tool.Name]string{tool.Codex: d.codex, tool.OpenCode: d.openCode} {
+		for name, folder := range map[tool.Name]string{tool.Codex: d.codex, tool.OpenCode: d.openCode, tool.Kimi: d.kimi} {
 			problem := ""
 			if err := d.tidyMemory(folder); err != nil {
 				problem = visible.Text(err.Error())

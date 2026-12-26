@@ -9440,8 +9440,8 @@ components:
 
     CodingTool:
       type: string
-      enum: [claude, codex, opencode]
-      x-enum-varnames: [ToolClaude, ToolCodex, ToolOpenCode]
+      enum: [claude, codex, opencode, kimi]
+      x-enum-varnames: [ToolClaude, ToolCodex, ToolOpenCode, ToolKimi]
 
     ToolState:
       description: >
@@ -9884,7 +9884,7 @@ components:
           allOf:
             - $ref: "#/components/schemas/CodingTool"
         model:
-          description: For Claude Code fable, opus, sonnet, haiku or a full name that begins with claude-. For Codex one from our list. Without it, the tool's own choice
+          description: For Claude Code fable, opus, sonnet, haiku or a full name that begins with claude-. For Codex and Kimi one from our list. Without it, the tool's own choice
           x-go-type-skip-optional-pointer: true
           type: string
         level:

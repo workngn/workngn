@@ -45,8 +45,20 @@ func (r *Runner) limitRisks() []string {
 			bills = append(bills, company)
 		}
 	}
-	all[1] = "The costs are estimates. Your bill from " + strings.Join(bills, " or ") + " can differ."
+	if r.kimiOn {
+		bills, all = append(bills, "Moonshot AI"), append(all, "With Kimi, too: "+openCodeCostRisk)
+	}
+	all[1] = "The costs are estimates. Your bill from " + oneOf(bills) + " can differ."
 	return all
+}
+
+// oneOf puts "or" between names.
+func oneOf(names []string) string {
+	last := len(names) - 1
+	if last < 1 {
+		return strings.Join(names, "")
+	}
+	return strings.Join(names[:last], ", ") + " or " + names[last]
 }
 
 func (l limits) String() string {

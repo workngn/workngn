@@ -405,7 +405,7 @@ func lockComputer(ctx context.Context, tx pgx.Tx, workspaceID, userID, computerI
 }
 
 // tools are the coding tools that an agent can have, where the computer can work with them.
-var tools = []string{"claude", "codex", "opencode"}
+var tools = []string{"claude", "codex", "opencode", "kimi"}
 
 // canUse returns an error if an agent on this computer can't have the coding tool. Claude Code can before it's
 // installed. The others need a computer that says they work there, and so far no released runner says that: for it,

@@ -108,6 +108,28 @@ func TestTheRulesChangeWhileTheAppShowsThem(t *testing.T) {
 	}
 }
 
+// Somebody takes Kimi's yes back in a terminal, while the app still shows it. Saving something else doesn't give it again.
+func TestKimisYesIsTakenBackWhileTheAppShowsIt(t *testing.T) {
+	t.Parallel()
+	w, _ := withRules(t)
+	w.runner.kimiOn = true
+	w.elsewhere(func(now *rules) { *now = rules{From: "main", Prepare: "make", Kimi: true} })
+	w.shown.Reset()
+	w.startApp(t, "rules", "APP")
+	w.waitFor(isForm)
+	w.typeLine(`{"kind":"rules","rules":{"from":"main","prepare":"make all","kimi":true}}`)
+	w.waitFor(isRulesQuestion)
+	w.elsewhere(func(now *rules) { now.Kimi = false })
+	w.typeLine(saysYes)
+	form := w.waitForMore("rules", 2)
+	if got := fmt.Sprint(form["rules"]); !strings.Contains(got, "kimi:false") || !strings.Contains(got, "prepare:make all") || fmt.Sprint(form["lines"]) != "[map[name:Kimi risk: value:no]]" {
+		t.Errorf("%v", form)
+	}
+	if now := w.saved(); now.Kimi || now.Prepare != "make" {
+		t.Errorf("saved: %+v", now)
+	}
+}
+
 // A suggestion counts for nothing. So the first rules of another window are newer, too.
 func TestRulesAppearWhileTheAppSuggestsSome(t *testing.T) {
 	t.Parallel()

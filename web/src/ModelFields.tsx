@@ -6,6 +6,7 @@ import {
   levelChoices,
   modelChoices,
   modelWords,
+  toolWarning,
 } from "./models";
 
 type LevelProps = {
@@ -41,29 +42,33 @@ type Props = {
 /** Says what a run will use, and lets the person take something else for this one. */
 export function RunModel(props: Props) {
   const { tool = "claude", own, choice, onChange } = props;
+  const warning = toolWarning(tool);
   return (
-    <Disclosure name={modelWords(tool, choice)}>
-      <div className="stack">
-        <ChoiceField
-          label="Model"
-          hint="Only for this run. The agent keeps its own."
-          value={choice.model}
-          onChange={(event) =>
-            onChange({ ...choice, model: event.target.value })
-          }
-        >
-          {modelChoices(tool, own).map((one) => (
-            <option key={one.value} value={one.value}>
-              {one.name}
-            </option>
-          ))}
-        </ChoiceField>
-        <LevelField
-          tool={tool}
-          value={choice.level}
-          onChange={(level) => onChange({ ...choice, level })}
-        />
-      </div>
-    </Disclosure>
+    <>
+      {warning && <p>{warning}</p>}
+      <Disclosure name={modelWords(tool, choice)}>
+        <div className="stack">
+          <ChoiceField
+            label="Model"
+            hint="Only for this run. The agent keeps its own."
+            value={choice.model}
+            onChange={(event) =>
+              onChange({ ...choice, model: event.target.value })
+            }
+          >
+            {modelChoices(tool, own).map((one) => (
+              <option key={one.value} value={one.value}>
+                {one.name}
+              </option>
+            ))}
+          </ChoiceField>
+          <LevelField
+            tool={tool}
+            value={choice.level}
+            onChange={(level) => onChange({ ...choice, level })}
+          />
+        </div>
+      </Disclosure>
+    </>
   );
 }

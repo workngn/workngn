@@ -8,6 +8,7 @@ import (
 
 	"workbench/internal/api"
 	"workbench/internal/runner/codex"
+	"workbench/internal/runner/kimi"
 	"workbench/internal/runner/opencode"
 	"workbench/internal/runner/tool"
 )
@@ -28,6 +29,9 @@ func (r *Runner) codingTools() []api.CodingTool {
 	}
 	if r.openCodeOn {
 		all = append(all, api.ToolOpenCode)
+	}
+	if r.kimiOn {
+		all = append(all, api.ToolKimi)
 	}
 	return all
 }
@@ -56,6 +60,8 @@ func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error
 		}
 		coding, allowed = r.openCode(service), chosen.OpenCode
 		noService = service == (aiService{})
+	case name == api.ToolKimi && r.kimiOn:
+		coding, allowed = r.kimi(), chosen.Kimi
 	default:
 		return nil, errors.New("this version of the runner can't work with the agent's coding tool")
 	}
@@ -93,6 +99,11 @@ func (r *Runner) keyFor(ctx context.Context, coding tool.Tool) (func() string, e
 		}
 		var err error
 		if key, err = r.keyOf(ctx, company); err != nil {
+			return nil, err
+		}
+	case kimi.Tool:
+		var err error
+		if key, err = r.keyForKimi(ctx); err != nil {
 			return nil, err
 		}
 	default:

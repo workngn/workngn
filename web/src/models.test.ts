@@ -4,6 +4,7 @@ import {
   modelChoices,
   modelWords,
   runModelWords,
+  toolWarning,
 } from "./models";
 
 test("an empty model is the tool's own choice", () => {
@@ -58,6 +59,18 @@ test("a run says which model was chosen and which one was used", () => {
   expect(
     runModelWords({ model: "", level: "", usedModel: "claude-opus-5-6" }),
   ).toBe("Model: claude-opus-5-6");
+});
+
+test("Kimi has its own models, and says what happens with what it reads", () => {
+  expect(modelChoices("kimi", "opus").map((one) => one.value)).toEqual([
+    "",
+    "kimi-k3.1-pro",
+    "kimi-k3.1-pro-highspeed",
+    "kimi-k3",
+  ]);
+  expect(levelChoices("kimi").map((one) => one.value)).toEqual([""]);
+  expect(toolWarning("kimi")).toContain("used to improve and train");
+  expect(toolWarning("claude")).toBeUndefined();
 });
 
 test("OpenCode has only its own choice, made on the computer", () => {

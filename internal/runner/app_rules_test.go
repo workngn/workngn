@@ -149,27 +149,27 @@ func TestTheAppChangesNoRules(t *testing.T) {
 // The app asks only for a tool that this program may start. A yes that nobody was asked for doesn't count.
 func TestTheAppAsksForOtherTools(t *testing.T) {
 	t.Parallel()
-	for _, on := range []struct{ codex, openCode bool }{{true, false}, {false, true}, {true, true}, {false, false}} {
+	for _, on := range []struct{ codex, openCode, kimi bool }{{true, false, false}, {false, true, false}, {true, true, false}, {false, false, true}, {false, false, false}} {
 		w, _ := withRules(t)
-		w.runner.codexOn, w.runner.openCodeOn = on.codex, on.openCode
+		w.runner.codexOn, w.runner.openCodeOn, w.runner.kimiOn = on.codex, on.openCode, on.kimi
 		write(t, filepath.Join(w.runner.home, "handbook", "x"), "")
 		w.shown.Reset()
 		w.startApp(t, "rules", "APP")
 		w.waitFor(isForm)
-		if form, _ := w.last("rules"); strings.Contains(fmt.Sprint(form["offers"]), "codex") != on.codex || strings.Contains(fmt.Sprint(form["offers"]), "openCode") != on.openCode {
+		if form, _ := w.last("rules"); strings.Contains(fmt.Sprint(form["offers"]), "codex") != on.codex || strings.Contains(fmt.Sprint(form["offers"]), "openCode") != on.openCode || strings.Contains(fmt.Sprint(form["offers"]), "kimi") != on.kimi {
 			t.Errorf("%+v: %v", on, form)
 		}
-		w.typeLine(strings.Replace(good, `"show":true`, `"codex":true,"openCode":true`, 1))
+		w.typeLine(strings.Replace(good, `"show":true`, `"codex":true,"openCode":true,"kimi":true`, 1))
 		w.waitFor(isRulesQuestion)
 		question, _ := w.last("rulesQuestion")
-		if strings.Contains(fmt.Sprint(question), "sends what an agent reads to OpenAI") != on.codex || strings.Contains(fmt.Sprint(question), "Sandbox Runtime") != on.openCode {
+		if strings.Contains(fmt.Sprint(question), "sends what an agent reads to OpenAI") != on.codex || strings.Contains(fmt.Sprint(question), "Sandbox Runtime") != (on.openCode || on.kimi) || strings.Contains(fmt.Sprint(question), "improve and train the services of Moonshot AI") != on.kimi {
 			t.Errorf("%+v: %v", on, question)
 		}
 		w.typeLine(saysYes)
 		if reason, text := w.ending(); reason != "done" {
 			t.Error(reason, text)
 		}
-		if got := w.saved(); got == nil || got.Codex != on.codex || got.OpenCode != on.openCode {
+		if got := w.saved(); got == nil || got.Codex != on.codex || got.OpenCode != on.openCode || got.Kimi != on.kimi {
 			t.Errorf("%+v: %+v", on, got)
 		}
 	}

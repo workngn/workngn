@@ -32,7 +32,9 @@ type Options = {
 export type Open = (name: string, options?: Options) => Promise<Person>;
 
 /** Gives someone a computer of their own, with the real runner and nothing connected yet. */
-export type NewRunner = (options?: { other?: "codex" | "opencode" }) => Runner;
+export type NewRunner = (options?: {
+  other?: "codex" | "opencode" | "kimi";
+}) => Runner;
 
 export const test = base.extend<{
   settings: Record<string, string>;

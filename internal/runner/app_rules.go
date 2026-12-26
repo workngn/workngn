@@ -17,6 +17,7 @@ type typedRules struct {
 	Approve  bool   `json:"approve"`
 	OpenCode bool   `json:"openCode"`
 	Codex    bool   `json:"codex"`
+	Kimi     bool   `json:"kimi"`
 }
 
 // offers names the coding tools that need a yes of their own and that this program may start. The app asks only for
@@ -29,11 +30,14 @@ func (r *Runner) offers() []string {
 	if r.openCodeOn {
 		all = append(all, "openCode")
 	}
+	if r.kimiOn {
+		all = append(all, "kimi")
+	}
 	return all
 }
 
 func (now rules) typed() typedRules {
-	return typedRules{now.From, now.Prepare, strings.Join(now.Commands, ", "), strings.Join(now.Read, ", "), strings.Join(now.Websites, ", "), now.Show, now.Approve, now.OpenCode, now.Codex}
+	return typedRules{now.From, now.Prepare, strings.Join(now.Commands, ", "), strings.Join(now.Read, ", "), strings.Join(now.Websites, ", "), now.Show, now.Approve, now.OpenCode, now.Codex, now.Kimi}
 }
 
 // after keeps what the person has typed since they saw the first rules, and takes the newest for everything else.
@@ -48,6 +52,7 @@ func (typed typedRules) after(shown, now typedRules) typedRules {
 		changedMeanwhile(shown.From, typed.From, now.From), changedMeanwhile(shown.Prepare, typed.Prepare, now.Prepare),
 		changedMeanwhile(shown.Commands, typed.Commands, now.Commands), changedMeanwhile(shown.Read, typed.Read, now.Read), changedMeanwhile(shown.Websites, typed.Websites, now.Websites),
 		tick(shown.Show, typed.Show, now.Show), tick(shown.Approve, typed.Approve, now.Approve), tick(shown.OpenCode, typed.OpenCode, now.OpenCode), tick(shown.Codex, typed.Codex, now.Codex),
+		tick(shown.Kimi, typed.Kimi, now.Kimi),
 	}
 }
 
@@ -64,7 +69,7 @@ func (now rules) otherLines(before rules) []ruleLine {
 		}
 		delete(old, line.Label)
 	}
-	for _, name := range []string{"Answers in chat", "OpenCode", "Codex"} { // a no has no line
+	for _, name := range []string{"Answers in chat", "OpenCode", "Codex", "Kimi"} { // a no has no line
 		if _, had := old[name]; had {
 			other = append(other, ruleLine{Label: name, Value: "no"})
 		}
@@ -108,13 +113,15 @@ func (r *Runner) rulesForApp(ctx context.Context, computer saved, mine approval)
 		}
 		// Whatever the app can't ask for stays as it is.
 		chosen := rules{From: strings.TrimSpace(wish.From), Prepare: strings.TrimSpace(wish.Prepare), Commands: parts(wish.Commands), Read: parts(wish.Read),
-			Websites: parts(strings.ToLower(wish.Websites)), Show: wish.Show, Approve: wish.Approve, Answers: now.Answers, OpenCode: now.OpenCode, Codex: now.Codex}
+			Websites: parts(strings.ToLower(wish.Websites)), Show: wish.Show, Approve: wish.Approve, Answers: now.Answers, OpenCode: now.OpenCode, Codex: now.Codex, Kimi: now.Kimi}
 		for _, name := range r.offers() { // a yes that nobody was asked for doesn't count
 			switch name {
 			case "codex":
 				chosen.Codex = wish.Codex
 			case "openCode":
 				chosen.OpenCode = wish.OpenCode
+			case "kimi":
+				chosen.Kimi = wish.Kimi
 			}
 		}
 		kind, message = "rulesAgain", fields{"text": ""}

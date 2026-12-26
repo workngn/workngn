@@ -88,6 +88,34 @@ test("the same with OpenCode, and a model on the person's own computer", async (
   }
 });
 
+test("the same with Kimi, which says plainly what happens with what it reads", async ({
+  open,
+  newRunner,
+}) => {
+  const training =
+    "What you send may be used to improve and train the services of Moonshot AI.";
+  const laptop = newRunner({ other: "kimi" });
+  laptop.installPretendKimi();
+  const { ana } = await startTeam(open);
+  await connectComputer(ana, laptop);
+  await link(ana, "See all computers").click();
+  await connectTool(laptop);
+  await expect(main(ana)).toContainText("Kimi 2.11.0 is installed.", {
+    timeout: 20_000,
+  });
+
+  await openAgents(ana);
+  await link(ana, "Create an agent").click();
+  await ana.page.getByLabel("Name").fill("Rex");
+  await expect(main(ana)).not.toContainText(training);
+  await ana.page.getByLabel("Coding tool").selectOption("Kimi");
+  await expect(main(ana)).toContainText(training);
+  await ana.page.getByLabel("Model", { exact: true }).selectOption("kimi-k3");
+  await ana.button("Create agent").click();
+  await expect(ana.heading("Rex Agent")).toBeVisible();
+  await wholeTicket(ana, laptop, "Coding tool: Kimi. Model: kimi-k3", training);
+});
+
 /** Claude Code is connected from the start, so this asks only about the other tool. */
 async function connectTool(laptop: Runner) {
   expect(await laptop.command("coding-tools", "connect")).toContain(
@@ -96,7 +124,12 @@ async function connectTool(laptop: Runner) {
 }
 
 /** A ticket of the agent Rex from its start to the accepted result, with one round of feedback. */
-async function wholeTicket(ana: Person, laptop: Runner, words: string) {
+async function wholeTicket(
+  ana: Person,
+  laptop: Runner,
+  words: string,
+  warning = "",
+) {
   test.slow();
   await startProject(ana);
   const allowed = laptop.newProject("checkout");
@@ -105,6 +138,7 @@ async function wholeTicket(ana: Person, laptop: Runner, words: string) {
   await ana.button("Create ticket").click();
   await ana.page.getByLabel("Assignee").selectOption("Rex");
   await expect(main(ana)).toContainText(words);
+  await expect(main(ana)).toContainText(warning);
   await ana.button("Start Rex").click();
   const work = ana.page.getByRole("region", { name: "Work by agents" });
   // The computer's owner hasn't allowed this tool, so nothing starts.

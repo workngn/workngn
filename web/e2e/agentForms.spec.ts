@@ -66,6 +66,7 @@ test("a draft waits while someone looks at other pages", async ({
   const tool = ana.page.getByLabel("Coding tool");
   await expect(tool.locator("option:checked")).toHaveText("Claude Code");
   await expect(tool.locator("option:disabled")).toHaveCount(2); // Codex and OpenCode
+  await expect(tool).not.toContainText("Kimi"); // only where a computer can start it
   await expect(
     ana.page.getByLabel("Model", { exact: true }).locator("option:checked"),
   ).toHaveText("Tool's default");

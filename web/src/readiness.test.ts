@@ -138,6 +138,12 @@ test("the tools that agents can't use yet", () => {
     "Codex 1.2 is installed, but not connected. Agents can only use Claude Code so far.",
   );
   expect(say({ ...ready("codex"), connected: true })).toBe(say(ready("codex")));
+  expect(say(ready("codex"), ready("opencode"), other("kimi", "found"))).toBe(
+    "Codex 1.2 is installed. OpenCode 1.2 is installed. We found Kimi. Agents can only use Claude Code, Codex and OpenCode so far.",
+  );
+  expect(say(ready("kimi"))).toBe(
+    "Kimi 1.2 is installed. Agents can only use Claude Code and Kimi so far.",
+  );
   expect(say(other("cursor", "found"))).toBeUndefined(); // from a newer server
   expect(say()).toBeUndefined(); // from an older runner
   expect(otherTools(undefined)).toBeUndefined();

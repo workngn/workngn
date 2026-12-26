@@ -2,7 +2,7 @@
 // it works, waits until the test creates a file in the home folder, and then says that it has finished.
 // Until then, it uses the tools for the workspace as files of the test say. If the test wants that, it
 // first asks a question or for a command instead.
-// If it may only read, it answers at once. For the tests of Codex and OpenCode, it also plays those, see other.
+// If it may only read, it answers at once. For the tests of Codex, OpenCode and Kimi, it also plays those, see other.
 package main
 
 import (
@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"workbench/internal/runner/codex/codextest"
+	"workbench/internal/runner/kimi/kimitest"
 	"workbench/internal/runner/opencode/opencodetest"
 )
 
@@ -44,6 +45,9 @@ func main() {
 	if codextest.Is(os.Args) {
 		codextest.Main(func(t *codextest.Turn) { other(t, t.GoesOn) })
 		return
+	}
+	if kimitest.Is(os.Args) {
+		os.Exit(kimitest.Main(func(t *kimitest.Turn) { other(t, t.GoesOn) }))
 	}
 	if opencodetest.Is(os.Args) {
 		os.Exit(opencodetest.Main(func(t *opencodetest.Turn) { other(t, t.GoesOn) }))

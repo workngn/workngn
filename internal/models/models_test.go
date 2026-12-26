@@ -53,6 +53,18 @@ func TestOpenCode(t *testing.T) {
 	}
 }
 
+func TestKimi(t *testing.T) {
+	t.Parallel()
+	for _, name := range forKimi {
+		if _, known := prices.Listed(prices.Moonshot, name, time.Now()); !known || !Good("kimi", name) || Good("codex", name) {
+			t.Errorf("%s: without a price, no run with it would start", name)
+		}
+	}
+	if !Good("kimi", "") || Good("kimi", "opus") || Good("kimi", "kimi-k3.2-flash") || !GoodLevel("kimi", "") || GoodLevel("kimi", "low") {
+		t.Error("the tool's own choice, and nothing else")
+	}
+}
+
 func TestIs(t *testing.T) {
 	t.Parallel()
 	for _, test := range []struct {

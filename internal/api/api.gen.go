@@ -381,6 +381,7 @@ func (e ChatAnswerResultState) Valid() bool {
 const (
 	ToolClaude   CodingTool = "claude"
 	ToolCodex    CodingTool = "codex"
+	ToolKimi     CodingTool = "kimi"
 	ToolOpenCode CodingTool = "opencode"
 )
 
@@ -390,6 +391,8 @@ func (e CodingTool) Valid() bool {
 	case ToolClaude:
 		return true
 	case ToolCodex:
+		return true
+	case ToolKimi:
 		return true
 	case ToolOpenCode:
 		return true
@@ -3385,7 +3388,7 @@ type NewAgent struct {
 	// Level Without it, the tool's own choice
 	Level ThinkingLevel `json:"level,omitempty"`
 
-	// Model For Claude Code fable, opus, sonnet, haiku or a full name that begins with claude-. For Codex one from our list. Without it, the tool's own choice
+	// Model For Claude Code fable, opus, sonnet, haiku or a full name that begins with claude-. For Codex and Kimi one from our list. Without it, the tool's own choice
 	Model string `json:"model,omitempty"`
 
 	// Name 1 to 80 characters. You can't have two agents with the same name
