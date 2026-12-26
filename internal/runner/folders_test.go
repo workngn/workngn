@@ -479,3 +479,28 @@ func (s *fakeServer) serveFolders(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(api.RemovedFolders{Removed: append([]string{}, s.removed...)})
 	}
 }
+
+func TestProjectHoldingTemp(t *testing.T) {
+	r := Runner{home: t.TempDir(), store: store{folder: t.TempDir()}}
+	project := gitProject(t, filepath.Join(r.home, "project"))
+	approved, err := r.look(project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	temp := filepath.Join(project, "temp")
+	if err := os.Mkdir(temp, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{project, temp} {
+		t.Setenv("TMPDIR", path)
+		check := func(err error) {
+			t.Helper()
+			if err == nil || !strings.Contains(err.Error(), "temporary files") || !strings.Contains(err.Error(), "Choose") {
+				t.Errorf("want a reason and advice for %s, got %v", path, err)
+			}
+		}
+		_, err := r.look(project)
+		check(err)
+		check(r.stillThere(approved))
+	}
+}

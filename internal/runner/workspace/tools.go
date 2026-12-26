@@ -69,12 +69,20 @@ type call struct {
 func (d *Desk) serve(ctx context.Context, conn io.ReadWriter) {
 	lines, to := bufio.NewReader(conn), json.NewEncoder(conn)
 	for {
-		line, tooLong, err := tool.ReadLine(lines)
+		line, tooLong, err := tool.ReadLinePrefix(lines)
 		if err != nil {
 			return
 		}
+		if tooLong {
+			id := requestID(line)
+			answer := object{"jsonrpc": "2.0", "id": id, "error": object{"code": -32600, "message": "request too long (maximum 16 MB)"}}
+			if to.Encode(answer) != nil || id == nil {
+				return
+			}
+			continue
+		}
 		var c call
-		if tooLong || json.Unmarshal(line, &c) != nil || len(c.ID) == 0 {
+		if json.Unmarshal(line, &c) != nil || len(c.ID) == 0 {
 			continue
 		}
 		answer := object{"jsonrpc": "2.0", "id": c.ID}
@@ -99,6 +107,32 @@ func (d *Desk) serve(ctx context.Context, conn io.ReadWriter) {
 			return
 		}
 	}
+}
+
+// requestID reads only complete top-level fields from the start of a request.
+func requestID(prefix []byte) json.RawMessage {
+	from := json.NewDecoder(bytes.NewReader(prefix))
+	if start, err := from.Token(); err != nil || start != json.Delim('{') {
+		return nil
+	}
+	for from.More() {
+		name, err := from.Token()
+		var value json.RawMessage
+		if err != nil || from.Decode(&value) != nil {
+			return nil
+		}
+		if name == "id" {
+			if value[0] == '"' {
+				return value
+			}
+			// A number at the cut might have more digits.
+			if bytes.ContainsAny(value[:1], "-0123456789") && from.InputOffset() < int64(len(prefix)) {
+				return value
+			}
+			return nil
+		}
+	}
+	return nil
 }
 
 func (d *Desk) list() (all []object) {
