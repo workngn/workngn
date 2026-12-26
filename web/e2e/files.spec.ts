@@ -256,9 +256,38 @@ test("Send waits for an upload and keeps the text", async ({ open }) => {
     release();
   }
   await expect(progress).toBeHidden();
+  await expect(page.getByText(/Your files are still uploading/)).toBeHidden();
+  expect(posts).toHaveLength(0);
   await expect(writeBox).toHaveValue("Look at this");
   await ana.button("Send").click();
   await expect.poll(() => posts.length).toBe(1);
+});
+
+test("the upload warning clears even when the last file fails", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page, writeBox } = ana;
+  await page.getByRole("link", { name: /^# general/ }).click();
+  let release = () => {};
+  const held = new Promise<void>((go) => {
+    release = go;
+  });
+  await page.route("**/api/v1/workspaces/*/files", async (route) => {
+    await held;
+    await refuse(route);
+  });
+  const warning = page.getByText(/Your files are still uploading/);
+  try {
+    await choose(ana, [text("plan.txt")]);
+    await expect(waiting(ana).getByRole("progressbar")).toBeVisible();
+    await writeBox.press("Enter");
+    await expect(warning).toBeVisible();
+  } finally {
+    release();
+  }
+  await expect(page.getByText("Something went wrong here.")).toBeVisible();
+  await expect(warning).toBeHidden();
 });
 
 test("signing out asks first when only a file waits", async ({ open }) => {
