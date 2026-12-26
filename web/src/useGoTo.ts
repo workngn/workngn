@@ -42,6 +42,9 @@ export function useGoTo(options: Options) {
     const name = shown.closest(".channel")?.querySelector(":scope > header");
     if (name)
       shown.style.scrollMarginTop = `calc(${name.clientHeight}px + var(--w-gap))`;
+    // In a thread, the box to write in covers the lower part, and in a low panel also its middle.
+    const below = shown.closest(".thread")?.querySelector(".below");
+    if (below) shown.style.scrollMarginBottom = `${below.clientHeight}px`;
     shown.scrollIntoView({ block: row && !name ? "center" : "start" });
   });
 }
