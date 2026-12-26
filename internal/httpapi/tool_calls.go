@@ -150,7 +150,11 @@ func (s server) CallTool(w http.ResponseWriter, r *http.Request, runID string) {
 func (s server) sendCall(ctx context.Context, runID string, number int, noted runs.Noted, call connected.Call) (api.ToolCallAnswer, error) {
 	call.Schema, call.Older = noted.Schema, noted.Older
 	end, text := s.connected.Call(ctx, noted.WorkspaceID, call)
-	err := s.runs.EndCall(context.WithoutCancel(ctx), runID, number, runs.CallState(end))
+	state, reason := runs.CallState(end), runs.Refusal("")
+	if end == connected.NeedsOwner { // people see it as refused, and the agent goes on like after any other failure
+		state, reason, end = runs.CallRefused, runs.RefusedOwner, connected.Failed
+	}
+	err := s.runs.EndCall(context.WithoutCancel(ctx), runID, number, state, reason)
 	return api.ToolCallAnswer{State: api.ToolCallState(end), Text: text}, err
 }
 

@@ -18,6 +18,7 @@ order: 3
 - Someone else took you out of a private channel. Anyone in it can add you again.
 - Someone left the workspace and still has open tickets that you can see. Only owners hear about this.
 - An AI service that doesn't work until an owner of the workspace repairs it. Only owners get this, once for each service. It goes away when the service works again.
+- A connected tool that doesn't work until an owner of the workspace puts it right. Only owners get this, once for each tool. It goes away when the tool works again.
 
 The number beside "Inbox" in the menu says how many wait.
 

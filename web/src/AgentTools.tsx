@@ -140,19 +140,21 @@ function Tool(props: Row) {
       {problem && <Note kind="problem">{problem}</Note>}
       {tool.needsOwner && (
         <Note>
-          {tool.name} doesn't work right now
-          {tool.on && `, so ${agentName} works without it`}.{" "}
+          {tool.name} doesn't work until{" "}
           {workspace.role === "owner" ? (
-            <>
-              See what is wrong under{" "}
-              <Link to={`/w/${workspace.id}/tools`}>Connected tools</Link>.
-            </>
+            "an owner of the workspace"
           ) : (
-            <>
-              An owner of {workspace.name} can put that right.{" "}
-              <Link to={`/w/${workspace.id}/members`}>See who that is</Link>
-            </>
+            <Link to={`/w/${workspace.id}/members`}>
+              an owner of the workspace
+            </Link>
+          )}{" "}
+          puts it right under{" "}
+          {workspace.role === "owner" ? (
+            <Link to={`/w/${workspace.id}/tools`}>Connected tools</Link>
+          ) : (
+            "Connected tools"
           )}
+          .{tool.on && ` ${agentName} works without it.`}
         </Note>
       )}
       {tool.on &&

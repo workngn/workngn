@@ -114,9 +114,9 @@ func TestSigningInAtATool(t *testing.T) {
 	// The service doesn't renew it any more.
 	sign.Refuse = true
 	sign.Forget()
-	c.calls(2, "list_errors", "sign in to this tool again")
+	c.calls(2, "list_errors", "until an owner of the workspace puts it right")
 	sent := len(ana.tool.Requests())
-	c.calls(3, "list_errors", "sign in to this tool again")
+	c.calls(3, "list_errors", "until an owner of the workspace puts it right")
 	if len(ana.tool.Requests()) != sent {
 		t.Error("the tool was asked again")
 	}

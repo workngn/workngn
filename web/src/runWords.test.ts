@@ -375,7 +375,7 @@ test("a program on the computer isn't called a connected tool", () => {
   );
   const ended = { ...tool("Sentry"), needsOwner: true };
   expect(words(ended)).toBe(
-    "It works without Sentry, until an owner of the workspace puts that right under Connected tools.",
+    "Sentry doesn't work until an owner of the workspace puts it right under Connected tools. The agent works without it.",
   );
 });
 

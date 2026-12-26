@@ -327,6 +327,16 @@ test("the question of a waiting agent opens the run", () => {
   );
 });
 
+test("a tool that needs an owner opens the connected tools", () => {
+  const given = { kind: "tool_needs_owner", message: undefined, about: "t1" };
+  const needs = item("1", { ...given, text: "Sentry doesn't work" });
+  expect(placeOf(needs)).toBe("tools");
+  const rows = [{ ...needs, done: false }];
+  expect(drawList({ ok: true, rows, earlier: false })).toContain(
+    "Open Connected tools",
+  );
+});
+
 const app: Channel = {
   id: "5",
   name: "app",

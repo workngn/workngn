@@ -1654,19 +1654,20 @@ func (e TicketStatus) Valid() bool {
 
 // Defines values for ToolCallReason.
 const (
-	ToolCallApproval ToolCallReason = "approval"
-	ToolCallBlocked  ToolCallReason = "blocked"
-	ToolCallChanged  ToolCallReason = "changed"
-	ToolCallKey      ToolCallReason = "key"
-	ToolCallLate     ToolCallReason = "late"
-	ToolCallNoRight  ToolCallReason = "no-right"
-	ToolCallOff      ToolCallReason = "off"
-	ToolCallOver     ToolCallReason = "over"
-	ToolCallPerson   ToolCallReason = "person"
-	ToolCallPrivate  ToolCallReason = "private"
-	ToolCallRemoved  ToolCallReason = "removed"
-	ToolCallSecond   ToolCallReason = "second"
-	ToolCallTooLong  ToolCallReason = "too-long"
+	ToolCallApproval   ToolCallReason = "approval"
+	ToolCallBlocked    ToolCallReason = "blocked"
+	ToolCallChanged    ToolCallReason = "changed"
+	ToolCallKey        ToolCallReason = "key"
+	ToolCallLate       ToolCallReason = "late"
+	ToolCallNeedsOwner ToolCallReason = "needs-owner"
+	ToolCallNoRight    ToolCallReason = "no-right"
+	ToolCallOff        ToolCallReason = "off"
+	ToolCallOver       ToolCallReason = "over"
+	ToolCallPerson     ToolCallReason = "person"
+	ToolCallPrivate    ToolCallReason = "private"
+	ToolCallRemoved    ToolCallReason = "removed"
+	ToolCallSecond     ToolCallReason = "second"
+	ToolCallTooLong    ToolCallReason = "too-long"
 )
 
 // Valid indicates whether the value is a known member of the ToolCallReason enum.
@@ -1681,6 +1682,8 @@ func (e ToolCallReason) Valid() bool {
 	case ToolCallKey:
 		return true
 	case ToolCallLate:
+		return true
+	case ToolCallNeedsOwner:
 		return true
 	case ToolCallNoRight:
 		return true
@@ -2983,7 +2986,7 @@ type EmailCode struct {
 type EndedCall struct {
 	Number int `json:"number"`
 
-	// Reason Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page
+	// Reason Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page. "needs-owner" means that the tool refused it, and won't work until an owner of the workspace does something
 	Reason *ToolCallReason `json:"reason,omitempty"`
 
 	// State "failed" means that it surely wasn't done, or that the tool says so. "unknown" means that it was sent, and nobody knows if it happened. "asked" means that the owner of the computer has to allow it first. "limit" means that the run has made too many calls
@@ -3106,7 +3109,7 @@ type InboxGroup struct {
 
 // InboxItem defines model for InboxItem.
 type InboxItem struct {
-	// About What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number. For "member_left", which only owners get, the person's ID. For "ai_needs_owner", which only owners get too, the AI service's ID
+	// About What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number. For "member_left", which only owners get, the person's ID. For "ai_needs_owner" and "tool_needs_owner", which only owners get too, the ID of the AI service or of the connected tool
 	About     *string   `json:"about,omitempty"`
 	ChannelId *string   `json:"channelId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
@@ -5338,7 +5341,7 @@ type ToolCall struct {
 	Fields string `json:"fields"`
 	Number int    `json:"number"`
 
-	// Reason Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page
+	// Reason Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page. "needs-owner" means that the tool refused it, and won't work until an owner of the workspace does something
 	Reason *ToolCallReason `json:"reason,omitempty"`
 
 	// State "failed" means that it surely wasn't done, or that the tool says so. "unknown" means that it was sent, and nobody knows if it happened. "asked" means that the owner of the computer has to allow it first. "limit" means that the run has made too many calls
@@ -5353,7 +5356,7 @@ type ToolCallAnswer struct {
 	// Call The stored call that a person allowed. The computer makes it only if it has stored the same
 	Call *ProgramCall `json:"call,omitempty"`
 
-	// Reason Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page
+	// Reason Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page. "needs-owner" means that the tool refused it, and won't work until an owner of the workspace does something
 	Reason *ToolCallReason `json:"reason,omitempty"`
 
 	// State "failed" means that it surely wasn't done, or that the tool says so. "unknown" means that it was sent, and nobody knows if it happened. "asked" means that the owner of the computer has to allow it first. "limit" means that the run has made too many calls
@@ -5368,7 +5371,7 @@ type ToolCallList struct {
 	Calls []ToolCall `json:"calls"`
 }
 
-// ToolCallReason Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page
+// ToolCallReason Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page. "needs-owner" means that the tool refused it, and won't work until an owner of the workspace does something
 type ToolCallReason string
 
 // ToolCallState "failed" means that it surely wasn't done, or that the tool says so. "unknown" means that it was sent, and nobody knows if it happened. "asked" means that the owner of the computer has to allow it first. "limit" means that the run has made too many calls

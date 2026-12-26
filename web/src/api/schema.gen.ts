@@ -5504,7 +5504,7 @@ export interface components {
             message?: components["schemas"]["Message"];
             /** @description The line to show. Missing for the kinds that are about their message, except for a "reply" in the thread of a ticket that you can see: then it's the ticket's number and title, such as "APP-12: Pay by card" */
             text?: string;
-            /** @description What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number. For "member_left", which only owners get, the person's ID. For "ai_needs_owner", which only owners get too, the AI service's ID */
+            /** @description What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number. For "member_left", which only owners get, the person's ID. For "ai_needs_owner" and "tool_needs_owner", which only owners get too, the ID of the AI service or of the connected tool */
             about?: string;
             group?: components["schemas"]["InboxGroup"];
         };
@@ -5769,10 +5769,10 @@ export interface components {
          */
         ToolCallState: "refused" | "asked" | "sending" | "done" | "failed" | "unknown" | "limit";
         /**
-         * @description Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page
+         * @description Why a call was refused. "no-right" means that the run's starter or the agent's owner lost a right. "approval" means that a person has to allow it, and the run has asked as often as it may. "too-long" and "second" mean that nobody was asked, because nobody could read it all, or because another call waits already. "off" means that the computer doesn't let anyone allow it on the page. "needs-owner" means that the tool refused it, and won't work until an owner of the workspace does something
          * @enum {string}
          */
-        ToolCallReason: "no-right" | "private" | "removed" | "blocked" | "approval" | "key" | "too-long" | "second" | "person" | "late" | "changed" | "over" | "off";
+        ToolCallReason: "no-right" | "private" | "removed" | "blocked" | "approval" | "key" | "too-long" | "second" | "person" | "late" | "changed" | "over" | "off" | "needs-owner";
         /**
          * @description Only for a program on the computer: what its owner chose there for the action. "off" means that it needs approval, and that nobody may give it on the page. The computer makes the call itself if the answer is "sending"
          * @enum {string}

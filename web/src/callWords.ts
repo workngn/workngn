@@ -13,6 +13,7 @@ const reasons: Record<NonNullable<ToolCall["reason"]>, string> = {
   late: "nobody allowed it in time",
   changed: "the tool changed the action after the question",
   over: "the run ended before a yes",
+  "needs-owner": "refused, until an owner puts the tool right",
   off: "needs approval, which the computer doesn't permit on the page",
 };
 

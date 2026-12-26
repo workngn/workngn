@@ -461,7 +461,7 @@ test("a sign-in ended, and everybody who counts on the tool reads it", async ({
   laptop.letAgentFinish();
   await openAgents(ana);
   await link(ana, "Claude").click();
-  const words = page.getByText("so Claude works without it");
+  const words = page.getByText("Claude works without it.");
   await expect(words).toBeVisible();
   await page.setViewportSize({ width: 320, height: 700 });
   await fits(ana);
@@ -472,11 +472,28 @@ test("a sign-in ended, and everybody who counts on the tool reads it", async ({
   await expect(ana.heading("Paying is slow")).toBeVisible();
   await page.getByLabel("Assignee").selectOption("Claude");
   const next = page.getByRole("group", { name: /^Start Claude on PAY-2/ });
-  await expect(next).toContainText("It works without Sentry, until an owner");
+  await expect(next).toContainText(
+    "Sentry doesn't work until an owner of the workspace",
+  );
   await button("Don't start agent").click();
 
-  await openTools(ana);
-  await expect(button("Sign in to Sentry")).toBeVisible();
+  // Ana owns the workspace, so it's also in her inbox. The message leads to where she can put it right.
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  const news = page.getByRole("listitem").filter({ hasText: "Sentry" });
+  await expect(news).toContainText(
+    "Sentry doesn't work until an owner of the workspace puts it right under Connected tools. Agents work without it.",
+  );
+  await page.setViewportSize({ width: 320, height: 700 });
+  await fits(ana);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await news.getByRole("link", { name: "Open Connected tools" }).click();
+  fake.wantSignIn();
+  await button("Sign in to Sentry").click();
+  await page.getByRole("link", { name: "Yes" }).click();
+  await expect(page.getByText("turn Sentry on")).toBeVisible();
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  await expect(ana.heading("Inbox")).toBeVisible();
+  await expect(news).toBeHidden();
 });
 
 test("an agent uses a program on its owner's computer, once after a yes", async ({
