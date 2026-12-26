@@ -538,9 +538,9 @@ test("Ana creates an urgent ticket with a label for Bo", async ({ open }) => {
   await expect(bo.button("Remove the label Bug")).toBeVisible();
 });
 
-test("Ana assigns an urgent ticket to Bo from a thread in another channel", async ({
-  open,
-}) => {
+test("Ana assigns an urgent ticket to Bo from a thread in another channel", {
+  tag: "@webkit",
+}, async ({ open }) => {
   const { ana, bo, inbox } = await startInbox(open);
   await startProject(ana);
   const { page } = ana;
