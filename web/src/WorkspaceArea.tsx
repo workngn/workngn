@@ -55,7 +55,7 @@ import { personChat } from "./MessagePerson";
 import { MyWorkRoute } from "./MyWorkPage";
 import { createMembers } from "./members";
 import { createMessages } from "./messages";
-import { NoticesPage } from "./NoticesPage";
+import { NoticesPage, PauseLink } from "./NoticesPage";
 import { NotLoaded } from "./NotLoaded";
 import { createNoticeChoice, type NoticeChoice, readChoice } from "./notices";
 import { OnlyOwners } from "./OnlyOwners";
@@ -515,6 +515,7 @@ export function WorkspaceArea(props: Props) {
       />
       <SideList name="Yours">
         <InboxLink base={base} open={inbox?.open} />
+        {notices && <PauseLink base={base} choice={notices} />}
         <SideLink to={`${base}/my-work`}>My work</SideLink>
       </SideList>
       <SideList name="Channels">
@@ -757,7 +758,9 @@ export function WorkspaceArea(props: Props) {
           <NoticesPage
             choice={notices}
             send={setNoticeChoice}
-            onSaved={setNotices}
+            onSaved={(next) =>
+              setNotices((live) => (live === notices ? next : live))
+            }
           />
         }
       />

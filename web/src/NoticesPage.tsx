@@ -12,6 +12,7 @@ import {
   type SetNotices,
 } from "./notices";
 import { useSaveChoice } from "./SaveFeedback";
+import { SideLink } from "./SideLink";
 import { useReturn } from "./useReturn";
 import { WorkspaceTitle } from "./WorkspaceTitle";
 import "./notices.css";
@@ -34,7 +35,8 @@ export function NoticesPage(props: Props) {
         A notification tells you about mentions, direct messages and work that
         waits for you, while {permission === "app" ? "the app" : "Workngn"} is
         open{permission === "app" ? "" : " in a tab"}. Your inbox keeps
-        everything, with or without notifications.
+        everything, with or without notifications, also when an agent needs your
+        permission or has a question.
       </p>
       <Card>
         <ThisBrowser
@@ -114,10 +116,9 @@ const pauses = [
   { name: "Until tomorrow, 8:00", end: () => morningAfter(new Date()) },
 ];
 
-export function Pause(props: Props & { choice: NoticeChoice }) {
-  const { choice, send, onSaved } = props;
-  const [now, setNow] = useState(Date.now);
-  const paused = isPaused(choice, Math.max(now, Date.now()));
+function usePaused(choice: NoticeChoice) {
+  const [, setNow] = useState(Date.now);
+  useReturn(() => setNow(Date.now()));
   useEffect(() => {
     if (!choice.pausedUntil) return;
     const left = Date.parse(choice.pausedUntil) - Date.now();
@@ -125,7 +126,18 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
     const timer = setTimeout(() => setNow(Date.now()), left + 100);
     return () => clearTimeout(timer);
   }, [choice.pausedUntil]);
+  return !choice.off && isPaused(choice, Date.now());
+}
 
+export function PauseLink(props: { base: string; choice: NoticeChoice }) {
+  return usePaused(props.choice) ? (
+    <SideLink to={`${props.base}/notifications`}>Notifications paused</SideLink>
+  ) : null;
+}
+
+export function Pause(props: Props & { choice: NoticeChoice }) {
+  const { choice, send, onSaved } = props;
+  const paused = usePaused(choice);
   const { pending, choose, status, problem } = useSaveChoice(
     async (next: NoticeChoice) => {
       const result = await send(next);
@@ -192,7 +204,8 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
         <span>
           Show the message in notifications
           <span className="quiet">
-            Without it, they say only “New message in Workngn”.
+            Without it, they say “New message in Workngn” or how many new things
+            are in your inbox.
           </span>
         </span>
       </label>

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { expect, test, vi } from "vitest";
 import { ChannelLinks } from "./ChannelLinks";
+import { ChannelNotify } from "./ChannelNotify";
 import { BrowseChannels, matchingChannels } from "./ChannelPages";
 import { type Channel, createChannels } from "./channels";
 import { DirectLinks } from "./DirectLinks";
@@ -185,4 +186,16 @@ test("signing out forgets only that person's folded groups", () => {
   store.forget((one) => one.accountId === "a");
   expect(store.list("folded", owner)).toEqual([]);
   expect(store.list("folded", other)).toEqual(["Projects"]);
+});
+
+test("all messages explains which replies reach the inbox", () => {
+  const html = renderToStaticMarkup(
+    createElement(ChannelNotify, {
+      channel: channel("plans", { notify: "all" }),
+      send: vi.fn(),
+      onSaved: vi.fn(),
+    }),
+  );
+  expect(html).toContain("Every message in the channel");
+  expect(html).toContain("threads you follow");
 });

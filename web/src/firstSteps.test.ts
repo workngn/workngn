@@ -77,3 +77,16 @@ test.each(["open", "accepted", "sent_back"] as const)(
     expect(example(false)).toContain("Go to # general");
   },
 );
+
+test("pausing leaves agent decisions in the inbox and hiding text keeps counts", () => {
+  vi.stubGlobal("window", { isSecureContext: false });
+  const page = draw(
+    make(NoticesPage, {
+      choice: { off: false, hideText: false },
+      send: vi.fn(),
+      onSaved: vi.fn(),
+    }),
+  );
+  expect(page).toContain("agent needs your permission");
+  expect(page).toContain("how many new things");
+});

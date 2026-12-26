@@ -163,12 +163,21 @@ export function ThreadMessages(props: Props) {
     thread && !thread.earlier && thread.messages.length + waiting.length === 0;
   const { followPlace } = props;
   const follow = thread && (
-    <SendButton
-      send={() => api.follow(channelId, threadId, !thread.following)}
-      onDone={() => update((old) => ({ ...old, following: !thread.following }))}
-    >
-      {thread.following ? "Stop following" : "Follow thread"}
-    </SendButton>
+    <>
+      <SendButton
+        send={() => api.follow(channelId, threadId, !thread.following)}
+        onDone={() =>
+          update((old) => ({ ...old, following: !thread.following }))
+        }
+      >
+        {thread.following ? "Stop following" : "Follow thread"}
+      </SendButton>
+      <span className="follow-hint w-quiet w-small">
+        {thread.following
+          ? "If you stop, mentions by name still reach you."
+          : "Mentions by name still reach you. If you reply, you follow it."}
+      </span>
+    </>
   );
   return (
     <>
