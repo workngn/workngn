@@ -68,6 +68,7 @@ import { useDragging } from "./useDragging";
 import { useKeyboardMoves } from "./useKeyboardMoves";
 import { useMoves } from "./useMoves";
 import { CardLink, cardOf, useOpenCard } from "./useOpenCard";
+import { useRowFocus } from "./useRowFocus";
 import "./board.css";
 
 type Props = TicketPageProps & { forms: NewTickets };
@@ -117,9 +118,10 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   const filter = { ...chosen, status: "" as const };
   // Whoever adds a ticket sees it, also if it doesn't fit the filter.
   const [added, setAdded] = useState(() => new Set<string>());
+  const [menu, setMenu] = useState<CardPosition & { id: string }>();
   const fitting = new Set(tickets.filter((one) => matches(one, filter)));
   const visible = tickets.filter(
-    (one) => fitting.has(one) || added.has(one.id),
+    (one) => fitting.has(one) || added.has(one.id) || menu?.id === one.id,
   );
   const readOnly = home?.archived === true;
   return (
@@ -152,6 +154,14 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
                 />
               )
             }
+            leftBoard={(id) => {
+              const ticket = tickets.find((one) => one.id === id);
+              return ticket
+                ? `${nameOf(project, ticket)} is in ${statusWords[ticket.status]} and no longer appears on this board.`
+                : "The ticket is no longer on this board.";
+            }}
+            menu={menu}
+            setMenu={setMenu}
             tickets={visible}
             labels={labels}
             older={result.older}
@@ -229,6 +239,9 @@ function TicketPanel(props: {
 }
 
 type CardsProps = {
+  leftBoard: (id: string) => string;
+  menu: (CardPosition & { id: string }) | undefined;
+  setMenu: (menu: CardsProps["menu"]) => void;
   filters: ReactNode;
   tickets: Ticket[];
   labels: TicketLabel[] | undefined;
@@ -268,7 +281,7 @@ function Cards(props: CardsProps) {
     props.show,
     props.reload,
   );
-  const columns = inColumns(tickets, moves.spots);
+  const columns = inColumns(tickets, moves.spots, props.menu);
   // Menus use the full columns, before a keyboard move previews a different order.
   const positions = new Map<string, CardPosition>();
   for (const status of statuses) {
@@ -319,6 +332,7 @@ function Cards(props: CardsProps) {
     open.restore.current = (id, order) => {
       const target = returnCard(columns, id, order);
       const at = target && positions.get(target);
+      if (target !== id) setSaid(props.leftBoard(id));
       if (!at) return false;
       if (at.index >= (limits[at.status] ?? ticketsAtOnce))
         setLimits({ ...limits, [at.status]: at.index + 1 });
@@ -330,9 +344,28 @@ function Cards(props: CardsProps) {
     };
   });
 
+  const menuMove = useRef<string>(undefined);
+  function afterRefusal(card: HTMLElement) {
+    if (
+      menuMove.current === card.dataset.ticket &&
+      card.matches(".w-ticket-back")
+    )
+      return card.querySelector<HTMLButtonElement>(".w-move-button");
+  }
+  // Within a column there is no replacement row to pass focus on.
+  useLayoutEffect(() => {
+    const id = menuMove.current;
+    if (!id || moves.spots.some(([moving]) => moving === id)) return;
+    const card = cardOf(id);
+    if (card && card === document.activeElement) afterRefusal(card)?.focus();
+    if (document.activeElement !== document.body) menuMove.current = undefined;
+  });
+
   function drop(id: string, spot: Spot) {
     const ticket = byId(id);
     if (!ticket) return;
+    menuMove.current = props.menu?.id;
+    props.setMenu(undefined);
     const next = withMove(columns, id, spot);
     const where = whereIs(next, id);
     focus(id);
@@ -368,6 +401,22 @@ function Cards(props: CardsProps) {
   });
   const all = keyboard.shown;
   const visible = limited(all, keyboard.heldId);
+  const { rowRef } = useRowFocus(
+    statuses.flatMap((status) => visible[status].map((ticket) => ticket.id)),
+    (row) => (afterRefusal(row) ?? row).focus(),
+    (id, next) => {
+      const at = positions.get(id);
+      if (next === id && at) {
+        setColumn(at.status);
+        setSaid(`${nameById(id)} is in ${whereIs(columns, id)}.`);
+      } else {
+        setSaid(props.leftBoard(id));
+        if (!next) focusOn(page.current);
+      }
+      if (next && !cardOf(next)?.checkVisibility())
+        focus(next, positions.get(next)?.status);
+    },
+  );
   const dragging = useDragging(visible, drop);
   const { drag } = dragging;
   const landing =
@@ -400,6 +449,7 @@ function Cards(props: CardsProps) {
               : undefined;
     return (
       <BoardCard
+        ref={rowRef(id)}
         number={name}
         title={title}
         href={open.addressOf(id)}
@@ -441,6 +491,9 @@ function Cards(props: CardsProps) {
             <MoveMenu
               card={name}
               groups={choices(columns, at)}
+              onOpenChange={(open) =>
+                props.setMenu(open ? { id, ...at } : undefined)
+              }
               onMove={(choice) => drop(id, spotOf(columns, id, at, choice))}
             />
           )

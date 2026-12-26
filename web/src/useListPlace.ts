@@ -46,7 +46,11 @@ export function useListPlace(owner: Owner) {
 }
 
 /** Only choose a replacement once all groups have arrived. */
-export function useReturnToRow(place: Place | null, ready?: boolean) {
+export function useReturnToRow(
+  place: Place | null,
+  ready?: boolean,
+  onMissing?: (id: string) => void,
+) {
   const focused = useRef(false);
   useEffect(() => {
     if (!place?.row || focused.current || ready === false) return;
@@ -54,6 +58,7 @@ export function useReturnToRow(place: Place | null, ready?: boolean) {
       `[data-list-row="${CSS.escape(place.row)}"]`,
     );
     if (!row && ready && place.index !== undefined) {
+      onMissing?.(place.row);
       const rows = document.querySelectorAll(
         "projects" in place
           ? 'main [data-list-row]:not([data-list-row^="run-"])'
