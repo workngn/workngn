@@ -188,6 +188,56 @@ test("an owner signs in to a tool in the browser, and again when it ends", async
   await expect(page.getByText("Its sign-in is deleted here")).toBeVisible();
 });
 
+test("an owner enters what they got when they registered Workngn at a tool", async ({
+  open,
+  fake,
+}) => {
+  fake.wantSignIn();
+  fake.onlyLetIn("workngn-at-acme", "a-secret-for-tests");
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await openTools(ana);
+  const { page, button } = ana;
+  await button("Connect a tool").click();
+  await page.getByLabel("Name").fill("Sentry");
+  await page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
+  await button("Connect this tool").click();
+  await button("Sign in to Sentry").click();
+  await expect(
+    page.getByText(`${pageAddress}/api/v1/tool-sign-in/callback`),
+  ).toBeVisible();
+  const id = page.getByLabel("Client ID");
+  const secret = page.getByLabel("Client secret");
+  await expect(id).toBeFocused();
+  await id.fill("workngn-at-acme");
+  await secret.fill("short");
+  await button("Sign in to Sentry").click();
+  await expect(page.getByRole("alert")).toContainText("at least 8 characters");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await fits(ana);
+  await page.setViewportSize({ width: 1280, height: 800 });
+
+  // A typing mistake shows only after the sign-in. The ID is still there then, and the secret isn't.
+  await secret.fill("a-wrong-secret");
+  await button("Sign in to Sentry").click();
+  await page.getByRole("link", { name: "Yes" }).click();
+  await expect(page.getByRole("alert")).toContainText("didn't work");
+  await button("Change client ID for Sentry").click();
+  await expect(id).toHaveValue("workngn-at-acme");
+  await expect(secret).toHaveValue("");
+  await secret.fill("a-secret-for-tests");
+  await button("Sign in to Sentry").click();
+  await page.getByRole("link", { name: "Yes" }).click();
+  await expect(page.getByText("Works", { exact: true })).toBeVisible();
+
+  // The next time, nobody has to enter it again.
+  await button("Sign in again to Sentry").click();
+  await button("Sign in to Sentry").click();
+  await page.getByRole("link", { name: "Yes" }).click();
+  await expect(page.getByText("Works", { exact: true })).toBeVisible();
+});
+
 test("an agent uses a connected tool, and people see every call", async ({
   open,
   newRunner,

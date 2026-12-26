@@ -2809,7 +2809,8 @@ type ConnectedTool struct {
 	Name    string `json:"name"`
 
 	// Problem What went wrong then, and what to do. Missing if it worked
-	Problem *string `json:"problem,omitempty"`
+	Problem *string      `json:"problem,omitempty"`
+	Program *ToolProgram `json:"program,omitempty"`
 
 	// SignIn "offered" means that the tool wants a sign-in in the browser, or a key. "done" means that somebody signed in, and that keyAddedBy is who and keyAddedAt is when. "ended" is the same, but somebody has to sign in again. Missing for a tool with a key, and for one that needs none
 	SignIn *ConnectedToolSignIn `json:"signIn,omitempty"`
@@ -3767,10 +3768,24 @@ type NewToolCall struct {
 	ToolId  string        `json:"toolId"`
 }
 
+// NewToolProgram What somebody got when they registered Workngn at the service where people sign in. It's kept for this tool, and only goes to this service. Without it, what is kept already counts
+type NewToolProgram struct {
+	Id string `json:"id"`
+
+	// Secret Nobody can see it again. Missing if the service gave none
+	Secret *string `json:"secret,omitempty"`
+
+	// Service The one that the server named when it asked for this
+	Service string `json:"service"`
+}
+
 // NewToolSignIn defines model for NewToolSignIn.
 type NewToolSignIn struct {
 	// Page The address at which the browser has Workngn open, such as https://chat.example.com
 	Page string `json:"page"`
+
+	// Program What somebody got when they registered Workngn at the service where people sign in. It's kept for this tool, and only goes to this service. Without it, what is kept already counts
+	Program *NewToolProgram `json:"program,omitempty"`
 }
 
 // NewWorkspaceRequest defines model for NewWorkspaceRequest.
@@ -5248,9 +5263,20 @@ type ToolOnComputer struct {
 	Version string `json:"version"`
 }
 
-// ToolSignIn defines model for ToolSignIn.
+// ToolProgram defines model for ToolProgram.
+type ToolProgram struct {
+	Id string `json:"id"`
+
+	// ReturnTo The return address to enter at the service
+	ReturnTo string `json:"returnTo"`
+	Service  string `json:"service"`
+}
+
+// ToolSignIn It has one of the two
 type ToolSignIn struct {
-	Address string `json:"address"`
+	// Address Where the person signs in
+	Address *string         `json:"address,omitempty"`
+	Unknown *UnknownProgram `json:"unknown,omitempty"`
 }
 
 // ToolState NeedsPackages is about two packages on Linux, and unsupported means that agents can't work on this system yet. Found means that the program is there, but the runner can't work with it yet and didn't start it
@@ -5262,6 +5288,13 @@ type ToolUse struct {
 
 	// Ticket Its name, such as APP-12. Missing if not everyone can see it
 	Ticket *string `json:"ticket,omitempty"`
+}
+
+// UnknownProgram defines model for UnknownProgram.
+type UnknownProgram struct {
+	// ReturnTo The return address to enter at the service
+	ReturnTo string `json:"returnTo"`
+	Service  string `json:"service"`
 }
 
 // UnreadPlace defines model for UnreadPlace.

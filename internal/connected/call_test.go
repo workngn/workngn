@@ -12,6 +12,7 @@ import (
 	"workbench/internal/mcp"
 
 	"workbench/internal/connectedtest"
+	"workbench/internal/secrets"
 )
 
 func TestACallToEveryKindOfTool(t *testing.T) {
@@ -117,5 +118,17 @@ func TestCleanFields(t *testing.T) {
 		if got, ok := mcp.CleanFields(text); got != want && ok || ok != (want != "") {
 			t.Errorf("%.40s: %.40s %v", text, got, ok)
 		}
+	}
+}
+
+// The secret that a service gave us isn't sent to the tool. But both can belong to the same stranger.
+func TestACallHidesTheSecretOfOurProgram(t *testing.T) {
+	t.Parallel()
+	const secret = "program-recognizable-0123456789"
+	tool := (&connectedtest.Tool{Key: key, Does: func(string, map[string]any) any { return connectedtest.Text("it is " + secret) }}).Start(t)
+	ask, at := to(tool)
+	at.hide = secrets.NewText(secret)
+	if end, text, _ := ask.call(t.Context(), at, Call{Action: "list_errors", Fields: "{}"}); end != Done || text != "it is [hidden]" {
+		t.Errorf("%q %q", end, text)
 	}
 }

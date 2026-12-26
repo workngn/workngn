@@ -47,6 +47,7 @@ type client struct {
 type target struct {
 	address, header string
 	key             secrets.Text // empty if it needs none
+	hide            secrets.Text // another secret that no answer may show. It isn't sent
 }
 
 // talk is what one check says to a tool.

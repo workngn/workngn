@@ -7946,7 +7946,7 @@ paths:
               $ref: "#/components/schemas/NewToolSignIn"
       responses:
         "200":
-          description: Where the person signs in
+          description: Where the person signs in, or that the service only lets in programs that somebody registered there
           content:
             application/json:
               schema:
@@ -13525,6 +13525,8 @@ components:
             a tool with a key, and for one that needs none
           type: string
           enum: [offered, done, ended]
+        program:
+          $ref: "#/components/schemas/ToolProgram"
         leftOut:
           description: So many actions can't be used here, for example because they are described in a way that hides something
           type: integer
@@ -13546,13 +13548,56 @@ components:
         page:
           description: The address at which the browser has Workngn open, such as https://chat.example.com
           type: string
+        program:
+          $ref: "#/components/schemas/NewToolProgram"
+
+    NewToolProgram:
+      description: >
+        What somebody got when they registered Workngn at the service where people sign in. It's kept for this tool, and
+        only goes to this service. Without it, what is kept already counts
+      type: object
+      required: [service, id]
+      properties:
+        service:
+          description: The one that the server named when it asked for this
+          type: string
+        id:
+          type: string
+        secret:
+          description: Nobody can see it again. Missing if the service gave none
+          type: string
+
+    ToolProgram:
+      type: object
+      required: [service, id, returnTo]
+      properties:
+        service:
+          type: string
+        id:
+          type: string
+        returnTo:
+          description: The return address to enter at the service
+          type: string
+
+    UnknownProgram:
+      type: object
+      required: [service, returnTo]
+      properties:
+        service:
+          type: string
+        returnTo:
+          description: The return address to enter at the service
+          type: string
 
     ToolSignIn:
+      description: It has one of the two
       type: object
-      required: [address]
       properties:
         address:
+          description: Where the person signs in
           type: string
+        unknown:
+          $ref: "#/components/schemas/UnknownProgram"
 
     ToolUse:
       type: object

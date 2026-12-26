@@ -297,9 +297,13 @@ func (h home) describe() Description {
 	}
 }
 
-// introduce gets us a name at a service: it reads our description, or else we register there. A registration is for
-// one sign-in only, so none is ever used at another service.
-func (c client) introduce(ctx context.Context, at service, h home, local bool) (name, secret, secretIn string, problem Problem) {
+// introduce gets us a name at a service. If somebody registered us there, that one counts. Otherwise it reads our
+// description, or else we register there. Such a registration is for one sign-in only, so none is ever used at
+// another service.
+func (c client) introduce(ctx context.Context, at service, h home, local bool, program *Program) (name, secret, secretIn string, problem Problem) {
+	if program != nil && program.Service == at.Issuer {
+		return program.ID, program.Secret.Reveal(), methodOf(program.Secret.Reveal(), at), Works
+	}
 	us := h.describe()
 	if at.Documents && h.public {
 		return h.address + documentPath, "", "", Works

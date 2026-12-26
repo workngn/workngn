@@ -52,7 +52,11 @@ func (s *Service) Call(ctx context.Context, workspaceID string, call Call) (End,
 	if problem != Works {
 		return Failed, withoutKey(problem)
 	}
-	end, text, refused := s.client.call(asking, target{address: tool.Address, header: tool.Header, key: key}, call)
+	to := target{address: tool.Address, header: tool.Header, key: key}
+	if tool.Program != nil {
+		to.hide = tool.Program.Secret
+	}
+	end, text, refused := s.client.call(asking, to, call)
 	if !refused || !tool.SignedIn {
 		return end, text
 	}
@@ -63,7 +67,8 @@ func (s *Service) Call(ctx context.Context, workspaceID string, call Call) (End,
 		return Failed, notUsable
 	}
 	if problem == Works {
-		if end, text, refused = s.client.call(asking, target{address: tool.Address, header: tool.Header, key: key}, call); !refused {
+		to.key = key
+		if end, text, refused = s.client.call(asking, to, call); !refused {
 			return end, text
 		}
 		problem = SignInEnded
@@ -99,7 +104,7 @@ func (c client) call(ctx context.Context, to target, call Call) (end End, text s
 		t.extra = headersFor(call)
 	}
 	got, status, problem := t.ask(ctx, "tools/call", map[string]any{"name": call.Action, "arguments": json.RawMessage(call.Fields)})
-	hide := known.New(to.key.Reveal())
+	hide := known.New(to.key.Reveal(), to.hide.Reveal())
 	switch {
 	case problem == KeyRefused || problem == NotPermitted:
 		return Failed, "The tool didn't permit this. Go on without it.", problem == KeyRefused

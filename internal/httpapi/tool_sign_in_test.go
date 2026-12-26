@@ -35,12 +35,17 @@ func (b *browser) goes(address string) (status int, to, body string) {
 // leaves begins a sign-in and says yes at the service. It returns the address that brings the person back.
 func (b *browser) leaves(tool string) (back string) {
 	b.t.Helper()
+	return b.leavesWith(tool, `{"page":"`+b.address+`"}`)
+}
+
+func (b *browser) leavesWith(tool, asks string) (back string) {
+	b.t.Helper()
 	var begun api.ToolSignIn
-	reply := b.read("POST", tool+"/sign-in", `{"page":"`+b.address+`"}`)
-	if err := json.Unmarshal([]byte(strings.TrimPrefix(reply, "200 ")), &begun); err != nil || begun.Address == "" {
+	reply := b.read("POST", tool+"/sign-in", asks)
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(reply, "200 ")), &begun); err != nil || begun.Address == nil {
 		b.t.Fatal(reply)
 	}
-	status, back, body := b.goes(begun.Address)
+	status, back, body := b.goes(*begun.Address)
 	if status != http.StatusFound || !strings.HasPrefix(back, b.address+"/api/v1/tool-sign-in/callback?") {
 		b.t.Fatalf("the service: %s", body)
 	}
@@ -246,5 +251,96 @@ func TestManyRenewalsAtOnce(t *testing.T) {
 	refresh()
 	if sign.Renewed() != 2 {
 		t.Errorf("%d renewals", sign.Renewed())
+	}
+}
+
+// Somebody registered Workngn at the service by hand. What they got for that goes only there.
+func TestAServiceThatOnlyLetsInProgramsItKnows(t *testing.T) {
+	log := captureLog(t) // for the whole program, so this test runs alone
+	const secret = "program-recognizable-0123456789"
+	sign := &connectedtest.SignIn{Secret: true}
+	ana, _, one := newSignInTool(t, sign)
+	sign.Only = &connectedtest.Registered{ID: "workngn-at-acme", Secret: secret, ReturnTo: ana.address + "/api/v1/tool-sign-in/callback"}
+	all, service := one[:strings.LastIndex(one, "/")], "http://"+ana.tool.Address.String()
+	asks := func(service, id, secret string) string {
+		return `{"page":"` + ana.address + `","program":{"service":"` + service + `","id":"` + id + `","secret":"` + secret + `"}}`
+	}
+	page := `{"page":"` + ana.address + `"}`
+	unknown := `"unknown":{"returnTo":"` + sign.Only.ReturnTo + `","service":"` + service + `"}`
+	ana.expect("POST", one+"/sign-in", page, 200, unknown)
+
+	// The person sees that the service is another one by now, also if this one would let us register.
+	only := sign.Only
+	sign.Only = nil
+	ana.expect("POST", one+"/sign-in", asks("https://other.example.com", "x", secret), 200, unknown)
+	sign.Only = only
+	// It was entered for another service than the one that the tool names now.
+	ana.expect("POST", one+"/sign-in", asks("https://other.example.com", "x", secret), 200, unknown)
+	for _, wrong := range []string{asks(service, "", secret), asks(service, "x y", secret), asks(service, "x", "short")} {
+		ana.expect("POST", one+"/sign-in", wrong, 400, "Check the client ID")
+	}
+	ana.expect("POST", one+"/sign-in", asks(service, "id-"+secret, secret), 400, "where people would see it")
+	if n := ana.text("SELECT (SELECT count(*) FROM tool_sign_ins) + count(sealed_program) || '' FROM connected_tools"); n != "0" || strings.Contains(sign.Asked(), secret) {
+		t.Fatalf("%s kept, or the secret left", n)
+	}
+
+	// A typing mistake, and then the right one. It's there for the next time, and only its ID can be seen.
+	if _, to, body := ana.goes(ana.leavesWith(one, asks(service, "workngn-at-acme", secret+"x"))); !strings.Contains(to, "=failed.") {
+		t.Fatal(body)
+	}
+	if _, to, body := ana.goes(ana.leavesWith(one, asks(service, "workngn-at-acme", secret))); !strings.Contains(to, "=done.") {
+		t.Fatal(body)
+	}
+	sign.Forget()
+	tool := ana.askTool("POST", one+"/check", "", "200") // renews with the secret
+	if signInOfTool(tool) != "done" || tool.Problem != nil || sign.Renewed() != 1 || tool.Program == nil || tool.Program.Id != "workngn-at-acme" || tool.Program.Service != service {
+		t.Errorf("%+v", tool)
+	}
+	if _, to, body := ana.goes(ana.leaves(one)); !strings.Contains(to, "=done.") {
+		t.Fatal(body)
+	}
+	ana.tool.Offer(connectedtest.Action("list_errors", "Your secret is "+secret))
+	if tool = ana.askTool("POST", one+"/check", "", "200"); tool.Problem == nil || !strings.Contains(*tool.Problem, "sent the key back") {
+		t.Errorf("%+v", tool)
+	}
+	list := ana.read("GET", all, "")
+	kept := ana.text("SELECT string_agg(row_to_json(t)::text || encode(sealed_program, 'escape'), '') FROM connected_tools AS t")
+	if strings.Contains(list+kept+log.String(), secret) {
+		t.Error("the secret lies open")
+	}
+
+	// The tool names another service later. That one gets nothing.
+	sign.Change = func(path string, answer map[string]any) {
+		if path == "/about" {
+			answer["authorization_servers"] = []string{service + "/other"}
+		}
+	}
+	asked := strings.Count(sign.Asked(), secret)
+	sign.Serve = func(path string) (map[string]any, bool) {
+		if path != "/.well-known/oauth-authorization-server/other" {
+			return nil, false
+		}
+		return map[string]any{"issuer": service + "/other", "authorization_endpoint": service + "/authorize", "token_endpoint": service + "/token", "code_challenge_methods_supported": []string{"S256"}}, true
+	}
+	ana.expect("POST", one+"/sign-in", page, 200, `"service":"`+service+`/other"`)
+	if strings.Count(sign.Asked(), secret) != asked {
+		t.Error("the secret went to another service")
+	}
+
+	enterKey := func() { ana.askTool("PUT", one+"/key", `{"key":"`+toolSecret+`"}`, "200") }
+	enterKey()
+	if n := ana.text("SELECT count(sealed_program)::text FROM connected_tools"); n != "0" {
+		t.Error("the secret is still there")
+	}
+
+	// Somebody enters a key while the server still asks the tool. The secret must not come after it.
+	sign.Change = func(path string, _ map[string]any) {
+		if path == "/about" {
+			enterKey()
+		}
+	}
+	ana.expect("POST", one+"/sign-in", asks(service, "workngn-at-acme", secret), 409, `"tool_changed"`)
+	if n := ana.text("SELECT (SELECT count(*) FROM tool_sign_ins) + count(sealed_program) || '' FROM connected_tools"); n != "0" {
+		t.Error("the secret was saved beside the key")
 	}
 }

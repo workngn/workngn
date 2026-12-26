@@ -44,6 +44,9 @@ func (e SignInError) Error() string { return "sign in at a tool: " + string(e.Pr
 // SetUpSignIn says where people open the page. Services send them back there.
 func (s *Service) SetUpSignIn(address string) { s.home = homeAt(address) }
 
+// ReturnTo is where a service sends people back to.
+func (s *Service) ReturnTo() string { return s.home.address + callbackPath }
+
 // Home is that address.
 func (s *Service) Home() string { return s.home.address }
 
@@ -75,6 +78,9 @@ type Begun struct {
 	State   string // the service sends it back
 	Browser string // only the browser that began it has this one
 	Length  time.Duration
+
+	// Set instead of all others if this service only lets in programs that somebody registered there.
+	Unknown string
 }
 
 func (Begun) String() string { return "[hidden]" }
@@ -89,8 +95,9 @@ func hashOf(text string) []byte {
 }
 
 // StartSignIn finds out where to sign in at a tool. from is the address at which the person has the page open. At
-// another one, their browser wouldn't be recognized when it comes back.
-func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspace, userID, toolID, from string) (Begun, error) {
+// another one, their browser wouldn't be recognized when it comes back. entered is how the service knows us, or nil
+// for what we have already.
+func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspace, userID, toolID, from string, entered *Program) (Begun, error) {
 	if workspace.Role != workspaces.Owner {
 		return Begun{}, workspaces.ErrOwnersOnly
 	}
@@ -119,18 +126,35 @@ func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspac
 	if !s.home.safe {
 		return Begun{}, ErrNotEncrypted
 	}
+	program := before.Program
+	if entered != nil {
+		clean, err := cleanProgram(*entered, before.Tool)
+		if err != nil {
+			return Begun{}, err
+		}
+		program = &clean
+	}
 	asking, cancel := context.WithTimeout(ctx, s.client.limit)
 	defer cancel()
 	defer context.AfterFunc(s.running, cancel)()
-	open, now, problem := s.client.begin(asking, target{address: before.Address}, s.home)
+	open, now, problem := s.client.begin(asking, target{address: before.Address}, s.home, program, entered != nil)
 	if s.running.Err() != nil {
 		return Begun{}, ErrStopping
 	}
 	if err := ctx.Err(); err != nil {
 		return Begun{}, err
 	}
+	if problem == NotKnownThere {
+		return now, nil // nothing was saved or sent there
+	}
 	if problem != Works {
 		return Begun{}, SignInError{problem, before.Name}
+	}
+	var sealedProgram []byte
+	if entered != nil {
+		if sealedProgram, err = s.sealProgram(workspace.ID, before.Tool, *program); err != nil {
+			return Begun{}, err
+		}
 	}
 	text, err := json.Marshal(open)
 	if err != nil {
@@ -140,12 +164,21 @@ func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspac
 	if err != nil {
 		return Begun{}, err
 	}
-	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+	err = s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
 		if err := lockOwner(ctx, tx, workspace.ID, userID); err != nil {
 			return err
 		}
 		if _, err := s.find(ctx, tx, workspace.ID, before.ID); err != nil {
 			return err
+		}
+		if entered != nil {
+			saved, err := tx.Exec(ctx, "UPDATE connected_tools SET sealed_program = $1 WHERE id = $2 AND key_id = $3", sealedProgram, before.ID, before.keyID)
+			if err != nil {
+				return err
+			}
+			if saved.RowsAffected() == 0 { // somebody entered a key meanwhile, and that deletes the program
+				return ErrKeyChanged
+			}
 		}
 		_, err := tx.Exec(ctx, `
 			INSERT INTO tool_sign_ins (state_hash, browser_hash, workspace_id, tool_id, user_id, key_id, sealed, expires_at)
@@ -153,7 +186,10 @@ func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspac
 			ON CONFLICT (tool_id, user_id) DO UPDATE SET state_hash = excluded.state_hash, browser_hash = excluded.browser_hash,
 				key_id = excluded.key_id, sealed = excluded.sealed, expires_at = excluded.expires_at`,
 			hashOf(now.State), hashOf(now.Browser), workspace.ID, before.ID, userID, before.keyID, sealed, signInTime.Seconds())
-		return err
+		if err != nil || entered == nil {
+			return err
+		}
+		return record(ctx, tx, workspace.ID) // other pages show it too
 	})
 	if err != nil {
 		return Begun{}, fmt.Errorf("begin a sign-in: %w", err)
@@ -161,8 +197,9 @@ func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspac
 	return now, nil
 }
 
-// begin asks the tool and its service everything that a sign-in needs.
-func (c client) begin(ctx context.Context, tool target, h home) (open begun, now Begun, problem Problem) {
+// begin asks the tool and its service everything that a sign-in needs. fresh says that somebody has just entered the
+// program. If the tool names another service by now, the program doesn't go there, and the person has to look again.
+func (c client) begin(ctx context.Context, tool target, h home, program *Program, fresh bool) (open begun, now Begun, problem Problem) {
 	t := c.talkTo(tool)
 	// Without a key. The tool refuses that, and says what it wants. Some show their actions to everybody.
 	if _, _, problem := t.list(ctx); problem != KeyRefused && !t.reached.IsValid() {
@@ -176,10 +213,13 @@ func (c client) begin(ctx context.Context, tool target, h home) (open begun, now
 	if problem != Works {
 		return begun{}, Begun{}, problem
 	}
+	if fresh && program.Service != at.Issuer {
+		return begun{}, Begun{Unknown: at.Issuer}, NotKnownThere
+	}
 	open = begun{Issuer: at.Issuer, SaysWho: at.SaysWho, Proof: rand.Text() + rand.Text()}
 	open.Grant = grant{TokenAt: at.Token, RevokeAt: at.Revoke, Resource: about.Name, Local: t.local()}
-	if open.Grant.Client, open.Grant.Secret, open.Grant.SecretIn, problem = c.introduce(ctx, at, h, t.local()); problem != Works {
-		return begun{}, Begun{}, problem
+	if open.Grant.Client, open.Grant.Secret, open.Grant.SecretIn, problem = c.introduce(ctx, at, h, t.local(), program); problem != Works {
+		return begun{}, Begun{Unknown: at.Issuer}, problem
 	}
 	now = Begun{State: rand.Text() + rand.Text(), Browser: rand.Text() + rand.Text(), Length: signInTime}
 	address, _ := c.good(at.Authorize, t.local()) // serviceAt has checked it
