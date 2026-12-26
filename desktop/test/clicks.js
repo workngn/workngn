@@ -64,6 +64,7 @@ setInterval(() => {
 
 // The same for the API key. This person looks at the programs first.
 let last = "";
+let since = 0; // when the form was open for the first time
 setInterval(() => {
   const seen = (id) => !document.getElementById(id).hidden;
   const click = (id) => document.getElementById(id).click();
@@ -76,6 +77,17 @@ setInterval(() => {
     last = "looks";
     return click("c-setup");
   }
+  // This person goes away before the key is saved, and comes back at once or later.
+  if (seen("working") && last === "sent" && /away|gone/.test(person)) {
+    last = "away";
+    since = performance.now();
+    return ask("own_folders", { open: false });
+  }
+  if (seen("computer") && last === "away") {
+    if (person.endsWith(" gone") && performance.now() - since < 7000) return;
+    last = "sent";
+    return click("c-setup");
+  }
   if (seen("setup")) {
     const buttons = [...document.querySelectorAll("#s-lines button")];
     const wanted = person.endsWith(" delete") ? "Delete" : /^(Add|Replace) key/;
@@ -85,6 +97,16 @@ setInterval(() => {
       return button.click();
     }
     const note = document.getElementById("s-note").textContent;
+    // Only this person left before they could read it.
+    if (person.includes(" hasty ") && note.startsWith("This isn't")) {
+      if (last === "sent") click("s-again");
+      last = "done";
+      return;
+    }
+    if (last === "sent" && note.startsWith("The app couldn't find out")) {
+      last = "done";
+      return click("s-coding");
+    }
     const clean =
       field.value === "" &&
       !document.documentElement.outerHTML.includes(madeUp);
@@ -108,11 +130,13 @@ setInterval(() => {
     field.value = madeUp;
     return ask("own_folders", { open: false });
   }
+  since ||= performance.now();
+  if (person.endsWith(" patient") && performance.now() - since < 5000) return;
   // The first try is wrong, and the second one comes only after the window has said so.
   const said = document.getElementById("y-problem").textContent;
   if (last === "opens" || (last === "wrong" && said.startsWith("This isn't"))) {
     field.value = last === "opens" ? "hunter2" : ` ${madeUp}\n`;
-    last = last === "opens" ? "wrong" : "sent";
+    last = last === "opens" && !person.includes(" hasty ") ? "wrong" : "sent";
     document.getElementById("key").requestSubmit();
   }
 }, 200);

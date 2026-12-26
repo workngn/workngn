@@ -42,6 +42,10 @@ struct Inside {
     /// Open until the runner has ended, because a closed one means stop.
     input: Option<ChildStdin>,
     busy: bool,
+    /// Something changed during the look, so what it finds can be old already.
+    again: bool,
+    /// How a change ended whose window was closed. The person hears it when they come here the next time.
+    unheard: String,
 }
 
 #[derive(Default)]
@@ -54,6 +58,17 @@ impl Setup {
 
     pub fn shown(&self) -> Shown {
         self.with(|i| i.shown.clone())
+    }
+
+    /// Keeps the note for the next time. Without one, nothing happened that the person must hear.
+    pub fn keep(&self, note: String) {
+        if !note.is_empty() {
+            self.with(|i| i.unheard = note);
+        }
+    }
+
+    pub fn unheard(&self) -> String {
+        self.with(|i| std::mem::take(&mut i.unheard))
     }
 
     /// Whether the last check offers this. A runner without a place for a key, or without OpenCode, never does.
@@ -116,6 +131,12 @@ fn service(now: &OpenCode) -> Line {
     }
 }
 
+/// Looks after a change. If the app is just looking, it looks once more.
+pub fn changed(app: &AppHandle, note: String) {
+    app.state::<Setup>().with(|i| i.again = i.busy);
+    look(app, note);
+}
+
 /// Looks again, in the background. There is never a second look at the same time. `note` stays above what it finds.
 pub fn look(app: &AppHandle, note: String) {
     let busy = app.state::<Setup>().with(|i| {
@@ -143,8 +164,19 @@ pub fn look(app: &AppHandle, note: String) {
             },
             ..Default::default()
         });
-        app.state::<Setup>().with(|i| (i.shown, i.busy) = (Shown { note: std::mem::take(&mut i.shown.note), ..shown }, false));
-        shell::setup_changed(&app);
+        let again = app.state::<Setup>().with(|i| {
+            i.busy = false;
+            let note = std::mem::take(&mut i.shown.note);
+            if std::mem::take(&mut i.again) {
+                return Some(note);
+            }
+            i.shown = Shown { note, ..shown };
+            None
+        });
+        match again {
+            Some(note) => look(&app, note),
+            None => shell::setup_changed(&app),
+        }
     });
 }
 

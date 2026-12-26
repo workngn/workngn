@@ -15,7 +15,7 @@ import (
 )
 
 // Each command has a list of steps. A step is a message to say, or one of these words:
-// "answer" waits for the answer, "hear" for any message, "key" for the made-up key, "stay" waits until it should stop, and
+// "slow" takes 4 seconds, "answer" waits for the answer, "hear" for any message, "key" for the made-up key, "stay" waits until it should stop, and
 // "crash" ends without a word.
 type plan map[string][]json.RawMessage
 
@@ -115,6 +115,8 @@ func main() {
 			os.Stdout.Close()
 			time.Sleep(2 * time.Second)
 			os.Exit(3)
+		case `"slow"`:
+			time.Sleep(4 * time.Second)
 		case `"until the link"`:
 			for !exists(filepath.Join(folder, "local.end")) {
 				time.Sleep(20 * time.Millisecond)
