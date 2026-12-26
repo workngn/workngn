@@ -1,4 +1,5 @@
 import { excess } from "./excess";
+import type { KeptTickets } from "./keptTickets";
 import { newId } from "./messages";
 import {
   type Draft,
@@ -28,8 +29,13 @@ const descriptionLimit = 10_000;
  * meanwhile, and its answer changes the form that is here, not one that is no longer shown.
  * The key of a form is the project's ID, or for a column of the board what columnForm returns.
  */
-export function createNewTickets(create: Tickets["create"]) {
+export function createNewTickets(
+  create: Tickets["create"],
+  kept?: KeptTickets,
+) {
   const forms = new Map<string, Form>();
+  for (const [key, draft] of kept?.forms ?? [])
+    forms.set(key, { draft, busy: false, problems: {} });
   const listeners = new Set<() => void>();
 
   const empty = (): Form => ({
@@ -47,6 +53,12 @@ export function createNewTickets(create: Tickets["create"]) {
 
   function change(key: string, part: Partial<Form>) {
     forms.set(key, { ...read(key), ...part });
+    if (kept && part.draft) {
+      if (part.draft.title || part.draft.description)
+        kept.forms.set(key, part.draft);
+      else kept.forms.delete(key);
+      kept.save();
+    }
     for (const listener of listeners) listener();
   }
 

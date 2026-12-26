@@ -71,7 +71,6 @@ import { createSummaries } from "./summaries";
 import type { SummaryHelp } from "./ThreadSummary";
 import { addressOf, TicketPage } from "./TicketPages";
 import { TicketCardsContext } from "./TicketText";
-import { createThreadDrafts } from "./threadDrafts";
 import { createTicketCards } from "./ticketCards";
 import { createTicketLinks } from "./ticketLinks";
 import { createTickets, type Ticket } from "./tickets";
@@ -871,7 +870,9 @@ function useAIHelp(props: Props, live: Live) {
       api.catchUp(channelId, after, to),
     ),
   );
-  const [drafts] = useState(() => createThreadDrafts(api.draft));
+  const [drafts] = useState(() =>
+    props.unsaved.threadDrafts(workspace.id, api.draft),
+  );
   useEffect(() => live.subscribe(summaries.apply), [live, summaries]);
   useEffect(() => live.subscribe(drafts.apply), [live, drafts]);
   useEffect(() => live.subscribe(catchUps.apply), [live, catchUps]);
