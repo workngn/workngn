@@ -1,5 +1,6 @@
-# Workngn Canary. For now it publishes nothing: each night it builds a canary from main, signs it, has Apple check it, and
-# starts it for the first time on both kinds of Mac. docs/release.md says how to turn it on.
+# Workngn Canary. Every six hours at most, it builds the newest green commit of main, signs the app, has Apple check it, and
+# starts it for the first time on both kinds of Mac. Then it makes a release: a hidden draft, or a public pre-release.
+# The switch SIGN_CHANNELS decides, and it's off. docs/release.md says how to turn it on, and how to stop it.
 # The files lie beside the run for one day, where everybody who is signed in to GitHub can fetch them.
 # Keep the name of this file, because GitHub's count of its runs is the canary's number.
 name: Canary
@@ -8,7 +9,7 @@ name: Canary
 # run as main, and could bring a stranger's text or files to the certificate.
 on:
   schedule:
-    - cron: "41 1 * * *"
+    - cron: "41 1,7,13,19 * * *"
 
 # Each job names the little that it needs.
 permissions: {}
@@ -54,19 +55,19 @@ jobs:
     permissions:
       contents: read
       checks: read
+      actions: read # which commit the canary before had, and which one the night has checked
     outputs:
       version: ${{ steps.number.outputs.version }}
+      commit: ${{ steps.number.outputs.commit }}
+      last: ${{ steps.number.outputs.last }}
+      public: ${{ steps.number.outputs.public }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # to compare with the canary before
       - id: number
-        run: |
-          if [ "$WORD" != on ]; then echo "SIGN_CHANNELS isn't \"on\" in \"signing-channels\"."; exit; fi
-          green=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=All%20checks" \
-            --jq 'any(.check_runs[]; .app.id == 15368 and .conclusion == "success")')
-          if [ "$green" != true ]; then echo "::warning::This commit has no green \"All checks\", so there is no canary."; exit; fi
-          echo "version=$(jq -er .version desktop/tauri.conf.json)-canary.$GITHUB_RUN_NUMBER" | tee -a "$GITHUB_OUTPUT"
+        run: .github/canary.sh look | tee -a "$GITHUB_OUTPUT"
         env:
           WORD: ${{ vars.SIGN_CHANNELS }}
           GH_TOKEN: ${{ github.token }}
@@ -81,6 +82,7 @@ jobs:
     uses: ./.github/workflows/desktop-mac.yml
     with:
       version: ${{ needs.number.outputs.version }}
+      commit: ${{ needs.number.outputs.commit }}
 
   # It takes files only from this run, and only those whose checksums the build has said. It never starts what was built,
   # and no library of others runs beside the certificate.
@@ -95,6 +97,7 @@ jobs:
     outputs: # the checksums of the two files that update an installed canary, for the job that will sign them
       apple: ${{ steps.sign.outputs.apple }}
       intel: ${{ steps.sign.outputs.intel }}
+      installers: ${{ steps.installers.outputs.sums }} # for the job that makes the release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -119,6 +122,8 @@ jobs:
           APPLE_KEY: ${{ secrets.APPLE_KEY }}
           APPLE_KEY_ID: ${{ secrets.APPLE_KEY_ID }}
           APPLE_ISSUER: ${{ secrets.APPLE_ISSUER }}
+      - id: installers
+        run: echo "sums=$(cd signed && shasum -a 256 -- *.dmg | xargs)" >>"$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: signed-mac
@@ -149,3 +154,36 @@ jobs:
           path: signed
       - run: desktop/check-signed.sh signed/*-${{ matrix.kind }}.dmg
       - run: .github/first-start.sh signed/*-${{ matrix.kind }}.dmg
+
+  # It can write, so it runs nothing but .github/canary.sh from main, and never opens or starts what was built.
+  release:
+    name: Make the release
+    needs: [number, sign, open]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write # GitHub has no smaller right for a release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # for the list of what is new
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-mac
+          path: signed
+      - run: .github/canary.sh release signed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.number.outputs.version }}
+          COMMIT: ${{ needs.number.outputs.commit }}
+          LAST: ${{ needs.number.outputs.last }}
+          PUBLIC: ${{ needs.number.outputs.public }}
+          SUMS: ${{ needs.sign.outputs.installers }}
+      # The first job of a later run reads it.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: canary-of-main
+          path: made/commit
+          if-no-files-found: error
+          retention-days: 90
