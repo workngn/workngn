@@ -12,8 +12,8 @@ fi
 version=${WORKNGN_VERSION:-dev}
 unset WORKNGN_CHANNEL # only build.rs sets it, from this number
 if [ "$version" != dev ]; then
-  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|canary)\.[1-9][0-9]*)?$ ]] ||
-    { echo "WORKNGN_VERSION isn't a number like 0.1.0, 0.1.0-rc.1, 0.1.0-beta.1 or 0.1.0-canary.1."; exit 1; }
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|canary|pull)\.[1-9][0-9]*)?$ ]] ||
+    { echo "WORKNGN_VERSION isn't a number like 0.1.0, 0.1.0-rc.1, 0.1.0-beta.1, 0.1.0-canary.1 or 0.1.0-pull.1."; exit 1; }
   # A trial such as 0.1.0-rc.1 is made from the files of 0.1.0.
   number=${version%%-*}
   { grep -qxF "  \"version\": \"$number\"," tauri.conf.json && grep -qxF "version = \"$number\"" Cargo.toml; } ||
@@ -22,15 +22,19 @@ fi
 numbered= # for Tauri's settings, so that the app calls itself the same
 [ "$version" = dev ] || numbered="\"version\":\"$version\""
 # The ending of the number decides which app this is. Workngn Beta and Workngn Canary stand beside Workngn, and share
-# nothing with it: another name, other settings, another runner. src/channel.rs has the same names for the app itself.
+# nothing with it: another name, other settings, another runner. The same goes for the test
+# build of a pull request, whose number is the ending, so that nobody loses their own data by trying it. src/channel.rs
+# has the same names for the app itself.
 app=Workngn program=workngn runner=workbench-runner server=workngn-server channel= icons=
 case $version in
 *-beta.*) app="Workngn Beta" channel=beta ;;
 *-canary.*) app="Workngn Canary" channel=canary ;;
+*-pull.*) app="Workngn Pull Request ${version##*.}" channel=pull icons=canary ;;
 esac
 if [ -n "$channel" ]; then
   program=workngn-$channel runner=workbench-runner-$channel server=workngn-server-$channel
-  for icon in 32x32.png 128x128.png 128x128@2x.png icon.icns icon.ico; do icons+="${icons:+,}\"icons/$channel/$icon\""; done
+  from=${icons:-$channel} icons=
+  for icon in 32x32.png 128x128.png 128x128@2x.png icon.icns icon.ico; do icons+="${icons:+,}\"icons/$from/$icon\""; done
   numbered+=",\"productName\":\"$app\",\"identifier\":\"ai.workngn.desktop.$channel\",\"mainBinaryName\":\"$program\""
 fi
 # What goes into "bundle". Without a channel, it's all in tauri.conf.json.
@@ -159,7 +163,7 @@ app | installer)
       done
     fi
     if [ -n "$channel" ]; then
-      for package in "$CARGO_TARGET_DIR"/release/bundle/deb/*.deb; do mv "$package" "${package/"$app"/${app/ /-}}"; done # GitHub changes spaces in names
+      for package in "$CARGO_TARGET_DIR"/release/bundle/deb/*.deb; do mv "$package" "${package/"$app"/${app// /-}}"; done # GitHub changes spaces in names
     fi
     exit
   fi
@@ -183,7 +187,7 @@ app | installer)
   clean "$CARGO_TARGET_DIR/release/bundle/macos/$app.app/Contents/MacOS"/*
   [ "${1:-app}" = app ] || ./installer.sh "$CARGO_TARGET_DIR" "$name" "$app"
   # The same app once more, as the file that updates an installed one. Nobody has signed it yet: sign-channel.mjs.
-  [ "${1:-app}" = app ] || [ -z "$channel" ] || node pack-update.mjs "$CARGO_TARGET_DIR/release/bundle/macos/$app.app" "$CARGO_TARGET_DIR/installer"
+  [ "${1:-app}" = app ] || [ -z "$channel" ] || [ "$channel" = pull ] || node pack-update.mjs "$CARGO_TARGET_DIR/release/bundle/macos/$app.app" "$CARGO_TARGET_DIR/installer"
   ;;
 # An app with another name for the attack tests, so that they never touch the settings and sign-ins of the real one.
 # It never comes to the front, and nobody sees it: src/quiet.rs. With "front" it does, for test/front.mjs alone.

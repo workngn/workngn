@@ -46,6 +46,9 @@ func TestTrialUpdate(t *testing.T) {
 		write(strings.Replace(string(common), "build=BUILD", "build="+commit, 1), in("program", "common.sh")...)
 		write(commit, in("program", "server")...)
 		write("app", in("Workngn.app", "app")...)
+		if commit == after {
+			write("app", in("Workngn Pull Request 7.app", "app")...)
+		}
 		write("#!/bin/bash\necho started "+commit, in("Start Workngn.command")...)
 		write("#!/bin/bash\n", in("Stop Workngn.command")...)
 		write(string(script), in("Update Workngn Trial.command")...)
@@ -56,7 +59,7 @@ func TestTrialUpdate(t *testing.T) {
 	if out, err := exec.Command("ditto", "-c", "-k", "--keepParent", filepath.Join(place, "new", "Workngn Trial"), zip).CombinedOutput(); err != nil {
 		t.Fatalf("%v: %s", err, out)
 	}
-	write("#!/bin/bash\n", "bin", "codesign")
+	write("#!/bin/bash\n[ -e \"${@: -1}\" ]\n", "bin", "codesign")
 	write(`#!/bin/bash
 case "$*" in
 *assets/7*) cat "$ZIP" ;;
@@ -76,7 +79,11 @@ esac
 	if out, err := update("", "DIGEST=other"); err == nil || !strings.Contains(out, "damaged") || read("at", "Workngn Trial", "program", "server") != before {
 		t.Errorf("a damaged file: %v, %s", err, out)
 	}
-	if out, err := update("7"); err != nil || read("at", "Workngn Trial of 7", "program", "name") != "Workngn Trial of 7\n" ||
+	// Its app has to be the one of the pull request. The usual one would open what people have in their own.
+	if out, err := update("8"); err == nil || !strings.Contains(out, "it's the usual one") || read("at", "Workngn Trial of 8", "program", "server") != "" {
+		t.Errorf("a pull request with the usual app: %v, %s", err, out)
+	}
+	if out, err := update("7"); err != nil || read("at", "Workngn Trial of 7", "Workngn Pull Request 7.app", "app") != "app" || read("at", "Workngn Trial of 7", "program", "name") != "Workngn Trial of 7\n" ||
 		read("at", "Workngn Trial", "program", "server") != before {
 		t.Errorf("a pull request: %v, %s", err, out)
 	}

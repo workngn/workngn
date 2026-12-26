@@ -81,7 +81,7 @@ func (s server) ListComputers(w http.ResponseWriter, r *http.Request, _ string) 
 	writeJSON(w, http.StatusOK, reply)
 }
 
-// channelOf says only if a runner is a beta or a canary. The page needs that for the name in its commands.
+// channelOf says only if a runner is a beta, a canary or from the test build of a pull request. The page needs that for the name in its commands.
 func channelOf(version string) *api.RunnerChannel {
 	channel := api.RunnerChannel(buildinfo.ChannelOf(version))
 	if channel == "" {

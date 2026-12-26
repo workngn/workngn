@@ -58,6 +58,7 @@ pub fn listen(app: &AppHandle, text: Option<&str>) -> Result<(), &'static str> {
                 "Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn.",
                 "Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn-beta.",
                 "Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn-canary.",
+                "Your desktop doesn't let apps choose such keys. In its keyboard settings, add a shortcut of your own with the command workngn-pull.",
             ));
         }
         const FAILED: &str = "These keys can't be used. Another program may have them already.";

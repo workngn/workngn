@@ -19,4 +19,7 @@ test("without a computer, the server's version decides", () => {
     "workbench-runner-canary",
   ]);
   expect(runnersFor("0.1.0-canary.812").own).toBe("workbench-runner-canary");
+  const pull = runnersFor("0.1.0-pull.549");
+  expect(pull.own).toBe("workbench-runner-pull");
+  expect(pull.others).toHaveLength(3);
 });

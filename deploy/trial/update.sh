@@ -12,7 +12,7 @@ fail() {
 
 # Everything is in one function, because this file is moved away while it runs.
 update() {
-	local here gh number target title word found made commit asset digest work new files now earlier file moved=()
+	local here gh number target title word app=Workngn.app found made commit asset digest work new files now earlier file moved=()
 	here=$(cd "$(dirname "$0")" && pwd -P)
 	cd "$here/program"
 	. ./common.sh
@@ -28,7 +28,7 @@ update() {
 	case "$number" in
 	"") title="Test build" word=test-build target=$here ;;
 	*[!0-9]* | 0*) fail "\"$number\" isn't the number of a pull request." ;;
-	*) title="Test build of #$number" word=test-build-$number target="$(dirname "$here")/Workngn Trial of $number" ;;
+	*) title="Test build of #$number" word=test-build-$number app="Workngn Pull Request $number.app" target="$(dirname "$here")/Workngn Trial of $number" ;;
 	esac
 	if [ -z "$number" ] && [ -s name ]; then fail "this folder is for one pull request. For the newest version, use the folder \"Workngn Trial\"."; fi
 
@@ -65,12 +65,12 @@ update() {
 		[ -s "$new/$file" ] || fail "the build isn't complete: $file is missing."
 	done
 	grep -qx "build=$commit" "$new/program/common.sh" || fail "the build isn't the one that GitHub named."
-	codesign --verify --deep --strict "$new/Workngn.app" 2>/dev/null || fail "the app in the build is damaged."
+	codesign --verify --deep --strict "$new/$app" 2>/dev/null || fail "the app in the build is damaged, or it's the usual one, which would open your own data."
 	if [ -s gh-to-use ]; then cp gh-to-use "$new/program/"; fi
 	if [ -n "$number" ]; then echo "Workngn Trial of $number" >"$new/program/name"; fi
 
 	if [ -e "$target" ]; then
-		case "$(ps -axww -o command=)" in *"$target/Workngn.app/Contents/MacOS/"*) fail "quit the Workngn app first, then try again." ;; esac
+		case "$(ps -axww -o command=)" in *"$target/$app/Contents/MacOS/"* | *"$target/Workngn.app/Contents/MacOS/"*) fail "quit the Workngn app first, then try again." ;; esac
 		if [ -n "$build" ]; then
 			"$gh" api "repos/$repository/compare/$build...$commit" --jq '.commits | reverse | .[].commit.message | split("\n")[0]' \
 				>"$new/What is new.txt" 2>/dev/null || rm -f "$new/What is new.txt"
@@ -93,7 +93,8 @@ update() {
 		done
 		fail "the new files can't be put in place, so the version before is back."
 	}
-	files=("program" "Workngn.app" "Start Workngn.command" "Stop Workngn.command" "Update Workngn Trial.command" "Read me first.txt" "What is new.txt")
+	files=("program" "$app" "Start Workngn.command" "Stop Workngn.command" "Update Workngn Trial.command" "Read me first.txt" "What is new.txt")
+	if [ "$app" != Workngn.app ]; then files+=("Workngn.app"); fi # from before each pull request had an app of its own
 	if [ -n "$earlier" ]; then
 		for file in "${files[@]}"; do
 			if [ -e "$target/$file" ]; then

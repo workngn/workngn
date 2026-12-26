@@ -38,8 +38,67 @@ func onThisComputer(ctx context.Context, args []string, app *localApp, out io.Wr
 		return fmt.Errorf("find the settings folder: %w", err)
 	}
 	// It is a list of places that agents never open. So the folder and the port can't be others. Each app has its own.
-	at := keyplaces.Local(home, buildinfo.Channel())
-	return localCommand(ctx, at, args, noAgents(keyplaces.Runners(settings)), app, out)
+	at, may, err := ofVersion(home, buildinfo.Version, noAgents(keyplaces.Runners(settings)))
+	if err != nil {
+		return err
+	}
+	return localCommand(ctx, at, args, may, app, out)
+}
+
+// ofVersion says where the data of this version is, and what has to happen before its folder is made.
+func ofVersion(home, version string, may func() (func(), error)) (keyplaces.Place, func() (func(), error), error) {
+	channel := buildinfo.ChannelOf(version)
+	at := keyplaces.Local(home, channel)
+	if channel != "pull" {
+		return at, may, nil
+	}
+	number := buildinfo.PullOf(version)
+	if number == "" {
+		return at, nil, fmt.Errorf("the version %s doesn't say the number of its pull request", version)
+	}
+	at, may = ofPull(at, number, may)
+	return at, may, nil
+}
+
+// ofPull gives the test build of one pull request a folder of its own, inside the one that agents stay away from. So
+// two pull requests never share data either. The runner looks for the file "port" in the outer folder, and starts
+// nothing while the folder is there without it. If a first start was cut off in between, the next one writes it.
+func ofPull(all keyplaces.Place, number string, may func() (func(), error)) (keyplaces.Place, func() (func(), error)) {
+	return keyplaces.Place{Folder: filepath.Join(all.Folder, number), Port: all.Port}, func() (func(), error) {
+		done, err := may()
+		if err != nil {
+			return nil, err
+		}
+		if err := writePort(all); err != nil {
+			done()
+			return nil, fmt.Errorf("can't make the folder for test builds: %w", err)
+		}
+		return done, nil
+	}
+}
+
+// writePort makes a whole file or none, also if the power goes. An empty one would keep all agents from starting.
+func writePort(at keyplaces.Place) error {
+	if err := errors.Join(os.MkdirAll(at.Folder, 0o700), os.Chmod(at.Folder, 0o700)); err != nil {
+		return err
+	}
+	half, err := os.CreateTemp(at.Folder, "port.new-") // only this person can read it
+	if err != nil {
+		return err
+	}
+	defer os.Remove(half.Name())
+	_, err = fmt.Fprintln(half, at.Port)
+	if err = errors.Join(err, half.Sync(), half.Close()); err != nil {
+		return err
+	}
+	if err := os.Rename(half.Name(), filepath.Join(at.Folder, "port")); err != nil {
+		return err
+	}
+	folder, err := os.Open(at.Folder)
+	if err != nil {
+		return err
+	}
+	return errors.Join(folder.Sync(), folder.Close())
 }
 
 func localCommand(ctx context.Context, at keyplaces.Place, args []string, may func() (func(), error), app *localApp, out io.Writer) error {

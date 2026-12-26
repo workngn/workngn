@@ -25,20 +25,26 @@ fn main() {
     // The ending of the version says which app this is, see src/channel.rs. Without one, it's Workngn itself.
     println!("cargo:rerun-if-env-changed=WORKNGN_VERSION");
     let version = std::env::var("WORKNGN_VERSION").unwrap_or_default();
-    let channel = ["beta", "canary"].into_iter().find(|channel| version.contains(&format!("-{channel}.")));
+    let channel = ["beta", "canary", "pull"].into_iter().find(|channel| version.contains(&format!("-{channel}.")));
     // Only this file sets it. From outside, it would turn a finished version into another app.
     println!("cargo:rerun-if-env-changed=WORKNGN_CHANNEL");
     assert!(std::env::var_os("WORKNGN_CHANNEL").is_none(), "WORKNGN_CHANNEL is set. Unset it: only the version decides which app this is.");
-    println!("cargo:rustc-env=WORKNGN_ICONS={}", channel.map(|channel| format!("{channel}/")).unwrap_or_default());
+    println!("cargo:rustc-env=WORKNGN_ICONS={}", channel.map(|channel| format!("{}/", if channel == "pull" { "canary" } else { channel })).unwrap_or_default());
+    let name = match channel {
+        None => "Workngn".to_owned(),
+        Some("beta") => "Workngn Beta".to_owned(),
+        Some("canary") => "Workngn Canary".to_owned(),
+        Some(_) => format!("Workngn Pull Request {}", version.rsplit('.').next().unwrap()),
+    };
+    println!("cargo:rustc-env=WORKNGN_NAME={name}");
     if let Some(channel) = channel {
         println!("cargo:rustc-env=WORKNGN_CHANNEL={channel}");
-        let name = if channel == "beta" { "Workngn Beta" } else { "Workngn Canary" };
         let page = built.join("index.html");
         let text = fs::read_to_string(&page).unwrap();
         assert!(text.contains("<title>Workngn</title>") && text.contains("</svg>Workngn</p>"));
         fs::write(page, text.replace("<title>Workngn</title>", &format!("<title>{name}</title>")).replace("</svg>Workngn</p>", &format!("</svg>{name}</p>"))).unwrap();
     }
-    // The key for updates: each of the three apps has its own. Only the test app can get another one.
+    // The key for updates: each of the three apps has its own, and the test build of a pull request has none. Only the test app can get another one.
     let line = |file: &str| file.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#')).map(String::from);
     let mut keys = Vec::new();
     for (whose, name) in [(None, "update-key.pub"), (Some("beta"), "update-key-beta.pub"), (Some("canary"), "update-key-canary.pub")] {

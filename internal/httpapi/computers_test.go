@@ -62,7 +62,7 @@ func TestThePageLearnsWhichRunnerAComputerHas(t *testing.T) {
 	ana.expect("PATCH", ticket, `{"status":"backlog"}`, 200, "") // so that nothing starts
 	ana.expect("PATCH", ticket, `{"agentId":"`+claude.Id+`"}`, 200, "")
 	// The same computer changes its version, and each connection says it anew.
-	for _, step := range [][2]string{{"0.1.0", ""}, {"0.1.0-beta.3", `"channel":"beta"`}, {"0.1.0-canary.812", `"channel":"canary"`}, {"dev", ""}} {
+	for _, step := range [][2]string{{"0.1.0", ""}, {"0.1.0-beta.3", `"channel":"beta"`}, {"0.1.0-canary.812", `"channel":"canary"`}, {"0.1.0-pull.549", `"channel":"pull"`}, {"dev", ""}} {
 		version, want := step[0], step[1]
 		computer.online(strings.Replace(hello, `"version":"dev"`, `"version":"`+version+`"`, 1))
 		for _, path := range []string{acme + "/computers", ticket + "/run-preview"} {

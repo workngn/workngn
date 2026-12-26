@@ -23,6 +23,7 @@ const ADDRESS: &str = channel::of(
     "https://workngn.ai/desktop/updates.json",
     "https://workngn.ai/desktop/beta/updates.json",
     "https://workngn.ai/desktop/canary/updates.json",
+    "https://workngn.ai/desktop/none", // never asked, because the test build of a pull request has no key
 );
 /// Where a person finds a new version, if the app can't install it.
 pub const PAGE: &str = "https://workngn.ai/download/";
@@ -430,7 +431,7 @@ mod tests {
 
     #[test]
     fn a_build_without_a_key_has_no_updates() {
-        let file = channel::of(include_str!("../update-key.pub"), include_str!("../update-key-beta.pub"), include_str!("../update-key-canary.pub"));
+        let file = channel::of(include_str!("../update-key.pub"), include_str!("../update-key-beta.pub"), include_str!("../update-key-canary.pub"), "");
         assert_eq!(KEY.is_some(), file.lines().any(|line| !line.starts_with('#') && !line.trim().is_empty()));
         assert!(ADDRESS.starts_with("https://workngn.ai/") && PAGE.starts_with("https://workngn.ai/"));
     }

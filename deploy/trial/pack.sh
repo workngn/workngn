@@ -1,9 +1,10 @@
 #!/bin/bash
 # Packs a server and the installer of the Mac app into one file that people can try with a double-click.
 # .github/workflows/test-build.yml uses it. By hand: make build, desktop/build.sh installer, then this.
-# Usage: TRIAL_COMMIT=… deploy/trial/pack.sh SERVER INSTALLER.dmg OUT.zip
+# Usage: TRIAL_COMMIT=… [TRIAL_APP="Workngn Pull Request 549"] deploy/trial/pack.sh SERVER INSTALLER.dmg OUT.zip
 set -euo pipefail
 [ $# = 3 ] || { echo "Usage: pack.sh SERVER INSTALLER.dmg OUT.zip" >&2; exit 1; }
+app=${TRIAL_APP:-Workngn}.app
 server=$1 installer=$2 out=$3 here=$(cd "$(dirname "$0")" && pwd)
 commit=${TRIAL_COMMIT:-$(git -C "$here" rev-parse HEAD)}
 time=${TRIAL_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
@@ -11,15 +12,15 @@ time=${TRIAL_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 [[ $time =~ ^[0-9TZ:-]+$ ]] || { echo "TRIAL_TIME isn't a time: $time" >&2; exit 1; }
 work=$(mktemp -d)
 finish() {
-	[ ! -d "$work/image/Workngn.app" ] || "$here/../../desktop/eject.sh" "$work/image" || true
+	[ ! -d "$work/image/$app" ] || "$here/../../desktop/eject.sh" "$work/image" || true
 	rm -rf "$work"
 }
 trap finish EXIT
 folder="$work/Workngn Trial"
 mkdir -p "$folder/program" "$work/image"
 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/image" "$installer"
-ditto "$work/image/Workngn.app" "$folder/Workngn.app"
-codesign --verify --deep --strict "$folder/Workngn.app"
+ditto "$work/image/$app" "$folder/$app"
+codesign --verify --deep --strict "$folder/$app"
 install -m 755 "$server" "$folder/program/server"
 sed "s/^build=BUILD$/build=$commit/" "$here/common.sh" >"$folder/program/common.sh"
 grep -qx "build=$commit" "$folder/program/common.sh"

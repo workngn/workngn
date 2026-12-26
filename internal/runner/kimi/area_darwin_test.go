@@ -12,7 +12,7 @@ import (
 
 // Nothing has tried yet whether Kimi's area holds beside a Workngn on the same computer, also a Beta or Canary.
 func TestNeverBesideALocalWorkngn(t *testing.T) {
-	for _, channel := range []string{"", "beta", "canary"} {
+	for _, channel := range []string{"", "beta", "canary", "pull"} {
 		kimi, job := aJob(t, "says Hello.")
 		home := aFolder(t)
 		t.Setenv("HOME", home)

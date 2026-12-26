@@ -11,14 +11,16 @@ type Place struct {
 }
 
 // locals is the only list of them, by the ending of the app's version. Each app has its own, and always the same
-// folder and port, because the rules that keep agents away close all three, whichever app is there.
+// folder and port, because the rules that keep agents away close all of them, whichever app is there.
+// "pull" is for the test builds of pull requests. Each of those has a folder of its own inside this one.
 var locals = map[string]Place{
 	"":       {"Library/Application Support/Workngn Local", 8470},
 	"beta":   {"Library/Application Support/Workngn Local Beta", 8471},
 	"canary": {"Library/Application Support/Workngn Local Canary", 8472},
+	"pull":   {"Library/Application Support/Workngn Local Pull", 8473},
 }
 
-var channels = []string{"", "beta", "canary"}
+var channels = []string{"", "beta", "canary", "pull"}
 
 // own is what belongs to Workngn itself.
 var own []string
@@ -70,14 +72,14 @@ func In(home string) (all []string) {
 	return all
 }
 
-// Local is where the Workngn on this computer lives that belongs to this app: "", "beta" or "canary". Most
+// Local is where the Workngn on this computer lives that belongs to this app: "", "beta", "canary" or "pull". Most
 // computers have none.
 func Local(home, channel string) Place {
 	place := locals[channel]
 	return Place{filepath.Join(home, filepath.FromSlash(place.Folder)), place.Port}
 }
 
-// Locals are all three, whether they exist or not.
+// Locals are all of them, whether they exist or not.
 func Locals(home string) (all []Place) {
 	for _, channel := range channels {
 		all = append(all, Local(home, channel))

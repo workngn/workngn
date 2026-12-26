@@ -94,8 +94,17 @@ jobs:
         with:
           name: postgres-mac-apple
           path: bin/postgres
-      - run: WORKNGN_POSTGRES=$(ls "$PWD"/bin/postgres/*.tar.gz) desktop/build.sh installer
+      # The app of a pull request is another app, with data of its own, so that nobody loses theirs by trying it.
+      - name: Build the app
+        run: |
+          if [ -n "$PULL" ]; then
+            grep -q 'channel=pull' desktop/build.sh || { echo "::error::This pull request is older than the apps with data of their own. Bring its branch up to date with main first."; exit 1; }
+            WORKNGN_VERSION=$(jq -er .version desktop/tauri.conf.json)-pull.$PULL
+            export WORKNGN_VERSION
+          fi
+          WORKNGN_POSTGRES=$(ls "$PWD"/bin/postgres/*.tar.gz) desktop/build.sh installer
         env:
+          PULL: ${{ inputs.pull }}
           WORKNGN_POSTGRES_SUM: ${{ needs.postgres.outputs.apple }}
       - name: Pack them into one file
         run: |
@@ -106,6 +115,7 @@ jobs:
             deploy/trial/pack.sh "$PWD/bin/server" "$PWD/${installers[0]}" "$PWD/trial/workngn-trial-mac.zip"
         env:
           TRIAL_COMMIT: ${{ needs.look.outputs.commit }}
+          TRIAL_APP: Workngn${{ inputs.pull && format(' Pull Request {0}', inputs.pull) }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: workngn-trial-mac

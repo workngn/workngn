@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -25,6 +26,7 @@ import (
 	"workbench/internal/database"
 	"workbench/internal/local"
 	"workbench/internal/porttest"
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/keyplaces"
 )
 
@@ -568,6 +570,60 @@ func TestLocalRefuses(t *testing.T) {
 		}
 		if _, err := os.Stat(folder); name == "a runner at work" && !errors.Is(err, fs.ErrNotExist) {
 			t.Errorf("the folder is there while agents may work: %v", err)
+		}
+	}
+}
+
+// Whoever tries a pull request has data of its own there, apart from the usual one and from every other pull request. The
+// outer folder has its file "port" first, because the runner starts nothing beside a folder without it.
+func TestLocalOfAPullRequest(t *testing.T) {
+	home := t.TempDir()
+	all := keyplaces.Local(home, "pull")
+	refused := errors.New("an agent works")
+	place, may := ofPull(all, "549", func() (func(), error) { return nil, refused })
+	if place.Folder != filepath.Join(all.Folder, "549") || place.Port != 8473 {
+		t.Errorf("%+v", place)
+	}
+	if _, err := may(); !errors.Is(err, refused) {
+		t.Error(err)
+	}
+	if _, err := os.Stat(all.Folder); !errors.Is(err, fs.ErrNotExist) {
+		t.Error("the folder is there, although an agent works that doesn't know it:", err)
+	}
+	// Also after a start that was cut off, and left an empty file.
+	if err := errors.Join(os.MkdirAll(all.Folder, 0o700), os.WriteFile(filepath.Join(all.Folder, "port"), nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := area.Find(home); err == nil && runtime.GOOS == "darwin" { // agents have to stay away only there
+		t.Error("an agent could start beside a folder that doesn't say its port")
+	}
+	ended := 0
+	_, may = ofPull(all, "549", func() (func(), error) { return func() { ended++ }, nil })
+	done, err := may()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ended != 0 {
+		t.Error("agents may start before the folder is ready")
+	}
+	done()
+	if port, err := os.ReadFile(filepath.Join(all.Folder, "port")); string(port) != "8473\n" || ended != 1 {
+		t.Errorf("%q, %v, %d", port, err, ended)
+	}
+	if found, err := area.Find(home); runtime.GOOS == "darwin" && (err != nil || found == nil || len(found.Folders) != 1) {
+		t.Errorf("%+v, %v", found, err)
+	}
+	for version, want := range map[string]string{
+		"dev": "Workngn Local", "0.1.0": "Workngn Local", "0.1.0-canary.549": "Workngn Local Canary",
+		"0.1.0-pull.549": "Workngn Local Pull/549", "0.1.0-pull.550": "Workngn Local Pull/550", "0.1.0-pull.": "", "0.1.0-pull.x": "",
+	} {
+		at, _, err := ofVersion(home, version, nil)
+		if want == "" {
+			if err == nil {
+				t.Errorf("%s starts in %s", version, at.Folder)
+			}
+		} else if err != nil || at.Folder != filepath.Join(filepath.Dir(all.Folder), want) {
+			t.Errorf("%s: %s, %v", version, at.Folder, err)
 		}
 	}
 }

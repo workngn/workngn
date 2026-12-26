@@ -856,7 +856,7 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
     // The normal title bar lets blurred remains of scrolled text shine through. This one has a color
     // of its own, see paint. The page can't tell us its theme, so a title could be unreadable: none.
     #[cfg(target_os = "macos")]
-    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(true);
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(!channel::SHOWS_NAME);
     // Linux knows no profiles, so each server gets a folder of its own. The sign-in lies there.
     #[cfg(target_os = "linux")]
     let builder = builder.data_directory(private_folder(app, server)?);
@@ -1005,7 +1005,7 @@ fn open_own(app: &AppHandle, height: f64) {
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .on_permission_request(|_, _| PermissionResponse::Deny);
     #[cfg(target_os = "macos")]
-    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(true);
+    let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(!channel::SHOWS_NAME);
     #[cfg(target_os = "windows")]
     let builder = builder.additional_browser_args(ENGINE);
     // It appears when there is something to see.

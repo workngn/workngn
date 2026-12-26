@@ -9654,10 +9654,10 @@ components:
 
     RunnerChannel:
       description: >
-        Only for a runner of Workngn Beta or Canary, whose program has another name, such as
-        workbench-runner-beta. Missing for every other one
+        Only for a runner of Workngn Beta or Canary, or of the test build of a pull request, whose
+        program has another name, such as workbench-runner-beta. Missing for every other one
       type: string
-      enum: [beta, canary]
+      enum: [beta, canary, pull]
 
     RunnerTools:
       type: object

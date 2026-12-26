@@ -135,7 +135,8 @@ They are three apps from the same code, and can stand beside each other. **The e
 | Asks for updates at `workngn.ai` | `/desktop/updates.json` | `/desktop/beta/updates.json` | `/desktop/canary/updates.json` |
 
 - **Each is a computer of its own** for the server, with limits of its own. An agent's work in one doesn't count in the other.
-- **No agent reaches the folders of any of the three.** Every build protects all of them: `internal/runner/keyplaces`.
+- **The test build of a pull request is a fourth app,** for example `Workngn Pull Request 549` from `0.1.0-pull.549`. Its windows and its menu show that name. It has its own identifier, links (`workngn-pull://`) and runner, and never touches the data of the others: [On one computer](architecture.md#workngn-on-one-computer). Two pull requests share the settings of the app and the runner, but neither what people wrote nor what the page remembers of it. It looks like Workngn Canary in the Dock, and never updates itself. Only the workflow "Test build" makes one: [Test builds](release.md#test-builds).
+- **No agent reaches the folders of any of them.** Every build protects all four: `internal/runner/keyplaces`.
 - **The number for the system:** Apple gets `100.812` as the number of the build of `0.1.0-canary.812`. It only grows: `0.2.0-beta.1` is `200.1`. In the package for Debian, `-` becomes `~`, because `0.1.0-beta.1` would count as newer than `0.1.0` there.
 
 ## On this computer
