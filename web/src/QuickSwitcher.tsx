@@ -303,8 +303,9 @@ function WorkspaceWindow(
     const fresh = found?.words === words ? found : undefined;
     looking ||= !fresh;
     const those = fresh?.ok ? asPlaces(fresh.tickets) : [];
+    const wanted = words.toUpperCase();
     const exact = those.filter(
-      ({ number }) => number?.toLowerCase() === words.toLowerCase(),
+      ({ number }) => number === wanted || number?.replace("-", "") === wanted,
     );
     places = [
       ...exact,

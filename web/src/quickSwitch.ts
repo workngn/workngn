@@ -138,8 +138,8 @@ export function ticketPlace(
 const most = 8; // more than that, and typing another letter is faster
 
 /**
- * The places that fit what was typed. All words must be in the name. Names that start with it come
- * first, then those with words that start with it. "last" are the keys of the places used last.
+ * Exact names come first, then names that start with the text, then word beginnings.
+ * All words must be in the name. "last" are the keys of the places used last.
  */
 export function findPlaces(
   places: Jump[],
@@ -150,6 +150,7 @@ export function findPlaces(
   const words = wanted.split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const rank = (name: string) => {
+    if (name === wanted) return -1;
     if (name.startsWith(wanted)) return 0;
     return words.every((word) => hasBeginning(name, word)) ? 1 : 2;
   };

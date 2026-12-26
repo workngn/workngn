@@ -92,6 +92,37 @@ test("Ana jumps with the keyboard, and her text stays", {
   await expect(jump.window).toHaveCount(0);
 });
 
+test("an exact name and a ticket number come before a recent channel", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await title(ana).fill("Refund fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Refund fails")).toBeVisible();
+  await ana.page.getByRole("link", { name: "All channels" }).click();
+  await ana.button("Create channel").click();
+  await ana.page.getByLabel("Name").fill("bo-pay1");
+  await ana.button("Create channel").click();
+  await expect(ana.heading("# bo-pay1")).toBeVisible();
+
+  const jump = switcherOf(ana);
+  await jump.open();
+  await jump.field.fill("BÓ");
+  await expect(jump.places).toHaveText([/Bo/, /bo-pay1/]);
+  await jump.field.fill("pay1");
+  await expect(jump.places).toHaveText([/PAY-1\s*Refund fails/, /bo-pay1/]);
+  await jump.field.press("Escape");
+
+  const field = ana.page
+    .getByRole("banner")
+    .getByRole("searchbox", { name: "Search" });
+  await field.fill("BÓ");
+  await field.press("Enter");
+  const places = ana.page.getByRole("list", { name: "Places", exact: true });
+  await expect(places.getByRole("listitem")).toHaveText([/Bo/, /bo-pay1/]);
+});
+
 test("a person without a conversation, and nothing that is hidden", async ({
   open,
 }) => {

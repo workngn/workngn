@@ -23,8 +23,8 @@ type SearchPage struct {
 
 const searchPage = 10 // they stand above the messages that were found, so only a few
 
-// ticketName is a search for one ticket, such as APP-12. A longer number can't exist.
-var ticketName = regexp.MustCompile(`^([A-Za-z]{2,6})-([0-9]{1,9})$`)
+// ticketName is a search for one ticket, such as APP-12 or APP12. A longer number can't exist.
+var ticketName = regexp.MustCompile(`^([A-Za-z]{2,6})-?([0-9]{1,9})$`)
 
 // findTickets finds the IDs of one page. It has the same rule for who sees what as selectTicket, because
 // a hidden ticket must not take the place of another one.
