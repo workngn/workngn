@@ -58,13 +58,13 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 
 4. If people outside this computer will use the server, it needs `https`. Follow [Https and settings](/docs/settings/) before you open the address. Set `TRUSTED_PROXIES` in `.env` to your proxy's address as the server sees it. Run `docker compose up -d`. Otherwise visitors behind it share one limit of 20 failed sign-ins.
 
-5. Read the latest setup code. Skip this step with `OPEN_SIGN_UP=true`. Anyone can then create an account without a code or an invite link.
+5. Find the link for the first account. Skip this step with `OPEN_SIGN_UP=true`. Anyone can then create an account without a code or an invite link.
 
    ```
    docker compose logs server
    ```
 
-6. Open the address. Fill in the form, including "Setup code" if asked, and choose "Create account". If you restart the server before anyone has an account, read the new code first.
+6. Open the last link after "Open this link to create the first one", fill in the form, and choose "Create account". The link works for one account. If you restart the server before that, use the new link. You can also open the address by hand and type the "Setup code" that stands below the link.
 
 7. Name your workspace and choose "Create workspace". Open "Members" and choose "Create invite link". By default, a new person needs an invite link.
 
@@ -78,7 +78,7 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 | `workngn-server-1 is unhealthy`                | Often a wrong setting in `.env`. `docker compose logs server` names it                                                                                   |
 | `No space left on device`                      | Make space on the disk. If the server was already running, it goes on by itself                                                                          |
 | `database unavailable` in the log              | The database is stopped or restarting. `docker compose logs database` says why                                                                           |
-| `That isn't the setup code`                    | Each start makes a new code until someone has an account. The last one in `docker compose logs server` counts                                            |
+| `That isn't the setup code`                    | Each start makes a new link and a new code until someone has an account. The last ones in `docker compose logs server` count                             |
 | The address doesn't open from another computer | The server answers only on its own computer until you offer `https`: [Https and settings](/docs/settings/)                                               |
 
 **If the very first start was cut off,** by a power cut for example, and the log says `pg_control` or `no pg_hba.conf entry`, the database is only half made. Start again with an empty one. **Do this only if nobody ever had an account on this server,** because it deletes every message:

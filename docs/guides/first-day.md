@@ -1,7 +1,7 @@
 ---
 
 title: Your first day
-summary: For whoever sets it up. From the setup code to the first channel, the first invited person and the first ticket.
+summary: For whoever sets it up. From the first account to the first channel, the first invited person and the first ticket.
 group: start
 order: 1
 ---
@@ -12,12 +12,12 @@ You need a running server and its address. [Install the server](/docs/install/) 
 
 ## 1. Create the first account
 
-1. Find the setup code. With open sign-up, skip this step. Otherwise the server prints it when it starts, in the line "Setup code for the first person". With Docker, `docker compose logs server` shows it.
-2. Open the server's address. A new server shows "Create an account" at once.
-3. Enter the setup code if asked, your name, your email address and a password of at least 12 characters. A few random words work well.
+1. Find the link for the first account. The server prints it when it starts, after "Open this link to create the first one". With Docker, `docker compose logs server` shows it. With open sign-up there is no link: open the server's address.
+2. Open the link. It shows "Create an account". If you open the server's address by hand instead, the page also asks for the "Setup code" that stands below the link.
+3. Enter your name, your email address and a password of at least 12 characters. A few random words work well.
 4. Choose "Create account".
 
-Only the first account needs the code. After a restart there is a new code, until someone has an account.
+The link works for one account. After a restart there is a new link, until someone has an account.
 
 ## 2. Create a workspace
 
@@ -41,7 +41,7 @@ The new channel opens, and it's in the menu.
 2. Under "Invite people", choose "Create invite link".
 3. Choose "Copy link" at once, because the link is shown only once, and send it to your colleague.
 
-They open it, create their account, and are in the workspace. They don't need a setup code. A link works for up to 7 days and for as many people as you like. [Run a workspace](/docs/workspace/) says more.
+They open it, create their account, and are in the workspace. They don't need a code. A link works for up to 7 days and for as many people as you like. [Run a workspace](/docs/workspace/) says more.
 
 ## 5. Create the first ticket
 
