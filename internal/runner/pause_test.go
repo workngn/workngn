@@ -188,6 +188,7 @@ func TestAPauseWithoutAConnection(t *testing.T) {
 		return now.Pause != nil
 	})
 	stop()
+	q.server.Close() // it may still have a request that the runner gave up, and would take the question now
 	q.mu.Lock()
 	q.away = false
 	q.mu.Unlock()
