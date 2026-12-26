@@ -384,14 +384,14 @@ function Results(
 ) {
   const { api, search, live } = props;
   const [place, keep] = useSavedList(props);
-  const initial = useRef(place);
   const messageCountToLoad = useRef(place?.messages);
+  const ticketCountToLoad = useRef(place?.tickets);
   const find = useCallback(
     () => api.find(search, undefined, messageCountToLoad.current),
     [api, search],
   );
   const findTickets = useCallback(
-    () => api.findTickets(search, undefined, initial.current?.tickets),
+    () => api.findTickets(search, undefined, ticketCountToLoad.current),
     [api, search],
   );
   const [found, change, reload] = useAnswer(
@@ -415,19 +415,22 @@ function Results(
     () =>
       live.subscribe((news) => {
         const everything = news.kind === "reload" || news.kind === "channels";
-        if (news.kind === "members" && found?.ok)
+        // Any row may belong to a channel that the person has lost, so all pages are asked for again.
+        if ((everything || news.kind === "members") && found?.ok)
           messageCountToLoad.current = found.results.length;
+        if (everything && tickets?.ok)
+          ticketCountToLoad.current = tickets.tickets.length;
         if (everything || refreshMessages(search, news, found)) reload();
         if (everything || news.kind === "tickets") reloadTickets();
         if (news.kind === "deleted") leaveResult(news.messageId);
         if (news.kind === "changed" || news.kind === "deleted")
           change((old) => old && updateFound(old, news));
       }),
-    [live, reload, reloadTickets, change, search, found],
+    [live, reload, reloadTickets, change, search, found, tickets],
   );
   useEffect(() => {
-    if (found?.ok && tickets?.ok) initial.current = null;
-  }, [found, tickets]);
+    if (tickets?.ok) ticketCountToLoad.current = undefined;
+  }, [tickets]);
   const { people } = props;
   const ready = found && tickets && people;
   useReturnToRow(place, !!ready);
