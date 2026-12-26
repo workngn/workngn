@@ -1,8 +1,8 @@
 import type { FolderOnGitHub, SkillContent, SkillFile } from "./skills";
 
 // The same limits as on the server, which checks everything again.
-const mostFiles = 50;
-const fileLimit = 200_000; // bytes
+export const mostFiles = 50;
+export const fileLimit = 200_000; // bytes
 const goodPart = /^[A-Za-z0-9_]([A-Za-z0-9 ._+@()-]*[A-Za-z0-9_+@()-])?$/;
 
 /** A file that the person picked. "path" begins with the name of the folder. */

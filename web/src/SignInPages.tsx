@@ -142,14 +142,34 @@ export function SetupLinkEnded({ onLeave }: { onLeave: () => void }) {
 }
 
 export function NewPassword({ label }: { label: string }) {
+  const [bytes, setBytes] = useState(0);
+  const [problem, setProblem] = useState("");
   return (
     <Field
       label={label}
-      hint="At least 12 characters. A few random words work well."
+      hint={
+        bytes > 1024
+          ? `That's ${bytes.toLocaleString("en")} bytes.`
+          : "At least 12 characters. A few random words work well."
+      }
+      problem={problem}
       name="password"
       type="password"
       autoComplete="new-password"
-      minLength={12}
+      onChange={({ currentTarget }) => {
+        const { value } = currentTarget;
+        const length = new TextEncoder().encode(value).length;
+        setBytes(length);
+        const message =
+          length > 1024
+            ? "Use a shorter password. The limit is 1,024 bytes. Some characters take more than one byte."
+            : value !== "" && [...value].length < 12
+              ? "Use at least 12 characters."
+              : "";
+        // Too short is no fault while somebody still types. The browser says it when they send.
+        setProblem(length > 1024 ? message : "");
+        currentTarget.setCustomValidity(message);
+      }}
       required
     />
   );

@@ -419,7 +419,7 @@ function TicketForm(props: FormProps) {
   const [typed, setTyped] = useState(props.typed);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
-  const [long, setLong] = useState<ReturnType<typeof tooLong>>();
+  const long = tooLong(typed.title, typed.drafted?.description ?? "");
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
     // A draft can arrive while the person writes a reply.
@@ -431,14 +431,10 @@ function TicketForm(props: FormProps) {
     const next = { ...typed, ...part };
     setTyped(next);
     onType(next);
-    setLong(undefined);
   }
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (busy) return;
-    const tooMuch = tooLong(typed.title, typed.drafted?.description ?? "");
-    setLong(tooMuch);
-    if (tooMuch) return;
+    if (busy || long) return;
     onType(typed);
     setBusy(true);
     setProblem(undefined);

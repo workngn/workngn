@@ -287,3 +287,24 @@ test("A new skill appears while Bo is choosing one for an agent", async ({
   await bo.button("Read it").click();
   await expect(bo.heading("tests, version 1")).toBeFocused();
 });
+
+test("a skill keeps oversized instructions and file text", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await openSkills(ana);
+  await link(ana, "Write a skill").click();
+  const { page } = ana;
+  await expect(main(ana)).toContainText("1,000,000 bytes");
+  await expect(main(ana)).toContainText("50 files");
+  const large = "é".repeat(100_001);
+  const instructions = page.getByLabel("Instructions");
+  await instructions.fill(large);
+  await expect(instructions).toHaveValue(large);
+  await expect(instructions).toHaveAccessibleDescription(/200,002 bytes/);
+  await expect(ana.button("Save skill")).toBeDisabled();
+  await instructions.fill("Write notes.");
+  await ana.button("Add a file").click();
+  const file = page.getByLabel("Text", { exact: true });
+  await file.fill(large);
+  await expect(file).toHaveAccessibleDescription(/200,002 bytes/);
+  await expect(ana.button("Save skill")).toBeDisabled();
+});

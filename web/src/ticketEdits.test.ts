@@ -214,3 +214,11 @@ test("Bo decides between two titles", async () => {
   edits.takeTheirTitle("t");
   expect(edits.isEmpty()).toBe(true);
 });
+
+test("editing shows both lengths before saving", () => {
+  const { edits, edit } = setup();
+  edits.type(ticket, "title", "a".repeat(201));
+  edits.type(ticket, "description", "b".repeat(10_001));
+  expect(edit().problems.title).toContain("201");
+  expect(edit().problems.description).toContain("10,001");
+});

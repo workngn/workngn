@@ -25,7 +25,11 @@ export function createTicketEdits(
 ) {
   const edits = new Map<string, Edit>();
   for (const [key, edit] of kept?.edits ?? [])
-    edits.set(key, { ...edit, ...nothing });
+    edits.set(key, {
+      ...edit,
+      busy: false,
+      problems: tooLong(edit.title ?? "", edit.description ?? "") ?? {},
+    });
   const listeners = new Set<() => void>();
 
   /** Always the same object until something changes. */
@@ -33,8 +37,13 @@ export function createTicketEdits(
 
   function put(ticketId: string, part: Partial<Edit>) {
     const edit = { ...read(ticketId), ...part };
-    if (edit.busy || isTyped(edit)) edits.set(ticketId, edit);
-    else edits.delete(ticketId);
+    if (edit.busy || isTyped(edit)) {
+      edit.problems = {
+        other: edit.problems.other,
+        ...tooLong(edit.title ?? "", edit.description ?? ""),
+      };
+      edits.set(ticketId, edit);
+    } else edits.delete(ticketId);
     if (kept) {
       const { title, titleFrom, description, version } = edit;
       if (isTyped(edit))
@@ -66,7 +75,6 @@ export function createTicketEdits(
       const version = old.version ?? ticket.descriptionVersion;
       put(ticket.id, {
         [field]: same ? undefined : text,
-        problems: { ...old.problems, [field]: undefined },
         ...(field === "description" && {
           version: same ? undefined : version,
         }),
@@ -99,9 +107,8 @@ export function createTicketEdits(
       const sent = read(ticketId);
       if (sent.busy || !isTyped(sent)) return undefined;
       const { title, titleFrom, description, version } = sent;
-      const problems = tooLong(title ?? "", description ?? "");
-      if (problems) {
-        put(ticketId, { problems });
+      if (sent.problems.title || sent.problems.description) {
+        if (sent.problems.other) put(ticketId, { problems: {} });
         return undefined;
       }
       put(ticketId, { busy: true, problems: {} });

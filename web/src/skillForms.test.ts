@@ -142,3 +142,46 @@ test("a long skill name stays whole until it fits", async () => {
   answer({ ok: true, skill: { ...skill, name } });
   expect(await saved).toMatchObject({ complete: true });
 });
+
+test("skill limits include file names and count normalized UTF-8 bytes", () => {
+  const { forms, api } = setup();
+  const text = "é".repeat(100_000);
+  const files = Array.from({ length: 4 }, (_, i) => ({
+    path: String(i),
+    text,
+  }));
+  const edit = (instructions: string) => {
+    forms.edit(newSkill, {
+      name: "tests",
+      content: { description: "One", instructions, files },
+    });
+    forms.save(newSkill);
+  };
+  edit(text.slice(3)); // 1,000,001 bytes
+  expect(api.create).not.toHaveBeenCalled();
+  edit(` ${text.slice(4)}\r\nx `); // still one too many
+  expect(api.create).not.toHaveBeenCalled();
+  edit(` ${text.slice(5)}\r\nxy `);
+  expect(api.create).toHaveBeenCalledOnce();
+});
+
+test("a skill can have 50 files and 200,000 bytes per text", () => {
+  const { forms, api } = setup();
+  const files = Array.from({ length: 50 }, (_, i) => ({
+    path: String(i),
+    text: "",
+  }));
+  const full = "🙂".repeat(50_000);
+  for (const content of [
+    { files: [...files, { path: "extra", text: "" }], instructions: "ok" },
+    { files, instructions: `${full}x` },
+    { files: [{ path: "a", text: `${full} ` }], instructions: "ok" },
+  ]) {
+    forms.edit(newSkill, { name: "tests", content });
+    forms.save(newSkill);
+    expect(api.create).not.toHaveBeenCalled();
+  }
+  forms.edit(newSkill, { content: { files, instructions: full } });
+  forms.save(newSkill);
+  expect(api.create).toHaveBeenCalledOnce();
+});

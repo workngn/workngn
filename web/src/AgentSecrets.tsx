@@ -235,7 +235,7 @@ function SecretForm(props: {
             autoCapitalize="characters"
             spellCheck={false}
             placeholder="NPM_TOKEN"
-            hint="Programs find it under this name. Capital letters, digits and underscores."
+            hint="Up to 100 characters. Use capital letters, digits and underscores. Don't start with a digit."
             required
           />
           <Field
@@ -257,7 +257,7 @@ function SecretForm(props: {
         type="password"
         autoComplete="new-password" // so the browser doesn't fill in the account's password
         spellCheck={false}
-        hint="Passwords of databases and keys for signing don't work here."
+        hint="Use 8 to 4,000 characters on one line, at least 6 of them besides spaces. Passwords of databases and keys for signing don't work here."
         required
       />
       <Buttons>

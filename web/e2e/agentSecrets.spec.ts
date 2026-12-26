@@ -129,3 +129,17 @@ test("on a phone, the form for a secret fits", async ({ open, newRunner }) => {
   await expect(bo.page.getByLabel("Website")).toBeVisible();
   await fits(bo);
 });
+
+test("the secret form explains both lengths", async ({ open, newRunner }) => {
+  const { bo } = await startTeam(open);
+  await connectComputer(bo, newRunner());
+  await createAgent(bo, "Claude");
+  await turnOn(bo);
+  await bo.button("Add a secret").click();
+  await expect(bo.page.getByLabel("Name")).toHaveAccessibleDescription(
+    /100 characters.*digit/,
+  );
+  await expect(
+    bo.page.getByLabel("Secret", { exact: true }),
+  ).toHaveAccessibleDescription(/8 to 4,000 characters/);
+});

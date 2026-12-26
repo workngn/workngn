@@ -1,5 +1,7 @@
+import { excess, trimSpace } from "./excess";
 import { newId } from "./messages";
 import { skillNameProblem } from "./nameProblem";
+import { fileLimit, mostFiles } from "./skillFolder";
 import type { Skill, SkillContent, SkillFile, Skills } from "./skills";
 
 /** The key of the form for a new skill. All others have the ID of their skill. */
@@ -21,6 +23,45 @@ export const emptyContent: SkillContent = {
   instructions: "",
   files: [],
 };
+export const skillLimits =
+  "Add up to 50 files. The instructions and each file can use up to 200,000 bytes apiece. The total limit is 1,000,000 bytes, including the description and file names.";
+
+const encoder = new TextEncoder();
+const bytes = (text: string) =>
+  encoder.encode(text.replaceAll("\r\n", "\n")).length;
+function over(size: number, limit: number) {
+  if (size > limit)
+    return `That's ${size.toLocaleString("en")} bytes. The limit is ${limit.toLocaleString("en")} bytes.`;
+}
+
+/** Count the texts as the server saves them, including untrimmed file contents. */
+export function skillProblems(content: SkillContent) {
+  const description = trimSpace(content.description);
+  const instructions = bytes(trimSpace(content.instructions));
+  let total = bytes(description) + instructions;
+  const files = content.files.map(({ path, text }) => {
+    const size = bytes(text);
+    total += bytes(path) + size;
+    return over(size, fileLimit);
+  });
+  const sentence = excess(description, "A description", 300);
+  const all = over(total, 1_000_000);
+  const count = content.files.length > mostFiles;
+  return {
+    description: sentence,
+    instructions: over(instructions, fileLimit),
+    files,
+    all,
+    count,
+    invalid:
+      !!sentence ||
+      instructions > fileLimit ||
+      files.some(Boolean) ||
+      !!all ||
+      count,
+  };
+}
+
 const notAllSaved =
   "Some of your changes aren't saved yet. They were made after sending.";
 
@@ -91,7 +132,11 @@ export function createSkillForms(
       const sent = drafts.get(key);
       if (!sent || sent.busy) return undefined;
       const { id, name, content, from } = sent;
-      if (from === 0 && skillNameProblem(name)) return undefined;
+      if (
+        (from === 0 && skillNameProblem(name)) ||
+        skillProblems(content).invalid
+      )
+        return undefined;
       put(key, { ...sent, busy: true, problem: undefined });
       const result = await (from === 0
         ? api.create({ id, name, content })

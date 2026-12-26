@@ -130,3 +130,12 @@ test("each column of the board has its own form", async () => {
   expect(create.mock.calls[1]?.[0]).toBe("p");
   expect(create.mock.calls[1]?.[1]).not.toHaveProperty("status");
 });
+
+test("both lengths follow the draft before sending", () => {
+  const { type, form } = setup();
+  type("🙂".repeat(201), "x".repeat(10_001));
+  expect(form().problems.title).toContain("201");
+  expect(form().problems.description).toContain("10,001");
+  type("🙂".repeat(200), "x".repeat(10_000));
+  expect(form().problems).toEqual({});
+});

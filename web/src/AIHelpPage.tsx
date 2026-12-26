@@ -545,11 +545,29 @@ type PriceProps = {
   onLate: (model: AIModel) => void;
 };
 
+function readPrice(text: string) {
+  const amount = toUnits(text, 3);
+  if (amount === undefined)
+    return tooFine(text, 3)
+      ? "A price can have at most 3 digits after the point. Round it up, for example 0.0375 to 0.038."
+      : "Write both prices in dollars, like 4 or 0.75.";
+  if (amount > 10_000_000) return "A price can be at most $10,000.";
+  return amount;
+}
+
 /** Asks what a model costs. The amounts go to the server as whole numbers. */
 function PriceForm(props: PriceProps) {
   const { model, onCancel } = props;
   const { name, price } = model;
   const form = useRef<HTMLFormElement>(null);
+  const [errors, setErrors] = useState<{ input?: string; output?: string }>({});
+  function check(field: "input" | "output", text: string) {
+    const value = text && readPrice(text);
+    setErrors((old) => ({
+      ...old,
+      [field]: typeof value === "string" ? value : undefined,
+    }));
+  }
   const changing = price !== undefined;
   useEffect(() => {
     const typing = form.current?.contains(document.activeElement);
@@ -579,17 +597,15 @@ function PriceForm(props: PriceProps) {
   }
   const { busy, problem, submit } = useSubmit<Priced>(
     async (text) => {
-      const input = toUnits(text("input"), 3);
-      const output = toUnits(text("output"), 3);
-      return input === undefined || output === undefined
-        ? {
-            ok: false as const,
-            message:
-              tooFine(text("input"), 3) || tooFine(text("output"), 3)
-                ? "A price can have at most 3 digits after the point. Round it up, for example 0.0375 to 0.038."
-                : "Write both prices in dollars, like 4 or 0.75.",
-          }
-        : send({ input, output });
+      const input = readPrice(text("input"));
+      const output = readPrice(text("output"));
+      if (typeof input === "number" && typeof output === "number")
+        return send({ input, output });
+      setErrors({
+        input: typeof input === "string" ? input : undefined,
+        output: typeof output === "string" ? output : undefined,
+      });
+      return { ok: false as const, message: "" };
     },
     (answer) => done(answer),
   );
@@ -615,6 +631,9 @@ function PriceForm(props: PriceProps) {
           inputMode="decimal"
           autoComplete="off"
           required
+          hint="Each price can be up to $10,000 with at most 3 digits after the point."
+          onChange={(event) => check("input", event.target.value)}
+          problem={errors.input}
           defaultValue={price && priceText(price.input)}
         />
         <Field
@@ -623,6 +642,8 @@ function PriceForm(props: PriceProps) {
           inputMode="decimal"
           autoComplete="off"
           required
+          onChange={(event) => check("output", event.target.value)}
+          problem={errors.output}
           defaultValue={price && priceText(price.output)}
           hint="The company's page about prices shows both. Past requests keep the price they were counted with."
         />

@@ -5,7 +5,7 @@ import { Button, Buttons, Card, Fact, Field, Note } from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { newId } from "./messages";
 import { skillNameProblem } from "./nameProblem";
-import { descriptionHint, nameHint } from "./SkillForm";
+import { descriptionHint, nameHint, SkillTotal } from "./SkillForm";
 import { type SkillProps, useSkills } from "./SkillsPage";
 import { SkillFiles } from "./SkillTexts";
 import { showHidden } from "./showHidden";
@@ -16,6 +16,7 @@ import {
   readGitHub,
   type SkillFolder,
 } from "./skillFolder";
+import { skillLimits, skillProblems } from "./skillForms";
 
 type Picked = {
   id: string;
@@ -83,7 +84,7 @@ export function SkillImport(props: SkillProps) {
       <FocusHeading>Import a skill</FocusHeading>
       <p className="skills-lead">
         A skill is a folder with a file SKILL.md at its top. You see everything
-        before it's saved, and nothing in it is run.
+        before it's saved, and nothing in it is run. {skillLimits}
       </p>
       <Buttons>
         <Button kind={picked ? "plain" : "main"} onClick={choose}>
@@ -134,6 +135,7 @@ function Review(props: SkillProps & Picked) {
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
   const nameError = skillNameProblem(name);
+  const limits = skillProblems({ ...content, description });
   const known =
     !nameError &&
     result?.ok &&
@@ -144,7 +146,7 @@ function Review(props: SkillProps & Picked) {
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (nameError || busy || unread.length > 0) return;
+    if (nameError || limits.invalid || busy || unread.length > 0) return;
     setBusy(true);
     setProblem("");
     const all = { ...content, description };
@@ -181,11 +183,10 @@ function Review(props: SkillProps & Picked) {
         value={description}
         onChange={(event) => setDescription(event.target.value)}
         problem={
-          [...description.trim()].length > 300
-            ? "This is longer than 300 characters. Shorten it."
-            : showHidden(description) !== description
-              ? `There are hidden signs in this sentence: ${showHidden(description)}`
-              : undefined
+          limits.description ??
+          (showHidden(description) !== description
+            ? `There are hidden signs in this sentence: ${showHidden(description)}`
+            : undefined)
         }
         autoComplete="off"
         required
@@ -217,6 +218,7 @@ function Review(props: SkillProps & Picked) {
           </ul>
         </Note>
       )}
+      {limits.all && <SkillTotal problem={limits.all} />}
       <Note>{agentTextWarning}</Note>
       {known && !known.archived && (
         <Note>
@@ -234,7 +236,9 @@ function Review(props: SkillProps & Picked) {
         <Button
           type="submit"
           kind="main"
-          aria-disabled={busy || !!nameError || unread.length > 0}
+          aria-disabled={
+            busy || !!nameError || limits.invalid || unread.length > 0
+          }
         >
           {known && !known.archived ? "Save new version" : "Save skill"}
         </Button>

@@ -745,3 +745,21 @@ test("Show more focuses the next ticket and Back keeps the list open", {
   await expect(main(ana)).toContainText("51 of 51 tickets");
   await expect(next).toContainText("PAY-1");
 });
+
+test("ticket lengths appear while typing", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await title(ana).fill("🙂".repeat(201));
+  await description(ana).fill("x".repeat(10_001));
+  await expect(title(ana)).toHaveAccessibleDescription(/201 characters/);
+  await expect(description(ana)).toHaveAccessibleDescription(
+    /10,001 characters/,
+  );
+  await expect(ana.page.getByRole("alert").first()).toHaveAttribute(
+    "aria-relevant",
+    "additions",
+  );
+  await title(ana).press("End");
+  await title(ana).press("x");
+  await expect(title(ana)).toHaveAccessibleDescription(/202 characters/);
+});
