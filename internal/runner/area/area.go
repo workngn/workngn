@@ -114,7 +114,11 @@ func (k Kind) Around(home, path string, args []string) (string, []string, error)
 	if k != Light {
 		return "", nil, ErrOpen
 	}
-	rules, err := local.light(home)
+	running, err := os.Executable()
+	if err != nil {
+		return "", nil, err
+	}
+	rules, err := local.light(home, running)
 	if err != nil {
 		return "", nil, err
 	}
@@ -128,7 +132,8 @@ func (k Kind) Around(home, path string, args []string) (string, []string, error)
 const sandbox = "/usr/bin/sandbox-exec" // part of macOS
 
 // light are the rules of the light area, in the language of macOS's own sandbox. Of two rules with a filter, the later one counts.
-func (l Local) light(home string) (string, error) {
+// running is the program that starts it, the runner.
+func (l Local) light(home, running string) (string, error) {
 	home, err := filepath.EvalSymlinks(home)
 	if err != nil {
 		return "", err
@@ -139,6 +144,7 @@ func (l Local) light(home string) (string, error) {
 	}
 	own := append(keyplaces.OurOwn(home), l.Folders...)
 	makeAbove(home, slices.Concat(own, later))
+	later = append(later, ourPrograms([]string{"/Applications", filepath.Join(home, "Applications")}, running)...)
 	var shut, unchanged, above []string
 	closed := func(way string) {
 		// Whoever can move a folder above it finds everything under a name that no rule knows.
@@ -169,24 +175,25 @@ func (l Local) light(home string) (string, error) {
 		// Other programs would do it for them, outside of the area.
 		"(deny appleevent-send job-creation lsopen mach-priv-task-port)",
 		"(deny signal)", "(allow signal (target same-sandbox))"}
+	// Whoever lays a disk or a disk image over a folder replaces what is in it, and writes no file there. That is "file-mount".
 	for _, folder := range above {
 		if err := plain(folder); err != nil {
 			return "", err
 		}
-		rules = append(rules, fmt.Sprintf(`(deny file-write* (literal "%s"))`, folder))
+		rules = append(rules, fmt.Sprintf(`(deny file-write* file-mount (literal "%s"))`, folder))
 	}
 	for _, place := range shut {
 		if err := plain(place); err != nil {
 			return "", err
 		}
-		rules = append(rules, fmt.Sprintf(`(deny file-read* file-write* (subpath "%s"))`, place),
+		rules = append(rules, fmt.Sprintf(`(deny file-read* file-write* file-mount (subpath "%s"))`, place),
 			fmt.Sprintf(`(deny network-outbound (remote unix-socket (subpath "%s")))`, place))
 	}
 	for _, place := range unchanged {
 		if err := plain(place); err != nil {
 			return "", err
 		}
-		rules = append(rules, fmt.Sprintf(`(deny file-write* (subpath "%s"))`, place))
+		rules = append(rules, fmt.Sprintf(`(deny file-write* file-mount (subpath "%s"))`, place))
 	}
 	for _, place := range containers {
 		where := filepath.Join(home, filepath.FromSlash(place))
@@ -200,6 +207,30 @@ func (l Local) light(home string) (string, error) {
 	}
 	rules = append(rules, containerRules)
 	return strings.Join(append(rules, l.PortRules()), "\n"), nil
+}
+
+// ourPrograms returns the desktop apps in these folders, and what runs now: its whole app, wherever that lies, or only
+// the file if it's in none, because its folder can be one for all programs. They read what the light area closes.
+func ourPrograms(folders []string, running string) (all []string) {
+	for _, folder := range folders {
+		entries, _ := os.ReadDir(folder) // often there is none at home
+		for _, entry := range entries {
+			if name := entry.Name(); strings.HasPrefix(name, "Workngn") && strings.HasSuffix(name, ".app") {
+				all = append(all, filepath.Join(folder, name))
+			}
+		}
+	}
+	ways, _ := waysTo(running)
+	for _, way := range ways {
+		whole := way
+		for up := way; up != "/" && up != "."; up = filepath.Dir(up) {
+			if strings.HasSuffix(up, ".app") {
+				whole = up
+			}
+		}
+		all = append(all, whole)
+	}
+	return all
 }
 
 // waysTo returns the place, and where it leads if it's a link, step by step. Whoever keeps the settings of their

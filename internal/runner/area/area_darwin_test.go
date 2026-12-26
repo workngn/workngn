@@ -143,6 +143,139 @@ func TestLightClosesWhatRunsLater(t *testing.T) {
 	}
 }
 
+// Nobody in the area changes the app or the runner, wherever they lie. Everything here works without it.
+func TestLightKeepsOurPrograms(t *testing.T) {
+	t.Parallel()
+	for name, one := range map[string]struct {
+		script string
+		open   bool
+	}{
+		"write over the runner":         {`echo x > "$H/My Tools/Workngn.app/Contents/MacOS/runner"`, false},
+		"write over the server":         {`echo x > "$H/My Tools/Workngn.app/Contents/MacOS/server"`, false},
+		"through the link":              {`echo x > "$H/link/Workngn.app/Contents/MacOS/server"`, false},
+		"add a file to it":              {`echo x > "$H/My Tools/Workngn.app/Contents/new"`, false},
+		"replace a program in it":       {`echo x > "$H/new" && mv "$H/new" "$H/My Tools/Workngn.app/Contents/MacOS/server"`, false},
+		"move it away":                  {`mv "$H/My Tools/Workngn.app" "$H/My Tools/Old.app"`, false},
+		"move the folder above it":      {`mv "$H/My Tools" "$H/Other"`, false},
+		"replace the link to it":        {`rm "$H/link"`, false},
+		"remove it":                     {`rm -r "$H/My Tools/Workngn.app"`, false},
+		"another one of ours":           {`echo x > "$H/Applications/Workngn Beta.app/Contents/MacOS/server"`, false},
+		"read it":                       {`cat "$H/My Tools/Workngn.app/Contents/MacOS/server"`, true},
+		"start it":                      {`"$H/My Tools/Workngn.app/Contents/MacOS/server"`, true},
+		"a file beside it":              {`echo x > "$H/My Tools/other"`, true},
+		"another app":                   {`echo x > "$H/Applications/Other.app/x" && mkdir "$H/Applications/New.app"`, true},
+		"the runner without an app":     {`echo x > "$H/bin/runner"`, false},
+		"move the runner":               {`mv "$H/bin/runner" "$H/bin/old"`, false},
+		"another program in its folder": {`echo x > "$H/bin/tool" && mv "$H/bin/tool" "$H/bin/tool-2"`, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			for _, inside := range []bool{false, true} {
+				home := areatest.Home(t, 9)
+				for _, file := range []string{"My Tools/Workngn.app/Contents/MacOS/runner", "My Tools/Workngn.app/Contents/MacOS/server", "Applications/Workngn Beta.app/Contents/MacOS/server", "Applications/Other.app/x", "bin/runner"} {
+					path := filepath.Join(home, file)
+					if err := errors.Join(os.MkdirAll(filepath.Dir(path), 0o700), os.WriteFile(path, []byte("#!/bin/sh\n"), 0o700)); err != nil {
+						t.Fatal(err)
+					}
+				}
+				if err := os.Symlink("My Tools", filepath.Join(home, "link")); err != nil {
+					t.Fatal(err)
+				}
+				running := filepath.Join(home, "link/Workngn.app/Contents/MacOS/runner")
+				if strings.Contains(one.script, "$H/bin/") {
+					running = filepath.Join(home, "bin/runner")
+				}
+				words := []string{"/bin/sh", "-c", one.script}
+				if inside {
+					local, err := area.Find(home)
+					if err != nil {
+						t.Fatal(err)
+					}
+					rules, err := local.LightRules(home, running)
+					if err != nil {
+						t.Fatal(err)
+					}
+					words = append([]string{"/usr/bin/sandbox-exec", "-p", rules}, words...)
+				}
+				command := exec.Command(words[0], words[1:]...)
+				command.Env = []string{"PATH=/usr/bin:/bin", "H=" + home}
+				if out, err := command.CombinedOutput(); (err == nil) != (one.open || !inside) {
+					t.Errorf("in the area %v: %v, %s", inside, err, out)
+				}
+			}
+		})
+	}
+}
+
+// A disk that lies over a folder replaces what is in it, without a change to any file there.
+func TestLightLaysNoDiskOverOurPrograms(t *testing.T) {
+	t.Parallel()
+	from, image := t.TempDir(), filepath.Join(t.TempDir(), "x.dmg")
+	if err := os.WriteFile(filepath.Join(from, "server"), []byte("theirs"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command("/usr/bin/hdiutil", "create", "-quiet", "-srcfolder", from, image).CombinedOutput(); err != nil {
+		t.Fatalf("%v, %s", err, out)
+	}
+	const attach, detach = `/usr/bin/hdiutil attach -quiet -nobrowse -mountpoint "$A" "$I"`, `/usr/bin/hdiutil detach -force "$1"`
+	for name, one := range map[string]struct {
+		script, over, away string
+		open               bool
+	}{
+		"an image":            {attach, "Applications/Workngn.app", detach, false},
+		"directly":            {`/sbin/mount -t devfs devfs "$A"`, "Applications/Workngn.app", `/sbin/umount -f "$1"`, false},
+		"the folder above it": {attach, "Applications", detach, false},
+		"what starts later":   {attach, "Library/LaunchAgents", detach, false},
+		"another folder":      {attach, "work", detach, true},
+	} {
+		for _, inside := range []bool{false, true} {
+			home, err := filepath.EvalSymlinks(areatest.Home(t, 9))
+			if err != nil {
+				t.Fatal(err)
+			}
+			over := filepath.Join(home, one.over)
+			server := filepath.Join(over, "server")
+			if err := errors.Join(os.MkdirAll(filepath.Join(home, "Applications/Workngn.app"), 0o700), os.MkdirAll(over, 0o700), os.WriteFile(server, []byte("ours"), 0o700)); err != nil {
+				t.Fatal(err)
+			}
+			program, arguments := "/bin/sh", []string{"-c", one.script}
+			if inside {
+				if program, arguments, err = area.Light.Around(home, program, arguments); err != nil {
+					t.Fatal(err)
+				}
+			}
+			command := exec.Command(program, arguments...)
+			command.Env = []string{"PATH=/usr/bin:/bin:/usr/sbin:/sbin", "A=" + over, "I=" + image}
+			out, _ := command.CombinedOutput()
+			now, _ := os.ReadFile(server)
+			if string(now) != "ours" { // it has to go before the folder can
+				if out, err := exec.Command("/bin/sh", "-c", one.away, "sh", over).CombinedOutput(); err != nil {
+					t.Errorf("take it away: %v, %s", err, out)
+				}
+			}
+			if (string(now) == "ours") != (inside && !one.open) {
+				t.Errorf("%s, in the area %v: %q, %s", name, inside, now, out)
+			}
+		}
+	}
+}
+
+// The real way there knows which program runs.
+func TestLightKeepsTheRunningProgram(t *testing.T) {
+	t.Parallel()
+	running, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	program, arguments, err := area.Light.Around(areatest.Home(t, 9), "/usr/bin/touch", []string{running})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out, err := exec.Command(program, arguments...).CombinedOutput(); err == nil || !strings.Contains(string(out), "not permitted") {
+		t.Errorf("%v, %s", err, out)
+	}
+}
+
 func TestWhy(t *testing.T) {
 	t.Parallel()
 	alone, beside := t.TempDir(), areatest.Home(t, 9)
