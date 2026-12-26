@@ -38,6 +38,7 @@ jobs:
     permissions:
       contents: read
       checks: read # whether exactly this commit is green
+      actions: read # whether a night has checked it
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -285,7 +286,7 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write # the draft
-      actions: write # deleting the files of this run
+      actions: write # deleting the files of this run, and reading how the night went
       checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -322,6 +323,7 @@ jobs:
       contents: read
       packages: write
       checks: read
+      actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -35,6 +35,12 @@ case "$1 $2" in
 "release view") echo "${IS_DRAFT:-false}" ;;
 "release create") while [ $# -gt 0 ]; do [ "$1" != --notes-file ] || cat "$2" >>"$ASKED"; shift; done ;;
 "api repos/workngn/workngn/commits/$(git rev-parse v0.1.0^{commit})/check-runs?"*) echo "${CHECK-success}" ;;
+"api repos/workngn/workngn/actions/workflows/nightly.yml/runs?head_sha=$(git rev-parse v0.1.0^{commit})&"*)
+	case "$2" in *status=success*) only='select(.conclusion == "success")' ;; *) only=. ;; esac
+	jq -nc "{workflow_runs: [$NIGHT | $only]}" ;;
+"api repos/workngn/workngn/actions/runs/7/jobs?"*) echo "{\"jobs\":[$JOBS]}" ;;
+"api repos/workngn/workngn/collaborators/owner/permission") echo '{"permission":"admin"}' ;;
+"api repos/workngn/workngn/collaborators/"*) echo '{"permission":"write"}' ;;
 "release download") cp "$RELEASE"/SHA256SUMS "$RELEASE"/workngn-image-* "$5" ;;
 esac
 `)
@@ -117,7 +123,7 @@ func (s *releaseSteps) run(settings []string, args ...string) (said, asked strin
 	command := exec.Command("bash", append([]string{script}, args...)...)
 	command.Dir = s.folder
 	command.Env = append(os.Environ(), "PATH="+filepath.Join(s.folder, "bin")+":"+os.Getenv("PATH"), "ASKED="+record, "RELEASE="+s.files,
-		"GITHUB_REPOSITORY=workngn/workngn", "GITHUB_ACTOR=owner", "GH_TOKEN=pretend-token", "GITHUB_ACTIONS=", "DRAFTS=", "TAGS=", "REGISTRY_SAYS=", "SIGN_MAC=", "GITHUB_OUTPUT=", "GITHUB_STEP_SUMMARY=")
+		"GITHUB_REPOSITORY=workngn/workngn", "GITHUB_SHA=unused", "JOBS=", `NIGHT={"event":"schedule","conclusion":"success"}`, "GITHUB_ACTOR=owner", "GH_TOKEN=pretend-token", "GITHUB_ACTIONS=", "DRAFTS=", "TAGS=", "REGISTRY_SAYS=", "SIGN_MAC=", "GITHUB_OUTPUT=", "GITHUB_STEP_SUMMARY=")
 	command.Env = append(command.Env, settings...)
 	out, err := command.CombinedOutput()
 	was, _ := os.ReadFile(record)
@@ -138,6 +144,44 @@ func TestReleaseRefusesWrongTags(t *testing.T) {
 	for result, want := range map[string]string{"failure": "isn't green", "cancelled": "isn't green", "still running": "isn't green", "": "isn't green", "missing": "--ref v0.1.0"} {
 		if said, _, ok := s.run([]string{"CHECK=" + result}, "check", "v0.1.0"); ok || !strings.Contains(said, want) {
 			t.Errorf("a version from a commit whose check is %q: %v %s", result, ok, said)
+		}
+	}
+}
+
+// "All checks" is green in each of these. It leaves out much of the desktop app, so only a whole night makes a version.
+func TestReleaseNeedsANight(t *testing.T) {
+	s := newReleaseSteps(t)
+	const (
+		start = "gh workflow run nightly.yml --ref v0.1.0"
+		again = "gh run rerun 7 --failed"
+		noMac = `{"name":"Everything / Mac app / Mac with apple","conclusion":"cancelled","runner_id":0,"steps":[]}`
+		all   = `{"name":"Everything / All checks","conclusion":"failure","runner_id":5,"steps":[{}]},{"name":"Put the release together","conclusion":"skipped","runner_id":0,"steps":[]}`
+	)
+	night := func(event, who, conclusion string) string {
+		return fmt.Sprintf(`NIGHT={"id":7,"event":%q,"triggering_actor":{"login":%q},"conclusion":%s,"html_url":"https://example.com/7"}`, event, who, conclusion)
+	}
+	for name, test := range map[string]struct {
+		night, jobs string
+		want        []string // nothing means that it passes
+	}{
+		"the clock":           {night("schedule", "somebody", `"success"`), "", nil},
+		"an admin":            {night("workflow_dispatch", "owner", `"success"`), "", nil},
+		"none":                {"NIGHT=empty", "", []string{"no \"Nightly\" has checked", start}},
+		"somebody else":       {night("workflow_dispatch", "somebody", `"success"`), "", []string{"only if the clock or an admin", start}},
+		"still running":       {night("schedule", "owner", "null"), "", []string{"still checking"}},
+		"only a missing Mac":  {night("schedule", "owner", `"failure"`), noMac + "," + all, []string{"didn't get a Mac", "doesn't count", again}},
+		"also a red test":     {night("schedule", "owner", `"failure"`), noMac + `,{"name":"Go tests","conclusion":"failure","runner_id":4,"steps":[{}]},` + all, []string{"didn't pass (Go tests, no Mac)", "repair it on main", again}},
+		"a Mac that was red":  {night("schedule", "owner", `"failure"`), strings.Replace(noMac, `0,"steps":[]`, `3,"steps":[{}]`, 1) + "," + all, []string{"didn't pass (Everything / Mac app", again}},
+		"stopped by a person": {night("schedule", "owner", `"cancelled"`), "", []string{"didn't pass: https://example.com/7"}},
+	} {
+		said, _, ok := s.run([]string{test.night, "JOBS=" + test.jobs}, "check", "v0.1.0")
+		if ok != (test.want == nil) {
+			t.Errorf("%s: %v %s", name, ok, said)
+		}
+		for _, want := range test.want {
+			if !strings.Contains(said, want) {
+				t.Errorf("%s doesn't say %q: %s", name, want, said)
+			}
 		}
 	}
 }

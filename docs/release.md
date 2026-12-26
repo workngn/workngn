@@ -4,13 +4,18 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
 
 ## Before
 
-1. Everything for the version is on `main`, and "All checks" is green on exactly the commit that you choose. A green pull request isn't enough, because most of them run only the tests that fit their change. `main` runs all of them. After several merges in a row, most commits have no check of their own, because a newer one overtook them. This prints the newest one that has:
+1. Everything for the version is on `main`, and a whole "Nightly" is green on exactly the commit that you choose. "All checks" alone isn't enough, because after a merge it leaves out much of the desktop app. This prints the newest commit that has passed a night:
 
    ```bash
-   gh run list --repo workngn/workngn --workflow check.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha'
+   gh run list --repo workngn/workngn --workflow nightly.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha'
    ```
 
-   Is something newer missing in it? Merge nothing for a while, and start "Check" by hand under [Actions](https://github.com/workngn/workngn/actions), on `main`. The release refuses a commit without a green check, and says how to start one.
+   - **Is something newer missing in it?** Merge nothing for a while. An admin then starts [Nightly](https://github.com/workngn/workngn/actions/workflows/nightly.yml) by hand on `main`. If somebody else starts it, it doesn't count.
+   - **Is it red only because GitHub had no free Mac?** Then nobody has tried the Mac app, so it doesn't count. An admin presses "Re-run failed jobs" on that run, and the rest stays green.
+   - **"All checks" has to be green on this commit too.** After several merges in a row, most commits have none of their own, because a newer one overtook them. Start [Check](https://github.com/workngn/workngn/actions/workflows/check.yml) by hand on `main`.
+   - **Start [Desktop app](https://github.com/workngn/workngn/actions/workflows/desktop.yml) by hand on it as well,** and wait until it's green. Only this run attacks the running app on a Mac, and tries Workngn on one computer, without a server of a team. The release doesn't ask for it. After a change of the app's window, also run `desktop/check.sh front` on a Mac. It takes the screen for some seconds.
+
+   The release refuses a commit without a green night or a green check, and says what to do.
 2. `version` in `desktop/tauri.conf.json` and `desktop/Cargo.toml` is the new number, such as `0.1.0`.
 3. [deploy/notes.md](../deploy/notes.md) says what this version can't do. A line with `<!-- only in a trial -->` names something that is still missing. The change that adds it also takes out the line, and corrects the file of the next version in [docs/releases](releases/README.md) if that says the same. Until none is left, only trials and betas can be made, and `scripts/release.sh` stops for the version itself.
 4. The file `0.1.0.md` in [docs/releases](releases/README.md) has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. Each of them has worked with the real thing, and not only with a pretend one. Its `date` is the day of the release. Without this file, the next step stops. The website doesn't show it before the release is public.
