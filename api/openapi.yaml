@@ -9193,6 +9193,15 @@ components:
           format: date-time
         tools:
           $ref: "#/components/schemas/ComputerTools"
+        channel:
+          $ref: "#/components/schemas/RunnerChannel"
+
+    RunnerChannel:
+      description: >
+        Only for a runner of Workngn Beta or Canary, whose program has another name, such as
+        workbench-runner-beta. Missing for every other one
+      type: string
+      enum: [beta, canary]
 
     RunnerTools:
       type: object
@@ -10635,6 +10644,8 @@ components:
         computerName:
           description: Empty if the agent has no computer at the moment
           type: string
+        channel:
+          $ref: "#/components/schemas/RunnerChannel"
         needsFolder:
           description: No folder is approved for the project on that computer, so the run would wait
           type: boolean

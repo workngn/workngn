@@ -37,6 +37,7 @@ import { canTalk, DecisionOnTicket } from "./RunDecision";
 import { RunLogView } from "./RunLogView";
 import { RunQuestion } from "./RunQuestion";
 import { RunRequests } from "./RunRequests";
+import { runnerName } from "./runnerName";
 import {
   canWake,
   leftBehind,
@@ -209,7 +210,7 @@ export function TicketRuns(props: Props) {
                       {canWake(run, agent, accountId, computers) && (
                         <>
                           {" "}
-                          <code>workbench-runner run</code>{" "}
+                          <code>{`${runnerName(computers.find((one) => one.id === agent?.computerId))} run`}</code>{" "}
                           <Link to={`${base}/computers`}>See Computers</Link>
                         </>
                       )}

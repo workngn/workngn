@@ -38,10 +38,13 @@ func SourceOf(version string) string {
 	return project + "/tree/v" + version
 }
 
-// Channel is "beta" for a version such as 0.1.0-beta.3, "canary" for one such as 0.1.0-canary.812, and otherwise empty.
-func Channel() string {
+// Channel is the one of this program: "beta", "canary" or empty.
+func Channel() string { return ChannelOf(Version) }
+
+// ChannelOf is "beta" for a version such as 0.1.0-beta.3, "canary" for one such as 0.1.0-canary.812, and otherwise empty.
+func ChannelOf(version string) string {
 	for _, channel := range []string{"beta", "canary"} {
-		if strings.Contains(Version, "-"+channel+".") {
+		if strings.Contains(version, "-"+channel+".") {
 			return channel
 		}
 	}

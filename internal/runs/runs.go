@@ -251,6 +251,7 @@ type Offer struct {
 	AgentName      string
 	OwnerName      string // of the agent and its computer
 	ComputerName   string // empty if the agent has none
+	RunnerVersion  string // on that computer
 	NeedsFolder    bool   // nobody approved a folder for this project on that computer, so it would wait
 	Gets           Text
 	PrivateChannel string   // the one that it may read besides the public ones, if it may look things up
@@ -292,11 +293,11 @@ const archived = `EXISTS (SELECT 1 FROM projects AS p JOIN channels AS c ON c.id
 func offer(ctx context.Context, tx pgx.Tx, workspaceID, projectID, ticketID, agentID, personID string, wish wish) (Offer, error) {
 	o := Offer{Yes: tickets.Yes{AgentID: agentID}}
 	err := tx.QueryRow(ctx, `
-		SELECT a.name, u.name, coalesce(c.id::text, ''), coalesce(c.name, ''), c.id IS NOT NULL AND NOT `+fmt.Sprintf(approved, "c.id", "$2::uuid")+`, a.workspace_tools, a.tool, a.model, a.level,
+		SELECT a.name, u.name, coalesce(c.id::text, ''), coalesce(c.name, ''), coalesce(c.version, ''), c.id IS NOT NULL AND NOT `+fmt.Sprintf(approved, "c.id", "$2::uuid")+`, a.workspace_tools, a.tool, a.model, a.level,
 			coalesce(c.run_minutes, $3), coalesce(c.run_cost, $4)
 		FROM agents AS a JOIN users AS u ON u.id = a.owner_id
 		LEFT JOIN computers AS c ON c.id = a.computer_id AND c.disconnected_at IS NULL
-		WHERE a.id = $1`, agentID, projectID, mostMinutes, mostCost).Scan(&o.AgentName, &o.OwnerName, &o.ComputerID, &o.ComputerName, &o.NeedsFolder, &o.Workspace, &o.Tool, &o.Model, &o.Level, &o.Minutes, &o.Cost)
+		WHERE a.id = $1`, agentID, projectID, mostMinutes, mostCost).Scan(&o.AgentName, &o.OwnerName, &o.ComputerID, &o.ComputerName, &o.RunnerVersion, &o.NeedsFolder, &o.Workspace, &o.Tool, &o.Model, &o.Level, &o.Minutes, &o.Cost)
 	if err != nil {
 		return Offer{}, err
 	}

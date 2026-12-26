@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { AgentFolders } from "./AgentFolders";
@@ -18,7 +24,7 @@ import { AgentUsers } from "./AgentUsers";
 import { AgentWorkspace } from "./AgentWorkspace";
 import type { Agent, Agents } from "./agents";
 import { agentTextWarning } from "./agentTextWarning";
-import { toolNames } from "./computers";
+import { createComputers, toolNames } from "./computers";
 import { archiveAgent } from "./confirmationWords";
 import {
   AgentSign,
@@ -35,11 +41,24 @@ import { FocusHeading } from "./FocusHeading";
 import { levelName, modelName } from "./models";
 import { Loading } from "./NotLoaded";
 import { NotYet } from "./NotYet";
+import { runnerName } from "./runnerName";
 import { goneWords } from "./secrets";
+import { useComputers } from "./TicketRuns";
 
 /** Everything about one agent. Only its owner gets buttons. */
 export function AgentPage(props: AgentProps) {
-  const { api, base, forms, workspace, accountId } = props;
+  const { api, base, forms, workspace, accountId, onSessionEnded } = props;
+  const computerApi = useMemo(
+    () =>
+      createComputers(
+        window.location.origin,
+        workspace.id,
+        accountId,
+        onSessionEnded,
+      ),
+    [workspace.id, accountId, onSessionEnded],
+  );
+  const computers = useComputers(computerApi, props.live);
   const { agentId = "" } = useParams();
   const { typed, busy, problems } = useSyncExternalStore(forms.subscribe, () =>
     forms.read(agentId),
@@ -57,6 +76,9 @@ export function AgentPage(props: AgentProps) {
     if (cameFrom) navigate(".", { replace: true });
   }, [cameFrom, navigate]);
   const agent = result?.ok && result.agents.find((one) => one.id === agentId);
+  const runner = runnerName(
+    computers.find((one) => agent && one.id === agent.computerId),
+  );
 
   function changed(now: Agent) {
     put(now);
@@ -140,6 +162,7 @@ export function AgentPage(props: AgentProps) {
           )}
           <AgentFolders
             {...props}
+            runner={runner}
             key={`${agent.id} ${agent.computerId}`}
             agent={agent}
           />
@@ -153,7 +176,12 @@ export function AgentPage(props: AgentProps) {
           {agent.ownerId === accountId &&
             !agent.archived &&
             agent.tool === "claude" && ( // no other coding tool can use them yet
-              <AgentTools {...props} key={`tools ${agent.id}`} agent={agent} />
+              <AgentTools
+                {...props}
+                key={`tools ${agent.id}`}
+                agent={agent}
+                runner={runner}
+              />
             )}
           <AgentSkills {...props} key={`skills ${agent.id}`} agent={agent} />
           {workspace.agentSecrets &&

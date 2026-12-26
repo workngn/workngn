@@ -135,7 +135,7 @@ func (s server) PreviewTicketRun(w http.ResponseWriter, r *http.Request, _, tick
 	}
 	writeJSON(w, http.StatusOK, api.RunPreview{
 		WorkspaceChannel: private,
-		AgentName:        offer.AgentName, OwnerName: offer.OwnerName, ComputerName: offer.ComputerName, NeedsFolder: offer.NeedsFolder, BlockedBy: blockersToAPI(offer.Blocked), Text: agentText(offer.Gets),
+		AgentName:        offer.AgentName, OwnerName: offer.OwnerName, ComputerName: offer.ComputerName, Channel: channelOf(offer.RunnerVersion), NeedsFolder: offer.NeedsFolder, BlockedBy: blockersToAPI(offer.Blocked), Text: agentText(offer.Gets),
 		Start: start,
 	})
 }

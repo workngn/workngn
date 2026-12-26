@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router";
 import { mayAccept, newestOf, nextOf, resultOf } from "./accept";
 import type { Agent, Agents } from "./agents";
 import { ChangesView } from "./ChangesView";
+import type { Computer, Computers } from "./computers";
 import { ErrorState, Note, RunState } from "./design";
 import type { Live } from "./live";
 import { Loading } from "./NotLoaded";
@@ -10,6 +11,7 @@ import type { Project, ProjectList } from "./projects";
 import { lookOf } from "./questions";
 import { canTalk, hasUnsent, RunDecision } from "./RunDecision";
 import { RunTalk, SentBack, useTalk } from "./RunTalk";
+import { runnerName } from "./runnerName";
 import { runAnchor } from "./runWords";
 import {
   addressOf,
@@ -19,7 +21,7 @@ import {
   TicketNotFound,
   useTicketNews,
 } from "./TicketPages";
-import { useAgents } from "./TicketRuns";
+import { useAgents, useComputers } from "./TicketRuns";
 import type { Run, RunList, Ticket, TicketResult, Tickets } from "./tickets";
 import { newer } from "./tickets";
 import { titleOf } from "./ticketWords";
@@ -33,6 +35,7 @@ type Props = {
   api: Tickets;
   live: Live;
   agentApi: Agents;
+  computerApi: Computers;
   accountId: string;
 };
 
@@ -79,6 +82,7 @@ function ChangesOfRun(props: RunProps) {
   }, [reloadTicket, reloadRuns]);
   useTicketNews(live, project.homeChannelId, reload);
   const agents = useAgents(props.agentApi, live);
+  const computers = useComputers(props.computerApi, live);
   if (!ticketResult) return <Loading />;
   if (!ticketResult.ok && !ticketResult.missing)
     return <LoadProblem message={ticketResult.message} />;
@@ -116,19 +120,21 @@ function ChangesOfRun(props: RunProps) {
       name={name}
       back={back}
       agents={agents}
+      computers={computers}
       onChange={reload}
     />
   );
 }
 
 function ReadRun(
-  props: Omit<RunProps, "ticketId" | "number" | "agentApi"> & {
+  props: Omit<RunProps, "ticketId" | "number" | "agentApi" | "computerApi"> & {
     run: Run;
     runs: Run[]; // of the ticket, the newest first
     ticket: Ticket;
     name: string;
     back: ReactNode;
     agents: Agent[];
+    computers: Computer[];
     onChange: () => void;
   },
 ) {
@@ -190,6 +196,15 @@ function ReadRun(
         branch={work?.saved ? work.branch : ""}
         leftOut={work ? notOnBranch(work) : []}
         talk={talk}
+        // Only its owner reads the command. A run knows the computer by its name.
+        runner={runnerName(
+          props.computers.find(
+            (one) =>
+              one.name === run.computerName &&
+              one.ownerId === accountId &&
+              one.status !== "disconnected",
+          ),
+        )}
         ownersPrefix={
           run.computerOwner?.id === accountId ? props.project.prefix : undefined
         }

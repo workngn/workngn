@@ -75,3 +75,43 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   await runner.run();
   await expect(main(ana)).toContainText(ask);
 });
+
+test("on a computer with Workngn Beta, the commands name its runner", async ({
+  open,
+  newRunner,
+}) => {
+  const { bo } = await startTeam(open);
+  // The runner of these tests is no beta. The server's own tests cover what it says about one.
+  await bo.page.route("**/api/v1/health", async (route) => {
+    const response = await route.fetch();
+    const health = { ...(await response.json()), version: "0.1.0-beta.3" };
+    await route.fulfill({ response, json: health });
+  });
+  await bo.page.route("**/computers", async (route) => {
+    const response = await route.fetch();
+    const { computers } = await response.json();
+    const beta = computers.map((one: object) => ({ ...one, channel: "beta" }));
+    await route.fulfill({ response, json: { computers: beta } });
+  });
+  await link(bo, "All projects").click();
+  await bo.button("Create project").click();
+  await bo.page.getByLabel("Name").fill("Web app");
+  await bo.page.getByLabel("Prefix").fill("APP");
+  await bo.page.getByLabel("Home channel").selectOption("# general");
+  await bo.button("Create project").click();
+  await expect(bo.heading("Web app")).toBeVisible();
+
+  await link(bo, "Computers").click();
+  await link(bo, "Connect a computer").click();
+  await expect(main(bo)).toContainText("workbench-runner-beta connect http");
+  await expect(main(bo)).toContainText(
+    "With Workngn or Workngn Canary, the command begins with workbench-runner or workbench-runner-canary.",
+  );
+  const runner = newRunner();
+  runner.installClaude("pretend"); // without one, the steps say to install it first
+  await connectComputer(bo, runner);
+  await createAgent(bo, "Claude");
+  const approve = main(bo).getByText("workbench-runner-beta allow APP .");
+  await expect(approve).toHaveCount(2); // in the steps, and below the folders
+  await expect(main(bo)).not.toContainText("workbench-runner allow");
+});

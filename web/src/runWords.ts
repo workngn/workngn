@@ -4,6 +4,7 @@ import type { Message } from "./messages";
 import { nameInList } from "./people";
 import { pausedWords } from "./questions";
 import { mustWait } from "./readiness";
+import { runnerName } from "./runnerName";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import type { AgentText, Preview, Run, Status } from "./tickets";
@@ -33,7 +34,7 @@ function limitWords(preview: Preview, ticket: string): string {
       `${ticket} is blocked by ${blockers(preview.blockedBy)}, so it waits. ${goesOn}`,
     );
   if (preview.needsFolder)
-    all.push(folderWords(computerName, ownerName, ticket));
+    all.push(folderWords(computerName, ownerName, ticket, runnerName(preview)));
   return all.join(" ");
 }
 
@@ -115,9 +116,14 @@ export function getsWords({ parts, skills, secrets }: AgentText): string {
 }
 
 /** Why nothing can start yet, and what to do. The prefix comes from the ticket's number. */
-function folderWords(computer: string, owner: string, ticket: string): string {
+function folderWords(
+  computer: string,
+  owner: string,
+  ticket: string,
+  runner: string,
+): string {
   const prefix = ticket.split("-")[0];
-  return `No folder is approved for ${prefix} on ${computer} yet, so it waits. To approve one, ${owner} runs this there: workbench-runner allow ${prefix} <folder>`;
+  return `No folder is approved for ${prefix} on ${computer} yet, so it waits. To approve one, ${owner} runs this there: ${runner} allow ${prefix} <folder>`;
 }
 
 const restart =
@@ -146,7 +152,12 @@ export function runWords(
       if (run.blockedBy)
         return `It waits, because this ticket is blocked by ${blockers(run.blockedBy)}. ${goesOn}`;
       return run.needsFolder && agent
-        ? folderWords(agent.computerName, agent.ownerName, ticket)
+        ? folderWords(
+            agent.computerName,
+            agent.ownerName,
+            ticket,
+            runnerName(computers.find((one) => one.id === agent.computerId)),
+          )
         : waitingWords(run, agent, accountId, computers);
     case "working":
       if (isAway(run, agent)) return awayWords(run, agent, ticket) + notice;

@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"workbench/internal/api"
+	"workbench/internal/buildinfo"
 	"workbench/internal/computers"
 )
 
@@ -67,6 +68,7 @@ func (s server) ListComputers(w http.ResponseWriter, r *http.Request, _ string) 
 		shown := api.Computer{
 			Id: computer.ID, Name: computer.Name, System: computer.System, OwnerId: computer.OwnerID,
 			OwnerName: computer.OwnerName, Status: status, LastSeenAt: computer.LastSeenAt,
+			Channel: channelOf(computer.Version),
 		}
 		if found := computer.Tools; found != nil {
 			shown.Tools = &api.ComputerTools{Git: api.GitState(found.Git), GitVersion: found.GitVersion, Tools: []api.ToolOnComputer{}, CheckedAt: found.CheckedAt}
@@ -77,6 +79,15 @@ func (s server) ListComputers(w http.ResponseWriter, r *http.Request, _ string) 
 		reply.Computers = append(reply.Computers, shown)
 	}
 	writeJSON(w, http.StatusOK, reply)
+}
+
+// channelOf says only if a runner is a beta or a canary. The page needs that for the name in its commands.
+func channelOf(version string) *api.RunnerChannel {
+	channel := api.RunnerChannel(buildinfo.ChannelOf(version))
+	if channel == "" {
+		return nil
+	}
+	return &channel
 }
 
 // DisconnectComputer ends a computer's connection for good.

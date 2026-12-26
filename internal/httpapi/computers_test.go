@@ -51,6 +51,29 @@ func TestComputerJourney(t *testing.T) {
 	ana.newComputer().expect("POST", "/api/v1/runner/pairing", `{"name":"a\nb","system":"macOS","version":"dev"}`, 400, `"invalid_request"`)
 }
 
+// The page needs the name of the runner's program, so it learns the channel, but never the whole version.
+func TestThePageLearnsWhichRunnerAComputerHas(t *testing.T) {
+	t.Parallel()
+	ana, _, acme, general := twoInAcme(t)
+	computer := ana.connected(acme)
+	claude := ana.newAgent(acme, "Claude", computer.id)
+	project := ana.createProject(acme, "APP", strings.TrimPrefix(general, acme+"/channels/"))
+	ticket := acme + "/tickets/" + ana.createTicket(acme+"/projects/"+project, `{"id":"`+newID()+`","title":"Login fails"}`).Id
+	ana.expect("PATCH", ticket, `{"status":"backlog"}`, 200, "") // so that nothing starts
+	ana.expect("PATCH", ticket, `{"agentId":"`+claude.Id+`"}`, 200, "")
+	// The same computer changes its version, and each connection says it anew.
+	for _, step := range [][2]string{{"0.1.0", ""}, {"0.1.0-beta.3", `"channel":"beta"`}, {"0.1.0-canary.812", `"channel":"canary"`}, {"dev", ""}} {
+		version, want := step[0], step[1]
+		computer.online(strings.Replace(hello, `"version":"dev"`, `"version":"`+version+`"`, 1))
+		for _, path := range []string{acme + "/computers", ticket + "/run-preview"} {
+			got := ana.read("GET", path, "")
+			if !strings.HasPrefix(got, "200 ") || !strings.Contains(got, want) || strings.Contains(got, `"channel"`) != (want != "") || strings.Contains(got, `"`+version+`"`) {
+				t.Errorf("%s: %s", version, got)
+			}
+		}
+	}
+}
+
 // Every request in the API description is tried with a computer's key, before and after the yes.
 // And a person's sign-in is tried on every request for computers.
 func TestTheKeyOpensNothingElse(t *testing.T) {
