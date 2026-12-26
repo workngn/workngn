@@ -46,6 +46,7 @@ test("archiving stops even queued runs", () => {
 test("disconnecting stops work and ends folder approvals", () => {
   expect(disconnectComputer("Mac")).toContain("Runs on Mac stop");
   expect(disconnectComputer("Mac")).toContain("folder approvals end");
+  expect(disconnectComputer("Mac")).toContain("stays on Mac");
   expect(disconnectComputer("Mac", "Bo")).toContain("Bo");
 });
 

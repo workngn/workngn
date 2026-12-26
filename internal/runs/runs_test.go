@@ -639,7 +639,7 @@ func TestLostRights(t *testing.T) {
 			}
 			w.quiet(works, 7)
 			w.check()
-			w.expect(works, Interrupted, ConnectionLost)
+			w.expect(works, Interrupted, test.reason)
 		})
 	}
 }
@@ -661,7 +661,7 @@ func TestADisconnectedComputerKeepsItsTime(t *testing.T) {
 	}
 	w.quiet(run, 7)
 	w.check()
-	w.expect(run, Interrupted, ConnectionLost)
+	w.expect(run, Interrupted, ComputerGone)
 }
 
 func TestResultsThatCantBe(t *testing.T) {

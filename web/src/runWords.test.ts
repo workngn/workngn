@@ -397,6 +397,29 @@ test("a run on a computer that is away says so, and when it ends", () => {
   expect(words(works, "offline", "Desk")).toBe("It works on this ticket now.");
 });
 
+test("a run whose computer is gone says where the work is", () => {
+  const works = { ...run, state: "working", computerName: "Laptop" } as Run;
+  const words = (one: Run, status: Agent["status"]) =>
+    runWords(one, { ...agent, status }, "APP-12", "me", []);
+  const out = { ...works, reason: "computer-gone" };
+  expect(words({ ...out, stopping: true }, "needs_computer")).toMatch(
+    /because Laptop was disconnected\. This run ends after about 6 minutes/,
+  );
+  expect(words({ ...out, state: "interrupted" }, "needs_computer")).toMatch(
+    /because Laptop was disconnected\. .* still there.*workbench-runner copies$/,
+  );
+
+  const lost = { ...works, state: "interrupted", reason: "connection-lost" };
+  expect(words(lost as Run, "offline")).toMatch(
+    /still there\. It shows here when Laptop is back/,
+  );
+  // Back again, or with its work on the page, nothing has to be found any more.
+  const short = "The connection to its computer was gone for too long.";
+  expect(words(lost as Run, "online")).toBe(short);
+  const work = { branch: "agent/APP-12-1" } as Run["work"];
+  expect(words({ ...lost, work } as Run, "offline")).toBe(short);
+});
+
 test("after its agent was archived, a run says how another one can take over", () => {
   const over = { ...run, state: "interrupted" } as Run;
   const gone = { ...agent, archived: true };
