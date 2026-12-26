@@ -28,6 +28,7 @@ type channel struct {
 	reports  int      // how often it reported
 	halt     string   // the question that must stop
 	old      bool     // it knows nothing of questions
+	refused  []api.ChatAnswerResult
 	got      []api.ChatAnswerResult
 }
 
@@ -39,6 +40,11 @@ func (c *channel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	answers := strings.HasPrefix(path, "answers/")
 	switch {
 	case answers && c.away:
+		if strings.HasSuffix(path, "/end") {
+			var body api.ChatAnswerResult
+			json.Unmarshal(text, &body)
+			c.refused = append(c.refused, body)
+		}
 		problem(w, 500, api.ServerError, "No.")
 	case answers && c.old:
 		problem(w, 404, api.NotFound, "No.")
@@ -169,7 +175,11 @@ func TestAnAnswerIsStopped(t *testing.T) {
 			c.until(t, "it's in work", func() bool { return len(c.reported) > 0 })
 			c.set(func() { test.change(c, func() { allowed = nil }) })
 			if name == "no server" {
-				<-ended // the runner gives up without the server
+				select {
+				case <-ended:
+				case <-time.After(patient):
+					t.Fatal("the runner did not give up without the server")
+				}
 				c.set(func() { c.away = false })
 			}
 			c.until(t, "the server hears the end", func() bool { return len(c.got) == 1 })
@@ -191,15 +201,37 @@ func TestANoWhileTheAnswerWaits(t *testing.T) {
 			answer, _, end := aChannel(t, c, func(w *worker) {
 				w.chat.projects = func() ([]string, error) { c.mu.Lock(); defer c.mu.Unlock(); return allowed, nil }
 				if atTheEnd {
-					w.pause = func() <-chan time.Time { return time.After(time.Second) }
+					// Hold the next retry so only shutdown can deliver the result.
+					pause := w.pause
+					w.pause = func() <-chan time.Time {
+						c.mu.Lock()
+						defer c.mu.Unlock()
+						if len(c.refused) > 0 {
+							return nil
+						}
+						return pause()
+					}
 				}
 			})
 			c.until(t, "it's in work", func() bool { return len(c.reported) > 0 })
 			c.set(func() { c.away = true })
-			answer <- "Code of the project"
-			time.Sleep(200 * time.Millisecond)
-			c.set(func() { allowed = nil })
-			time.Sleep(200 * time.Millisecond) // what was sent just before the no has arrived, and was refused
+			select {
+			case answer <- "Code of the project":
+			case <-time.After(patient):
+				t.Fatal("the agent never accepted the answer")
+			}
+			c.until(t, "the server refuses the finished answer", func() bool { return len(c.refused) > 0 })
+			c.set(func() {
+				if c.refused[0].Text != "Code of the project" {
+					t.Error("no answer before the rules changed")
+				}
+				allowed = nil
+			})
+			if !atTheEnd {
+				c.until(t, "the runner withdraws the answer", func() bool {
+					return c.refused[len(c.refused)-1].Reason == "off"
+				})
+			}
 			c.set(func() { c.away = false })
 			if atTheEnd {
 				end()

@@ -10,11 +10,14 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"workbench/internal/runner/testenv"
 )
 
 // The desktop app crashes, so both pipes close at once. The runner still tells the server no, and
 // ends by itself.
 func TestTheAppCrashes(t *testing.T) {
+	testenv.Need(t, "go")
 	answers := make(chan string, 10)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		text, _ := io.ReadAll(r.Body)

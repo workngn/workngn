@@ -24,6 +24,7 @@ import (
 
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/srt"
+	"workbench/internal/runner/testenv"
 	"workbench/internal/runner/tool"
 )
 
@@ -74,7 +75,7 @@ func TestMain(m *testing.M) {
 	if err := pretendPrograms(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 	} else {
-		code = m.Run()
+		code = testenv.Run(m)
 		os.RemoveAll(pretends)
 		answers.Close()
 	}

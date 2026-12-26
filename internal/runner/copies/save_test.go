@@ -237,7 +237,7 @@ func TestVeryDeepFolders(t *testing.T) {
 	// With this first name, the path of one of the folders is as long as it can be. One letter more
 	// anywhere above it, and nobody could look into it.
 	first := strings.Repeat("0", (longest-len(made.Folder)-2)%201+1)
-	cmd := exec.Command("sh", "-c", `n=$(printf '%0200d' 0); mkdir $0 && cd $0 && for i in $(seq 30); do mkdir $n && cd -P $n 2>/dev/null || break; done; echo x > deep`, first)
+	cmd := exec.Command("sh", "-c", `n=$(printf '%0200d' 0); mkdir "$0" && cd "$0" && for i in $(seq 30); do mkdir $n && cd -P $n 2>/dev/null || break; done; echo x > deep`, first)
 	cmd.Dir = made.Folder
 	cmd.Run()
 	result := w.save()

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -181,7 +182,7 @@ func TestTheAppHearsWhyItEnded(t *testing.T) {
 			w.startApp(t, "connect")
 		}},
 		"no server": {"error", func(t *testing.T, w *session) {
-			w.server.set(func(s *fakeServer) { s.address = "http://127.0.0.1:1" })
+			w.runner.transport.(*http.Transport).DialContext = func(context.Context, string, string) (net.Conn, error) { return nil, errors.New("no server") }
 			w.startApp(t, "connect")
 		}},
 	} {

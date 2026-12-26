@@ -138,7 +138,7 @@ func TestDisconnect(t *testing.T) {
 		w := connected(t)
 		w.run(t) // another window is online
 		w.waitFor("Online. Keep")
-		time.Sleep(3 * quick.Beat) // it stays online, however long this takes
+		w.server.waitCount(t, "beat", 3)
 		w.server.set(func(s *fakeServer) { s.live = test.live })
 		if err := w.runner.Disconnect(t.Context()); err != nil || !strings.Contains(w.text(), test.want) {
 			t.Errorf("%s: %v %s", name, err, w.text())

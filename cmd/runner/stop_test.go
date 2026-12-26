@@ -4,6 +4,7 @@ package main
 
 import (
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -52,7 +53,7 @@ func TestAStopDuringTheStartCounts(t *testing.T) {
 		if how := program.ProcessState.Sys().(syscall.WaitStatus); !how.Signaled() || how.Signal() != syscall.SIGINT {
 			t.Error("it ended in another way:", program.ProcessState)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(30 * time.Second):
 		program.Process.Kill()
 		<-ended
 		t.Error("the stop was lost")
@@ -68,11 +69,30 @@ func TestTheTerminalCloses(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, goesOn := range []bool{false, true} {
-		asked, stop := make(chan struct{}, 10), make(chan struct{})
-		server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
-			asked <- struct{}{}
-			<-stop
+		asked, reply, again := make(chan struct{}, 1), make(chan struct{}), make(chan struct{}, 1)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			io.Copy(io.Discard, r.Body)
+			if r.Method == "GET" {
+				select {
+				case again <- struct{}{}:
+				case <-r.Context().Done():
+				}
+				io.WriteString(w, `{"asked":null}`)
+				return
+			}
+			select {
+			case asked <- struct{}{}:
+			case <-r.Context().Done():
+				return
+			}
+			select {
+			case <-reply:
+				w.WriteHeader(http.StatusCreated)
+				io.WriteString(w, `{"code":"BKTM-WRZD","secondsLeft":600}`)
+			case <-r.Context().Done():
+			}
 		}))
+		t.Cleanup(server.Close)
 		words := []string{self, "connect", server.URL}
 		if goesOn {
 			words = append([]string{"nohup"}, words...)
@@ -82,23 +102,44 @@ func TestTheTerminalCloses(t *testing.T) {
 		if err := program.Start(); err != nil {
 			t.Fatal(err)
 		}
-		<-asked
-		program.Process.Signal(syscall.SIGHUP)
 		ended := make(chan struct{})
 		go func() { program.Wait(); close(ended) }()
+		t.Cleanup(func() { program.Process.Kill(); <-ended })
+		select {
+		case <-asked:
+		case <-ended:
+			t.Fatalf("runner exited before pairing: %v", program.ProcessState)
+		case <-time.After(30 * time.Second):
+			t.Fatal("no pairing request")
+		}
+		if err := program.Process.Signal(syscall.SIGHUP); err != nil {
+			t.Fatal(err)
+		}
+		// Only a runner that survived SIGHUP can poll for the pairing.
+		if goesOn {
+			close(reply)
+			// The first poll may race the signal. Require the next one too.
+			select {
+			case <-again:
+			case <-ended:
+				t.Fatalf("nohup runner stopped after SIGHUP: %v", program.ProcessState)
+			case <-time.After(30 * time.Second):
+				t.Fatal("no first poll after SIGHUP")
+			}
+		}
 		select {
 		case <-ended:
 			if how := program.ProcessState.Sys().(syscall.WaitStatus); goesOn || how.Signaled() {
 				t.Errorf("nohup: %v, and it ended: %v", goesOn, program.ProcessState)
 			}
-		case <-time.After(2 * time.Second):
+		case <-again:
 			if !goesOn {
 				t.Error("it goes on without a window")
 			}
-			program.Process.Kill()
-			<-ended
+		case <-time.After(30 * time.Second):
+			t.Fatalf("nohup=%v: neither another pairing request nor an exit after SIGHUP", goesOn)
 		}
-		close(stop)
-		server.Close()
+		program.Process.Kill()
+		<-ended
 	}
 }

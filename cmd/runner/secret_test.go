@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -26,6 +27,7 @@ import (
 	"workbench/internal/httpapi"
 	"workbench/internal/messages"
 	"workbench/internal/projects"
+	"workbench/internal/runner/testenv"
 	"workbench/internal/runs"
 	"workbench/internal/tickets"
 	"workbench/internal/workspaces"
@@ -35,6 +37,7 @@ import (
 // Afterwards the key must be in no log, no output and no list of running programs. The code may
 // only be in the runner's own window. It isn't parallel, because there is only one log.
 func TestTheKeyAndTheCodeStaySecret(t *testing.T) {
+	testenv.Need(t, "go", "ps")
 	var log safeBuffer
 	before := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug})))
@@ -67,11 +70,17 @@ func TestTheKeyAndTheCodeStaySecret(t *testing.T) {
 	home := t.TempDir()
 	var codes []string
 	var programs, windows strings.Builder
+	tools := t.TempDir()
+	for _, name := range []string{"git", "claude", "opencode", "kimi", "codex"} {
+		if err := os.WriteFile(filepath.Join(tools, name), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// connect runs the program until its question, answers, and returns its exit code.
 	connect := func(answer string, beforeAnswer func()) int {
 		var window safeBuffer
 		runner := exec.Command(program, "connect", server.URL)
-		runner.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH")}
+		runner.Env = []string{"HOME=" + home, "PATH=" + tools}
 		runner.Stdout, runner.Stderr = &window, &window
 		keyboard, err := runner.StdinPipe()
 		if err != nil {
@@ -80,7 +89,12 @@ func TestTheKeyAndTheCodeStaySecret(t *testing.T) {
 		if err := runner.Start(); err != nil {
 			t.Fatal(err)
 		}
-		defer runner.Process.Kill()
+		defer func() {
+			if runner.ProcessState == nil {
+				runner.Process.Kill()
+				runner.Wait()
+			}
+		}()
 		waitFor := func(pattern string) string {
 			for start := time.Now(); time.Since(start) < 20*time.Second; time.Sleep(10 * time.Millisecond) {
 				if found := regexp.MustCompile(pattern).FindString(window.String()); found != "" {
@@ -96,7 +110,7 @@ func TestTheKeyAndTheCodeStaySecret(t *testing.T) {
 			t.Fatal(err)
 		}
 		waitFor(`Type yes to continue, or press Enter to cancel: `)
-		list, err := exec.Command("ps", "axeww", "-o", "command").Output() // with their environment
+		list, err := exec.Command("ps", "eww", "-p", strconv.Itoa(runner.Process.Pid), "-o", "command").Output() // only this runner, including its environment
 		if err != nil || !bytes.Contains(list, []byte(program)) {
 			t.Fatalf("the runner isn't in the list of programs: %v", err)
 		}

@@ -12,12 +12,14 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"workbench/internal/runner/process"
+	"workbench/internal/runner/testenv"
 )
 
 // Everything happens in temporary folders, with a home folder of its own. So no test can read or
@@ -27,34 +29,27 @@ func TestMain(m *testing.M) {
 		helper()
 		return
 	}
-	home, err := os.MkdirTemp("", "copies-home-")
-	if err != nil {
-		panic(err)
-	}
-	for _, setting := range os.Environ() {
-		name, _, _ := strings.Cut(setting, "=")
-		if strings.HasPrefix(name, "GIT_") || strings.HasPrefix(name, "XDG_") {
-			os.Unsetenv(name)
-		}
-	}
-	// On macOS, /usr/bin/git looks for the real one each time. Going there directly is much faster.
-	if folder, err := exec.Command("git", "--exec-path").Output(); err == nil {
-		bin := filepath.Join(strings.TrimSpace(string(folder)), "../../bin")
-		if _, err := os.Stat(bin + "/git"); err == nil {
-			os.Setenv("PATH", filepath.Clean(bin)+":"+os.Getenv("PATH"))
-		}
-	}
-	os.Setenv("HOME", home)
-	os.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	// However this is started, only a few tests run at once. Each of them starts many programs, and a
 	// computer has only so many places for them.
 	flag.Parse()
 	if tests := flag.Lookup("test.parallel"); tests.Value.(flag.Getter).Get().(int) > 4 {
 		tests.Value.Set("4")
 	}
-	code := m.Run()
-	os.RemoveAll(home)
-	os.Exit(code)
+	os.Exit(testenv.Run(m, directGit))
+}
+
+// On macOS the system launcher locates Git on every call. Do it once,
+// after installing the private settings.
+func directGit() {
+	if runtime.GOOS != "darwin" {
+		return
+	}
+	if folder, err := exec.Command("git", "--exec-path").Output(); err == nil {
+		bin := filepath.Join(strings.TrimSpace(string(folder)), "../../bin")
+		if _, err := os.Stat(bin + "/git"); err == nil {
+			os.Setenv("PATH", filepath.Clean(bin)+":"+os.Getenv("PATH"))
+		}
+	}
 }
 
 // world is one person's computer: a home folder, a project in it, and our copies.
@@ -69,6 +64,7 @@ type world struct {
 // as it did after the last call of remember, and no trap may have run.
 func newWorld(t *testing.T) *world {
 	t.Helper()
+	testenv.Need(t, "git")
 	root, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +98,7 @@ func (w *world) open() *Copies {
 	if err != nil {
 		w.Fatal(err)
 	}
-	copies.env = append(copies.env, "HOME="+w.home)
+	copies.env = append(copies.env, "HOME="+w.home, "GIT_CONFIG_GLOBAL="+w.home+"/.gitconfig")
 	return copies
 }
 
@@ -197,7 +193,7 @@ func (w *world) gitIn(folder string, args ...string) string {
 func (w *world) tryGit(folder string, args ...string) (string, error) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = folder
-	cmd.Env = append(os.Environ(), "HOME="+w.home, "GIT_OPTIONAL_LOCKS=0", "GIT_TRACE2_EVENT=0")
+	cmd.Env = append(os.Environ(), "HOME="+w.home, "GIT_CONFIG_GLOBAL="+w.home+"/.gitconfig", "GIT_OPTIONAL_LOCKS=0", "GIT_TRACE2_EVENT=0")
 	out, err := cmd.CombinedOutput()
 	return string(out), err
 }

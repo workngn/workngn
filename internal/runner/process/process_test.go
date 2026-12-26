@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"workbench/internal/runner/area"
+	"workbench/internal/runner/testenv"
 )
 
 // The test program also plays the helper, a runner that gets killed, and a program that tries to
@@ -45,7 +46,7 @@ func TestMain(m *testing.M) {
 			playLeaver(os.Args[2])
 		}
 	}
-	os.Exit(m.Run())
+	os.Exit(testenv.Run(m))
 }
 
 // prepareHelper gives a test's helper a small limit of its own, or a full computer.
@@ -82,6 +83,8 @@ func shell(folder, script string) Command {
 
 func start(t *testing.T, c Command) (*Running, *bufio.Scanner) {
 	t.Helper()
+	if c.Path == "/bin/sh" {
+	}
 	r, err := Start(c)
 	if err != nil {
 		t.Fatal(err)
@@ -221,23 +224,41 @@ func TestStop(t *testing.T) {
 func TestForceAgainstManyNewPrograms(t *testing.T) {
 	t.Parallel()
 	folder := t.TempDir()
-	script := `trap '' INT TERM; echo $$; again() { for i in $(seq 20); do sleep 5 & sleep 0.03; done; }; again & again & wait; sleep 5`
+	script := `trap '' INT TERM
+	echo $$
+	again() {
+		i=0
+		while [ "$i" -lt 20 ]; do
+			sleep 5 &
+			i=$((i+1))
+			if [ "$i" = 7 ]; then echo ready; fi
+			sleep 0.03
+		done
+	}
+	again & again & wait; sleep 5`
 	r, lines := start(t, shell(folder, script))
 	root := number(t, lines)
-	time.Sleep(200 * time.Millisecond)
+	ready := make(chan bool, 1)
+	go func() { ready <- lines.Scan() && lines.Text() == "ready" && lines.Scan() && lines.Text() == "ready" }()
+	select {
+	case ok := <-ready:
+		if !ok {
+			t.Fatal("both loops did not start children")
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("waiting for both loops to start children")
+	}
 	r.Kill()
 	if end := r.Wait(); !end.Forced || len(end.Left) > 0 {
 		t.Errorf("end: %+v", end)
 	}
 	gone(t, "the program", root)
-	time.Sleep(100 * time.Millisecond)
 	all, err := table()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, p := range all {
 		if p.Group == root.PID {
-			syscall.Kill(p.PID, syscall.SIGKILL)
 			t.Errorf("%+v still runs", p)
 		}
 	}
@@ -598,8 +619,11 @@ func TestDamagedRecord(t *testing.T) {
 func TestLateReader(t *testing.T) {
 	t.Parallel()
 	r, _ := start(t, shell(t.TempDir(), `i=0; while [ $i -lt 1000 ]; do echo "line $i"; i=$((i+1)); done`))
-	<-r.done
-	time.Sleep(200 * time.Millisecond)
+	select {
+	case <-r.done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the writer did not finish before the late read")
+	}
 	text, _ := io.ReadAll(r.Stdout)
 	if n := strings.Count(string(text), "\n"); n != 1000 {
 		t.Errorf("%d of 1000 lines", n)
@@ -616,8 +640,9 @@ func TestOpenPipe(t *testing.T) {
 	defer write.Close()
 	write.WriteString("last words")
 	o := &output{file: read}
+	// Wake a read in progress. The timer supplies the event under test.
 	time.AfterFunc(100*time.Millisecond, o.ended)
-	done := make(chan string)
+	done := make(chan string, 1)
 	go func() { text, _ := io.ReadAll(o); done <- string(text) }()
 	select {
 	case text := <-done:
@@ -640,9 +665,17 @@ func TestWokenTooEarly(t *testing.T) {
 	write.WriteString("last words")
 	o := &output{file: read}
 	read.SetReadDeadline(time.Now().Add(-time.Second))
+	// Let Read encounter the expired deadline before sending the real wake-up.
 	time.AfterFunc(50*time.Millisecond, o.ended)
-	if text, _ := io.ReadAll(o); string(text) != "last words" {
-		t.Errorf("got %q", text)
+	done := make(chan string, 1)
+	go func() { text, _ := io.ReadAll(o); done <- string(text) }()
+	select {
+	case text := <-done:
+		if text != "last words" {
+			t.Errorf("got %q", text)
+		}
+	case <-time.After(20 * time.Second):
+		t.Fatal("the reader stayed blocked after the early wake-up")
 	}
 }
 

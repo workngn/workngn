@@ -4,12 +4,13 @@ package runner
 
 import (
 	"context"
+	"fmt"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -19,6 +20,25 @@ import (
 	"workbench/internal/runner/opencode/opencodetest"
 	"workbench/internal/runner/tool"
 )
+
+// Reserve a TCP port without listening. A different program cannot answer.
+func silentAddress(t *testing.T) string {
+	t.Helper()
+	fd, err := syscall.Socket(syscall.AF_INET, syscall.SOCK_STREAM, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	syscall.CloseOnExec(fd)
+	t.Cleanup(func() { syscall.Close(fd) })
+	if err := syscall.Bind(fd, &syscall.SockaddrInet4{Addr: [4]byte{127, 0, 0, 1}}); err != nil {
+		t.Fatal(err)
+	}
+	addr, err := syscall.Getsockname(fd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fmt.Sprintf("http://127.0.0.1:%d", addr.(*syscall.SockaddrInet4).Port)
+}
 
 // pretendOpenCode is the agent in these tests. It writes down what it got.
 func pretendOpenCode(t *opencodetest.Turn) {
@@ -66,7 +86,7 @@ func openCodeProject(t *testing.T) (w *session, git func(args ...string) string)
 	model := httptest.NewServer(opencodetest.Model(localModel))
 	t.Cleanup(model.Close)
 	w.runner.Helper = []string{self, HelperCommand}
-	w.runner.find = exec.LookPath
+	w.runner.find = projectPrograms(programs)
 	w.runner.openCodeOn = true
 	if _, err := w.asks(func() error { return w.runner.ChooseOpenCodeAI(t.Context(), model.URL+"/v1/", localModel) }, "yes"); err != nil {
 		t.Fatal(err)
@@ -233,7 +253,9 @@ func TestChoosingAnAIServiceForOpenCode(t *testing.T) {
 	choose := func(address, model string, answers ...string) (string, error) {
 		return w.asks(func() error { return w.runner.ChooseOpenCodeAI(t.Context(), address, model) }, answers...)
 	}
-	const local = "http://127.0.0.1:11434/v1"
+	program := httptest.NewServer(nil)
+	t.Cleanup(program.Close)
+	local := program.URL + "/v1"
 	for _, address := range []string{"https://api.openai.com/v2", "http://ana:hunter2@127.0.0.1/v1", "http://192.168.1.7:11434/v1", "https://example.com/v1", "http://127.0.0.1.example.com/v1", ""} {
 		if _, err := choose(address, "coder"); err == nil || !strings.Contains(err.Error(), "a program on this computer") || strings.Contains(err.Error(), "hunter2") {
 			t.Errorf("%s: %v", address, err)
@@ -245,18 +267,16 @@ func TestChoosingAnAIServiceForOpenCode(t *testing.T) {
 	if _, err := choose(local, "coder", "no"); err == nil || there(w.runner.openCodeAIPath()) {
 		t.Error("the no doesn't count")
 	}
-	if shown, err := choose("http://localhost:11434/v1/", "coder:7b", "yes"); err != nil || !strings.Contains(shown, "one that you trust") {
+	if shown, err := choose(strings.Replace(local, "127.0.0.1", "localhost", 1)+"/", "coder:7b", "yes"); err != nil || !strings.Contains(shown, "one that you trust") {
 		t.Fatal(err, shown)
 	}
 	if now, err := w.runner.openCodeAI(); err != nil || now != (aiService{local, "coder:7b"}) {
 		t.Errorf("%+v %v", now, err)
 	}
-	program := httptest.NewServer(nil)
-	t.Cleanup(program.Close)
 	if shown, err := choose(program.URL, "coder", "no"); err == nil || strings.Contains(shown, "Nothing answers") {
 		t.Error("something answers there", shown)
 	}
-	if shown, err := choose("http://127.0.0.1:1", "coder", "no"); err == nil || !strings.Contains(shown, "Nothing answers") {
+	if shown, err := choose(silentAddress(t), "coder", "no"); err == nil || !strings.Contains(shown, "Nothing answers") {
 		t.Error("nothing answers there", shown)
 	}
 	if shown, err := w.asks(func() error { return w.runner.ShowOpenCodeAI(t.Context()) }); err != nil || !strings.Contains(shown, "coder:7b at "+local) {

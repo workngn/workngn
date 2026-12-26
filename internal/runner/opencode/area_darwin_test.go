@@ -11,6 +11,7 @@ import (
 	"workbench/internal/runner/area"
 	"workbench/internal/runner/area/areatest"
 	"workbench/internal/runner/keyplaces"
+	"workbench/internal/runner/testenv"
 	"workbench/internal/runner/tool"
 )
 
@@ -59,6 +60,7 @@ func TestSandboxRuntimeHolds(t *testing.T) {
 	if library == "" {
 		t.Skip("WORKBENCH_SRT is not set")
 	}
+	testenv.Need(t, "node")
 	node, err := exec.LookPath("node")
 	if err != nil {
 		t.Fatal(err)

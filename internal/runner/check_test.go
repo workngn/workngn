@@ -23,6 +23,7 @@ import (
 	"workbench/internal/runner/kimi/kimitest"
 	"workbench/internal/runner/opencode/opencodetest"
 	"workbench/internal/runner/srt"
+	"workbench/internal/runner/testenv"
 )
 
 // The test program also plays the helper, Git and Claude Code. The name says which, and how it behaves.
@@ -64,7 +65,7 @@ func TestMain(m *testing.M) {
 		os.Exit(1)
 	default:
 		chooseHalf()
-		os.Exit(m.Run())
+		os.Exit(testenv.Run(m))
 	}
 	os.Exit(0)
 }
@@ -90,6 +91,20 @@ func chooseHalf() {
 	if err := flag.Set(how, first); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
+	}
+}
+
+// Only Git comes from PATH. An unrelated installed agent must never answer a check.
+func projectPrograms(folder string) func(string) (string, error) {
+	return func(name string) (string, error) {
+		if name == "git" {
+			return exec.LookPath(name)
+		}
+		path, err := exec.LookPath(filepath.Join(folder, name))
+		if err != nil {
+			return "", exec.ErrNotFound
+		}
+		return path, nil
 	}
 }
 
@@ -132,8 +147,9 @@ func (s *fakeServer) answers() (all []api.RunnerTools) {
 
 // needSystem skips a test where agents can't work, for example on Linux without the two packages.
 func needSystem(t *testing.T) {
+	t.Helper()
 	if err := claude.System(); err != nil {
-		t.Skip(err)
+		t.Skip(err) // also at GitHub, whose computers for these tests have no bubblewrap
 	}
 }
 
@@ -211,7 +227,7 @@ func TestOtherToolsAreOnlyFound(t *testing.T) {
 	w.install(t, "git", "claude")
 	started := filepath.Join(t.TempDir(), "started")
 	codex := filepath.Join(t.TempDir(), "codex")
-	if err := os.WriteFile(codex, []byte("#!/bin/sh\ntouch "+started+"\n"), 0o700); err != nil {
+	if err := os.WriteFile(codex, []byte("#!/bin/sh\n: > \""+started+"\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	others := w.runner.find
@@ -267,18 +283,27 @@ func TestTheServerHearsWhatWasFound(t *testing.T) {
 		s.refuseTools = true
 		s.live = welcome(func(conn *websocket.Conn) {
 			go func() {
-				<-ask
+				select {
+				case <-ask:
+				case <-t.Context().Done():
+					return
+				}
 				conn.Write(t.Context(), websocket.MessageText, []byte(`{"kind":"check"}`))
 			}()
 			go func() {
-				for conn.Write(t.Context(), websocket.MessageText, []byte(`{"kind":"beat"}`)) == nil {
-					time.Sleep(50 * time.Millisecond)
+				beats := time.NewTicker(50 * time.Millisecond)
+				defer beats.Stop()
+				for range beats.C {
+					if conn.Write(t.Context(), websocket.MessageText, []byte(`{"kind":"beat"}`)) != nil {
+						return
+					}
 				}
 			}()
 			for {
 				if _, _, err := conn.Read(t.Context()); err != nil {
 					return
 				}
+				s.set(func(s *fakeServer) { s.counts["beat"]++ })
 			}
 		})
 	})
@@ -286,7 +311,7 @@ func TestTheServerHearsWhatWasFound(t *testing.T) {
 		t.Helper()
 		for start := time.Now(); len(w.server.answers()) < count; time.Sleep(10 * time.Millisecond) {
 			if time.Since(start) > patient {
-				t.Fatalf("only %v", w.server.answers())
+				t.Fatalf("waiting for tool report %d, got %v", count, w.server.answers())
 			}
 		}
 		all := w.server.answers()
@@ -296,13 +321,23 @@ func TestTheServerHearsWhatWasFound(t *testing.T) {
 	if found := wait(2); found.Git != api.GitReady || claudeIn(found).State != api.ToolMissing {
 		t.Errorf("%+v", found)
 	}
-	w.server.set(func(s *fakeServer) { s.refuseTools = false })
-	wait(len(w.server.answers()) + 1)
-	time.Sleep(w.runner.Timing.Silence + 200*time.Millisecond)
-	before := len(w.server.answers())
+	var before int
+	w.server.set(func(s *fakeServer) {
+		s.refuseTools = false
+		before = len(s.tools) + 1
+	})
+	wait(before)
+	// Observe a full retry interval of live traffic after each success.
+	watch := func() {
+		w.server.waitCount(t, "beat", w.server.count("beat")+int(w.runner.Timing.Silence/w.runner.Timing.Beat)+2)
+	}
+	watch()
+	if got := len(w.server.answers()); got != before {
+		t.Fatalf("after success got %d extra retries", got-before)
+	}
 	close(ask)
 	wait(before + 1)
-	time.Sleep(w.runner.Timing.Silence + 200*time.Millisecond)
+	watch()
 	if after := len(w.server.answers()); after != before+1 {
 		t.Errorf("one question, %d answers", after-before)
 	}

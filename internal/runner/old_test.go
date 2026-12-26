@@ -139,17 +139,30 @@ func TestCopiesGoBetweenRuns(t *testing.T) {
 	tidied := make(chan bool, 1000)
 	w.tidy = func(context.Context) { tidied <- w.now != nil || w.memory.Run != "" }
 	stop := working(t, w)
-	a := <-started
+	var a *pretendAgent
+	select {
+	case a = <-started:
+	case <-time.After(patient):
+		t.Fatal("the agent never started")
+	}
 	for len(tidied) > 0 {
 		<-tidied
 	}
-	time.Sleep(50 * time.Millisecond) // ten looks
+	q.mu.Lock()
+	before := q.asked
+	q.mu.Unlock()
+	q.until(t, "ten work reports while the agent runs", func() bool { return q.asked >= before+10 })
 	if len(tidied) > 0 {
 		t.Error("it removes copies while an agent works")
 	}
 	a.finish(tool.Finished)
-	if <-tidied {
-		t.Error("it removes copies too early")
+	select {
+	case early := <-tidied:
+		if early {
+			t.Error("it removes copies too early")
+		}
+	case <-time.After(patient):
+		t.Fatal("no cleanup after the run ended")
 	}
 	stop()
 }

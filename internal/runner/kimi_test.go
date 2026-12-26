@@ -7,7 +7,6 @@ import (
 	"errors"
 	"net/http/httptest"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -72,7 +71,7 @@ func kimiProject(t *testing.T) (w *session, git func(args ...string) string, key
 		t.Fatal(err)
 	}
 	w.runner.Helper = []string{self, HelperCommand}
-	w.runner.find = exec.LookPath
+	w.runner.find = projectPrograms(programs)
 	w.runner.kimiOn, w.runner.kimiKeys, w.runner.kimiAddress = true, keys, company.URL+"/v1"
 	return w, git, keys
 }

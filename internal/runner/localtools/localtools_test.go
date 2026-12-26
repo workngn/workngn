@@ -17,6 +17,7 @@ import (
 	"workbench/internal/connectedtest"
 	"workbench/internal/mcp"
 	"workbench/internal/runner/process"
+	"workbench/internal/runner/testenv"
 )
 
 func TestMain(m *testing.M) {
@@ -27,7 +28,7 @@ func TestMain(m *testing.M) {
 		connectedtest.Program(os.Args[2:])
 		os.Exit(0)
 	}
-	os.Exit(m.Run())
+	os.Exit(testenv.Run(m))
 }
 
 func self(t *testing.T) string {

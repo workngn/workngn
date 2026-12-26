@@ -18,12 +18,14 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/runner/apikey/pretend"
 	"workbench/internal/runner/copies"
+	"workbench/internal/runner/testenv"
 	"workbench/internal/runner/tool"
 )
 
 // An agent wrote the person's key into files. They stay in the folder, and people hear which ones and why.
 // While nobody can read the key, nothing gets onto the branch at all.
 func TestAFileWithTheAPIKeyStaysInTheFolder(t *testing.T) {
+	testenv.Need(t, "git")
 	t.Parallel()
 	place := &pretend.Place{}
 	w := withPlace(t, place)

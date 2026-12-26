@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"workbench/internal/runner/testenv"
 )
 
 // A person's file may appear at our place just as we get there.
@@ -266,11 +268,15 @@ func TestNamesChangedHooks(t *testing.T) {
 
 // A prepare command could end the watcher, by accident or not. We still end what it left.
 func TestNothingRunsWithoutTheWatcher(t *testing.T) {
+	testenv.Need(t, "pgrep")
 	t.Parallel()
 	w := newWorld(t)
 	made := w.make()
-	command := `kill -9 $(ps -o pid=,ppid= -g $$ | awk -v us=$$ '$2 == us {print $1; exit}'); sleep 61 >/dev/null 2>&1 & echo $! > child.log`
-	command = strings.Replace(command, "; sleep", "\nsleep", 1)
+	// The watcher is the only child at this point. pgrep excludes
+	// itself. Refuse to signal anything unless we get exactly one PID.
+	command := `watcher=$(exec pgrep -P "$$") || exit 1
+	[ "$watcher" -gt 1 ] && kill -9 "$watcher" || exit 1
+	sleep 61 >/dev/null 2>&1 & echo $! > child.log`
 	if err := w.copies.Prepare(context.Background(), name, command, time.Minute, nil, nil); err != nil {
 		t.Fatal(err)
 	}

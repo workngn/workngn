@@ -10,6 +10,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"workbench/internal/runner/testenv"
 )
 
 // fill makes the computer full for this program alone, so nobody else notices anything.
@@ -143,6 +145,7 @@ func TestWrongPositions(t *testing.T) {
 
 // The number of the first parent stays, also when that has ended.
 func TestMotherStays(t *testing.T) {
+	testenv.Need(t, "/usr/bin/perl")
 	t.Parallel()
 	c := shell(t.TempDir(), `echo $$; /usr/bin/perl -MPOSIX -e '$|=1; if (fork) { <STDIN>; exit } POSIX::setsid(); print "$$\n"; sleep 60'; sleep 60`)
 	c.Folder = "/" // so that only the family can find it
