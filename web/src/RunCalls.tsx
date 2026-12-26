@@ -1,6 +1,7 @@
 import { useCallback, useEffect } from "react";
 import { callsName, endOf } from "./callWords";
 import { AgentUse, AgentUses, Disclosure } from "./design";
+import { localFormat } from "./localTime";
 import { showHidden } from "./showHidden";
 import type { CallList, Run, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
@@ -38,10 +39,7 @@ export function RunCalls({ run, api }: { run: Run; api: Tickets }) {
                   ? "asked"
                   : "called"
             }
-            time={new Date(one.askedAt).toLocaleTimeString([], {
-              hour: "numeric",
-              minute: "2-digit",
-            })}
+            time={localFormat("clock").format(new Date(one.askedAt))}
             result={endOf(one)}
           >
             {`${one.tool}: ${one.action} ${showHidden(one.fields)}`}

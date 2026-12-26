@@ -50,3 +50,42 @@ for (const place of ["channel", "inbox"]) {
     }
   });
 }
+
+test("day headings and times follow a change of zone without reloading", async ({
+  open,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Changing zone needs a CDP session.");
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await ana.say("Which Tuesday?");
+  await bo.sees("Which Tuesday?");
+  const time = page
+    .locator(".message")
+    .filter({ hasText: "Which Tuesday?" })
+    .locator("time");
+  const session = await page.context().newCDPSession(page);
+  for (const timezoneId of [
+    "Pacific/Honolulu",
+    "Pacific/Kiritimati",
+    "Asia/Kolkata",
+  ]) {
+    await session.send("Emulation.setTimezoneOverride", { timezoneId });
+    const expected = await time.evaluate((element: HTMLTimeElement) => {
+      window.dispatchEvent(new Event("focus"));
+      const sent = new Date(element.dateTime);
+      return {
+        day: sent.toLocaleDateString(undefined, { dateStyle: "full" }),
+        title: sent.toLocaleString(undefined, {
+          dateStyle: "full",
+          timeStyle: "short",
+        }),
+      };
+    });
+    await expect(page.locator(".messages .day").last()).toHaveText(
+      expected.day,
+    );
+    await expect(time).toHaveAttribute("title", expected.title);
+  }
+  await session.detach();
+});

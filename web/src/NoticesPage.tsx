@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Button, Buttons, Card, Note } from "./design";
 import { followFocus } from "./focus";
+import { localFormat } from "./localTime";
 import {
   askForPermission,
   isPaused,
@@ -112,12 +113,6 @@ const pauses = [
   { name: "Until tomorrow, 8:00", end: () => morningAfter(new Date()) },
 ];
 
-const until = new Intl.DateTimeFormat(undefined, {
-  weekday: "long",
-  hour: "numeric",
-  minute: "2-digit",
-});
-
 export function Pause(props: Props & { choice: NoticeChoice }) {
   const { choice, send, onSaved } = props;
   const [now, setNow] = useState(Date.now);
@@ -148,7 +143,7 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
         {choice.off && "Notifications from this workspace are off."}
         {!choice.off &&
           (paused && choice.pausedUntil
-            ? `Paused until ${until.format(new Date(choice.pausedUntil))}.`
+            ? `Paused until ${localFormat("pause").format(new Date(choice.pausedUntil))}.`
             : "Notifications from this workspace are on.")}
       </p>
       {choice.off || paused ? (

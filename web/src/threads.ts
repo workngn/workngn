@@ -1,3 +1,4 @@
+import { localFormat } from "./localTime";
 import {
   addNewest,
   applyNews,
@@ -82,9 +83,6 @@ export function isGone({ first, messages, earlier }: Thread): boolean {
   return Boolean(first.deleted) && messages.length === 0 && !earlier;
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
 /** Such as "3 replies, last 09:20", or the day if that wasn't today. */
 export function replySummary(message: Message, now = new Date()): string {
   const { replyCount, lastReplyAt } = message;
@@ -93,6 +91,6 @@ export function replySummary(message: Message, now = new Date()): string {
   if (!lastReplyAt) return count;
   const last = new Date(lastReplyAt);
   const today = last.toDateString() === now.toDateString();
-  const when = (today ? timeFormat : dayFormat).format(last);
+  const when = localFormat(today ? "time" : "date").format(last);
   return `${count}, ${replyCount === 1 ? "" : "last "}${when}`;
 }

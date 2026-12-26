@@ -538,6 +538,31 @@ test("a missing thread still leads to its unfinished edit", () => {
   expect(hiddenReplies(outbox, "a", new Set(), "t")).toEqual([]);
 });
 
+test.each(["America/Los_Angeles", "Pacific/Kiritimati", "Asia/Kolkata"])(
+  "a waiting message ages by elapsed hours in %s",
+  async (zone) => {
+    vi.stubEnv("TZ", zone);
+    vi.useFakeTimers({ now: new Date(2024, 10, 3) });
+    try {
+      const outbox = createOutbox(
+        async () => away,
+        () => true,
+      );
+      outbox.add({ channelId: "1" }, "Hello");
+      await vi.advanceTimersByTimeAsync(0);
+      vi.setSystemTime(Date.now() + 12 * 3_600_000 + 1);
+      outbox.wake();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(outbox.entries()[0]?.problem).toBe(
+        "It was written more than 12 hours ago.",
+      );
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllEnvs();
+    }
+  },
+);
+
 test("after a night with the page open, only newer messages go out by themselves", async () => {
   vi.useFakeTimers();
   try {

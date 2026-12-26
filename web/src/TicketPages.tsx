@@ -43,6 +43,7 @@ import { LinkSection } from "./LinkSection";
 import type { TicketLabel } from "./labels";
 import { ticketAddress } from "./links";
 import type { Live } from "./live";
+import { localFormat } from "./localTime";
 import type { Members } from "./members";
 import type { Messages } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
@@ -949,7 +950,7 @@ export function OpenTicket(props: OpenProps) {
                   readOnly={readOnly}
                 />
                 <Fact name="Created">
-                  {dateFormat.format(new Date(ticket.createdAt))} by{" "}
+                  {localFormat("date").format(new Date(ticket.createdAt))} by{" "}
                   {ticket.madeBy ? (
                     <Maker ticket={ticket} base={base} />
                   ) : (
@@ -1045,8 +1046,6 @@ export function OpenTicket(props: OpenProps) {
     </div>
   );
 }
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 type ThreadProps = Omit<
   OpenProps,

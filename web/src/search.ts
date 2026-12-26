@@ -2,6 +2,7 @@ import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { type Block, displayMention, readMessage, textOf } from "./formatting";
 import type { News } from "./live";
+import { localFormat } from "./localTime";
 import { isMessage, type Message, type MessageNews } from "./messages";
 import { failure, hasTexts, limit } from "./replies";
 import { showHidden } from "./showHidden";
@@ -87,10 +88,9 @@ export const daysReversed = ({ from, until }: Search) =>
 
 type Named = { id: string; name: string };
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 const dayName = (day: string) => {
   const start = startOf(day);
-  return start ? dayFormat.format(start) : day;
+  return start ? localFormat("long").format(start) : day;
 };
 
 /** Says what narrows the search, because a filter is easy to forget. */

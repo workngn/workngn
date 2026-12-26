@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { localFormat } from "./localTime";
 import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
 import { OnlyOwners } from "./OnlyOwners";
@@ -279,12 +280,6 @@ function SecretsKeyNote({ broken }: { broken: boolean }) {
   );
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
 type CardProps = {
   service: AIService;
   usable: boolean; // whether the server can store keys
@@ -346,9 +341,9 @@ function ServiceCard(props: CardProps) {
       </div>
       <p className="w-quiet w-small">
         {service.keyAddedBy} added the key on{" "}
-        {dayFormat.format(new Date(service.keyAddedAt))}.
+        {localFormat("long").format(new Date(service.keyAddedAt))}.
         {lastTest &&
-          ` Last tried ${lastTest.model ? `with ${lastTest.model} ` : ""}on ${timeFormat.format(new Date(lastTest.at))}.`}
+          ` Last tried ${lastTest.model ? `with ${lastTest.model} ` : ""}on ${localFormat("history").format(new Date(lastTest.at))}.`}
       </p>
       {usable && !service.keyReadable && (
         <Note kind="problem">
@@ -542,7 +537,7 @@ function TestForm(props: TestProps) {
           <span className="w-quiet">
             {model.ownPrice
               ? "An owner entered this price."
-              : `This is from our price list of ${dayFormat.format(new Date(`${props.pricesFrom}T12:00`))}.`}
+              : `This is from our price list of ${localFormat("long").format(new Date(`${props.pricesFrom}T12:00`))}.`}
           </span>
         </p>
       )}

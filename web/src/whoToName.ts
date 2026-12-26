@@ -3,6 +3,7 @@ import type { AgentsToAsk } from "./askingAgents";
 import type { Channel } from "./channels";
 import type { Choosable } from "./design";
 import type { Live } from "./live";
+import { localFormat } from "./localTime";
 import type { MemberList, Person } from "./members";
 import type { PeopleList, Somebody } from "./people";
 
@@ -84,9 +85,8 @@ function sharedNames(list: Pick<Person, "id" | "name">[]) {
   return shared;
 }
 
-const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 const joined = (person: Person) =>
-  `joined ${day.format(new Date(person.joinedAt))}`;
+  `joined ${localFormat("long").format(new Date(person.joinedAt))}`;
 
 export function personNotes(people: Person[]) {
   const shared = sharedNames(people);

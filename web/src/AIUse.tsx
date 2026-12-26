@@ -44,6 +44,7 @@ export function MonthField({ menu, months, month, onChosen }: MonthFieldProps) {
     <ChoiceField
       ref={menu}
       label="Month"
+      hint="A month begins at midnight in UTC."
       value={month}
       onChange={(event) =>
         onChosen(event.target.value === months[0] ? "" : event.target.value)

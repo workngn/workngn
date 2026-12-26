@@ -1,14 +1,4 @@
-const day = {
-  day: "numeric",
-  month: "short",
-  hour: "numeric",
-  minute: "2-digit",
-} as const;
-const formats = {
-  today: new Intl.DateTimeFormat(undefined, { timeStyle: "short" }),
-  thisYear: new Intl.DateTimeFormat(undefined, day),
-  before: new Intl.DateTimeFormat(undefined, { ...day, year: "numeric" }),
-};
+import { localFormat } from "./localTime";
 
 /**
  * Today only the time, otherwise the day too. The line with the day is often out of view, and a
@@ -17,9 +7,9 @@ const formats = {
 export function sentWhen(at: Date, now = new Date()) {
   const which =
     at.toDateString() === now.toDateString()
-      ? "today"
+      ? "time"
       : at.getFullYear() === now.getFullYear()
         ? "thisYear"
-        : "before";
-  return formats[which].format(at);
+        : "year";
+  return localFormat(which).format(at);
 }
