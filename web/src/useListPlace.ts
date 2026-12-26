@@ -21,6 +21,7 @@ type Depth = {
   messages?: number;
   tickets?: number;
   last?: string;
+  find?: string;
 };
 type Place = Depth & {
   row: string;
@@ -28,7 +29,10 @@ type Place = Depth & {
   limit?: number;
   older?: boolean;
 };
-type List = Depth | ProjectList | { work: { id: string; projectId: string }[] };
+type List =
+  | Depth
+  | ProjectList
+  | { work: { id: string; projectId: string }[]; find: string };
 type ProjectList = {
   rows: { id: string }[];
   limit: number;
@@ -112,6 +116,7 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
       const ticketList = save({
         ...workOrder(depth.work, row),
         search: location.search,
+        find: depth.find,
       });
       event.preventDefault();
       navigate(link.pathname, { state: { ticketList } });

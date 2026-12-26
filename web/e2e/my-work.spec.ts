@@ -227,6 +227,7 @@ test("forty tickets across five projects stay in order through filtering, readin
   await find.fill("CAFE");
   await work.getByLabel("Priority").selectOption("High");
   await expect(page).toHaveURL(/priority=high/);
+  await expect(page).not.toHaveURL(/CAFE/); // the browser's history would keep it
   await page.reload();
   await expect(find).toHaveValue("CAFE");
   await expect(work.getByLabel("Priority")).toHaveValue("high");
@@ -265,6 +266,7 @@ test("forty tickets across five projects stay in order through filtering, readin
   await work.getByRole("link", { name: "My work" }).click();
   await expect(links.nth(1)).toBeFocused();
   await expect(rows).toHaveCount(5);
+  await expect(find).toHaveValue("CAFE");
   await find.fill("missing");
   await expect(work.getByText("No tickets found.")).toBeVisible();
   await ana.button("Clear filters").click();

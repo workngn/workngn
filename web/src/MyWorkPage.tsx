@@ -22,7 +22,7 @@ import { CantShow, Loading } from "./NotLoaded";
 import type { ChannelPeopleApi } from "./people";
 import type { Project, ProjectList } from "./projects";
 import { RowLink } from "./RowLink";
-import type { Owner } from "./remembered";
+import { type Owner, remembered } from "./remembered";
 import { runAnchor } from "./runWords";
 import { showHidden } from "./showHidden";
 import { useAssignees } from "./TicketMore";
@@ -71,8 +71,8 @@ type Editing = {
   channels: Channel[];
 };
 export function MyWorkRoute(props: Props & Owner & Editing) {
-  const [params, setParams] = useSearchParams();
-  const { key } = useLocation();
+  const [address, setAddress] = useSearchParams();
+  const { key, state } = useLocation();
   // Keep typing responsive while the router replaces the address.
   const [typed, setTyped] = useState<{
     key: string;
@@ -80,9 +80,17 @@ export function MyWorkRoute(props: Props & Owner & Editing) {
   }>();
   function change(params: URLSearchParams) {
     setTyped({ key, params });
-    setParams(params, { replace: true });
+    // The browser keeps addresses in its history, where the next person could read what was typed.
+    const next = new URLSearchParams(params);
+    next.delete("q");
+    const find = remembered.savePage(props, params.get("q") ?? "", state?.find);
+    setAddress(next, { replace: true, state: { ...state, find } });
   }
   const [place, keep] = useSavedList(props);
+  const words = state?.find ? remembered.page(props, state.find) : place?.find;
+  const params = new URLSearchParams(address);
+  params.delete("q");
+  if (typeof words === "string" && words) params.set("q", words);
   const left = params.get("left");
   if (left) return <LeftOpen key={left} {...props} person={left} />;
   return (
@@ -326,7 +334,7 @@ export function MyWorkPage({
     <div
       className="projects my-work"
       ref={list}
-      onClickCapture={controls?.keep({ work: order })}
+      onClickCapture={controls?.keep({ work: order, find: q })}
     >
       <title>My work – Workngn</title>
       <h1 ref={heading}>My work</h1>
