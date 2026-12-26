@@ -121,3 +121,26 @@ test("what waits in one workspace goes out while another one is open", async ({
   await expect(ana.message("Lunch?")).toBeVisible({ timeout: 20_000 });
   await expect(page).toHaveURL(new RegExp(id));
 });
+
+test("after a night offline Bo decides whether to send yesterday's message", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { cable: true });
+  await bo.say("Good evening");
+  await bo.hasSentAll(); // the page has loaded, before the cable comes out
+  await bo.loseConnection("now", true);
+  await bo.say("Lunch today?");
+  await expect(bo.page.getByText(/goes out by itself/)).toBeVisible();
+
+  await bo.page.clock.setFixedTime(Date.now() + 13 * 60 * 60 * 1000);
+  await bo.getConnectionBack();
+  await expect(
+    bo.page.getByText("It was written more than 12 hours ago."),
+  ).toBeVisible();
+  await bo.say("Good morning");
+  await ana.sees("Good morning");
+  await ana.doesNotSee("Lunch today?");
+  await bo.button("Try again").click();
+  await ana.sees("Lunch today?");
+  await bo.hasSentAll();
+});
