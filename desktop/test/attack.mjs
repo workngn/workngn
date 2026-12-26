@@ -13,6 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
+import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import {
@@ -275,6 +276,38 @@ test("it can't change what the app remembers, or close it", () => {
   assert.equal(running().length, 1);
 });
 
+/** Waits until the web engine has written this sign-in to the disk. That takes 2 seconds, and longer on a busy computer. */
+async function kept(value, since) {
+  // Windows keeps it encrypted, and nobody else can open the file. There, quitting in order also writes it.
+  if (pc) return pause(3000);
+  const place = join(
+    homedir(),
+    linux ? `.local/share/${name}` : `Library/WebKit/${name}/WebsiteDataStore`,
+  );
+  const files = () =>
+    linux
+      ? readdirSync(place, { recursive: true }).filter((file) =>
+          /cookies/i.test(file),
+        )
+      : readdirSync(place).map((one) =>
+          join(one, "Cookies/Cookies.binarycookies"),
+        );
+  const written = (file) => {
+    try {
+      const path = join(place, file);
+      // An earlier run can have left the same sign-in for another server.
+      return (
+        statSync(path).mtimeMs >= since && readFileSync(path).includes(value)
+      );
+    } catch {
+      return false; // it isn't there, or the web engine is just replacing it
+    }
+  };
+  for (let i = 0; i < 300; i++, await pause(100))
+    if (existsSync(place) && files().some(written)) return;
+  assert.fail("the web engine never wrote the sign-in to the disk");
+}
+
 test("a sign-in lasts after a restart, and another server never sees it", async () => {
   const page = (path) =>
     path === "/api/v1/health"
@@ -287,9 +320,10 @@ test("a sign-in lasts after a restart, and another server never sees it", async 
           body: "<!doctype html><script>fetch('/seen')</script>",
         };
   const mine = await serve(page);
+  const began = Date.now();
   await open(mine.address);
   await mine.wait("/seen");
-  await pause(3000); // the web engine writes a new sign-in to the disk after 2 seconds
+  await kept("secret", began);
   mine.visits.length = 0;
   await open(mine.address);
   assert.match((await mine.wait("/seen")).cookie, /session=secret/);

@@ -294,6 +294,7 @@ export async function cleanUp() {
   const all = { recursive: true, force: true, maxRetries: 20, retryDelay: 250 };
   rmSync(folder, all);
   if (pc) rmSync(caches, all);
+  if (mac) rmSync(join(homedir(), "Library/WebKit", name), all); // each test's server gets a store of its own
   if (linux)
     for (const place of [".local/share", ".cache"])
       rmSync(join(homedir(), place, name), { recursive: true, force: true });
