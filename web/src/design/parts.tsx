@@ -215,7 +215,15 @@ function FieldFrame(props: FrameProps & { id: string; children: ReactNode }) {
         </p>
       )}
       {props.problem && (
-        <p className="w-field-problem" id={`${props.id}-problem`} role="alert">
+        <p
+          className="w-field-problem"
+          id={`${props.id}-problem`}
+          role="alert"
+          // Announce the problem when it appears, not every change to its count.
+          aria-relevant={
+            props.problem.startsWith("That's ") ? "additions" : undefined
+          }
+        >
           <Icon name="failed" size={12} />
           {props.problem}
         </p>

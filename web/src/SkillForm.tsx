@@ -19,13 +19,24 @@ import {
   changedSkill,
   emptyContent,
   newSkill,
+  skillLimits,
+  skillProblems,
 } from "./skillForms";
 import type { Skill, SkillFile, SkillVersion } from "./skills";
 
 export const nameHint =
   "Small letters, digits and hyphens, such as database-changes. It can't be changed later.";
 export const descriptionHint =
-  "One sentence. An agent reads it to know whether it needs this skill.";
+  "One sentence of up to 300 characters. An agent reads it to know whether it needs this skill.";
+
+export function SkillTotal({ problem }: { problem: string }) {
+  return (
+    <div>
+      <Note kind="problem">The texts together are too long.</Note>
+      <p>{problem}</p>
+    </div>
+  );
+}
 
 export function CreateSkill(props: SkillProps) {
   return (
@@ -84,6 +95,7 @@ function SkillForm(props: FormProps) {
   };
   const { name, content } = draft ?? now;
   const problem = !skill ? skillNameProblem(name) : undefined;
+  const limits = skillProblems(content);
   const busy = draft?.busy ?? false;
   const button = useRef<HTMLButtonElement>(null); // to go on, once a question is answered
   const add = useRef<HTMLButtonElement>(null);
@@ -130,6 +142,7 @@ function SkillForm(props: FormProps) {
         {skill ? `Edit ${skill.name}` : "Write a skill"}
       </FocusHeading>
       <Note>{agentTextWarning}</Note>
+      <p>{skillLimits}</p>
       <form className="skills-form" onSubmit={submit}>
         {!skill && (
           <Field
@@ -151,7 +164,7 @@ function SkillForm(props: FormProps) {
           onChange={(event) =>
             edit({ content: { description: event.target.value } })
           }
-          maxLength={300}
+          problem={limits.description}
           autoComplete="off"
           required
         />
@@ -161,6 +174,7 @@ function SkillForm(props: FormProps) {
           onChange={(event) =>
             edit({ content: { instructions: event.target.value } })
           }
+          problem={limits.instructions}
           rows={14}
           required
         />
@@ -182,6 +196,7 @@ function SkillForm(props: FormProps) {
               label="Text"
               value={file.text}
               onChange={(event) => setFile(i, { text: event.target.value })}
+              problem={limits.files[i]}
               rows={8}
               spellCheck={false}
             />
@@ -208,6 +223,10 @@ function SkillForm(props: FormProps) {
             Add a file
           </Button>
         </Buttons>
+        {limits.count && (
+          <Note kind="problem">A skill can have at most 50 files.</Note>
+        )}
+        {limits.all && <SkillTotal problem={limits.all} />}
         {newer && newest && (
           <fieldset className="skills-newer" aria-label="A newer version">
             <Note kind="problem">
@@ -249,7 +268,7 @@ function SkillForm(props: FormProps) {
             ref={button}
             type="submit"
             kind="main"
-            aria-disabled={busy || !!problem}
+            aria-disabled={busy || !!problem || limits.invalid}
           >
             {skill ? "Save new version" : "Save skill"}
           </Button>

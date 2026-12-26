@@ -678,3 +678,33 @@ test("both month choices keep focus on returning to this month", {
     }
   }
 });
+
+test("each model price shows its own problem before saving", async ({
+  open,
+  fake,
+}) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await openAIHelp(ana);
+  const { page, button } = ana;
+  await button("Connect a service").click();
+  await page
+    .getByLabel("Service", { exact: true })
+    .selectOption("Compatible service");
+  await page.getByLabel("Address").fill(`http://${fake.address}/v1`);
+  await page.getByLabel("Key, if").fill(goodKey);
+  await button("Connect this service").click();
+  await page.getByRole("button", { name: /^Test 127/ }).click();
+  await page.getByLabel("Model to test").selectOption("small");
+  const sent = page.getByLabel("Price for a million tokens sent");
+  const answer = page.getByLabel("Price for a million tokens in answers");
+  await expect(sent).toHaveAccessibleDescription(/\$10,000.*3 digits/);
+  await sent.fill("10000.001");
+  await answer.fill("0.1234");
+  await expect(sent).toHaveAttribute("aria-invalid", "true");
+  await expect(answer).toHaveAttribute("aria-invalid", "true");
+  await sent.fill("10000");
+  await expect(sent).not.toHaveAttribute("aria-invalid", "true");
+  await expect(answer).toHaveAccessibleDescription(/3 digits/);
+});

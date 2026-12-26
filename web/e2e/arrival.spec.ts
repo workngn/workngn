@@ -119,3 +119,24 @@ test("an empty server starts with an account, and Bo's arrival shows", async ({
   await general.click();
   await expect(ana.page.getByText("Bo joined")).toBeVisible();
 });
+
+test("new passwords count emoji once and check bytes before sending", async ({
+  open,
+}) => {
+  const { page } = await open("Ana");
+  await page.goto("/");
+  const field = page.getByLabel("Password");
+  await field.fill("🙂".repeat(11));
+  // Whoever is still typing isn't told off, but it can't be sent yet.
+  const isValid = () =>
+    field.evaluate((input: HTMLInputElement) => input.validity.valid);
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
+  expect(await isValid()).toBe(false);
+  for (const length of [12, 256]) {
+    await field.fill("🙂".repeat(length));
+    await expect(field).not.toHaveAttribute("aria-invalid", "true");
+    expect(await isValid()).toBe(true);
+  }
+  await field.fill("🙂".repeat(257));
+  await expect(field).toHaveAccessibleDescription(/1,028 bytes/);
+});

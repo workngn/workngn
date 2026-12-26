@@ -1,4 +1,4 @@
-import { excess } from "./excess";
+import { excess, trimSpace } from "./excess";
 import type { KeptTickets } from "./keptTickets";
 import { newId } from "./messages";
 import {
@@ -35,7 +35,11 @@ export function createNewTickets(
 ) {
   const forms = new Map<string, Form>();
   for (const [key, draft] of kept?.forms ?? [])
-    forms.set(key, { draft, busy: false, problems: {} });
+    forms.set(key, {
+      draft,
+      busy: false,
+      problems: tooLong(draft.title, draft.description) ?? {},
+    });
   const listeners = new Set<() => void>();
 
   const empty = (): Form => ({
@@ -77,9 +81,13 @@ export function createNewTickets(
     },
     edit(key: string, field: "title" | "description", text: string) {
       const { draft, problems, created } = read(key);
+      const next = { ...draft, [field]: text };
       change(key, {
-        draft: { ...draft, [field]: text },
-        problems: { ...problems, [field]: undefined },
+        draft: next,
+        problems: {
+          other: problems.other,
+          ...tooLong(next.title, next.description),
+        },
         created: created?.older ? created : undefined, // a warning stays
       });
     },
@@ -134,9 +142,9 @@ export function tooLong(
   description: string,
 ): Problems | undefined {
   const problems = {
-    title: excess(title.trim(), "A title", titleLimit),
+    title: excess(trimSpace(title), "A title", titleLimit),
     description: excess(
-      description.replace(/^\n+/, "").trimEnd(),
+      trimSpace(description.replaceAll("\r\n", "\n").replace(/^\n+/, ""), true),
       "A description",
       descriptionLimit,
     ),
