@@ -94,6 +94,10 @@ func TestRestoreEveryTable(t *testing.T) {
 		t.Fatalf("wrong starting mark: %+v", before)
 	}
 	old.checkTables()
+	if name := os.Getenv("KEEP_BACKUP"); name != "" { // for testdata/released, see docs/release.md
+		copied, _ := old.backUp()
+		old.check(os.WriteFile(name, copied, 0o600))
+	}
 	fresh := old.restoreCopy()
 	fresh.check(database.Migrate(ctx, fresh.address))
 	fresh.open()
