@@ -59,6 +59,30 @@ test("fold with the keyboard, reload and sign out", async ({ open }) => {
   await expect(menu.getByRole("link", { name: /Muted/ })).toBeVisible();
 });
 
+test("only the menu scrolls when it is longer than the window", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const extra = () =>
+    page.evaluate(() => {
+      const { scrollHeight, clientHeight } = document.documentElement;
+      return scrollHeight - clientHeight;
+    });
+  await page.setViewportSize({ width: 1100, height: 600 });
+  await page.reload();
+  await expect(ana.heading("# general")).toBeVisible();
+  expect.soft(await extra(), "a low window").toBe(0);
+  await fillMenu(ana);
+  await page.setViewportSize({ width: 1100, height: 900 });
+  expect.soft(await extra(), "many channels").toBe(0);
+  await page.setViewportSize({ width: 1100, height: 600 });
+  const account = page.getByRole("button", { name: /Ana.*, your account/ });
+  await account.scrollIntoViewIfNeeded();
+  await expect(account).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test("reach a hidden message and jump to the last channel", async ({
   open,
 }) => {

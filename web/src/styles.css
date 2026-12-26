@@ -764,6 +764,7 @@ textarea {
   color: var(--w-on-side);
 }
 .menu-scroll {
+  position: relative; /* or its hidden words would make the whole page taller */
   display: flex;
   flex-direction: column;
   flex: 1;
