@@ -209,20 +209,30 @@ func (s *Service) mailEmailLink(email, code string) {
 			hashCode(code)).Scan(&works); err != nil || !works {
 			return err
 		}
-		return s.mail.Send(ctx, email, "Confirm your new Workngn email address", fmt.Sprintf(`Someone wants to use this email address for their Workngn account.
-
-If that was you, open this link within 1 hour and press the button there:
-
-%s
-
-If you're asked to sign in first, use your old email address. The new one counts only after that.
-
-The link works once. If it wasn't you, you can ignore this email. Nothing changes.
-`, EmailLink(s.publicURL, code)))
+		return s.sendEmailLink(ctx, email, code)
 	})
 	if err != nil {
 		slog.Error("email a link for a new address", "error", err)
 	}
+}
+
+func (s *Service) sendEmailLink(ctx context.Context, email, code string) error {
+	return s.mail.Send(ctx, email, "Confirm your new Workngn email address", fmt.Sprintf(`Someone asked to use this email address for a Workngn account on this server:
+
+%s
+
+If that was you, open this link within 1 hour:
+
+%s
+
+If asked, sign in with your old email address.
+Choose "Use the new address" to confirm the change.
+
+The link works once.
+
+If you didn't ask for it, ignore this email.
+Nothing changes until you confirm.
+`, s.publicURL, EmailLink(s.publicURL, code)))
 }
 
 // tellOldAddress sends a message to the address before, if this server can send email and it really is another one.

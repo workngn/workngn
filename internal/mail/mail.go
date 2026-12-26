@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
+	"mime/quotedprintable"
 	"net"
 	"net/mail"
 	"net/smtp"
@@ -16,6 +18,7 @@ import (
 	"strings"
 	"syscall"
 	"time"
+	"unicode"
 
 	"workbench/internal/config"
 )
@@ -43,6 +46,9 @@ func New(settings config.Mail) *Mailer {
 
 // Send hands one email to the mail server. ctx limits how long that may take.
 func (m *Mailer) Send(ctx context.Context, to, subject, text string) error {
+	if strings.ContainsAny(to+subject, "\r\n") {
+		return errors.New("a line break in the address or the subject could add lines to the head of the email")
+	}
 	from, err := mail.ParseAddress(m.settings.From)
 	if err != nil {
 		return errors.New("the sender's address isn't valid")
@@ -74,8 +80,8 @@ func (m *Mailer) Send(ctx context.Context, to, subject, text string) error {
 			return fmt.Errorf("sign in to the mail server: %w", explain(err))
 		}
 	}
-	if err := deliver(client, from.Address, to, message(from, to, subject, text)); err != nil {
-		return fmt.Errorf("hand over an email: %w", explain(err))
+	if part, err := deliver(client, from.Address, to, message(from, to, subject, text)); err != nil {
+		return fmt.Errorf("hand over an email, %s: %w", part, explain(err))
 	}
 	client.Text.Cmd("QUIT") // the server has the email already, so its answer doesn't matter
 	return nil
@@ -98,34 +104,49 @@ func (m *Mailer) connect(conn net.Conn, host, port string) (*smtp.Client, error)
 	return client, client.StartTLS(safe)
 }
 
-func deliver(client *smtp.Client, from, to, message string) error {
+// deliver also says which part the server got last. The same code can mean the sender or the receiver.
+func deliver(client *smtp.Client, from, to, message string) (part string, err error) {
 	if err := client.Mail(from); err != nil {
-		return err
+		return "the sender in MAIL_FROM", err
 	}
 	if err := client.Rcpt(to); err != nil {
-		return err
+		return "the receiver's address", err
 	}
+	part = "the text"
 	writer, err := client.Data()
 	if err != nil {
-		return err
+		return part, err
 	}
 	if _, err := writer.Write([]byte(message)); err != nil {
-		return err
+		return part, err
 	}
-	return writer.Close() // here the server says whether it accepts the email
+	return part, writer.Close() // here the server says whether it accepts the email
 }
 
 func message(from *mail.Address, to, subject, text string) string {
 	_, domain, _ := strings.Cut(from.Address, "@")
+	encoding := "7bit"
+	// A link stays readable in the source too. Only other letters and very long lines need an encoding,
+	// because some servers refuse them or cut them.
+	for line := range strings.SplitSeq(text, "\n") {
+		if len(line) > 998 || strings.ContainsFunc(line, func(r rune) bool { return r > unicode.MaxASCII }) {
+			var encoded strings.Builder
+			writer := quotedprintable.NewWriter(&encoded)
+			io.WriteString(writer, text)
+			writer.Close()
+			text, encoding = encoded.String(), "quoted-printable"
+			break
+		}
+	}
 	return strings.Join([]string{
 		"From: " + from.String(),
 		"To: " + (&mail.Address{Address: to}).String(),
-		"Subject: " + subject,
+		"Subject: " + mime.QEncoding.Encode("utf-8", subject),
 		"Date: " + time.Now().Format(time.RFC1123Z),
 		"Message-ID: <" + rand.Text() + "@" + domain + ">",
 		"MIME-Version: 1.0",
 		"Content-Type: text/plain; charset=utf-8",
-		"Content-Transfer-Encoding: 8bit",
+		"Content-Transfer-Encoding: " + encoding,
 		"",
 		text,
 	}, "\n") // the client turns these into the line ends that email needs
@@ -144,6 +165,8 @@ func explain(err error) error {
 	var unclear textproto.ProtocolError
 	var network net.Error
 	switch {
+	case errors.As(err, &refused) && refused.Code == 552:
+		return errors.New("it refused with code 552, so the email is too large or the mailbox is full")
 	case errors.As(err, &refused) && refused.Code/100 == 4:
 		return fmt.Errorf("it refused with code %d (%w)", refused.Code, ErrTemporary)
 	case errors.As(err, &refused):
@@ -154,7 +177,7 @@ func explain(err error) error {
 		return fmt.Errorf("it didn't answer in time. Check the name and the port in MAIL_SERVER (%w)", ErrTemporary)
 	case errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF),
 		errors.Is(err, syscall.ECONNRESET), errors.Is(err, syscall.EPIPE):
-		return fmt.Errorf("%w (%w)", err, ErrTemporary)
+		return fmt.Errorf("the connection broke off (%w)", ErrTemporary)
 	}
 	return err
 }

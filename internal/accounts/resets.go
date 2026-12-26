@@ -156,14 +156,19 @@ func (s *Service) inMailSlot(ctx context.Context, try func(context.Context) erro
 
 func (s *Service) sendReset(ctx context.Context, account Account, code string) error {
 	// Sent to the account's own address, which may be written differently from what someone typed.
-	return s.mail.Send(ctx, account.Email, "Reset your Workngn password", fmt.Sprintf(`Someone asked for a new password for your Workngn account.
-
-Open this link within 1 hour to choose one:
+	return s.mail.Send(ctx, account.Email, "Reset your Workngn password", fmt.Sprintf(`Someone asked to reset your Workngn password on this server:
 
 %s
 
-The link works once. If you didn't ask for it, you can ignore this email. Your password stays the same.
-`, ResetLink(s.publicURL, code)))
+Open this link within 1 hour to choose a new password:
+
+%s
+
+The link works once.
+
+If you didn't ask for it, ignore this email.
+Your password stays the same.
+`, s.publicURL, ResetLink(s.publicURL, code)))
 }
 
 func (s *Service) resetWorks(ctx context.Context, code string) (works bool, err error) {

@@ -11,8 +11,14 @@ const password = "some other random words"; // as in joinWith
 async function linkTo(mail: FakeMail, address: string) {
   const { to, text } = await mail.next();
   expect(to).toBe(address);
+  expect(text).toContain("Content-Type: text/plain; charset=utf-8");
+  expect(text).toContain("open this link within 1 hour");
+  expect(text).toContain('Choose "Use the new address"');
+  expect(text).toContain("If you didn't ask for it, ignore this email.");
   const link = /http\S+\/confirm-email#\w+/.exec(text)?.[0];
   if (!link) throw new Error(`No link in:\n${text}`);
+  expect(text).toContain(`\n${new URL(link).origin}\n`);
+  expect(text).toContain(`\n${link}\n`);
   return link;
 }
 
