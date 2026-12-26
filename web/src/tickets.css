@@ -15,6 +15,18 @@
 .ticket h1:focus {
   outline: none; /* it only marks where reading starts, and nobody can press it */
 }
+.ticket-order {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--w-gap);
+  font-size: var(--w-size-small);
+}
+.ticket-order a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--w-target);
+}
 .ticket-number {
   color: var(--w-quiet);
 }

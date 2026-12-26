@@ -69,3 +69,25 @@ test("something odd in the store counts as nothing", () => {
     expect(all.list("places", ana)).toEqual([]);
   }
 });
+
+test("in a full store, what people wrote goes before their places in lists", () => {
+  const ofTab = memory();
+  const put = ofTab.setItem;
+  ofTab.setItem = (key, value) => {
+    const others = Array.from({ length: ofTab.length }, (_, n) => ofTab.key(n));
+    const used = others
+      .filter((one) => one !== null && one !== key)
+      .reduce((sum, one) => sum + (ofTab.getItem(one ?? "")?.length ?? 0), 0);
+    if (used + value.length > 100) throw new Error("full");
+    put(key, value);
+  };
+  const all = createRemembered(memory, () => ofTab);
+  const page = all.savePage(ana, { row: "a".repeat(80) });
+  all.saveUnsent(ana, { drafts: ["Half a sentence"] });
+  const afterReload = createRemembered(memory, () => ofTab);
+  expect(afterReload.unsent(ana)).toEqual({ drafts: ["Half a sentence"] });
+  expect(all.page(ana, page)).toEqual({ row: "a".repeat(80) });
+  all.forget(() => true);
+  expect(all.page(ana, page)).toBeNull();
+  expect(ofTab.length).toBe(0);
+});

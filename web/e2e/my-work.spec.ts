@@ -46,6 +46,14 @@ test("Bo finds the tickets assigned to him under My work, live", async ({
   expect(tooWide, "pixels that stick out").toBeLessThanOrEqual(0);
   await rows.first().getByRole("link").click();
   await expect(bo.heading("Paying fails")).toBeVisible();
+  await expect(
+    main(bo).getByRole("navigation", { name: "Tickets" }),
+  ).toHaveCount(0);
+  await bo.page.goBack();
+  await expect(rows.first().getByRole("link")).toBeFocused();
+  await expect(rows.first()).toBeInViewport();
+  await bo.page.keyboard.press("Enter");
+  await expect(bo.heading("Paying fails")).toBeVisible();
 
   // What is done isn't open any more.
   await bo.page.getByLabel("Status").selectOption("Done");

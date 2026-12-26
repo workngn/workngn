@@ -5,12 +5,14 @@ import type { Live } from "./live";
 import { CantShow, Loading } from "./NotLoaded";
 import type { ProjectList } from "./projects";
 import { RowLink } from "./RowLink";
+import type { Owner } from "./remembered";
 import { runAnchor } from "./runWords";
 import { showHidden } from "./showHidden";
 import { addressOf, isProblem, nameOf, StatusLabel } from "./TicketPages";
 import type { MyRunList, Status, Ticket, TicketList, Tickets } from "./tickets";
 import { titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
 import "./projects.css";
 import "./tickets.css";
@@ -31,8 +33,23 @@ const groups: { name: string; statuses: Status[] }[] = [
   { name: "Backlog", statuses: ["backlog"] },
 ];
 
+export function MyWorkRoute(props: Props & Owner) {
+  const [place, keep] = useSavedList(props);
+  return <MyWorkPage {...props} place={place} keep={keep({})} />;
+}
+
 /** The agents' runs that wait for this person, and the open tickets that are assigned to them, in every project. */
-export function MyWorkPage({ base, projects, api, live }: Props) {
+export function MyWorkPage({
+  base,
+  projects,
+  api,
+  live,
+  keep,
+  place,
+}: Props & {
+  keep?: React.MouseEventHandler;
+  place?: ReturnType<typeof useSavedList>[0];
+}) {
   const [result, , reload] = useAnswer<TicketList>(api.mine, isProblem);
   const [waiting, , reloadWaiting] = useAnswer<MyRunList>(api.myRuns, noRuns);
   useEffect(
@@ -49,6 +66,7 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
       }),
     [live, reload, reloadWaiting],
   );
+  useReturnToRow(place ?? null, !!result && !!waiting);
   const tickets = result?.ok ? result.tickets : [];
   const runs = waiting?.ok ? waiting.runs : [];
   const waits = [
@@ -77,7 +95,7 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
     (row) => row.querySelector("a")?.focus(),
   );
   return (
-    <div className="projects">
+    <div className="projects" onClickCapture={keep}>
       <title>My work – Workngn</title>
       <h1 ref={heading}>My work</h1>
       {(!result || !waiting) && <Loading />}
@@ -121,7 +139,11 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
               <Card>
                 <ul>
                   {runs.map(({ ticket, number, question, command }) => (
-                    <li key={ticket.id} ref={rowRef(`run-${ticket.id}`)}>
+                    <li
+                      key={ticket.id}
+                      data-list-row={`run-${ticket.id}`}
+                      ref={rowRef(`run-${ticket.id}`)}
+                    >
                       <TicketRow
                         base={base}
                         ticket={ticket}
@@ -149,7 +171,11 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
               <Card>
                 <ul>
                   {own.map((ticket) => (
-                    <li key={ticket.id} ref={rowRef(ticket.id)}>
+                    <li
+                      key={ticket.id}
+                      data-list-row={ticket.id}
+                      ref={rowRef(ticket.id)}
+                    >
                       <TicketRow
                         base={base}
                         ticket={ticket}

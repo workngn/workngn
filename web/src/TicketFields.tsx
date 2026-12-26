@@ -233,6 +233,7 @@ const choiceOf = ({ kind, id }: { kind: string; id: string }) =>
 const isProblem = (result: { ok: boolean }) => !result.ok;
 
 type TextsProps = {
+  navigation?: ReactNode;
   ticket: Ticket;
   edits: TicketEdits;
   readOnly: boolean;
@@ -266,9 +267,14 @@ export function TicketTexts(props: TextsProps) {
     <>
       <header>
         {children}
-        <h1 tabIndex={-1} ref={startHere}>
+        <h1
+          tabIndex={-1}
+          ref={startHere}
+          aria-describedby={props.navigation ? "ticket-position" : undefined}
+        >
           {titleOf(ticket)}
         </h1>
+        {props.navigation}
       </header>
       {middle}
       {editing ? (
@@ -340,9 +346,12 @@ function EditTexts(props: TextsProps & { onClose: () => void }) {
   const form = useRef<HTMLFormElement>(null);
   const text = useRef<HTMLDivElement>(null);
   const here = useOpen();
+  const fromList = !!props.navigation;
   useEffect(() => {
+    // Reopening an unfinished edit while stepping through tickets still starts at the title.
+    if (fromList && document.activeElement?.matches("h1")) return;
     form.current?.querySelector("input")?.focus();
-  }, []);
+  }, [fromList]);
 
   async function submit(event: FormEvent) {
     event.preventDefault();

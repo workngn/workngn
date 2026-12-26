@@ -1,5 +1,6 @@
 import { expect, type Route } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { tabKey } from "./keys";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
 import {
@@ -746,6 +747,215 @@ test("Show more focuses the next ticket and Back keeps the list open", {
   await ana.page.goBack();
   await expect(main(ana)).toContainText("51 of 51 tickets");
   await expect(next).toContainText("PAY-1");
+  await expect(next).toBeFocused();
+  await expect(next).toBeInViewport();
+});
+
+test("Tab and Enter follow the list and Back returns to the last row", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await startProject(ana);
+  await createMany(ana, ["First", "Second", "Third"]);
+  const list = main(ana);
+  const first = list.getByRole("link", { name: /PAY-3 Third/ });
+  await expect(first).toBeVisible();
+  const tab = tabKey(page);
+  for (let i = 0; i < 30; i++) {
+    if (await first.evaluate((it) => it === document.activeElement)) break;
+    await page.keyboard.press(tab);
+  }
+  await expect(first).toBeFocused();
+  await page.keyboard.press("Enter");
+  const next = list.getByRole("link", { name: "Next ticket" });
+  const previous = list.getByRole("link", { name: "Previous ticket" });
+  await expect(ana.heading("Third")).toBeFocused();
+  await expect(previous).toHaveCount(0);
+  await page.keyboard.press(tab);
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ana.heading("Second")).toBeFocused();
+  await expect(ana.heading("Second")).toHaveAccessibleDescription("2 of 3");
+  await page.keyboard.press(tab);
+  await expect(previous).toBeFocused();
+  await page.keyboard.press(tab);
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ana.heading("First")).toBeFocused();
+  await expect(next).toHaveCount(0);
+  await page.goBack();
+  const last = list.getByRole("link", { name: /PAY-1 First/ });
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport();
+});
+
+test("the old order and the reply survive a change and a reload", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await startProject(ana);
+  await createMany(ana, ["One", "Two", "Three"]);
+  const list = main(ana);
+  const status = page.getByLabel("Status", { exact: true });
+  await status.selectOption("todo");
+  await page.getByLabel("Sort by").selectOption("oldest");
+  await expect(list).toContainText("3 of 3 tickets");
+  const address = page.url();
+  const row = list.getByRole("link", { name: /PAY-2 Two/ });
+  await row.click();
+  await expect(ana.heading("Two")).toBeVisible();
+  await page.reload();
+  const next = list.getByRole("link", { name: "Next ticket" });
+  const previous = list.getByRole("link", { name: "Previous ticket" });
+  await expect(ana.heading("Two")).toHaveAccessibleDescription("2 of 3");
+  await expect(previous).toBeVisible();
+  await status.selectOption("Done");
+  await expect(status).toHaveAttribute("aria-busy", "false");
+  await ana.button("Edit title and description").click();
+  await title(ana).fill("Unfinished title");
+  await description(ana).fill("Unfinished description");
+  await reply(ana).fill("Still writing");
+  await next.click();
+  await expect(ana.heading("Three")).toBeFocused();
+  await expect(reply(ana)).toHaveValue("");
+  await previous.click();
+  await expect(ana.heading("Two")).toBeFocused();
+  await expect(title(ana)).toHaveValue("Unfinished title");
+  await expect(description(ana)).toHaveValue("Unfinished description");
+  await expect(reply(ana)).toHaveValue("Still writing");
+  await expect(status).toHaveValue("done");
+  await list.getByRole("link", { name: "Checkout" }).click();
+  await expect(page).toHaveURL(address);
+  await expect(row).toHaveCount(0);
+  const replacement = list.getByRole("link", { name: /PAY-3 Three/ });
+  await expect(replacement).toBeFocused();
+  await replacement.click();
+  await expect(ana.heading("Three")).toBeVisible();
+  await page.goBack();
+  await expect(replacement).toBeFocused();
+  expect(await replacement.evaluate((it) => it.matches(":focus-visible"))).toBe(
+    false,
+  );
+});
+
+test("Back goes to the heading when no ticket fits anymore", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await createMany(ana, ["One"]);
+  const status = ana.page.getByLabel("Status", { exact: true });
+  await status.selectOption("todo");
+  await expect(main(ana)).toContainText("1 of 1 ticket");
+  await main(ana)
+    .getByRole("link", { name: /PAY-1 One/ })
+    .press("Enter");
+  await expect(ana.heading("One")).toBeFocused();
+  await status.selectOption("Done");
+  await expect(status).toHaveAttribute("aria-busy", "false");
+  await ana.page.goBack();
+  await expect(main(ana)).toContainText("No ticket fits these filters.");
+  await expect(ana.heading("Checkout")).toBeFocused();
+});
+
+test("a ticket out of sight is skipped in both directions", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await createMany(ana, ["One", "Two", "Three"]);
+  const list = main(ana);
+  const hidden = await list
+    .getByRole("link", { name: /PAY-2 Two/ })
+    .getAttribute("href");
+  await ana.page.route(`**/tickets/${hidden?.split("/").at(-1)}`, (route) =>
+    route.fulfill({
+      status: 404,
+      json: { code: "not_found", message: "This ticket doesn't exist." },
+    }),
+  );
+  await list.getByRole("link", { name: /PAY-3 Three/ }).click();
+  await list.getByRole("link", { name: "Next ticket" }).click();
+  await expect(ana.heading("One")).toHaveAccessibleDescription("2 of 2");
+  await expect(list).not.toContainText("PAY-2");
+  await list.getByRole("link", { name: "Previous ticket" }).click();
+  await expect(ana.heading("Three")).toHaveAccessibleDescription("1 of 2");
+});
+
+test("a ticket that is taken away stays put, and gives nothing away", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await createMany(ana, ["One", "Two", "Three"]);
+  await openProject(bo);
+  const list = main(bo);
+  await list.getByRole("link", { name: /PAY-2 Two/ }).click();
+  await expect(bo.heading("Two")).toHaveAccessibleDescription("2 of 3");
+  await bo.button("Join channel").click();
+  await reply(bo).fill("Only for Two");
+  const address = bo.page.url();
+
+  // The answer for this one ticket is as if Bo had just lost it.
+  await bo.page.route(`**/tickets/${address.split("/").at(-1)}`, (route) =>
+    route.fulfill({
+      status: 404,
+      json: { code: "not_found", message: "This ticket doesn't exist." },
+    }),
+  );
+  await ana.page
+    .getByRole("main")
+    .getByRole("link", { name: /PAY-2 Two/ })
+    .click();
+  await expect(ana.heading("Two")).toBeVisible();
+  await ana.page.getByLabel("Priority").selectOption("High");
+  await expect(bo.heading("This ticket doesn't exist")).toBeVisible();
+  expect(bo.page.url()).toBe(address);
+  await expect(list).not.toContainText("PAY-2");
+  await expect(list).not.toContainText("Two");
+  await expect(list).not.toContainText(/\d+ of \d+/);
+});
+
+test("the order of a list goes when its reader signs out", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await createMany(ana, ["One", "Two"]);
+  await main(ana)
+    .getByRole("link", { name: /PAY-2 Two/ })
+    .click();
+  await expect(ana.heading("Two")).toHaveAccessibleDescription("1 of 2");
+  const id = ana.page.url().split("/").at(-1) ?? "";
+  const kept = () =>
+    ana.page.evaluate(() =>
+      JSON.stringify([{ ...localStorage }, { ...sessionStorage }]),
+    );
+  expect(await kept()).toContain(id);
+  expect(await kept()).not.toContain("Two");
+  await signOut(ana.page);
+  await expect.poll(kept).not.toContain(id);
+});
+
+test("a phone has room for both ticket links and the title", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  await startProject(ana);
+  await createMany(ana, ["One", "Two", "Three"]);
+  await bo.page.setViewportSize({ width: 320, height: 640 });
+  await openProject(bo);
+  await main(bo)
+    .getByRole("link", { name: /PAY-2 Two/ })
+    .tap();
+  await expect(bo.heading("Two")).toBeInViewport({ ratio: 1 });
+  for (const name of ["Previous ticket", "Next ticket"]) {
+    const link = main(bo).getByRole("link", { name });
+    await expect(link).toBeInViewport({ ratio: 1 });
+    const box = await link.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    expect(box?.width).toBeGreaterThanOrEqual(44);
+  }
 });
 
 test("ticket lengths appear while typing", async ({ open }) => {
