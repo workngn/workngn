@@ -269,7 +269,24 @@ export function markDone(
 ): InboxView {
   if (!view.ok) return view;
   const others = view.rows.filter(({ id }) => id !== item.id);
-  return { ...view, rows: [...others, { ...item, done }].sort(newestFirst) };
+  const restored = { ...item, done };
+  const rows = [...others, restored].sort(newestFirst);
+  const { latest } = view;
+  // Take back can finish before the list behind "Show new" catches up.
+  if (
+    !done &&
+    latest &&
+    // Below its end, "Show earlier" brings it. In the list, it would hide what is between them.
+    !(latest.earlier && item.id < (latest.rows.at(-1)?.id ?? "")) &&
+    !latest.rows.some((row) => row.id === item.id || goesOnFrom(row, item))
+  ) {
+    return {
+      ...view,
+      rows,
+      latest: { ...latest, rows: [...latest.rows, restored].sort(newestFirst) },
+    };
+  }
+  return { ...view, rows };
 }
 
 /**
