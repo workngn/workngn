@@ -65,6 +65,15 @@ Whoever may write to the repository can change the files of a draft, also togeth
 
 4. After you publish, the summary of the new run names the image with its digest, `sha256:` and a long code. It must be the one from the first summary. If it's another one, somebody changed the image in between: [take the version back](#take-a-bad-version-back) as a dangerous one.
 
+## Test builds
+
+To try the newest code in the real app, without tools and without a version. "Test build" under [Actions](https://github.com/workngn/workngn/actions) puts the server and the Mac app into one file. It waits under [Releases](https://github.com/workngn/workngn/releases) in a hidden draft, also named "Test build".
+
+- **It starts by itself every four hours,** if the programs changed. To start it by hand, press "Run workflow".
+- **For one pull request,** type its number there. It gets a draft of its own. **Read all of its changes first,** also if a tool made them, such as Dependabot or Codex. Their branches are in this repository, so nothing else keeps them out. Its code runs on GitHub's computer and later on yours, and it could change the cache that later builds use.
+- **Nothing secret belongs in a build.** The draft is hidden, but the same file also lies beside the run for one day. Everybody who is signed in to GitHub can fetch it there.
+- **Never publish such a draft.** It's no version, and Apple hasn't signed it.
+
 ## Rehearse it
 
 A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `docs/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later.
