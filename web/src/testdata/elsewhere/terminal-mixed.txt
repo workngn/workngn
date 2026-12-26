@@ -1,0 +1,1 @@
+**Run** cp src/**/*.ts test/*_spec.*

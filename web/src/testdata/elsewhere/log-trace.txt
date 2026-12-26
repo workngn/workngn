@@ -1,0 +1,3 @@
+ERROR: relation "cedar_orders" does not exist
+LINE 1: SELECT * FROM cedar_orders
+                      ^

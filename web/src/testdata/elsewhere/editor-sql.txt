@@ -1,0 +1,2 @@
+SELECT order_id, unit_cost * units AS line_total
+FROM cedar_orders WHERE owner_id = $1;
