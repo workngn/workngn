@@ -23,6 +23,7 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/setup.rs` | Whether Git and Claude Code are there |
 | `src/key.rs` | Takes the person's API key from the field to the runner, and has it deleted |
 | `src/service.rs` | Which AI service answers OpenCode, and with which model. The runner checks and saves it |
+| `src/coding.rs` | Which AI programs are on this computer, and which of them agents may use. The runner looks, asks and saves |
 | `src/saving.rs`, `src/picker.rs` | Ask where to save a file, and which folder to use |
 | `src/notices.rs` | Notifications: short, plain and at most five in a minute |
 | `src/bar.rs` | The icon in the menu bar, and the question before quitting |
@@ -84,6 +85,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 - **The question about rules shows every choice in full, and below it what a yes exposes.** The words of the risks come from the runner. The button to save comes after all of them. What can't be shown exactly can't be saved.
 - **The API key goes from its field to the runner and nowhere else.** The field is emptied when the key is sent and when the window shows something else. The key is never in `View`, in an error or in a log, and no button shows it. It counts only for the question on the screen, and only from the app's own window. What the runner says about costs and where the key lies is shown in full, or there is no form. Deleting asks first.
 - **The AI service for OpenCode appears only if the runner can start OpenCode.** The question shows the address as the runner would save it, and all risks in full, or nothing can be saved.
+- **A coding tool is connected only after its own question.** "Connect all" shows one question after the other. Each shows the name, the version, the problem and all risks in full, or that tool can't be connected. The list offers only what the runner calls `ready`. Disconnecting asks first. Going away from a question is no yes, and what already got one stays connected.
 - **No product logic in Rust.** It belongs in the page, the server or the runner. Everything also works in a browser, except what needs the app by nature.
 - **For a new window,** use `quiet::build` and `quiet::front`, never `show` or `set_focus`. Otherwise tests disturb whoever works at the computer.
 - **No Tauri plugin where a small library is enough.** A plugin can add requests that a page could try. So the shortcut, the notifications and the icon in the menu bar use the system's own parts. The library for updates is Tauri's, but never registered as a plugin.

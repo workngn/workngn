@@ -41,6 +41,8 @@ You need this only if you want to prepare your own agents.
 
 "This Computer…" in the "Workngn" menu shows the connection. "Check programs" there tells you whether the app found Git and Claude Code. Claude Code stays "Not ready", because this version can't use it yet.
 
+"Coding tools" on the same page lists the AI programs on this computer. Agents can use only the ones that you connect. Before each one, the app tells you which company reads your project and what a run can cost.
+
 To disconnect the computer, open "Computers" in the workspace. You can connect it again later.
 
 ## Choose folders for agents

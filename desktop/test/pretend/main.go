@@ -93,6 +93,9 @@ func main() {
 		note("stopped in order")
 		os.Exit(0)
 	}
+	if command == "coding-tools" && os.Args[2] != "--app" {
+		command += " " + os.Args[2] // connect or disconnect
+	}
 	if os.Args[len(os.Args)-1] == "--delete" {
 		command += " --delete"
 	}

@@ -186,6 +186,67 @@ setInterval(() => {
   click("t-yes"); // counts only after a second
 }, 200);
 
+// The same for the coding tools. The workspace's name says what this person does.
+let way = "";
+setInterval(() => {
+  const seen = (id) => !document.getElementById(id).hidden;
+  const click = (id) => document.getElementById(id).click();
+  const text = (id) => document.getElementById(id).textContent;
+  const person = text("c-workspace");
+  if (!person.startsWith("Tools ")) return;
+  if (seen("computer") && way === "") {
+    way = "looks";
+    return click("c-setup");
+  }
+  if (seen("setup") && way === "looks" && seen("s-coding")) {
+    way = "lists";
+    return click("s-coding");
+  }
+  if (seen("coding")) {
+    const wanted = {
+      all: "Connect all…",
+      leave: "Disconnect Claude Code",
+    }[person.slice(6)];
+    const button = [...document.querySelectorAll("#coding button")].find(
+      (b) =>
+        !b.hidden &&
+        (b.getAttribute("aria-label") ?? b.textContent) ===
+          (wanted ?? "Connect Codex"),
+    );
+    if (way === "lists" && button) {
+      way = "opens";
+      return button.click();
+    }
+    // Looks again as a sign that the window says how it ended.
+    if (way === "sent" && button && text("o-text") === "It worked.") {
+      way = "done";
+      click("o-again");
+    }
+    return;
+  }
+  if (seen("untool")) {
+    way = "sent";
+    return click("e-yes"); // counts only after a second
+  }
+  if (!seen("tool") || person.endsWith(" nobody")) return;
+  if (person.endsWith(" away")) return ask("own_folders", { open: false });
+  if (person.endsWith(" no")) return click("m-no");
+  // Yes to Codex and no to OpenCode, and only if each question stands there in full.
+  if (text("m-title").endsWith(" OpenCode?")) {
+    way = "sent";
+    return click("m-no");
+  }
+  const full =
+    text("m-title") === "May agents on this computer use Codex?" &&
+    text("m-version") === "Version 0.142.0" &&
+    text("m-problem") === "There is no key." &&
+    text("m-risks").includes("It reads everything.") &&
+    text("m-risks").includes("It costs money.");
+  if (!full) return;
+  way = "sent";
+  click("m-yes"); // counts only after a second
+}, 200);
+
 // The same before quitting: the ticket's name says what this person does.
 setInterval(() => {
   if (document.getElementById("quit").hidden) return;

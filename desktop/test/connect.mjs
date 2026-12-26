@@ -733,3 +733,125 @@ test("a page can't choose or remove an AI service", async () => {
   assert.deepEqual(serviceSteps(), ["[opencode --app]"]); // still open
   assert.ok(!log().includes('{"kind":"stop"}'));
 });
+
+/** The same for the coding tools: a list, questions one after the other, and an end that says "It worked." */
+const tools = (person, script = "", question = {}, claude = "ready") => {
+  const done = { kind: "ended", reason: "done", text: "Done. It worked." };
+  const tool = (name, title, connected) => ({
+    tool: name,
+    name: title,
+    state: "ready",
+    version: "1.2.3",
+    connected,
+    problem: "",
+  });
+  const codex = {
+    kind: "codingToolQuestion",
+    tool: "codex",
+    name: "Codex",
+    version: "0.142.0",
+    problem: "There is no key.",
+    risks: ["It reads everything.", "It costs money."],
+    ...question,
+  };
+  return begin(
+    {
+      connected: true,
+      workspace: `Tools ${person}`,
+      run: [{ kind: "online" }, "stay"],
+      check: [
+        {
+          kind: "tools",
+          git: "ready",
+          claude,
+          version: "2.1.358",
+          key: "unsupported",
+        },
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      "coding-tools": [
+        {
+          kind: "codingTools",
+          list: [
+            tool("claude", "Claude Code", true),
+            tool("codex", "Codex", false),
+            tool("opencode", "OpenCode", false),
+          ],
+          others: [{ name: "Kimi", text: "Found Kimi." }],
+        },
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      "coding-tools connect": [
+        codex,
+        "hear",
+        ...(person === "all"
+          ? [{ ...codex, tool: "opencode", name: "OpenCode" }, "hear"]
+          : []),
+        done,
+      ],
+      "coding-tools disconnect": [done],
+    },
+    `await pause(500); await ask("connect"); ${script}`,
+  );
+};
+const toolSteps = () =>
+  log().filter((line) => /coding-tools \w|answer/.test(line));
+const toolLists = () =>
+  log().filter((line) => line === "[coding-tools --app]").length;
+const yes = '{"kind":"answer","yes":true}';
+const no = '{"kind":"answer","yes":false}';
+
+test("a coding tool is connected after its question and a yes", async () => {
+  await tools("one");
+  await until("the third list", () => toolLists() === 3);
+  assert.deepEqual(toolSteps(), ["[coding-tools connect codex --app]", yes]);
+});
+
+test("connecting all asks about one tool after the other", async () => {
+  await tools("all");
+  await until("the third list", () => toolLists() === 3);
+  assert.deepEqual(toolSteps(), ["[coding-tools connect --app]", yes, no]);
+});
+
+test("disconnecting a coding tool asks first", async () => {
+  await tools("leave");
+  await until("the third list", () => toolLists() === 3);
+  assert.deepEqual(toolSteps(), ["[coding-tools disconnect claude --app]"]);
+});
+
+test("a no, or going away from the question, connects no coding tool", async () => {
+  await tools("no");
+  await until("the no", () => log().includes(no));
+  assert.deepEqual(toolSteps(), ["[coding-tools connect codex --app]", no]);
+  await tools("away");
+  await until("the end", () => log().includes("stopped in order"));
+  assert.deepEqual(toolSteps(), ["[coding-tools connect codex --app]"]);
+});
+
+test("a coding tool whose question can't be shown in full can't be connected", async () => {
+  await tools("one", "", { risks: ["It reads everything.", "x".repeat(1001)] });
+  await until("the end", () => log().includes("stopped in order"));
+  assert.deepEqual(toolSteps(), ["[coding-tools connect codex --app]"]);
+});
+
+test("where agents can't work, the app offers no coding tools", async () => {
+  await tools("one", "", {}, "unsupported");
+  await until("the check", () => checks() === 1);
+  await pause(2000);
+  assert.equal(toolLists(), 0);
+});
+
+test("a page can't connect or disconnect a coding tool", async () => {
+  const page = await tools(
+    "nobody",
+    `await pause(5000); const tries = [await ask("own_coding"), await ask("own_connect_tool", { tool: "codex" }), await ask("own_connect_tool", { tool: null }), await ask("own_disconnect_tool", { tool: "claude" })];
+     for (let number = 0; number < 4; number++) tries.push(await ask("own_answer_tool", { number, yes: true }));
+     tries.push(await ask("connect")); tell("/tries", tries);`,
+  );
+  const tries = await page.told("/tries");
+  for (const result of tries.slice(0, -1))
+    assert.match(result, /^refused: .*not allowed/);
+  assert.match(tries.at(-1), /^refused: /);
+  assert.deepEqual(toolSteps(), ["[coding-tools connect codex --app]"]); // still open
+  assert.ok(!log().includes('{"kind":"stop"}'));
+});

@@ -91,7 +91,7 @@ pub fn forget(app: &AppHandle) {
 }
 
 /// How it ended, for people. What the runner adds after "Done." matters too.
-fn said(end: End, done: &str) -> String {
+pub fn said(end: End, done: &str) -> String {
     match end {
         End::Said { reason, text } if reason == "done" => format!("{done} {}", text.trim_start_matches("Done.").trim()).trim().into(),
         End::Said { reason, .. } if reason == "stopped" => String::new(), // they went away from it
