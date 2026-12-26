@@ -120,7 +120,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Threads (F2.1)**
 - Replies open in the side panel. The channel shows the number of replies and the latest reply time.
-- You follow a thread when you start it, reply to it or are mentioned in it by name, and you can stop following it. After that, a mention or a ticket assignment doesn't start it again, but a reply of your own does.
+- You follow a thread when you start it, reply to it or are mentioned in it by name, and you can stop following it. In a conversation, everyone follows a thread from its next reply on, because all of them are meant. After you stopped, a mention, someone else's reply or a ticket assignment doesn't start it again, but a reply of your own does.
 - When you create a ticket, even from someone else's thread, or become its assignee, you follow its thread from then on unless you stopped following it. You keep following when the assignment changes or ends. Agents don't follow threads. The inbox names the ticket by number and current title for replies if you can see the ticket.
 - A reply can also be sent to the channel.
 - With the keyboard, the buttons of one message are one stop for Tab, and the arrow keys move between them. Screen readers hear what others write in the open channel or thread. More than three messages at once are only counted.
@@ -191,7 +191,8 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 |---|---|---|
 | You're mentioned | Yes | Yes |
 | You get a direct message | Yes | Yes |
-| Reply in a thread you follow | Yes | No |
+| Reply in a thread of a conversation | Yes, unless you stopped following it | Yes |
+| Reply in a thread you follow in a channel | Yes | No |
 | A ticket is assigned to you | Yes | Yes |
 | Someone else finishes or cancels a ticket you created | Yes | No |
 | An agent you started has a question | Yes | Yes |

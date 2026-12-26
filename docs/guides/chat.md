@@ -41,7 +41,7 @@ In "All direct messages", type parts of names in any order to find a conversatio
 
 ## Threads
 
-Choose "Reply" on a message to answer beside the channel. The channel shows how many replies there are. You follow threads you start or reply to. A mention by name also makes you follow a thread unless you stopped following it. New replies show in the menu. "Stop following" ends that until you reply again.
+Choose "Reply" on a message to answer beside the channel. The channel shows how many replies there are. You follow threads you start or reply to. A mention by name also makes you follow a thread unless you stopped following it. In a direct message, everyone in the conversation follows its threads. New replies show in the menu. "Stop following" ends that until you reply again.
 
 ## What is new
 

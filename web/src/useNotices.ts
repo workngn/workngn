@@ -53,6 +53,8 @@ export function useNotices(props: Props) {
       isWanted: () => canShow() && isWanted(choice, Date.now()),
       isLookedAt: (item) =>
         isWatched() && isAt(window.location.pathname, base, item),
+      isDirect: ({ channelId }) =>
+        latest.current.conversations.some(({ id }) => id === channelId),
       noticeFor: (item) => {
         const { channels, conversations } = latest.current;
         const notice = noticeFor(item, base, channels, conversations);

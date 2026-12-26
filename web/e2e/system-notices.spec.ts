@@ -183,6 +183,44 @@ test("a mention stays on the screen when others reply below it", async ({
   await expect.poll(() => shownIn(page)).toEqual([]);
 });
 
+test("an answer in the thread of a direct message is told, unless Bo looks at it", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await pretend(page.context(), "granted");
+  await page.evaluate(() => localStorage.setItem("pretend", "granted"));
+  await page.reload();
+  await page.getByRole("link", { name: "Members" }).click();
+  await expect(bo.heading("Members")).toBeVisible();
+  const acme = `/workspaces/${/\/w\/([^/]+)/.exec(page.url())?.[1]}`;
+  const { id: anasId } = await ana.ask("GET", "/me");
+  const talk = await bo.ask("POST", `${acme}/direct-messages`, {
+    people: [anasId],
+  });
+  const messages = `${acme}/channels/${talk.id}/messages`;
+  const id = crypto.randomUUID();
+  await bo.ask("POST", messages, { id, text: "Which color?" });
+  const answer = (text: string) =>
+    ana.ask("POST", `${messages}/${id}/replies`, {
+      id: crypto.randomUUID(),
+      text,
+    });
+
+  await answer("Red");
+  const told = "Ana replied in a thread in a direct message: Red";
+  await expect.poll(() => shownIn(page)).toEqual([told]);
+  await page.evaluate(() =>
+    (window as unknown as Pretending).shown.at(-1)?.onclick?.(),
+  );
+  await expect(page).toHaveURL(new RegExp(`/c/${talk.id}/t/${id}$`));
+  await bo.sees("Red");
+  await expect.poll(() => shownIn(page)).toEqual([]); // read, so it goes
+  await answer("Or blue");
+  await expect.poll(() => dealtWith(page)).toBe(2);
+  expect(await shownIn(page)).toEqual([]);
+});
+
 test("a browser that blocks them says how to change that", async ({ open }) => {
   const ana = await open("Ana");
   await pretend(ana.page.context(), "denied");

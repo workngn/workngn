@@ -9,7 +9,7 @@ order: 3
 ## What reaches your inbox
 
 - A message that mentions you.
-- A direct message.
+- A direct message, or a reply in a thread there.
 - A reply in a thread that you follow. If you can see the ticket for that thread, the reply shows its number and current title, even in Done.
 - A ticket someone else assigned to you.
 - A ticket you created that someone else finished or cancelled. The item goes away if the ticket reopens.
@@ -41,7 +41,7 @@ In a channel you've joined, open "Channel settings". "Notifications" has three c
 
 ## Notifications of your computer
 
-"Notification settings" at the end of the inbox has them. In a browser, choose "Allow notifications" and give permission when asked. Notifications work only while the workspace is open in a tab or the app. Even in another window, you can hear about mentions, direct messages and ticket assignments. You also hear when a run needs an answer or ends.
+"Notification settings" at the end of the inbox has them. In a browser, choose "Allow notifications" and give permission when asked. Notifications work only while the workspace is open in a tab or the app. Even in another window, you can hear about mentions, direct messages, replies in their threads and ticket assignments. You also hear when a run needs an answer or ends.
 
 - "Pause for a time" keeps them quiet on all your devices, for example until tomorrow at 8:00. Your inbox still fills.
 - You can hide the message's text, so a notification says only that there is a new message.
