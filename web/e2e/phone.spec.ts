@@ -3,6 +3,79 @@ import { numbered } from "./conversation";
 import { startTeam, test } from "./journey";
 import { openMore } from "./more";
 import { threadsOf } from "./thread";
+import { main, openProject, startProject, title } from "./ticketing";
+
+test("ticket announcements and channel panels fit on a phone", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  await startProject(ana);
+  const create = async (name: string) => {
+    await title(ana).fill(name);
+    await main(ana).getByText("More", { exact: true }).click();
+    await main(ana)
+      .locator(".ticket-more")
+      .getByLabel("Assignee")
+      .selectOption("Bo");
+    await ana.button("Create ticket").click();
+    await expect(ana.heading(name)).toBeVisible();
+  };
+  await create("Write the page about returns and exchanges");
+  await openProject(ana);
+  await create("ReturnsAndExchanges".repeat(3));
+  const reply = ana.page.getByRole("textbox", { name: "Reply" });
+  await reply.fill("Can you check this?");
+  await reply.press("Enter");
+  await ana.hasSentAll();
+
+  const { page } = bo;
+  const fits = async (width: number) => {
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(width);
+  };
+  await page.setViewportSize({ width: 320, height: 800 });
+  await main(bo).getByRole("link", { name: "All channels" }).tap();
+  await main(bo).getByRole("link", { name: "# shop" }).tap();
+  const notices = page.locator(".channel .from-product", {
+    has: page.locator(".w-ticket-link-who"),
+  });
+  await expect(notices).toHaveCount(2);
+  for (const width of [412, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    await fits(width);
+    for (const notice of await notices.all()) {
+      for (const part of ["number", "status", "who"]) {
+        await expect(notice.locator(`.w-ticket-link-${part}`)).toBeInViewport({
+          ratio: 1,
+        });
+      }
+      await expect(notice.locator("time")).toBeInViewport({ ratio: 1 });
+      const name = notice.locator(".w-ticket-link-title");
+      await expect(name).toHaveCSS("text-overflow", "ellipsis");
+      expect(await name.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(
+        true,
+      );
+    }
+  }
+
+  for (const [link, panel] of [
+    ["Show people", "People in #shop"],
+    [/1 reply/, "Thread in #shop"],
+  ] as const) {
+    await page.getByRole("link", { name: link }).tap();
+    const side = page.getByRole("complementary", { name: panel });
+    const close = side.getByRole("button", { name: "Close" });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await fits(320);
+    const overflow = await side.evaluate(
+      (el) => el.scrollWidth - el.clientWidth,
+    );
+    expect(overflow).toBe(0);
+    await close.tap();
+    await expect(side).toBeHidden();
+  }
+});
 
 test("Return adds a line in messages, edits and replies on a phone", {
   tag: "@webkit",
