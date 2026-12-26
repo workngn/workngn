@@ -553,6 +553,57 @@ func TestPrepareThatTimesOutCanStillBeSaved(t *testing.T) {
 	w.gone()
 }
 
+// With an old Git, the agent's impossible rule can't be switched off without the project's own ones. Then
+// nothing is saved, instead of files in a wrong encoding.
+func TestImpossibleEncodingBesideTheProjectsOwn(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.write(w.project+"/.gitattributes", "*.txt working-tree-encoding=UTF-16LE\n")
+	w.write(w.project+"/a.txt", "h\x00i\x00")
+	w.commit("an encoding")
+	w.remember()
+	made := w.ready()
+	w.write(made.Folder+"/a.txt", "y\x00o\x00")
+	w.write(made.Folder+"/src/.gitattributes", "* working-tree-encoding=nonsense\n")
+	w.write(made.Folder+"/src/new.go", "new")
+	if _, err := w.copies.Save(t.Context(), name, gone(runID), nil); err != nil {
+		if !strings.Contains(err.Error(), "failed to encode 'src/") || w.read(made.Folder+"/a.txt") != "y\x00o\x00" {
+			t.Fatal(err)
+		}
+		return
+	}
+	if got := w.inCommit("a.txt"); got != "yo" {
+		t.Errorf("%q", got)
+	}
+}
+
+// A runner that was killed while it saved can leave our own rule. Then encodings that do exist would be ignored.
+func TestOurOwnRuleDoesNotStay(t *testing.T) {
+	t.Parallel()
+	for _, others := range []string{"", "*.md text\n"} {
+		w := newWorld(t)
+		w.write(w.project+"/.gitattributes", "*.txt working-tree-encoding=UTF-16LE\n")
+		w.commit("an encoding")
+		w.remember()
+		made := w.ready()
+		w.write(made.Folder+"/a.txt", "y\x00o\x00")
+		r, err := w.copies.open(t.Context(), name, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rules := r.rulesFile()
+		r.close()
+		w.write(rules, ownRule+others)
+		w.save()
+		if got := w.inCommit("a.txt"); got != "yo" {
+			t.Errorf("%q is saved in the wrong encoding", got)
+		}
+		if text, _ := os.ReadFile(rules); string(text) != others {
+			t.Errorf("the rules are %q, not %q", text, others)
+		}
+	}
+}
+
 // These would make Git wait forever or give up, and nothing would be saved.
 func TestTricksAgainstSaving(t *testing.T) {
 	t.Parallel()
