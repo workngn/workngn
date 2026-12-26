@@ -17,6 +17,7 @@ export type Chosen = {
 export type Written = { text: string; names: Chosen[] };
 
 const everyone = "channel";
+const wordStart = /^[\p{L}\p{N}\p{M}]/u;
 const endOf = ({ start, name }: Chosen) => start + 1 + name.length;
 
 /** Remembers a name that was just written into the box, with a space and the cursor after it. */
@@ -59,11 +60,11 @@ export function follow(
     if (one.start < oldEnd && endOf(one) > from) return [];
     const moved = one.start >= oldEnd ? newEnd - oldEnd : 0;
     const next = { ...one, start: one.start + moved };
-    const left = after.slice(Math.max(0, next.start - 2), next.start);
+    const left = [...after.slice(Math.max(0, next.start - 2), next.start)].at(
+      -1,
+    );
     const right = after.slice(endOf(next), endOf(next) + 2);
-    return /[\p{L}\p{N}\p{M}]$/u.test(left) || /^[\p{L}\p{N}\p{M}]/u.test(right)
-      ? []
-      : [next];
+    return wordStart.test(left ?? "") || wordStart.test(right) ? [] : [next];
   });
 }
 

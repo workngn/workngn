@@ -26,6 +26,11 @@ describe("a chosen name while somebody goes on typing", () => {
     ["a letter inside it", "@Bo ", [at(0)], "@Bio ", 3, []],
     ["a letter right after it", "@Bo", [at(0)], "@Bob", 4, []],
     ["a letter right before it", "@Bo", [at(0)], "x@Bo", 1, []],
+    ["an accent after it", "@Bo", [at(0)], "@Bo\u0301", 4, []],
+    ["an accent before it", "@Bo", [at(0)], "\u0301@Bo", 1, []],
+    ["a Chinese letter after it", "@Bo", [at(0)], "@Bo𠀀", 5, []],
+    ["a Chinese letter before it", "@Bo", [at(0)], "𠀀@Bo", 2, []],
+    ["a digit after it", "@Bo", [at(0)], "@Bo𝟙", 5, []],
     ["its last letter deleted", "@Bo", [at(0)], "@B", 2, []],
     ["everything replaced", "@Bo hi", [at(0)], "x", 1, []],
     [

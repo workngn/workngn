@@ -75,6 +75,30 @@ func TestChannelNames(t *testing.T) {
 	}
 }
 
+func TestPublicChannelNamesUseNFC(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	ctx := t.Context()
+	created, err := s.Create(ctx, s.acme, s.ana, "cafe\u0301")
+	if err != nil || created.Name != "café" {
+		t.Fatalf("create: %q, %v", created.Name, err)
+	}
+	if _, err := s.Create(ctx, s.acme, s.bo, "café"); !errors.Is(err, channels.ErrNameTaken) {
+		t.Errorf("duplicate: %v", err)
+	}
+	// An older channel may still have a separate accent.
+	if _, err := s.pool.Exec(ctx, "UPDATE channels SET name = $1 WHERE id = $2", "cafe\u0301", created.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Create(ctx, s.acme, s.bo, "café"); !errors.Is(err, channels.ErrNameTaken) {
+		t.Errorf("create beside an old name: %v", err)
+	}
+	app := s.create(t, "app")
+	if _, err := s.Rename(ctx, s.acme, app, s.ana, "café"); !errors.Is(err, channels.ErrNameTaken) {
+		t.Errorf("rename beside an old name: %v", err)
+	}
+}
+
 func TestSameNameAtTheSameMoment(t *testing.T) {
 	t.Parallel()
 	s := setUp(t)

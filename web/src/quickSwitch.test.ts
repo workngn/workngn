@@ -181,6 +181,14 @@ test("Cmd+K on a Mac, Ctrl+K elsewhere", () => {
   ]);
   expect(isShortcut(key, true)).toBe(false);
   expect(isShortcut({ ...cmd, shiftKey: true }, true)).toBe(false);
+  expect(isShortcut({ ...cmd, isComposing: true }, true)).toBe(false);
+  expect(isShortcut({ ...ctrl, keyCode: 229 }, false)).toBe(false);
+  expect(isShortcut({ ...ctrl, altKey: true }, false)).toBe(false);
+  const altGr = {
+    ...ctrl,
+    getModifierState: (key: string) => key === "AltGraph",
+  };
+  expect(isShortcut(altGr, false)).toBe(false);
   expect(isShortcut({ ...cmd, key: "л" }, true)).toBe(true); // a Russian keyboard
   expect(isShortcut({ ...cmd, key: "t" }, true)).toBe(false); // the key is elsewhere, as on Dvorak
 });
