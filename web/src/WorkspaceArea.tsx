@@ -576,7 +576,7 @@ export function WorkspaceArea(props: Props) {
               newHelp={catchUps}
               ticketHelp={{
                 members,
-                inside,
+                inside: people.list,
                 projects: projects.result,
                 channels,
                 api: tickets,
