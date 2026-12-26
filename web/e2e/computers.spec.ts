@@ -38,6 +38,28 @@ async function connect(person: Person, runner: Runner) {
   await expect(person.heading("Now type yes on the computer")).toBeVisible();
 }
 
+test("Ana can find the runner for her server's release", async ({ open }) => {
+  const ana = await open("Ana");
+  await ana.page.route("**/api/v1/health", (route) =>
+    route.fulfill({ json: { database: "ok", version: "0.1.0" } }),
+  );
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await openComputers(ana);
+  await link(ana, "Connect a computer").click();
+  await ana.page.getByText("How to get the runner").click();
+  const release = link(ana, "the release");
+  await expect(release).toBeVisible();
+  await expect(release).toHaveAttribute(
+    "href",
+    "https://github.com/workngn/workngn/releases/tag/v0.1.0",
+  );
+  await expect(release).toHaveAttribute("target", "_blank");
+  await expect(ana.page.getByRole("main")).toContainText(
+    "Download the file for your computer from the release",
+  );
+});
+
 test("Ana connects her computer, closes it, comes back and disconnects it", async ({
   open,
   newRunner,
