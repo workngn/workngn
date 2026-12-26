@@ -452,3 +452,17 @@ test("looking at the channel silences a mention only if the reply appears there"
   expect(isAt("/w/1/c/5", "/w/1", reply(true))).toBe(true);
   expect(isAt("/w/1/c/5", "/w/1", reply(false))).toBe(false);
 });
+
+test("results that come one by one in the night become one notification, which goes with the first settled one", async () => {
+  const one = tab(new Set(), []);
+  await one.get();
+  const rows: InboxRow[] = [];
+  for (const id of ["1", "2", "3", "4", "5"]) {
+    rows.unshift(item(id, { kind: "run_ended", message: undefined }));
+    await one.get(...rows);
+  }
+  expect(one.gone).toEqual(["1", "2", "3", "4"]);
+  await one.get(...rows.slice(1)); // settled one of them
+  expect(one.gone).toEqual(one.shown);
+  expect(one.shown.at(-1)).toBe("5");
+});

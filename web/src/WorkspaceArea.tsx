@@ -711,6 +711,7 @@ export function WorkspaceArea(props: Props) {
         path="inbox"
         element={
           <InboxPage
+            myRuns={tickets.myRuns}
             base={base}
             workspaceId={workspace.id}
             accountId={accountId}

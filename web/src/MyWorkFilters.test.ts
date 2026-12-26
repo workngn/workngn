@@ -141,3 +141,33 @@ test("each ticket to reassign has a place to return to across projects", () => {
     tickets.map(({ id }) => `data-list-row="${id}"`),
   );
 });
+
+test("a queued run says why it cannot start instead of claiming a result", () => {
+  const queued = {
+    ...runs[0],
+    question: undefined,
+    waiting: "folder",
+    since: "2026-12-25T21:00:00Z",
+  };
+  waiting.mockReturnValueOnce([queued] as unknown as typeof runs);
+  const html = page("");
+  expect(html).toContain("Waiting to start");
+  expect(html).toContain("No folder is approved");
+  expect(html).not.toContain("Finished by");
+});
+
+test("an overnight stop gives the reason, local end and active time", () => {
+  const stopped = {
+    ...runs[0],
+    question: undefined,
+    ended: "failed",
+    reason: "cost-limit",
+    since: "2025-12-25T23:10:00Z",
+    workedSeconds: 780,
+  };
+  waiting.mockReturnValueOnce([stopped] as unknown as typeof runs);
+  const html = page("");
+  expect(html).toContain("It reached the cost limit.");
+  expect(html).toContain('dateTime="2025-12-25T23:10:00Z"');
+  expect(html).toContain("13 min");
+});

@@ -238,17 +238,20 @@ export function runWords(
         !mayUse(agent, run.starter.id)
       )
         return `It was stopped, because ${run.starter.id === accountId ? "you" : run.starter.name} may no longer use ${run.agent.name}.`;
-      return (
-        reasons[run.reason]?.replaceAll(
-          toolNames.claude,
-          toolNames[run.tool ?? "claude"],
-        ) ??
-        (run.detail ||
-          (run.reason === "no-start"
-            ? "It didn't start. The program on its computer says why."
-            : "We don't know why."))
-      );
+      return endReason(run.reason, run.detail, toolNames[run.tool ?? "claude"]);
   }
+}
+
+export function endReason(reason: string, detail: string, tool: string) {
+  const words = reasons[reason];
+  if (typeof words === "string")
+    return words.replaceAll(toolNames.claude, tool);
+  return (
+    detail ||
+    (reason === "no-start"
+      ? "It didn't start. The program on its computer says why."
+      : "We don't know why.")
+  );
 }
 
 /** The same for a run from memory that hadn't ended. Nobody may take it for one that still works. */

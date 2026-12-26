@@ -1230,7 +1230,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The runs that wait for you, to answer their agent, to decide about their result or to go on after they failed */
+        /** Your runs that wait to start or need an answer or decision */
         get: operations["listMyRuns"];
         put?: never;
         post?: never;
@@ -5110,10 +5110,18 @@ export interface components {
             /** @description The question is a command that needs a yes from the owner of the computer */
             command?: boolean;
             /**
-             * @description How it ended without a result. Missing if it asks or has finished
+             * @description How it ended without a result. Missing if it waits, asks or has finished
              * @enum {string}
              */
             ended?: "failed" | "stopped" | "interrupted";
+            /** @description What a run on a Todo ticket waits for before starting */
+            waiting?: string;
+            /** @description Why it ended without a result, as on AgentRun */
+            reason?: string;
+            /** @description The explanation from the computer if the reason is unknown */
+            detail?: string;
+            /** @description Time spent working, excluding pauses. Missing before the computer takes it */
+            workedSeconds?: number;
             /** Format: date-time */
             since: string;
         };
@@ -10420,7 +10428,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Only runs that you started, if you may still use the agent. A command waits for the owner of the computer instead. Questions come first. Then come runs that ended without a result while their ticket is still in progress, also if you may no longer use the agent, and then results. Within each kind, the most important tickets come first, and of equal ones the run that waits longest. */
+            /** @description Only runs that you started, if you may still use the agent. A command waits for the owner of the computer instead. Questions come first. Then come runs that ended without a result while their ticket is still in progress, also if you may no longer use the agent, then runs that wait to start, and then results. Within each kind, the most important tickets come first, and of equal ones the run that waits longest. */
             200: {
                 headers: {
                     [name: string]: unknown;

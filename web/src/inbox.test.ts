@@ -751,3 +751,34 @@ test("a change in sharing opens the agent", () => {
   const rows = [{ ...news, done: false }];
   expect(drawList({ ok: true, rows, earlier: false })).toContain("Open agent");
 });
+
+test("the inbox shows questions and failures before finished runs with their reasons", () => {
+  const rows = ["6", "5", "4", "3", "2"].map((id) => ({
+    ...item(id, {
+      kind: id === "2" ? "run_asks" : "run_ended",
+      message: undefined,
+      about: `p/${id}/1`,
+      text: `Ticket ${id}`,
+    }),
+    done: false,
+  }));
+  const runs = rows.map(({ id, createdAt }) => ({
+    ticket: { projectId: "p", id },
+    number: 1,
+    since: createdAt,
+    workedSeconds: 420,
+    ...(id === "2"
+      ? { question: "Which account?" }
+      : id === "3"
+        ? { ended: "failed", reason: "time-limit" }
+        : {}),
+  }));
+  const html = drawList({ ok: true, rows, earlier: false }, {
+    runs,
+  } as unknown as ListProps);
+  expect(html.indexOf("Ticket 2")).toBeLessThan(html.indexOf("Ticket 3"));
+  expect(html.indexOf("Ticket 3")).toBeLessThan(html.indexOf("Ticket 6"));
+  expect(html).toContain("Which account?");
+  expect(html).toContain("It reached the time limit.");
+  expect(html).toContain("7 min");
+});

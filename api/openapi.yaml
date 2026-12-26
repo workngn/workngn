@@ -3313,14 +3313,14 @@ paths:
               type: string
     get:
       operationId: listMyRuns
-      summary: The runs that wait for you, to answer their agent, to decide about their result or to go on after they failed
+      summary: Your runs that wait to start or need an answer or decision
       responses:
         "200":
           description: >
             Only runs that you started, if you may still use the agent. A command waits for the owner of the
             computer instead. Questions come first. Then come runs that ended without a result while their ticket is
-            still in progress, also if you may no longer use the agent, and then results. Within each kind, the
-            most important tickets come first, and of equal ones the run that waits longest.
+            still in progress, also if you may no longer use the agent, then runs that wait to start, and then results. Within each kind,
+            the most important tickets come first, and of equal ones the run that waits longest.
           content:
             application/json:
               schema:
@@ -12705,9 +12705,21 @@ components:
           description: The question is a command that needs a yes from the owner of the computer
           type: boolean
         ended:
-          description: How it ended without a result. Missing if it asks or has finished
+          description: How it ended without a result. Missing if it waits, asks or has finished
           type: string
           enum: [failed, stopped, interrupted]
+        waiting:
+          description: What a run on a Todo ticket waits for before starting
+          type: string
+        reason:
+          description: Why it ended without a result, as on AgentRun
+          type: string
+        detail:
+          description: The explanation from the computer if the reason is unknown
+          type: string
+        workedSeconds:
+          description: Time spent working, excluding pauses. Missing before the computer takes it
+          type: integer
         since:
           type: string
           format: date-time

@@ -31,7 +31,64 @@ export function pretendComputer() {
     return text ? JSON.parse(text) : undefined;
   }
 
+  let count = 0;
   return {
+    async runTicket(
+      project: string,
+      ticket: string,
+      outcome: "ask" | "limit" | "fail" | "finish",
+    ) {
+      const { run } = await send("POST", "claims", {
+        question: { start: 1, count: ++count },
+        claim: crypto.randomUUID(),
+        projects: [project],
+        places: 1,
+        goesOn: true,
+      });
+      expect(run?.ticket).toBe(ticket);
+      const result = {
+        stretch: run.stretch.number,
+        state:
+          outcome === "fail"
+            ? "failed"
+            : outcome === "limit"
+              ? "stopped"
+              : "finished",
+        reason:
+          outcome === "fail"
+            ? "no-copy"
+            : outcome === "limit"
+              ? "cost-limit"
+              : "",
+        detail: "",
+        version: "",
+        model: "",
+        cost: 0,
+        costKnown: true,
+        ...(outcome === "finish" || outcome === "ask"
+          ? {
+              work: {
+                folder: ticket,
+                branch: `agent/${ticket}`,
+                commit: "abc",
+                saved: true,
+                files: 1,
+                hidden: 0,
+                leftOut: [],
+                secret: [],
+                hooks: [],
+                unclear: [],
+              },
+            }
+          : {}),
+      };
+      if (outcome === "ask")
+        await send("POST", `runs/${run.id}/pause`, {
+          question: { text: "Which account?", choices: ["Old", "New"] },
+          result,
+        });
+      else await send("POST", `runs/${run.id}/end`, result);
+    },
     /** Connects as the person's computer. */
     async connect(person: Person) {
       const { code } = await send("POST", "pairing", {

@@ -63,7 +63,13 @@ func (s server) ListMyRuns(w http.ResponseWriter, r *http.Request, _ string) {
 	}
 	reply := api.MyRunList{Runs: []api.MyRun{}}
 	for _, one := range list {
-		run := api.MyRun{Ticket: ticketToAPI(one.Ticket), Number: one.Run, Since: one.Since}
+		run := api.MyRun{Ticket: ticketToAPI(one.Ticket), Number: one.Run, Since: one.Since, WorkedSeconds: one.Worked}
+		if one.Waiting != "" {
+			if one.Waiting == "turn" && !s.computers.IsOpen(one.ComputerID) {
+				one.Waiting = "offline"
+			}
+			run.Waiting = &one.Waiting
+		}
 		if one.Question != "" {
 			run.Question = &one.Question
 			run.Command = &one.Command
@@ -71,6 +77,7 @@ func (s server) ListMyRuns(w http.ResponseWriter, r *http.Request, _ string) {
 		if one.Ended != "" {
 			ended := api.MyRunEnded(one.Ended)
 			run.Ended = &ended
+			run.Reason, run.Detail = unlessEmpty(one.Reason), unlessEmpty(one.Detail)
 		}
 		reply.Runs = append(reply.Runs, run)
 	}

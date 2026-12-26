@@ -260,41 +260,57 @@ func (s *Service) Mine(ctx context.Context, workspaceID, userID string) ([]Ticke
 	return list, nil
 }
 
-// Awaiting is a run that can't go on, or whose result is worth nothing, until a person does something.
+// Awaiting is a run waiting to start or waiting for a person.
 type Awaiting struct {
 	Ticket
-	Run      int // its number
-	Since    time.Time
-	Question string // what its agent asks. Empty if it has finished, and nobody has decided about the result
-	Command  bool   // the question is a command or an action that needs a yes
-	Ended    string // how it ended without a result, such as "failed". Otherwise empty
+	Waiting, ComputerID string
+	Reason, Detail      string
+	Worked              *int
+	Run                 int // its number
+	Since               time.Time
+	Question            string // what its agent asks. Empty if it has finished, and nobody has decided about the result
+	Command             bool   // the question is a command or an action that needs a yes
+	Ended               string // how it ended without a result, such as "failed". Otherwise empty
 }
 
 // The newest run of each ticket, next to the ticket, and what its agent asked last. One that ended without a
 // result counts only while the ticket is in progress. Otherwise an earlier result can still be accepted.
 var selectAwaiting = strings.Replace(selectForLists, "\n\tFROM tickets AS t\n", `,
-		r.number, coalesce(r.ended_at, q.asked_at), CASE r.state WHEN 'paused' THEN q.text ELSE '' END, r.state = 'paused' AND q.kind <> 'question',
+		CASE WHEN r.state = 'waiting' THEN CASE
+			WHEN c.id IS NULL THEN 'computer'
+			WHEN c.id <> r.yes_computer_id THEN 'moved'
+			WHEN NOT EXISTS (SELECT FROM approved_folders AS f WHERE f.computer_id = c.id AND f.project_id = t.project_id AND f.removed_at IS NULL) THEN 'folder'
+			WHEN c.paused_until > now() THEN 'day-limit'
+			ELSE 'turn' END ELSE '' END,
+		coalesce(c.id::text, ''), r.reason, r.detail,
+		CASE WHEN r.taken_at IS NOT NULL THEN (SELECT coalesce(sum(greatest(0, extract(epoch FROM least(s.ended_at, r.ended_at) - s.taken_at))), 0)::integer
+			FROM run_stretches AS s WHERE s.run_id = r.id) END,
+		r.number, coalesce(r.ended_at, q.asked_at, r.created_at), CASE r.state WHEN 'paused' THEN q.text ELSE '' END, r.state = 'paused' AND q.kind <> 'question',
 		CASE WHEN r.state IN ('failed', 'stopped', 'interrupted') THEN r.state ELSE '' END
 	FROM tickets AS t
 	JOIN LATERAL (SELECT * FROM runs WHERE workspace_id = t.workspace_id AND ticket_id = t.id AND (ended_at IS NULL OR state = 'finished' OR t.status = 'in_progress')
 		ORDER BY number DESC LIMIT 1) AS r ON true
+	LEFT JOIN agents AS owner ON owner.id = r.agent_id
+	LEFT JOIN computers AS c ON c.id = owner.computer_id AND c.disconnected_at IS NULL
 	LEFT JOIN LATERAL (SELECT * FROM run_questions WHERE run_id = r.id ORDER BY number DESC LIMIT 1) AS q ON true
 `, 1)
 
 // Awaiting returns the runs that wait for this person: they started the run, may still use its agent, and
 // the ticket is still the agent's. A command or an action waits for the owner of the computer instead, whoever started the run. Once somebody gave the ticket to a person, it's among that person's own.
 // Questions come first, because their agents can't go on. Then come the runs that ended without a result, also if
-// the person may no longer use the agent: the ticket stays in progress, and nobody works on it. The results that
+// the person may no longer use the agent. Queued Todo runs follow. The results that
 // AcceptRun would take are last. Within each, the order is as in Mine, but the one that waits longest comes first.
 func (s *Service) Awaiting(ctx context.Context, workspaceID, userID string) ([]Awaiting, error) {
 	rows, _ := s.db.Query(ctx, selectAwaiting+` AND t.agent_id IS NOT NULL AND t.agent_id = r.agent_id AND CASE WHEN r.state = 'paused' AND q.kind <> 'question'
 			THEN EXISTS (SELECT FROM computers AS c WHERE c.id = r.computer_id AND c.user_id = $2) ELSE r.starter_id = $2 END AND (
 			r.state = 'paused' AND NOT r.goes_on AND q.number IS NOT NULL AND q.decision IS NULL AND (q.until IS NULL OR q.until > now()) AND NOT EXISTS (SELECT FROM run_parts AS a WHERE a.run_id = r.id AND a.kind = 'answer' AND a.question = q.number)
+			OR r.state = 'waiting' AND t.status = 'todo'
 			OR r.state IN ('failed', 'stopped', 'interrupted') AND t.status = 'in_progress'
 			OR t.status = 'in_review' AND `+resultAwaitsDecision+`)
 		AND (r.state IN ('failed', 'stopped', 'interrupted') OR g.archived_at IS NULL AND (g.owner_id = $2 OR EXISTS (SELECT FROM agent_users AS may WHERE may.agent_id = g.id AND may.user_id = $2)))
 		AND `+homeIsOpen+`
-		ORDER BY CASE r.state WHEN 'paused' THEN 1 WHEN 'finished' THEN 3 ELSE 2 END, array_position(ARRAY['urgent', 'high', 'medium', 'low'], t.priority), coalesce(r.ended_at, q.asked_at), t.id`, workspaceID, userID) // CollectRows reports the error
+		ORDER BY CASE r.state WHEN 'paused' THEN 1 WHEN 'waiting' THEN 3 WHEN 'finished' THEN 4 ELSE 2 END,
+			array_position(ARRAY['urgent', 'high', 'medium', 'low'], t.priority), coalesce(r.ended_at, q.asked_at, r.created_at), t.id`, workspaceID, userID) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Awaiting])
 	if err != nil {
 		return nil, fmt.Errorf("list the runs that wait for me: %w", err)

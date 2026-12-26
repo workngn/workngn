@@ -217,7 +217,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - System notifications can be paused for a time or turned off. "An agent needs you" still reaches the inbox.
 - Each person chooses that for a workspace, and it counts on all their devices. "Until tomorrow, 8:00" follows the clock of their own device.
 - The browser asks for permission only after a click on "Allow notifications". Over plain HTTP, browsers don't show any, and the page says so.
-- One event gives one notification, also with several tabs open, and none for what the person is looking at. More than three at once become one with the number.
+- One event gives one notification, also with several tabs open, and none for what the person is looking at. More than three at once become one with the number. So do more than three results or questions of agents that come one after another, such as in the night. In a browser, that one goes as soon as the first of them is settled.
 - Right before showing one, the page asks the server again. So nothing appears from a channel the person has lost, or after they signed out. In a browser, a notification goes when its item is read or done. The desktop app takes them all away together, once nothing is unread or the person loses a channel.
 - "Show the message in notifications" can be switched off. Then they say only "New message in Workngn", or how many new things there are.
 
@@ -275,7 +275,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Finding work (F3.11, F3.12)**
 - **My work** lists runs waiting for you above your open tickets. Tickets assigned to you come in order of status, then priority. In progress and In review come first, then Todo, then Backlog.
-- For runs you started, questions come first, then runs that ended without a result, then results for review. They stay until someone answers, accepts, moves the ticket or takes it over. Approvals wait for the computer's owner instead. Within each group, higher priority comes first, then the longest wait.
+- For runs you started, questions come first, then runs that ended without a result, then runs that wait to start, then results for review. Each run says why it waits or ended, when, and how long it worked. They stay until someone answers, accepts, moves the ticket or takes it over. Approvals wait for the computer's owner instead. Within each group, higher priority comes first, then the longest wait.
 - If you lose use of the agent, only runs without a result stay, while the ticket is still in progress with that agent.
 - Search covers ticket numbers, titles and descriptions. Tickets stand above messages. `APP-12` and `app12` both put that ticket first. "Written by" is who created the ticket.
 - Whoever is given a ticket finds that in their inbox, unless they took it themselves. If it's taken back or given to someone else, the item goes. Once the ticket is done or cancelled, whoever did that, the item is done too.

@@ -110,3 +110,24 @@ test("check both lists below the first page before skipping a row", async () => 
     position: { total: 3, next: entries[4], fresh: 0 },
   });
 });
+
+test("an older question comes first without making later results look new", async () => {
+  const saved = [entries[4], entries[0], entries[1]].filter(
+    (entry) => entry !== undefined,
+  );
+  const list: Inbox["list"] = async (before, done) => ({
+    ok: true,
+    earlier: !!done && !before,
+    rows: [row(done ? (before ? "1" : "4") : "5", "run_ended")],
+  });
+  const result = await checkInbox({ list } as Inbox, {
+    entries: saved,
+    row: "1",
+    last: "1",
+    index: 0,
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    position: { number: 1, total: 3, fresh: 0, next: entries[0] },
+  });
+});
