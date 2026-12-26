@@ -8,6 +8,7 @@
     "linux": {
       "deb": {
         "section": "net",
+        "depends": ["libssl3"],
         "recommends": ["libayatana-appindicator3-1", "xdg-utils"],
         "desktopTemplate": "linux.desktop"
       }

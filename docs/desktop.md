@@ -2,7 +2,7 @@
 
 One app that shows the workspace in its own window, tells people when something needs them, and keeps their computer connected. It's a thin shell around the page: [note 0007](decisions/0007-tauri.md) says why it uses Tauri.
 
-**What works today, on a Mac:** choosing a server, signing in, staying signed in, links that open in the browser, saving files, `workngn://` links that open a page in the app, notifications, a number on the icon, a shortcut that brings the app to the front, connecting this computer, folders and rules for agents, and an icon in the menu bar. You can build an installer yourself. There is no download yet.
+**What works today, on a Mac:** choosing a server, signing in, staying signed in, links that open in the browser, saving files, `workngn://` links that open a page in the app, notifications, a number on the icon, a shortcut that brings the app to the front, connecting this computer, folders and rules for agents, and an icon in the menu bar. You can build an installer yourself. There is no download yet. The app can update itself, but this is switched off until our update key exists.
 
 **On Linux** the same works, as a `.deb` package for Debian and Ubuntu, for x64 and ARM64. [More below](#on-linux). Windows isn't tried yet.
 
@@ -23,6 +23,9 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/notices.rs` | Notifications: short, plain and at most five in a minute |
 | `src/bar.rs` | The icon in the menu bar, and the question before quitting |
 | `src/shortcut.rs` | The keys that bring the app to the front |
+| `src/updates.rs` | Looks for a new version, checks it, and installs it when the app quits |
+| `update-key.pub` | The public half of our update key. Without it, updates are switched off |
+| `update.mjs` | Packs and signs an update for a release |
 | `src/quiet.rs` | Shows every window. In the test build, nobody sees them |
 | `src/linux.rs` | Only on Linux: talks to the desktop over its bus, and keeps a second start from opening a second app |
 | `src/main.rs` | The menu, and what closing and quitting do |
@@ -53,7 +56,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 
 | On a Mac | Where | Who can read it |
 |---|---|---|
-| Server, zoom, shortcut | `~/Library/Application Support/ai.workngn.desktop/settings.json` | Nothing in it is secret. The address is checked again at every start |
+| Server, zoom, shortcut, the switch for updates | `~/Library/Application Support/ai.workngn.desktop/settings.json` | Nothing in it is secret. The address is checked again at every start |
 | The sign-in, a cookie | `~/Library/WebKit/ai.workngn.desktop/`. Every server has a store of its own | The person's account on the Mac |
 | The computer's key, the allowed folders and their rules | `~/Library/Application Support/workbench-runner/` | Only this person. The runner writes it, and the app never reads the key |
 
@@ -74,7 +77,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 - **The API key goes from its field to the runner and nowhere else.** The field is emptied when the key is sent and when the window shows something else. The key is never in `View`, in an error or in a log, and no button shows it. It counts only for the question on the screen, and only from the app's own window. What the runner says about costs and where the key lies is shown in full, or there is no form. Deleting asks first.
 - **No product logic in Rust.** It belongs in the page, the server or the runner. Everything also works in a browser, except what needs the app by nature.
 - **For a new window,** use `quiet::build` and `quiet::front`, never `show` or `set_focus`. Otherwise tests disturb whoever works at the computer.
-- **No Tauri plugin where a small library is enough.** A plugin can add requests that a page could try. So the shortcut, the notifications and the icon in the menu bar use the system's own parts.
+- **No Tauri plugin where a small library is enough.** A plugin can add requests that a page could try. So the shortcut, the notifications and the icon in the menu bar use the system's own parts. The library for updates is Tauri's, but never registered as a plugin.
 - **After every update of Tauri,** run `make desktop-check` and look at its two tests about quitting while an agent works, because we add our own answer to a part of Tauri's code. Then press Tab through the sign-in page with "Keyboard navigation" off in the Mac's settings. No automatic test covers that.
 - **Follow Tauri's [security reports](https://github.com/tauri-apps/tauri/security/advisories),** and update soon after each one.
 
@@ -87,7 +90,7 @@ You need a Mac (or Linux, [see below](#on-linux)), Go, Rust 1.101.0 and Tauri's 
 
 | Command | What it does |
 |---|---|
-| `make desktop-check` | The Rust tests, a build under another name, the attacks on it, and connecting, allowing folders, choosing rules and saving an API key with a pretend runner. About 4 minutes. Only one at a time on a computer, because every copy uses the same test app |
+| `make desktop-check` | The Rust tests, a build under another name, the attacks on it, connecting, allowing folders, choosing rules and saving an API key with a pretend runner, and updates. About 6 minutes. Only one at a time on a computer, because every copy uses the same test app |
 | `desktop/build.sh test` | Only the Rust tests |
 | `desktop/build.sh app` | Builds the app into `desktop/target/release/bundle/macos/` |
 | `desktop/build.sh installer` | The same, and packs it into one file in `desktop/target/installer/`. It's for the kind of Mac that builds it: `apple` for Apple's own processors, `intel` for the others |
@@ -142,11 +145,36 @@ For a release, put `WORKNGN_VERSION=0.1.0` in front, so that the runner inside s
 The script then signs the app and the file, sends the file to Apple for its automatic check, and attaches the answer. **This part has never run,** because the project has no certificate yet.
 
 On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished installer with `desktop/sign.sh`, so that the certificate never lies where the libraries of others are built.
+## Updates
+
+[Note 0008](decisions/0008-updates.md) says how updates work and why. The app looks at `https://workngn.ai/desktop/updates.json`, which doesn't exist yet.
+
+**Without a key, updates are switched off:** the app asks nobody, and "Updates…" says that this build doesn't update itself.
+
+**The key is made once, by the owner alone,** before the first download. No agent and no computer of GitHub ever gets the secret half.
+
+1. Make it, and choose a long password: `node desktop/tool/node_modules/@tauri-apps/cli/tauri.js signer generate -w <a file outside this project>`
+2. Keep copies of the file and the password in two safe places, and try once to sign something with a copy.
+3. Put the one line of the `.pub` file into `desktop/update-key.pub`, and commit that.
+
+**For each release,** the owner signs the updates on their own Mac: [Let the apps update themselves](release.md#let-the-apps-update-themselves). All three files belong to the release on GitHub, and our website shows a copy of `updates.json`.
+
+**What the app can't do by itself, it says:**
+
+| Where | What happens |
+|---|---|
+| Opened straight from the downloaded file | It asks to be moved to the Applications folder |
+| In a folder where the person may not write | It links to the download page |
+| An update that couldn't be installed | The old version stays, and the app links to the download page instead of trying again |
+| A new version that needs a newer macOS | It links to the download page |
+| Linux and Windows | It links to the download page |
+
+**The tests** make a key for one build, update copies of the test app from a server on this computer, and delete the key: `test/updates.mjs`.
 
 ## What is missing before the first download
 
 - A review of everything that a page from a server can reach in the app
-- The signing, and updates that install themselves
+- The signing, and the update key
 - A place to keep an API key for Claude Code. The app's window for it is ready and appears once the runner has a place
 - A test on real Linux desktops, such as GNOME and KDE
 - Windows

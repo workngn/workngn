@@ -13,7 +13,7 @@ use crate::{
     saving,
     settings::{self, Settings},
     setup::{self, Setup},
-    shortcut,
+    shortcut, updates,
 };
 use serde::Serialize;
 use std::{
@@ -38,7 +38,7 @@ const PATIENCE: Duration = Duration::from_secs(10);
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
 pub struct View {
-    page: &'static str, // "choose", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key" or "quit"
+    page: &'static str, // "choose", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "updates" or "quit"
     address: String,
     problem: Option<String>,
     shortcut: Option<String>,
@@ -46,6 +46,7 @@ pub struct View {
     folders: Option<folders::Shown>,
     setup: Option<setup::Shown>,
     key: Option<key::Shown>,
+    updates: Option<updates::Shown>,
 }
 
 pub struct Shell {
@@ -81,7 +82,11 @@ impl Shell {
         change(&mut self.inside.lock().unwrap_or_else(|broken| broken.into_inner()))
     }
 
-    fn save(&self) {
+    pub fn settings<T>(&self, change: impl FnOnce(&mut Settings) -> T) -> T {
+        self.with(|i| change(&mut i.settings))
+    }
+
+    pub fn save(&self) {
         let settings = self.with(|i| i.settings.clone());
         if let Err(e) = settings.write(&self.file) {
             eprintln!("settings not saved: {e}");
@@ -186,7 +191,7 @@ pub fn ask_to_quit(app: &AppHandle) {
 /// Something changed. An open window shows it, without coming to the front.
 pub fn computer_changed(app: &AppHandle) {
     let shown = app.state::<Computer>().shown();
-    bar::show(app, &shown);
+    updates::changed(app); // it waits while an agent works. This also draws the icon in the menu bar
     let view = app.state::<Shell>().with(|i| {
         i.view.computer = Some(shown);
         matches!(i.view.page, "computer" | "quit").then(|| i.view.clone())
@@ -238,6 +243,21 @@ pub fn key_done(app: &AppHandle, note: String) {
     if app.state::<Shell>().with(|i| i.view.page == "key") && app.get_webview_window(OWN).is_some() {
         show_own(app, View { page: "setup", ..Default::default() });
         setup::look(app, note);
+    }
+}
+
+/// Which version runs, whether there is a newer one, and the switch for looking.
+pub fn show_updates(app: &AppHandle) {
+    show_own(app, View { page: "updates", updates: Some(updates::shown(app)), ..Default::default() });
+}
+
+pub fn updates_changed(app: &AppHandle, shown: updates::Shown) {
+    let view = app.state::<Shell>().with(|i| {
+        i.view.updates = Some(shown);
+        (i.view.page == "updates").then(|| i.view.clone())
+    });
+    if let (Some(view), Some(own)) = (view, app.get_webview_window(OWN)) && let Ok(view) = serde_json::to_string(&view) {
+        let _ = own.eval(format!("show({view})"));
     }
 }
 
@@ -369,7 +389,7 @@ fn open(app: &AppHandle, server: Url) {
                     eprintln!("the workspace's window didn't open: {e}");
                 }
                 // A question about this computer stays until somebody answers it.
-                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "quit")) {
+                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "updates" | "quit")) {
                     let _ = own.destroy();
                 }
             }
@@ -911,5 +931,20 @@ pub fn own_save_key(window: WebviewWindow, number: u32, key: Option<String>) -> 
 #[tauri::command]
 pub fn own_delete_key(window: WebviewWindow) -> Result<(), &'static str> {
     key::delete(&show_key(&window, "delete")?);
+    Ok(())
+}
+
+/// The buttons and the switch of the page about updates.
+#[tauri::command]
+pub fn own_updates(window: WebviewWindow, what: String) -> Result<(), &'static str> {
+    is_own(&window)?;
+    let app = window.app_handle();
+    match what.as_str() {
+        "look" => updates::look_soon(app),
+        "restart" => updates::go(app),
+        "on" | "off" => updates::choose(app, what == "on"),
+        "page" => open_browser(&Url::parse(updates::PAGE).map_err(|_| "not known")?),
+        _ => return Err("not known"),
+    }
     Ok(())
 }

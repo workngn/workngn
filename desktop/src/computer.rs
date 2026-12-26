@@ -1,7 +1,7 @@
 //! Looks after the runner, the program that connects this computer. The app starts it with fixed words and
 //! talks to it in short messages, one per line. The page of a server can only ask for a code. Whether this
 //! computer gets connected is decided by a click in the app's own window.
-use crate::{folders::Folders, key::Key, shell};
+use crate::{folders::Folders, key::Key, shell, updates};
 use serde::{Deserialize, Serialize};
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -91,7 +91,7 @@ pub struct Shown {
     pub email: String,
     pub name: String,
     pub text: String,
-    /// The tickets that agents work on right now, on this computer.
+    /// The tickets that agents work on right now on this computer, or "a question in a channel".
     pub work: Vec<String>,
 }
 
@@ -111,6 +111,8 @@ struct Inside {
     /// Somebody looks after the runner right now. There is never a second one.
     busy: bool,
     quitting: bool,
+    /// Another runner is open, and nobody here knows what it does.
+    elsewhere: bool,
     code: Option<(Code, Instant)>,
     asked: Vec<Instant>,
 }
@@ -197,7 +199,11 @@ fn email(text: &str) -> String {
 
 fn talk(app: &AppHandle, words: &[&str], hear: impl FnMut(Message)) -> End {
     let keep = |input: Option<ChildStdin>| app.state::<Computer>().with(|i| i.input = input.filter(|_| !i.quitting));
-    run(words, keep, hear)
+    let end = run(words, keep, hear);
+    if matches!(&end, End::Said { reason, .. } if reason == "alreadyOpen") {
+        app.state::<Computer>().with(|i| i.elsewhere = true);
+    }
+    end
 }
 
 /// Runs the runner once and returns when it has ended. `keep` gets its input, and nothing at the end. A
@@ -350,6 +356,9 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
                 if reason == "takenOver" || reason == "wrongVersion" {
                     shell::show_computer(app);
                 }
+                if reason == "wrongVersion" {
+                    updates::needed(app);
+                }
                 return;
             }
         }
@@ -359,6 +368,7 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
 type Waiting = mpsc::Sender<Option<Code>>;
 
 fn hear(app: &AppHandle, message: Message, connecting: Option<(&Url, &Waiting)>) {
+    app.state::<Computer>().with(|i| i.elsewhere = false); // it's our runner that speaks
     match (message.kind.as_str(), connecting) {
         ("online", _) => set(app, |s| (s.state, s.text) = ("online", String::new())),
         ("offline", _) => set(app, |s| s.state = "offline"),
@@ -502,8 +512,9 @@ fn say(inside: &mut Inside, line: &str) {
 }
 
 /// Asks the runner to stop and gives it a moment. If it needs longer, it goes on stopping by itself.
-pub fn quit(app: &AppHandle) {
-    let Some(computer) = app.try_state::<Computer>() else { return };
+/// Says whether it has ended and no agent worked. Whenever that isn't sure, the answer is no.
+pub fn quit(app: &AppHandle) -> bool {
+    let Some(computer) = app.try_state::<Computer>() else { return false };
     computer.with(|i| {
         i.quitting = true;
         say(i, r#"{"kind":"stop"}"#);
@@ -513,6 +524,7 @@ pub fn quit(app: &AppHandle) {
     while computer.with(|i| i.input.is_some()) && Instant::now() < end {
         thread::sleep(Duration::from_millis(20));
     }
+    computer.with(|i| i.input.is_none() && !i.elsewhere && !i.shown.state.is_empty() && i.shown.work.is_empty())
 }
 
 #[cfg(test)]

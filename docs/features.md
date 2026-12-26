@@ -458,6 +458,8 @@ The two never share keys. Everything outside these two uses works with no AI con
   - It also leads to the person's other workspaces.
   - Escape closes it. The text and the cursor are where they were.
 - **Updates (F7.10):** downloaded in the background and installed on restart, never during a run.
+  - The app takes only a newer version that our own key has signed. It looks once a day, and a switch turns that off.
+  - Where it can't replace itself, for example on Linux, it links to the new version.
 
 ## 11. Running your own server
 

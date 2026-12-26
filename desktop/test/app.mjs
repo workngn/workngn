@@ -22,10 +22,15 @@ export const linux = process.platform === "linux";
 const built =
   process.env.CARGO_TARGET_DIR ??
   fileURLToPath(new URL("../target", import.meta.url));
-const app = join(built, "release/bundle/macos/Workngn Test.app");
-export const program = linux
+export let app = join(built, "release/bundle/macos/Workngn Test.app");
+export let program = linux
   ? join(built, "release/workngn")
   : join(app, "Contents/MacOS/workngn");
+/** From now on, the tests start this copy of the Mac's app. */
+export function use(copy) {
+  app = copy;
+  program = join(app, "Contents/MacOS/workngn");
+}
 export const name = "ai.workngn.desktop-test"; // never the real app's name
 export const folder = join(
   homedir(),
@@ -82,15 +87,20 @@ export const locked = () =>
     execFileSync("ioreg", ["-n", "Root", "-d1"], { encoding: "utf8" }),
   ) &&
   "NOT TESTED: the screen is locked, and then no window closes";
-/** Closes the workspace's window, as its red button does. See src/quiet.rs. */
-export const close = () => writeFileSync(join(folder, "close"), "");
+/** Does what nobody can click in a quiet app: "close" the workspace, "look" for updates, and more. See src/quiet.rs. */
+export const act = (what) => writeFileSync(join(folder, what), "");
+/** Closes the workspace's window, as its red button does. */
+export const close = () => act("close");
 
 /** Starts the app with this server remembered, behind the other windows. */
-export async function open(server) {
+export async function open(server, more = {}) {
   await stop();
   mkdirSync(folder, { recursive: true });
   // On Linux without a panel, closing asks something the first time. This person has answered it.
-  writeFileSync(settings, JSON.stringify({ server, told: ["closed"] }));
+  writeFileSync(
+    settings,
+    JSON.stringify({ server, told: ["closed"], ...more }),
+  );
   if (linux) start();
   else
     execFileSync("open", ["-n", "-g", "--stdout", said, "--stderr", said, app]);

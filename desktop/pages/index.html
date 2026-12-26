@@ -247,6 +247,20 @@
           <button class="w-button w-button-main" id="d-no" type="button">Keep key</button>
         </div>
       </section>
+      <section id="updates" hidden>
+        <h1 tabindex="-1" id="v-title" role="status"></h1>
+        <p id="v-text"></p>
+        <div class="w-buttons">
+          <button class="w-button w-button-main" id="v-restart" type="button">Restart and update</button>
+          <button class="w-button w-button-main" id="v-page" type="button">Open the download page</button>
+          <button class="w-button" id="v-look" type="button">Look now</button>
+        </div>
+        <div class="tick" id="v-switch">
+          <input id="v-self" type="checkbox" aria-describedby="v-hint" />
+          <label class="w-field-label" for="v-self">Look for new versions once a day</label>
+          <p class="w-field-hint" id="v-hint">The app asks workngn.ai, not your team's server, and gets a new version from GitHub. Like every website that you open, both then see this computer's internet address.</p>
+        </div>
+      </section>
       <section id="quit" hidden>
         <h1 tabindex="-1" id="x-title"></h1>
         <p id="x-text" role="status"></p>

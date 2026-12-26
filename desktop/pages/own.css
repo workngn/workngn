@@ -61,7 +61,8 @@ main > .w-wordmark {
 h1:focus {
   outline: none;
 }
-.w-button[hidden] {
+.w-button[hidden],
+.tick[hidden] {
   display: none;
 }
 /* A path is always shown in full, also with two spaces in a row. */

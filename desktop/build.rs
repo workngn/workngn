@@ -22,8 +22,15 @@ fn main() {
         let own = built.join("own.js");
         fs::write(&own, fs::read_to_string(&own).unwrap() + &fs::read_to_string(clicks).unwrap()).unwrap();
     }
+    // The key for updates. Only the test app can get another one.
+    println!("cargo:rerun-if-changed=update-key.pub");
+    println!("cargo:rerun-if-env-changed=WORKNGN_TEST_UPDATE_KEY");
+    let file = std::env::var("WORKNGN_TEST_UPDATE_KEY").unwrap_or_else(|_| fs::read_to_string("update-key.pub").unwrap());
+    if let Some(key) = file.lines().map(str::trim).find(|line| !line.is_empty() && !line.starts_with('#')) {
+        println!("cargo:rustc-env=WORKNGN_UPDATE_KEY={key}");
+    }
     // A request that is missing here can't be allowed to anyone.
-    let requests = &["about", "connect", "unread", "notify", "own_view", "own_open", "own_again", "own_change", "own_shortcut", "own_answer", "own_online", "own_folders", "own_choose", "own_allow", "own_forbid", "own_rules", "own_typed", "own_save", "own_limits", "own_save_limits", "own_quit", "own_setup", "own_help", "own_key", "own_save_key", "own_delete_key"];
+    let requests = &["about", "connect", "unread", "notify", "own_view", "own_open", "own_again", "own_change", "own_shortcut", "own_answer", "own_online", "own_folders", "own_choose", "own_allow", "own_forbid", "own_rules", "own_typed", "own_save", "own_limits", "own_save_limits", "own_quit", "own_setup", "own_help", "own_key", "own_save_key", "own_delete_key", "own_updates"];
     let manifest = tauri_build::AppManifest::new().commands(requests);
     tauri_build::try_build(tauri_build::Attributes::new().app_manifest(manifest)).unwrap();
 }

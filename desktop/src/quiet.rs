@@ -1,6 +1,7 @@
 //! The tests must never disturb whoever works at this computer. Their build has windows that are open but can't
 //! be seen or clicked, no sign in the menu bar, and it never comes to the front. It is decided when the app is
 //! built, so nobody can switch it on in the real one. test/app.mjs watches that it is true.
+use crate::{shell, updates};
 use std::{fs, thread, time::Duration};
 use tauri::{AppHandle, Manager, WebviewWindow, WebviewWindowBuilder, Wry, utils::config::BackgroundThrottlingPolicy};
 
@@ -40,7 +41,8 @@ pub fn front(window: &WebviewWindow) -> tauri::Result<()> {
     window.show()
 }
 
-/// A test can't click on the red button of a window that nobody sees. It writes the file "close" instead.
+/// A test can't click on the red button of a window that nobody sees, or in a menu. It writes a file instead:
+/// "close", "look" for updates, "update" for the entry in the menu, or "show" for the page about updates.
 pub fn listen(app: &AppHandle) {
     let Ok(folder) = app.path().app_config_dir() else { return };
     if !QUIET {
@@ -53,6 +55,11 @@ pub fn listen(app: &AppHandle) {
         if fs::remove_file(folder.join("quit")).is_ok() {
             let own = app.clone();
             let _ = app.run_on_main_thread(move || crate::bar::leave(&own));
+        }
+        for (name, act) in [("look", updates::look_soon as fn(&AppHandle)), ("update", updates::go), ("show", shell::show_updates)] {
+            if fs::remove_file(folder.join(name)).is_ok() {
+                act(&app);
+            }
         }
         if fs::remove_file(folder.join("close")).is_ok() {
             for (name, window) in app.webview_windows() {

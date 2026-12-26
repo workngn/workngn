@@ -10,6 +10,10 @@ pub struct Settings {
     pub shortcut: Option<String>,
     /// What the app has explained once and doesn't repeat.
     pub told: Vec<String>,
+    /// Whether the app looks for updates by itself. Nothing means that the person hasn't chosen.
+    pub updates: Option<bool>,
+    /// A version that couldn't be installed. The app doesn't try it again.
+    pub stuck: Option<String>,
 }
 
 impl Settings {
@@ -45,7 +49,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("workngn-settings-{}", std::process::id()));
         let file = folder.join("deeper/settings.json");
         assert_eq!(Settings::read(&file), Settings::default());
-        let some = Settings { server: Some("https://chat.example.com/".into()), zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), told: vec!["tray".into()] };
+        let some = Settings { server: Some("https://chat.example.com/".into()), zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), updates: Some(false), stuck: None, told: vec!["tray".into()] };
         some.write(&file).unwrap();
         assert_eq!(Settings::read(&file), some);
         fs::write(&file, "{\"server\": ").unwrap();

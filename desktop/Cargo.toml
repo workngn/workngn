@@ -1,6 +1,7 @@
 [package]
 name = "workngn-desktop"
 version = "0.1.0"
+authors = ["Networkngn, Inc."]
 edition = "2024"
 publish = false
 
@@ -18,13 +19,20 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 tauri = { version = "=2.13.1", features = [] }
+# Checks and installs updates. src/updates.rs never registers it as a plugin, so its requests don't exist. For
+# encryption it uses the system's own part.
+tauri-plugin-updater = { version = "=2.14.1", default-features = false, features = ["native-tls", "system-proxy"] }
+# The two that the library itself reads a signature with.
+base64 = "0.23"
+minisign-verify = "0.3"
 
 # For the Mac's window for choosing a folder, and the icon in the menu bar. Tauri brings the same four along anyway.
 [target.'cfg(target_os = "macos")'.dependencies]
 block2 = "0.6"
+libc = "0.2"
 objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["block2", "NSAlert", "NSApplication", "NSButton", "NSControl", "NSImage", "NSMenu", "NSMenuItem", "NSOpenPanel", "NSPanel", "NSResponder", "NSSavePanel", "NSStatusBar", "NSStatusBarButton", "NSStatusItem", "NSView", "NSWindow", "objc2-core-foundation"] }
-objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSBundle", "NSData", "NSError", "NSGeometry", "NSString", "NSURL"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["NSArray", "NSBundle", "NSData", "NSError", "NSGeometry", "NSProcessInfo", "NSString", "NSURL"] }
 # For notifications. Not Tauri's plugin, because that also adds requests that a page could try.
 objc2-user-notifications = { version = "=0.3.2", default-features = false, features = ["bitflags", "block2", "UNNotification", "UNNotificationContent", "UNNotificationRequest", "UNNotificationResponse", "UNNotificationSettings", "UNNotificationTrigger", "UNUserNotificationCenter"] }
 
