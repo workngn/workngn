@@ -30,6 +30,8 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
    ```
 
 2. Wait for "Release" under [Actions](https://github.com/workngn/workngn/actions). If it stops, the last line says why. Nothing is public then.
+
+   Once [signing](#sign-the-mac-app) is on, the run waits for you at "Sign the Mac app". Open the run, press "Review deployments", choose "signing", and press "Approve and deploy". Only do this for a tag that you wanted. If you never do, there is no draft.
 3. Open the draft under [Releases](https://github.com/workngn/workngn/releases) and check it, as below.
 4. Compare the files once more, right before the next step: [Nobody changed them](#nobody-changed-them). If this version has [updates for the installed apps](#let-the-apps-update-themselves), add their files now. Then press "Publish release". A second job sends the Docker image to the registry, in a few minutes. Compare the digest that its summary shows, too.
 5. **Only for the first version:** the image starts private. Open the package `workngn` in the organization's packages, choose "Package settings", and make it public. This can't be undone.
@@ -50,13 +52,14 @@ They say that there is no release or no download. The website and its guides are
 ## Check a draft
 
 - **The notes** say only what is true, above all under "What this version can't do yet".
-- **The files are really ours.** Run `scripts/release.sh 0.1.0 v0.1.0` on your Mac, download `SHA256SUMS` from the draft into Downloads, and compare. No answer means that they are the same:
+- **The files are really ours.** Check out the tag on your Mac, because the script has to be from the same commit, and run `scripts/release.sh 0.1.0 v0.1.0`. Download `SHA256SUMS` from the draft into Downloads, and compare. No answer means that they are the same:
 
   ```bash
-  diff <(grep -v -e workngn-image- -e '  Workngn' ~/Downloads/SHA256SUMS) bin/release/0.1.0/SHA256SUMS
+  same() { grep -v -e workngn-image- -e '  Workngn' -e -macos- "$1" | sort; }
+  diff <(same ~/Downloads/SHA256SUMS) <(same bin/release/0.1.0/SHA256SUMS)
   ```
 
-- **The apps and the image** are the exception, because they are never the same twice. Their proof says which commit and which run made them, as for all files. Always name the job and the tag too, because every other job of the project could make a proof as well:
+- **The apps, the image and the runners for the Mac** are the exception. The apps and the image are never the same twice, and Apple's signature changes the runners. Their proof says which commit and which run made them, as for all files. Always name the job and the tag too, because every other job of the project could make a proof as well:
 
   ```bash
   gh attestation verify FILE --repo workngn/workngn --signer-workflow workngn/workngn/.github/workflows/release.yml --source-ref refs/tags/v0.1.0
@@ -150,7 +153,14 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This is a trial version" at the top of its notes. It needs no file in `docs/releases`, and the app's number in the project stays `0.1.0`. The same commit can become 0.1.0 later.
 
-- **As a draft,** only people who can change the repository see it. Delete it afterwards, and its tag.
+- **As a draft,** only people who can change the repository see it. Delete it afterwards, and its tag. This can't be undone:
+
+  ```bash
+  gh release delete v0.1.0-rc.1 --repo workngn/workngn
+  git push https://github.com/workngn/workngn.git :refs/tags/v0.1.0-rc.1
+  ```
+
+- **It can't try an update.** `desktop/update.mjs` refuses a trial, so the first real one needs two finished versions.
 - **What everyone sees anyway:** the tag, the job with its messages, and the proof of origin, which stays forever.
 - **Published,** GitHub calls it a "pre-release". Never use its number again, as for every version.
 - **On Debian and Ubuntu,** 0.1.0 installs over the trial. Inside the package, the trial's number is `0.1.0~rc.1`, which the system takes for the older one.
