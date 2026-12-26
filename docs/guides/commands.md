@@ -19,6 +19,8 @@ Run them in the folder with `compose.yaml`. On Linux, put `sudo` in front.
 | What did the server say?     | `docker compose logs server`                 |
 | Stop it, and keep everything | `docker compose down`                        |
 
+A server that you built from the code calls its version `dev`.
+
 **Never add `-v` to `docker compose down`.** It deletes every message and file.
 
 ## Reset a password
@@ -31,11 +33,7 @@ Replace `ana@example.com` with the person's email address.
 docker compose exec server workngn reset-link ana@example.com
 ```
 
-Send the link only to that person. It works once and expires after an hour.
-
-## What Docker runs for you
-
-Docker runs `new-secrets-key` on the first start. Each time the server starts, Docker runs `migrate` to update the database, then `serve` to start Workngn.
+Send the link only to that person. It works once and expires after an hour. The new password signs that person out everywhere and disconnects their computers.
 
 ## Where things are
 

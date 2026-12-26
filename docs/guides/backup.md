@@ -30,7 +30,7 @@ People can go on working meanwhile. The backup takes the database and list of up
 
 ## Restore
 
-Restore into an empty database. If the backup lists uploads, the files folder must be empty too. The server must support the backup format and the database changes in the backup.
+Restore into an empty database. If the backup lists uploads, the files folder must be empty too. The server must be of the same version as the backup or a newer one.
 
 On a new computer, do steps 1 and 2 of [Install](/docs/install/). Use your backup's name. Start the server only if the restore succeeds:
 
@@ -55,7 +55,7 @@ docker compose run --rm -T --no-deps server check-backup < "$BACKUP"
 
 Read the whole result, and go on only if it says "The backup is whole". **Look for a line that starts with "Warning: files that were already missing".** It counts the uploads that this backup doesn't have. Look for them in an older backup before you decide to go on without them.
 
-**The next commands delete every message and uploaded file on this server.** Only what is in the backup comes back. The first line makes sure that this terminal still knows the backup's name. If nothing happens, do the check again:
+**The next commands delete every message and uploaded file on this server.** Only what is in the backup comes back, also the passwords that people had then. The first line makes sure that this terminal still knows the backup's name. If nothing happens, do the check again:
 
 ```bash
 [ -s "$BACKUP" ] &&
@@ -92,7 +92,7 @@ Upgrade the server first, then the runners. An older server may not understand r
 
    The first two commands also fetch the newest repairs of the system inside the containers. Without `--no-cache`, Docker reuses what it built before.
 
-   If the server fails its health check, run `docker compose logs server` to see why.
+   If the command ends with `is unhealthy`, read "If the upgrade fails" below.
 
 3. Once the server is healthy, update the runner on each computer to the same version and check that it reconnects.
 
@@ -107,6 +107,14 @@ docker image rm IMAGE_ID
 To go back, get the old files again. For the small file, put the old version into the address: `curl -fLO https://github.com/workngn/workngn/releases/download/v0.1.0/compose.yaml`. Then do everything under "On the same computer" in "Restore" above, with the backup from step 1. A backup made after the upgrade may not work with the old version. What people wrote since then is lost.
 
 If the new version needs another main version of Postgres, it doesn't start, and your data stays as it is. Then follow "To a new Postgres" below.
+
+## If the upgrade fails
+
+People can't open Workngn then. A page that is still open says "The server can't be reached. Trying again…", and keeps messages that weren't sent.
+
+`docker compose logs server` says why. Your data is still there: a change of the database that failed is undone, and the ones before it stay. So repair what the log names, and run `docker compose up -d --wait` again. It goes on where it stopped, also after a power cut.
+
+If you can't repair it, go back to the old version with your backup, as described above. Without that backup, the old version may refuse to start and say "a newer version of this program has used this database".
 
 ## To a new Postgres
 
