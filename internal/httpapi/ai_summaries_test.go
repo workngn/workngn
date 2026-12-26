@@ -520,6 +520,37 @@ func TestOwnersSeeWhatAFailureSaid(t *testing.T) {
 	}
 }
 
+// The page tells an owner to choose another model when one is gone. If that one answers, the service works
+// again, unless something still uses the old one.
+func TestAnotherModelEndsTheProblemOfTheOld(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, first := threadInAcme(t, "anthropic")
+	ana.fake.Models = []string{"small", "other"}
+	services := acme + "/ai/services"
+	var list api.AIServiceList
+	if err := json.Unmarshal([]byte(strings.TrimPrefix(ana.read("GET", services, ""), "200 ")), &list); err != nil {
+		t.Fatal(err)
+	}
+	id := list.Services[0].Id
+	ana.expect("PUT", services+"/"+id+"/price", `{"model":"other","price":{"input":1000,"output":5000}}`, 200, "")
+	use := func(kind, model string) {
+		ana.expect("PUT", acme+"/ai/"+kind, `{"serviceId":"`+id+`","model":"`+model+`"}`, 204, "")
+	}
+	use("drafts", "small")
+	ana.fake.Reply = func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(404)
+		w.Write([]byte(`{"error":{"type":"not_found_error"}}`))
+	}
+	bo.expect("POST", first+"/summary", bo.agreed(first), 409, "doesn't offer the chosen model")
+	ana.fake.Reply = nil
+	use("summaries", "other")
+	bo.summary(first, "Anthropic")
+	ana.expect("GET", services, "", 200, `"works":false`) // drafts still use the one that is gone
+	use("drafts", "other")
+	bo.summary(first, "Anthropic")
+	ana.expect("GET", services, "", 200, `"works":true`)
+}
+
 // Nobody knows what a failed request really cost, so its highest cost stays counted. Open pages
 // must hear about that too.
 func TestPagesHearAboutAnUnknownCost(t *testing.T) {
