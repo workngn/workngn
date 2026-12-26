@@ -262,7 +262,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, accounts.ErrWrongPasswordHere):
 		reply(http.StatusForbidden, api.WrongCredentials, "That isn't your password. If you forgot it, choose “Forgot Your Password…” in the menu of the Workngn app.")
 	case errors.Is(err, accounts.ErrMailNotSetUp):
-		reply(http.StatusConflict, api.MailNotSetUp, "This server can't send email. Ask its administrator for a reset link.")
+		reply(http.StatusConflict, api.MailNotSetUp, "This server can't send email. Whoever runs it can make a link for you with the command reset-link.")
 	case errors.Is(err, accounts.ErrAskApp):
 		reply(http.StatusConflict, api.MailNotSetUp, "Workngn sends no email from this computer. In the menu of the Workngn app, choose “Forgot Your Password…”.")
 	case errors.Is(err, accounts.ErrResetLinkEnded):

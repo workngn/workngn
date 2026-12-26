@@ -109,7 +109,7 @@ func TestWithoutMailPeopleAreSentToTheAdministrator(t *testing.T) {
 	browser, _ := newBrowser(t)
 	browser.expect("POST", "/api/v1/accounts", anaDetails, 201, "")
 	for _, body := range []string{askForAna, askForNobody} {
-		browser.expect("POST", "/api/v1/password-resets", body, 409, `{"code":"mail_not_set_up","message":"This server can't send email. Ask its administrator for a reset link."}`)
+		browser.expect("POST", "/api/v1/password-resets", body, 409, `{"code":"mail_not_set_up","message":"This server can't send email. Whoever runs it can make a link for you with the command reset-link."}`)
 	}
 }
 

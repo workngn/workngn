@@ -71,6 +71,14 @@ version. If an earlier app says that it's too old for your data, open the newer 
 4. Rename the right "Workngn Trial, copy of ..." to "Workngn Trial".
 5. Open "Earlier versions", and in it the folder of that version. Double-click its "Start Workngn".
 
+IF YOU FORGET THE PASSWORD
+The app has none. The one for the browser sends no email, so make the link for a new password yourself:
+1. Double-click "Start Workngn", so that it runs.
+2. Open the program Terminal. Type cd and a space, drag the folder "program" from this folder into the
+   window, and press Return.
+3. Paste this line with your own email address, press Return, and open the link that it prints:
+DATABASE_URL="postgres://workngn@127.0.0.1:55480/workngn?sslmode=disable" PUBLIC_URL=http://127.0.0.1:8480 ./server reset-link you@example.com
+
 YOUR DATA
 The app: in your Library, Application Support / Workngn Local. When a new version has to change your
 data, it first saves a backup in the folder "backups" there. The last three stay.
