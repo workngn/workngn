@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Computer } from "./computers";
-import { otherTools, readiness } from "./readiness";
+import { otherTools, programLines, readiness } from "./readiness";
 
 const now = new Date("2027-01-02T15:00:00");
 const claude = {
@@ -70,7 +70,7 @@ test("each problem says what to do", () => {
 
 test("a version that can't use Claude Code yet sends nobody to check it again", () => {
   expect(said(but({ state: "found", key: "unsupported" }))).toBe(
-    "This version can't use Claude Code yet. Checked 14:02",
+    "Agents can't use Claude Code on this computer yet. So far, that takes a Mac without a Workngn of its own, and the newest Workngn app or runner there. Checked 14:02",
   );
 });
 
@@ -80,7 +80,7 @@ test("the key", () => {
     expect(said(but({ key }))).toBe(`${good}Checked 14:02`);
   }
   expect(said(but({ key: "missing" }))).toBe(
-    `${good}There's no key for Claude Code yet. To save one, type this on the computer: workngn-runner key Checked 14:02`,
+    `${good}There's no key for Claude Code yet. To save one, open “This Computer…” in the Workngn app there, then “Check programs”. Without the app, type this on the computer: workngn-runner key Checked 14:02`,
   );
   for (const key of ["unknown", "locked"]) {
     expect(said(but({ key }))).toContain("couldn't check whether");
@@ -169,6 +169,16 @@ test("a tool that works but isn't connected says who connects it", () => {
   expect(said(but({ connected: false }))).toContain(
     "Claude Code isn't connected. The computer's owner connects it there",
   );
+  expect(
+    programLines(
+      but({ connected: false }) as Computer["tools"],
+      false,
+      "claude",
+      "workngn-runner-beta",
+    ),
+  ).toMatchObject([
+    { command: "workngn-runner-beta coding-tools connect claude" },
+  ]);
   expect(said(but({ connected: true }))).toBe(said(found));
   // First it has to work at all.
   expect(

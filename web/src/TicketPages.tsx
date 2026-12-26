@@ -933,6 +933,7 @@ export function OpenTicket(props: OpenProps) {
                           asked={asked}
                           name={name}
                           agents={usable}
+                          computers={computers}
                         />
                       )
                     }

@@ -183,9 +183,7 @@ func TestNoAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused("Claude Code isn't connected", answerID(5), question)
-	if err := os.Remove(a.runner.connectedPath()); err != nil {
-		t.Fatal(err)
-	}
+	a.connects("claude")
 	if _, err := a.rules(true, "-", "-", "-", "-", "-", "", "", "yes"); err != nil {
 		t.Fatal(err)
 	}

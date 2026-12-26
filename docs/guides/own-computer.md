@@ -33,12 +33,12 @@ On a Mac with macOS 14 or newer, you can work alone with just your name. Use a M
 
 ## Agents beside it
 
-You can connect this Mac and [prepare an agent](/docs/agents/). [The Mac app](/docs/mac-app/) says what agents can do in this version. So far, they can't work with the real Claude Code, here or on any other computer.
+You can connect this Mac and [prepare an agent](/docs/agents/). [The Mac app](/docs/mac-app/) says how. **On a Mac with a Workngn of its own, agents can't work yet.** They do on another Mac that joins a team's workspace.
 
-Your messages lie on the same Mac as the agent. So once agents can work, Claude Code and all its commands run in a closed area here:
+Your messages lie on the same Mac as the agent. So once agents can work here, Claude Code and all its commands run in a closed area here:
 
 - **What stays closed:** the folder and the page of your Workngn, the files of other people on this Mac and other disks. The agent writes only in its own copy of the project. Before each start, Workngn tries whether the area holds. If it doesn't, nothing starts.
-- **What the area needs:** Node and the program Sandbox Runtime in version 0.0.84. As on every other computer, running Claude Code through Workngn requires a key, and being signed in to Claude Code, for example with a subscription, isn't enough. This version can't save the key yet.
+- **What the area needs:** Node and the program Sandbox Runtime in version 0.0.84. As on every other computer, running Claude Code through Workngn requires a key, and being signed in to Claude Code, for example with a subscription, isn't enough.
 - **What the agent can't read:** PDFs, because nobody can say before what one will cost. Give it the text, or pictures of the pages. Pictures count toward the cost limit before they're sent, so a run with many can stop a little early.
 - **What the area doesn't close:** a command can change what Claude Code remembers of this ticket, and can ask the AI itself, which counts toward the cost limit. As on every Mac, it can also read the start settings of your other programs, and keys sometimes stand there.
 

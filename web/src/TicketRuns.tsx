@@ -424,6 +424,7 @@ export function TicketRuns(props: Props) {
                     ticketId={ticketId}
                     address={props.address}
                     next={nextOf(run, result.runs)}
+                    computers={computers}
                     know={[]}
                     onChange={reload}
                   />

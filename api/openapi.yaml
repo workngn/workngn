@@ -5542,7 +5542,7 @@ paths:
                 $ref: "#/components/schemas/Problem"
     post:
       operationId: createAgent
-      summary: Create an agent on one of your own computers. It can't work yet
+      summary: Create an agent on one of your own computers
       requestBody:
         required: true
         content:

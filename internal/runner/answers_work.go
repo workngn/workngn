@@ -43,6 +43,9 @@ var (
 
 // answerProjects returns the projects whose folder can be used and whose rules allow answers.
 func (r *Runner) answerProjects() (ids []string, err error) {
+	if r.real && !triedAnswers {
+		return nil, nil
+	}
 	usable, err := r.Projects()
 	if err != nil {
 		return nil, err

@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { ComputerReadiness } from "./ComputerReadiness";
 import { createComputers } from "./computers";
 import { askOwner } from "./members";
-import { NotYet } from "./NotYet";
+import { WhoEdits } from "./NotYet";
 
 const ana = {
   id: "1",
@@ -20,9 +20,13 @@ test("only an owner already in the channel can make it private", () => {
 });
 
 test("the agent page names who can edit someone else's agent", () => {
-  const html = draw(make(NotYet, { ownerName: "Cy" }));
-  expect(html).toContain("Only Cy can edit this agent.");
-  expect(html).not.toContain("You can prepare");
+  const words = (ownerName?: string, archived = false) =>
+    draw(make(WhoEdits, { ownerName, archived }));
+  expect(words("Cy")).toContain("Only Cy can edit this agent.");
+  expect(words()).toBe("");
+  expect(words("Cy", true)).toContain(
+    "An archived agent can&#x27;t be edited.",
+  );
 });
 
 test("only the computer owner gets setup commands and downloads", () => {

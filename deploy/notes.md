@@ -9,7 +9,7 @@
 
 ## What this version can't do yet
 
-- **Agents can't work on tickets.** You can connect a computer and prepare agents, but the runner doesn't start Claude Code or another coding tool. <!-- only in a trial -->
+- **Agents work only on a Mac that has no Workngn of its own,** and only with Claude Code. On Linux, you can connect a computer and prepare agents, but a run waits.
 - **There is no desktop app for Windows.** There, Workngn runs in your browser.
-- **The desktop app for the Mac doesn't update itself.** You download each new version yourself. <!-- only in a trial -->
+- **The desktop app for the Mac doesn't update itself.** You download each new version yourself.
 - **The desktop app for Debian and Ubuntu doesn't update itself.** It links to each new version.

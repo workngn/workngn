@@ -32,7 +32,6 @@ import {
 import { rowOrder } from "./directList";
 import { KeepListRow } from "./KeepListRow";
 import type { Live } from "./live";
-import { NotYet } from "./NotYet";
 import type { Project } from "./projects";
 import { useAnswer } from "./useAnswer";
 import { sectionPlace, useReturnToRow, useSavedList } from "./useListPlace";
@@ -216,7 +215,6 @@ export function AgentsPage(props: AgentProps) {
         <h1>Agents</h1>
         {active && create}
       </div>
-      <NotYet />
       {!result && <Loading />}
       {result && !result.ok && <AgentsProblem message={result.message} />}
       {many && result?.ok && (

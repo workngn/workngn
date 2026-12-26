@@ -16,7 +16,7 @@ export async function agentTeam(
 ) {
   const { ana, bo } = await startTeam(open, bosOptions);
   // Otherwise the page depends on whether the real one is on the computer that runs the tests.
-  laptop.installClaude("pretend");
+  await laptop.connectClaude();
   await connectComputer(ana, laptop);
   await createAgent(ana, "Claude");
   await startProject(ana);

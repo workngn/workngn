@@ -65,7 +65,7 @@ import {
   type TicketPageProps,
   useProjectTickets,
 } from "./TicketPages";
-import { useAgents } from "./TicketRuns";
+import { useAgents, useComputers } from "./TicketRuns";
 import { isFiltered, matches } from "./ticketFilter";
 import type { Status, Ticket } from "./tickets";
 import { assigneeWords, statusWords, titleOf } from "./ticketWords";
@@ -94,8 +94,9 @@ export function BoardPage(props: Props) {
 type OpenProps = Props & { project: Project; home: Channel | undefined };
 
 function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
-  const { base, api, live } = rest;
+  const { base, api, live, computerApi } = rest;
   const agents = useAgents(rest.agentApi, live);
+  const computers = useComputers(computerApi, live);
   const heading = useOutletContext<RefObject<HTMLHeadingElement | null>>();
   const open = useOpenCard(`${base}/p/${project.id}/board`, rest, heading);
   const { result, setResult, reload, moreTickets, runMark } = useProjectTickets(
@@ -161,6 +162,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
             asked={asked}
             name={nameOfId(asked.ticketId)}
             agents={usableAgents(agents, rest.accountId)}
+            computers={computers}
           />
         )}
         {result?.ok && (

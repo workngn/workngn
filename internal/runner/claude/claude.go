@@ -37,6 +37,14 @@ type Tool struct {
 	// Tell hears what the relay changed or refused beside a Workngn, see relay.Service. Usually nil.
 	Tell func(string)
 
+	// KeyForAll gives Claude Code the key on every computer, and not only in our area, whose relay keeps it. The first
+	// real runs try whether a command can find it there.
+	KeyForAll bool
+	// NotBeside refuses to start beside a Workngn on this computer.
+	NotBeside bool
+	// NoWorkspace leaves out our tools for the workspace.
+	NoWorkspace bool
+
 	home    string   // the person's. Empty means the real one
 	library string   // the one of Sandbox Runtime. Empty means the real one
 	managed []string // where a company keeps settings for this computer. Nil means the usual places
@@ -47,8 +55,8 @@ func (Tool) Name() tool.Name { return tool.Claude }
 // ProjectFiles has the general name too, for projects that only have that one.
 func (Tool) ProjectFiles() []string { return []string{"CLAUDE.md", "AGENTS.md"} }
 
-func (Tool) Can() tool.Can {
-	return tool.Can{Messages: true, CommandList: true, OneCommand: true, OnlyReads: true, Workspace: true, Skills: true, Cost: tool.Reported}
+func (t Tool) Can() tool.Can {
+	return tool.Can{Messages: true, CommandList: true, OneCommand: true, OnlyReads: true, Workspace: !t.NoWorkspace, Skills: true, Cost: tool.Reported}
 }
 
 func (t Tool) Remembers(session string) bool {
@@ -84,6 +92,26 @@ func (t Tool) Look(ctx context.Context) tool.Found {
 		return tool.Found{State: tool.OnlyFound}
 	}
 	return tool.Found{State: tool.Unclear}
+}
+
+// Program finds the Claude Code that a run starts, and checks its version. The error says what to do.
+func (t Tool) Program(ctx context.Context) (string, error) {
+	if home, err := t.person(); err != nil {
+		return "", err
+	} else if local, err := t.beside(home); err != nil {
+		return "", err
+	} else if local != nil && t.NotBeside {
+		return "", area.ErrOpen
+	}
+	path, err := t.Find("claude")
+	if errors.Is(err, exec.ErrNotFound) {
+		return "", errors.New("Claude Code isn't installed on this computer. Install it: https://code.claude.com/docs/en/setup")
+	}
+	if err != nil {
+		return "", fmt.Errorf("look for Claude Code: %w", err)
+	}
+	_, err = ready(ctx, t.Helper, path)
+	return path, err
 }
 
 var versionText = regexp.MustCompile(`^(\d+\.\d+\.\d+) \(Claude Code\)\s*$`)
@@ -175,11 +203,13 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 	}
 	if local, err := t.beside(home); err != nil {
 		return nil, err
+	} else if local != nil && t.NotBeside {
+		return nil, area.ErrOpen
 	} else if local != nil {
 		return t.startBeside(home, *local, asked)
 	}
-	// The runner has a key only for our area, whose relay keeps it. Without the area, commands could read it.
-	if t.Home != "" && asked.APIKey != nil {
+	// This key was only for our area.
+	if t.Home != "" && asked.APIKey != nil && !t.KeyForAll {
 		return nil, errors.New("the Workngn on this computer went away just now. Start the agent again")
 	}
 	job := work{Job: asked}

@@ -152,6 +152,7 @@ func aProject(t *testing.T) (w *session, project string, git func(args ...string
 	git("config", "user.email", "ana@example.com")
 	git("commit", "--quiet", "--allow-empty", "-m", "First")
 	git("branch", "stable")
+	w.connects(api.ToolClaude)
 	return w, project, git
 }
 

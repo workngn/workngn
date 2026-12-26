@@ -55,6 +55,9 @@ func (t Tool) lookBeside(ctx context.Context, version string) tool.Found {
 	if err != nil {
 		return tool.Found{State: tool.Unclear}
 	}
+	if local != nil && t.NotBeside {
+		return tool.Found{State: tool.OnlyFound}
+	}
 	if local != nil {
 		if slices.ContainsFunc(t.theirSettings(home), something) {
 			return tool.Found{State: tool.OnlyFound}

@@ -267,6 +267,7 @@ test("the runner on a real computer takes the question and sends the answer", as
   const laptop = newRunner();
   await connectComputer(bo, laptop);
   await createAgent(bo, "Claude");
+  await laptop.connectClaude();
   await laptop.command("allow", "APP", laptop.newProject("web-app"));
   await laptop.close();
   laptop.allowAnswers();

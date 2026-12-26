@@ -117,7 +117,8 @@ export function ComputersPage(props: Props) {
           picture={<Scene name="loose-cable" size="small" />}
           action={connect}
         >
-          Connect your own, so that agents can work on it later.
+          Connect your own, so that agents can work on it. So far, that takes a
+          Mac without a Workngn of its own.
         </EmptyState>
       )}
       {result?.ok && !none && (

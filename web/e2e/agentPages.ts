@@ -9,7 +9,7 @@ export const link = (person: Person, name: string | RegExp) =>
   person.page.getByRole("link", { name, exact: true });
 export const main = (person: Person) => person.page.getByRole("main");
 export const lines = (person: Person) => main(person).getByRole("listitem");
-export const notYet = "Agents can't work yet. You can prepare them.";
+export const notYet = "Agents can't work on";
 export const warning =
   "Everyone here can read this, so don't write passwords or anything private. Earlier runs keep the text they got, even after a change.";
 

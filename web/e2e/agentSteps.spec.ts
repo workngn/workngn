@@ -36,6 +36,7 @@ test("Bo sees what his agent still needs, step by step, and Ana only that someth
   await connectComputer(bo, runner);
   await createAgent(bo, "Claude");
   // This runner may not use that Claude Code, and nobody can do anything about it.
+  await expect(main(bo)).toContainText(notYet);
   await expect(next(bo)).toContainText("Approve a folder");
   await expect(steps(bo)).toContainText("Done: Connect a computer");
   await expect(steps(bo)).toContainText("Done: Install Git and Claude Code");
@@ -46,10 +47,8 @@ test("Bo sees what his agent still needs, step by step, and Ana only that someth
   await openAgents(ana);
   await link(ana, "Claude").click();
   const waiting = "Ask Bo to finish setting up this agent before it can work.";
-  await expect(main(ana)).toContainText(
-    "Agents can't work yet. Only Bo can edit this agent.",
-  );
-  await expect(main(ana)).not.toContainText(notYet);
+  await expect(main(ana)).toContainText("Only Bo can edit this agent.");
+  await expect(main(ana)).toContainText(notYet);
   await expect(main(ana)).not.toContainText(waiting); // the page doesn't tell others about folders
 
   await runner.close();
@@ -61,15 +60,24 @@ test("Bo sees what his agent still needs, step by step, and Ana only that someth
   await expect(next(bo)).toContainText("workngn-runner run");
   runner.installClaude("pretend");
   await runner.run();
+  // It's there now, but nobody has said yes to it. Until then, no agent starts.
+  await expect(next(bo)).toContainText("Connect Claude Code", {
+    timeout: 20_000,
+  });
+  await expect(next(bo)).toContainText(
+    "workngn-runner coding-tools connect claude",
+  );
+  await fits(bo);
+  await runner.connectClaude();
   await expect(next(bo)).toContainText("Approve a folder", { timeout: 20_000 });
   await expect(main(ana)).not.toContainText(waiting);
 
   await expect(main(ana)).not.toContainText(away);
 
-  // With the last step done, the list goes away. The page still says that no agent works yet.
+  // With the last step done, the list goes away. Then nothing says any more that it can't work.
   await runner.command("allow", "APP", runner.newProject("web-app"));
   await expect(steps(bo)).toHaveCount(0);
-  await expect(main(bo)).toContainText(notYet);
+  await expect(main(bo)).not.toContainText(notYet);
 
   // Ana disconnects the computer as a workspace owner. Then everything starts again.
   await openMenu(ana.page);

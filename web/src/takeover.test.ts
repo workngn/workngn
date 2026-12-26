@@ -87,6 +87,7 @@ test.each([
             address: "/t",
             name: "PAY-1",
             agents: [agent],
+            computers: [],
             accountId: "ana",
             api: {} as Tickets,
             onChange: () => {},

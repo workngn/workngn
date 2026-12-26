@@ -17,3 +17,4 @@ done
 # They must start too, where this computer can try it.
 bin/server version
 "$work/runner-$(go env GOOS)-$(go env GOARCH)" version
+scripts/may-start.sh "$work/runner-$(go env GOOS)-$(go env GOARCH)" no # only a version may

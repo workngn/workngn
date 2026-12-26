@@ -42,7 +42,7 @@ import { FocusHeading } from "./FocusHeading";
 import { focusOn } from "./focus";
 import { levelName, modelName } from "./models";
 import { Loading } from "./NotLoaded";
-import { NotYet } from "./NotYet";
+import { NotYet, WhoEdits } from "./NotYet";
 import { runnerName } from "./runnerName";
 import { goneWords } from "./secrets";
 import { useComputers } from "./TicketRuns";
@@ -143,7 +143,8 @@ export function AgentPage(props: AgentProps) {
               {message && <Note kind="good">{message}</Note>}
             </div>
           </div>
-          <NotYet
+          {agent.archived || <NotYet computer={computer} tool={agent.tool} />}
+          <WhoEdits
             ownerName={mine ? undefined : agent.ownerName}
             archived={agent.archived}
           />

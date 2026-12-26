@@ -1,6 +1,6 @@
 # The Workngn runner
 
-This folder holds one program, `workngn-runner`. It connects your own computer to a Workngn workspace, so that agents can work there later. **In this version, agents can't work on tickets yet:** the runner connects the computer and lets you prepare everything, but it doesn't start Claude Code.
+This folder holds one program, `workngn-runner`. It connects your own computer to a Workngn workspace, so that your agents can work there. **So far, agents work only on a Mac that has no Workngn of its own.** They need Claude Code and an API key, and every run costs money on it. On Linux, the runner connects the computer and lets you prepare everything, but it doesn't start Claude Code.
 
 It runs on macOS and Linux, and needs nothing else to connect. Choose the file that fits your computer:
 

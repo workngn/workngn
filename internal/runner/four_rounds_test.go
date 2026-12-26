@@ -63,6 +63,7 @@ func offlineProject(t *testing.T) (*session, func(...string) string) {
 
 func TestFourRounds(t *testing.T) {
 	w, git := offlineProject(t)
+	w.connects(api.ToolClaude)
 	folder := filepath.Join(w.runner.home, "workbench-runs", "APP-1-1")
 	path := filepath.Join(folder, "retry.txt")
 	ana, file, side := "Ana", "retry.txt", api.AgentTextPartSideNew

@@ -86,7 +86,7 @@ test("Bo clears eleven entries and the app icon follows every step", {
   const messages = `${base}/channels/${channel}/messages`;
   await bo.ask("POST", messages, { id: root, text: "When do we ship?" });
   const laptop = newRunner();
-  laptop.installClaude("pretend");
+  await laptop.connectClaude();
   laptop.letAgentAsk();
   await connectComputer(bo, laptop);
   await createAgent(bo, "Claude");
