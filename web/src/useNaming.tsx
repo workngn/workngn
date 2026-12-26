@@ -136,6 +136,7 @@ export function useNaming(options: Options) {
   ].filter(Boolean);
 
   return {
+    load,
     list: list.list,
     onKeyDown: list.onKeyDown,
     fieldProps: {

@@ -112,6 +112,7 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
     }
     const asking = naming.asked;
     if (asking.kind === "unknown") {
+      void naming.load();
       setProblem(`Nothing was sent. ${asking.line} Send again in a moment.`);
       return;
     }

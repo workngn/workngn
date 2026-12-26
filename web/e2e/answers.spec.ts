@@ -52,6 +52,45 @@ async function nameClaude(who: Person, box = who.writeBox) {
   await box.press("Enter");
 }
 
+test("Bo retries a draft with Claude without leaving the box", async ({
+  open,
+}) => {
+  const { ana, bo, computer, projects } = await startAsking(open);
+  await computer.approve(true, projects[0] ?? "");
+  await nameClaude(bo);
+  await bo.writeBox.pressSequentially("why does this fail?");
+
+  // Both restoring the draft and focusing the box can ask for the list.
+  const agents = /\/channels\/[^/]+\/agents$/;
+  const offline = () =>
+    bo.page.waitForResponse(
+      (response) => agents.test(response.url()) && response.status() === 503,
+    );
+  await bo.page.route(agents, (route) => route.fulfill({ status: 503 }));
+  const restored = offline();
+  await bo.page.reload();
+  await restored;
+  await expect(bo.writeBox).toHaveValue("@Claude why does this fail?");
+  await bo.writeBox.blur();
+  const focused = offline();
+  await bo.writeBox.focus();
+  await focused;
+  await bo.page.unroute(agents);
+
+  const retried = bo.page.waitForResponse(agents);
+  await bo.page.keyboard.press("Enter");
+  expect((await retried).ok()).toBe(true);
+  await expect(bo.page.getByText(/Claude answers here/)).toBeVisible();
+  await expect(bo.writeBox).toBeFocused();
+  await expect(bo.writeBox).toHaveValue("@Claude why does this fail?");
+  const question = ana.page
+    .locator(".channel .message")
+    .filter({ hasText: "why does this fail?" });
+  await expect(question).toHaveCount(0);
+  await bo.page.keyboard.press("Enter");
+  await expect(question).toContainText("Waiting for Claude's computer.");
+});
+
 test("Bo asks Claude in the channel, and its answer comes into the thread", async ({
   open,
 }) => {
