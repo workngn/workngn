@@ -3,7 +3,7 @@ import { Discard } from "./Discard";
 import { Button, EmptyState, NewLine, Note, Scene } from "./design";
 import { FilesOf } from "./FilesOf";
 import { FormattedText } from "./FormattedText";
-import { focusOn, onFocusLost } from "./focus";
+import { focusOn, followSent, onFocusLost } from "./focus";
 import { firstOfGroups } from "./groups";
 import { JustArrived } from "./JustArrived";
 import { LargePicture } from "./LargePicture";
@@ -131,6 +131,8 @@ export function MessageList(props: Props) {
           <li
             key={entry.id}
             className={rowClass(follows(entry.id) && !entry.problem)}
+            data-message-id={entry.id}
+            ref={followSent}
           >
             {follows(entry.id) && !entry.problem ? (
               <HiddenName name={props.myName} />

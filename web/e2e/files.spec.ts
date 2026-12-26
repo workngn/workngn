@@ -194,6 +194,36 @@ test("a picture stays large when its message is sent meanwhile", async ({
   await expect(link).toBeFocused();
 });
 
+test("the keyboard stays on a picture when its message is sent meanwhile", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const buffer = await page.screenshot();
+  let answer = () => {};
+  const held = new Promise<void>((go) => {
+    answer = go;
+  });
+  await page.route(/\/messages$/, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    await held;
+    await route.continue();
+  });
+  await choose(ana, [{ name: "sketch.png", mimeType: "image/png", buffer }]);
+  await expect(waiting(ana).getByRole("progressbar")).toHaveCount(0);
+  await ana.button("Send").click();
+  const link = page
+    .locator(".messages")
+    .getByRole("link", { name: "sketch.png" });
+  await link.focus();
+  await expect(page.getByText("Sending…")).toBeVisible();
+  answer();
+  await expect(page.getByText("Sending…")).toHaveCount(0);
+  await expect(link).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "sketch.png" })).toBeVisible();
+});
+
 test("Send waits for an upload and keeps the text", async ({ open }) => {
   const { ana } = await startTeam(open);
   const { page, writeBox } = ana;
