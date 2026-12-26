@@ -262,6 +262,7 @@ h3 {
 }
 .invite-create {
   margin-top: var(--w-gap); /* not right below the hint of the field */
+  margin-inline-end: var(--w-gap); /* "Invite link created." stands beside it */
 }
 .invite p {
   margin: 0;
