@@ -198,6 +198,10 @@ func TestWrongFirstMessage(t *testing.T) {
 		"another folder":     `{"cwd":"/"}`,
 		"more folders":       `{"additional_directories":["/"]}`,
 		"another mode":       `{"permissionMode":"bypassPermissions"}`,
+		"a mode for changes": `{"permissionMode":"acceptEdits"}`,
+		"a mode that judges": `{"permissionMode":"auto"}`,
+		"a mode for plans":   `{"permissionMode":"plan"}`,
+		"no mode":            `{"permissionMode":null}`,
 		"no sandbox":         `{"sandbox_enabled":false}`,
 		"sandbox not named":  `{"sandbox_enabled":null}`,
 		"another session":    `{"session_id":"x"}`,
@@ -513,7 +517,7 @@ func TestWhatClaudeCodeGets(t *testing.T) {
 		}
 	}
 	args := strings.Join(got.Args, " ")
-	for _, want := range []string{"--setting-sources  --strict", "--strict-mcp-config", "--disable-slash-commands",
+	for _, want := range []string{"--setting-sources  --strict", "--strict-mcp-config", "--permission-prompts none", "--disable-slash-commands",
 		"--tools Bash,Read,Edit,Write", "--permission-mode dontAsk", "--max-budget-usd 10.00", "--session-id " + job.Session} {
 		if !strings.Contains(args, want) {
 			t.Errorf("%q is missing in %q", want, args)

@@ -4,6 +4,7 @@
 package claude
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -101,7 +102,7 @@ func ready(ctx context.Context, helper []string, path string) (version string, e
 	if err := tool.OnlyPretend(path); err != nil {
 		return "", err
 	}
-	out, err := programs.Ask(ctx, helper, environment(os.Getenv, os.TempDir()), path, "--version")
+	out, err := programs.Ask(ctx, helper, environment(os.Getenv, os.TempDir(), os.TempDir()), path, "--version")
 	if err != nil {
 		return "", fmt.Errorf("Claude Code doesn't start: %w", err)
 	}
@@ -186,12 +187,16 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 		return nil, err
 	}
 	job, home = work{Job: job.Spelled()}, tool.Spelled(home)
+	if err := job.makeShort(); err != nil {
+		return nil, err
+	}
 	arguments, err := job.write(home)
 	if err != nil {
+		os.RemoveAll(job.Short)
 		return nil, err
 	}
 	// The copy has no .git. Without the ceiling, Git would look for a project further up.
-	env := append(environment(os.Getenv, job.Temp), "GIT_CEILING_DIRECTORIES="+filepath.Dir(job.Copy))
+	env := append(environment(os.Getenv, job.Temp, cmp.Or(job.Short, job.Temp)), "GIT_CEILING_DIRECTORIES="+filepath.Dir(job.Copy))
 	if job.Workspace != nil {
 		env = append(env, "ENABLE_TOOL_SEARCH=false") // otherwise our tools could be missing from its first message
 	}

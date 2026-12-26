@@ -122,6 +122,7 @@ type Job struct {
 
 	Copy   string   // the project's copy, where the agent works. Its .git stays closed
 	Temp   string   // an empty folder for the agent, outside the copy
+	Short  string   // a second one with a short path, or "". The tool's package makes it, and Launch removes it
 	Skills string   // a folder with the accepted skills, or empty. The agent can read it, and never change it
 	Closed []string // what the agent must not open, even if something else here would allow it
 

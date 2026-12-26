@@ -36,10 +36,10 @@ func TestATicketIsOnlyText(t *testing.T) {
 // Each of the two protections works alone.
 func TestBothProtectionsOfATicket(t *testing.T) {
 	t.Parallel()
-	if !slices.Contains(environment(os.Getenv, "/temp"), "GOCACHE=/temp/go-build") {
+	if !slices.Contains(environment(os.Getenv, "/temp", "/short"), "GOCACHE=/temp/go-build") {
 		t.Error("go test has no folder for its builds")
 	}
-	if !slices.Contains(environment(os.Getenv, "/temp"), "CLAUDE_CODE_DISABLE_FILE_MENTIONS=1") {
+	if !slices.Contains(environment(os.Getenv, "/temp", "/short"), "CLAUDE_CODE_DISABLE_FILE_MENTIONS=1") {
 		t.Error("the setting against file mentions is missing")
 	}
 	text, err := json.Marshal(ticket("a task"))

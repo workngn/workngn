@@ -300,7 +300,7 @@ func (job work) environmentBeside(get func(string) string, between *relay.Relay)
 			return job.memory()
 		}
 		return get(name)
-	}, job.Temp)
+	}, job.Temp, job.Temp)
 	return append(env, "GIT_CEILING_DIRECTORIES="+filepath.Dir(job.Copy),
 		"ANTHROPIC_BASE_URL=http://"+between.Place(), "ANTHROPIC_API_KEY="+between.Word,
 		"ENABLE_TOOL_SEARCH=false", "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1", "CLAUDE_CODE_DISABLE_FAST_MODE=1",

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -99,11 +100,22 @@ const mostInbox = 100 // more than the server ever sends to one run
 // RecordPath is where a run's list of programs is, for process.CleanUp after a crash.
 func RecordPath(folder string) string { return filepath.Join(folder, "processes.json") }
 
+func (job Job) removeShort() {
+	if job.Short != "" {
+		os.RemoveAll(job.Short) // the system empties its place too, if we can't
+	}
+}
+
 // Launch starts the program of a tool for a job that the tool's package has checked. closed says
 // what closes the program off, see the package area. home is the person's
 // home folder, which nobody else sees. If it returns an error, nothing runs, except if PerhapsStarted says
 // otherwise.
-func Launch(t Tool, job Job, closed area.Kind, home string, arguments, environment []string, language Language) (Run, error) {
+func Launch(t Tool, job Job, closed area.Kind, home string, arguments, environment []string, language Language) (_ Run, err error) {
+	defer func() {
+		if err != nil {
+			job.removeShort()
+		}
+	}()
 	if err := OnlyPretend(job.Program); err != nil {
 		return nil, err
 	}
@@ -111,9 +123,13 @@ func Launch(t Tool, job Job, closed area.Kind, home string, arguments, environme
 	if job.APIKey != nil {
 		hide.add(job.APIKey())
 	}
+	folders := []string{job.Temp}
+	if job.Short != "" {
+		folders = append(folders, job.Short) // a program that the agent left behind can work there too
+	}
 	program, err := process.Start(process.Command{
 		Helper: job.Helper, Area: closed, Run: job.Run, Record: RecordPath(job.Folder),
-		Path: job.Program, Args: arguments, Env: environment, Folder: job.Copy, Folders: []string{job.Temp}, Grace: grace,
+		Path: job.Program, Args: arguments, Env: environment, Folder: job.Copy, Folders: folders, Grace: grace,
 		Longest: job.Time + 2*grace, // we stop it earlier, unless something froze us
 	})
 	if err != nil {
@@ -154,6 +170,7 @@ func (r *Working) follow() {
 		seen := r.language.Read(r.program.Stdout, r)
 		ended := r.program.Wait()
 		r.program.Stdin.Close()
+		r.Job.removeShort()
 		r.end = r.judge(seen, ended, <-problems)
 	}()
 }
