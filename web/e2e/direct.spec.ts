@@ -30,6 +30,7 @@ function directOf({ page, button, heading }: Person) {
       }
       await button("Start conversation").click();
       await expect(heading(names.join(", "))).toBeVisible();
+      await expect(box(names.join(", "))).toBeFocused();
     },
     async write(names: string, text: string) {
       await box(names).fill(text);

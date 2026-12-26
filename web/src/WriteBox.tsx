@@ -51,13 +51,20 @@ type Props = {
   outbox: Outbox;
   /** Offers to send a reply to the channel too. */
   alsoLabel?: string;
+  /** The keyboard starts here, because someone came to write. */
+  atOnce?: boolean;
 };
 
 /** Where people write and add files. It keeps what isn't sent while they look elsewhere. */
-export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
+export function WriteBox(props: Props) {
+  const { place, label, outbox, alsoLabel, atOnce } = props;
   const draft = outbox.draft(place);
   const also = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when it appears
+  useEffect(() => {
+    if (atOnce) box.current?.focus();
+  }, []);
   const [problem, setProblem] = useState("");
   const problemId = useId();
   const { uploads } = outbox; // missing if this server doesn't keep files
