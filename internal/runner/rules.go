@@ -57,7 +57,7 @@ func (r *Runner) Rules(ctx context.Context, prefix string, change bool) error {
 		return fmt.Errorf("no folder is allowed for %s", quoted(prefix))
 	}
 	if at < 0 {
-		return fmt.Errorf("no folder is allowed for %s. Allow one first: workbench-runner allow <project> <folder>", quoted(prefix))
+		return fmt.Errorf("no folder is allowed for %s. Allow one first: %s allow <project> <folder>", quoted(prefix), ProgramName())
 	}
 	mine := list[at]
 	if err := r.stillThere(mine.Folder); err != nil {
@@ -77,7 +77,7 @@ func (r *Runner) Rules(ctx context.Context, prefix string, change bool) error {
 	}
 	r.showRules(*now)
 	if !change {
-		r.say("\nTo choose rules, run: workbench-runner rules %s --change\n", mine.Prefix)
+		r.say("\nTo choose rules, run: %s rules %s --change\n", ProgramName(), mine.Prefix)
 		return nil
 	}
 	w := openWindow(r.in, r.out)
@@ -168,7 +168,7 @@ func (r *Runner) limitsLine() string {
 	case r.app != nil:
 		return "unknown, because their file can't be read. No agent starts until it can"
 	}
-	return "unknown. To see why, run: workbench-runner rules"
+	return "unknown. To see why, run: " + ProgramName() + " rules"
 }
 
 func (r *Runner) showRules(now rules) {

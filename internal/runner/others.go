@@ -27,11 +27,11 @@ func (r *Runner) otherPrograms(found api.RunnerTools) (all []otherProgram) {
 			name := codingNames[one.Tool]
 			text := "Found " + name + ", but agents in Workngn can't use it yet."
 			if one.Tool == api.ToolOpenCode && r.openCodeOn {
-				text = "Found OpenCode. Choose an AI service for it: workbench-runner opencode <address> <model>"
+				text = "Found OpenCode. Choose an AI service for it: " + ProgramName() + " opencode <address> <model>"
 				service, _ := r.openCodeAI()
 				if company := r.openCode(service).Company(); company != "" {
 					who, _, _ := apikey.NameOf(company)
-					text = "Found OpenCode. Enter the API key for " + who + ": workbench-runner opencode key " + string(company)
+					text = "Found OpenCode. Enter the API key for " + who + ": " + ProgramName() + " opencode key " + string(company)
 				}
 			}
 			add(name, text)

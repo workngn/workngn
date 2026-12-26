@@ -53,15 +53,13 @@ func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error
 	}
 	if !allowed {
 		prefix, _, _ := strings.Cut(run.Ticket, "-")
-		return nil, errors.New("the owner of this computer hasn't allowed " + coding.Name().Title() + " for this project. To allow it, type there: workbench-runner rules " + prefix + " --change")
+		return nil, errors.New("the owner of this computer hasn't allowed " + coding.Name().Title() + " for this project. To allow it, type there: " + ProgramName() + " rules " + prefix + " --change")
 	}
 	if noService {
-		return nil, errNoAIService
+		return nil, errors.New("the owner of this computer hasn't chosen an AI service for OpenCode yet. To choose one, type there: " + ProgramName() + " opencode <address> <model>")
 	}
 	return coding, nil
 }
-
-var errNoAIService = errors.New("the owner of this computer hasn't chosen an AI service for OpenCode yet. To choose one, type there: workbench-runner opencode <address> <model>")
 
 // madeUpKey is all that the pretend Codex gets. The person's own key is one of Anthropic, so it must never go to
 // OpenAI. The key in company_key.go is only for OpenCode so far.

@@ -265,7 +265,7 @@ func (d desk) keep(run string) *api.RunWork {
 		stays := work(mine.Name, "", copies.Result{}, false, nil)
 		if mine.Stage != copies.Saved && errors.Is(d.notes.check(runsIn(mine)...), errSecretsLost) { // whatever else is wrong, this stays
 			stays.OnlyInFolder = new(api.SecretsLost)
-			d.say("Take from there what you need. Then you can remove the copy: workbench-runner copies --remove %s\n", mine.Entry()) // always letters, digits and hyphens
+			d.say("Take from there what you need. Then you can remove the copy: %s copies --remove %s\n", ProgramName(), mine.Entry()) // always letters, digits and hyphens
 		}
 		return stays
 	}

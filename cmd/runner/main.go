@@ -32,7 +32,7 @@ const openCodeUsage = `  opencode           show which AI service answers OpenCo
                      delete it from this computer
 `
 
-const usage = `usage: workbench-runner <command>
+const usageFormat = `usage: %s <command>
 
   connect <address>  connect this computer to a workspace, and stay online
   run                go online again, for example after a restart
@@ -68,6 +68,7 @@ For other http addresses, use connect --insecure only on a network you trust.`
 
 // help is the list of commands that this runner has.
 func help() string {
+	usage := fmt.Sprintf(usageFormat, runner.ProgramName())
 	if !tool.OpenCodeIsOn() {
 		return usage
 	}
@@ -135,7 +136,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	} else if command == "tools" && !goodTools(args) {
 		return wrongUse("after tools comes nothing, or add, show, set or remove with what is listed below\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && len(args) > 0 && args[0] == "key" && !goodOpenCodeKey(args) {
-		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at its company.\nRun only: workbench-runner opencode key openai, or google, or --delete\n")
+		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at its company.\nRun only: " + runner.ProgramName() + " opencode key openai, or google, or --delete\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && (!goodOpenCode(args) || forApp && len(args) == 2) {
 		return wrongUse("after opencode comes nothing, --delete, an address and a model, or key and a company\n")
 	} else if command == "forbid" && len(args) != 1 {
@@ -143,7 +144,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	} else if command == "rules" && (forApp && slices.Contains(args, "--change") || len(args) > 2 || len(args) == 2 && (args[0] == "--change" || args[1] != "--change")) {
 		return wrongUse("after rules comes a project, such as APP, or nothing, and perhaps --change\n")
 	} else if command == "key" && len(args) > 0 && !slices.Equal(args, []string{"--delete"}) {
-		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at https://platform.claude.com.\nRun only: workbench-runner key\n")
+		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at https://platform.claude.com.\nRun only: " + runner.ProgramName() + " key\n")
 	} else if slices.Contains([]string{"run", "folders", "check", "status", "disconnect", "version"}, command) && len(args) > 0 {
 		return wrongUse(command + " needs nothing after it\n")
 	}
@@ -167,7 +168,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			do = func(r *runner.Runner) error { return r.ChooseOpenCodeAI(ctx, args[0], args[1]) }
 		}
 	case "version":
-		fmt.Fprintln(stdout, "workbench-runner", buildinfo.Version)
+		fmt.Fprintln(stdout, runner.ProgramName(), buildinfo.Version)
 		return 0
 	case "status":
 		do = (*runner.Runner).Status

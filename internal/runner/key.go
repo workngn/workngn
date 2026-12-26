@@ -138,7 +138,7 @@ func (r *Runner) EnterKey(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	r.say("The key is saved. %s To delete it, run: workbench-runner key --delete\n", r.keys.Where())
+	r.say("The key is saved. %s To delete it, run: %s key --delete\n", r.keys.Where(), ProgramName())
 	r.tellTools(ctx)
 	return nil
 }
@@ -226,12 +226,12 @@ func (r *Runner) tellTools(ctx context.Context) {
 // mentionKey is for the end of a connection. The key belongs to the person, not to the workspace.
 func (r *Runner) mentionKey(ctx context.Context) {
 	if r.hasKey(ctx) == api.KeyThere {
-		r.say("Your API key for Claude Code is still on this computer. To delete it, run: workbench-runner key --delete\n")
+		r.say("Your API key for Claude Code is still on this computer. To delete it, run: %s key --delete\n", ProgramName())
 	}
 	if r.otherKeys == nil {
 		return
 	}
 	if there, err := r.otherKeys.Has(ctx); err == nil && there {
-		r.say("Your API key for OpenCode is still on this computer. To delete it, run: workbench-runner opencode key --delete\n")
+		r.say("Your API key for OpenCode is still on this computer. To delete it, run: %s opencode key --delete\n", ProgramName())
 	}
 }
