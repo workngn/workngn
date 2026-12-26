@@ -241,3 +241,33 @@ test.each([
   seen.sees(kind, []);
   expect(kept.find()).toBeUndefined();
 });
+
+const lostAt = vi.hoisted(() => vi.fn());
+vi.mock("./useRunConnection", () => ({ useRunConnection: lostAt }));
+
+test("an open run shows the last contact and keeps its controls while offline", () => {
+  const at = new Date();
+  const run = {
+    ...runForToday,
+    state: "working",
+    takenAt: at.toISOString(),
+    workingSince: at.toISOString(),
+  };
+  const agent = {
+    ...run.agent,
+    ownerId: "3",
+    status: "online",
+    users: [],
+  } as unknown as Agent;
+  const list = { ok: true, runs: [run] };
+  lostAt.mockReturnValueOnce(at.getTime());
+  const html = render(list, [agent]);
+  expect(html).toContain(`As it was at the last contact, ${sentWhen(at)}.`);
+  expect(html).toContain("Unknown");
+  expect(html).toContain("It was working on this ticket.");
+  expect(html).not.toContain("Working");
+  expect(html).not.toContain("It works on this ticket now.");
+  expect(html).not.toContain("for less than 1 min");
+  expect(html).toContain("Stop");
+  expect(render(list, [agent])).toContain("It works on this ticket now.");
+});
