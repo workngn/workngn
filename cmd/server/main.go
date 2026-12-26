@@ -50,6 +50,9 @@ const (
 	newKey      = "new-secrets-key"
 	headerLimit = 10 * time.Second // for a visitor to send the start of a request
 	bodyLimit   = 30 * time.Second // to send all of it. Nobody can hold a request open for ever
+	// How long an open connection waits for the next request. A request that arrives just as we close it is lost without
+	// an answer. So this is longer than the time after which runners ask again, and than proxies usually keep one open.
+	idleLimit = 3 * time.Minute
 )
 
 // arguments says how many words a command needs after its name. All others need none.
@@ -392,5 +395,5 @@ func serveUntilStopped(ctx context.Context, listener net.Listener, handler http.
 
 // The limits don't end live connections. Those stop being requests once they are open.
 func newServer(handler http.Handler) *http.Server {
-	return &http.Server{Handler: handler, ReadHeaderTimeout: headerLimit, ReadTimeout: bodyLimit}
+	return &http.Server{Handler: handler, ReadHeaderTimeout: headerLimit, ReadTimeout: bodyLimit, IdleTimeout: idleLimit}
 }

@@ -600,6 +600,14 @@ func TestSlowVisitorsAreCutOff(t *testing.T) {
 	}
 }
 
+// A runner asks every 30 seconds, and proxies such as Caddy keep a connection for up to 2 minutes. If we closed it at the
+// same moment, a request on its way would be lost. Without a limit of its own, Go would take the one for reading.
+func TestAQuietConnectionStaysLongEnough(t *testing.T) {
+	if server := newServer(nil); server.IdleTimeout <= 2*time.Minute {
+		t.Errorf("a quiet connection is closed after %v", server.IdleTimeout)
+	}
+}
+
 // Someone sends the start of a request and never the rest. A live connection, which is quiet
 // for just as long, must stay.
 func TestTheTimeLimitSparesLiveConnections(t *testing.T) {
