@@ -51,49 +51,84 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PULL: ${{ inputs.pull }}
 
-  postgres:
-    name: Postgres
+  # GitHub sometimes has no Mac with an Apple chip free. This job says so after five minutes, and then a Mac with Intel builds.
+  wait:
+    name: Whether a Mac with an Apple chip comes
     needs: look
     if: needs.look.outputs.commit != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
-    uses: ./.github/workflows/postgres.yml
-    with:
-      commit: ${{ needs.look.outputs.commit }}
-      kinds: '["apple"]'
+      actions: read # whether the job below has begun
+    outputs:
+      came: ${{ steps.wait.outputs.came }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: wait
+        run: .github/test-build.sh wait | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
-  # It runs the project's code and the libraries of others, so it can only read. The long codes are exact copies of each step.
-  build:
-    name: Build for the Mac
-    needs: [look, postgres]
+  # Both run the project's code and the libraries of others, so they can only read. The long codes are exact copies of each step.
+  # They share one place, and whoever comes later takes it: the job that found no Mac then ends, and never builds a second time.
+  apple:
+    name: Build on a Mac with an Apple chip
+    needs: look
     if: needs.look.outputs.commit != ''
     runs-on: macos-15
     timeout-minutes: 45
     permissions:
       contents: read
-    steps:
+    concurrency:
+      group: test-build-mac-${{ github.run_id }}
+      cancel-in-progress: true
+    env:
+      KIND: apple # which Mac builds. The app is always for Apple chips
+      COMMIT: ${{ needs.look.outputs.commit }}
+      PULL: ${{ inputs.pull }}
+    steps: &build
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ needs.look.outputs.commit }}
+      # Our small Postgres, as main has kept it. A Mac with an Apple chip has built and tried that file. If it's missing, one with
+      # an Apple chip does both here. One with Intel can't start it, so it never makes one that nobody has tried.
+      - id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: bin/postgres
+          key: postgres-mac-apple-${{ hashFiles('scripts/postgres.sh', '.github/workflows/postgres.yml', 'cmd/licenses/postgres.txt') }}
+      - name: Look whether this Mac can build it
+        if: env.KIND == 'intel'
+        run: |
+          [ "$KEPT" = true ] || { echo "::error::Our small Postgres for Apple chips isn't kept at the moment, and only a Mac with an Apple chip can build and try it."; exit 1; }
+          grep -q WORKNGN_FOR desktop/build.sh || { echo "::error::On a Mac with Intel, this pull request can't be built for Apple chips yet. Bring its branch up to date with main first."; exit 1; }
+        env:
+          KEPT: ${{ steps.kept.outputs.cache-hit }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: scripts/postgres.sh build
       - uses: ./.github/actions/tools
         with:
-          go: desktop-mac-apple
+          go: desktop-mac-${{ env.KIND }}
           web: true
-      - run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: scripts/postgres.sh try
+      - run: rustup toolchain install 1.101.0 --profile minimal --target aarch64-apple-darwin && rustup default 1.101.0
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
             desktop/target
-          key: rust-mac-apple-${{ hashFiles('desktop/Cargo.lock') }}
+          key: rust-mac-${{ env.KIND }}-${{ hashFiles('desktop/Cargo.lock') }}
       - run: make build
+      - name: Build the server for Apple chips
+        if: env.KIND == 'intel'
+        run: CGO_ENABLED=0 GOARCH=arm64 go build -trimpath -tags page -o bin/server ./cmd/server
       - run: pnpm install --frozen-lockfile --ignore-workspace
         working-directory: desktop/tool
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          name: postgres-mac-apple
-          path: bin/postgres
       # The app of a pull request is another app, with data of its own, so that nobody loses theirs by trying it.
       - name: Build the app
         run: |
@@ -102,20 +137,33 @@ jobs:
             WORKNGN_VERSION=$(jq -er .version desktop/tauri.conf.json)-pull.$PULL
             export WORKNGN_VERSION
           fi
-          WORKNGN_POSTGRES=$(ls "$PWD"/bin/postgres/*.tar.gz) desktop/build.sh installer
-        env:
-          PULL: ${{ inputs.pull }}
-          WORKNGN_POSTGRES_SUM: ${{ needs.postgres.outputs.apple }}
+          rm -rf desktop/target/installer
+          WORKNGN_POSTGRES=$(ls "$PWD"/bin/postgres/*.tar.gz)
+          WORKNGN_POSTGRES_SUM=$(shasum -a 256 "$WORKNGN_POSTGRES" | cut -d ' ' -f 1)
+          export WORKNGN_POSTGRES WORKNGN_POSTGRES_SUM WORKNGN_FOR=apple
+          desktop/build.sh installer
       - name: Pack them into one file
         run: |
           installers=(desktop/target/installer/*.dmg)
           [ "${#installers[@]}" = 1 ] || { echo "::error::There isn't exactly one installer: ${installers[*]}"; exit 1; }
           mkdir trial
-          TRIAL_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
+          TRIAL_COMMIT=$COMMIT TRIAL_APP="Workngn${PULL:+ Pull Request $PULL}" TRIAL_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) \
             deploy/trial/pack.sh "$PWD/bin/server" "$PWD/${installers[0]}" "$PWD/trial/workngn-trial-mac.zip"
-        env:
-          TRIAL_COMMIT: ${{ needs.look.outputs.commit }}
-          TRIAL_APP: Workngn${{ inputs.pull && format(' Pull Request {0}', inputs.pull) }}
+      # A Mac with an Apple chip starts nothing that lacks a signature, and nothing for Intel without asking for Rosetta.
+      - name: Look at every program in the finished file
+        run: |
+          mkdir "$RUNNER_TEMP/look"
+          ditto -x -k trial/workngn-trial-mac.zip "$RUNNER_TEMP/look"
+          found=0
+          while IFS= read -r -d '' one; do
+            [[ $(file -b "$one") == *Mach-O* ]] || continue
+            [ "$(lipo -archs "$one")" = arm64 ] || { echo "::error::${one##*/} isn't for Apple chips"; exit 1; }
+            codesign --verify --strict "$one" || { echo "::error::${one##*/} has no signature that fits"; exit 1; }
+            found=$((found + 1))
+          done < <(find "$RUNNER_TEMP/look" -type f -print0)
+          [ "$found" -ge 13 ] || { echo "::error::Only $found programs are in the file"; exit 1; }
+          codesign --verify --deep --strict "$RUNNER_TEMP"/look/*/*.app
+          echo "All $found programs are for Apple chips, and signed."
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: workngn-trial-mac
@@ -124,10 +172,30 @@ jobs:
           compression-level: 0
           retention-days: 1
 
+  intel:
+    name: Build on a Mac with Intel, for Apple chips
+    needs: [look, wait]
+    if: needs.wait.outputs.came == 'no'
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    # If this job isn't needed, it must not take the place of the one that builds.
+    concurrency:
+      group: test-build-mac-${{ github.run_id }}${{ needs.wait.outputs.came != 'no' && '-unused' || '' }}
+      cancel-in-progress: true
+    env:
+      KIND: intel
+      COMMIT: ${{ needs.look.outputs.commit }}
+      PULL: ${{ inputs.pull }}
+    steps: *build
+
   # It can write, so it runs nothing but .github/test-build.sh, and never opens or starts what was built.
   draft:
     name: Put it into the hidden draft
-    needs: [look, build]
+    needs: [look, apple, intel]
+    # One of the two is enough. The other one was skipped, or lost its place.
+    if: ${{ always() && (needs.apple.result == 'success' || needs.intel.result == 'success') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
@@ -153,3 +221,26 @@ jobs:
           name: test-build-of-main
           path: .github/test-build.sh
           retention-days: 60
+
+  # Whoever started it reads here what came out, also if nothing did.
+  report:
+    name: Say how it went
+    needs: [look, wait, apple, intel, draft]
+    if: ${{ always() && needs.look.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # which job got no Mac
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # for the title of the commit
+      - run: .github/test-build.sh report | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMIT: ${{ needs.look.outputs.commit }}
+          PULL: ${{ inputs.pull }}
+          LOOKED: ${{ needs.look.result }}
+          DRAFTED: ${{ needs.draft.result }}

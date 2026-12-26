@@ -85,6 +85,8 @@ Whoever may write to the repository can change the files of a draft, also togeth
 To try the newest code in the real app, without tools and without a version. "Test build" under [Actions](https://github.com/workngn/workngn/actions) puts the server and the Mac app into one file. It waits under [Releases](https://github.com/workngn/workngn/releases) in a hidden draft, also named "Test build".
 
 - **It starts by itself every four hours,** if the programs changed. To start it by hand, press "Run workflow".
+- **What came out stands in the run's summary:** which commit was built and where the file is, or why there is none.
+- **If GitHub has no Mac with an Apple chip free,** a Mac with Intel builds the same app after five minutes. It looks at every program inside, but it can't start them. The job that got no Mac is then marked as cancelled, and so is the run, although the build is complete.
 - **For one pull request,** type its number there. It gets a draft of its own, and its app is another one, such as "Workngn Pull Request 549", with data of its own. So nobody loses theirs by trying it, also not by opening the app straight from the folder. A branch from before that has to be brought up to date with `main` first. **Read all of its changes first,** also if a tool made them, such as Dependabot or Codex. Their branches are in this repository, so nothing else keeps them out. Its code runs on GitHub's computer and later on yours, and it could change the cache that later builds use.
 - **Nothing secret belongs in a build.** The draft is hidden, but the same file also lies beside the run for one day. Everybody who is signed in to GitHub can fetch it there.
 - **Never publish such a draft.** It's no version, and Apple hasn't signed it.

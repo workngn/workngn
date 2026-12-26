@@ -474,14 +474,27 @@ func TestReleaseRights(t *testing.T) {
 			// The hidden draft of a test build. Its job may write, so it runs none of the code that was built.
 			if filepath.Base(name) == "test-build.yml" {
 				start, draft, _ := strings.Cut(code, "\n  draft:\n")
-				_, build, _ := strings.Cut(start, "\n  build:\n")
-				runs := regexp.MustCompile(`(?m)^\s*-?\s*run:.*$`).FindAllString(draft, -1)
+				draft, report, _ := strings.Cut(draft, "\n  report:\n")
+				before, build, _ := strings.Cut(start, "\n  apple:\n") // both jobs that build
+				_, wait, _ := strings.Cut(before, "\n  wait:\n")
+				line := regexp.MustCompile(`(?m)^\s*-?\s*run:.*$`)
+				// These two ask GitHub how the jobs stand, with main's own script and nothing else.
+				for job, want := range map[string]string{wait: `run: .github/test-build.sh wait | tee -a "$GITHUB_OUTPUT"`, report: `- run: .github/test-build.sh report | tee -a "$GITHUB_STEP_SUMMARY"`} {
+					runs := line.FindAllString(job, -1)
+					if len(runs) != 1 || strings.TrimSpace(runs[0]) != want || strings.Contains(job, "uses: ./") || strings.Contains(job, "ref:") {
+						t.Error("other code could reach a job of a test build that asks GitHub")
+					}
+				}
+				if strings.Count(build, "\n    permissions:\n      contents: read\n") != 2 || strings.Count(build, "permissions:") != 2 || strings.Contains(build, "actions: read") {
+					t.Error("a job that runs the code of a test build can do more than read")
+				}
+				runs := line.FindAllString(draft, -1)
 				if !strings.Contains(code, "\non:\n  schedule:\n") || strings.Contains(code, "pull_request") || !strings.Contains(start, "&& github.ref == 'refs/heads/main'\n") || !strings.Contains(start, "\npermissions: {}\n") ||
 					strings.Contains(build, "github.token") || strings.Contains(code, "secrets") || strings.Contains(draft, "uses: ./") || strings.Contains(draft, "ref:") ||
 					len(runs) != 1 || strings.TrimSpace(runs[0]) != "- run: .github/test-build.sh draft trial/workngn-trial-mac.zip" {
 					t.Error("a stranger's code could reach the job that writes the draft of a test build")
 				}
-				code = start + strings.Replace(draft, "\n      contents: write", "\n", 1)
+				code = start + strings.Replace(draft, "\n      contents: write", "\n", 1) + report
 			}
 			// The certificate for Beta and Canary. Only the clock or an admin starts it, only main reaches it, and beside it nothing runs that was built.
 			if filepath.Base(name) == "canary.yml" {

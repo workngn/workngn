@@ -28,6 +28,7 @@ case "$*" in
 *DELETE*) ;;
 *uploads*) echo "{\"digest\":\"$DIGEST\"}" ;;
 *POST*) cat >>"$ASKED"; echo '{"id":9,"draft":true}' ;;
+*/attempts/2/jobs*) [ -n "$JOBS" ] && echo "$JOBS" ;;
 */pulls/7) echo '{"state":"open","head":{"sha":"7777","repo":{"full_name":"workngn/workngn"}}}' ;;
 */pulls/8) echo '{"state":"open","head":{"sha":"8888","repo":{"full_name":"stranger/workngn"}}}' ;;
 */pulls/*) echo '{"state":"closed","head":{"sha":"6666","repo":{"full_name":"workngn/workngn"}}}' ;;
@@ -100,6 +101,85 @@ func TestWhichTestBuild(t *testing.T) {
 	for pull, want := range map[string]string{"7": "commit=7777\n", "8": "another repository", "6": "isn't open", "7;id": "isn't the number"} {
 		if said, _, ok := b.run([]string{"PULL=" + pull}, "look"); ok != (pull == "7") || !strings.Contains(said, want) {
 			t.Errorf("pull request %s: %s", pull, said)
+		}
+	}
+}
+
+const (
+	onApple = `{"name":"Build on a Mac with an Apple chip",`
+	onIntel = `{"name":"Build on a Mac with Intel, for Apple chips",`
+	waits   = `"status":"queued","conclusion":null,"runner_id":0}`
+	runs    = `"status":"in_progress","conclusion":null,"runner_id":5}`
+	built   = `"status":"completed","conclusion":"success","runner_id":5}`
+	red     = `"status":"completed","conclusion":"failure","runner_id":5}`
+	never   = `"status":"completed","conclusion":"cancelled","runner_id":0}`
+	skipped = `"status":"completed","conclusion":"skipped","runner_id":null}`
+)
+
+func jobs(all ...string) []string {
+	return []string{`JOBS={"jobs":[` + strings.Join(all, ",") + `]}`, "GITHUB_RUN_ID=1", "GITHUB_RUN_ATTEMPT=2", "PATIENCE=0", "PAUSE=0"}
+}
+
+// Only a job that really waits may lose its place to the Mac with Intel.
+func TestTestBuildWaitsForAMac(t *testing.T) {
+	b := newTestBuild(t)
+	for state, want := range map[string]string{runs: "came=yes\n", built: "came=yes\n", red: "came=yes\n", waits: "came=no\n", never: "came=no\n"} {
+		if said, _, ok := b.run(jobs(onApple+state), "wait"); !ok || said != want {
+			t.Errorf("%s: %s", state, said)
+		}
+	}
+	if said, _, ok := b.run(append(jobs(), "JOBS="), "wait"); ok || strings.Contains(said, "came=") {
+		t.Errorf("GitHub gave no answer: %s", said)
+	}
+}
+
+// Whoever started a build reads whether there is one, where it is, and whether only a Mac was missing.
+func TestReportOfATestBuild(t *testing.T) {
+	b := newTestBuild(t)
+	newest := b.git("rev-parse", "HEAD")
+	const there, none, broken = "**Where it is:**", "because GitHub had no Mac free", "**The build failed.**"
+	for name, one := range map[string]struct {
+		jobs       []string
+		draft      string
+		want, lack []string
+	}{
+		"Apple":             {jobs(onApple+built, onIntel+skipped), "success", []string{there, "`main`", ": One"}, []string{"Intel", none, broken}},
+		"Intel":             {jobs(onApple+never, onIntel+built), "success", []string{there, "one with Intel built it"}, []string{none, broken}},
+		"no Mac":            {jobs(onApple+never, onIntel+never), "skipped", []string{none}, []string{there, broken}},
+		"a fault":           {jobs(onApple+red, onIntel+skipped), "skipped", []string{broken}, []string{there, none}},
+		"a fault on Intel":  {jobs(onApple+never, onIntel+red), "skipped", []string{broken}, []string{there, none}},
+		"a broken upload":   {jobs(onApple+built, onIntel+skipped), "failure", []string{broken}, []string{there, none}},
+		"no answer":         {append(jobs(), "JOBS="), "success", []string{there}, []string{none, broken}},
+		"nothing was new":   {append(jobs(), "COMMIT="), "skipped", []string{"nothing changed"}, []string{there, none, broken}},
+		"the first job red": {append(jobs(), "LOOKED=failure"), "skipped", []string{"What to build"}, []string{there, none, broken}},
+	} {
+		said, _, ok := b.run(append([]string{"LOOKED=success", "COMMIT=" + newest, "DRAFTED=" + one.draft}, one.jobs...), "report")
+		for _, want := range one.want {
+			ok = ok && strings.Contains(said, want)
+		}
+		for _, lack := range one.lack {
+			ok = ok && !strings.Contains(said, lack)
+		}
+		if !ok {
+			t.Errorf("%s: %s", name, said)
+		}
+	}
+	settings := append(jobs(onApple+built), "LOOKED=success", "COMMIT="+newest, "DRAFTED=success", "PULL=7")
+	if said, _, ok := b.run(settings, "report"); !ok || !strings.Contains(said, "[pull request 7](https://github.com/workngn/workngn/pull/7)") || !strings.Contains(said, `"Test build of #7"`) {
+		t.Errorf("a pull request: %s", said)
+	}
+}
+
+// The script asks for the two jobs by their names.
+func TestNamesOfTheMacJobs(t *testing.T) {
+	workflow, err := os.ReadFile("../.github/workflows/test-build.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, job := range []string{onApple, onIntel} {
+		name := strings.TrimSuffix(strings.TrimPrefix(job, `{"name":"`), `",`)
+		if strings.Count(string(workflow), "\n    name: "+name+"\n") != 1 {
+			t.Errorf("no job is called %q", name)
 		}
 	}
 }
