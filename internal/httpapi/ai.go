@@ -3,6 +3,7 @@ package httpapi
 import (
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 
 	"workbench/internal/ai"
@@ -433,6 +434,7 @@ func writeAnswerProblem(w http.ResponseWriter, err error, kind ai.Kind, isOwner 
 	}
 	switch {
 	case errors.As(err, &none):
+		slog.Warn("AI help failed", "problem", none.Problem)
 		reply(http.StatusConflict, no, none.Words(isOwner))
 	case errors.As(err, &full) && full.Left == 0:
 		reply(http.StatusConflict, api.AiLimitReached, "This month's limit for AI help is reached, so nothing was sent. "+raise)

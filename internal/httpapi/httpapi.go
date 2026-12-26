@@ -90,7 +90,11 @@ type requestWriter struct {
 func (w requestWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (s server) handler() http.Handler {
-	var lastFull atomic.Int64
+	// Other loggers may have no repeat counter of their own.
+	var lastFull *atomic.Int64
+	if _, counted := slog.Default().Handler().(*serverLog); !counted {
+		lastFull = new(atomic.Int64)
+	}
 	mux := http.NewServeMux()
 	// Also for a known address with the wrong method. Without this, the answer would be plain text.
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
@@ -104,12 +108,18 @@ func (s server) handler() http.Handler {
 		// Answers are for one person, so no browser and no proxy may keep them. A request can choose otherwise.
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", "Accept-Encoding")
-		reply := requestWriter{ResponseWriter: w, request: r, mux: mux, lastFull: &lastFull, pack: mayPack(r)}
+		reply := requestWriter{ResponseWriter: w, request: r, mux: mux, lastFull: lastFull, pack: mayPack(r)}
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 			reply.change = true
 		}
+		start := time.Now()
 		checked.ServeHTTP(reply, r)
+		if took := time.Since(start); took >= time.Second {
+			if method, pattern := requestRoute(reply); !waitsForOthers(pattern) {
+				slog.Warn("slow request", "method", method, "pattern", pattern, "duration", took)
+			}
+		}
 	})
 }
 

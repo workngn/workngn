@@ -25,6 +25,7 @@ function refuseWrites(table: "messages" | "runs") {
 
 test("A message stays ready to send when the server fills up", async ({
   open,
+  server,
 }) => {
   const ana = await open("Ana");
   await ana.signUp();
@@ -36,6 +37,10 @@ test("A message stays ready to send when the server fills up", async ({
     "Not sent. The server's disk is full, so nothing can be saved. Make space on it, or ask its administrator, then try again.",
   );
   await expect(message).not.toContainText("/private");
+  await expect.poll(server.log).toContain('cause="server disk is full');
+  expect(server.log()).toContain('next="free disk space and try again"');
+  expect(server.log()).not.toContain("Meet by the river");
+  expect(server.log()).not.toContain("/private/data");
   free();
   await ana.button("Try again").press("Enter");
   await ana.hasSentAll();

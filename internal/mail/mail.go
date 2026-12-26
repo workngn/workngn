@@ -32,6 +32,25 @@ var errNoEncryption = errors.New("it doesn't offer encryption, so nothing was se
 // ErrTemporary marks problems that may be gone after a while.
 var ErrTemporary = errors.New("this may work later")
 
+// Refusal keeps the step and the numeric SMTP reply, never the server's text.
+type Refusal struct {
+	part string
+	code int
+	err  error
+}
+
+func (r *Refusal) Part() string  { return r.part }
+func (r *Refusal) Code() int     { return r.code }
+func (r *Refusal) Error() string { return r.err.Error() }
+func (r *Refusal) Unwrap() error { return r.err }
+
+func deliveryError(part string, raw, explained error) error {
+	if refused, ok := errors.AsType[*textproto.Error](raw); ok {
+		return &Refusal{part, refused.Code, explained}
+	}
+	return explained
+}
+
 // Mailer sends emails. Create it with New.
 type Mailer struct {
 	settings config.Mail
@@ -75,13 +94,13 @@ func (m *Mailer) Send(ctx context.Context, to, subject, text string) error {
 		if err := client.Auth(smtp.PlainAuth("", m.settings.User, m.settings.Password, host)); err != nil {
 			// Never try a refused password again, whatever the reason. It could lock the mail account.
 			if refused := (*textproto.Error)(nil); errors.As(err, &refused) {
-				return fmt.Errorf("sign in to the mail server: it refused with code %d", refused.Code)
+				return deliveryError("sign-in", err, fmt.Errorf("sign in to the mail server: it refused with code %d", refused.Code))
 			}
 			return fmt.Errorf("sign in to the mail server: %w", explain(err))
 		}
 	}
 	if part, err := deliver(client, from.Address, to, message(from, to, subject, text)); err != nil {
-		return fmt.Errorf("hand over an email, %s: %w", part, explain(err))
+		return deliveryError(part, err, fmt.Errorf("hand over an email, %s: %w", part, explain(err)))
 	}
 	client.Text.Cmd("QUIT") // the server has the email already, so its answer doesn't matter
 	return nil

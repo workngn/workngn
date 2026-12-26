@@ -197,16 +197,11 @@ func readJSONUpTo(w http.ResponseWriter, r *http.Request, limit int64, body any)
 	return true
 }
 
-func logRequestFailure(w http.ResponseWriter, err error) {
+type routePattern string
+
+func requestRoute(w http.ResponseWriter) (string, routePattern) {
 	method, pattern := "unknown", "/"
 	if reply, ok := w.(requestWriter); ok {
-		// One warning a minute is enough, even when many people try again.
-		if diskIsFull(err) && reply.lastFull != nil {
-			now, last := time.Now().Unix(), reply.lastFull.Load()
-			if now-last < 60 || !reply.lastFull.CompareAndSwap(last, now) {
-				return
-			}
-		}
 		switch reply.request.Method {
 		case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 			method = reply.request.Method
@@ -217,8 +212,26 @@ func logRequestFailure(w http.ResponseWriter, err error) {
 			pattern = path
 		}
 	}
-	slog.Error("request failed", "method", method, "pattern", pattern, "cause", causeOf(err))
+	return method, routePattern(pattern)
 }
+
+func logRequestFailure(w http.ResponseWriter, err error) {
+	if reply, ok := w.(requestWriter); ok {
+		// One warning a minute is enough, even when many people try again.
+		if reply.lastFull != nil && diskIsFull(err) {
+			now, last := time.Now().Unix(), reply.lastFull.Load()
+			if now-last < 60 || !reply.lastFull.CompareAndSwap(last, now) {
+				return
+			}
+		}
+	}
+	method, pattern := requestRoute(w)
+	slog.Error("request failed", "method", method, "pattern", pattern, "cause", requestCause{err})
+}
+
+type requestCause struct{ err error }
+
+func (c requestCause) LogValue() slog.Value { return slog.StringValue(causeOf(c.err)) }
 
 // causeOf says why something failed, without the text of the error. That can hold what people wrote, such as
 // a value that the database refused, or a path. The names of constraints are our own.
@@ -275,6 +288,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, accounts.ErrWrongPasswordHere):
 		reply(http.StatusForbidden, api.WrongCredentials, "That isn't your password. If you forgot it, choose “Forgot Your Password…” in the menu of the Workngn app.")
 	case errors.Is(err, accounts.ErrMailNotSetUp):
+		slog.Info("email unavailable")
 		reply(http.StatusConflict, api.MailNotSetUp, "This server can't send email. Whoever runs it can make a link for you with the command reset-link.")
 	case errors.Is(err, accounts.ErrAskApp):
 		reply(http.StatusConflict, api.MailNotSetUp, "Workngn sends no email from this computer. In the menu of the Workngn app, choose “Forgot Your Password…”.")
@@ -315,6 +329,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, workspaces.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This workspace doesn't exist, or you don't belong to it.")
 	case errors.Is(err, workspaces.ErrInvitationEnded):
+		slog.Info("invitation ended")
 		reply(http.StatusNotFound, api.InvitationEnded, "This invite link doesn't work any more. Ask for a new one.")
 	case errors.Is(err, workspaces.ErrOwnersOnly), errors.Is(err, channels.ErrOwnersOnly):
 		reply(http.StatusForbidden, api.OwnersOnly, "Only an owner can do this.")
@@ -393,12 +408,15 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, files.ErrBadName):
 		reply(http.StatusBadRequest, api.InvalidRequest, "This file's name is too long. Use at most 255 characters.")
 	case errors.Is(err, files.ErrIncomplete):
+		slog.Info("upload incomplete")
 		reply(http.StatusBadRequest, api.InvalidRequest, "The file didn't arrive completely. Try again.")
 	case errors.Is(err, files.ErrTooManyNotes):
 		reply(http.StatusBadRequest, api.InvalidRequest, "This picture holds too many notes to remove its place. Save it anew without them, and try again.")
 	case errors.Is(err, files.ErrFull):
+		slog.Info("upload storage full")
 		reply(http.StatusConflict, api.FilesFull, "This server has no space left for files. Ask its administrator for more.")
 	case errors.Is(err, files.ErrNotSetUp):
+		slog.Info("upload storage unavailable")
 		reply(http.StatusConflict, api.FilesNotSetUp, "This server has no place for files. Ask its administrator to set one up.")
 	case errors.Is(err, messages.ErrIsReply):
 		reply(http.StatusBadRequest, api.InvalidRequest, "You can't reply to a reply.")
@@ -423,6 +441,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, computers.ErrBadTools):
 		reply(http.StatusBadRequest, api.InvalidRequest, "This answer about programs can't be read.")
 	case errors.Is(err, computers.ErrOffline):
+		slog.Info("computer offline")
 		reply(http.StatusConflict, api.ComputerOffline, "This computer is offline.")
 	case errors.Is(err, computers.ErrNotYourCheck):
 		reply(http.StatusForbidden, api.NotYours, "This is someone else's computer. Only they can check it again.")
