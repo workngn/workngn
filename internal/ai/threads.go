@@ -67,7 +67,9 @@ func (e *NoAnswer) Words(isOwner bool) string {
 		return member
 	}
 	thing := e.Kind.One()
-	happened, next := "gave an answer that we can't use", "Try again."
+	// Some models never answer in the form that we ask for, and each try can cost money.
+	another := ask("Try again, or ask an owner to choose another model.", "Try again, or choose another model on the AI help page.")
+	happened, next := "gave an answer that we can't use", another
 	switch e.Problem {
 	case KeyRefused, NotPermitted:
 		happened, next = "refused the workspace's key", ask("Ask an owner to look at it.", "Replace it on the AI help page.")
@@ -84,11 +86,11 @@ func (e *NoAnswer) Words(isOwner bool) string {
 	case Unreachable:
 		happened, next = "can't be reached", "Try again later."
 	case TooSlow:
-		happened = "didn't answer in time"
+		happened, next = "didn't answer in time", "Try again."
 	case BrokenOff:
-		happened = "broke off in the middle of its answer"
+		happened, next = "broke off in the middle of its answer", "Try again."
 	case CutOff:
-		happened, next = "reached our length limit before the "+thing+" was complete", ask("Try again, or ask an owner to choose another model.", "Try again, or choose another model on the AI help page.")
+		happened, next = "reached our length limit before the "+thing+" was complete", another
 	}
 	words := e.Service + " " + happened + ". There is no " + thing + ". "
 	if e.Cost {

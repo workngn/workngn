@@ -442,7 +442,7 @@ func TestAFailureMakesNoSummary(t *testing.T) {
 		"no money":      {402, `{}`, "Ask an owner to check it.", true},
 		"no such model": {404, `{"error":{"type":"not_found_error"}}`, "Anthropic doesn't offer the chosen model.", true},
 		"not accepted":  {400, `{}`, "Anthropic didn't accept the question.", true},
-		"no JSON":       {200, `Hello`, "Anthropic gave an answer that we can't use. There is no summary. It may still have cost money. Try again.", false},
+		"no JSON":       {200, `Hello`, "Anthropic gave an answer that we can't use. There is no summary. It may still have cost money. Try again, or ask an owner to choose another model.", false},
 		"only thought":  {200, `{"type":"message","stop_reason":"max_tokens","content":[{"type":"thinking","thinking":""}],"usage":{"input_tokens":9,"output_tokens":4000}}`, "Anthropic reached our length limit before the summary was complete. There is no summary. It may still have cost money. Try again, or ask an owner to choose another model.", false},
 		"cut off":       {200, `{"type":"message","stop_reason":"max_tokens","content":[{"type":"text","text":"{\"about\":[{\"text\":\"Half\",\"messages\":[1]}],\"deci"}],"usage":{"input_tokens":9,"output_tokens":4000}}`, "reached our length limit", false},
 		"no summary":    {200, `{"type":"message","content":[{"type":"text","text":"No"}],"usage":{"input_tokens":9,"output_tokens":1}}`, "It may still have cost money.", false},
