@@ -10972,7 +10972,7 @@ components:
         name:
           type: string
         left:
-          description: The person can't see the ticket any more, because they left the workspace or its private channel. Missing otherwise
+          description: The person can't see the ticket any more, because they left the workspace or its private channel, or the agent is archived. Missing otherwise
           type: boolean
 
     TicketChanges:

@@ -83,7 +83,7 @@ type Ticket struct {
 
 	Priority                 Priority
 	AssigneeID, AssigneeName string // empty if it's no person's
-	AssigneeLeft             bool   // this person can't see the ticket any more, after leaving the workspace or its private channel
+	AssigneeLeft             bool   // this person can't see the ticket any more, after leaving the workspace or its private channel, or the agent is archived
 	AgentID, AgentName       string // empty if it's no agent's. Never together with a person
 	Version                  int    // goes up with every change
 	DescriptionVersion       int    // goes up when the description changes
@@ -156,7 +156,8 @@ func New(db *pgxpool.Pool, log *events.Log, runs Runs) *Service {
 const fromTickets = `, t.status, t.creator_id::text, u.name, m.channel_id::text, t.thread_id::text, t.created_at,
 		t.priority, coalesce(t.assignee_id::text, ''), coalesce(a.name, ''), w.user_id IS NOT NULL AND (w.removed_at IS NOT NULL OR EXISTS (
 			SELECT FROM channels AS c WHERE c.workspace_id = t.workspace_id AND c.id IN (p.home_channel_id, m.channel_id) AND c.private
-				AND NOT EXISTS (SELECT FROM channel_members AS i WHERE i.channel_id = c.id AND i.user_id = w.user_id))),
+				AND NOT EXISTS (SELECT FROM channel_members AS i WHERE i.channel_id = c.id AND i.user_id = w.user_id)))
+			OR g.archived_at IS NOT NULL,
 		coalesce(t.agent_id::text, ''), coalesce(g.name, ''), t.version, t.description_version, t.place, ` + IsBlocked + `,
 		t.status = 'in_progress' AND coalesce((SELECT r.agent_id = t.agent_id AND r.state IN ('failed', 'stopped', 'interrupted')
 			FROM runs AS r WHERE r.workspace_id = t.workspace_id AND r.ticket_id = t.id ORDER BY r.number DESC LIMIT 1), false),

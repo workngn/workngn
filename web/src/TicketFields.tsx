@@ -48,6 +48,7 @@ import type {
   Tickets,
 } from "./tickets";
 import {
+  lacksWorker,
   nameWithLeft,
   priorityWords,
   statusWords,
@@ -358,7 +359,11 @@ export function TicketChoices(props: ChoicesProps) {
                 ? "Choose an agent on the ticket's page."
                 : [
                     assignee?.left &&
+                      assignee.kind === "person" &&
                       `${assignee.name} can't see this ticket any more, so choose somebody else.`,
+                    assignee?.kind === "agent" &&
+                      lacksWorker(ticket) &&
+                      `${assignee.name} is archived, so choose somebody else.`,
                     agents.length > 0 &&
                       "An agent starts in Todo. Backlog keeps the ticket for later.",
                     props.hasOtherAgents &&

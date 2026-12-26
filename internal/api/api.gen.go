@@ -2654,7 +2654,7 @@ type Assignee struct {
 	Id   string       `json:"id"`
 	Kind AssigneeKind `json:"kind"`
 
-	// Left The person can't see the ticket any more, because they left the workspace or its private channel. Missing otherwise
+	// Left The person can't see the ticket any more, because they left the workspace or its private channel, or the agent is archived. Missing otherwise
 	Left *bool  `json:"left,omitempty"`
 	Name string `json:"name"`
 }

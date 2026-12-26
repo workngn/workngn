@@ -237,7 +237,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | Assignee | One person or one agent, or nobody |
 | Labels | Any number |
 
-- **Somebody who left** the workspace, or the private channel of a project: their open tickets stay assigned to them, so everyone sees who had the work. The ticket, the list, the board and the filter say "(left)" after the name, until somebody else gets the ticket or the person comes back.
+- **Somebody who left** the workspace, or the private channel of a project: their open tickets stay assigned to them, so everyone sees who had the work. The ticket, the list, the board and the filter say "(left)" after the name, until somebody else gets the ticket or the person comes back. An archived agent keeps its open tickets in the same way, with "(archived)" after its name.
 - A ticket can move from any status to any other.
 - Tickets are cancelled, not deleted.
 - If two people edit the same title or description, the second is warned and shown both versions. The same goes for the name and prefix of a project, and the names of a channel and the workspace.
