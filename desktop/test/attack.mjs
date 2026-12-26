@@ -719,6 +719,19 @@ test("a window that isn't in front leaves its page alone", {
   assert.equal(looks, before);
 });
 
+test("an invite link in the field for the address opens its page", async () => {
+  let asked = 0;
+  const server = await serve((path) => {
+    if (path === "/api/v1/health") return asked++ ? health : { status: 503 }; // so that the app asks for an address
+    return {
+      body: "<!doctype html><script>fetch('/shows' + location.pathname + '/' + location.hash.slice(1))</script>",
+    };
+  });
+  await open(server.address.replace("127.0.0.1", "localhost")); // see clicks.js
+  await server.wait("/shows/join/MadeUp123");
+  assert.ok(!server.visits.some(({ path }) => path === "/")); // at once, without the first page
+});
+
 test("a changed settings file can't make the app open something else", async () => {
   const secret = await serve(() => health);
   for (const address of [

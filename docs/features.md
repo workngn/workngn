@@ -445,7 +445,7 @@ The two never share keys. Everything outside these two uses works with no AI con
 ## 10. Desktop app
 
 - **Systems (F7.1, F7.2, F7.9):** macOS, Windows and Linux, with everything the web version has.
-- **Server (F7.3):** on first opening, the person enters their server's address. The app remembers it.
+- **Server (F7.3):** on first opening, the person pastes an invite link or enters their server's address. The app remembers the server.
 - **Built-in runner (F7.4):** connecting this computer takes one click, with the same warning as above.
 - **Folders (F7.11):** the owner approves a folder in the app's own window, with the same rules as above. They also choose there what agents may do in each project, with the same choices and warnings as in the terminal, and the limits of time and money for this computer.
 - **Setup check (F7.5):** shows whether Git and at least one coding tool are installed and signed in, with a fix for each problem.

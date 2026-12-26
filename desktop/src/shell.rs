@@ -110,7 +110,7 @@ pub fn start(app: &AppHandle) {
         return follow(app, &link);
     }
     match app.state::<Shell>().server() {
-        Some(server) => open(app, server),
+        Some(server) => open(app, server, None),
         None => show_own(app, View { page: "choose", ..Default::default() }),
     }
 }
@@ -165,7 +165,7 @@ pub fn follow(app: &AppHandle, link: &Url) {
                 }
                 _ => {
                     shell.with(|i| i.wanted = Some(path));
-                    open(app, server);
+                    open(app, server, None);
                 }
             }
         }
@@ -292,7 +292,7 @@ pub fn choose_shortcut(app: &AppHandle) {
 /// Looks whether the server is there, then loads the page again.
 pub fn reload(app: &AppHandle) {
     if app.get_webview_window(OWN).is_none() && let Some(server) = app.state::<Shell>().server() {
-        open(app, server);
+        open(app, server, None);
     }
 }
 
@@ -353,8 +353,9 @@ fn readable(server: &Url) -> String {
     server.as_str().trim_end_matches('/').to_owned()
 }
 
-/// Checks the server in the background, then shows its page, or says what is wrong.
-fn open(app: &AppHandle, server: Url) {
+/// Checks the server in the background, then shows its page, or says what is wrong. "invitation" is the page of
+/// an invite link, which opens instead of the first one.
+fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
     if app.state::<Shell>().with(|i| std::mem::replace(&mut i.busy, true)) {
         return;
     }
@@ -391,6 +392,9 @@ fn open(app: &AppHandle, server: Url) {
                     computer::cancel(&app);
                     notices::clear();
                 }
+                if invitation.is_some() {
+                    shell.with(|i| i.wanted = invitation);
+                }
                 if let Err(e) = show_workspace(&app, &server) {
                     eprintln!("the workspace's window didn't open: {e}");
                 }
@@ -404,7 +408,16 @@ fn open(app: &AppHandle, server: Url) {
                     let _ = window.hide();
                 }
                 let page = if known { "unreachable" } else { "choose" };
-                show_own(&app, View { page, address: readable(&server), problem: Some(problem.into()), ..Default::default() });
+                // The invite link isn't lost: it stays in the field, or waits for the next try.
+                let mut address = readable(&server);
+                if let Some(invitation) = invitation {
+                    if known {
+                        shell.with(|i| i.wanted = Some(invitation));
+                    } else {
+                        address += &invitation;
+                    }
+                }
+                show_own(&app, View { page, address, problem: Some(problem.into()), ..Default::default() });
             }
         }
     });
@@ -777,7 +790,7 @@ pub fn own_view(window: WebviewWindow, shell: State<Shell>) -> Result<View, &'st
 #[tauri::command]
 pub fn own_open(window: WebviewWindow, address: String) -> Result<(), &'static str> {
     is_own(&window)?;
-    open(window.app_handle(), address::read(&address)?);
+    open(window.app_handle(), address::read(&address)?, address::invitation(&address));
     Ok(())
 }
 

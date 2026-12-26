@@ -26,7 +26,7 @@ The app shows the same workspace as your browser, in a window of its own. It add
 
 ## Set it up
 
-1. The app asks "Where is your workspace?". Enter the address that you open in your browser. It must start with `https`, unless the server runs on this Mac, for example at `localhost`.
+1. The app asks "Where is your workspace?". Paste the invite link that somebody sent you, or enter the address that you open in your browser. It must start with `https`, unless the server runs on this Mac, for example at `localhost`.
 2. Sign in as you do in the browser. The app remembers the address and keeps you signed in.
 3. At the first notification, the Mac asks whether Workngn may show them. Allow it if you want them.
 
