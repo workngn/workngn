@@ -51,6 +51,9 @@ test("the same with OpenCode, and a model on the person's own computer", async (
     await expect(main(ana)).toContainText("We found OpenCode.", {
       timeout: 20_000,
     });
+    expect(await laptop.command("check")).toContain(
+      "Found OpenCode. Choose an AI service for it: workbench-runner opencode <address> <model>",
+    );
     expect(
       await laptop.command("opencode", model.address, "coder:7b"),
     ).toContain("Saved.");

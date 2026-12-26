@@ -6,6 +6,7 @@ import (
 	"runtime"
 
 	"workbench/internal/api"
+	"workbench/internal/runner/apikey"
 	"workbench/internal/runner/programs"
 )
 
@@ -16,8 +17,7 @@ type otherProgram struct {
 	Text string `json:"text"`
 }
 
-// otherPrograms names those that we know. It only looks whether a file with the right name is there: it starts nothing
-// and opens nothing, so it can't say that one works, or its version.
+// otherPrograms names those that we know. It starts nothing and opens no other program's files.
 func (r *Runner) otherPrograms(found api.RunnerTools) (all []otherProgram) {
 	add := func(name, text string) { all = append(all, otherProgram{name, text}) }
 	missing := map[api.CodingTool]bool{}
@@ -25,7 +25,16 @@ func (r *Runner) otherPrograms(found api.RunnerTools) (all []otherProgram) {
 		missing[one.Tool] = one.State == api.ToolMissing
 		if one.Tool != api.ToolClaude && one.State == api.ToolFound {
 			name := codingNames[one.Tool]
-			add(name, "Found "+name+", but agents in Workngn can't use it yet.")
+			text := "Found " + name + ", but agents in Workngn can't use it yet."
+			if one.Tool == api.ToolOpenCode && r.openCodeOn {
+				text = "Found OpenCode. Choose an AI service for it: workbench-runner opencode <address> <model>"
+				service, _ := r.openCodeAI()
+				if company := r.openCode(service).Company(); company != "" {
+					who, _, _ := apikey.NameOf(company)
+					text = "Found OpenCode. Enter the API key for " + who + ": workbench-runner opencode key " + string(company)
+				}
+			}
+			add(name, text)
 		}
 	}
 	if _, err := r.find("kimi"); err == nil || programs.Beside(r.home, "kimi") {

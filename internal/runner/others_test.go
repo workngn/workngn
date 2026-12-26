@@ -85,3 +85,34 @@ func TestOtherPrograms(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckOpenCodeAdvice(t *testing.T) {
+	for _, tc := range []struct {
+		name, service, want string
+		on                  bool
+	}{
+		{"no service", "", "Found OpenCode. Choose an AI service for it: workbench-runner opencode <address> <model>", true},
+		{"no company key", `{"address":"https://api.openai.com/v1","model":"gpt-6.1-sol"}`, "Found OpenCode. Enter the API key for OpenAI: workbench-runner opencode key openai", true},
+		{"off", "", "Found OpenCode, but agents in Workngn can't use it yet.", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var out strings.Builder
+			r := Runner{store: store{t.TempDir()}, home: t.TempDir(), out: &out, openCodeOn: tc.on}
+			r.find = func(name string) (string, error) {
+				if name == "opencode" {
+					return name, nil
+				}
+				return nothing(name)
+			}
+			if tc.service != "" {
+				write(t, r.openCodeAIPath(), tc.service)
+			}
+			if err := r.Check(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(out.String(), tc.want+"\n") {
+				t.Errorf("wanted %q in %q", tc.want, out.String())
+			}
+		})
+	}
+}
