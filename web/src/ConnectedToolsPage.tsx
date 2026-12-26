@@ -6,6 +6,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { Link } from "react-router";
 import "./ConnectedToolsPage.css";
 import { ActionWords } from "./ActionWords";
 import {
@@ -75,7 +76,7 @@ export function ConnectedToolsPage(props: Props) {
     <div className="stack tools">
       <title>{`Connected tools in ${workspace.name} – Workngn`}</title>
       {workspace.role === "owner" ? (
-        <Tools api={api} live={live} />
+        <Tools api={api} live={live} workspaceId={workspace.id} />
       ) : (
         <>
           <h1>Connected tools</h1>
@@ -93,7 +94,12 @@ export function ConnectedToolsPage(props: Props) {
 
 const isProblem = (result: { ok: boolean }) => !result.ok;
 
-function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
+function Tools(props: {
+  api: ConnectedTools;
+  live: Live;
+  workspaceId: string;
+}) {
+  const { api, live, workspaceId } = props;
   const [result, setResult, reload] = useAnswer<ToolList>(api.list, isProblem);
   useEffect(
     () =>
@@ -118,7 +124,7 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
         window.location.pathname + window.location.search,
       );
   }, []);
-  const [fresh, setFresh] = useState(""); // a tool that was just added without a key
+  const [fresh, setFresh] = useState(""); // a tool that was just added
   // In the app, a link brings what the person's browser got. The page may have been open for a while.
   useEffect(() => {
     async function receive() {
@@ -218,6 +224,7 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
                   tool={tool}
                   usable={usable === true}
                   api={api}
+                  agents={`/w/${workspaceId}/agents`}
                   problem={
                     arrival?.toolId === tool.id
                       ? problemOf(arrival, tool.name)
@@ -257,7 +264,7 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
             onDone={(tool) => {
               setMessage(`You connected ${tool.name}.`);
               put(tool);
-              if (!tool.hasKey) setFresh(tool.id); // it may want a sign-in
+              setFresh(tool.id);
               closeForm();
             }}
             onLate={(tool) => {
@@ -302,6 +309,7 @@ type CardProps = {
   checksNow: boolean; // without a click, because the person waits for it
   usable: boolean; // whether the server can store keys
   api: ConnectedTools;
+  agents: string; // the page with the agents
   onChanged: (tool: ConnectedTool) => void;
   /** Something was saved after its form was closed. */
   onLate: (words: string) => void;
@@ -320,15 +328,25 @@ function ToolCard(props: CardProps) {
   const again = useRef<HTMLButtonElement>(null);
   const checked = useRef(false);
   const [problem, setProblem] = useState("");
+  const [tried, setTried] = useState(false); // without a click
   const state = stateOf(tool);
   const users = usersOf(tool);
 
   /** It can take long, so the button says what it waits for. */
   async function check() {
+    setProblem("");
     setAsking(true);
     const answer = await api.check(tool.id);
     setAsking(false);
     return answer;
+  }
+
+  /** The person has just done their part, and waits to hear if it works. */
+  async function checkNow() {
+    const answer = await check();
+    if (answer.ok) onChanged(answer.tool);
+    else setProblem(answer.message);
+    setTried(true);
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, whatever else changes
@@ -337,10 +355,7 @@ function ToolCard(props: CardProps) {
     if (!props.checksNow || checked.current) return;
     checked.current = true;
     setDoing((old) => (old === "signIn" ? undefined : old)); // it has worked
-    check().then((answer) => {
-      if (answer.ok) onChanged(answer.tool);
-      else setProblem(answer.message);
-    });
+    checkNow();
   }, [props.checksNow]);
 
   /** Closes what is open, and puts the focus back on the button that opened it. */
@@ -405,6 +420,7 @@ function ToolCard(props: CardProps) {
           onDone={(changed) => {
             onChanged(changed);
             stop();
+            checkNow();
           }}
           onLate={() =>
             props.onLate(`The new key of ${name} was already saved.`)
@@ -470,6 +486,13 @@ function ToolCard(props: CardProps) {
             Remove {name}
           </Button>
         </Buttons>
+      )}
+      {tried && !asking && state.kind === "good" && (
+        <Note>
+          {name} works. Choose below what agents may do with it. Then open{" "}
+          <Link to={props.agents}>an agent of yours</Link>, and turn {name} on
+          there.
+        </Note>
       )}
       {!tool.checkedAt && !asking && tool.actions.length === 0 && (
         <p className="w-quiet w-small">

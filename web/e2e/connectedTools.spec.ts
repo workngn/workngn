@@ -53,18 +53,16 @@ test("an owner connects a tool, tries its key, sets levels and removes it", asyn
   await expect(page.getByRole("alert")).toContainText("may not connect");
   await address.fill(`http://${fake.address}/mcp`);
   await button("Connect this tool").click();
-  await expect(page.getByText("You connected Sentry.")).toBeVisible();
   await expect(button("Connect a tool")).toBeFocused();
 
-  // The wrong key, and then the right one.
-  await button("Check Sentry").click();
+  // The wrong key, and then the right one. Each is tried without a click.
   await expect(page.getByRole("alert")).toContainText("Sentry refused the key");
   await button("Replace key of Sentry").click();
   await page.getByLabel("Key, if").fill(goodToolKey);
   await button("Replace key of Sentry").click();
-  await expect(page.getByText("Not checked")).toBeVisible();
-  await button("Check Sentry").click();
   await expect(page.getByText("Works", { exact: true })).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByText("and turn Sentry on there")).toBeVisible();
 
   // Everything starts with "needs approval". Only "allowed" asks first.
   const reads = page.getByLabel("What agents may do with list_errors");
@@ -126,7 +124,6 @@ test("another owner's page follows, and an old page allows nothing new", async (
   await page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
   await page.getByLabel("Key, if").fill(goodToolKey);
   await button("Connect this tool").click();
-  await button("Check Sentry").click();
   const level = "What agents may do with list_errors";
   await page.getByLabel(level).selectOption("Allowed");
   await expect(button("Allow list_errors")).toBeVisible();
@@ -330,14 +327,13 @@ test("an agent uses a connected tool, and people see every call", async ({
   await page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
   await page.getByLabel("Key, if").fill(goodToolKey);
   await button("Connect this tool").click();
-  await button("Check Sentry").click();
   await page
     .getByLabel("What agents may do with list_errors")
     .selectOption("Allowed");
   await button("Allow list_errors").click();
   await expect(button("Allow list_errors")).toHaveCount(0);
 
-  await openAgents(ana);
+  await page.getByRole("link", { name: "an agent of yours" }).click();
   await link(ana, "Claude").click();
   const on = page.getByLabel("Let it use Sentry");
   await expect(on).not.toBeChecked(); // a new tool belongs to no agent
