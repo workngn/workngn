@@ -32,7 +32,9 @@ async function pretend(context: BrowserContext, answer: "granted" | "denied") {
         this.body = options.body;
         page.shown.push(this);
       }
-      close() {}
+      close() {
+        page.shown = page.shown.filter((one) => one !== this);
+      }
     }
     Object.defineProperty(window, "Notification", { value: Pretend });
   }, answer);
@@ -142,6 +144,43 @@ test("Bo allows notifications, gets each one once, and pauses them", async ({
   await expect(off).toBeVisible();
   await page.reload();
   await expect(off).toBeVisible();
+});
+
+test("a mention stays on the screen when others reply below it", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await page.evaluate(() => localStorage.setItem("pretend", "granted"));
+  await pretend(page.context(), "granted");
+  await page.reload();
+  await page.getByRole("link", { name: "Members" }).click();
+  await expect(bo.heading("Members")).toBeVisible();
+  const [, workspace, channel] =
+    /\/w\/([^/]+)\/c\/([^/]+)/.exec(ana.page.url()) ?? [];
+  const messages = `/workspaces/${workspace}/channels/${channel}/messages`;
+  const { id: bosId } = await bo.ask("GET", "/me");
+  const write = async (text: string, below = "") => {
+    const id = crypto.randomUUID();
+    const path = below ? `${messages}/${below}/replies` : messages;
+    await ana.ask("POST", path, { id, text });
+    return id;
+  };
+  const inbox = page.getByRole("link", { name: /^Inbox/ });
+
+  const first = await write(`<@person:${bosId}> One`);
+  const one = "Ana mentioned you in #general: @Bo One";
+  await expect.poll(() => shownIn(page)).toEqual([one]);
+  await write("It's about the shop", first);
+  // The reply comes before the page has shown the mention.
+  await write("And this", await write(`<@person:${bosId}> Two`));
+  const two = one.replace("One", "Two");
+  await expect.poll(() => shownIn(page)).toEqual([one, two]);
+
+  // Once he has dealt with them, they go.
+  await inbox.click();
+  await bo.button("Mark all as done").click();
+  await expect.poll(() => shownIn(page)).toEqual([]);
 });
 
 test("a browser that blocks them says how to change that", async ({ open }) => {

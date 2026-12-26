@@ -207,6 +207,29 @@ test("a notification goes when its item does, and all go with the page", async (
   expect(one.gone).toEqual(["2", "3"]);
 });
 
+test("a reply below a mention neither hides it nor takes it away", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  const reply = (id: string, mention: string) =>
+    item(id, {
+      kind: "reply",
+      group: {
+        count: 2,
+        oldest: mention,
+        mentions: 1,
+        first: "m1",
+        mention: { id: mention, message: message() },
+      },
+    });
+  await one.get(item("2"), item("1"));
+  await one.get(reply("3", "2"), item("1"));
+  expect([one.shown, one.gone]).toEqual([["2"], []]);
+  await one.get(item("1"));
+  expect(one.gone).toEqual(["2"]);
+  await one.get(reply("5", "4"), item("1")); // both came before the page asked
+  expect(one.shown).toEqual(["2", "4"]);
+});
+
 test("a problem with the list is tried again", async () => {
   const one = tab(new Set());
   await one.get(item("1"));

@@ -3028,6 +3028,9 @@ type InboxGroup struct {
 	// First The ID of the oldest message among them that you haven't read, or of the oldest one if you have read all
 	First string `json:"first"`
 
+	// Mention The newest item among them that mentions you. Missing if there's none, or if the row itself is that item
+	Mention *InboxMention `json:"mention,omitempty"`
+
 	// Mentions How many of them mention you
 	Mentions int `json:"mentions"`
 
@@ -3054,6 +3057,12 @@ type InboxItem struct {
 
 	// Text The line to show. Missing for the kinds that are about their message, except for a "reply" in the thread of a ticket that you can see: then it's the ticket's number and title, such as "APP-12: Pay by card"
 	Text *string `json:"text,omitempty"`
+}
+
+// InboxMention The newest item among them that mentions you. Missing if there's none, or if the row itself is that item
+type InboxMention struct {
+	Id      string  `json:"id"`
+	Message Message `json:"message"`
 }
 
 // InboxPage defines model for InboxPage.

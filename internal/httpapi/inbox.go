@@ -38,6 +38,9 @@ func (s server) ListInbox(w http.ResponseWriter, r *http.Request, _ string, para
 		}
 		if item.Count > 1 {
 			one.Group = &api.InboxGroup{Count: item.Count, Oldest: item.OldestID, Mentions: item.Mentions, First: item.FirstID}
+			if item.Mention != nil && item.MentionID != item.ID {
+				one.Group.Mention = &api.InboxMention{Id: item.MentionID, Message: messageToAPI(*item.Mention)}
+			}
 		}
 		reply.Items = append(reply.Items, one)
 	}

@@ -13362,6 +13362,18 @@ components:
         first:
           description: The ID of the oldest message among them that you haven't read, or of the oldest one if you have read all
           type: string
+        mention:
+          $ref: "#/components/schemas/InboxMention"
+
+    InboxMention:
+      description: The newest item among them that mentions you. Missing if there's none, or if the row itself is that item
+      type: object
+      required: [id, message]
+      properties:
+        id:
+          type: string
+        message:
+          $ref: "#/components/schemas/Message"
 
     InboxCleared:
       type: object
