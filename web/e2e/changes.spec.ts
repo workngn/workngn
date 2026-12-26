@@ -113,7 +113,7 @@ test("Bo reads what an agent changed, on a wide and a narrow window", async ({
   // A long file is closed at first, and shows its lines in steps.
   const words = main(bo).getByRole("table", { name: "words.txt" });
   await expect(words).toHaveCount(0);
-  await main(bo).getByText("words.txt").click();
+  await main(bo).getByText("words.txt", { exact: true }).click();
   await expect(words.getByRole("row")).toHaveCount(1001);
   await bo.button("Show 500 more lines of words.txt").click();
   await expect(words.getByRole("row")).toHaveCount(1501);

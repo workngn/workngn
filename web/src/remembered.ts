@@ -11,6 +11,7 @@ export type Owner = { accountId: string; workspaceId: string };
 export type Reading = {
   read: number[];
   open: number[];
+  visited?: number[];
   file?: number;
   offset: number;
 };
@@ -76,6 +77,7 @@ export function createRemembered(
       return value &&
         numbers(value.read) &&
         numbers(value.open) &&
+        (value.visited === undefined || numbers(value.visited)) &&
         (value.file === undefined || Number.isSafeInteger(value.file)) &&
         Number.isFinite(value.offset)
         ? value
@@ -84,12 +86,12 @@ export function createRemembered(
     saveReading(
       owner: Owner,
       run: string,
-      { read, open, file, offset }: Reading,
+      { read, open, visited, file, offset }: Reading,
     ) {
       try {
         lasting().setItem(
           keyOf("reading", owner, run),
-          JSON.stringify({ read, open, file, offset }),
+          JSON.stringify({ read, open, visited, file, offset }),
         );
       } catch {
         // The marks still work on this page.

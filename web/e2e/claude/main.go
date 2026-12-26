@@ -111,6 +111,11 @@ func main() {
 	}
 	write(object{"type": "assistant", "message": object{"model": model, "content": []any{object{"type": "tool_use", "id": "one", "name": "Bash", "input": object{"command": "go test ./..."}}}}})
 	write(object{"type": "user", "message": object{"content": []any{object{"type": "tool_result", "tool_use_id": "one", "is_error": true, "content": "FAIL: TestPaying"}}}})
+	if _, err := os.Stat("old-name.txt"); err == nil {
+		largeReview()
+	} else if _, err := os.Stat("new-name.txt"); err == nil {
+		writeReviewFile("part-01.txt", "Revised\nSecond\n")
+	}
 	if err := os.WriteFile("retry.txt", []byte("Try again\n"), 0o600); err != nil {
 		panic(err)
 	}
@@ -167,6 +172,31 @@ func main() {
 		return
 	}
 	end(messages, "Changed: Paying is tried again.\nTested: Nothing.", 0.25)
+}
+
+// Together with retry.txt, sixty files in the large review.
+func largeReview() {
+	if err := os.Rename("old-name.txt", "new-name.txt"); err != nil {
+		panic(err)
+	}
+	if err := os.Remove("obsolete.txt"); err != nil {
+		panic(err)
+	}
+	// A one-pixel GIF.
+	writeReviewFile("picture.gif", "GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff,\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00;")
+	writeReviewFile("large.txt", strings.Repeat("A long file.\n", 20000))
+	writeReviewFile("long.txt", strings.Repeat("x", 20000)+"\n")
+	writeReviewFile("windows.txt", "One\r\nTwo\r\n")
+	writeReviewFile("café au lait.txt", "Coffee\n")
+	for i := 1; i <= 52; i++ {
+		writeReviewFile(fmt.Sprintf("part-%02d.txt", i), "First\nSecond\n")
+	}
+}
+
+func writeReviewFile(name, text string) {
+	if err := os.WriteFile(name, []byte(text), 0o600); err != nil {
+		panic(err)
+	}
 }
 
 // Without a cost, a run can't go on after a question.

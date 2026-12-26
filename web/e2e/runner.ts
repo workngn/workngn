@@ -174,7 +174,7 @@ export function createRunner({
       symlinkSync(path, `${programs}/claude`);
     },
     /** Makes a Git project with one commit in the person's home folder, and returns its path. */
-    newProject(name: string, rules?: string) {
+    newProject(name: string, rules?: string, largeReview = false) {
       const path = `${env.HOME}/${name}`;
       const git = (...args: string[]) =>
         execFileSync("git", ["-C", path, ...args], { env });
@@ -183,6 +183,10 @@ export function createRunner({
       git("config", "user.name", "Ana");
       git("config", "user.email", "ana@example.com");
       if (rules) writeFileSync(`${path}/CLAUDE.md`, rules);
+      if (largeReview) {
+        writeFileSync(`${path}/old-name.txt`, "Keep this name in mind.\n");
+        writeFileSync(`${path}/obsolete.txt`, "No longer needed.\n");
+      }
       git("add", ".");
       git("commit", "--quiet", "--allow-empty", "-m", "First");
       return path;

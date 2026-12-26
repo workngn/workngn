@@ -10,14 +10,16 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
-import { count, withMarks } from "./changes";
+import { count, type PiecesResult, withMarks } from "./changes";
 import {
   type CommentList,
   type CommentResult,
   type Comments,
+  commentsIn,
   type Place,
   placeWords,
   type RunComment,
+  reviewLine,
 } from "./comments";
 import {
   Button,
@@ -34,6 +36,7 @@ import { focusOn } from "./focus";
 import { keepRunTexts, type RunTextKind, type RunTexts } from "./keptRunTexts";
 import type { Live } from "./live";
 import { newId } from "./messages";
+import { ReviewLines } from "./reviewLines";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import { useTicketNews } from "./TicketPages";
@@ -54,6 +57,7 @@ export type Talk = {
   open: boolean;
   readOnly?: boolean;
   comments: RunComment[];
+  loading?: boolean;
   problem: string;
   reload: () => void;
   /** The lines that someone is writing about here, see keyOf. */
@@ -119,6 +123,7 @@ export function useTalk(props: {
     accountId,
     open,
     readOnly: props.readOnly,
+    loading: !result,
     comments: result?.ok ? result.comments : [],
     problem: result && !result.ok ? result.message : "",
     reload,
@@ -481,12 +486,53 @@ function Head(props: { comment: RunComment; more?: ReactNode }) {
 }
 
 /** The line that a comment is about. Nothing if it's about the whole result. */
-function About({ comment }: { comment: RunComment }) {
+function About({
+  comment,
+  previous = false,
+  checked,
+}: {
+  comment: RunComment;
+  previous?: boolean;
+  checked?: Map<number, PiecesResult>;
+}) {
+  const navigation = useContext(ReviewLines);
   const place = placeWords(comment);
   if (!place) return null;
+  const file = navigation?.files.find(
+    (one) => commentsIn([comment], one).length,
+  );
+  const result = file && checked?.get(file.number);
+  const available =
+    !previous ||
+    (result?.ok && reviewLine(result.pieces, comment, true) !== undefined);
   return (
     <div className="talk-place">
       <Plain text={place} />
+      {navigation &&
+        (file && !file.missing && available ? (
+          <a
+            href={`#file-${file.number}`}
+            onClick={(event) => {
+              event.preventDefault();
+              navigation.go({
+                file: file.number,
+                comment,
+                previous,
+                origin: event.currentTarget,
+              });
+            }}
+          >
+            Go to line
+          </a>
+        ) : (
+          <span>
+            {file && !file.missing && previous && !result
+              ? "Checking this line…"
+              : result && !result.ok
+                ? result.message
+                : "This line is no longer shown here or can't be matched."}
+          </span>
+        ))}
       {comment.quote && (
         <code>
           <Plain text={comment.quote.trim()} />
@@ -505,11 +551,35 @@ export function SentBack(props: {
   home: string;
 }) {
   const { from, run, api, live, home } = props;
+  const navigation = useContext(ReviewLines);
+  const [expanded, setExpanded] = useState(false);
+  const [checked, setChecked] = useState(new Map<number, PiecesResult>());
   const [result, , reload] = useAnswer<CommentList>(
     useCallback(() => api.list(from.id), [api, from.id]),
     isProblem,
   );
   useTicketNews(live, home, reload);
+  // A previous file number may now belong to a different file.
+  const got = result?.ok
+    ? result.comments.filter((one) => one.sentWith === run.number)
+    : [];
+  const files = navigation?.files.filter(
+    (file) => !file.missing && commentsIn(got, file).length,
+  );
+  const numbers = files?.map((file) => file.number).join(",");
+  const load = navigation?.load;
+  useEffect(() => {
+    if (!expanded || !load || !numbers) return;
+    let active = true;
+    for (const number of numbers.split(",").map(Number)) {
+      load(number).then((answer) => {
+        if (active) setChecked((old) => new Map(old).set(number, answer));
+      });
+    }
+    return () => {
+      active = false;
+    };
+  }, [expanded, load, numbers]);
   if (!result) return null;
   if (!result.ok)
     return (
@@ -517,15 +587,17 @@ export function SentBack(props: {
         The comments that {run.agent.name} got can't be shown. {result.message}
       </Note>
     );
-  const got = result.comments.filter((one) => one.sentWith === run.number);
   if (got.length === 0) return null;
   return (
-    <Disclosure name={`Sent back with ${count(got.length, "comment")}`}>
+    <Disclosure
+      name={`Sent back with ${count(got.length, "comment")}`}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
       <ul className="talk-list">
         {got.map((one) => (
           <li className="talk-one" key={one.id}>
             <Head comment={one} />
-            <About comment={one} />
+            <About comment={one} previous checked={checked} />
             <p className="talk-text">{showHidden(one.text)}</p>
           </li>
         ))}

@@ -150,7 +150,9 @@ function ReadRun(
   const { run, runs, ticket, name, agents, api, live, accountId } = props;
   const { state } = useLocation();
   const newest = run === newestOf(runs);
-  const latest = run === resultOf(runs);
+  const result = resultOf(runs);
+  const latest = run === result;
+  const address = addressOf(props.base, ticket);
   const readOnly = props.channels.some(
     (one) => one.id === props.project.homeChannelId && one.archived,
   );
@@ -211,16 +213,33 @@ function ReadRun(
         )}
       </div>
       {careful.length > 0 && <Note>{careful.join(" ")}</Note>}
-      {from && (
-        <SentBack
-          from={from}
-          run={run}
-          api={api.comments}
-          live={live}
-          home={props.project.homeChannelId}
-        />
-      )}
       <ChangesView
+        newer={
+          result &&
+          result.number > run.number && (
+            <Link
+              state={state}
+              to={
+                result.work?.saved && result.work.files
+                  ? `${address}/changes/${result.number}`
+                  : `${address}#${runAnchor(result.number)}`
+              }
+            >
+              New result in run {result.number}
+            </Link>
+          )
+        }
+        before={
+          from && (
+            <SentBack
+              from={from}
+              run={run}
+              api={api.comments}
+              live={live}
+              home={props.project.homeChannelId}
+            />
+          )
+        }
         owner={{ accountId, workspaceId: props.workspaceId }}
         runId={run.id}
         api={api.changes}
@@ -254,7 +273,7 @@ function ReadRun(
               hasComments={hasUnsent(talk.comments)}
               status={ticket.status}
               ticketId={ticket.id}
-              address={addressOf(props.base, ticket)}
+              address={address}
               name={name}
               agents={agents}
               accountId={accountId}
