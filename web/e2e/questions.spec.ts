@@ -903,3 +903,57 @@ test("Ana reads what became of an answer that the server didn't confirm", async 
   await expect(card(ana)).toHaveCount(0);
   await expect(lost).toHaveCount(0);
 });
+
+test("Bo reads in the channel's thread what Claude asks, and what Ana answered", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const laptop = newRunner();
+  await connectComputer(ana, laptop);
+  await createAgent(ana, "Claude");
+  await startProject(ana);
+  await laptop.command("allow", "PAY", laptop.newProject("checkout"));
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  const first = ana.page.getByRole("textbox", { name: "Reply" });
+  await first.fill("One line\n".repeat(30));
+  await first.press("Enter");
+
+  // The thread is open before Claude starts. The question comes into it by itself.
+  const { page } = bo;
+  await openProject(bo);
+  await main(bo).getByRole("link", { name: "shop" }).click();
+  await bo.button("Join channel").click();
+  await page.getByRole("link", { name: /^1 reply/ }).click();
+  const beside = page.getByRole("complementary", {
+    name: "Thread in #shop",
+  });
+  const reply = page.getByRole("textbox", { name: "Reply" });
+  await expect(beside.getByText("One line").first()).toBeVisible();
+
+  laptop.letAgentAsk();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  const asked = beside.locator(".run-question-in-thread");
+  await expect(asked).toContainText("Which account should win?", slowStart);
+  await expect(asked).toContainText("The older one");
+  await expect(asked).toBeInViewport({ ratio: 1 });
+  // Answering stays on the ticket's page.
+  await reply.fill("The older one, I think");
+  await reply.press("Enter");
+  await beside.getByText("The older one, I think").hover();
+  await expect(beside.getByRole("button", { name: "Edit" })).toBeVisible();
+  await expect(
+    beside.getByRole("button", { name: "Use as answer" }),
+  ).toHaveCount(0);
+
+  await card(ana).getByRole("radio", { name: "The older one" }).check();
+  await ana.button("Answer Claude").click();
+  await expect(asked).toContainText("Ana answered. “The older one”");
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await expect(asked).toContainText("Ana answered. “The older one”");
+  await fits(bo);
+});

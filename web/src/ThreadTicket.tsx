@@ -114,6 +114,8 @@ export function useThreadTicket(props: Props): {
   ticket?: ReactNode;
   /** Opens the form, if there is no ticket yet. */
   start?: () => void;
+  /** The ticket's ID, if this person can see it. */
+  ticketId?: string;
 } {
   const { base, loaded, api, live, drafts, service, onStale } = props;
   const first = loaded?.first;
@@ -209,8 +211,10 @@ export function useThreadTicket(props: Props): {
     ) : (
       <p className="thread-ticket">This thread already has a ticket.</p>
     );
-    if (!kept || savedText(ticket, kept)) return { ticket: line };
+    const known = ticket && { ticketId: ticket.id };
+    if (!kept || savedText(ticket, kept)) return { ticket: line, ...known };
     return {
+      ...known,
       ticket: (
         <>
           {line}
