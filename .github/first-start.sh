@@ -21,7 +21,7 @@ xattr -p com.apple.quarantine "$app/Contents/MacOS/$main" >/dev/null
 echo "The runner says: $(perl -e 'alarm 60; exec @ARGV' "${runners[0]}" version)"
 # With Apple's hardened runtime, Postgres loads its own libraries only if the same team has signed them. Without a real
 # certificate, nothing before this line can show that.
-"$(dirname "$0")/../desktop/test/packed-server.sh" "$app"
+"$(dirname "$0")/../desktop/test/packed-server.sh" "$app" app
 "$app/Contents/MacOS/$main" &
 started=$!
 for _ in 1 2 3 4 5 6 7 8 9 10; do
