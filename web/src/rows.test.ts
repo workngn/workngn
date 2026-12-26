@@ -153,6 +153,9 @@ test("the channel says where replies are new, in words", () => {
   const news = { thread: { ...thread, unread: true } };
   expect(row({ replyCount: 1 }, news)).toContain(">New</span>");
   expect(row({ replyCount: 1 }, { thread })).not.toContain(">New</span>");
+  // Only lines by the product are there, so there is nothing to count.
+  expect(row({}, news)).toContain(">Open thread</a>");
+  expect(row({}, { thread })).not.toContain("Open thread");
 });
 
 test("a notice is no message of the person it is about", () => {

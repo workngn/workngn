@@ -32,7 +32,7 @@ func TestNotices(t *testing.T) {
 		t.Fatalf("%+v %v", page, err)
 	}
 	first, start := page.Messages[0], page.Messages[1]
-	if !start.Notice || start.AuthorID != s.bo || start.ThreadID != "" || first.Notice || first.ReplyCount != 1 {
+	if !start.Notice || start.AuthorID != s.bo || start.ThreadID != "" || first.Notice || first.ReplyCount != 0 || first.LastReplyAt != nil {
 		t.Errorf("%+v", page)
 	}
 	thread, err := s.Replies(t.Context(), s.acme, app, s.bo, id(1), 0)
@@ -42,6 +42,22 @@ func TestNotices(t *testing.T) {
 	list, err := s.log.After(t.Context(), s.acme, before)
 	if err != nil || len(list) != 3 || list[0].MessageID != start.ID || list[1].MessageID != thread.Messages[0].ID || list[2].MessageID != id(1) {
 		t.Errorf("recorded: %+v %v", list, err)
+	}
+
+	// Only what people wrote counts as a reply, also for the time of the last one.
+	written, err := s.SendReply(t.Context(), s.acme, app, s.ana, id(1), id(3), "Since when?", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.notice(t, s.bo, app, id(1), "Mark finished APP-2"); err != nil {
+		t.Fatal(err)
+	}
+	if thread, err := s.Replies(t.Context(), s.acme, app, s.bo, id(1), 0); err != nil || len(thread.Messages) != 3 ||
+		thread.First.ReplyCount != 1 || thread.First.LastReplyAt == nil || !thread.First.LastReplyAt.Equal(written.SentAt) {
+		t.Errorf("%+v %v", thread, err)
+	}
+	if err := s.Delete(t.Context(), s.acme, app, id(3), s.ana); err != nil {
+		t.Fatal(err)
 	}
 
 	// Nobody can change them, not even the writer or an owner.

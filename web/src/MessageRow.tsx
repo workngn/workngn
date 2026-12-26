@@ -574,7 +574,8 @@ function ThreadLinks({ message, thread }: LinksProps) {
   const link = thread.linkTo(message.threadId ?? message.id);
   const summary = message.threadId
     ? "Replied in a thread"
-    : replySummary(message);
+    : // Lines by the product are no replies, but news among them still needs a way there.
+      replySummary(message) || (thread.unread ? "Open thread" : "");
   if (!summary && !thread.unsent) return null;
   return (
     <p className="thread-links">
