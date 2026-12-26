@@ -78,7 +78,7 @@ func (r *Runner) rulesForApp(ctx context.Context, computer saved, mine approval)
 			if err := r.saveRules(ctx, computer, mine, chosen); err != nil {
 				return err
 			}
-			r.app.but = "The rules count from the next run on."
+			r.app.but = rulesTiming
 			return nil
 		}
 		if ctx.Err() != nil {

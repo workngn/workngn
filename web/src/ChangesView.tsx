@@ -270,7 +270,7 @@ function stateWords(
             The changed lines aren't shown, because “Show changes” wasn't on for
             this project.{look} To switch it on, run{" "}
             <code>workbench-runner rules {ownersPrefix} --change</code> on{" "}
-            {computer}. It counts from the next run on.
+            {computer}. It counts at once, also for a run that works now.
           </>
         );
       return `The changed lines aren't shown, because the owner of ${computer} hasn't allowed it for this project.${look}`;

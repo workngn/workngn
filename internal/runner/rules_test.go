@@ -99,6 +99,14 @@ func TestChoosingRules(t *testing.T) {
 	if shown, err = w.rules(true, append(all, "yes", "yes", "no")...); err == nil || w.saved() != nil {
 		t.Fatalf("a no counts: %v", err)
 	}
+	for _, note := range []string{
+		"Even without any, it can create, move and remove files in its copy, and Codex can run any command in its sandbox.",
+		"New rules count when a run starts, or goes on after a question. “Show changes” counts at once, also for a run that works now.",
+	} {
+		if !strings.Contains(shown, note) {
+			t.Errorf("missing before saving: %s", note)
+		}
+	}
 	for _, text := range []string{long, library, "*.example.org", "with all your rights", "can start any other", "a way out", "everyone who can see the ticket", "sends to Anthropic", "Show changes         yes", "keeps it for 90 days", "Approve on the page  yes", "allow commands in your name"} {
 		if !strings.Contains(shown, text) {
 			t.Errorf("no %q before the yes in %s", text, shown)
@@ -360,5 +368,12 @@ func TestTheRulesWarnOfOpenCode(t *testing.T) {
 	off := rules{}
 	if strings.Contains(off.risks(), "OpenCode") || slices.ContainsFunc(off.lines(""), func(one ruleLine) bool { return one.Label == "OpenCode" }) {
 		t.Error("it's off, and not offered yet")
+	}
+}
+
+func TestTurningOffShowChanges(t *testing.T) {
+	text := (rules{Show: false}).risks()
+	if !strings.Contains(text, "“Show changes” counts at once, also for a run that works now") {
+		t.Errorf("no warning before turning off Show changes: %s", text)
 	}
 }
