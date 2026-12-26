@@ -92,12 +92,7 @@ func (s *Service) Remove(ctx context.Context, workspace Workspace, userID, perso
 	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
 		// The links come before the people here, because joining also locks them in that order. If the
 		// removal is refused, nothing is saved. joinIn refuses a link that somebody makes from here on.
-		if _, err := tx.Exec(ctx, `
-			DELETE FROM invitations WHERE id IN (
-				SELECT id FROM invitations
-				WHERE workspace_id = $1 AND EXISTS (
-					SELECT 1 FROM members WHERE workspace_id = $1 AND user_id = NULLIF($2, '')::uuid AND removed_at IS NULL)
-				ORDER BY id FOR UPDATE)`, workspace.ID, cleanID(personID)); err != nil {
+		if err := endInvitations(ctx, tx, workspace.ID, cleanID(personID)); err != nil {
 			return err
 		}
 		roles, err := lockMembers(ctx, tx, workspace.ID)
@@ -117,22 +112,7 @@ func (s *Service) Remove(ctx context.Context, workspace Workspace, userID, perso
 		if role == Owner && isLastOwner(roles) {
 			return ErrLastOwner
 		}
-		// Not now(), which is when this change started. It may have waited since then, and a link
-		// made in the meantime must count as older than the removal.
-		if _, err := tx.Exec(ctx, "UPDATE members SET removed_at = clock_timestamp() WHERE workspace_id = $1 AND user_id = $2", workspace.ID, personID); err != nil {
-			return err
-		}
-		// Sending checks this too, so a message that is on its way right now is refused.
-		if err := channels.LeaveAll(ctx, tx, workspace.ID, personID); err != nil {
-			return err
-		}
-		if err := computers.DisconnectMember(ctx, tx, workspace.ID, personID); err != nil {
-			return err
-		}
-		if err := agents.ArchiveMember(ctx, tx, workspace.ID, personID); err != nil {
-			return err
-		}
-		if err := files.RemoveUnsent(ctx, tx, workspace.ID, personID); err != nil {
+		if err := leave(ctx, tx, workspace.ID, personID); err != nil {
 			return err
 		}
 		// Nothing may be locked from here on, because this takes the workspace's counter. Nobody hears
@@ -146,6 +126,38 @@ func (s *Service) Remove(ctx context.Context, workspace Workspace, userID, perso
 		return fmt.Errorf("remove member: %w", err)
 	}
 	return nil
+}
+
+// endInvitations deletes the links of a workspace that this person belongs to.
+func endInvitations(ctx context.Context, tx pgx.Tx, workspaceID, personID string) error {
+	_, err := tx.Exec(ctx, `
+		DELETE FROM invitations WHERE id IN (
+			SELECT id FROM invitations
+			WHERE workspace_id = $1 AND EXISTS (
+				SELECT 1 FROM members WHERE workspace_id = $1 AND user_id = NULLIF($2, '')::uuid AND removed_at IS NULL)
+			ORDER BY id FOR UPDATE)`, workspaceID, personID)
+	return err
+}
+
+// leave takes away everything that the workspace gave a person. The caller has locked its members, and
+// calls channels.EndAccess afterwards.
+func leave(ctx context.Context, tx pgx.Tx, workspaceID, personID string) error {
+	// Not now(), which is when this change started. It may have waited since then, and a link
+	// made in the meantime must count as older than the removal.
+	if _, err := tx.Exec(ctx, "UPDATE members SET removed_at = clock_timestamp() WHERE workspace_id = $1 AND user_id = $2", workspaceID, personID); err != nil {
+		return err
+	}
+	// Sending checks this too, so a message that is on its way right now is refused.
+	if err := channels.LeaveAll(ctx, tx, workspaceID, personID); err != nil {
+		return err
+	}
+	if err := computers.DisconnectMember(ctx, tx, workspaceID, personID); err != nil {
+		return err
+	}
+	if err := agents.ArchiveMember(ctx, tx, workspaceID, personID); err != nil {
+		return err
+	}
+	return files.RemoveUnsent(ctx, tx, workspaceID, personID)
 }
 
 // lockMembers returns everyone's role by ID. Until the change is saved, nobody else can change a

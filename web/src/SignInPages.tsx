@@ -134,9 +134,10 @@ export function SignUp(props: SignUpProps) {
 }
 
 /** On somebody's own computer, while no account has a password. The app gets a new sign-in at each start. */
-export function OpensInApp() {
+export function OpensInApp({ notice }: { notice?: ReactNode }) {
   return (
     <Entrance title="Open Workngn in the app">
+      {notice}
       <p>
         No account here has a password yet, so nobody can sign in on this page.
         The Workngn app on this computer opens it.

@@ -173,6 +173,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/deletion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What stands in the way of deleting your account, and which workspaces would go with it */
+        get: operations["getAccountDeletion"];
+        put?: never;
+        /**
+         * Delete your account for good
+         * @description It can't come back. Your messages and tickets stay under the name "Deleted person". Your email address, password, sign-ins, computers, agents' secrets and personal settings are deleted, and your agents are archived.
+         */
+        post: operations["deleteAccount"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -3673,6 +3694,24 @@ export interface components {
             agentSecrets?: boolean;
             example?: components["schemas"]["ExampleState"];
         };
+        AccountDeletionPlan: {
+            /** @description Others are in these, and you're their only owner. Make someone else an owner or delete them first */
+            onlyOwner: components["schemas"]["NamedWorkspace"][];
+            /** @description Nobody else is in these, so they are deleted with your account, at once and for good */
+            alone: components["schemas"]["NamedWorkspace"][];
+        };
+        NamedWorkspace: {
+            id: string;
+            name: string;
+        };
+        AccountDeletion: {
+            /** @description Your password. Only an account that has none, because it has only a name, can leave it out */
+            password?: string;
+            /** @description Your name, typed by you. Only needed without a password */
+            name?: string;
+            /** @description The IDs of the workspaces that you saw in "alone" */
+            workspaces: string[];
+        };
         WorkspaceDeletion: {
             /** @description The name of the workspace, typed by the person */
             name: string;
@@ -6213,6 +6252,102 @@ export interface operations {
             };
             /** @description The account has a password already, or the email belongs to another account */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getAccountDeletion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your workspaces that matter for this. The others only lose you */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountDeletionPlan"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    deleteAccount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountDeletion"];
+            };
+        };
+        responses: {
+            /** @description It's deleted, and this browser is signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The request can't be read, or the name is another one */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The password is wrong */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You're the only owner of a workspace with others, or other workspaces would go than the ones you saw */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many wrong passwords */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

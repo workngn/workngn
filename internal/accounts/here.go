@@ -63,7 +63,7 @@ func (s *Service) StartHere(ctx context.Context) (Here, error) {
 
 func (s *Service) whoIsHere(ctx context.Context) (Here, error) {
 	var someone, onlyName bool
-	err := s.db.QueryRow(ctx, "SELECT count(*) > 0, count(*) FILTER (WHERE email IS NULL) > 0 FROM users").Scan(&someone, &onlyName)
+	err := s.db.QueryRow(ctx, "SELECT count(*) > 0, count(*) FILTER (WHERE email IS NULL) > 0 FROM users WHERE deleted_at IS NULL").Scan(&someone, &onlyName)
 	switch {
 	case err != nil:
 		return "", fmt.Errorf("look for accounts: %w", err)
@@ -91,7 +91,7 @@ func (s *Service) SignInHere(ctx context.Context, name string) (string, error) {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
-		if someone, err := anyAccount(ctx, tx); err != nil {
+		if someone, _, err := anyAccount(ctx, tx); err != nil {
 			return err
 		} else if someone {
 			return ErrNeedsPassword
@@ -127,6 +127,9 @@ func (s *Service) UseOneTimeCode(ctx context.Context, code string) (Account, str
 	account := Account{ID: userID}
 	var session string
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) (err error) {
+		if err := LockPerson(ctx, tx, userID); err != nil {
+			return err
+		}
 		err = tx.QueryRow(ctx, "SELECT name, coalesce(email, '') FROM users WHERE id = $1", userID).Scan(&account.Name, &account.Email)
 		if err != nil {
 			return err

@@ -24,6 +24,12 @@ Open the menu, choose your name at the bottom and select "Change name". Enter yo
 
 Old notices like "Ana added Bo.", inbox entries and what agents received in earlier runs keep your old name.
 
+## Delete your account
+
+Open the menu, choose your name at the bottom and select "Delete account". The page says what is deleted and what stays, and asks for your password. It can't be undone.
+
+Your messages, tickets and files stay, under the name "Deleted person". If you're the only owner of a workspace with other people, make someone else an owner first, or delete the workspace.
+
 ## Sign in
 
 Open your server's address, and enter your email address and password.

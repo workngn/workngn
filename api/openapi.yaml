@@ -311,6 +311,69 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /api/v1/me/deletion:
+    get:
+      operationId: getAccountDeletion
+      summary: What stands in the way of deleting your account, and which workspaces would go with it
+      responses:
+        "200":
+          description: Your workspaces that matter for this. The others only lose you
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AccountDeletionPlan"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    post:
+      operationId: deleteAccount
+      summary: Delete your account for good
+      description: >-
+        It can't come back. Your messages and tickets stay under the name "Deleted person". Your email address,
+        password, sign-ins, computers, agents' secrets and personal settings are deleted, and your agents are archived.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AccountDeletion"
+      responses:
+        "204":
+          description: It's deleted, and this browser is signed out
+        "400":
+          description: The request can't be read, or the name is another one
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: The password is wrong
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: You're the only owner of a workspace with others, or other workspaces would go than the ones you saw
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "429":
+          description: Too many wrong passwords
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /api/v1/workspaces:
     get:
       operationId: listWorkspaces
@@ -9857,6 +9920,46 @@ components:
           type: boolean
         example:
           $ref: "#/components/schemas/ExampleState"
+
+    AccountDeletionPlan:
+      type: object
+      required: [onlyOwner, alone]
+      properties:
+        onlyOwner:
+          description: Others are in these, and you're their only owner. Make someone else an owner or delete them first
+          type: array
+          items:
+            $ref: "#/components/schemas/NamedWorkspace"
+        alone:
+          description: Nobody else is in these, so they are deleted with your account, at once and for good
+          type: array
+          items:
+            $ref: "#/components/schemas/NamedWorkspace"
+
+    NamedWorkspace:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+
+    AccountDeletion:
+      type: object
+      required: [workspaces]
+      properties:
+        password:
+          description: Your password. Only an account that has none, because it has only a name, can leave it out
+          type: string
+        name:
+          description: Your name, typed by you. Only needed without a password
+          type: string
+        workspaces:
+          description: The IDs of the workspaces that you saw in "alone"
+          type: array
+          items:
+            type: string
 
     WorkspaceDeletion:
       type: object

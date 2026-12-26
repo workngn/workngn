@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"workbench/internal/accounts"
 	"workbench/internal/channels"
 	"workbench/internal/events"
 	"workbench/internal/members"
@@ -96,6 +97,9 @@ func (s *Service) Create(ctx context.Context, userID, name string) (Workspace, e
 	}
 	created := Workspace{Name: name, Role: Owner, Example: ExampleOpen}
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if err := accounts.LockPerson(ctx, tx, userID); err != nil {
+			return err
+		}
 		if err := tx.QueryRow(ctx, "INSERT INTO workspaces (name) VALUES ($1) RETURNING id::text", name).Scan(&created.ID); err != nil {
 			return err
 		}

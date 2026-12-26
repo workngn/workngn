@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"workbench/internal/accounts"
 	"workbench/internal/channels"
 	"workbench/internal/messages"
 	"workbench/internal/names"
@@ -169,6 +170,9 @@ func (s *Service) JoinDuring(code string, change func(join JoinFunc) error) erro
 
 // joinIn doesn't tell the open pages, because its change isn't saved yet.
 func joinIn(ctx context.Context, tx pgx.Tx, code, userID string) (Workspace, error) {
+	if err := accounts.LockPerson(ctx, tx, userID); err != nil {
+		return Workspace{}, err
+	}
 	var joined Workspace
 	var invitedAt time.Time
 	// A link from before the latest removal works for nobody, because whoever was removed may have it.

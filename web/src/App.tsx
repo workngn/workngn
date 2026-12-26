@@ -8,7 +8,7 @@ import {
   useNavigate,
 } from "react-router";
 import { justSignedIn } from "./arrival";
-import { LoadingState } from "./design";
+import { LoadingState, Note } from "./design";
 import { icon } from "./desktopApp";
 import { codeFromHash, isInviteLink } from "./invitations";
 import { JoinAsNewPerson } from "./JoinPages";
@@ -106,6 +106,21 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
     });
   };
 
+  /** The page says that it worked, and asks what a new person can do here: it may have been the last account. */
+  const onDeleted = (accountId: string) => {
+    onSignedOut(accountId, false);
+    navigate("/", { replace: true });
+    const gone = { kind: "signed-out", byChoice: true, deleted: true } as const;
+    const say = (next: SessionState) =>
+      setState((old) =>
+        old?.kind === "signed-out" && old.byChoice ? next : old,
+      );
+    say(gone);
+    session.load().then((next) => {
+      if (next.kind === "signed-out") say({ ...next, ...gone });
+    });
+  };
+
   // These work for everyone, also in a browser where someone is signed in.
   if (forgotten) return <ForgotPassword session={session} />;
   if (resetting) return <ChoosePassword session={session} onDone={reload} />;
@@ -146,13 +161,20 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
           ? location.pathname + location.hash
           : undefined,
       );
-    const notice = before && !asking && (
-      <SignedOutNote
-        before={before}
-        now={now}
-        kept={!unsaved.of(before.id).isEmpty()}
-        onContinue={onContinue}
-      />
+    const notice = state.deleted ? (
+      <div role="status">
+        <Note kind="good">Your account is deleted.</Note>
+      </div>
+    ) : (
+      before &&
+      !asking && (
+        <SignedOutNote
+          before={before}
+          now={now}
+          kept={!unsaved.of(before.id).isEmpty()}
+          onContinue={onContinue}
+        />
+      )
     );
     // Someone who chose to leave starts at Home, and so does the next person.
     const from = state.byChoice ? "/" : location.pathname;
@@ -164,7 +186,7 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
           path="/sign-in"
           element={
             state.opensInApp ? (
-              <OpensInApp />
+              <OpensInApp notice={notice} />
             ) : (
               <SignIn session={session} onDone={onDone} notice={notice} />
             )
@@ -174,7 +196,7 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
           path="/sign-up"
           element={
             state.opensInApp ? (
-              <OpensInApp />
+              <OpensInApp notice={notice} />
             ) : setupCode && !state.empty ? (
               <SetupLinkEnded onLeave={forgetSetupCode} />
             ) : (
@@ -203,7 +225,7 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
           path="*"
           element={
             state.opensInApp ? (
-              <OpensInApp />
+              <OpensInApp notice={notice} />
             ) : (
               <Navigate to={entrance} state={{ from }} replace />
             )
@@ -228,6 +250,7 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
         )
       }
       onSignedOut={onSignedOut}
+      onDeleted={onDeleted}
       onChanged={(account) =>
         setState((old) =>
           old?.kind === "signed-in" && old.account.id === account.id

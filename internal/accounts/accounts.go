@@ -176,7 +176,7 @@ func (s *Service) SignIn(ctx context.Context, email, password, address string) (
 		// The password may have been reset since we read it. FOR SHARE makes a reset that starts
 		// now wait, and then it signs out this browser too.
 		var same bool
-		err := tx.QueryRow(ctx, "SELECT password_hash = $1 FROM users WHERE id = $2 FOR SHARE", hash, account.ID).Scan(&same)
+		err := tx.QueryRow(ctx, "SELECT coalesce(password_hash = $1, false) FROM users WHERE id = $2 FOR SHARE", hash, account.ID).Scan(&same)
 		if err != nil {
 			return err
 		}
@@ -292,12 +292,14 @@ func (s *Service) checkSignUpOpen(ctx context.Context, db querier, setupCode str
 	if s.openSignUp {
 		return nil
 	}
-	someone, err := anyAccount(ctx, db)
+	someone, before, err := anyAccount(ctx, db)
 	switch {
 	case err != nil:
 		return err
 	case someone:
 		return ErrSignUpClosed
+	case s.setupHash == nil && before: // the next start makes a code
+		return ErrWrongSetupCode
 	case s.setupHash != nil && !bytes.Equal(s.setupHash, hashCode(strings.ToUpper(strings.TrimSpace(setupCode)))):
 		return ErrWrongSetupCode
 	}
@@ -311,7 +313,7 @@ func (s *Service) RequireSetupCode(ctx context.Context) (string, error) {
 	if s.openSignUp {
 		return "", nil
 	}
-	if someone, err := anyAccount(ctx, s.db); err != nil || someone {
+	if someone, _, err := anyAccount(ctx, s.db); err != nil || someone {
 		return "", err
 	}
 	code := rand.Text() // capital letters and digits
@@ -328,23 +330,27 @@ func SetupLink(pageAddress, code string) string {
 // CheckAnyAccount returns ErrNoAccountYet or ErrSetupCodeNeeded on a new server. Then the page starts
 // with creating an account. It's ErrOpensInApp if only the app can do that.
 func (s *Service) CheckAnyAccount(ctx context.Context) error {
-	someone, err := anyAccount(ctx, s.db)
+	someone, before, err := anyAccount(ctx, s.db)
 	switch {
 	case err != nil || someone:
 		return err
 	case s.here != nil:
 		return ErrOpensInApp
-	case s.setupHash != nil:
+	case s.setupHash != nil, before && !s.openSignUp:
 		return ErrSetupCodeNeeded
 	}
 	return ErrNoAccountYet
 }
 
-func anyAccount(ctx context.Context, db querier) (someone bool, err error) {
-	if err := db.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM users)").Scan(&someone); err != nil {
-		return false, fmt.Errorf("look for accounts: %w", err)
+// anyAccount says whether somebody has an account, or had one before. If everybody has deleted theirs, this server
+// had no reason to make a setup code when it started, and without one, any stranger could take it over. One question
+// asks for both, because someone can sign up between two.
+func anyAccount(ctx context.Context, db querier) (someone, before bool, err error) {
+	err = db.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM users WHERE deleted_at IS NULL), EXISTS (SELECT 1 FROM users WHERE deleted_at IS NOT NULL)").Scan(&someone, &before)
+	if err != nil {
+		return false, false, fmt.Errorf("look for accounts: %w", err)
 	}
-	return someone, nil
+	return someone, before, nil
 }
 
 func startSession(ctx context.Context, tx pgx.Tx, userID string) (string, error) {
@@ -414,7 +420,14 @@ func (s *Service) ChangeName(ctx context.Context, account Account, name string, 
 	}
 	var workspaces []string
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		if err := tx.QueryRow(ctx, "UPDATE users SET name = $2 WHERE id = $1 RETURNING name, coalesce(email, '')", account.ID, name).Scan(&account.Name, &account.Email); err != nil {
+		err := tx.QueryRow(ctx, `
+			UPDATE users SET name = $2, former_names = CASE WHEN name = $2 THEN former_names
+				ELSE (array_remove(former_names, name) || name)[greatest(cardinality(array_remove(former_names, name)) - 18, 1):] END -- the newest 20
+			WHERE id = $1 AND deleted_at IS NULL RETURNING name, coalesce(email, '')`, account.ID, name).Scan(&account.Name, &account.Email)
+		if errors.Is(err, pgx.ErrNoRows) { // they deleted their account in another tab
+			return ErrNotSignedIn
+		}
+		if err != nil {
 			return err
 		}
 		// Record locks each workspace until commit. Always take those locks in the same order.
