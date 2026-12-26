@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { describeBreak } from "./breaking";
+import { focusOnClick } from "./clickFocus";
 import { SafetyNet, UnsentContext } from "./SafetyNet";
 import "./styles.css";
 import { applyTheme, readTheme } from "./theme";
@@ -14,6 +15,7 @@ if (!root) throw new Error("index.html has no element with the id root");
 
 applyTheme(readTheme()); // before anything is drawn
 watchTouch();
+focusOnClick();
 
 // Reloading closes the picture. Remove its Back step too.
 if (window.history.state?.largePicture) window.history.back();

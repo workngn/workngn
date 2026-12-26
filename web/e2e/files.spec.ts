@@ -337,9 +337,9 @@ test("Escape closes a reply picture first and the thread second", async ({
   await expect(thread).toBeHidden();
 });
 
-test("Back, Close and Escape each leave one Back from the thread to the channel", async ({
-  open,
-}) => {
+test("Back, Close and Escape each leave one Back from the thread to the channel", {
+  tag: "@webkit",
+}, async ({ open }) => {
   const { ana } = await startTeam(open);
   const { page } = ana;
   await page.getByRole("link", { name: /^# general/ }).click();
