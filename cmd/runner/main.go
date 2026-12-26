@@ -157,7 +157,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("after tools comes nothing, or add, show, set or remove with what is listed below\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && len(args) > 0 && args[0] == "key" && !goodOpenCodeKey(args) {
 		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at its company.\nRun only: " + runner.ProgramName() + " opencode key openai, or google, or --delete\n")
-	} else if command == "opencode" && tool.OpenCodeIsOn() && (!goodOpenCode(args) || forApp && len(args) == 2) {
+	} else if command == "opencode" && tool.OpenCodeIsOn() && !goodOpenCode(args, forApp) {
 		return wrongUse("after opencode comes nothing, --delete, an address and a model, or key and a company\n")
 	} else if command == "kimi" && tool.KimiIsOn() && !slices.Equal(args, []string{"key"}) && !slices.Equal(args, []string{"key", "--delete"}) {
 		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at https://platform.kimi.ai.\nRun only: " + runner.ProgramName() + " kimi key, or kimi key --delete\n")
@@ -284,9 +284,9 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	return 0
 }
 
-// goodOpenCode says if the words after opencode make sense.
-func goodOpenCode(args []string) bool {
-	return len(args) == 0 || len(args) == 1 && args[0] == "--delete" || len(args) == 2 && !strings.HasPrefix(args[0], "-")
+// goodOpenCode says if the words after opencode make sense. The app never sends an address here, because it has a form for that.
+func goodOpenCode(args []string, forApp bool) bool {
+	return len(args) == 0 || len(args) == 1 && args[0] == "--delete" || len(args) == 2 && !strings.HasPrefix(args[0], "-") && (!forApp || args[0] == "key")
 }
 
 // goodOpenCodeKey keeps everything else out of the command, because it could be a key.

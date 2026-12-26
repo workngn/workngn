@@ -71,6 +71,8 @@ setInterval(() => {
   const person = document.getElementById("c-workspace").textContent;
   if (!person.startsWith("Key ")) return;
   const kimi = person.startsWith("Key Kimi ");
+  // The key of a company for OpenCode. Both companies share one place.
+  const company = /^Key (OpenAI|Google) /.exec(person)?.[1];
   const field = document.getElementById("y-key");
   // Not in one piece, see pretend/main.go.
   const madeUp = ["sk-ant-api03", "made", "up", "0123456789"].join("-");
@@ -92,10 +94,16 @@ setInterval(() => {
   if (seen("setup")) {
     const buttons = [...document.querySelectorAll("#s-lines button")];
     const wanted = person.endsWith(" delete") ? "Delete" : /^(Add|Replace) key/;
-    const kimis = (b) => (b.ariaLabel ?? "").endsWith("(Kimi)");
-    const button = buttons.find(
-      (b) => b.textContent.match(wanted) && kimis(b) === kimi,
-    );
+    const label = (b) => b.ariaLabel ?? b.textContent;
+    const button = buttons.find((b) => {
+      if (company && !person.endsWith(" delete"))
+        return new RegExp(`^(Add|Replace with) ${company} key$`).test(label(b));
+      const tool = company ? "(OpenCode)" : kimi ? "(Kimi)" : "";
+      return (
+        b.textContent.match(wanted) &&
+        (tool ? label(b).endsWith(tool) : !label(b).endsWith(")"))
+      );
+    });
     if (last === "looks" && button) {
       last = "opens";
       return button.click();
@@ -116,7 +124,10 @@ setInterval(() => {
       field.value === "" &&
       !document.documentElement.outerHTML.includes(madeUp);
     // Looks again as a sign that everything is right.
-    const done = `The key for ${kimi ? "Kimi" : "Claude Code"} is `;
+    const done =
+      company && !person.endsWith(" delete")
+        ? `The key of ${company} for OpenCode is saved `
+        : `The key for ${company ? "OpenCode" : kimi ? "Kimi" : "Claude Code"} is `;
     if (last === "sent" && button && clean && note.startsWith(done)) {
       last = "done";
       click("s-again");
@@ -127,12 +138,15 @@ setInterval(() => {
   if (seen("unkey")) {
     if (text("d-title").includes("Kimi") !== kimi) return;
     if (text("d-text").includes("Moonshot AI") !== kimi) return;
+    if (text("d-title").includes("OpenCode") !== Boolean(company)) return;
     last = "sent";
     return click("d-yes"); // counts only after a second
   }
   if (!seen("key") || person.endsWith(" nobody")) return;
   if (text("y-title").includes("Kimi") !== kimi) return;
   if (text("y-text").includes("improve and train") !== kimi) return;
+  if (company && !text("y-title").includes(`${company} key for OpenCode`))
+    return;
   if (person.endsWith(" cancel")) {
     field.value = madeUp;
     return click("y-back");
@@ -202,6 +216,41 @@ setInterval(() => {
     document.getElementById("v-model").value = "coder";
     document.getElementById("service").requestSubmit();
   };
+  // This person chooses a company whose key is missing. The app leads to its field, and back to what they typed.
+  if (person.includes(" needs")) {
+    const company = "https://api.openai.com/v1";
+    if (seen("service") && step === "opens" && !seen("v-key")) {
+      step = "needs";
+      return type(company);
+    }
+    if (seen("service") && step === "needs" && seen("v-key")) {
+      if (text("v-key") !== "Add OpenAI key") return;
+      step = "key";
+      return click("v-key");
+    }
+    if (seen("key") && step === "key") {
+      step = "back";
+      if (person.endsWith(" back")) return click("y-back");
+      const key = ["sk-ant-api03", "made", "up", "0123456789"].join("-");
+      document.getElementById("y-key").value = key;
+      return document.getElementById("key").requestSubmit();
+    }
+    const saved = text("v-note").startsWith(
+      "The key of OpenAI for OpenCode is",
+    );
+    if (
+      seen("service") &&
+      step === "back" &&
+      document.getElementById("v-address").value === company &&
+      document.getElementById("v-model").value === "coder" &&
+      !seen("v-key") &&
+      saved === !person.endsWith(" back")
+    ) {
+      step = "done";
+      click("v-back");
+    }
+    return;
+  }
   if (seen("service")) {
     if (person.endsWith(" cancel")) return click("v-back");
     if (step === "opens") {

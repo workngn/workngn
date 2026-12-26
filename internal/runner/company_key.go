@@ -85,12 +85,19 @@ func (r *Runner) companyKey(ctx context.Context) (prices.Company, string, error)
 	return of, key, err
 }
 
+// noCompanyKey says that the key of this company is missing. In the app, the person can enter it right there.
+type noCompanyKey struct{ of prices.Company }
+
+func (missing noCompanyKey) Error() string {
+	name, _, _ := apikey.NameOf(missing.of)
+	return fmt.Sprintf("there is no API key of %s on this computer. Its owner can enter one there: %s opencode key %s", name, ProgramName(), missing.of)
+}
+
 // keyOf returns the key of this company, or says why there is none. A key of another company doesn't count.
 func (r *Runner) keyOf(ctx context.Context, wanted prices.Company) (string, error) {
-	name, _, _ := apikey.NameOf(wanted)
 	of, key, err := r.companyKey(ctx)
 	if errors.Is(err, apikey.ErrNoKey) || err == nil && of != wanted {
-		return "", fmt.Errorf("there is no API key of %s on this computer. Its owner can enter one there: %s opencode key %s", name, ProgramName(), wanted)
+		return "", noCompanyKey{wanted}
 	}
 	return key, err
 }
@@ -107,7 +114,7 @@ func (r *Runner) hasKeyFor(ctx context.Context, service aiService) bool {
 	return err == nil && there
 }
 
-// EnterCompanyKey asks for the key in the terminal and keeps it, in the place of an older one.
+// EnterCompanyKey asks for the key, in the terminal or in the app's own window, and keeps it, in the place of an older one.
 func (r *Runner) EnterCompanyKey(ctx context.Context, of prices.Company) error {
 	if !slices.Contains(r.forOpenCode().may, of) {
 		return errors.New("OpenCode can use a key of openai or google")
@@ -118,6 +125,9 @@ func (r *Runner) EnterCompanyKey(ctx context.Context, of prices.Company) error {
 	if now, err := r.openCodeAI(); err != nil || r.openCode(now).Company() != of {
 		name, _, _ := apikey.NameOf(of)
 		r.say("OpenCode doesn't ask %s yet. To choose that, run: %s opencode <address> <model>\n", name, ProgramName())
+		if r.app != nil {
+			r.app.but = "OpenCode doesn't ask " + name + " yet. Choose it as the AI service."
+		}
 	}
 	r.tellTools(ctx)
 	return nil
@@ -147,7 +157,8 @@ func (r *Runner) enterFor(ctx context.Context, user keyUser, of prices.Company) 
 	var key string
 	var err error
 	if r.app != nil {
-		key, err = r.askAppForKey(ctx, fields{"saved": lookForKey(ctx, user.place), "text": about})
+		saved := lookForKey(ctx, user.place)
+		key, err = r.askAppForKey(ctx, fields{"saved": saved, "text": r.replaces(ctx, user, saved) + about})
 	} else {
 		key, err = r.typedKey(ctx)
 	}
@@ -166,6 +177,19 @@ func (r *Runner) enterFor(ctx context.Context, user keyUser, of prices.Company) 
 	}
 	r.say("The key is saved. %s To delete it, run: %s --delete\n", user.place.Where(), user.command)
 	return nil
+}
+
+// replaces says in the app what a new key takes away, if keys of several companies share one place.
+func (r *Runner) replaces(ctx context.Context, user keyUser, saved api.KeyState) string {
+	if len(user.may) < 2 || saved == api.KeyMissing {
+		return ""
+	}
+	old := "the one that is saved now, also if that is of another company"
+	if of, _, err := apikey.ReadOther(ctx, user.place); err == nil {
+		name, _, _ := apikey.NameOf(of)
+		old = "the key of " + name + " that is saved now"
+	}
+	return "A new key replaces " + old + ". " + user.tool + " has room for only one. "
 }
 
 // DeleteCompanyKey removes OpenCode's key from this computer.

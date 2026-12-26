@@ -375,8 +375,24 @@ pub fn key_seen(app: &AppHandle) -> bool {
     app.state::<Shell>().with(|i| i.view.page == "key") && app.get_webview_window(OWN).is_some()
 }
 
-pub fn key_done(app: &AppHandle, note: String) {
-    done(app, "key", note);
+/// `back` leads to the AI service again, where the key was missing. Whoever goes away meanwhile isn't called back.
+pub fn key_done(app: &AppHandle, note: String, back: bool) {
+    let service = app.state::<Service>();
+    let mut free = false;
+    // The runner of the form before can still be ending.
+    for _ in 0..100 {
+        free = back && key_seen(app) && service.reserve();
+        if free || !back || !key_seen(app) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(50));
+    }
+    if !free {
+        return done(app, "key", note);
+    }
+    service.comes_back(note);
+    show_own(app, View { page: "service", service: Some(service.shown()), ..Default::default() });
+    service::choose(app);
 }
 
 /// The window for the AI service has something new to show. Says whether anybody can see it.
@@ -1361,7 +1377,7 @@ fn show_key(window: &WebviewWindow, what: &str) -> Result<AppHandle, &'static st
 /// Opens the form for a new key, also for one that replaces another.
 #[tauri::command]
 pub fn own_key(window: WebviewWindow, setup: State<Setup>, whose: key::For) -> Result<(), &'static str> {
-    key::enter(&show_key(&window, whose.enter(&setup))?, whose);
+    key::enter(&show_key(&window, whose.enter(&setup))?, whose, false);
     Ok(())
 }
 
@@ -1454,6 +1470,19 @@ fn show_service(window: &WebviewWindow, what: &str) -> Result<AppHandle, &'stati
 #[tauri::command]
 pub fn own_service(window: WebviewWindow, setup: State<Setup>) -> Result<(), &'static str> {
     service::choose(&show_service(&window, if setup.can("choose") { "choose" } else { "change" })?);
+    Ok(())
+}
+
+/// Leads from the form to the window for the key that is missing there. This ends the form, but not what was typed in it.
+#[tauri::command]
+pub fn own_service_key(window: WebviewWindow, number: u32) -> Result<(), &'static str> {
+    is_own(&window)?;
+    let app = window.app_handle();
+    let whose = app.state::<Service>().needs(number).ok_or("not possible now")?;
+    app.state::<Key>().reserve()?;
+    app.state::<Service>().leave();
+    show_own(app, View { page: "key", key: Some(app.state::<Key>().shown()), ..Default::default() });
+    key::enter(app, whose, true);
     Ok(())
 }
 

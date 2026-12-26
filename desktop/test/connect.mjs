@@ -761,6 +761,74 @@ test("somebody who goes away after a wrong key for Kimi hears that nothing was s
   assert.equal(keySteps()[0], "[kimi key --app]");
 });
 
+/** The same for the key of OpenAI or Google. Both share one place, for OpenCode. */
+const companyKey = (person, state) =>
+  begin(
+    {
+      connected: true,
+      workspace: `Key ${person}`,
+      run: [{ kind: "online" }, "stay"],
+      check: [
+        {
+          kind: "tools",
+          git: "ready",
+          claude: "ready",
+          version: "2.1.358",
+          key: "there",
+          openCode: { state: "none", address: "", model: "" },
+          openCodeKey: state,
+          kimiKey: "there",
+        },
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      "opencode key": [
+        { kind: "keyQuestion", saved: state, text: "Every run costs money." },
+        "key",
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      "opencode key --delete": [
+        {
+          kind: "ended",
+          reason: "done",
+          text: "Done. It still works at Google.",
+        },
+      ],
+    },
+    'await pause(500); await ask("connect");',
+  );
+
+test("a key of OpenAI or Google goes to the runner under its company, and is shown and written nowhere", async () => {
+  for (const [company, state] of [
+    ["OpenAI", "missing"],
+    ["Google", "there"],
+  ]) {
+    await companyKey(`${company} save`, state);
+    await until("the third check", () => checks() === 3);
+    const command = `[opencode key ${company.toLowerCase()} --app]`;
+    assert.deepEqual(keySteps(), [
+      command,
+      "another key",
+      command,
+      "the right key",
+    ]);
+    await stop();
+    searchForTheKey();
+  }
+});
+
+test("deleting the key for OpenCode asks first, and leaves the others", async () => {
+  await companyKey("Google delete", "there");
+  await until("the third check", () => checks() === 3);
+  assert.deepEqual(keySteps(), ["[opencode key --app --delete]"]);
+});
+
+test("without a place for it, the app offers no key for OpenCode", async () => {
+  await companyKey("OpenAI save", "unsupported");
+  await until("the check", () => checks() === 1);
+  await pause(2000);
+  assert.deepEqual(keySteps(), []);
+});
+
 test("without Kimi in the runner, the app offers no key for it", async () => {
   for (const state of [undefined, "unsupported"]) {
     await kimiKey("save", state);
@@ -802,7 +870,7 @@ test("a page can't send, ask for or delete a key, and closing the app sends none
   const page = await key(
     "nobody",
     "there",
-    `await pause(4000); const tries = [await ask("own_key", { whose: "claudeCode" }), await ask("own_delete_key", { whose: "claudeCode" }), await ask("own_key", { whose: "kimi" }), await ask("own_delete_key", { whose: "kimi" })];
+    `await pause(4000); const tries = [await ask("own_key", { whose: "claudeCode" }), await ask("own_delete_key", { whose: "claudeCode" }), await ask("own_key", { whose: "kimi" }), await ask("own_delete_key", { whose: "kimi" }), await ask("own_key", { whose: "openai" }), await ask("own_delete_key", { whose: "openai" })];
      for (let number = 0; number < 4; number++) tries.push(await ask("own_save_key", { number, key: "made-up" }));
      tries.push(await ask("connect")); tell("/tries", tries);`,
   );
@@ -821,7 +889,7 @@ test("a page can't send, ask for or delete a key, and closing the app sends none
 });
 
 /** The same for the AI service of OpenCode. */
-const service = (person, openCode, script = "", question = {}) =>
+const service = (person, openCode, script = "", question = {}, more = {}) =>
   begin(
     {
       connected: true,
@@ -855,9 +923,23 @@ const service = (person, openCode, script = "", question = {}) =>
         { kind: "ended", reason: "done", text: "Done." },
       ],
       "opencode --delete": [{ kind: "ended", reason: "done", text: "Done." }],
+      ...more,
     },
     `await pause(500); await ask("connect"); ${script}`,
   );
+const needsKey = {
+  opencode: [
+    { kind: "service", address: "", model: "" },
+    "hear",
+    { kind: "serviceAgain", text: "No key yet.", company: "openai" },
+    "stay",
+  ],
+  "opencode key": [
+    { kind: "keyQuestion", saved: "missing", text: "Every run costs money." },
+    "key",
+    { kind: "ended", reason: "done", text: "Done." },
+  ],
+};
 const notChosen = { state: "none", address: "", model: "" };
 const chosenService = {
   state: "chosen",
@@ -879,6 +961,27 @@ test("an AI service for OpenCode is saved after a wrong address and a yes", asyn
       ...both,
       '{"kind":"answer","yes":true}',
     ]);
+  }
+});
+
+test("a company without a key leads to the field for it, and back to what was typed", async () => {
+  const company = JSON.stringify({
+    kind: "service",
+    service: { address: "https://api.openai.com/v1", model: "coder" },
+  });
+  for (const person of ["needs", "needs back"]) {
+    await service(person, notChosen, "", {}, needsKey);
+    // They go back from the form only if it still shows what they typed, and how the key ended.
+    await until("the second check", () => checks() === 2);
+    assert.deepEqual(serviceSteps(), [
+      "[opencode --app]",
+      company,
+      "[opencode key openai --app]",
+      "[opencode --app]",
+    ]);
+    assert.ok(log().includes(person === "needs" ? "the right key" : "no key"));
+    await stop();
+    searchForTheKey();
   }
 });
 
@@ -920,6 +1023,7 @@ test("a page can't choose or remove an AI service", async () => {
      for (let number = 0; number < 4; number++) {
        tries.push(await ask("own_typed_service", { number, service: { address: "http://127.0.0.1:1", model: "x" } }));
        tries.push(await ask("own_save_service", { number, yes: true }));
+       tries.push(await ask("own_service_key", { number }));
      }
      tries.push(await ask("connect")); tell("/tries", tries);`,
   );

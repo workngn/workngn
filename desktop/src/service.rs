@@ -3,6 +3,7 @@
 use crate::{
     channel,
     computer::{self, End, Message, cut},
+    key::For,
     shell,
 };
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,10 @@ pub struct Shown {
     /// In a form what the person typed, in a question what the runner made of it.
     service: Typed,
     problem: String,
+    /// Whose key is missing. The form leads to the window for it.
+    company: Option<For>,
+    /// How that window ended, after the person came back from it.
+    note: String,
     /// Whether anything answers at the address right now. Nothing if the runner didn't try, as for a company.
     answers: Option<bool>,
     risks: Vec<String>,
@@ -35,6 +40,10 @@ pub struct Shown {
 struct Inside {
     shown: Shown,
     typed: Typed,
+    /// The person comes back from the window for a key, with this note. The form shows what they had typed.
+    back: Option<String>,
+    /// The person went on to the window for a key, so the end of this form must not lead them away from there.
+    left: bool,
     input: Option<ChildStdin>,
     number: u32,
     /// The runner is at work on this right now. There is never a second one.
@@ -57,13 +66,27 @@ impl Service {
         self.with(|i| matches!(i.shown.state, "form" | "question"))
     }
 
+    /// Whose key the open form asks for.
+    pub fn needs(&self, number: u32) -> Option<For> {
+        self.with(|i| i.shown.company.filter(|_| i.shown.state == "form" && i.shown.number == number))
+    }
+
+    pub fn leave(&self) {
+        self.with(|i| i.left = i.busy);
+    }
+
+    /// Keeps the note for the form, which opens next.
+    pub fn comes_back(&self, note: String) {
+        self.with(|i| i.back = Some(note));
+    }
+
     /// Reserves the runner for `choose` or `forget`.
     pub fn reserve(&self) -> bool {
         self.with(|i| {
             if i.busy {
                 return false;
             }
-            (i.busy, i.shown) = (true, working());
+            (i.busy, i.shown, i.back) = (true, working(), None);
             true
         })
     }
@@ -102,11 +125,14 @@ pub fn said(end: End, done: &str) -> String {
 }
 
 /// What to show for a message, or nothing if that can't be done in full. A yes must never count for something hidden.
-fn read(message: Message, typed: &Typed) -> Option<Shown> {
+fn read(message: Message, typed: &Typed, back: Option<String>) -> Option<Shown> {
     let service = Typed { address: message.address, model: message.model };
     match message.kind.as_str() {
-        "service" => Some(Shown { state: "form", service, ..Default::default() }),
-        "serviceAgain" => Some(Shown { state: "form", service: typed.clone(), problem: message.text, ..Default::default() }),
+        "service" => Some(match back {
+            Some(note) => Shown { state: "form", service: typed.clone(), note, ..Default::default() },
+            None => Shown { state: "form", service, ..Default::default() },
+        }),
+        "serviceAgain" => Some(Shown { state: "form", service: typed.clone(), problem: message.text, company: For::company(&message.company), ..Default::default() }),
         "serviceQuestion" => {
             let whole = |text: &String| !text.is_empty() && cut(text, 1000) == *text;
             let all = whole(&service.address) && whole(&service.model) && !message.risks.is_empty() && message.risks.iter().all(whole);
@@ -122,7 +148,8 @@ fn hear(app: &AppHandle, message: Message) -> bool {
         return true; // a newer runner may say more
     }
     let shown = app.state::<Service>().with(|i| {
-        let shown = read(message, &i.typed);
+        let back = i.back.take();
+        let shown = read(message, &i.typed, back);
         if let Some(shown) = &shown {
             i.number += 1;
             i.shown = Shown { number: i.number, ..shown.clone() };
@@ -186,8 +213,13 @@ fn work(app: &AppHandle, what: impl FnOnce(&AppHandle) -> String + Send + 'stati
     let app = app.clone();
     thread::spawn(move || {
         let text = what(&app);
-        app.state::<Service>().with(|i| i.busy = false);
-        shell::service_done(&app, text);
+        let left = app.state::<Service>().with(|i| {
+            i.busy = false;
+            std::mem::take(&mut i.left)
+        });
+        if !left {
+            shell::service_done(&app, text);
+        }
     });
 }
 
@@ -213,16 +245,27 @@ mod tests {
     #[test]
     fn asks_only_what_it_can_show_in_full() {
         let typed = Typed::default();
-        assert_eq!(read(question("http://127.0.0.1:1/v1", &["It reads all"]), &typed).unwrap().state, "question");
+        assert_eq!(read(question("http://127.0.0.1:1/v1", &["It reads all"]), &typed, None).unwrap().state, "question");
         for message in [question("", &["It reads all"]), question("http://127.0.0.1:1/\u{202e}v1", &["It reads all"]), question(&"x".repeat(1001), &["It reads all"]), question("http://127.0.0.1:1/v1", &[]), question("http://127.0.0.1:1/v1", &["It reads all", ""])] {
-            assert_eq!(read(message, &typed), None);
+            assert_eq!(read(message, &typed, None), None);
         }
     }
 
     #[test]
     fn a_wrong_address_stays_in_the_form() {
         let typed = Typed { address: "http://example.com".into(), model: "coder".into() };
-        let shown = read(Message { kind: "serviceAgain".into(), text: "Not here.".into(), ..Default::default() }, &typed).unwrap();
+        let shown = read(Message { kind: "serviceAgain".into(), text: "Not here.".into(), ..Default::default() }, &typed, None).unwrap();
         assert_eq!((shown.state, shown.service, shown.problem.as_str()), ("form", typed, "Not here."));
+    }
+
+    #[test]
+    fn what_was_typed_is_still_there_after_the_key() {
+        let typed = Typed { address: "https://api.openai.com/v1".into(), model: "coder".into() };
+        let missing = read(Message { kind: "serviceAgain".into(), text: "No key.".into(), company: "openai".into(), ..Default::default() }, &typed, None).unwrap();
+        let service = Service::default();
+        service.with(|i| i.shown = Shown { number: 3, ..missing });
+        assert_eq!((service.needs(3), service.needs(2)), (Some(For::Openai), None));
+        let back = read(Message { kind: "service".into(), address: "http://127.0.0.1:1/v1".into(), ..Default::default() }, &typed, Some("Saved.".into())).unwrap();
+        assert_eq!((back.service, back.note.as_str(), back.company), (typed, "Saved.", None));
     }
 }

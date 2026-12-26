@@ -1,4 +1,4 @@
-//! The window for the person's own API keys: the one for Claude Code, and the one for Kimi. A key goes from the field to the runner, and
+//! The window for the person's own API keys: for Claude Code, for Kimi, and one of OpenAI or Google for OpenCode. A key goes from the field to the runner, and
 //! nowhere else: it is never in what the app shows, in an error or in a log, and nothing here keeps it.
 //! Only the app's own window can send one, and only while the runner's question is on the screen.
 use crate::{
@@ -21,21 +21,42 @@ use tauri::{AppHandle, Manager};
 const PATIENCE: Duration = Duration::from_secs(if option_env!("WORKNGN_TEST_FOLDER").is_some() { 10 } else { 90 });
 const UNSURE: &str = "The app couldn't find out how this ended. Look below whether there is a key now, or check again.";
 
-/// Which coding tool the key is for. The page names one of these, and any other word is refused.
+/// Which key this is. OpenAI and Google share one place for OpenCode, so a new key of one replaces that of the other. The page names one of these, and any other word is refused.
 #[derive(Serialize, Deserialize, Clone, Copy, Default, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub enum For {
     #[default]
     ClaudeCode,
     Kimi,
+    Openai,
+    Google,
 }
 
 impl For {
+    /// Whose key an AI service needs. A newer runner may name a company that this app doesn't know.
+    pub fn company(name: &str) -> Option<For> {
+        match name {
+            "openai" => Some(For::Openai),
+            "google" => Some(For::Google),
+            _ => None,
+        }
+    }
+
     /// What the runner is started with. Each key has a command of its own, so one never gets into the place of the other.
     fn words(self) -> &'static [&'static str] {
         match self {
             For::ClaudeCode => &["key", "--app"],
             For::Kimi => &["kimi", "key", "--app"],
+            For::Openai => &["opencode", "key", "openai", "--app"],
+            For::Google => &["opencode", "key", "google", "--app"],
+        }
+    }
+
+    fn words_to_delete(self) -> &'static [&'static str] {
+        match self {
+            For::ClaudeCode => &["key", "--app", "--delete"],
+            For::Kimi => &["kimi", "key", "--app", "--delete"],
+            For::Openai | For::Google => &["opencode", "key", "--app", "--delete"],
         }
     }
 
@@ -46,22 +67,37 @@ impl For {
             For::ClaudeCode => "replace",
             For::Kimi if setup.can("addKimi") => "addKimi",
             For::Kimi => "replaceKimi",
+            For::Openai if setup.can("addOpenai") => "addOpenai",
+            For::Openai => "replaceOpenai",
+            For::Google if setup.can("addGoogle") => "addGoogle",
+            For::Google => "replaceGoogle",
         }
     }
 
-    /// The person can read it later, when both keys stand there. So it says which one.
-    fn done(self, what: &str) -> String {
-        let tool = match self {
-            For::ClaudeCode => "Claude Code",
-            For::Kimi => "Kimi",
-        };
-        format!("The key for {tool} is {what} this computer.")
+    /// The person can read it later, when all keys stand there. So it says which one.
+    fn saved(self) -> &'static str {
+        match self {
+            For::ClaudeCode => "The key for Claude Code is saved on this computer.",
+            For::Kimi => "The key for Kimi is saved on this computer.",
+            For::Openai => "The key of OpenAI for OpenCode is saved on this computer.",
+            For::Google => "The key of Google for OpenCode is saved on this computer.",
+        }
+    }
+
+    /// Whose key lay there for OpenCode, only the runner can say.
+    fn deleted(self) -> &'static str {
+        match self {
+            For::ClaudeCode => "The key for Claude Code is deleted from this computer.",
+            For::Kimi => "The key for Kimi is deleted from this computer.",
+            For::Openai | For::Google => "The key for OpenCode is deleted from this computer.",
+        }
     }
 
     pub fn delete(self) -> &'static str {
         match self {
             For::ClaudeCode => "delete",
             For::Kimi => "deleteKimi",
+            For::Openai | For::Google => "deleteOpenCode",
         }
     }
 }
@@ -146,9 +182,9 @@ impl Key {
     }
 }
 
-/// Lets the person type a key. After a wrong one, they can try again.
-pub fn enter(app: &AppHandle, whose: For) {
-    work(app, move |app| {
+/// Lets the person type a key. After a wrong one, they can try again. `back` leads to the AI service again, where it was missing.
+pub fn enter(app: &AppHandle, whose: For, back: bool) {
+    work(app, back, move |app| {
         let mut problem = String::new();
         loop {
             let mut shown_in_full = true;
@@ -162,7 +198,7 @@ pub fn enter(app: &AppHandle, whose: For) {
                 End::Said { reason, text } if reason == "badKey" && !shell::key_seen(app) => return text,
                 End::Said { reason, text } if reason == "badKey" => problem = text,
                 _ if !shown_in_full => return "What you must know about the key can't be shown in full, so nothing was changed.".into(),
-                end => return said(end, &whose.done("saved on")),
+                end => return said(end, whose.saved()),
             }
         }
     });
@@ -170,7 +206,7 @@ pub fn enter(app: &AppHandle, whose: For) {
 
 /// Deletes the key. The page has asked the person before.
 pub fn delete(app: &AppHandle, whose: For) {
-    work(app, move |app| said(talk(app, &[whose.words(), &["--delete"]].concat(), |_| {}), &whose.done("deleted from")));
+    work(app, false, move |app| said(talk(app, whose.words_to_delete(), |_| {}), whose.deleted()));
 }
 
 /// How it ended, for people. What the runner adds after "Done." matters too.
@@ -229,14 +265,14 @@ pub fn closed(app: &AppHandle) {
     });
 }
 
-/// Does it in the background, and then goes back to the programs with a sentence about how it ended. If that takes too
+/// Does it in the background, and then goes back to the programs or the AI service with a sentence about how it ended. If that takes too
 /// long, the person goes back earlier, and the programs change once the runner has ended.
-fn work(app: &AppHandle, what: impl FnOnce(&AppHandle) -> String + Send + 'static) {
+fn work(app: &AppHandle, back: bool, what: impl FnOnce(&AppHandle) -> String + Send + 'static) {
     let (own, app) = (app.clone(), app.clone());
     thread::spawn(move || {
         while own.state::<Key>().busy() {
             if own.state::<Key>().with(|i| i.gives_up(Instant::now())) {
-                return shell::key_done(&own, UNSURE.into());
+                return shell::key_done(&own, UNSURE.into(), false);
             }
             thread::sleep(Duration::from_millis(200));
         }
@@ -248,7 +284,7 @@ fn work(app: &AppHandle, what: impl FnOnce(&AppHandle) -> String + Send + 'stati
             i.late
         });
         // After our stop, nobody knows more than before. Then only what lies there now counts.
-        shell::key_done(&app, if late && text.is_empty() { UNSURE.into() } else { text });
+        shell::key_done(&app, if late && text.is_empty() { UNSURE.into() } else { text }, back && !late);
     });
 }
 
@@ -288,7 +324,13 @@ mod tests {
     fn each_key_has_its_own_command() {
         assert_eq!(For::ClaudeCode.words(), ["key", "--app"]);
         assert_eq!(For::Kimi.words(), ["kimi", "key", "--app"]);
-        assert_eq!(For::Kimi.done("saved on"), "The key for Kimi is saved on this computer.");
+        assert_eq!(For::Google.words(), ["opencode", "key", "google", "--app"]);
+        for whose in [For::ClaudeCode, For::Kimi, For::Openai, For::Google] {
+            let (enter, delete) = (whose.words(), whose.words_to_delete());
+            assert!(enter[0] == delete[0] && delete.ends_with(&["key", "--app", "--delete"]), "{whose:?}");
+        }
+        assert_eq!(serde_json::from_str::<For>("\"openai\"").unwrap(), For::Openai);
+        assert_eq!(serde_json::from_str::<For>("\"google\"").unwrap(), For::Google);
         assert_eq!(serde_json::from_str::<For>("\"kimi\"").unwrap(), For::Kimi);
         assert_eq!(serde_json::from_str::<For>("\"claudeCode\"").unwrap(), For::ClaudeCode);
         assert!(serde_json::from_str::<For>("\"codex\"").is_err());

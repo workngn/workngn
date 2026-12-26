@@ -3,6 +3,7 @@
 package runner
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -110,7 +111,7 @@ func TestTheAppChoosesACompany(t *testing.T) {
 	w.startApp(t, "opencode")
 	w.waitForMore("service", 1)
 	w.typeLine(typeService(address, "gpt-6.2-sol"))
-	if again := w.waitForMore("serviceAgain", 1); !strings.Contains(fmt.Sprint(again["text"]), "no API key of OpenAI") {
+	if again := w.waitForMore("serviceAgain", 1); !strings.Contains(fmt.Sprint(again["text"]), "no API key of OpenAI") || again["company"] != "openai" {
 		t.Errorf("%v", again)
 	}
 	if err := place.Save(t.Context(), "openai "+openAIKey); err != nil {
@@ -134,6 +135,96 @@ func TestTheAppChoosesACompany(t *testing.T) {
 	if now := w.runner.openCodeForApp(t.Context()); now["state"] != "noKey" {
 		t.Errorf("%v", now)
 	}
+}
+
+// Both companies share one place. The person reads which key goes, and the server hears that there is one.
+func TestTheAppEntersTheKeyForOpenCode(t *testing.T) {
+	t.Parallel()
+	const googleKey = "AIza-made_up-key-0123456789-0123456789x"
+	w := withPlace(t, &pretend.Place{})
+	place := &pretend.Place{}
+	w.runner.openCodeOn, w.runner.otherKeys = true, place
+	state := func() any {
+		t.Helper()
+		w.shown.Reset()
+		w.startApp(t, "check")
+		<-w.done
+		tools, _ := w.last("tools")
+		return tools["openCodeKey"]
+	}
+	enter := func(company, answer string) (question, end map[string]any) {
+		t.Helper()
+		w.shown.Reset()
+		w.startApp(t, "opencode", "key", company)
+		question = w.waitForMore("keyQuestion", 1)
+		w.typeLine(answer)
+		<-w.done
+		end, _ = w.last("ended")
+		if strings.Contains(fmt.Sprint(w.lines()), "0123456789") {
+			t.Error("the key is in a message")
+		}
+		return question, end
+	}
+	typed := func(key string) string { return `{"kind":"key","key":"` + key + `"}` }
+	if got := state(); got != "missing" {
+		t.Errorf("before: %v", got)
+	}
+	for company, wrong := range map[string]string{"openai": googleKey, "google": openAIKey} {
+		question, end := enter(company, typed(wrong))
+		if text := fmt.Sprint(question["text"]); question["saved"] != "missing" || strings.Contains(text, "replaces") || !strings.Contains(text, "Every run costs money") || end["reason"] != "badKey" {
+			t.Errorf("%v %v", question, end)
+		}
+	}
+	for answer, reason := range map[string]string{typed(""): "refused", typed(pretendKey): "badKey", `{"kind":"stop"}`: "stopped"} {
+		if _, end := enter("openai", answer); end["reason"] != reason {
+			t.Errorf("%v", end)
+		}
+	}
+	if got := state(); got != "missing" {
+		t.Errorf("something was saved: %v", got)
+	}
+	told := len(w.server.answers())
+	if question, end := enter("openai", typed(openAIKey)); end["reason"] != "done" || !strings.Contains(fmt.Sprint(end["text"]), "doesn't ask OpenAI yet") || !strings.Contains(fmt.Sprint(question["text"]), "your API key of OpenAI") {
+		t.Errorf("%v %v", question, end)
+	}
+	if len(w.server.answers()) == told {
+		t.Error("the server heard nothing of it")
+	}
+	if got, err := w.runner.keyOf(t.Context(), prices.OpenAI); got != openAIKey || state() != "there" {
+		t.Errorf("not saved: %v", err)
+	}
+	place.Broken = errors.New("locked")
+	if got := w.runner.replaces(t.Context(), w.runner.forOpenCode(), api.KeyUnknown); !strings.Contains(got, "also if that is of another company") {
+		t.Error(got)
+	}
+	if got := state(); got != "unknown" {
+		t.Errorf("locked: %v", got)
+	}
+	place.Broken = nil
+	question, end := enter("google", typed(googleKey))
+	if text := fmt.Sprint(question["text"]); question["saved"] != "there" || !strings.HasPrefix(text, "A new key replaces the key of OpenAI that is saved now.") || len(text) > 1000 || end["reason"] != "done" {
+		t.Errorf("%v %v", question, end)
+	}
+	if got, err := w.runner.keyOf(t.Context(), prices.Google); got != googleKey {
+		t.Errorf("not replaced: %v", err)
+	}
+	if there := w.runner.hasKey(t.Context()); there != api.KeyMissing {
+		t.Errorf("Claude Code got it: %v", there)
+	}
+	w.shown.Reset()
+	w.startApp(t, "opencode", "key", "--delete")
+	if reason, text := w.ending(); reason != "done" || !strings.Contains(text, "still works at Google") || state() != "missing" {
+		t.Error(reason, text)
+	}
+	w.runner.otherKeys = nil
+	if got := state(); got != "unsupported" {
+		t.Errorf("without a place: %v", got)
+	}
+	w.runner.openCodeOn = false
+	if got := state(); got != nil {
+		t.Errorf("a runner without OpenCode says %v", got)
+	}
+	w.checkPrivate(t)
 }
 
 // The app hears about the choice only from a runner that may start OpenCode.

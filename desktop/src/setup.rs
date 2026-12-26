@@ -32,7 +32,7 @@ pub struct Line {
     help: &'static str,
     /// What stands beside the name instead of "Ready" or "Not ready".
     word: &'static str,
-    /// What the person can do: "add", "replace" or "delete" the key, the same with "Kimi" behind it for the one of Kimi, "choose", "change" or "remove" the AI service.
+    /// What the person can do: "add", "replace" or "delete" the key, the same with "Kimi", "Openai", "Google" or "OpenCode" behind it for the other keys, "choose", "change" or "remove" the AI service.
     can: &'static [&'static str],
 }
 
@@ -117,8 +117,20 @@ fn read(found: &Message) -> Shown {
     let mut lines: Vec<Line> = [Some(git), Some(claude), key].into_iter().flatten().collect();
     let good = lines.iter().all(|line| line.good); // nobody needs OpenCode or Kimi for the other agents
     lines.extend(found.open_code.as_ref().map(service));
+    lines.extend(open_code_key(&found.open_code_key));
     lines.extend(kimi_key(&found.kimi_key));
     Shown { state: "done", good, lines, tools: true, ..Default::default() }
+}
+
+/// The key of OpenAI or Google. Whose it is, nobody can say without reading it. Nobody needs one for a model on this computer.
+fn open_code_key(state: &str) -> Option<Line> {
+    let line = Line { name: "API key for OpenCode", good: true, ..Default::default() };
+    match state {
+        "there" => Some(Line { word: "Saved", text: "Saved on this computer".into(), can: &["replaceOpenai", "replaceGoogle", "deleteOpenCode"], ..line }),
+        "missing" => Some(Line { word: "Not added", text: "OpenCode needs one only for a model of OpenAI or Google.".into(), can: &["addOpenai", "addGoogle"], ..line }),
+        "unknown" => Some(Line { good: false, text: "This couldn't be checked. Check again.".into(), ..line }),
+        _ => None,
+    }
 }
 
 /// The key for Kimi. Without a place for it, or without Kimi in the runner, there is nothing to do about it.
@@ -239,6 +251,18 @@ mod tests {
         for (state, can) in [("missing", &["addKimi"][..]), ("there", &["replaceKimi", "deleteKimi"]), ("unknown", &[])] {
             let shown = shown(state);
             assert!(shown.good && shown.lines[3].can == can && shown.lines[2].can == ["replace", "delete"], "{state}");
+        }
+    }
+
+    #[test]
+    fn offers_the_key_for_open_code_before_a_company_is_chosen() {
+        let shown = |key: &str| read(&Message { git: "ready".into(), claude: "ready".into(), open_code: Some(OpenCode { state: "none".into(), ..Default::default() }), open_code_key: key.into(), ..Default::default() });
+        for state in ["", "unsupported", "new word"] {
+            assert_eq!(shown(state).lines.len(), 3, "{state}");
+        }
+        for (state, can) in [("missing", &["addOpenai", "addGoogle"][..]), ("there", &["replaceOpenai", "replaceGoogle", "deleteOpenCode"]), ("unknown", &[])] {
+            let shown = shown(state);
+            assert!(shown.good && shown.lines[2].can == ["choose"] && shown.lines[3].can == can, "{state}");
         }
     }
 

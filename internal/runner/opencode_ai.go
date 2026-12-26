@@ -166,6 +166,11 @@ func (r *Runner) openCodeAIForApp(ctx context.Context) error {
 		chosen, company, risks, err := r.checkOpenCodeAI(ctx, aiService{strings.TrimSpace(wish.Address), strings.TrimSpace(wish.Model)})
 		if err != nil {
 			kind, message = "serviceAgain", fields{"text": Sentence(err)}
+			var missing noCompanyKey
+			if errors.As(err, &missing) && r.otherKeys != nil {
+				name, _, _ := apikey.NameOf(missing.of)
+				message = fields{"text": "There is no API key of " + name + " on this computer yet. Add it first. What you typed here stays.", "company": missing.of}
+			}
 			continue
 		}
 		question := fields{"address": chosen.Address, "model": chosen.Model, "risks": risks}
