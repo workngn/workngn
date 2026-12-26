@@ -83,10 +83,11 @@ func system() error {
 	case "darwin":
 		return nil
 	case "linux":
-		if _, err := exec.LookPath("bwrap"); err != nil {
+		err := programs.Bubblewrap()
+		if errors.Is(err, exec.ErrNotFound) {
 			return errors.New("agents need the system package bubblewrap. Install it and try again")
 		}
-		return nil
+		return err
 	}
 	return process.ErrNotHere
 }

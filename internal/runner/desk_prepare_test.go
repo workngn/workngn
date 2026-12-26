@@ -154,12 +154,12 @@ func aProject(t *testing.T) (w *session, project string, git func(args ...string
 }
 
 // pretendPackages puts pretend programs of the two packages that Linux needs first into PATH. Always both,
-// because a computer can have only one of them. Nothing here runs them.
+// because a computer can have only one of them. The product only looks if they start.
 func pretendPackages(t *testing.T) {
 	t.Helper()
 	tools := t.TempDir()
 	for _, name := range []string{"bwrap", "socat"} {
-		if err := os.WriteFile(filepath.Join(tools, name), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+		if err := os.WriteFile(filepath.Join(tools, name), []byte("#!/bin/sh\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -168,7 +168,7 @@ func pretendPackages(t *testing.T) {
 
 func TestPretendPackagesWhereOneIsInstalled(t *testing.T) {
 	installed := t.TempDir()
-	if err := os.WriteFile(filepath.Join(installed, "bwrap"), []byte("#!/bin/sh\nexit 1\n"), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(installed, "bwrap"), []byte("#!/bin/sh\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", installed+string(filepath.ListSeparator)+os.Getenv("PATH"))

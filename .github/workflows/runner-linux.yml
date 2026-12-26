@@ -1,0 +1,53 @@
+# Tries the runner on the Linux of GitHub, whose Ubuntu 24.04 stops bubblewrap as the one of a person does. No container
+# shows that. Somebody starts it by hand, for example before a version. No coding tool runs, only a pretend one.
+name: The runner on Linux
+
+on: workflow_dispatch
+
+# It can read the code and change nothing. It has no secrets.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  check:
+    name: Ubuntu ${{ matrix.version }}
+    if: github.repository == 'workngn/workngn' # never in a private copy, where minutes cost
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ["22.04", "24.04"]
+    runs-on: ubuntu-${{ matrix.version }}
+    timeout-minutes: 15
+    # The long codes are exact copies of each step. A version name could be moved to other code.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        with:
+          go: runner-linux-${{ matrix.version }}
+          cache: false
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq bubblewrap socat
+          mkdir "$RUNNER_TEMP/bin"
+          go build -o "$RUNNER_TEMP/bin/claude" ./web/e2e/claude
+          go build -ldflags "-X workbench/internal/runner/tool.may=$RUNNER_TEMP/bin/claude" -o "$RUNNER_TEMP/bin/workngn-runner" ./cmd/runner
+          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+      - name: Say truly whether agents can work
+        run: |
+          sysctl kernel.apparmor_restrict_unprivileged_userns || true
+          bwrap --ro-bind / / --unshare-net true && works=yes || works=no
+          workngn-runner check | tee said
+          if [ "$works" = yes ]; then grep -q "are installed" said; else grep -q "doesn't let bubblewrap start" said; fi
+      - name: Follow the guide where it is stopped
+        run: |
+          if grep -q "are installed" said; then exit 0; fi
+          printf 'abi <abi/4.0>,\ninclude <tunables/global>\nprofile bwrap /usr/bin/bwrap flags=(unconfined) {\n  userns,\n}\n' | sudo tee /etc/apparmor.d/bwrap
+          sudo systemctl reload apparmor
+          workngn-runner check | tee said
+          grep -q "are installed" said

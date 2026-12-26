@@ -391,9 +391,9 @@ func standIns(t *testing.T) {
 	for name, text := range map[string]string{
 		"open":      `exec /bin/sh "$2/Contents/MacOS/trial"`,
 		"launchctl": `test "$1" = bootstrap || exit 0; touch "$(sed -n 's:.*<string>\(/[^<]*/launched\)<.*:\1:p' "$3")"`,
-		// Linux needs these two packages for the sandbox. The product only looks if they are there.
-		"bwrap": "exit 1",
-		"socat": "exit 1",
+		// Linux needs these two packages for the sandbox. The product only looks if they are there and start.
+		"bwrap": "",
+		"socat": "",
 	} {
 		if err := os.WriteFile(filepath.Join(folder, name), []byte("#!/bin/sh\n"+text+"\n"), 0o700); err != nil {
 			t.Fatal(err)

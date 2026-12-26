@@ -100,7 +100,7 @@ fn read(found: &Message) -> Shown {
         "ready" => line("Claude Code", true, &format!("Version {version} is installed"), ""),
         "missing" => line("Claude Code", false, "Claude Code wasn't found. Install it, then check again.", "claude"),
         "tooOld" => line("Claude Code", false, &format!("Version {version} is too old. Update it, then check again."), "claude"),
-        "needsPackages" => line("Claude Code", false, "Agents need two more system packages: bubblewrap and socat. Install them, then check again.", ""),
+        "needsPackages" => line("Claude Code", false, "Agents need bubblewrap and socat, and the system must let bubblewrap start. The guide for the runner says how.", ""),
         "found" => line("Claude Code", false, "This version can't use Claude Code yet.", ""),
         "unsupported" => line("Claude Code", false, "Agents can't work on this system yet, only on macOS and Linux.", ""),
         _ => line("Claude Code", false, AGAIN, ""),

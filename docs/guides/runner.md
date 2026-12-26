@@ -77,9 +77,13 @@ Run the runner itself as yourself, never with `sudo`.
 
 Agents that use Claude Code need the `bubblewrap` and `socat` packages. Run `workngn-runner check` to see what's missing.
 
+**If it says that this system doesn't let bubblewrap start:** Ubuntu 24.04 and later stop it with AppArmor, until you allow it once. The [guide of Claude Code](https://code.claude.com/docs/en/sandbox-troubleshooting#add-an-apparmor-profile-for-bubblewrap) has the commands. They let only bubblewrap through, so you don't need to switch the protection off for every program. In a container, bubblewrap often can't start at all. Use a real or a virtual computer there.
+
 The runner needs a home folder it can write to. It also needs to see the list of all running programs in `/proc`. Some servers hide part of that list.
 
 To connect a server without a desktop, log in over SSH in a terminal. In a browser on another computer, open "Computers" and choose "Connect a computer". Run the page's command in the SSH terminal. Enter the code in the browser and confirm the computer. Check your email address in the terminal before you type `yes`.
+
+The runner stops when you close the SSH connection, and an agent that works then is stopped too. Its work stays. To keep the runner online after you leave, start it inside `tmux` or `screen`.
 
 You need to answer in a terminal for the first connection and each time you approve a folder or a tool.
 

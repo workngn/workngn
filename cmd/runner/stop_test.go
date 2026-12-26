@@ -4,6 +4,8 @@ package main
 
 import (
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"syscall"
@@ -54,5 +56,49 @@ func TestAStopDuringTheStartCounts(t *testing.T) {
 		program.Process.Kill()
 		<-ended
 		t.Error("the stop was lost")
+	}
+}
+
+// Somebody closes the window or the SSH connection in which the runner is. It ends as with Ctrl+C, and not in the middle
+// of everything. With nohup, it goes on.
+func TestTheTerminalCloses(t *testing.T) {
+	t.Parallel()
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, goesOn := range []bool{false, true} {
+		asked, stop := make(chan struct{}, 10), make(chan struct{})
+		server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+			asked <- struct{}{}
+			<-stop
+		}))
+		words := []string{self, "connect", server.URL}
+		if goesOn {
+			words = append([]string{"nohup"}, words...)
+		}
+		program := exec.Command(words[0], words[1:]...)
+		program.Env = []string{"AS_RUNNER=yes", "HOME=" + t.TempDir(), "PATH=" + os.Getenv("PATH")}
+		if err := program.Start(); err != nil {
+			t.Fatal(err)
+		}
+		<-asked
+		program.Process.Signal(syscall.SIGHUP)
+		ended := make(chan struct{})
+		go func() { program.Wait(); close(ended) }()
+		select {
+		case <-ended:
+			if how := program.ProcessState.Sys().(syscall.WaitStatus); goesOn || how.Signaled() {
+				t.Errorf("nohup: %v, and it ended: %v", goesOn, program.ProcessState)
+			}
+		case <-time.After(2 * time.Second):
+			if !goesOn {
+				t.Error("it goes on without a window")
+			}
+			program.Process.Kill()
+			<-ended
+		}
+		close(stop)
+		server.Close()
 	}
 }

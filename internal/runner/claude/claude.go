@@ -77,7 +77,7 @@ func (t Tool) Look(ctx context.Context) tool.Found {
 		return t.lookBeside(ctx, version)
 	case errors.Is(err, errTooOld):
 		return tool.Found{State: tool.TooOld, Version: version}
-	case errors.Is(err, errNeedsPackages):
+	case errors.Is(err, errNeedsPackages), errors.Is(err, programs.ErrBlocked):
 		return tool.Found{State: tool.NeedsPackages}
 	case errors.Is(err, tool.ErrNotTheRealOne):
 		return tool.Found{State: tool.OnlyFound}
@@ -145,10 +145,10 @@ func hasSession(folder, session string) bool {
 }
 
 // System says what is missing on this computer besides Claude Code, for example process.ErrNotHere.
-func System() error { return system(runtime.GOOS, exec.LookPath) }
+func System() error { return system(runtime.GOOS, exec.LookPath, programs.Bubblewrap) }
 
 // system says what is missing for the sandbox. Without it, no agent runs.
-func system(goos string, look func(string) (string, error)) error {
+func system(goos string, look func(string) (string, error), bubblewrap func() error) error {
 	switch goos {
 	case "darwin":
 		return nil
@@ -158,7 +158,7 @@ func system(goos string, look func(string) (string, error)) error {
 				return errNeedsPackages
 			}
 		}
-		return nil
+		return bubblewrap()
 	}
 	return process.ErrNotHere
 }

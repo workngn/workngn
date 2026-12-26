@@ -23,6 +23,7 @@ while read -r file; do
 	docs/* | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
 	.github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml | .github/CODEOWNERS) ;;
 	.github/workflows/desktop.yml | .github/workflows/codeql.yml) ;;
+	.github/workflows/runner-linux.yml) ;; # it starts by hand
 	.github/workflows/desktop-windows.yml) windows=true ;;
 	.github/workflows/desktop-mac.yml) mac=true ;;
 	.github/workflows/desktop-linux.yml) app=true ;;

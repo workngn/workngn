@@ -37,7 +37,7 @@ func System() error {
 				return fmt.Errorf("agents need the system package %s. Install it and try again", name)
 			}
 		}
-		return nil
+		return programs.Bubblewrap()
 	}
 	return process.ErrNotHere
 }
