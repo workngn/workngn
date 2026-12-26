@@ -6,7 +6,26 @@ Built from BUILD, TIME
 A build of the newest code, only to try it. It's no version. It runs only on this Mac: nobody else
 can reach it, and nothing goes to the internet unless you connect an AI service or a tool yourself.
 
-START
+TRY THE MAC APP
+1. Open "Workngn.app". Nothing else has to run or be installed for it.
+2. Choose "Use it on this computer" and click Continue. Then enter your name and click Start.
+Your own workspace opens, without an email address or a password. Quitting the app stops it, and the
+next start opens it again without a question.
+If the app opens an address that you entered earlier: choose "Change Address…" in the menu "Workngn",
+and click Back. Then the question comes again.
+
+TWO SEPARATE WORKSPACES
+The app has a Workngn of its own inside. "Start Workngn" starts another one, for the browser. What you
+write in one never appears in the other. Both can run at the same time.
+                    The app                 "Start Workngn"
+  Opens in          the app                 the browser, at 127.0.0.1:8480
+  Your data         "Workngn Local"         "Workngn Trial"
+  Postgres          is inside               has to be installed, see the end
+Both folders are in your Library, in "Application Support".
+The app can also show the other workspace, but only one at a time: start that one first, choose
+"Change Address…" and then "Join a team", and enter 127.0.0.1:8480.
+
+START THE ONE FOR THE BROWSER
 1. If another trial version of Workngn runs, stop it in its own folder first, and quit its app.
    This one shows the same workspace. Before it changes anything, it makes a complete copy.
 2. Double-click "Start Workngn". A black window opens, and then your browser.
@@ -21,22 +40,23 @@ Do this once for each file that it blocks:
 3. Double-click the file again.
 If it asks whether Terminal may open files in your Downloads folder, click Allow.
 
-THE MAC APP
-Start Workngn first, then open "Workngn.app" and enter this address: 127.0.0.1:8480
-
 STOP
-Double-click "Stop Workngn". Everything you wrote is kept.
+The app: quit it. The one for the browser: double-click "Stop Workngn". Everything you wrote is kept.
 
 GET A NEWER ONE
 Quit the app, then double-click "Update Workngn Trial" and press Return. It gets the newest build,
-shows what is new and starts it. The version before goes into the folder "Earlier versions".
+shows what is new and starts the one for the browser. If you use only the app, you can stop that one
+again. The version before goes into the folder "Earlier versions".
 
 TRY ONE PULL REQUEST
 Double-click "Update Workngn Trial" and type its number. It gets a folder and data of its own, beside
 this one, and runs at 127.0.0.1:8481. You begin with an empty workspace, and yours isn't touched.
+That counts only for the browser. The app in that folder opens the same data as your usual app, and can
+change it so that your usual app can't open it any more. So don't open it if you need what is there.
 
 GO BACK TO AN EARLIER VERSION
-What you wrote since the update isn't in the earlier version.
+This is only for the workspace in the browser. What you wrote since the update isn't in the earlier
+version. If an earlier app says that it's too old for your data, open the newer app again.
 1. Double-click "Stop Workngn".
 2. In the Finder, hold the Option key, open the menu "Go" and choose Library.
    Then open "Application Support".
@@ -45,7 +65,9 @@ What you wrote since the update isn't in the earlier version.
 5. Open "Earlier versions", and in it the folder of that version. Double-click its "Start Workngn".
 
 YOUR DATA
-It's in your Library: Application Support / Workngn Trial. Before each new version starts for the
+The app: in your Library, Application Support / Workngn Local. When a new version has to change your
+data, it first saves a backup in the folder "backups" there. The last three stay.
+The one for the browser: Application Support / Workngn Trial. Before each new version starts for the
 first time, it makes a complete copy beside it. Nothing ever deletes these copies. When you don't
-need an old one any more, you can delete it.
-It uses Postgres 18, which has to be installed: brew install postgresql@18
+need an old one any more, you can delete it. It uses Postgres 18, which has to be installed:
+brew install postgresql@18
