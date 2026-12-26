@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { choose, text } from "./choosing";
 import { startTeam, test } from "./journey";
+import { leaveOut } from "./keys";
 import { openAccount } from "./menu";
 import type { Person } from "./person";
 import { refuse } from "./refusal";
@@ -32,6 +33,7 @@ const waiting = ({ page }: Person) =>
 test("files by button, by dropping and by pasting reach the others", async ({
   open,
 }) => {
+  leaveOut("firefox", "a made-up paste has no file");
   const { ana, bo } = await startTeam(open);
   await ana.page.getByRole("link", { name: /^# general/ }).click();
   // A real picture, of the page itself.

@@ -1,5 +1,6 @@
 import { expect, type Route } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { tabKey } from "./keys";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
@@ -127,14 +128,14 @@ test("Ana creates a project with only the keyboard", async ({ open }) => {
   await keyboard.press("Enter");
   await expect(ana.page.getByLabel("Name")).toBeFocused();
   await keyboard.type("Web app");
-  await keyboard.press("Tab");
+  await keyboard.press(tabKey(ana.page));
   await expect(ana.page.getByLabel("Prefix")).toHaveValue("WA");
   await keyboard.press("ControlOrMeta+a");
   await keyboard.type("app");
-  await keyboard.press("Tab");
+  await keyboard.press(tabKey(ana.page));
   await expect(ana.page.getByLabel("Home channel")).toBeFocused();
   await keyboard.type("# gen");
-  await keyboard.press("Tab");
+  await keyboard.press(tabKey(ana.page));
   await expect(ana.button("Create project")).toBeFocused();
   await keyboard.press("Enter");
   await expect(ana.heading("Web app")).toBeVisible();

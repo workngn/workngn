@@ -135,7 +135,7 @@ for (const end of ["archived", "left"] as const) {
 }
 
 test("a reply to a message further up stays in sight too", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   const bos = threadsOf(bo);

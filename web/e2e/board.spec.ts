@@ -1,7 +1,7 @@
 import { expect, type Locator, type Route } from "@playwright/test";
 import { agentTeam, work } from "./agentRuns";
 import { startTeam, test } from "./journey";
-import { tabKey } from "./keys";
+import { leaveOut, tabKey } from "./keys";
 import type { Person } from "./person";
 import { main, openProject, startProject, title, ways } from "./ticketing";
 
@@ -170,7 +170,7 @@ test("the board works with the keyboard alone", async ({ open }) => {
   await expect(card(ana, "Three")).toBeFocused();
 
   // Leaving a picked card lets go of it.
-  await press(ana, "Space", "ArrowUp", "Tab");
+  await press(ana, "Space", "ArrowUp", tabKey(ana.page));
   await expect(said(ana)).toHaveText(/^Cancelled/);
   await expect(cards(ana, "Done")).toHaveText([/Four/, /Three/]);
   await expect(ana.button("Move PAY-3")).toBeFocused();
@@ -384,7 +384,7 @@ test("a narrow board follows the arrow keys from card to card", {
 });
 
 test("a phone follows a picked up ticket across columns", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   await start(ana, bo);
@@ -544,6 +544,7 @@ test("the project head stays in place and keeps unfinished settings", {
 test("ten tickets by keyboard and one Back to the last card", {
   tag: "@webkit",
 }, async ({ open }) => {
+  leaveOut("firefox", "a box that scrolls is one more stop for Tab");
   const { ana } = await startTeam(open);
   await startProject(ana);
   await openBoard(ana);
@@ -709,7 +710,7 @@ test("skip a missing ticket but stay on one that disappears while open", async (
 });
 
 test("a phone shows both links, the next title and the last card's column", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open, { phone: true });
   await startProject(ana);

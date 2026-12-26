@@ -1,9 +1,14 @@
 import { expect } from "@playwright/test";
 import { test } from "./journey";
+import { leaveOut } from "./keys";
 
 test("Ana can keep writing after an update and choose when to reload", {
   tag: "@webkit",
 }, async ({ open }) => {
+  leaveOut(
+    "firefox",
+    "after a no, it ignores every reload that a page asks for",
+  );
   const ana = await open("Ana");
   const { page } = ana;
   let version = "1.0.0";

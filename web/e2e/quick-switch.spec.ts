@@ -237,7 +237,9 @@ test("it stays open when a page arrives that was already on its way", {
   await expect(jump.window).toHaveCount(0);
 });
 
-test("on a phone, from the menu", { tag: "@webkit" }, async ({ open }) => {
+test("on a phone, from the menu", { tag: "@webkit-first" }, async ({
+  open,
+}) => {
   const { bo } = await startTeam(open, { phone: true });
   const jump = switcherOf(bo);
   await openMenu(bo.page);

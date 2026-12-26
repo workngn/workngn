@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import type { components } from "../src/api/schema.gen";
 import { connectComputer, createAgent, fits } from "./agentPages";
 import { type Open, startTeam, test } from "./journey";
-import { tabKey } from "./keys";
+import { leaveOut, tabKey } from "./keys";
 import type { Person } from "./person";
 import type { Runner } from "./runner";
 import { main, openProject, startProject, title } from "./ticketing";
@@ -264,6 +264,7 @@ async function manyChanges(person: Person, size = 35) {
 test("Ana reviews 35 files by keyboard and resumes after a reload and a ticket visit", {
   tag: "@webkit",
 }, async ({ open, newRunner }) => {
+  leaveOut("firefox", "the page comes back at another file");
   const { ana } = await finishedRun(open, newRunner());
   await manyChanges(ana);
   const { page } = ana;

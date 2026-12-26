@@ -1,6 +1,7 @@
 import { expect, type Locator } from "@playwright/test";
 import { choose, text } from "./choosing";
 import { startTeam, test } from "./journey";
+import { leaveOut } from "./keys";
 import { openMenu } from "./menu";
 import { openMore } from "./more";
 import { refuse } from "./refusal";
@@ -20,7 +21,7 @@ async function target(control: Locator) {
 }
 
 test("a finger can reach both answers, files, channels and inbox actions", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open, { phone: true });
   const { page, button } = bo;
@@ -57,6 +58,7 @@ test("a finger can reach both answers, files, channels and inbox actions", {
 test("the new invite link and Copy link fit side by side for a finger", {
   tag: "@webkit",
 }, async ({ open }) => {
+  leaveOut("firefox", "Playwright can't make this window");
   const ana = await open("Ana", { phone: true });
   await ana.page.setViewportSize(screen);
   await ana.signUp();
@@ -68,7 +70,7 @@ test("the new invite link and Copy link fit side by side for a finger", {
   expect(await target(ana.button("Copy link"))).toBe(link);
 });
 
-test("a finger can remove a ticket label", { tag: "@webkit" }, async ({
+test("a finger can remove a ticket label", { tag: "@webkit-first" }, async ({
   open,
 }) => {
   const { ana, bo } = await startTeam(open, { phone: true });

@@ -324,7 +324,7 @@ test("narrow and clear with the keyboard, then start fresh from the menu", async
   await bo.button("Clear filters").press("Enter");
   await expect(search.results).toHaveCount(1);
   await expect(search.writer).toBeFocused();
-  await bo.page.keyboard.press("b");
+  await search.writer.selectOption("Bo"); // a second "b" at once would look for "bb" in WebKit
   await expect(search.nothing).toBeVisible();
   await search.find("refund");
   await expect(search.writer).toHaveValue("");
@@ -375,9 +375,9 @@ test("two days typed right after each other both stay", async ({ open }) => {
   const first = bo.page.getByLabel("First day", { exact: true });
   // Some computers ask for the day first and others for the month, so both are the same number here.
   await search.lastDay.focus();
-  await bo.page.keyboard.type("01012020");
+  await bo.page.keyboard.type("01/01/2020");
   await first.focus();
-  await bo.page.keyboard.type("05052020");
+  await bo.page.keyboard.type("05/05/2020");
   await expect(first).toHaveValue("2020-05-05");
   await expect(search.lastDay).toHaveValue("2020-01-01");
   await expect(

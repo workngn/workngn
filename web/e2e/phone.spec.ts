@@ -5,7 +5,7 @@ import { openMore } from "./more";
 import { threadsOf } from "./thread";
 
 test("Return adds a line in messages, edits and replies on a phone", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open, { phone: true });
   const { writeBox, page } = bo;
@@ -41,7 +41,7 @@ test("Return adds a line in messages, edits and replies on a phone", {
   await expect(box).toHaveValue("@Ana \n");
 });
 
-test("Bo joins and answers on a phone", { tag: "@webkit" }, async ({
+test("Bo joins and answers on a phone", { tag: "@webkit-first" }, async ({
   open,
 }) => {
   const { ana, bo } = await startTeam(open, { phone: true });

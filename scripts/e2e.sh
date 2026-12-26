@@ -1,8 +1,8 @@
 #!/bin/bash
 # Tests the whole product in a real browser. Usage: make e2e, or scripts/e2e.sh [Playwright options]
 # E2E_PROJECTS chooses the browsers, by the names in web/playwright.config.ts. Without it, every test
-# runs in Chromium, and the ones with the tag @webkit in WebKit too. GitHub chooses only chromium, in
-# .github/workflows/check.yml. For every test in WebKit: E2E_PROJECTS=webkit-all scripts/e2e.sh
+# runs in Chromium, and the ones with the tag @webkit in WebKit too. GitHub makes its own choice, in
+# .github/workflows. For every test in WebKit: E2E_PROJECTS=webkit-all scripts/e2e.sh
 # E2E_WORKERS is how many tests run at the same time, from 1 to 10. Each has its own server, page
 # and database. Three need about 3 GB of memory.
 # Everything it starts is its own and ends with it, also after a failure or Ctrl+C.
@@ -46,7 +46,7 @@ pnpm --dir web install --frozen-lockfile --loglevel=error
 browsers=()
 projects=()
 for project in ${E2E_PROJECTS:-chromium webkit}; do
-	browsers+=("${project%-all}")
+	browsers+=("${project%%-*}")
 	projects+=("--project=$project")
 done
 # Where each browser belongs. This downloads nothing.

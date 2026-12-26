@@ -137,7 +137,7 @@ test("reactions in a thread show in the channel too, with the keyboard", {
 });
 
 test("the place to choose an emoji is above the box to write in", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { bo } = await startTeam(open, { phone: true });
   await bo.saveAll(numbered(bo, 1, 29));

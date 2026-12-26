@@ -11,6 +11,7 @@ import {
   warning,
 } from "./agentPages";
 import { startTeam, test } from "./journey";
+import { browserOf, tabKey } from "./keys";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 
@@ -108,7 +109,9 @@ test("Bo imports a skill from a folder, after a look at its script", async ({
   await pick();
   await expect(bo.page.getByLabel("Name")).toHaveValue("release-notes");
   await expect(main(bo)).toContainText("allowed-tools");
-  await expect(main(bo)).toContainText(".env (hidden)");
+  // WebKit leaves hidden files out before the page sees them.
+  if (browserOf(bo.page) !== "webkit")
+    await expect(main(bo)).toContainText(".env (hidden)");
   await expect(bo.button("Save skill")).toBeDisabled();
   await bo.page.getByText("scripts/list.sh", { exact: true }).click();
   await expect(main(bo)).toContainText("git log --oneline");
@@ -347,12 +350,12 @@ test("find a skill with the keyboard and return to its row after a reload", asyn
   await find.press("ControlOrMeta+a");
   await page.keyboard.type("CAFE");
   await expect(lines(ana)).toHaveCount(24);
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(page));
   const sort = page.getByLabel("Sort by");
   await expect(sort).toBeFocused();
   await sort.selectOption("recent"); // on a Mac, an arrow key opens the choice first
   await expect(lines(ana).first()).toContainText("notes-25");
-  for (let n = 0; n < 21; n++) await page.keyboard.press("Tab");
+  for (let n = 0; n < 21; n++) await page.keyboard.press(tabKey(page));
   const row = link(ana, /^notes-06/);
   await expect(row).toBeFocused();
   await page.keyboard.press("Enter");

@@ -24,9 +24,16 @@ export default defineConfig({
   // scripts/e2e.sh chooses from these. The desktop app draws our pages with WebKit on macOS and Linux.
   projects: [
     { name: "chromium", use: { browserName: "chromium" } },
+    // The first ones are a quick look, in half a minute. GitHub runs all with one of the two tags at night.
+    {
+      name: "webkit-first",
+      use: { browserName: "webkit" },
+      grep: /@webkit-first/,
+    },
     { name: "webkit", use: { browserName: "webkit" }, grep: /@webkit/ },
     { name: "webkit-all", use: { browserName: "webkit" } },
-    { name: "firefox", use: { browserName: "firefox" } },
+    { name: "firefox", use: { browserName: "firefox" }, grep: /@webkit/ },
+    { name: "firefox-all", use: { browserName: "firefox" } },
   ],
   // One page for each worker, because each passes its requests on to another server.
   webServer: Array.from({ length: workers }, (_, worker) => {

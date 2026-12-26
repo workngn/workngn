@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { tabKey } from "./keys";
 import { accountButton, openMenu } from "./menu";
 
 test("on a laptop the whole menu is in view, and the person's name opens the rest", async ({
@@ -32,10 +33,10 @@ test("on a laptop the whole menu is in view, and the person's name opens the res
   await accountButton(page).focus();
   await page.keyboard.press("Enter");
   await expect(signOut).toBeVisible();
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(page));
   await expect(colors).toBeFocused();
   await colors.selectOption("Dark");
-  await page.keyboard.press("Tab");
+  await page.keyboard.press(tabKey(page));
   await expect(page.getByRole("link", { name: "Change name" })).toBeFocused();
   const about = page.locator(".about");
   await expect(about).toContainText("Workngn dev");

@@ -564,7 +564,7 @@ test("Ana creates an urgent ticket with a label for Bo", async ({ open }) => {
 });
 
 test("Ana assigns an urgent ticket to Bo from a thread in another channel", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo, inbox } = await startInbox(open);
   await startProject(ana);

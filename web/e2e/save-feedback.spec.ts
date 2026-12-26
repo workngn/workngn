@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { browserOf } from "./keys";
 import { startProject, title } from "./ticketing";
 
 function hold() {
@@ -242,7 +243,8 @@ test("the submitted people stay chosen through a refusal", async ({ open }) => {
     await button("Start conversation").click();
     await expect(field).not.toBeEditable();
     await expect(button("Remove Bo")).toBeDisabled();
-    await field.press("Backspace");
+    // Playwright's WebKit goes back a page with this key, which Safari doesn't.
+    if (browserOf(page) !== "webkit") await field.press("Backspace");
     await expect(
       page.getByRole("status").filter({ hasText: "Saving…" }),
     ).toHaveCount(1);

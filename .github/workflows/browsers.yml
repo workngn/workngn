@@ -1,0 +1,93 @@
+# Runs each browser test with a WebKit tag in WebKit on a Mac and in Firefox, once a night on main. It
+# publishes nothing. docs/architecture.md says which tests run where.
+#
+# It isn't part of nightly.yml: GitHub sometimes has no free Mac, and a beta takes only a commit whose whole night was green.
+# If it's red or missing for two days, each new pull request shows a warning on its job "What changed".
+name: Browsers
+
+on:
+  schedule:
+    - cron: "17 4 * * *" # after nightly.yml, which needs Macs too
+  workflow_dispatch: # by hand
+
+# It can read the code and change nothing. It has no secrets.
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  # What only Safari and the Mac app do shows only on a Mac.
+  webkit:
+    name: Browser tests in WebKit on a Mac
+    if: github.repository == 'workngn/workngn'
+    runs-on: macos-15 # with Intel, Homebrew has no finished Postgres
+    timeout-minutes: 30
+    env:
+      E2E_PROJECTS: webkit
+      E2E_WORKERS: 2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        with:
+          go: webkit
+          web: true
+          cache: false
+      # scripts/db.sh starts it, as on our own computers.
+      - name: Install Postgres 19
+        run: |
+          brew install postgresql@19
+          echo "$(brew --prefix postgresql@19)/bin" >>"$GITHUB_PATH"
+      - run: make check-browser
+      # A recording of every step of the tests that failed. The log says how to open it.
+      - &failed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: failed-browser-tests-${{ github.job }}
+          path: web/test-results/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  firefox:
+    name: Browser tests in Firefox
+    if: github.repository == 'workngn/workngn'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      E2E_PROJECTS: firefox
+      E2E_WORKERS: 2
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+    # As in check.yml
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        with:
+          go: browser
+          web: true
+      - run: pnpm install --frozen-lockfile && pnpm exec playwright install --with-deps --only-shell firefox
+        working-directory: web
+      - run: make check-browser
+      - *failed

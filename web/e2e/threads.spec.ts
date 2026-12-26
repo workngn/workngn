@@ -228,9 +228,9 @@ test("Ana uses threads with the keyboard, and her channel stays still", async ({
   await expect(ana.button("Follow thread")).toBeVisible();
 });
 
-test("a thread covers the channel on Bo's phone", { tag: "@webkit" }, async ({
-  open,
-}) => {
+test("a thread covers the channel on Bo's phone", {
+  tag: "@webkit-first",
+}, async ({ open }) => {
   const { ana, bo } = await startTeam(open, { phone: true });
   const { page } = bo;
   const threads = threadsOf(bo);
