@@ -77,7 +77,21 @@ Run the runner itself as yourself, never with `sudo`.
 
 Claude Code needs `bubblewrap` and `socat`. Run `workngn-runner check` again after you install Claude Code. If it isn't found, the check won't tell you about missing packages.
 
-**If the system won't let bubblewrap start:** Ubuntu 24.04 and later stop it with AppArmor, until you allow it once. The [Claude Code guide](https://code.claude.com/docs/en/sandbox-troubleshooting#add-an-apparmor-profile-for-bubblewrap) explains how to allow only bubblewrap, so don't switch the protection off for every program. In a container you may need to switch to a real or virtual computer.
+**If it says that this system doesn't let bubblewrap start:** Ubuntu 24.04 and later stop it with AppArmor, until you allow it once. These commands let only bubblewrap through, so the protection stays on for every other program:
+
+```bash
+sudo tee /etc/apparmor.d/bwrap > /dev/null <<'EOF'
+abi <abi/4.0>,
+include <tunables/global>
+
+profile bwrap /usr/bin/bwrap flags=(unconfined) {
+  userns,
+}
+EOF
+sudo systemctl reload apparmor
+```
+
+Then run `workngn-runner check` again. In a container, bubblewrap often can't start at all. Use a real or a virtual computer there.
 
 The runner needs a home folder it can write to. It also needs to see the list of all running programs in `/proc`. Some servers hide part of that list.
 
