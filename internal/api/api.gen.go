@@ -800,6 +800,7 @@ const (
 	FilesFull            ProblemCode = "files_full"
 	FilesNotSetUp        ProblemCode = "files_not_set_up"
 	GeneralChannel       ProblemCode = "general_channel"
+	HasPassword          ProblemCode = "has_password"
 	IdTaken              ProblemCode = "id_taken"
 	InvalidRequest       ProblemCode = "invalid_request"
 	InvitationEnded      ProblemCode = "invitation_ended"
@@ -816,6 +817,7 @@ const (
 	NotJoined            ProblemCode = "not_joined"
 	NotSignedIn          ProblemCode = "not_signed_in"
 	NotYours             ProblemCode = "not_yours"
+	OpensInApp           ProblemCode = "opens_in_app"
 	OwnersOnly           ProblemCode = "owners_only"
 	PrefixFixed          ProblemCode = "prefix_fixed"
 	PrefixTaken          ProblemCode = "prefix_taken"
@@ -919,6 +921,8 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case GeneralChannel:
 		return true
+	case HasPassword:
+		return true
 	case IdTaken:
 		return true
 	case InvalidRequest:
@@ -950,6 +954,8 @@ func (e ProblemCode) Valid() bool {
 	case NotSignedIn:
 		return true
 	case NotYours:
+		return true
+	case OpensInApp:
 		return true
 	case OwnersOnly:
 		return true
@@ -1996,6 +2002,7 @@ type AIUseLine struct {
 
 // Account defines model for Account.
 type Account struct {
+	// Email Empty while the account has only a name, on somebody's own computer
 	Email string `json:"email"`
 	Id    string `json:"id"`
 	Name  string `json:"name"`
@@ -3622,6 +3629,11 @@ type OlderTickets struct {
 	Done      int `json:"done"`
 }
 
+// OneTimeCode defines model for OneTimeCode.
+type OneTimeCode struct {
+	Code string `json:"code"`
+}
+
 // Pairing defines model for Pairing.
 type Pairing struct {
 	Id string `json:"id"`
@@ -5235,6 +5247,12 @@ type AcceptInvitationJSONRequestBody = InvitationCode
 // LookUpInvitationJSONRequestBody defines body for LookUpInvitation for application/json ContentType.
 type LookUpInvitationJSONRequestBody = InvitationCode
 
+// AddPasswordJSONRequestBody defines body for AddPassword for application/json ContentType.
+type AddPasswordJSONRequestBody = SignInRequest
+
+// UseOneTimeCodeJSONRequestBody defines body for UseOneTimeCode for application/json ContentType.
+type UseOneTimeCodeJSONRequestBody = OneTimeCode
+
 // RequestPasswordResetJSONRequestBody defines body for RequestPasswordReset for application/json ContentType.
 type RequestPasswordResetJSONRequestBody = PasswordResetRequest
 
@@ -5501,6 +5519,12 @@ type ServerInterface interface {
 	// GetMe Who is signed in?
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// AddPassword Add an email address and a password to your account that has only a name
+	// (POST /api/v1/me/password)
+	AddPassword(w http.ResponseWriter, r *http.Request)
+	// UseOneTimeCode Sign in the app on the server's own computer
+	// (POST /api/v1/one-time-sign-in)
+	UseOneTimeCode(w http.ResponseWriter, r *http.Request)
 	// RequestPasswordReset Ask for an email with a link to choose a new password
 	// (POST /api/v1/password-resets)
 	RequestPasswordReset(w http.ResponseWriter, r *http.Request)
@@ -6140,6 +6164,34 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddPassword operation middleware
+func (siw *ServerInterfaceWrapper) AddPassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UseOneTimeCode operation middleware
+func (siw *ServerInterfaceWrapper) UseOneTimeCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UseOneTimeCode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11178,6 +11230,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/password-resets", wrapper.RequestPasswordReset)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/password-resets/use", wrapper.ResetPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/one-time-sign-in", wrapper.UseOneTimeCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/password", wrapper.AddPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces", wrapper.ListWorkspaces)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces", wrapper.CreateWorkspace)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}", wrapper.RenameWorkspace)

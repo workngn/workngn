@@ -116,6 +116,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/one-time-sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in the app on the server's own computer
+         * @description The app gets the code from the server program that it started itself. Every other server answers as if this address didn't exist.
+         */
+        post: operations["useOneTimeCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add an email address and a password to your account that has only a name
+         * @description This works once, and only on a server that the app started on the same computer. Every other browser is signed out.
+         */
+        post: operations["addPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces": {
         parameters: {
             query?: never;
@@ -3116,12 +3156,16 @@ export interface components {
         Account: {
             id: string;
             name: string;
+            /** @description Empty while the account has only a name, on somebody's own computer */
             email: string;
+        };
+        OneTimeCode: {
+            code: string;
         };
         /** @description Why a request was refused. Programs use the code, and people read the message */
         Problem: {
             /** @enum {string} */
-            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
+            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "opens_in_app" | "has_password" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
             message: string;
         };
         PairingCode: {
@@ -5888,8 +5932,110 @@ export interface operations {
                     "application/json": components["schemas"]["Account"];
                 };
             };
-            /** @description Nobody is signed in. With no_account_yet or setup_code_needed, this server has no account at all */
+            /** @description Nobody is signed in. With no_account_yet or setup_code_needed, this server has no account at all. With opens_in_app, only the app on the same computer can open it */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    useOneTimeCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OneTimeCode"];
+            };
+        };
+        responses: {
+            /** @description The app is signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            /** @description The request can't be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The code was used, replaced or is older than a minute. Or this server has no such address */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInRequest"];
+            };
+        };
+        responses: {
+            /** @description You can sign in with them from now on */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            /** @description Something in the request isn't allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This server has no such address */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The account has a password already, or the email belongs to another account */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

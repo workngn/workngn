@@ -18,6 +18,7 @@ var public = map[string]bool{
 	"GET /api/v1/health":               true,
 	"POST /api/v1/accounts":            true,
 	"POST /api/v1/session":             true,
+	"POST /api/v1/one-time-sign-in":    true,
 	"DELETE /api/v1/session":           true,
 	"POST /api/v1/invitations/look-up": true, // new people open the link before they have an account
 	"POST /api/v1/password-resets":     true, // people who forgot their password can't sign in

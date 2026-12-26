@@ -17,17 +17,24 @@ import { ChoosePassword, ForgotPassword } from "./ResetPages";
 import { remembered } from "./remembered";
 import { SignedIn } from "./SignedIn";
 import { SignedOutNote } from "./SignedOutNote";
-import { Entrance, SetupLinkEnded, SignIn, SignUp } from "./SignInPages";
+import {
+  Entrance,
+  OpensInApp,
+  SetupLinkEnded,
+  SignIn,
+  SignUp,
+} from "./SignInPages";
 import {
   type Account,
   createSession,
   nextState,
   type SessionState,
+  takeOneTimeCode,
 } from "./session";
 import { onLateSave, type Unsaved } from "./unsaved";
 import { useAnswer } from "./useAnswer";
 
-const session = createSession(window.location.origin);
+const session = createSession(window.location.origin, fetch, takeOneTimeCode());
 const signedOut: SessionState = { kind: "signed-out" };
 const isProblem = (state: SessionState) => state.kind === "problem";
 
@@ -155,12 +162,20 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
       <Routes>
         <Route
           path="/sign-in"
-          element={<SignIn session={session} onDone={onDone} notice={notice} />}
+          element={
+            state.opensInApp ? (
+              <OpensInApp />
+            ) : (
+              <SignIn session={session} onDone={onDone} notice={notice} />
+            )
+          }
         />
         <Route
           path="/sign-up"
           element={
-            setupCode && !state.empty ? (
+            state.opensInApp ? (
+              <OpensInApp />
+            ) : setupCode && !state.empty ? (
               <SetupLinkEnded onLeave={forgetSetupCode} />
             ) : (
               <SignUp
@@ -186,7 +201,13 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
         />
         <Route
           path="*"
-          element={<Navigate to={entrance} state={{ from }} replace />}
+          element={
+            state.opensInApp ? (
+              <OpensInApp />
+            ) : (
+              <Navigate to={entrance} state={{ from }} replace />
+            )
+          }
         />
       </Routes>
     );
@@ -200,6 +221,13 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
       unsaved={unsaved.of(state.account.id)}
       onSessionEnded={onSessionEnded}
       onSignedOut={onSignedOut}
+      onChanged={(account) =>
+        setState((old) =>
+          old?.kind === "signed-in" && old.account.id === account.id
+            ? { kind: "signed-in", account }
+            : old,
+        )
+      }
     />
   );
 }

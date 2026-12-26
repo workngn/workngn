@@ -40,7 +40,7 @@ type InvalidError struct{ Message string }
 
 func (e InvalidError) Error() string { return e.Message }
 
-// Account is a person who can sign in.
+// Account is a person who can sign in. Email is empty while they have only a name, see here.go.
 type Account struct{ ID, Name, Email string }
 
 // Service does the work. Create it with New.
@@ -48,6 +48,7 @@ type Service struct {
 	db         *pgxpool.Pool
 	openSignUp bool
 	setupHash  []byte // of the code that the first person needs. nil if they need none
+	here       *here  // nil unless the app on the same computer started this server
 
 	mail        Sender // nil if this server can't send email
 	publicURL   string
@@ -193,7 +194,7 @@ func (s *Service) SignIn(ctx context.Context, email, password, address string) (
 // renewed is true once a day: the browser should then keep its cookie for longer too.
 func (s *Service) SignedIn(ctx context.Context, code string) (account Account, renewed bool, err error) {
 	err = s.db.QueryRow(ctx, `
-		SELECT u.id::text, u.name, u.email, s.last_used_at < now() - interval '1 day'
+		SELECT u.id::text, u.name, coalesce(u.email, ''), s.last_used_at < now() - interval '1 day'
 		FROM sessions AS s JOIN users AS u ON u.id = s.user_id
 		WHERE s.code_hash = $1 AND s.last_used_at > $2`, hashCode(code), time.Now().Add(-SessionLength)).
 		Scan(&account.ID, &account.Name, &account.Email, &renewed)
@@ -296,12 +297,14 @@ func SetupLink(pageAddress, code string) string {
 }
 
 // CheckAnyAccount returns ErrNoAccountYet or ErrSetupCodeNeeded on a new server. Then the page starts
-// with creating an account.
+// with creating an account. It's ErrOpensInApp if only the app can do that.
 func (s *Service) CheckAnyAccount(ctx context.Context) error {
 	someone, err := anyAccount(ctx, s.db)
 	switch {
 	case err != nil || someone:
 		return err
+	case s.here != nil:
+		return ErrOpensInApp
 	case s.setupHash != nil:
 		return ErrSetupCodeNeeded
 	}
@@ -343,13 +346,20 @@ const (
 var errInvalidEmail = InvalidError{"That isn't a valid email address."}
 
 func checkDetails(name, email, password string) error {
-	switch {
-	case name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, unicode.IsControl) || !names.Visible(name):
-		return InvalidError{"The name needs a visible character, and at most 80 in all."}
-	case !validEmail(email):
+	if err := checkName(name); err != nil {
+		return err
+	}
+	if !validEmail(email) {
 		return errInvalidEmail
 	}
 	return checkPassword(password)
+}
+
+func checkName(name string) error {
+	if name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, unicode.IsControl) || !names.Visible(name) {
+		return InvalidError{"The name needs a visible character, and at most 80 in all."}
+	}
+	return nil
 }
 
 func checkPassword(password string) error {

@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { useLocation } from "react-router";
+import { Link, useLocation } from "react-router";
 import { Button, Icon, PersonSign, Question } from "./design";
 import { UnsentContext } from "./SafetyNet";
 import type { Account } from "./session";
@@ -77,7 +77,7 @@ export function AccountMenu(props: {
         <PersonSign name={account.name} />
         <span className="account-name">
           <strong>{account.name}</strong>
-          <span>{account.email}</span>
+          <span>{account.email || "Only on this computer"}</span>
         </span>
         <span className="w-hidden-text">, your account</span>
         <Icon name="opens" size={12} />
@@ -88,14 +88,24 @@ export function AccountMenu(props: {
           <>
             <ThemePicker />
             {props.own}
-            <SignOut
-              signingOut={props.signingOut}
-              onSignOut={props.onSignOut}
-              onStay={() => {
-                setOpen(false);
-                button.current?.focus();
-              }}
-            />
+            {account.email ? (
+              <SignOut
+                signingOut={props.signingOut}
+                onSignOut={props.onSignOut}
+                onStay={() => {
+                  setOpen(false);
+                  button.current?.focus();
+                }}
+              />
+            ) : (
+              // Without a password, they couldn't sign in again by hand.
+              <p className="only-name">
+                Only the app on this computer opens your account.{" "}
+                <Link to="/password" className="only-name-link">
+                  Add an email and a password
+                </Link>
+              </p>
+            )}
             <About />
           </>
         )}

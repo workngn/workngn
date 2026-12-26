@@ -90,6 +90,7 @@ const forEveryone = [
   "GET /me",
   "POST /session",
   "POST /accounts",
+  "POST /one-time-sign-in",
   "POST /password-resets",
   "POST /password-resets/use",
   "POST /invitations/look-up",

@@ -133,6 +133,19 @@ export function SignUp(props: SignUpProps) {
   );
 }
 
+/** On somebody's own computer, while no account has a password. The app gets a new sign-in at each start. */
+export function OpensInApp() {
+  return (
+    <Entrance title="Open Workngn in the app">
+      <p>
+        No account here has a password yet, so nobody can sign in on this page.
+        The Workngn app on this computer opens it.
+      </p>
+      <p>If you see this in the app, quit the app and open it again.</p>
+    </Entrance>
+  );
+}
+
 /** What the link for the first account shows once somebody has an account. */
 export function SetupLinkEnded({ onLeave }: { onLeave: () => void }) {
   return (

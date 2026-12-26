@@ -100,6 +100,18 @@ func TestNamesCannotFakeTheQuestion(t *testing.T) {
 	}
 }
 
+func TestAnAccountWithOnlyANameHasNoEmailToCheck(t *testing.T) {
+	t.Parallel()
+	w := newSession(t)
+	w.enter(&api.PairingPerson{Name: "Ana", WorkspaceName: "Acme"})
+	w.waitFor(yesPrompt)
+	w.keyboard.Close()
+	w.expectNothing(errRefused)
+	if !strings.Contains(w.text(), "    Email:      none\n") || !strings.Contains(w.text(), "Say no if this isn't you.") {
+		t.Errorf("%q", w.text())
+	}
+}
+
 func TestCtrlC(t *testing.T) {
 	t.Parallel()
 	for _, moment := range []string{"BKTM-WRZD", yesPrompt} {

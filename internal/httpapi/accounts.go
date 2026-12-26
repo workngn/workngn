@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -114,29 +115,43 @@ func (s server) GetMe(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, err)
 		return
 	}
-	if account, ok := s.signedIn(w, r); ok {
-		writeAccount(w, http.StatusOK, account)
+	account, err := s.whoAsks(w, r)
+	if errors.Is(err, accounts.ErrNotSignedIn) {
+		err = cmp.Or(s.accounts.CheckByHand(r.Context()), err)
 	}
+	if err != nil {
+		writeProblem(w, err)
+		return
+	}
+	writeAccount(w, http.StatusOK, account)
 }
 
 // signedIn returns who sent the request. If nobody is signed in, it answers the request itself.
 // The tabs of a browser share one cookie. So when someone else signs in in one tab, another tab can still
 // show the person before. What that page sends must not count as the new person's, so it says who it is from.
 func (s server) signedIn(w http.ResponseWriter, r *http.Request) (accounts.Account, bool) {
-	code := sessionCode(r)
-	account, renewed, err := s.accounts.SignedIn(r.Context(), code)
+	account, err := s.whoAsks(w, r)
 	if err != nil {
 		writeProblem(w, err)
 		return accounts.Account{}, false
 	}
+	return account, true
+}
+
+// whoAsks is signedIn for whoever answers the request themselves if nobody is signed in.
+func (s server) whoAsks(w http.ResponseWriter, r *http.Request) (accounts.Account, error) {
+	code := sessionCode(r)
+	account, renewed, err := s.accounts.SignedIn(r.Context(), code)
+	if err != nil {
+		return accounts.Account{}, err
+	}
 	if !isPageOf(account, r.Header.Get(accountHeader)) {
-		writeProblem(w, accounts.ErrNotSignedIn)
-		return accounts.Account{}, false
+		return accounts.Account{}, accounts.ErrNotSignedIn
 	}
 	if renewed {
 		keepSession(w, r, code)
 	}
-	return account, true
+	return account, nil
 }
 
 // isPageOf says whether a request comes from this person's page. "from" is the account ID that the page gave.
@@ -226,6 +241,14 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusNotFound, api.ResetLinkEnded, "This reset link doesn't work any more. Ask for a new one.")
 	case errors.Is(err, accounts.ErrNotSignedIn):
 		reply(http.StatusUnauthorized, api.NotSignedIn, "You were signed out.")
+	case errors.Is(err, accounts.ErrNotHere):
+		reply(http.StatusNotFound, api.NotFound, noAddress)
+	case errors.Is(err, accounts.ErrOneTimeCodeEnded):
+		reply(http.StatusNotFound, api.CodeEnded, "This sign-in doesn't work any more. Quit the Workngn app and open it again.")
+	case errors.Is(err, accounts.ErrOpensInApp):
+		reply(http.StatusUnauthorized, api.OpensInApp, "The Workngn app on this computer opens this account.")
+	case errors.Is(err, accounts.ErrHasPassword):
+		reply(http.StatusConflict, api.HasPassword, "This account has an email address and a password already. Reload the page.")
 	case errors.Is(err, accounts.ErrNoAccountYet):
 		reply(http.StatusUnauthorized, api.NoAccountYet, "Nobody has an account here yet.")
 	case errors.Is(err, accounts.ErrSetupCodeNeeded):

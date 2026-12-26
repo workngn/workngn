@@ -65,7 +65,7 @@ func LockSignIn(ctx context.Context, tx pgx.Tx, code string) (Account, error) {
 		return Account{}, fmt.Errorf("lock session: %w", err)
 	}
 	account := Account{ID: userID}
-	if err := tx.QueryRow(ctx, "SELECT name, email FROM users WHERE id = $1", userID).Scan(&account.Name, &account.Email); err != nil {
+	if err := tx.QueryRow(ctx, "SELECT name, coalesce(email, '') FROM users WHERE id = $1", userID).Scan(&account.Name, &account.Email); err != nil {
 		return Account{}, fmt.Errorf("read account: %w", err)
 	}
 	return account, nil

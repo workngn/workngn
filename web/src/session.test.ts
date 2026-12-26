@@ -42,6 +42,40 @@ test("who is signed in", async () => {
   });
 });
 
+test("the app signs in with its one-time code, once", async () => {
+  const sent: string[] = [];
+  let refuse = false;
+  const asked = async (request: Request) => {
+    sent.push(new URL(request.url).pathname);
+    if (sent.length === 1) throw new TypeError("failed");
+    return refuse
+      ? server(404, problem("code_ended", "Too late."))(request)
+      : server(200, { ...ana, email: "" })(request);
+  };
+  const app = createSession(url, asked as typeof fetch, "secret");
+  expect((await app.load()).kind).toBe("problem"); // nothing arrived, so it's sent again
+  const both = await Promise.all([app.load(), app.load()]);
+  const signedIn = { kind: "signed-in", account: { ...ana, email: "" } };
+  expect(both).toEqual([signedIn, signedIn]);
+  await app.load();
+  const open = "/api/v1/one-time-sign-in";
+  expect(sent).toEqual([open, open, "/api/v1/me"]);
+
+  sent.length = 1;
+  refuse = true;
+  const late = createSession(url, asked as typeof fetch, "old");
+  await late.load();
+  expect(sent.slice(1)).toEqual([open, "/api/v1/me"]);
+});
+
+test("only the app can open an account without a password", async () => {
+  const inApp = { kind: "signed-out", opensInApp: true } as const;
+  const reply = server(401, problem("opens_in_app", "In the app."));
+  expect(await session(reply).load()).toEqual(inApp);
+  // Nobody is told to sign in again, because they can't.
+  expect(nextState({ kind: "signed-in", account: ana }, inApp)).toEqual(inApp);
+});
+
 test.each([
   ["a server error", server(500, problem("server_error", "Oops."))],
   ["a proxy's error page", server(502, "<h1>Bad gateway</h1>")],

@@ -24,6 +24,7 @@ import { JoinAsMyself } from "./JoinPages";
 import { KeptText } from "./KeptText";
 import { NotLoaded } from "./NotLoaded";
 import { openLeftOutboxes } from "./openOutbox";
+import { PasswordPage } from "./PasswordPage";
 import { Home, NotFound } from "./pages";
 import { HomeSwitcher } from "./QuickSwitcher";
 import { remembered } from "./remembered";
@@ -44,6 +45,7 @@ type Props = {
   unsaved: Own;
   onSessionEnded: (accountId: string) => void; // the server says so
   onSignedOut: (accountId: string, refused: boolean) => void; // the person chose to
+  onChanged: (account: Account) => void;
 };
 
 const isProblem = (result: ListResult) => !result.ok;
@@ -220,6 +222,18 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
             account={account}
             onSessionEnded={onSessionEnded}
             onJoined={(joined) => saveAndOpen(joined, firstPage(joined))}
+          />,
+        )}
+      />
+      <Route
+        path="/password"
+        element={frame(
+          null,
+          <PasswordPage
+            account={account}
+            session={session}
+            onAdded={props.onChanged}
+            onSessionEnded={onSessionEnded}
           />,
         )}
       />

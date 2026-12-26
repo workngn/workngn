@@ -38,6 +38,8 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
+const noAddress = "This address doesn't exist."
+
 type server struct {
 	db         Pinger
 	accounts   *accounts.Service
@@ -87,7 +89,7 @@ func (s server) handler() http.Handler {
 	mux := http.NewServeMux()
 	// Also for a known address with the wrong method. Without this, the answer would be plain text.
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusNotFound, api.Problem{Code: api.NotFound, Message: "This address doesn't exist."})
+		writeJSON(w, http.StatusNotFound, api.Problem{Code: api.NotFound, Message: noAddress})
 	})
 	routes := api.HandlerFromMux(s, mux)
 	checked := http.NewCrossOriginProtection().Handler(s.chooseSession(s.guardWorkspaces(routes)))
