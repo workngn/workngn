@@ -31,7 +31,9 @@ type Props = {
   onEarlier: () => void;
   earlierLabel: string;
   /** What to say if there is nothing yet, such as how to start. */
-  empty?: string;
+  empty?: ReactNode;
+  /** What to do then. */
+  emptyAction?: ReactNode;
   /** What comes before the list. Its day isn't repeated above the first message. */
   after?: Message;
   /** The number of the first new message. A line above it says so. */
@@ -110,6 +112,7 @@ export function MessageList(props: Props) {
         <EmptyState
           title="No messages yet"
           picture={<Scene name="two-chairs" size="small" />}
+          action={props.emptyAction}
         >
           {props.empty}
         </EmptyState>

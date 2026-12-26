@@ -155,6 +155,43 @@ test("only the people in a private channel see it", async ({ open }) => {
   await expect(bo.page.getByText("One", { exact: true })).toHaveCount(0);
 });
 
+test("a new private channel says that nobody else is in it, and leads to adding people", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const alone = page.getByText("Only you are in this channel.");
+  const usual = page.getByText("The first one can be a question");
+  await createChannel(ana, "news", false);
+  await expect(usual).toBeVisible();
+  await expect(alone).toHaveCount(0);
+
+  await createChannel(ana, "plans", true);
+  await expect(alone).toBeVisible();
+  await expect(usual).toHaveCount(0);
+  await page.getByRole("link", { name: "Add people" }).click();
+  const people = peopleOf(ana, "plans");
+  await people.add("Bo");
+  await expect(people.person("Bo")).toBeVisible();
+  await expect(alone).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Add people" })).toHaveCount(0);
+});
+
+test("whoever is alone in the workspace isn't sent to add people", async ({
+  open,
+}) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await createChannel(ana, "plans", true);
+  await expect(
+    ana.page.getByText("The first one can be a question"),
+  ).toBeVisible();
+  await expect(ana.page.getByRole("link", { name: "Add people" })).toHaveCount(
+    0,
+  );
+});
+
 for (const change of ["archive", "remove"]) {
   test(`Bo can copy an unfinished message after a channel change (${change})`, async ({
     open,

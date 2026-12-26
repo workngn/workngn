@@ -40,6 +40,10 @@ type Props = {
   onNew?: (fresh: Fresh | undefined) => void;
   /** The message to show. */
   goTo?: GoTo | undefined;
+  /** For an empty channel that nobody else is in. It leads to adding people. */
+  addPeople?: ReactNode;
+  /** Until the page knows that, an empty channel says nothing. Else its words would change at once. */
+  peopleUnknown?: boolean;
   /** What is below the messages, such as the box to write in. */
   children: ReactNode;
 };
@@ -151,8 +155,13 @@ export function ChannelMessages(props: Props) {
           empty={
             props.readOnly
               ? "There is nothing to read here."
-              : "The first one can be a question, a problem or a plan."
+              : props.peopleUnknown
+                ? undefined
+                : props.addPeople
+                  ? "Only you are in this channel. Nobody else can read it until you add them."
+                  : "The first one can be a question, a problem or a plan."
           }
+          emptyAction={props.addPeople}
           list={list}
           newFrom={newFrom}
           row={(message, follows) => (
