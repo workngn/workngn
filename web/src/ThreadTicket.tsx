@@ -45,11 +45,13 @@ import {
   takesTickets,
   titleFrom,
 } from "./threadTickets";
-import type {
-  Choices,
-  ThreadPlace,
-  ThreadTicketResult,
-  Tickets,
+import {
+  type Choices,
+  sameText,
+  type ThreadPlace,
+  type ThreadTicketResult,
+  type Ticket,
+  type Tickets,
 } from "./tickets";
 import { ticketNumber, ticketPath, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
@@ -86,6 +88,14 @@ export type TicketHelp = Pick<
 >;
 
 const isProblem = (result: ThreadTicketResult) => !result.ok;
+
+function savedText(ticket: Ticket | undefined, draft: Unfinished) {
+  return (
+    ticket?.id === draft.id &&
+    sameText(ticket.title, draft.title) &&
+    sameText(ticket.description ?? "", draft.drafted?.description ?? "")
+  );
+}
 
 /**
  * The ticket of a thread, or a way to create one, for the top of its panel. What there is
@@ -126,6 +136,9 @@ export function useThreadTicket(props: Props): {
       }),
     [live, reload],
   );
+  const kept = useSyncExternalStore(drafts.subscribe, () =>
+    drafts.ticket(messageId),
+  );
   const view = useSyncExternalStore(drafts.subscribe, () =>
     drafts.of(messageId),
   );
@@ -162,10 +175,10 @@ export function useThreadTicket(props: Props): {
 
   // Without an answer there's nothing to offer. The thread itself says if the server is away.
   if (!result?.ok) return {};
-  if (result.ticket) {
+  if (result.taken) {
     const { ticket } = result;
-    const project = projects?.find((one) => one.id === ticket.projectId);
-    const line = (
+    const project = projects?.find((one) => one.id === ticket?.projectId);
+    const line = ticket ? (
       <p className="thread-ticket">
         Ticket:{" "}
         <Link
@@ -176,20 +189,43 @@ export function useThreadTicket(props: Props): {
           <bdi>{titleOf(ticket)}</bdi>
         </Link>
       </p>
+    ) : (
+      <p className="thread-ticket">This thread already has a ticket.</p>
     );
-    return { ticket: line };
-  }
-  if (result.taken)
+    if (!kept || savedText(ticket, kept)) return { ticket: line };
     return {
       ticket: (
-        <p className="thread-ticket">This thread already has a ticket.</p>
+        <>
+          {line}
+          <div className="thread-ticket">
+            <Note kind="problem">
+              This thread can only have one ticket. Copy any text you still need
+              from your draft.
+            </Note>
+            <Field label="Title" readOnly value={kept.title} />
+            {kept.drafted && (
+              <LongField
+                label="Description"
+                readOnly
+                rows={8}
+                value={kept.drafted.description}
+              />
+            )}
+            <Discard
+              label="Discard draft"
+              question="Discard your ticket draft?"
+              keep="Keep draft"
+              onDiscard={() => drafts.forget(messageId)}
+            />
+          </div>
+        </>
       ),
     };
+  }
 
   if (!first || first.deleted || !projects) return {};
   const fitting = fittingProjects(projects, props.channels, channelId);
   if (!from || !takesTickets(props.channels, channelId)) return {};
-  const kept = drafts.ticket(messageId);
   const typed = kept ?? {
     id: newId(),
     title: titleFrom(first),
@@ -339,7 +375,9 @@ export function useThreadTicket(props: Props): {
             props.thread,
           );
           if (saved.ok) {
-            drafts.forget(messageId);
+            const latest = drafts.ticket(messageId);
+            if (latest && savedText(saved.ticket, latest))
+              drafts.forget(messageId);
             setResult(() => ({ ok: true, taken: true, ticket: saved.ticket }));
             close();
             return undefined;
