@@ -328,3 +328,52 @@ test("a server that answers with an error isn't a lost connection", async ({
   await expect(main.getByText("Runs can't be shown")).toBeVisible();
   await expect(work(bo)).toHaveCount(0);
 });
+
+test("an open ticket keeps an answer and catches up when an agent finishes offline", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const laptop = newRunner();
+  const { ana, bo } = await agentTeam(
+    (name) => open(name, { cable: name === "Ana" }),
+    laptop,
+  );
+  laptop.letAgentAsk();
+  await laptop.run();
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  const runs = work(ana);
+  const slow = { timeout: 30_000 };
+  await expect(runs).toContainText("Needs you", slow);
+  await runs.getByRole("radio", { name: "Another answer" }).check();
+  const answer = runs.getByRole("textbox");
+  await answer.fill("Keep the newest");
+  await ana.loseConnection("now", false);
+  await expect(runs).toContainText("It was waiting for an answer.");
+  await expect(answer).toHaveValue("Keep the newest");
+  await ana.getConnectionBack();
+  await expect(runs).not.toContainText("There may be newer runs.");
+  await expect(answer).toHaveValue("Keep the newest");
+  await ana.button("Answer Claude").click();
+
+  await expect(runs).toContainText("It works on this ticket now.", slow);
+  await goTo(bo, path(ana));
+  await expect(work(bo)).toContainText("It works on this ticket now.");
+  const duration = /for (less than )?\d+ (min|h)/;
+  await expect(runs).toContainText(duration);
+  await ana.loseConnection("now", false);
+  await expect(runs).toContainText(/As it was at the last contact, .+\./);
+  await expect(runs.getByText("Unknown", { exact: true })).toBeVisible();
+  await expect(runs).toContainText("It was working on this ticket.");
+  await expect(runs).not.toContainText(
+    /Working|It works on this ticket now|it works now/,
+  );
+  await expect(runs).not.toContainText(duration);
+  laptop.letAgentFinish();
+  await expect(work(bo)).toContainText("Finished", slow);
+  await expect(runs).toContainText("Unknown");
+  await ana.getConnectionBack();
+  await expect(runs).toContainText("Finished");
+  await expect(runs).not.toContainText("There may be newer runs.");
+});

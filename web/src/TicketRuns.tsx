@@ -62,6 +62,7 @@ import type {
 import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useKept } from "./useKept";
+import { useRunConnection } from "./useRunConnection";
 import { workWords } from "./workWords";
 
 const isProblem = (result: { ok: boolean }) => !result.ok;
@@ -143,6 +144,12 @@ export function TicketRuns(props: Props) {
     useKept(`ticket/${ticketId}#runs`, needs),
   );
   const old = since !== undefined;
+  // Only a copy from an earlier visit hides the forms.
+  const lost = useRunConnection(
+    !old && result?.ok && result.runs.some(isActive) ? result.runs : undefined,
+    reload,
+  );
+  const lastContact = since ?? lost;
   useEffect(
     () =>
       live.subscribe((news) => {
@@ -172,9 +179,15 @@ export function TicketRuns(props: Props) {
     if (loaded) linked.current?.focus();
   }, [loaded, visit]);
   const list = useRef<HTMLOListElement>(null);
-  const news = useStateNews(result?.ok ? stateNews(result.runs[0]) : undefined);
+  const news = useStateNews(
+    result?.ok
+      ? stateNews(result.runs[0], lastContact !== undefined)
+      : undefined,
+  );
   const works =
-    !old && result?.ok && result.runs.some((run) => run.state === "working");
+    lastContact === undefined &&
+    result?.ok &&
+    result.runs.some((run) => run.state === "working");
   const now = useNow(works === true);
   // It must be there before the first run starts. Otherwise a screen reader doesn't say it.
   const spoken = (
@@ -199,9 +212,9 @@ export function TicketRuns(props: Props) {
     <section aria-labelledby="ticket-runs">
       {spoken}
       <h2 id="ticket-runs">Work by agents</h2>
-      {old && (
+      {lastContact !== undefined && (
         <p className="w-run-more">
-          {`As it was at the last contact, ${sentWhen(new Date(since))}. There may be newer runs.`}
+          {`As it was at the last contact, ${sentWhen(new Date(lastContact))}. There may be newer runs.`}
         </p>
       )}
       {(total || result.runs.some((run) => run.cost)) && (
@@ -214,7 +227,7 @@ export function TicketRuns(props: Props) {
         <ol className="ticket-runs" ref={list}>
           {result.runs.map((run, index) => {
             const agent = agents.find((one) => one.id === run.agent.id);
-            const unknown = old && isActive(run); // what it does now
+            const unknown = lastContact !== undefined && isActive(run);
             const isLinked = hash === `#${runAnchor(run.number)}`;
             return (
               <li
@@ -357,8 +370,10 @@ function useStateNews(now: string | undefined): string {
   return news;
 }
 
-const stateNews = (run: Run | undefined) =>
-  run ? `Run ${run.number} by ${run.agent.name}: ${stateWords[run.state]}` : "";
+const stateNews = (run: Run | undefined, stale: boolean) =>
+  run
+    ? `Run ${run.number} by ${run.agent.name}: ${stale && isActive(run) ? "Unknown" : stateWords[run.state]}`
+    : "";
 
 /** What people sent to the agent while it worked, and whether it has it. */
 function Messages(props: {
