@@ -15,6 +15,7 @@ import { InvitePeople } from "./InvitePeople";
 import type { Live } from "./live";
 import {
   createMembers,
+  inviteHint,
   type MemberList,
   type Members,
   onlyOwner,
@@ -125,6 +126,9 @@ export function MembersPage(props: Props) {
       )}
       {members.length > 0 && (
         <Card>
+          {workspace.role === "member" && (
+            <p className="quiet">{inviteHint(members)}</p>
+          )}
           <ul className="rows members">
             {members.map((person) => (
               <PersonRow

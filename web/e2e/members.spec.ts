@@ -2,6 +2,30 @@ import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
 import { tabKey } from "./keys";
 
+test("members see who can invite people as owners change", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  for (const name of ["Cy", "Dan"]) {
+    const person = await open(name);
+    await person.joinWith(await ana.createInviteLink(), "Acme");
+  }
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  await bo.page.getByRole("link", { name: "Members" }).click();
+  const hint = bo.page.getByText(/can invite people and change roles\./);
+  await expect(hint).toHaveText("Ana can invite people and change roles.");
+  await expect(ana.button("Make owner Cy")).toBeVisible();
+  await expect(
+    ana.page.getByText(/can invite people and change roles\./),
+  ).toHaveCount(0);
+  await ana.button("Make owner Cy").click();
+  await expect(hint).toHaveText(
+    "Ana and Cy can invite people and change roles.",
+  );
+  await ana.button("Make owner Dan").click();
+  await expect(hint).toHaveText(
+    "The owners can invite people and change roles.",
+  );
+});
+
 test("nothing covers a new invite link", { tag: "@webkit" }, async ({
   open,
 }) => {
