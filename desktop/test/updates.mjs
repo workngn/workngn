@@ -470,7 +470,8 @@ test("a full disk keeps the app as it was, and it doesn't try again and again", 
     assert.equal(visits("/file"), 0);
   } finally {
     await stop();
-    execFileSync("hdiutil", ["detach", "-force", disk], quiet);
+    const eject = fileURLToPath(new URL("../eject.sh", import.meta.url));
+    execFileSync(eject, [disk], { stdio: "inherit" });
   }
 });
 
