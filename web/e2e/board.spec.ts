@@ -523,6 +523,8 @@ test("the project head stays in place and keeps unfinished settings", {
     await board.focus();
     const positions = () =>
       Promise.all([board, list, settings].map((item) => item.boundingBox()));
+    // The settings are taller than the window, and typing in them has scrolled the page.
+    await page.evaluate(() => window.scrollTo(0, 0));
     const before = await positions();
     for (const link of [board, list]) {
       await link.press("Enter");

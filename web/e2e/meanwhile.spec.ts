@@ -231,7 +231,12 @@ test("two people change a project, and a late answer brings nothing back", async
   const inMenu = ways(ana, "Projects");
   await expect(inMenu.getByRole("link", { name: "PAY Till" })).toBeVisible();
   letGo();
-  await expect(ana.page.getByText("The changes are saved.")).toBeVisible();
+  await expect(
+    ana.page.getByText(
+      "You saved Cash desk (PAY). The project is now Till (PAY).",
+    ),
+  ).toBeVisible();
+  await expect(ana.page.getByText("The changes are saved.")).toHaveCount(0);
   await expect(ana.heading("Till")).toBeVisible();
   await expect(inMenu.getByRole("link", { name: "PAY Till" })).toBeVisible();
 });

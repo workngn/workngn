@@ -15,6 +15,37 @@ const see = (person: Person, name: string) =>
     exact: true,
   });
 
+test("project settings say who sees a change, and what somebody else did to the same label", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  await settings(ana).click();
+  await expect(main(ana)).toContainText(
+    "Everyone who can see the home channel sees a new name or prefix.",
+  );
+  await ana.button("New label").click();
+  await ana.page.getByLabel("Name of the new label").fill("Bug");
+  await ana.button("Add label").click();
+  await ana.button("Change the label Bug").click();
+  await expect(main(ana)).toContainText(
+    "The change shows on every ticket with this label, for everyone.",
+  );
+  const name = ana.page.getByLabel("Name of the label");
+  await name.fill("Fix");
+  await ana.button("Pink").click();
+  await expect(main(ana)).not.toContainText("Someone else"); // only her own words differ
+  await openProject(bo);
+  await settings(bo).click();
+  await bo.button("Change the label Bug").click();
+  await bo.page.getByLabel("Name of the label").fill("Defect");
+  await bo.button("Purple").click();
+  await bo.button("Save label").click();
+  await expect(main(ana)).toContainText("It's now Defect (purple).");
+  await expect(name).toHaveValue("Fix");
+  await expect(ana.button("Pink")).toHaveAttribute("aria-pressed", "true");
+});
+
 async function many(ana: Person) {
   await startProject(ana);
   const project = new URL(ana.page.url()).pathname.split("/").pop();
