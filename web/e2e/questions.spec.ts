@@ -376,8 +376,13 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   await expect(card(ana)).toContainText("unusual letters");
   await expect(card(ana)).toContainText("the files as they are at that moment");
   await expect(card(ana)).toContainText("can change the scripts");
+  await expect(work(ana)).toContainText("Needs you");
   await bo.page.reload();
   await expect(main(bo)).toContainText("Only Ana can decide this until");
+  await expect(work(bo)).toContainText("Waiting");
+  await expect(work(bo)).not.toContainText("Needs you");
+  await expect(work(bo)).toContainText("Why, says Claude");
+  await expect(work(bo)).toContainText("To see whether it works.");
   await expect(bo.button("Allow once")).toHaveCount(0);
   await ana.page.setViewportSize({ width: 375, height: 800 });
   await fits(ana);

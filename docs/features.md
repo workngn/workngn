@@ -224,7 +224,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 ## 6. Tickets
 
 **Projects (F3.1)**
-- A project has a name, a unique prefix of 2 to 6 letters and a home channel. The prefix can't change once a ticket exists.
+- A project has a name, a home channel and a prefix of 2 to 6 letters from A to Z, unique in the workspace. The prefix can't change once a ticket exists.
 - While the project's home channel is archived, you can only read its tickets and labels. Its tickets don't appear in **My work**.
 
 **Tickets (F3.2)**
@@ -240,13 +240,14 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | Labels | Any number |
 
 - **Somebody who left** the workspace, or the private channel of a project: their open tickets stay assigned to them, so everyone sees who had the work. The ticket, the list, the board and the filter say "(left)" after the name, until somebody else gets the ticket or the person comes back. An archived agent keeps its open tickets in the same way, with "(archived)" after its name.
-- A ticket can move from any status to any other.
+- A ticket can move between any two statuses unless that would start a second run while one is still working or paused.
 - Tickets are cancelled, not deleted.
 - If two people edit the same title or description, the second is warned and shown both versions. The same goes for the name and prefix of a project, and the names of a channel and the workspace.
 
 **The ticket's thread (F3.3, F3.4)**
-- **Create ticket** on a thread in a channel suggests the first line of the message without its formatting as the title and links both ways. A thread in a public channel can join any public project. A thread in a private channel can join only a project whose home is that channel, so a private title never shows up in public. If the channel is home to one project, that project is preselected.
-- The thread stays where it is and becomes the ticket's thread. New tickets start in **Todo**.
+- **Create ticket** links the ticket and thread both ways and suggests the first line without formatting as the title. It drops leading mentions unless nothing else remains.
+- Archived channels are left out. A public thread can join any public project. A private thread can only join a project whose home is that channel. The page selects the only project at home there, or the only choice if none is at home there.
+- The thread stays where it is and becomes the ticket's thread. Tickets made this way start in **Todo**.
 - A ticket created from the board gets a new thread in the project's home channel, and starts in the column where it was created.
 - A thread can have only one ticket. Direct messages can't become tickets, because that could expose private messages.
 - Anyone who can see the thread's channel can see the ticket, unless the project's home channel has become private and they aren't in it. Everyone else can't see it on the board, in search or as a link.
@@ -258,22 +259,27 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Choose several labels to find tickets with any of them. You can also find tickets that nobody has.
 - The list starts with the newest ticket. It can also start with the oldest, or with the highest priority. The address keeps that too.
 - Done and Cancelled show the last 14 days unless expanded.
+- From a ticket, go to the previous or next one in the filtered list or board column.
+- Change priority in the list and labels too in **My work**. Unless an agent has the ticket, you can also change its status or give it to a person.
 - A label has a name of up to 30 characters and a color, and belongs to one project. Everyone who can see the project can add, change and delete its labels unless its home channel is archived. The history of a ticket keeps the name that a label had at the time. Deleting a label leaves a line on every ticket that had it.
 
 **History and links (F3.8, F3.9, F3.10)**
 - The ticket's history shows who changed what and when. Nobody can edit it. Moving a ticket within the same column leaves no entry in the history. For a description, the history says only that it changed. The old text isn't kept, so a password pasted by mistake can be removed.
-- A ticket can have sub-tickets one level deep, and can block, be blocked by or relate to others. Links that would form a loop are refused.
+- A ticket can have sub-tickets one level deep, and can block, be blocked by or relate to others. Blocking links that would form a loop are refused.
 - Find a ticket to link by number or words. For a new sub-ticket, you can use those words as its title, right on its parent's page.
-- Two tickets can be linked if the same people see both. Everyone who sees both can add and remove links. A sub-ticket belongs to the same project as its parent.
+- Anyone who sees both tickets can link them if both projects are open and the same people see both. They can remove the link from either open project. A sub-ticket belongs to the same project as its parent.
 - If one of them becomes private later, people who can't see it don't find it on the other one or in its history. If it blocks theirs, it says "Blocked by: A ticket you can't see", without a number or a title, and that someone in the project can help. Otherwise nobody would understand why nothing moves.
 - A link can be refused because of a ticket that the person can't see, for example if it would close a loop. The answer never names one.
 - Blocked tickets are marked on the board, in the list and on their own page, until every ticket that blocks them is done or cancelled. An agent won't start one until it's unblocked.
 - Writing `APP-12` in a message shows a live card to people with access, and plain text to others.
 
 **Finding work (F3.11, F3.12)**
-- **My work** lists the open tickets assigned to you, and the agent runs waiting for you. What waits for you stands above your tickets, and only for runs that you started: first the questions of agents, then runs that ended without a result, and then finished results, until someone accepts them, moves the ticket or takes it over. A command that needs a yes waits for the owner of the computer instead, whoever started the run. Tickets in progress or in review stand first, then Todo, then Backlog, each by priority.
+- **My work** lists runs waiting for you above your open tickets. Tickets assigned to you come in order of status, then priority. In progress and In review come first, then Todo, then Backlog.
+- For runs you started, questions come first, then runs that ended without a result, then results for review. They stay until someone answers, accepts, moves the ticket or takes it over. Approvals wait for the computer's owner instead. Within each group, higher priority comes first, then the longest wait.
+- If you lose use of the agent, only runs without a result stay, while the ticket is still in progress with that agent.
 - Search covers ticket numbers, titles and descriptions. Tickets stand above messages. `APP-12` and `app12` both put that ticket first. "Written by" is who created the ticket.
 - Whoever is given a ticket finds that in their inbox, unless they took it themselves. If it's taken back or given to someone else, the item goes. Once the ticket is done or cancelled, whoever did that, the item is done too.
+- Reopening a ticket clears the creator's inbox item about someone else finishing or cancelling it.
 
 ## 7. Agents
 
@@ -288,7 +294,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - An agent has a name of up to 80 characters, a computer, a coding tool, a model and up to 10,000 characters of standing instructions. Its sign shows its first letter, and it always carries an **Agent** label. It has no picture.
 - It belongs to the person who created it, who can move it to another of their own computers.
 - Everyone in the workspace can read its instructions and see who may use it.
-- An agent handles one run at a time, and further runs wait in order. While a run needs someone, the agent can do another one. A computer also works on one run at a time, for all its agents together: first those that got an answer, then the others in the order in which they were started. A ticket's priority doesn't change that. A waiting run says so.
+- An agent and its computer each work on one run at a time, and can take other work while a run needs someone. Runs ready to resume come first, then new work. Each group goes in order of arrival, whatever the ticket's priority. A waiting run says why.
 - Find agents by their name or their owner's. You can show only yours, those you can use or those that need a computer. An agent's page shows its owner what is still missing.
 - You can choose a default agent. It comes first when you give an unassigned ticket to an agent.
 - An archived agent takes no new work, and its history stays. Its owner can restore it.
@@ -301,14 +307,14 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - An agent can work on a ticket only if both the person starting it and the computer's owner can see that ticket.
 
 **Approved folders (F4.5)**
-- The computer's owner links a project to a Git folder and approves it with a command on the computer itself. Without this, runs for that project won't start. The page can only take an approval away.
+- The computer's owner links a project to a Git folder and approves it there, in the app or with a command. Until then, runs wait. The page can only take an approval away.
 - Approval warns that the project's own scripts and settings may run on the computer.
 
 **Starting a run (F4.6)**
-- A run starts when a ticket is in **Todo** and assigned to an agent, whichever happens last.
+- A run joins the queue when a ticket is in **Todo** and assigned to an agent, whichever happens last.
 - The person whose action starts it must be allowed to use the agent. Otherwise the change is refused with an explanation.
 - Assigning an agent to a **Backlog** ticket only prepares it. Nothing runs.
-- **Stop** ends a waiting run at once, and its ticket goes to Backlog. A working run ends as soon as its computer has stopped the agent. Everyone who may use the agent can press it.
+- Anyone who may use the agent can press **Stop**. Queued and paused runs end at once, but only a queued run sends its ticket to Backlog. A working run ends when the computer stops the agent.
 - Before you start a run, you see the agent, the time and cost limits and whose computer it will use, if known. Without your yes, nothing starts and the ticket stays as it was. If those details change before you say yes, you see the question again.
 - If the ticket has a result that nobody has accepted, the question says that the agent starts without it, and where it stays.
 - If the agent has no connected computer yet, its owner can choose one after you say yes. The run waits for that choice. Nobody needs to approve it again.
@@ -318,42 +324,46 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 | State | Meaning | Ticket status |
 |---|---|---|
-| Waiting | The agent is busy, the computer is offline or the ticket is blocked | Todo |
+| Waiting | Work hasn't begun, for example because the agent is busy, the computer is offline or the ticket is blocked | Todo |
+| Waiting | A paused run needs someone else or waits to resume | In progress |
 | Working | The agent is running | In progress |
-| Needs you | It has a question or needs an approval | In progress |
+| Needs you | You can answer the question or decide about the request | In progress |
 | Finished | A result is ready to review | In review |
 | Failed | It couldn't finish, and the reason is shown | In progress, marked "Needs attention" |
-| Stopped | A person or a limit stopped it | In progress, marked "Needs attention" |
+| Stopped | Someone pressed Stop before work began | Backlog |
+| Stopped | The project or agent was archived before work began | Todo |
+| Stopped | Work stopped after it began, for example at a limit | In progress, marked "Needs attention" if the same agent still has it |
 | Interrupted | The runner stops work after 4 minutes without the server. The server marks the run interrupted after 6 minutes without word from the runner, or if the runner crashes. | In progress, marked "Needs attention" |
 
-- Failed, stopped and interrupted runs never restart by themselves. **Retry** moves the ticket back to Todo, which starts a new run with a new copy. **Continue** goes on with the earlier work (F5.5).
+- If moving a ticket stops a run, the ticket keeps the status you chose.
+- Failed, stopped and interrupted runs never restart by themselves. For a ticket still in progress, **Retry** moves the ticket back to Todo, which starts a new run with a new copy. **Continue** goes on with the earlier work (F5.5).
 - When a project's home channel is archived, its waiting runs end, and working ones are asked to stop. Their work is saved first.
-- A waiting run ends as soon as its ticket leaves Todo. If someone stops it while it waits, the ticket goes to Backlog.
-- Moving the ticket to Done or Cancelled, or changing its assignee, stops its run after a confirmation. That holds for one run: if an agent begins just then, nothing changes, and the page asks about it. The same goes for the board, the ticket's page and an accepted suggestion.
+- A queued run ends as soon as its ticket leaves Todo.
+- The page asks before you stop a run by changing the assignee or moving the ticket to Backlog, In review, Done or Cancelled. Moving a queued run's ticket to In progress also stops it. If another run starts meanwhile, the page asks again. This holds on the board, on the ticket and for suggestions.
 
 **Working copy (F4.7)**
 - Each new attempt starts on its own Git branch and in its own folder. A follow-up uses the earlier branch and can reuse its folder. The person's own files are never touched.
 - The agent never pushes or merges.
-- The folder is removed 7 days after the ticket is Done or Cancelled. The branch is kept. A folder with work that is on no branch, or with files that a person changed there, stays. `workngn-runner copies` lists all folders and how much room they use, and with `--remove` it removes one. It asks before work goes that is on no branch.
+- After 7 days in Done or Cancelled, the computer removes the folder between runs if all the ticket's runs have ended. The branch is kept. A folder with work that is on no branch, or with files that a person changed there, stays. `workngn-runner copies` lists all folders and how much room they use, and with `--remove` it removes one. It asks before work goes that is on no branch.
 - The ticket names the branch. It warns about changed files that Git would start by itself, and says which files aren't on the branch. If the work couldn't be saved, it says on which computer it still is.
 
 **What the agent receives (F4.8, F4.10)**
 - Its standing instructions, the ticket, up to 40,000 characters of the thread and linked tickets that everyone who can see this ticket can see too. The first message and the newest replies that fit go along. Files in the thread aren't sent yet.
-- The project's own rules: for Claude Code the file `CLAUDE.md` in the project's top folder, or `AGENTS.md` if there is none. Codex and OpenCode get only `AGENTS.md`. The computer reads it as people committed it before the first run of the ticket, never from the open folder, and follows no link. At most 40,000 characters are sent, and known kinds of secrets are hidden. Like the ticket, it can't change our rules, permissions or limits.
+- The project's own rules: for Claude Code the file `CLAUDE.md` in the project's top folder, or `AGENTS.md` if there is none. Codex and OpenCode get only `AGENTS.md`. The computer reads it as people committed it before the first run of the ticket, never from the open folder, and follows no link. At most 40,000 characters are sent, and known kinds of secrets are hidden. Like the ticket, it can't change our rules, permissions or limits. If the rules can't be read or saved, the log says the agent went without them.
 - Of linked tickets, it gets the title and the description. Descriptions stop after 20,000 characters together, and at most 50 tickets are sent. If a linked ticket changes, or not everyone here can see it any more, its text goes away here too.
 - The ticket shows exactly what was sent.
-- What is written or edited after the person was asked to start isn't sent, unless someone steers the agent. If the title or description changed while the run waits, it doesn't start. To use the new text, stop the run and move the ticket to Todo again. The same is true if the agent moved to another computer.
+- Later edits and replies aren't sent unless someone steers the agent. If the title, description or agreed computer changes before work begins, the run waits. To use the change, stop the run and move the ticket to Todo again. A follow-up also waits if all chosen comments changed or disappeared.
 - If the original of a text is changed or deleted later, it isn't shown in "What the agent received" any more, because it could be a password. The page says that something was there, and whether it was changed or deleted.
 - Changing an agent's instructions leaves the copies in earlier runs as they were. The agent's owner can delete those copies from all earlier runs in one step, also of an archived agent, for example because of a password. Each run then says who did it and when, and shows everything else as before. It isn't possible while a run of the agent waits, works or needs someone. What the AI service and the agent's computer already got can't be taken back. What the agent wrote itself, such as its log or its summary, and backups can still repeat it.
 
 **Limits (F4.9, F4.13)**
 - By default, an agent can read and change files in its working copy and run the commands the owner has allowed. Anything else needs approval or is refused.
-- A run stops after 60 minutes of work or an estimated US$10, whichever comes first. The daily limit for all runs on a computer is US$50. A run starts only if the computer's per-run limit fits in what's left for the day. So new runs can wait even before you reach the daily limit. The computer's owner can change all three on the computer, up to 240 minutes, US$50 for a run and US$200 a day. The question before a start names the limits of that computer.
+- A run stops after 60 minutes of work or an estimated US$10, whichever comes first. The daily limit for all runs on a computer is US$50. A run starts only if the computer's per-run limit fits in what's left for the day. So new runs can wait even before you reach the daily limit. The computer's owner can change all three on the computer, up to 240 minutes, US$50 for a run and US$200 a day. The question before a start shows the limits for one run. If the cost stays unknown, the full allowance counts for that day.
 - Stopping keeps the work done so far.
 
 **Following along (F4.11, F4.12, F4.14)**
 - The log holds up to 10 MB per run. The ticket shows each step live: messages, files changed, commands and their output. Known secret formats are hidden, but this can't catch everything.
-- Workngn posts a line in the thread when the agent starts, needs someone, finishes, fails, or is stopped or interrupted. Comments by the agent itself are marked separately.
+- Once work begins, Workngn posts a line in the thread at the start, when the agent needs someone and when the run ends. It stays silent if the thread's channel is archived or some readers can't see the project. Comments by the agent itself are marked separately.
 - A short connection loss doesn't affect the run, and missing log entries are filled in afterwards.
 - The log and the text that was sent are deleted 90 days after the run. Its summary, state, time, cost and branch stay.
 
@@ -364,26 +374,27 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Changed files can be viewed side by side or inline, by everyone who can see the ticket. This is off until the computer's owner switches on **Show changes** for the project, on the computer itself. Until then, people see only the names of the files and the number of lines.
 - Known kinds of keys are hidden, and each hidden place is marked. Files that usually hold keys show only their names. This can't catch everything, and the page says so.
 - Mark files as read and go to the next unread file. The browser remembers which you read and where you were, until you sign out.
-- The changed lines are on the server for 90 days after the run, at most 5 MB for a run and 200 KB for a file. The computer's owner and workspace owners can delete them earlier. The branch stays on the computer.
-- Time and estimated cost appear on each run and are totalled on the ticket. If nobody knows what a run cost, the page says so and doesn't invent a number.
+- The changed lines are on the server for 90 days after the run, at most 5 MB for a run and 200 KB for a file. The list shows up to 500 files and says how many are missing. The computer's owner and workspace owners can delete them earlier. The branch stays on the computer.
+- Runs show working time and, once over, estimated cost or “cost unknown”. The ticket totals runs that worked and ended, giving a lower bound if only some costs are known.
 
 **Deciding (F5.3, F5.4, F5.5)**
 - The way to the changed lines stands first, above the summary. The log is open while the agent works and closes when it ends, unless the person has opened or closed it themselves.
 - Anyone who can see the ticket can read the result and comment. Accepting or sending back needs permission to use the agent.
-- You can edit or remove your own comments before they go to the agent.
-- **Accept result** moves the ticket to **Done** and shows the branch name and how to merge it. It doesn't merge anything, and says so. If files changed and the computer belongs to someone else, its owner is told. You can copy the commands to merge or push the branch for a pull request.
+- You can edit or remove your own comments before they go to the agent. A run can have up to 200 comments, with at most 10,000 characters each and 40,000 in all.
+- **Accept result** moves the ticket to **Done** and says that nothing was merged. If files changed, it names the branch and lets you copy commands to merge it or push it for a pull request. If the computer belongs to someone else, they get an inbox item about those files.
+- On a ticket in review you can accept the last finished result if it was saved, even if later attempts ended without a result.
 - With **Send back to** the agent, you can leave out individual comments, including comments on lines of code. You must send the agent at least one comment. It continues on the same branch and remembers its earlier work. If the memory is gone, it starts a new one with its earlier summary. If the branch is gone or the agent moved to another computer, the agent can only start from the beginning: with **Retry**, or after a finished run by moving the ticket to Todo.
-- After a failed, stopped or interrupted run, **Continue with** the agent does the same without a comment.
+- After a failed, stopped or interrupted run, **Continue with** the agent resumes saved work on the same computer without a comment.
 
 **Questions (F5.6)**
 - The agent can ask a question in the thread. A reply from someone allowed to use the agent, chosen as the answer, continues the run. An ordinary reply never does. Someone who may use the agent can also choose the reply of a person who may not.
-- While it waits, nothing runs on the computer, so it can also be switched off. The answer continues the same run, on the same branch, once the computer is online.
+- While this run waits, the computer can take other work or be switched off. The answer continues the same run on the same branch once the computer is online.
 - Waiting for an answer doesn't count towards the time limit. All parts of a run together stay within its limits for time and cost. If the computer's owner has lowered a limit meanwhile, the earlier parts count against the new one too. If nothing is left, the run stops, and the page says which limit it reached. After 24 hours without an answer, the run stops and can be continued later.
 - An answer never permits anything. The page says so, and warns against writing passwords.
-- An agent can ask at most 10 times in a run. It can suggest answers to choose from.
+- Questions and approval requests share a limit of 10 per run. A question can offer up to four answers.
 
 **Approvals (F5.7)**
-- An approval request shows the exact action. The computer's owner can allow it once, allow it for this run, or refuse it. Nobody else can, also no workspace owner. The agent's reason is marked as its own words.
+- A request shows the exact command and marks the agent's reason as its own words. Only the computer's owner can allow it once, allow it for this run or refuse it. Workspace owners have no extra rights here. If files changed, the request shows how many and links to saved changes.
 - **Allow once** is a step of its own: the agent runs that command one time, can't change files itself meanwhile, and then goes on with its work. **Allow for this run** ends with the run and doesn't count for a follow-up.
 - Only the computer's owner gets the request in their inbox, because only they can decide. It leaves there after a decision or when the time is over. With no answer after 30 minutes, it's refused and the agent is told. If a yes reaches the computer more than 24 hours after the request, it counts as a no.
 - This is off until the computer's owner switches on **Approve on the page** for the project, on the computer itself. Until then, a command that isn't permitted is simply refused. Switching it off also ends what was allowed for a run.
@@ -392,11 +403,11 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - A yes opens one command, inside the same protections. It never opens a folder, keys, pushing or a higher limit. Whether it may open a website isn't decided yet, so it doesn't.
 
 **Steering (F5.8)**
-- **Send to** followed by the agent's name sends a message from the ticket's thread while the agent works or waits for an answer. Ordinary replies never reach a working agent by themselves.
+- With coding tools that support it (section 9), **Send to** followed by the agent's name sends a thread message while the agent works or waits for an answer. Ordinary replies never reach a working agent by themselves.
 - The message shows whether the agent has it. If the agent had already finished, it can be sent back with the result.
 
 **Asking an agent in chat (F5.9)**
-- Not decided yet: whether an answer may quote code, because it stays in the channel. Until then, this is off.
+- These plans are on hold until it's decided whether an answer may quote code that will stay in the channel.
 - Mentioning an agent in a channel gets an answer in a thread, if the person may use it.
 - It can read the approved folder of the channel's project, but can't change files or run commands. To make changes, create a ticket.
 - It gets the thread and the files that Git knows in that project, and nothing else: no other channel, no ticket and no memory. So it never knows more than the person who asked, or the channel, may see. The computer's owner must be able to see the channel too.
