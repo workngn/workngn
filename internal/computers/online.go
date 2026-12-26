@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	"github.com/jackc/pgx/v5"
 
@@ -123,15 +124,20 @@ func (c *Connection) Close(ctx context.Context) error {
 	if newer {
 		return nil
 	}
+	offline := false
 	err := c.service.log.Save(ctx, c.WorkspaceID, func(tx pgx.Tx) error {
 		changed, err := tx.Exec(ctx, "UPDATE computers SET last_seen_at = clock_timestamp() WHERE id = $1 AND disconnected_at IS NULL", c.ID)
 		if err != nil || changed.RowsAffected() == 0 { // disconnecting has already recorded its own event
 			return err
 		}
+		offline = true
 		return recordComputers(ctx, tx, c.WorkspaceID)
 	})
 	if err != nil {
 		return fmt.Errorf("go offline: %w", err)
+	}
+	if offline {
+		slog.Info("computer offline")
 	}
 	return nil
 }

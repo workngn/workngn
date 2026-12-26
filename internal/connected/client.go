@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"mime"
 	"net"
 	"net/http"
@@ -182,6 +183,16 @@ func (t *talk) leave() {
 // ask sends one message, and never a second time. A notification has no params and gets no answer. The
 // message that comes back is empty if the tool sent something else.
 func (t *talk) ask(ctx context.Context, method string, params map[string]any) (got mcp.Message, status int, problem Problem) {
+	defer func() {
+		switch problem {
+		case TooSlow:
+			slog.Warn("tool timed out")
+		case Unreachable:
+			if !errors.Is(ctx.Err(), context.Canceled) {
+				slog.Warn("tool unreachable")
+			}
+		}
+	}()
 	body := map[string]any{"jsonrpc": "2.0", "method": method}
 	if params != nil {
 		t.number++

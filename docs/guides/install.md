@@ -114,6 +114,14 @@ With the default project name, both use the same Docker volumes, so you can chan
 | `That isn't the setup code`                    | Each start makes a new link and a new code until someone has an account. The last ones in `docker compose logs server` count                             |
 | The address doesn't open from another computer | The server answers only on its own computer until you offer `https`: [Https and settings](/docs/settings/)                                               |
 
+**If somebody says that something failed,** look for it in the server's log. Each line has the time, the `kind`, the cause and what to do next. For example, this shows all failed uploads:
+
+```bash
+docker compose logs server | grep kind=upload
+```
+
+Other kinds are `mail`, `ai`, `tool`, `computer`, `export`, `invitation`, `slow`, `health` and `request`. The same problem is written once a minute at most, and then how often it came back. The lines don't hold messages, names, addresses or keys.
+
 **If the very first start was cut off,** by a power cut for example, and the log says `pg_control` or `no pg_hba.conf entry`, the database may be incomplete. Start again with an empty one. **Do this only if nobody ever had an account on this server,** because it deletes every message. Docker should remove `workngn_database` and both services should become healthy.
 
 ```

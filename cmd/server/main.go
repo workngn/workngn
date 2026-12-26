@@ -67,6 +67,7 @@ var stopLimit = 10 * time.Second // to finish everything when stopping. A test s
 var linkOutput io.Writer = os.Stdout
 
 func main() {
+	slog.SetDefault(httpapi.ServerLog(os.Stderr))
 	// Ctrl+C or a stop request from the system ends ctx, which tells run to stop.
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop) // a second Ctrl+C ends the program at once
