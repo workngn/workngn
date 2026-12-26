@@ -53,6 +53,8 @@ pub struct Backup {
     pub made: i64,
     pub size: u64,
     pub files: u64,
+    /// Uploaded files that it doesn't hold, because they were gone from this computer already.
+    pub missing: u64,
     pub opens: bool,
     /// Only a newer version can open it.
     pub newer: bool,

@@ -669,6 +669,11 @@ function line(kind, text, name = "p") {
   return made;
 }
 let toOpen = "";
+// What a backup doesn't hold because it was gone from this computer already. Nobody may count on it.
+const lacks = ({ missing }) =>
+  missing === 1
+    ? "1 uploaded file isn't in it. It was already missing on this computer."
+    : `${missing} uploaded files aren't in it. They were already missing on this computer.`;
 function backups(now, before) {
   const { runs, kept, list, saving, saved, reason, text } = now;
   one("b-save").textContent = saving ? "Saving…" : "Save a backup";
@@ -678,12 +683,17 @@ function backups(now, before) {
   result.replaceChildren();
   result.className = "";
   if (saved) {
-    result.className = "w-note w-note-good";
+    result.className = `w-note w-note-${saved.missing ? "warning" : "good"}`;
     const what = document.createElement("div");
-    what.append(
-      line("", `Backup saved: ${holds(saved)}.`),
-      line("path", saved.path),
-    );
+    what.append(line("", `Backup saved: ${holds(saved)}.`));
+    if (saved.missing)
+      what.append(
+        line(
+          "",
+          `${lacks(saved)} An older backup may still have ${saved.missing === 1 ? "it" : "them"}.`,
+        ),
+      );
+    what.append(line("path", saved.path));
     result.append(what);
   } else if (reason) {
     result.className = "w-note w-note-problem";
@@ -730,6 +740,7 @@ function row(backup) {
           : "This file is damaged and can't be opened.",
     ),
   );
+  if (backup.missing) about.append(line("w-quiet", lacks(backup)));
   item.append(about);
   if (backup.opens) {
     const open = line("w-button", "Open…", "button");

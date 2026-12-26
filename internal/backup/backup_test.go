@@ -281,6 +281,14 @@ func TestAMissingFile(t *testing.T) {
 	if report, err := Check(bytes.NewReader(copied)); err != nil || report != (Report{Files: 1, Missing: 1}) {
 		t.Errorf("check: %+v, %v", report, err)
 	}
+	if missing, err := Missing(bytes.NewReader(copied)); err != nil || missing != 1 {
+		t.Errorf("at its end: %d, %v", missing, err)
+	}
+	for _, size := range []int{0, 100, len(copied) - 1, len(copied) - 512} {
+		if _, err := Missing(bytes.NewReader(copied[:size])); err == nil {
+			t.Errorf("only %d bytes of it are enough", size)
+		}
+	}
 	fresh := emptyPlace(t)
 	if report, err := Restore(t.Context(), fresh.address, fresh.folder, bytes.NewReader(copied)); err != nil || report != (Report{Files: 1, Missing: 1}) {
 		t.Errorf("%+v, %v", report, err)

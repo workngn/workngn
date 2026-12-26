@@ -209,6 +209,20 @@ func Look(in io.Reader, latest int64) (About, error) {
 	return About{first.Made, first.Database, first.Files}, err
 }
 
+// Missing reads only the end of a backup: how many files that people sent it doesn't have, because their content was gone
+// already. The last entry is short, so together with the end of the archive it fills four blocks of 512 bytes.
+func Missing(in io.ReadSeeker) (int, error) {
+	if _, err := in.Seek(-4*512, io.SeekEnd); err != nil {
+		return 0, damaged(err)
+	}
+	from := &reader{tar: tar.NewReader(in), sum: sha256.New()}
+	var last trailer
+	if name, err := from.next(); err != nil || name != lastName || from.readJSON(&last) != nil {
+		return 0, errDamaged
+	}
+	return last.Missing, nil
+}
+
 func check(from *reader) (Report, error) {
 	var report Report
 	pieces := 0

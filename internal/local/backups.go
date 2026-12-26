@@ -27,7 +27,8 @@ type Backup struct {
 	Why        string // "saved" by a person, or made by itself before an "update", before going "back", or before an "opening"
 	Made       time.Time
 	Size       int64 // bytes
-	Files      int   // uploaded ones
+	Files      int   // uploaded ones that it holds
+	Missing    int   // others whose content was already gone from the folder, so it doesn't hold them
 	Opens      bool  // with this version
 	Newer      bool  // only a newer version can open it. If it doesn't open either way, it's damaged
 }
@@ -43,9 +44,9 @@ func (p *Place) Backups() []Backup {
 				continue // it was just deleted
 			}
 			one := Backup{Name: filepath.Base(path), Path: path, Why: why, Made: info.ModTime(), Size: info.Size()}
-			first, err := look(path)
+			first, missing, err := look(path)
 			if one.Opens, one.Newer = err == nil, errors.Is(err, database.ErrNewer); one.Opens || one.Newer {
-				one.Made, one.Files = first.Made, first.Files
+				one.Made, one.Files, one.Missing = first.Made, first.Files-missing, missing
 			}
 			all = append(all, one)
 		}
@@ -59,13 +60,17 @@ func (p *Place) Backups() []Backup {
 	return all
 }
 
-func look(path string) (backup.About, error) {
+func look(path string) (first backup.About, missing int, err error) {
 	from, err := os.Open(path)
 	if err != nil {
-		return backup.About{}, err
+		return backup.About{}, 0, err
 	}
 	defer from.Close()
-	return backup.Look(from, latest())
+	first, err = backup.Look(from, latest())
+	if missing, end := backup.Missing(from); end == nil {
+		return first, missing, err
+	}
+	return first, 0, err // it was cut off, and opening it says so
 }
 
 // SaveBackup makes a backup that stays until a person deletes it. Workngn may go on running.
@@ -85,12 +90,12 @@ func (d *Database) SaveBackup(ctx context.Context, out io.Writer) (Backup, error
 	if err != nil {
 		return Backup{}, err
 	}
-	first, err := look(path)
+	first, _, err := look(path)
 	newer := errors.Is(err, database.ErrNewer) // an older version saved it. It's whole all the same
 	if err != nil && !newer {
 		return Backup{}, err
 	}
-	return Backup{Name: filepath.Base(path), Path: path, Why: "saved", Made: first.Made, Size: info.Size(), Files: report.Files, Opens: !newer, Newer: newer}, nil
+	return Backup{Name: filepath.Base(path), Path: path, Why: "saved", Made: first.Made, Size: info.Size(), Files: report.Files, Missing: report.Missing, Opens: !newer, Newer: newer}, nil
 }
 
 // Running is the database of a Workngn that already serves this folder, for whoever only wants to read it.
