@@ -15,8 +15,8 @@ We have built and tested AI help with pretend services only. Nobody has tried it
 Only owners can do this. You need an API key from the AI company, and requests usually cost money on it. A compatible service may need no key.
 
 1. Open "AI help" in the menu and choose "Connect a service". Anthropic, OpenAI, Google and services that accept the OpenAI format are possible. The page says what each company does with the text. With Google, use a key from a paid account and confirm that: what a free key sends improves Google's products, and people there may read it.
-2. Paste the key, and for a compatible service enter its address too. The key is stored encrypted, and nobody can see it again.
-3. Choose the "Test" button of the service. If the key works, the models appear. Pick one and choose "Ask this model", to see whether it answers. If we don't know what a model costs, the page asks for its price first.
+2. For a compatible service, enter its address. Paste the key if needed and choose the button to connect, such as "Connect Anthropic". The key is stored encrypted, and nobody can see it again.
+3. Choose the test button, such as "Test Anthropic". If the key works, the models appear. Pick one and choose "Ask this model", to see whether it answers. If we don't know what a model costs, the page asks for its price first.
 4. AI help stops at an estimated US$50 a month. For another amount, choose "Change limit" under "Use of AI help".
 5. Under "Summaries" or "Ticket drafts", choose the button that sets it up with your service. Pick a model, read what it means, and turn it on. The cheapest model is first.
 
@@ -33,13 +33,13 @@ If the page says that a `SECRETS_KEY` is missing, the person who runs the server
 - **A thread:** open it in a channel and choose "Summarize". The thread needs at least one reply.
 - **A channel:** when at least five messages are new, choose "Summarize new messages".
 
-The page asks first, and names the company. Your yes also counts for other threads, until you reload the page or an owner chooses another service. For new messages in channels, the page asks once more, and that yes counts in the same way. The summary says what it's about, what was decided and what is still open. Each point leads to its messages. Only you can see the summary, and it can be wrong, so check what matters. If the text is too long, the newest messages count, and the summary says how many.
+The page asks first, and names the company. Your yes also counts for other threads, until you reload the page or an owner chooses another service. For new messages in channels, the page asks once more, and that yes counts in the same way. The summary says what it's about, what was decided and what is still open. Each point leads to its messages. Only you can see the summary, and it can be wrong, so check what matters. If the text is too long, the summary covers the newest messages and says how many. In a thread it also includes the first message unless it was deleted or was a notice.
 
 Nothing stores the summary. It's gone when you reload the page, or when someone deletes a message that it was made from.
 
 ## Draft a ticket
 
-The thread needs a project whose home is a public channel. In a private channel, the project's home must be that channel.
+In a public channel, choose a project whose home is a public channel that isn't archived. In a private channel, the project's home must be that channel.
 
 1. Open a thread in a channel and choose "Draft with AI".
 2. If the page asks, choose the project, read what is sent and choose "Send thread". That yes also counts for drafts from other threads, until you reload the page or an owner chooses another service.
@@ -81,4 +81,4 @@ You read what happened, whether it may have cost money, and what to do next. Wor
 
 ## Turn it all off
 
-"Turn off summaries" and "Turn off ticket drafts" stop each kind, also in every private channel. To delete the key here as well, choose the button "Remove" of the service. That also turns off what uses it. The key itself still works until you delete it at the AI company. What was used stays in the list.
+"Turn off summaries" and "Turn off ticket drafts" stop each kind, also in every private channel. To delete the key here as well, choose the remove button, such as "Remove Anthropic", and confirm. That also turns off what uses it. The key itself still works until you delete it at the AI company. What was used stays in the list.

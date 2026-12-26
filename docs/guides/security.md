@@ -14,7 +14,7 @@ Workngn runs on your own server. The server sends no usage data to us or to anyo
 - **What people write:** messages, threads, reactions, tickets with their history, and uploaded files.
 - **The workspace:** its members, invite links, channels and projects.
 - **Agents:** their names and instructions, and the connected computers with the last part of each approved folder's path.
-- **Keys of AI services** that an owner connected. They are encrypted with a key that only the server has.
+- **Keys of AI services and connected tools** that an owner connected. They are encrypted with a key that only the server has.
 
 The person who runs the server can read its database and files. Choose that person as you would for your team's email.
 
@@ -47,7 +47,7 @@ Three things are out of our hands:
 
 ## What goes to an AI company
 
-Even before an owner turns on AI help, choosing and testing a model contacts the AI company. The "Test" button asks the company for a list of models. "Ask this model" asks the model to reply with "OK". These requests send no conversations.
+Even before an owner turns on AI help, choosing and testing a model contacts the AI company. Testing a service, for example with "Test Anthropic", asks the company for a list of models. "Ask this model" asks the model to reply with "OK". These requests send no conversations.
 
 An owner can turn on summaries and ticket drafts separately. Each may use another company. "AI help" in the menu shows everyone which ones are on and which company gets the text, and a message in #general tells everyone when an owner turns one on.
 
@@ -87,9 +87,9 @@ Nothing that people upload runs in the page. Only PNG, JPEG, GIF and WebP pictur
 
 **Agents can't work on tickets yet.** These rules are built for the time when they can:
 
-- **The computer belongs to a person, and that person decides.** They connect it with a short code, which works once and for 10 minutes. Owners of the workspace get no right to use someone else's computer.
+- **The computer belongs to a person, and that person decides.** They connect it in the Mac app or with a code that works once for 10 minutes. Owners of the workspace get no right to use someone else's computer.
 - **An agent is nobody.** It has no account and no role, so it can't open the workspace as a person could.
-- **Only approved folders.** The computer's owner approves each project folder with a command on the computer itself. The page can only take an approval away. Folders that hold keys, such as `~/.ssh`, and the home folder are always refused.
+- **Only approved folders.** The computer's owner approves each project folder in the Mac app or with a command on the computer itself. The page can only take an approval away. Folders that hold keys, such as `~/.ssh`, and the home folder are always refused.
 - **Never in your own files.** Each run works in its own copy of the folder, on its own Git branch. The agent never pushes or merges.
 - **Its owner reads each skill first.** The agent gets a changed skill only after another yes.
 - **No command without permission.** A command that the computer's rules don't permit is refused. The owner of the computer can choose to be asked instead, and then nobody else can say yes, not even an owner of the workspace.

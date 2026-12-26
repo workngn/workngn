@@ -18,7 +18,7 @@ How to run Workngn for your team on a computer of your own. Everything is in one
 
 ## What you need
 
-A computer with [Docker](https://docs.docker.com/engine/install/) and its Compose plugin, in a current version. On Linux, only root may use Docker: put `sudo` in front of every `docker` command here.
+A computer with [Docker](https://docs.docker.com/engine/install/) and its Compose plugin, in a current version. On Linux, put `sudo` in front of each `docker` command if your account needs it.
 
 ## Install
 
@@ -77,7 +77,7 @@ Once version 0.1 is public, one small file is enough, and you won't need the cod
 
 6. Open the last link after "Open this link to create the first one", fill in the form, and choose "Create account". The link works for one account. If you restart the server before that, use the new link. You can also open the address by hand and type the "Setup code" that stands below the link.
 
-7. Name your workspace and choose "Create workspace". The next page offers an invite link: choose "Copy link", or "Not now". You can make one later under "Members". By default, a new person needs an invite link.
+7. Name your workspace and choose "Create workspace". At an address only this computer can reach, such as `localhost`, Workngn skips the invite page. Otherwise choose "Copy link" and then "Go on", or "Not now". You can make one later under "Members". By default, a new person needs an invite link.
 
 ::: with release
 

@@ -47,7 +47,7 @@ Invalid settings stop startup. Empty values use the defaults, except for `FILES_
 | `TOOLS_LOCAL_ADDRESSES`      | The same for tools that owners connect, such as `192.168.1.30:8443`                                                                                                                                                                                                      |
 | `TRUSTED_PROXIES`            | By default, the server ignores `X-Forwarded-For`. List trusted proxy IP addresses or networks, such as `172.18.0.1` or `172.18.0.0/16`. Use the network's first address. No names, ports, `/0` or IPv4-mapped IPv6 networks                                              |
 | `FILES_LIMIT_GB`             | Total space for uploads across all workspaces. Use a whole number from 1 to 1,000,000. Leave the setting out for the default of 10 GiB, because an empty value stops the server. Each GiB is 1,073,741,824 bytes. The server refuses uploads that would exceed the limit |
-| `SOURCE_URL`                 | Only if you changed the program and others use it: where they find your source. The page links to it, as the license asks                                                                                                                                                |
+| `SOURCE_URL`                 | If you changed the program and others use it, give the `https` or `http` address of your source, without sign-in details. The page links to it, as the license asks                                                                                                                           |
 
 Separate entries in `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES` and `TRUSTED_PROXIES` with commas. Spaces around entries are fine. Empty entries and IPv6 zone names are refused. The server treats individual IPv4-mapped IPv6 addresses as IPv4.
 
@@ -63,4 +63,4 @@ Port `465` uses TLS from the start. Other ports require STARTTLS, except for `lo
 
 To try it, ask for a link with "Forgot your password?" for your own account.
 
-Without a mail server, everything works except the email for a forgotten password. Use the [password reset command](/docs/commands/).
+Without a mail server, people get no password reset links by email and no notice at their old address when they change it. Use the [password reset command](/docs/commands/).
