@@ -91,6 +91,7 @@ type worker struct {
 	server   server
 	folder   string                   // our own, with a file for the memory and a folder for each run
 	projects func() ([]string, error) // where agents may work right now
+	forClaim func() ([]string, error) // the same, and those whose folder is gone, so that the ticket can say it
 	wake     <-chan struct{}
 	chosen   <-chan struct{} // the owner chose other limits. Nil if nobody looks
 	begin    func(ctx context.Context, folder string, run api.RunForRunner, log *journal) (agent, error)
@@ -133,7 +134,7 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 		r.say("This version can't start Claude Code yet, so agents can't work on this computer.\n")
 		return func() {}
 	}
-	w := &worker{server: server, folder: r.store.folder, wake: r.wake, say: r.say, busy: r.tellWork, projects: r.Projects, alone: alone,
+	w := &worker{server: server, folder: r.store.folder, wake: r.wake, say: r.say, busy: r.tellWork, projects: r.Projects, forClaim: r.claimProjects, alone: alone,
 		spent:    r.spending(),
 		requests: requests{filepath.Join(r.store.folder, "requests")}, approves: r.approves, tools: r.startsHere,
 		clean: cleanUp, pause: func() <-chan time.Time { return time.After(askEvery) },
@@ -349,7 +350,11 @@ var uuidText = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 
 // take asks for the next run and starts it.
 func (w *worker) take(ctx context.Context) error {
-	projects, err := w.projects()
+	askFor := w.forClaim
+	if askFor == nil {
+		askFor = w.projects
+	}
+	projects, err := askFor()
 	if err != nil {
 		return err
 	}
@@ -437,15 +442,19 @@ func (w *worker) take(ctx context.Context) error {
 		w.say("The agent couldn't start on %s: %s.\n", name, err)
 		w.settle(0)
 		w.result = &api.RunResult{State: api.RunResultStateFailed, Reason: "no-start", Detail: line(err.Error()), CostKnown: true, Tokens: &api.RunTokens{}}
-		if errors.As(err, new(noFolder)) {
+		var missing noFolder
+		if errors.As(err, &missing) {
 			w.result.Reason, w.result.Detail = "no-folder", "" // why can name a path, and the server never learns one
+			if errors.Is(missing.error, errMissingGit) {
+				w.result.Reason, w.result.Detail = "no-start", "It didn't start, because the approved folder isn't a Git project any more. The computer's owner can approve the top folder of one. Then retry."
+			}
 		}
 		if errors.As(err, new(noCopy)) {
 			w.result.Reason, w.result.Detail = "no-copy", ""
 		}
 		return w.tell(ctx)
 	}
-	w.say("An agent works on %s.\n", name)
+	w.say("Preparing to start an agent on %s.\n", name)
 	w.busy(name)
 	w.now, w.of, w.with, w.taken = started, run.ProjectId, codingOf(*run), false
 	go func(log *journal) { w.over <- log.follow(ctx, w.server, started) }(w.log)
@@ -651,6 +660,10 @@ type noFolder struct{ error }
 // beginner starts the pretend coding tool in a copy of the project, but like the real one only if the
 // project's folder is approved and still the same. It returns before the copy is there, see preparing.
 func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx context.Context, home string, run api.RunForRunner, log *journal) (agent, error) {
+	return r.beginWith(pretend, from, desk, tool.Start)
+}
+
+func (r *Runner) beginWith(pretend string, from server, desk desk, start func(tool.Tool, tool.Job) (tool.Run, error)) func(ctx context.Context, home string, run api.RunForRunner, log *journal) (agent, error) {
 	return func(ctx context.Context, home string, run api.RunForRunner, _ *journal) (agent, error) {
 		project, err := r.Folder(run.ProjectId)
 		if err != nil {
@@ -685,6 +698,8 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 			prepare := desk.prepare
 			if run.Continues != nil {
 				prepare = desk.goOn
+			} else {
+				tell(tool.Event{Kind: tool.Note, Text: "Making a copy of the project."})
 			}
 			copy, err := prepare(ctx, project, run, *chosen, tell)
 			if err != nil {
@@ -794,7 +809,7 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 					closed = append(closed, tools.Folder())
 				}
 			}
-			started, err := tool.Start(coding, tool.Job{
+			started, err := start(coding, tool.Job{
 				Program: pretend, Helper: []string{self, HelperCommand}, Run: localName(run),
 				Session: number, GoesOn: remembers, SessionOf: coding.Name(), Spent: earlier.Spent, Used: earlier.Used, APIKey: key,
 				Folder: filepath.Join(home, "own"), Copy: copy.Folder, Temp: copy.Temp, Skills: skills,

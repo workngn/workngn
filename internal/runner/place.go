@@ -11,6 +11,10 @@ import (
 	"workbench/internal/visible"
 )
 
+var errMissingFolder = errors.New("this folder doesn't exist. Check the path and try again")
+
+var errMissingGit = errors.New("this folder has no .git folder. Choose the top folder of a Git project")
+
 // place is a folder as it was when the person said yes. The system numbers every folder. If another
 // one takes its place, at least one of the numbers differs. There are two, because some disks give
 // the number of a deleted folder to the next new one.
@@ -29,7 +33,7 @@ func (r *Runner) look(path string) (place, error) {
 	}
 	real, err := filepath.EvalSymlinks(full)
 	if errors.Is(err, fs.ErrNotExist) {
-		return place{}, errors.New("this folder doesn't exist. Check the path and try again")
+		return place{}, errMissingFolder
 	}
 	if err != nil {
 		return place{}, errors.New("can't open this folder. Check the path and whether you can read it")
@@ -52,7 +56,7 @@ func (r *Runner) look(path string) (place, error) {
 	}
 	git, err := os.Lstat(filepath.Join(real, ".git"))
 	if errors.Is(err, fs.ErrNotExist) {
-		return place{}, errors.New("this folder has no .git folder. Choose the top folder of a Git project")
+		return place{}, errMissingGit
 	}
 	if err != nil {
 		return place{}, errors.New("can't open the Git data. Check that you can read the .git folder")

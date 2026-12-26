@@ -5,7 +5,9 @@ import (
 	"crypto/rand"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -226,9 +228,14 @@ func (r *Runner) Folder(projectID string) (string, error) {
 	return "", errors.New("no folder on this computer is allowed for this project")
 }
 
-// Projects returns the IDs of all projects whose folder can be used right now. It is for asking the
-// server for work. Folder must still be asked before the folder is used.
-func (r *Runner) Projects() (ids []string, err error) {
+// Projects returns the IDs of all projects whose folder can be used right now.
+func (r *Runner) Projects() ([]string, error) { return r.projects(false) }
+
+// claimProjects adds the projects whose folder is gone. Their tickets are taken and refused, so that they
+// say why instead of waiting for ever. Never use it for an agent that works.
+func (r *Runner) claimProjects() ([]string, error) { return r.projects(true) }
+
+func (r *Runner) projects(claim bool) (ids []string, err error) {
 	computer, err := r.connectedComputer()
 	if err != nil {
 		return nil, err
@@ -238,11 +245,19 @@ func (r *Runner) Projects() (ids []string, err error) {
 		return nil, err
 	}
 	for _, one := range list {
-		if r.stillThere(one.Folder) == nil {
+		err := r.stillThere(one.Folder)
+		if err == nil || claim && (errors.Is(err, errMissingGit) || errors.Is(err, errMissingFolder) && !isAway(one.Folder.Path)) {
 			ids = append(ids, one.ProjectID)
 		}
 	}
 	return ids, nil
+}
+
+// isAway says that the place around a folder is missing too, as with a drive that isn't connected. It can
+// come back by itself, so the tickets wait for it.
+func isAway(folder string) bool {
+	_, err := os.Stat(filepath.Dir(folder))
+	return errors.Is(err, fs.ErrNotExist)
 }
 
 func (r *Runner) connectedComputer() (*saved, error) {

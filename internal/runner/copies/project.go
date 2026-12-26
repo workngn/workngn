@@ -11,6 +11,13 @@ import (
 	"strings"
 )
 
+// What stops a copy and somebody can solve. The computer's owner reads these words. The ticket has its own.
+var (
+	ErrNoCommit  = errors.New("the project has no commit yet. Make the first one, then try again")
+	ErrDetached  = errors.New("no branch is open in the project. Switch to one, then try again")
+	ErrSubmodule = errors.New("the project contains another one, a Git submodule. Runs can't copy that yet")
+)
+
 // noBranch names a branch that the project doesn't have.
 type noBranch struct{ name string }
 
@@ -70,7 +77,7 @@ func (r *run) look(order Order) (record, error) {
 	if order.From == "" {
 		open, err := r.start(found.Project, r.quietEnv(), nil, "symbolic-ref", "--quiet", "--short", "HEAD")
 		if err != nil {
-			return fail("no branch is open in the project. Switch to one, then try again")
+			return found, ErrDetached
 		}
 		order.From = strings.TrimSpace(string(open))
 	}
@@ -80,7 +87,7 @@ func (r *run) look(order Order) (record, error) {
 	}
 	if found.Start == "" {
 		if any, err := r.inRepository(found.Common, nil, "for-each-ref", "--count=1", "refs/heads"); err == nil && len(any) == 0 {
-			return fail("the project has no commit yet. Make the first one, then try again")
+			return found, ErrNoCommit
 		}
 		return found, noBranch{order.From}
 	}
@@ -214,7 +221,7 @@ func (r *run) checkFiles(found *record, personal []string) error {
 	var hashes bytes.Buffer
 	for name, file := range files {
 		if file.mode == submodule {
-			return fmt.Errorf("the project contains another one, a Git submodule, at %q. Runs can't copy that yet", name)
+			return fmt.Errorf("%w. It's at %q", ErrSubmodule, name)
 		}
 		if strings.EqualFold(path.Base(name), ".gitattributes") {
 			names = append(names, name)

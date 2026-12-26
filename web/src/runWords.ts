@@ -449,7 +449,7 @@ const reasons: Record<string, string> = {
   "computer-forgot-it": "Its computer lost track of it.",
   "runner-stopped": "The program on its computer ended in the middle of it.",
   "no-folder":
-    "It didn't start, because the approved folder on its computer was moved, replaced or taken back.",
+    "It didn't start, because the approved folder on its computer was moved, replaced or taken back. The computer's owner can check the project's folder and approve it again. Then retry.",
   "no-copy":
     "It didn't start, because its computer couldn't make a copy of the project. The program there says why.",
   "no-skills":
