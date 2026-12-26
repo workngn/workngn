@@ -4,9 +4,9 @@
 # there this asks Apple. It starts nothing.
 # Usage: desktop/check-signed.sh FILE.dmg | FILE.app.tar.gz | NAME.app | workngn-runner-….tar.gz
 set -euo pipefail
-file=$1
+file=$1 here=$(cd "$(dirname "$0")" && pwd)
 work=$(mktemp -d)
-trap '[ -z "$(ls -A "$work/look" 2>/dev/null)" ] || hdiutil detach -quiet "$work/look"; rm -rf "$work"' EXIT
+trap '[ -z "$(ls -A "$work/look" 2>/dev/null)" ] || "$here/eject.sh" "$work/look" || true; rm -rf "$work"' EXIT
 no() { echo "$(basename "$file") isn't ready for other people: $*" >&2; exit 1; }
 
 # Who signed it, and when. Everything in one file has to come from the same team.

@@ -35,7 +35,7 @@ while read -r file; do
 	.github/workflows/postgres.yml | scripts/postgres.sh | cmd/licenses/postgres.txt) go=true later=true ;; # postgres.yml checks them itself, and the Mac app has it inside
 	deploy/workngn.sh) go=true image=true ;; # the image starts it
 	deploy/*) go=true ;;
-	desktop/*.go) go=true app=true ;;
+	desktop/*.go | desktop/eject.sh) go=true app=true ;; # the second has its test in deploy
 	desktop/src/windows.rs | desktop/tauri.windows.conf.json | desktop/test/*.ps1) app=true windows=true ;; # no other system uses them
 	desktop/*) app=true ;;
 	cmd/*_test.go | internal/*_test.go | web/*_test.go) go=true ;; # not part of any program

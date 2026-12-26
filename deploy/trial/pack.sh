@@ -11,7 +11,7 @@ time=${TRIAL_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}
 [[ $time =~ ^[0-9TZ:-]+$ ]] || { echo "TRIAL_TIME isn't a time: $time" >&2; exit 1; }
 work=$(mktemp -d)
 finish() {
-	[ ! -d "$work/image/Workngn.app" ] || hdiutil detach -quiet "$work/image"
+	[ ! -d "$work/image/Workngn.app" ] || "$here/../../desktop/eject.sh" "$work/image" || true
 	rm -rf "$work"
 }
 trap finish EXIT

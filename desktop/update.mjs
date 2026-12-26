@@ -85,7 +85,7 @@ function inside(installer, use) {
   try {
     use(join(place, "Workngn.app"));
   } finally {
-    execFileSync("hdiutil", ["detach", place], quiet);
+    execFileSync(join(here, "eject.sh"), [place], quiet);
     rmSync(place, { recursive: true });
   }
 }

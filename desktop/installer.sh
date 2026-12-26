@@ -27,8 +27,8 @@ rm -f "$ready"
 work=$(mktemp -d) open=
 file=$work/ready.dmg
 finish() {
-  [ ! -d "$work/look/$title.app" ] || hdiutil detach -quiet "$work/look"
-  [ -z "$open" ] || hdiutil detach -quiet "$open"
+  [ ! -d "$work/look/$title.app" ] || "$here/eject.sh" "$work/look" || true
+  [ -z "$open" ] || "$here/eject.sh" "$open" || true
   rm -rf "$work"
 }
 trap finish EXIT
@@ -51,7 +51,7 @@ hdiutil create -fs HFS+ -format UDRW -volname "$title" -srcfolder "$work/inside"
 hdiutil attach -nobrowse -noautoopen "$work/draft.dmg" >/dev/null
 open="/Volumes/$title"
 node "$here/installer-background/window.mjs" "$open"
-hdiutil detach "$open" >/dev/null
+"$here/eject.sh" "$open" # never by force, because window.mjs has written to it
 open=
 hdiutil convert -ov -format UDZO -o "$file" "$work/draft.dmg" >/dev/null
 
@@ -67,7 +67,7 @@ hdiutil attach -nobrowse -readonly -mountpoint "$work/look" "$file" >/dev/null
 codesign --verify --deep --strict "$work/look/$title.app"
 [ "$(readlink "$work/look/Applications")" = /Applications ]
 [ -s "$work/look/.DS_Store" ] && [ -s "$work/look/.background/background.tiff" ]
-hdiutil detach "$work/look" >/dev/null
+"$here/eject.sh" "$work/look"
 mv "$file" "$ready"
 echo "$ready ($(du -h "$ready" | cut -f1 | tr -d ' '))"
 [ "$name" != - ] || echo "It isn't signed, so the Mac blocks it until the person allows it in the system settings."
