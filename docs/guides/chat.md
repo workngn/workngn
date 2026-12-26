@@ -12,7 +12,7 @@ A channel is for one topic. "All channels" lists every channel that you may see.
 
 With ten or more channels, type part of a name in "Find a channel", with or without #. Choose "Not joined" to find one to join, or "Joined" to see yours. Joining keeps your place until you change the filters or leave the list.
 
-Choose a heading in the menu to fold the group. The open page, new messages, mentions, replies and messages marked "Not sent" stay in view. Choose "new above" or "new below" to reach what’s off screen. This browser remembers folded groups for each workspace until you sign out.
+Choose a heading in the menu to fold the group. The open page, mentions, new replies, messages marked "Not sent" and what is new in places that you haven't muted stay in view. Choose "new above" or "new below" to reach what’s off screen. This browser remembers folded groups for each workspace until you sign out.
 
 To create one, go to "All channels", choose "Create channel" and fill in the form:
 
@@ -25,7 +25,7 @@ Owners can make a public channel private if they have joined it, except for #gen
 
 ## Direct messages
 
-Choose the plus sign next to "Direct messages", pick up to seven people under "Write to" and choose "Start conversation". Then write your first message. Only the people in a conversation can see it.
+Choose the plus sign next to "Direct messages", pick up to seven people under "Write to" and choose "Start conversation". Then write your first message, because the others see the conversation only after that. Only the people in a conversation can see it.
 
 In "All direct messages", type parts of names in any order to find a conversation. People who you haven't written to yet then appear under "Other people". Choose "New" for unread messages and replies, or "Groups" for conversations with several people. Each row shows when someone last wrote and whether a message wasn't sent or the conversation is closed.
 
@@ -35,13 +35,13 @@ In "All direct messages", type parts of names in any order to find a conversatio
 - **Mentions.** Type `@` and choose a person. If they can see the message, they find it in their inbox.
 - **Files and pictures.** If your server allows uploads, choose "Add files", or drag them onto the message. A file may be up to 25 MB, and a message can have up to 10 files. Up to 20 files can wait to be sent, over all your workspaces on the server. Only people who can see the message can open its files.
 - **Reactions.** Answer a message with an emoji.
-- **Links to a message.** Choose "Copy link" on a message or a reply, and paste the link anywhere. In a message it shows where the other one is, such as "Message in # shop". A link gives nobody access: only people who can already see the message can open it, and everyone else reads just the address.
-- **Edit and delete.** You can change or delete your own messages, unless the channel is archived. Owners of the workspace can also delete other people's messages in places that they can see. Deleting a message also deletes its files and reactions for everyone. Replies stay. You can't undo this. An edited message says so. If you changed the same message in another tab, you see both texts and choose one.
+- **Links to a message.** Choose "Copy link" on a message or a reply, and paste the link anywhere. In a message of the same workspace it shows where the other one is, such as "Message in # shop". A link gives nobody access: only people who can already see the message can open it, and everyone else reads just the address.
+- **Edit and delete.** You can change or delete your own messages, unless the channel is archived or the conversation is closed. Owners of the workspace can also delete other people's messages in places that they can see. Deleting a message also deletes its files and reactions for everyone. Replies stay. You can't undo this. An edited message says so. If you changed the same message in another tab, you see both texts and choose one.
 - **Not sent.** If the connection breaks, messages go out in order when it comes back. If the server refuses one or it waits more than 12 hours, open the place marked "Not sent" and choose "Try again".
 
 ## Threads
 
-Choose "Reply" on a message to answer beside the channel. The channel shows how many replies there are. You follow threads you start or reply to. A mention by name also makes you follow a thread unless you stopped following it. In a direct message, everyone in the conversation follows its threads. New replies show in the menu. "Stop following" ends that until you reply again.
+Choose "Reply" on a message to answer beside the channel. The channel shows how many replies there are. You follow threads you start or reply to. A mention by name also makes you follow a thread unless you stopped following it. In a direct message, everyone in the conversation follows its threads. New replies show in the menu. "Stop following" ends that until you reply again or choose "Follow thread". A mention by name still reaches your inbox.
 
 ## What is new
 

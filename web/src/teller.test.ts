@@ -415,3 +415,19 @@ test.each(events)("inbox event: %s", async (_, kind, notify, place) => {
   expect(one.gone).toEqual(one.shown);
   one.teller.stop();
 });
+
+test("an owner hears when an AI service needs repair, until it works again", async () => {
+  const one = tab(new Set());
+  await one.get();
+  await one.get(item("2", { kind: "ai_needs_owner", message: undefined }));
+  expect(one.shown).toEqual(["2"]);
+  await one.get();
+  expect(one.gone).toEqual(["2"]);
+});
+
+test("looking at the channel silences a mention only if the reply appears there", () => {
+  const reply = (alsoInChannel: boolean) =>
+    item("2", { message: message({ threadId: "root", alsoInChannel }) });
+  expect(isAt("/w/1/c/5", "/w/1", reply(true))).toBe(true);
+  expect(isAt("/w/1/c/5", "/w/1", reply(false))).toBe(false);
+});

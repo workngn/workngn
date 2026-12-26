@@ -193,7 +193,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | You're mentioned | Yes | Yes |
 | You get a direct message | Yes | Yes |
 | Reply in a thread of a conversation | Yes, unless you stopped following it | Yes |
-| Reply in a thread you follow in a channel | Yes | No |
+| Reply in a thread you follow in a channel | Yes. An agent's answer only for the person who asked | No |
 | A ticket is assigned to you | Yes | Yes |
 | Someone else finishes or cancels a ticket you created | Yes | No |
 | An agent you started has a question | Yes | Yes |
@@ -204,6 +204,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | Someone else takes you out of a private channel | Yes | No |
 | Someone shares an agent with you, or stops sharing it | Yes, only the newest of the two | No |
 | Someone leaves the workspace, and you're an owner who can open one of their open tickets | Yes | Yes |
+| An AI service or a connected tool needs an owner, and you're one | Yes | Yes |
 | Other messages in a channel | Only with "all messages" | No |
 
 **Choices (F2.11)**
@@ -504,7 +505,7 @@ The two never share keys. Everything outside these two uses works with no AI con
   - C makes a ticket in the open project. In an open ticket, A, S and P lead to the assignee, the status and the priority, L opens the labels, and I takes the ticket. They do what the buttons do, with the same rights and questions.
   - Letters follow the character that was typed, so they also work on a French or German keyboard. They do nothing while somebody writes or picks a word, while a window or a list is open, or with Cmd, Ctrl or Alt.
   - The window can switch off single keys on this device, Escape for reading too. The hints on buttons then don't name them any more.
-  - Cmd+K on a Mac and Ctrl+K elsewhere jump to any channel, person, project or ticket.
+  - Cmd+K on a Mac, iPhone or iPad and Ctrl+K elsewhere jump to any channel, person, project or ticket.
   - "Jump to…" works on every page, in the browser and in the app. The button at the top of the menu opens the same window, also on a phone. On a Mac it is only Cmd+K, because Ctrl+K deletes the rest of a line there.
   - Before anyone types, it shows up to 8 places used last, without the open one. The browser keeps only their IDs, and signing out forgets them.
   - It finds names by any part of a word, without accents, and tickets like the search does. A ticket's number, such as APP-12, comes first. It only finds what the person can see.

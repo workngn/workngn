@@ -288,3 +288,23 @@ test("the search opens a conversation with a person it found", async ({
   await expect(bo.heading("Ana")).toBeVisible();
   await expect(bo.page.getByLabel("Message Ana")).toBeVisible();
 });
+
+test("Enter with no match leaves Jump to open for a shorter name", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await ana.page.getByRole("link", { name: /^Inbox/ }).click();
+  await expect(ana.heading("Inbox")).toBeVisible();
+  const jump = switcherOf(ana);
+  await jump.open();
+  await jump.field.fill("generalxyz");
+  await expect(jump.window).toContainText("Nothing found");
+  await jump.field.press("ArrowDown");
+  await jump.field.press("Enter");
+  await expect(jump.field).toBeFocused();
+  await jump.field.fill("gen");
+  await expect(jump.active).toContainText("general");
+  await jump.field.press("Enter");
+  await expect(jump.window).toHaveCount(0);
+  await expect(ana.heading("# general")).toBeVisible();
+});

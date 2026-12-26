@@ -188,3 +188,29 @@ test("folded headings fit on a phone", { tag: "@webkit-first" }, async ({
     320,
   );
 });
+
+test("a named mention brings a muted channel back into a folded group", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await bo.page.getByText("Channel settings").click();
+  await bo.page.getByLabel("Notifications").selectOption("Muted");
+  await expect(bo.page.getByText("Saved.")).toBeVisible();
+  await browse(bo);
+  await bo.button("Channels").press("Enter");
+  const general = ways(bo, "Channels").getByRole("link", { name: /general/ });
+  await expect(general).toHaveCount(0);
+  await ana.writeBox.pressSequentially("Thanks @b");
+  await expect(ana.page.getByRole("option", { name: /Bo$/ })).toBeVisible();
+  await ana.writeBox.press("Enter");
+  await expect(ana.writeBox).toHaveValue("Thanks @Bo ");
+  await ana.writeBox.press("Enter");
+  await expect(general).toHaveAccessibleName(/Mentions you/);
+  await expect(general).toContainText("Muted");
+  await bo.page.getByRole("link", { name: /^Inbox 1/ }).click();
+  await bo.page.getByRole("button", { name: /^Mark as done/ }).click();
+  await expect(general).toHaveCount(0);
+  await bo.button("Channels").press("Enter");
+  await expect(general).toHaveAccessibleName(/Muted/);
+  await expect(general).not.toHaveAccessibleName(/New|Mentions you/);
+});
