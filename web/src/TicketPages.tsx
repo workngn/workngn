@@ -100,6 +100,7 @@ import { useKept } from "./useKept";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useNarrow } from "./useNarrow";
 import { useRowFocus } from "./useRowFocus";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import { WriteBox } from "./WriteBox";
 import "./projects.css";
 import { More } from "./TicketMore";
@@ -893,7 +894,7 @@ export function OpenTicket(props: OpenProps) {
   const readOnly = home?.archived === true;
   return (
     <div className="ticket">
-      <title>{`${name} ${titleOf(ticket)} – Workngn`}</title>
+      <WorkspaceTitle>{`${name} ${titleOf(ticket)}`}</WorkspaceTitle>
       <div className="projects">
         <TicketTexts
           navigation={navigation}
@@ -1133,7 +1134,7 @@ function TicketThread(props: ThreadProps) {
 export function TicketNotFound({ base }: { base: string }) {
   return (
     <div className="projects">
-      <title>Ticket not found – Workngn</title>
+      <WorkspaceTitle>Ticket not found</WorkspaceTitle>
       <h1>This ticket doesn't exist</h1>
       <PerhapsPrivate what="a ticket" />
       <p>

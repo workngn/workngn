@@ -10,6 +10,7 @@ import {
   preview,
 } from "./inbox";
 import { whatHappened, whereIs } from "./inboxWords";
+import { namedPlace } from "./menuFacts";
 import { speakerOf } from "./messages";
 
 /** A system notification: short, without formatting, and with the page that a click opens. */
@@ -189,7 +190,7 @@ export function noticeFor(
 }
 
 export const manyNotice = (count: number, base: string): Notice => ({
-  id: "many",
+  id: `many:${base}`,
   title: `${count} new things in your inbox`,
   text: "",
   page: `${base}/inbox`,
@@ -201,6 +202,17 @@ export const withoutText = (notice: Notice): Notice => ({
   title: "New message in Workngn",
   text: "",
 });
+
+/** Names the workspace for someone who is in several, unless others may read along. */
+export function workspaceNotice(
+  notice: Notice,
+  name: string | undefined,
+  hideText: boolean,
+): Notice {
+  if (hideText)
+    return notice.id.startsWith("many:") ? notice : withoutText(notice);
+  return { ...notice, title: namedPlace(notice.title, name) };
+}
 
 /** The words of a message without its formatting. */
 function plain(blocks: Block[]): string {

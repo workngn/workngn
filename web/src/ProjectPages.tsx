@@ -60,6 +60,7 @@ import type { Tickets } from "./tickets";
 import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
 import { ViewSwitch } from "./ViewSwitch";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import "./projects.css";
 
 type Props = {
@@ -95,7 +96,7 @@ export function AllProjects(props: ListProps) {
   const active = projects.filter((one) => !archived.includes(one));
   return (
     <div className="projects stack">
-      <title>All projects – Workngn</title>
+      <WorkspaceTitle>All projects</WorkspaceTitle>
       <CreateHead
         title="All projects"
         button="Create project"
@@ -359,7 +360,7 @@ export function FindProject(
   if (!project) {
     return (
       <div className="projects">
-        <title>Project not found – Workngn</title>
+        <WorkspaceTitle>Project not found</WorkspaceTitle>
         <h1>This project doesn't exist</h1>
         <PerhapsPrivate what="a project" />
         <p>
@@ -415,7 +416,7 @@ function OpenProject(props: OpenProps) {
     >
       <header className="projects">
         {!beside && (
-          <title>{`${project.name}${settings ? ", settings" : board ? ", board" : ""} – Workngn`}</title>
+          <WorkspaceTitle>{`${project.name}${settings ? ", settings" : board ? ", board" : ""}`}</WorkspaceTitle>
         )}
         <h1 ref={heading}>{project.name}</h1>
         <p className="project-about">

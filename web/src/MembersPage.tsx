@@ -40,6 +40,7 @@ import { createTickets, type Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
 import { leftPath, useLeftOpen } from "./useLeftOpen";
 import { useRowFocus } from "./useRowFocus";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import type { Workspace } from "./workspaces";
 
 type Props = {
@@ -235,7 +236,7 @@ export function MembersPage(props: Props) {
   const named = matchingPeople(members, typed);
   return (
     <div className="stack">
-      <title>Members – Workngn</title>
+      <WorkspaceTitle>Members</WorkspaceTitle>
       <h1 ref={heading} tabIndex={-1}>
         Members
       </h1>

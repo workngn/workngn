@@ -58,6 +58,7 @@ import type { GoTo } from "./useGoTo";
 import { useLinkedMessage } from "./useLinkedMessage";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useOpen } from "./useOpen";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import { WriteBox } from "./WriteBox";
 
 type Props = {
@@ -102,11 +103,9 @@ export function ChannelPage(props: Props & ChannelChat) {
     const lost = channelId && opened === key;
     return (
       <>
-        <title>
-          {lost
-            ? "Channel unavailable – Workngn"
-            : "Channel not found – Workngn"}
-        </title>
+        <WorkspaceTitle>
+          {lost ? "Channel unavailable" : "Channel not found"}
+        </WorkspaceTitle>
         <h1>
           {lost
             ? "You can't see this channel any more"
@@ -219,7 +218,7 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
   );
   const page = (
     <div className="channel">
-      <title>{`${threadId ? "Thread in " : people ? "People in " : ""}#${name} – Workngn`}</title>
+      <WorkspaceTitle>{`${threadId ? "Thread in " : people ? "People in " : ""}#${name}`}</WorkspaceTitle>
       <header>
         {/* On a phone the menu is closed, so the way back to the channels stands here too. */}
         <Link className="narrow" to={`${base}/channels`}>
@@ -597,7 +596,7 @@ export function BrowseChannels(
       onClickCapture={keep({ channelSearch: search, membership })}
     >
       <KeepListRow items={channels} />
-      <title>All channels – Workngn</title>
+      <WorkspaceTitle>All channels</WorkspaceTitle>
       <CreateHead
         title="All channels"
         button="Create channel"

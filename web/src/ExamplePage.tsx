@@ -14,6 +14,7 @@ import {
   SendButton,
 } from "./design";
 import { useSaveChoice } from "./SaveFeedback";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import type { ExampleDecision, Workspace, Workspaces } from "./workspaces";
 import "./changes.css";
 import "./example.css";
@@ -41,7 +42,7 @@ export function ExamplePage(props: Props) {
   const { workspace, state, api, onSaved } = props;
   return (
     <>
-      <title>{`${exampleName} – Workngn`}</title>
+      <WorkspaceTitle>{exampleName}</WorkspaceTitle>
       <h1>{exampleName}</h1>
       <div className="example">
         <Card soft>

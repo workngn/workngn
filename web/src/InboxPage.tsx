@@ -50,6 +50,7 @@ import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useListPlace, useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
+import { useNothingWaits, WorkspaceTitle } from "./WorkspaceTitle";
 import "./inbox.css";
 
 type Props = {
@@ -208,7 +209,7 @@ export function DoneInboxPage(props: Omit<Props, "mark">) {
         last: view?.ok ? view.rows.at(-1)?.id : undefined,
       })}
     >
-      <title>Done – Workngn</title>
+      <WorkspaceTitle>Done</WorkspaceTitle>
       <header>
         <h1>Done</h1>
         <Link to={`${props.base}/inbox`}>Back to the inbox</Link>
@@ -275,6 +276,7 @@ export function InboxList(
     onClickCapture?: React.MouseEventHandler;
   },
 ) {
+  const nothingWaits = useNothingWaits();
   const { base, view, api, onChange, onUndone } = props;
   const rows = view?.ok ? view.rows : [];
   const [cleared, setCleared] = useState<string>(); // the moment, until it's taken back
@@ -292,7 +294,7 @@ export function InboxList(
   };
   return (
     <div className="inbox" onClickCapture={props.onClickCapture}>
-      <title>Inbox – Workngn</title>
+      <WorkspaceTitle>Inbox</WorkspaceTitle>
       <header>
         <h1 ref={heading}>Inbox</h1>
         <div aria-live="polite">
@@ -341,7 +343,7 @@ export function InboxList(
             <EmptyState
               level={2}
               align="left"
-              title="Nothing waits for you"
+              title={nothingWaits}
               picture={<Scene name="empty-shelf" size="small" />}
             >
               When someone mentions you, replies in a thread you follow, writes

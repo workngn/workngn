@@ -10,7 +10,7 @@ import { createKeeper } from "./keptUnsent";
 import type { NewMessage, SendResult } from "./messages";
 import { createNewTickets, type NewTickets } from "./newTickets";
 import { createOutbox, editKey, type Outbox, wordsOf } from "./outbox";
-import { createProjectChanges } from "./projectChanges";
+import { createProjectChanges, type ProjectChanges } from "./projectChanges";
 import { remembered } from "./remembered";
 import { createSkillForms, type SkillForms } from "./skillForms";
 import type { Skills } from "./skills";
@@ -61,7 +61,7 @@ function createOwn(accountId: string) {
   const ticketEdits = new Map<string, TicketEdits>(); // the same
   const runs = new Map<string, KeptRunTexts>(); // the same
   const runTexts = () => [...runs.values()].flatMap((one) => one.texts());
-  const projectChanges = createProjectChanges();
+  const projects = new Map<string, ProjectChanges>(); // the same
   const agents = new Map<string, AgentForms>(); // the same
   const skills = new Map<string, SkillForms>(); // the same
   let typed: readonly Typed[] = [];
@@ -119,8 +119,17 @@ function createOwn(accountId: string) {
     /** For the workspaces that the person still has. Of the others, nothing is stored any more. */
     storeOnly(open: ReadonlySet<string>) {
       isLost = (workspaceId) => !open.has(workspaceId);
-      for (const [id, outbox] of outboxes)
-        if (isLost(id)) outbox.clearEdits(() => true);
+      for (const [id, outbox] of outboxes) {
+        if (open.has(id)) continue;
+        outboxes.delete(id);
+        outbox.clearEdits(() => true);
+        outbox.uploads?.clear(() => true);
+        for (const entry of outbox.entries())
+          outbox.uploads?.forget(entry.files ?? []);
+      }
+      for (const id of projects.keys()) if (isLost(id)) projects.delete(id);
+      for (const id of agents.keys()) if (isLost(id)) agents.delete(id);
+      for (const id of skills.keys()) if (isLost(id)) skills.delete(id);
       for (const id of runs.keys()) if (isLost(id)) runs.delete(id);
       for (const id of kept.keys()) {
         if (open.has(id)) continue;
@@ -156,11 +165,11 @@ function createOwn(accountId: string) {
     ) {
       const known = outboxes.get(workspaceId);
       if (known) return known;
-      const keeper = createKeeper(
-        { accountId, workspaceId },
-        () => here && !isLost(workspaceId),
-      );
-      const outbox = createOutbox(send, () => here, files, keeper);
+      // A late answer or retry must not revive an old outbox after a new invitation.
+      const active = (): boolean =>
+        here && outboxes.get(workspaceId) === outbox;
+      const keeper = createKeeper({ accountId, workspaceId }, active);
+      const outbox: Outbox = createOutbox(send, active, files, keeper);
       outboxes.set(workspaceId, outbox);
       queueMicrotask(outbox.wake); // what was left before a reload
       return outbox;
@@ -206,7 +215,11 @@ function createOwn(accountId: string) {
       return createThreadDrafts(ask, keptFor(workspaceId));
     },
     /** What they typed for projects that exist. */
-    projectChanges,
+    projectChanges(workspaceId: string) {
+      const changes = projects.get(workspaceId) ?? createProjectChanges();
+      projects.set(workspaceId, changes);
+      return changes;
+    },
     /** The forms about agents, with what was typed in them. */
     agentForms(workspaceId: string, api: Pick<Agents, "create" | "change">) {
       const forms =
@@ -228,7 +241,7 @@ function createOwn(accountId: string) {
     isEmpty: () =>
       typedNow().length === 0 &&
       typed.every((one) => one.isSaved?.()) &&
-      projectChanges.isEmpty() &&
+      [...projects.values()].every((one) => one.isEmpty()) &&
       runTexts().every((text) => !text.trim()) &&
       [...ticketEdits.values()].every((one) => one.isEmpty()) &&
       [...tickets.values()].every((one) => one.drafts().length === 0) &&

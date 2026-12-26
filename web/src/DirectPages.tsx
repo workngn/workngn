@@ -30,6 +30,7 @@ import { ThreadPanel } from "./ThreadPanel";
 import { useAddress } from "./useAddress";
 import { useAnswer } from "./useAnswer";
 import { useLinkedMessage } from "./useLinkedMessage";
+import { WorkspaceTitle } from "./WorkspaceTitle";
 import { WriteBox } from "./WriteBox";
 import { personChoices } from "./whoToName";
 import "./direct.css";
@@ -56,7 +57,7 @@ export function ConversationPage(all: PlaceProps) {
   if (!list?.ok)
     return (
       <div className="stack">
-        <title>All direct messages – Workngn</title>
+        <WorkspaceTitle>All direct messages</WorkspaceTitle>
         <h1>All direct messages</h1>
         {list ? (
           <CantShow
@@ -106,7 +107,7 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
     <div className="beside">
       <div className="channel">
         {/* Without the names, because the browser's history keeps the titles of pages. */}
-        <title>{`${threadId ? "Thread in a direct" : "Direct"} message – Workngn`}</title>
+        <WorkspaceTitle>{`${threadId ? "Thread in a direct" : "Direct"} message`}</WorkspaceTitle>
         <header>
           {/* On a phone the menu is closed, so the way back to the others stands here too. */}
           <Link className="narrow" to={`${base}/direct`}>
@@ -224,7 +225,7 @@ export function DirectPage(props: AllProps) {
   const problem = [people, list].find((result) => result && !result.ok);
   return (
     <div className="stack direct-page">
-      <title>All direct messages – Workngn</title>
+      <WorkspaceTitle>All direct messages</WorkspaceTitle>
       <CreateHead
         title="All direct messages"
         button="New message"
