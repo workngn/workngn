@@ -86,6 +86,9 @@ test("An agent asks, Ana finds it in her inbox, and it goes on with her answer",
   await expect(card(ana)).toHaveCount(0);
   await expect(thread(ana)).toContainText("Ana answered. “The older one”");
   await expect(main(ana)).toContainText("It works on this ticket now.");
+  await expect(ana.page.locator(".inbox-strip").getByRole("status")).toHaveText(
+    "Not in your inbox any more",
+  );
   const line = main(ana).getByText("You answered: The older one");
   await expect(line).toBeFocused();
   // What it said before the answer is old now.

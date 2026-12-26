@@ -49,7 +49,8 @@
   min-width: var(--w-target);
   min-height: var(--w-target);
 }
-.inbox-strip .w-send {
+.inbox-strip .w-send,
+.inbox-strip:not(:has(.w-send)) [aria-label="Previous"] {
   margin-left: auto;
 }
 .inbox-strip .w-note {
@@ -88,8 +89,9 @@
   .frame:has(.thread) .inbox-strip {
     margin: 0;
   }
-  .inbox-prefix {
-    position: absolute;
+  .inbox-prefix,
+  .inbox-empty {
+    position: absolute; /* only for screen readers: there is no room, and below it covers the page */
     clip-path: inset(50%);
   }
   .inbox-wide {
