@@ -12,8 +12,7 @@ function say(problem) {
 // clear a pending request or show an error on the new page.
 let pending = new Set();
 let revision = 0;
-function once(request, content, problem) {
-  const action = content?.what ?? request;
+function once(request, content, problem, action = content?.what ?? request) {
   const current = pending;
   const sent = revision;
   if (current.has(action)) return;
@@ -70,7 +69,12 @@ function show(view) {
                 : view.page;
   const before = shown;
   enter(part);
-  if (part === "tool" && asked.number !== view.coding.number)
+  // Another question or form is on the page now, so a press on the one before doesn't count.
+  if (
+    (part === "tool" && asked.number !== view.coding.number) ||
+    (allows && view.folders.number !== asked.number) ||
+    (rule && view.folders.number !== (part === "risks" ? asked.number : form))
+  )
     pending = new Set();
   const waits = ["key", "service", "trust", "working", "tool"];
   const wasBusy = waits.some((page) => !one(page).hidden);
@@ -130,6 +134,8 @@ function show(view) {
   }
   if (asks) question(view.computer);
   else if (part === "computer") computer(view.computer);
+  if (part !== "rules" && part !== "risks") currentRules = undefined;
+  if (part !== "limits") currentLimits = undefined;
   if (allows) allow(view.folders);
   else if (part === "folders") folders(view.folders);
   if (part === "rules") rules(view.folders);
@@ -552,11 +558,14 @@ for (const [id, what] of [
     if (one(id).getAttribute("aria-disabled") !== "true")
       once("own_updates", { what }, menuProblem);
   });
-function menuProblem(problem) {
-  // The app's own short words, such as "not possible now", aren't made for people.
-  one("menu-problem").textContent = String(problem).startsWith("not ")
+// The app's own short words, such as "not possible now", aren't made for people.
+const forPeople = (problem) =>
+  String(problem).startsWith("not ")
     ? "One moment. Then try it again."
     : problem;
+
+function menuProblem(problem) {
+  one("menu-problem").textContent = forPeople(problem);
   one("menu-problem").hidden = false;
 }
 one("v-self").addEventListener("change", () => {
@@ -596,6 +605,18 @@ function button(text, looks, click) {
   return element;
 }
 
+// Back can still leave an edit if the request to check it never answers.
+function send(id, request, content) {
+  const back = content?.limits === null || content?.rules === null;
+  const failed = (problem) => {
+    const place = one(id);
+    place.textContent = forPeople(problem);
+    place.hidden = false;
+    place.scrollIntoView({ block: "center" });
+  };
+  once(request, content, failed, back ? "back" : request);
+}
+
 function folders(now) {
   const listed = now.state === "list";
   one("f-text").textContent =
@@ -630,24 +651,20 @@ function folders(now) {
       const choose = button(
         entry.allowed ? "Choose another folder…" : "Choose folder…",
         "",
-        () =>
-          ask("own_choose", { prefix: entry.prefix }).catch((problem) => {
-            one("f-text").textContent = problem;
-            one("f-text").hidden = false;
-          }),
+        () => send("f-text", "own_choose", { prefix: entry.prefix }),
       );
       const buttons = make("div", "w-buttons", choose);
       if (entry.allowed)
         buttons.append(
           button("Rules…", "", () =>
-            ask("own_rules", { prefix: entry.prefix }),
+            send("f-text", "own_rules", { prefix: entry.prefix }),
           ),
           button("Remove folder…", "", () => remove(entry)),
         );
       for (const each of buttons.children)
         each.setAttribute(
           "aria-label",
-          `${each.textContent.replace("…", "")} for ${entry.project}`,
+          `${each.textContent.replace("…", "")} for ${entry.project} (${entry.prefix})`,
         );
       row.append(buttons);
       return row;
@@ -702,7 +719,7 @@ function setup(now) {
         );
       if (!line.help) return row;
       const open = button("Open instructions", "", () =>
-        once("own_help", { what: line.help }, menuProblem),
+        send("s-text", "own_help", { what: line.help }),
       );
       open.setAttribute("aria-label", `Open instructions for ${line.name}`);
       return make("div", "problem", row, open);
@@ -889,7 +906,9 @@ function backups(now, before) {
     ["b-mine", mine],
     ["b-others", others],
   ])
-    document.querySelector(`#${place} ul`).replaceChildren(...some.map((one) => row(one, list)));
+    document
+      .querySelector(`#${place} ul`)
+      .replaceChildren(...some.map((one) => row(one, list)));
   if (before !== "backups" && shown === "backups")
     document.querySelector("#backups h1").focus();
 }
@@ -1094,8 +1113,7 @@ function toolRow(now) {
   row.append(change);
   return row;
 }
-const connectTool = (tool) =>
-  once("own_connect_tool", { tool }, keepTools);
+const connectTool = (tool) => once("own_connect_tool", { tool }, keepTools);
 /** Back to the list, perhaps with the reason why something didn't work. */
 function keepTools(problem = "") {
   enter("coding");
@@ -1155,6 +1173,8 @@ function allow({ number, question: now }) {
   for (const name of ["project", "prefix", "workspace", "server", "name"])
     one(`a-${name}`).textContent = now[name];
   one("a-folder").replaceChildren(...path(now.folder));
+  one("a-problem").textContent = "";
+  one("a-replace").hidden = !now.instead.length;
   one("a-before").hidden = !now.instead.length;
   one("a-instead").replaceChildren(...path(now.instead));
   one("a-people").replaceChildren(
@@ -1178,7 +1198,11 @@ function remove(entry) {
   one("r-folder").replaceChildren(
     ...(entry.folder.length ? path(entry.folder) : [entry.problem]),
   );
-  one("r-yes").onclick = () => ask("own_forbid", { prefix: entry.prefix });
+  revision++;
+  pending = new Set();
+  one("r-problem").textContent = "";
+  one("r-yes").onclick = () =>
+    send("r-problem", "own_forbid", { prefix: entry.prefix });
   one("folders").hidden = true;
   one("forbid").hidden = false;
   document.querySelector("#forbid h1").focus();
@@ -1192,19 +1216,67 @@ const project = ({ project: name, prefix }) => [
   make("strong", "", make("bdi", "", name)),
   ` (${prefix})`,
 ];
+// The runner names the field in its refusal. Never judge the value here.
+function refusal(prefix, names, wrong, problem) {
+  const message = one(prefix + "-problem");
+  message.textContent = problem;
+  for (const name of names) {
+    const field = one(prefix + "-" + name);
+    field.setAttribute("aria-invalid", String(name === wrong));
+    field.setAttribute(
+      "aria-describedby",
+      field.id + "-hint" + (name === wrong ? " " + message.id : ""),
+    );
+  }
+  if (wrong) {
+    const field = one(prefix + "-" + wrong);
+    field.parentElement.append(message);
+    field.focus();
+  } else {
+    one(prefix + "-back").parentElement.before(message);
+  }
+  if (problem) message.scrollIntoView({ block: "center" });
+}
+
+const labels = {
+  from: "Starts from",
+  prepare: "Prepare with",
+  commands: "Commands",
+  read: "May also read",
+  websites: "Websites",
+};
+// The runner's words for a rule that is empty.
+const nothing = {
+  from: "the branch that is open in the project",
+  prepare: "nothing",
+  commands: "none added",
+  read: "nothing",
+  websites: "none",
+};
+let currentRules;
 let form = 0;
 function rules({ number, form: now }) {
   // The same view can come twice, and must not undo what the person is typing.
   if (form === number) return;
   form = number;
+  // Back and a refusal bring the draft again. Only the first form and the runner's list of changes say what
+  // counts now.
+  const first = !currentRules;
+  if (first) {
+    currentRules = new Map();
+    if (!now.suggested && !now.problem && !now.news)
+      for (const name of texts)
+        currentRules.set(labels[name], now.typed[name] || nothing[name]);
+  }
+  for (const line of now.changed) currentRules.set(line.name, line.value);
   one("u-about").replaceChildren(
     "For ",
     ...project(now),
-    now.news
-      ? "."
-      : now.suggested
-        ? ". There are no rules yet. An agent can change files in its copy, but it can't run the project's tests. This is a suggestion, which doesn't count yet."
-        : ". These rules count now.",
+    now.suggested
+      ? ". There are no rules yet. An agent can change files in its copy, but it can't run the project's tests. This is a suggestion, which doesn't count yet."
+      : first && !now.news && !now.problem
+        ? ". These rules count now."
+        : ".",
   );
   one("u-news").hidden = !now.news;
   one("u-news-text").textContent = now.news;
@@ -1230,8 +1302,21 @@ function rules({ number, form: now }) {
   for (const name of ticks) one(`u-${name}`).checked = !!now.typed[name];
   for (const name of tools)
     one(`u-${name}-tick`).hidden = !now.offers.includes(name);
-  one("u-problem").textContent = now.problem;
-  if (now.problem) return one("u-problem").scrollIntoView({ block: "center" });
+  const wrong = texts.find((name) =>
+    now.problem.startsWith(labels[name] + ": "),
+  );
+  refusal("u", texts, wrong, now.problem);
+  const counts = wrong && currentRules.get(labels[wrong]);
+  if (counts)
+    one("u-problem").replaceChildren(
+      make(
+        "span", // one part, because the line sets its parts side by side
+        "",
+        now.problem + " Nothing was saved. What counts now: ",
+        make("bdi", "", counts),
+      ),
+    );
+  if (now.problem) return;
   scrollTo(0, 0);
   document.querySelector("#rules h1").focus();
 }
@@ -1240,13 +1325,14 @@ one("rules").addEventListener("submit", (event) => {
   const typed = {};
   for (const name of texts) typed[name] = one(`u-${name}`).value;
   for (const name of ticks) typed[name] = one(`u-${name}`).checked;
-  ask("own_typed", { number: form, rules: typed });
+  send("u-problem", "own_typed", { number: form, rules: typed });
 });
 one("u-back").addEventListener("click", () =>
-  ask("own_typed", { number: form, rules: null }),
+  send("u-problem", "own_typed", { number: form, rules: null }),
 );
 /** Every choice in full, and right below it what a yes to it exposes. The button to save comes after all of them. */
 function risks({ number, form: now }) {
+  one("k-problem").textContent = "";
   one("k-about").replaceChildren("For ", ...project(now));
   one("k-list").replaceChildren(
     ...now.lines.map((line) => {
@@ -1275,29 +1361,42 @@ function risks({ number, form: now }) {
 }
 one("k-yes").addEventListener("click", () => {
   if (performance.now() - asked.since > 1000)
-    ask("own_save", { number: asked.number, yes: true });
+    send("k-problem", "own_save", { number: asked.number, yes: true });
 });
 one("k-no").addEventListener("click", () =>
-  ask("own_save", { number: asked.number, yes: false }),
+  send("k-problem", "own_save", { number: asked.number, yes: false }),
 );
 // The limits of this computer. They count for every project, so they stand beside the list and not in a project's rules.
+let currentLimits;
 const amounts = ["minutes", "cost", "day"];
 function limits({ number, limits: now }) {
   if (form === number) return; // as for the rules
   form = number;
+  // After a concurrent change the runner gives all current limits in news.
+  if (now.news) currentLimits = undefined;
+  else if (!currentLimits && !now.problem) currentLimits = now.typed;
   one("l-risks").replaceChildren(
     ...now.risks.map((risk) => make("li", "", risk)),
   );
   for (const name of amounts) {
     one(`l-${name}`).value = now.typed[name];
     one(`l-${name}-hint`).textContent =
+      (currentLimits ? `Now ${currentLimits[name]}. ` : "") +
       `At least ${name === "day" ? "as much as for one run" : 1}. At most ${now.most[name]}.`;
   }
   one("l-news").hidden = !now.news;
   one("l-news").textContent = now.news;
   if (now.news) wait(); // the second of two quick clicks is no yes to something new
-  one("l-problem").textContent = now.problem;
-  if (now.problem) return one("l-problem").scrollIntoView({ block: "center" });
+  const wrong = now.problem.startsWith("The minutes for a run")
+    ? "minutes"
+    : now.problem.startsWith("The US$ for a run")
+      ? "cost"
+      : now.problem.startsWith("The US$ a day") ||
+          now.problem.startsWith("A day can't")
+        ? "day"
+        : undefined;
+  refusal("l", amounts, wrong, now.problem);
+  if (now.problem) return;
   scrollTo(0, 0);
   document.querySelector("#limits h1").focus();
 }
@@ -1306,20 +1405,22 @@ one("limits").addEventListener("submit", (event) => {
   if (one("l-save").hasAttribute("aria-disabled")) return;
   const typed = {};
   for (const name of amounts) typed[name] = one(`l-${name}`).value;
-  ask("own_save_limits", { number: form, limits: typed });
+  send("l-problem", "own_save_limits", { number: form, limits: typed });
 });
 one("l-back").addEventListener("click", () =>
-  ask("own_save_limits", { number: form, limits: null }),
+  send("l-problem", "own_save_limits", { number: form, limits: null }),
 );
-one("f-limits").addEventListener("click", () => ask("own_limits"));
+one("f-limits").addEventListener("click", () => send("f-text", "own_limits"));
 one("a-yes").addEventListener("click", () => {
   if (performance.now() - asked.since > 1000)
-    ask("own_allow", { number: asked.number, yes: true });
+    send("a-problem", "own_allow", { number: asked.number, yes: true });
 });
 one("a-no").addEventListener("click", () =>
-  ask("own_allow", { number: asked.number, yes: false }),
+  send("a-problem", "own_allow", { number: asked.number, yes: false }),
 );
 one("r-no").addEventListener("click", () => {
+  revision++;
+  pending = new Set();
   one("forbid").hidden = true;
   one("folders").hidden = false;
   document.querySelector("#folders h1").focus();
@@ -1329,17 +1430,18 @@ one("c-folders").addEventListener("click", () =>
 );
 for (const id of ["c-setup", "s-again"])
   one(id).addEventListener("click", () => {
-    if (one(id).getAttribute("aria-disabled") !== "true")
-      once("own_setup", undefined, menuProblem);
+    if (one(id).getAttribute("aria-disabled") === "true") return;
+    if (id === "c-setup") once("own_setup", undefined, menuProblem);
+    else send("s-text", "own_setup");
   });
 one("s-back").addEventListener("click", () =>
-  once("own_folders", { open: false }, menuProblem),
+  send("s-text", "own_folders", { open: false }),
 );
 one("f-again").addEventListener("click", () =>
-  ask("own_folders", { open: true }),
+  send("f-text", "own_folders", { open: true }),
 );
 one("f-back").addEventListener("click", () =>
-  ask("own_folders", { open: false }),
+  send("f-text", "own_folders", { open: false }),
 );
 ask("own_view").then((view) => {
   if (!shown) show(view);

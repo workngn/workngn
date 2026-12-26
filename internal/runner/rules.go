@@ -192,13 +192,14 @@ func (now rules) lines(most string) []ruleLine {
 // limitsLine names what agents may use on this computer. The rules of one project don't change it.
 func (r *Runner) limitsLine() string {
 	chosen, err := r.spending().limits()
-	switch {
-	case err == nil:
+	if err == nil {
 		return chosen.String()
-	case r.app != nil:
-		return "unknown, because their file can't be read. No agent starts until it can"
 	}
-	return "unknown. To see why, run: " + ProgramName() + " rules"
+	const warning = "unknown, because their file can't be read. No agent starts until it can"
+	if r.app != nil {
+		return warning
+	}
+	return warning + ". To see why, run: " + ProgramName() + " rules"
 }
 
 func (r *Runner) showRules(now rules) {
@@ -293,7 +294,7 @@ func (r *Runner) chooseRules(ctx context.Context, w *window, project string, now
 		set      func(chosen *rules, typed string)
 	}{
 		{"Which branch does each run start from? Not one of an agent. If you have merged an agent's work into the branch, that is your yes to it, also to its scripts.", func(chosen *rules, typed string) { chosen.From = typed }},
-		{"Which command prepares a new copy, for example by installing packages?", func(chosen *rules, typed string) { chosen.Prepare = typed }},
+		{"Which command prepares a new copy, for example by installing packages? It runs with all your rights, outside the sandbox.", func(chosen *rules, typed string) { chosen.Prepare = typed }},
 		{`Which other commands may an agent run? Put commas between them. "go test *" allows everything that begins with go test. Even without any, it can create, move and remove files in its copy, and Codex can run any command in its sandbox.`,
 			func(chosen *rules, typed string) { chosen.Commands = parts(typed) }},
 		{"Which folders may it also read? Everything in them can end up in the run's log and in what Claude Code sends to Anthropic. Put commas between them.", func(chosen *rules, typed string) { chosen.Read = parts(typed) }},
@@ -426,30 +427,36 @@ const mostRules = 50 // of one kind
 
 // checkRules refuses what can't be allowed. It also writes folders in the way of the disk.
 func (r *Runner) checkRules(project string, now *rules) error {
-	if len(now.Commands) > mostRules || len(now.Read) > mostRules || len(now.Websites) > mostRules {
-		return fmt.Errorf("these are too many. %d are possible", mostRules)
+	// The app receives only the text of a refusal. Name the field in both places.
+	for _, list := range []struct {
+		label string
+		count int
+	}{{"Commands", len(now.Commands)}, {"May also read", len(now.Read)}, {"Websites", len(now.Websites)}} {
+		if list.count > mostRules {
+			return fmt.Errorf("%s: these are too many. %d are possible", list.label, mostRules)
+		}
 	}
 	if err := goodBranch(project, now.From); now.From != "" && err != nil {
-		return err
+		return fmt.Errorf("Starts from: %w", err)
 	}
 	if visible.Text(now.Prepare) != now.Prepare || len(now.Prepare) > 500 {
-		return errors.New("the prepare command is too long or has characters that can't be shown here. Put it into a script of the project")
+		return errors.New("Prepare with: the prepare command is too long or has characters that can't be shown here. Put it into a script of the project")
 	}
 	for _, command := range now.Commands {
 		if err := goodCommand(command); err != nil {
-			return err
+			return fmt.Errorf("Commands: %w", err)
 		}
 	}
 	for _, website := range now.Websites {
 		if err := goodWebsite(website); err != nil {
-			return err
+			return fmt.Errorf("Websites: %w", err)
 		}
 	}
 	var real []string
 	for _, folder := range now.Read {
 		path, err := r.mayRead(folder, project)
 		if err != nil {
-			return fmt.Errorf("an agent can't read %s: %w", quoted(folder), err)
+			return fmt.Errorf("May also read: an agent can't read %s: %w", quoted(folder), err)
 		}
 		real = append(real, path)
 	}

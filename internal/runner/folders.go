@@ -65,16 +65,15 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 	r.say("\nProject:  %s, %s, in the workspace %s\nFolder:   %s\n", yes.Prefix, quoted(yes.Project), quoted(project.WorkspaceName), folder.Path)
 	instead := ""
 	for _, old := range list {
-		if old.ProjectID == yes.ProjectID && old.Folder.Path != folder.Path {
+		if old.ProjectID == yes.ProjectID && old.Folder != folder {
+			// A different folder at the same path also loses the old rules.
 			instead = old.Folder.Path
 			r.say("Instead of: %s\n", instead)
-		}
-		if old.ProjectID == yes.ProjectID && old.Folder != folder {
 			r.say("The old folder's rules won't carry over.\n")
 		}
 	}
 	r.say("\nAgents on this computer may then work on %s in a copy of this folder.\n"+
-		"The project's own scripts can run on this computer, with your rights.\n%s\n"+projectRisk+"\n"+
+		"The project's own scripts and programs can run on this computer, with your rights. They can do everything that you can do on it.\n%s\n"+projectRisk+"\n"+
 		"People who can see the project also see the folder's name, %s, but not where it is.\n", yes.Prefix, whoElse(project.People), quoted(filepath.Base(folder.Path)))
 	var allowed bool
 	if r.app != nil {
@@ -120,13 +119,13 @@ func whoElse(people []string) string {
 	}
 	switch more := len(people) - shown; {
 	case len(people) == 0:
-		return "Nobody else can use an agent on this computer now. If you share one, they can use this folder too."
+		return "Nobody else can use an agent on this computer now. If you share one, they can work with this folder too."
 	case more > 0:
-		return fmt.Sprintf("Besides you, %s and %d more can use an agent on this computer.", strings.Join(names, ", "), more)
+		return fmt.Sprintf("Besides you, %s and %d more can use an agent on this computer, and so can work with this folder.", strings.Join(names, ", "), more)
 	case len(names) == 1:
-		return "Besides you, " + names[0] + " can use an agent on this computer."
+		return "Besides you, " + names[0] + " can use an agent on this computer, and so can work with this folder."
 	default:
-		return "Besides you, " + strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1] + " can use an agent on this computer."
+		return "Besides you, " + strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1] + " can use an agent on this computer, and so can work with this folder."
 	}
 }
 
@@ -156,7 +155,7 @@ func (r *Runner) Forbid(ctx context.Context, prefix string) error {
 		return fmt.Errorf("no folder is allowed for %s. To see the list, run: %s folders", quoted(prefix), ProgramName())
 	}
 	for _, one := range gone {
-		r.say("No new work starts for %s in %s.\n", one.Prefix, one.Folder.Path)
+		r.say("No new work starts for %s in %s. The folder itself stays as it is.\n", one.Prefix, one.Folder.Path)
 	}
 	r.tellServer(ctx, *computer)
 	return nil

@@ -53,12 +53,12 @@ func (r *Runner) limitsForApp(ctx context.Context, now limits) error {
 		} {
 			number, err := strconv.Atoi(strings.TrimSpace(one.typed))
 			if (err != nil || number < 1 || number > one.most) && problem == "" {
-				problem = fmt.Sprintf("The %s must be a whole number from 1 to %d.", one.what, one.most)
+				problem = limitProblem(one.what, one.most, false)
 			}
 			*one.number = number
 		}
 		if problem == "" && chosen.Day < chosen.Cost {
-			problem = "A day can't have less than one run. Otherwise, no agent could ever start."
+			problem = limitProblem("US$ a day", mostLimits.Day, true)
 		}
 		if problem != "" {
 			kind, message = "limitsAgain", fields{"text": problem}

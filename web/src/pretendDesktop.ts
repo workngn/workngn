@@ -9,26 +9,8 @@ const script = read("own.js");
 type Listener = (event: { preventDefault(): void }) => void;
 
 class Part {
-  children: Part[] = [];
-
-  append(...items: (Part | string)[]) {
-    for (const item of items) {
-      if (typeof item === "string") this.textContent += item;
-      else {
-        item.parent = this;
-        this.children.push(item);
-      }
-    }
-  }
-
-  replaceChildren(...items: (Part | string)[]) {
-    this.children = [];
-    this.textContent = "";
-    this.append(...items);
-  }
-
   get text(): string {
-    return this.textContent + this.children.map((p) => p.text).join("");
+    return this.textContent;
   }
 
   find(tag: string): Part[] {
@@ -38,7 +20,49 @@ class Part {
   hidden: boolean;
   checked = false;
   value = "";
-  textContent = "";
+  private contents: (string | Part)[] = [];
+  get children() {
+    return this.contents.filter((item) => typeof item !== "string");
+  }
+  get textContent(): string {
+    return this.contents
+      .map((item) => (typeof item === "string" ? item : item.textContent))
+      .join("");
+  }
+  set textContent(value: string) {
+    this.contents = [value ?? ""];
+  }
+  get parentElement() {
+    return this.parent;
+  }
+  append(...items: (Part | string)[]) {
+    for (const item of items) {
+      if (typeof item !== "string") {
+        if (item.parent)
+          item.parent.contents = item.parent.contents.filter(
+            (child) => child !== item,
+          );
+        item.parent = this;
+      }
+      this.contents.push(item);
+    }
+  }
+  before(item: Part) {
+    const home = this.parent;
+    if (!home) return;
+    home.append(item);
+    home.contents.pop();
+    home.contents.splice(home.contents.indexOf(this), 0, item);
+  }
+  replaceChildren(...items: (Part | string)[]) {
+    this.contents = [];
+    this.append(...items);
+  }
+  onclick?: () => void;
+  scrollIntoView() {}
+  hasAttribute(name: string) {
+    return this.attributes.has(name);
+  }
   attributes = new Map<string, string>();
   listeners = new Map<string, Listener[]>();
   classList = {
@@ -96,6 +120,7 @@ class Part {
   select() {} // marks the text of a field, which nothing here checks
 
   fire(event: string, fields = {}) {
+    if (event === "click") this.onclick?.();
     let prevented = false;
     for (const run of this.listeners.get(event) ?? [])
       run({
@@ -119,15 +144,15 @@ export function pretendDesktop() {
   for (const [source, close, tag] of markup) {
     if (!tag) {
       const parent = stack.at(-1);
-      if (parent) parent.textContent += source.trim();
+      if (parent) parent.append(source.trim());
     } else if (close) stack.pop();
     else {
       const part: Part = new Part(tag, source, stack.at(-1), () => {
         if (part.visible && (tag !== "h1" || source.includes("tabindex")))
           active = part;
       });
+      stack.at(-1)?.append(part);
       parts.push(part);
-      part.parent?.children.push(part);
       if (
         !source.endsWith("/>") &&
         !["meta", "link", "img", "input"].includes(tag)

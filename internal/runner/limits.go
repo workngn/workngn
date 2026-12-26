@@ -171,15 +171,16 @@ func (r *Runner) Limits(ctx context.Context, change bool) error {
 	w := openWindow(r.in, r.out)
 	for _, one := range []struct {
 		question string
+		what     string
 		number   *int
 		least    func() int
 		most     int
 	}{
-		{"How many minutes may one run work?", &now.Minutes, func() int { return 1 }, mostLimits.Minutes},
-		{"How many US$ may one run cost, as Claude Code estimates it?", &now.Cost, func() int { return 1 }, mostLimits.Cost},
-		{"How many US$ may all runs together cost on one day?", &now.Day, func() int { return now.Cost }, mostLimits.Day},
+		{"How many minutes may one run work?", "minutes for a run", &now.Minutes, func() int { return 1 }, mostLimits.Minutes},
+		{"How many US$ may one run cost, as Claude Code estimates it?", "US$ for a run", &now.Cost, func() int { return 1 }, mostLimits.Cost},
+		{"How many US$ may all runs together cost on one day?", "US$ a day", &now.Day, func() int { return now.Cost }, mostLimits.Day},
 	} {
-		if err := r.chooseNumber(ctx, w, one.question, one.number, one.least(), one.most); err != nil {
+		if err := r.chooseNumber(ctx, w, one.question, one.what, one.number, one.least(), one.most); err != nil {
 			return err
 		}
 	}
@@ -199,8 +200,16 @@ func (r *Runner) Limits(ctx context.Context, change bool) error {
 	return nil
 }
 
+// The app and terminal both name the field and explain why the number was refused.
+func limitProblem(what string, most int, belowRun bool) string {
+	if belowRun {
+		return "A day can't have less than one run. Otherwise, no agent could ever start."
+	}
+	return fmt.Sprintf("The %s must be a whole number from 1 to %d.", what, most)
+}
+
 // chooseNumber changes a whole number. Enter keeps it, if it's still possible.
-func (r *Runner) chooseNumber(ctx context.Context, w *window, question string, number *int, least, most int) error {
+func (r *Runner) chooseNumber(ctx context.Context, w *window, question, what string, number *int, least, most int) error {
 	question = fmt.Sprintf("\n%s Now %d. At least %d. At most %d.", question, *number, least, most)
 	for try := 1; ; try++ {
 		typed, ok := w.answer(ctx, question, "\n> ")
@@ -215,9 +224,10 @@ func (r *Runner) chooseNumber(ctx context.Context, w *window, question string, n
 			*number = chosen
 			return nil
 		}
+		problem := limitProblem(what, most, err == nil && chosen >= 1 && chosen < least)
 		if try == 3 {
-			return fmt.Errorf("that wasn't a whole number from %d to %d. Run the command again and enter a number in that range", least, most)
+			return fmt.Errorf("%s Run the command again and enter a number from %d to %d", problem, least, most)
 		}
-		r.warn("Type a whole number from %d to %d.\n", least, most)
+		r.warn("%s\n", problem)
 	}
 }
