@@ -18,8 +18,8 @@ var (
 )
 
 // ChangePassword gives the signed-in person a new password, if they know the present one. session is the code of
-// the browser that asks. It stays signed in, every other one is signed out, and an open reset link ends. Unlike
-// after a reset, their computers stay connected: here they still knew their password.
+// the browser that asks. It stays signed in, every other one is signed out, and an open reset link and a new email
+// address that waits for its link end. Unlike after a reset, their computers stay connected: here they still knew their password.
 func (s *Service) ChangePassword(ctx context.Context, session, current, password string) error {
 	if err := checkPassword(password); err != nil {
 		return err
@@ -32,8 +32,10 @@ func (s *Service) ChangePassword(ctx context.Context, session, current, password
 	err = s.changeSignIn(ctx, account.ID, session, func(tx pgx.Tx) (pgconn.CommandTag, error) {
 		return tx.Exec(ctx, "UPDATE users SET password_hash = $1 WHERE id = $2 AND password_hash = $3", hash, account.ID, present)
 	}, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1 AND code_hash <> $2", account.ID, hashCode(session))
-		return err
+		if _, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1 AND code_hash <> $2", account.ID, hashCode(session)); err != nil {
+			return err
+		}
+		return endEmailChange(ctx, tx, account.ID)
 	})
 	if err != nil {
 		return fmt.Errorf("change password: %w", err)
@@ -41,41 +43,45 @@ func (s *Service) ChangePassword(ctx context.Context, session, current, password
 	return nil
 }
 
-// ChangeEmail lets the signed-in person sign in with another address from now on, if they know their password.
-// Everybody stays signed in, and an open reset link ends, because it went to the old address. That one hears of
-// the change, if this server can send email.
-func (s *Service) ChangeEmail(ctx context.Context, session, current, email string) (Account, error) {
+// ChangeEmail lets the signed-in person sign in with another address, if they know their password. If this server
+// can send email, the address first waits for its link, see ConfirmEmail. Then the second result says so.
+// Otherwise it counts at once. Everybody stays signed in. An open reset link ends with the change, because it went
+// to the old address, and that one hears of the change.
+func (s *Service) ChangeEmail(ctx context.Context, session, current, email string) (Account, *WaitingEmail, error) {
 	email = strings.TrimSpace(email)
 	if !validEmail(email) {
-		return Account{}, errInvalidEmail
+		return Account{}, nil, errInvalidEmail
 	}
 	account, present, err := s.confirmChange(ctx, session, current)
 	if err != nil {
-		return Account{}, err
+		return Account{}, nil, err
 	}
 	// Also counted with the right password. Otherwise anybody could try long lists of addresses here.
-	if err := s.countAlone(ctx, changeEmailKey(account.ID), freeForEmail); err != nil {
-		return Account{}, err
+	if err := s.countEmailLink(ctx, account.ID, email); err != nil {
+		return Account{}, nil, err
 	}
-	old := account.Email
+	// Writing the same address in another way needs no link.
+	if s.mail != nil && !strings.EqualFold(account.Email, email) {
+		waiting, err := s.askToConfirm(ctx, account.ID, session, present, email)
+		return account, &waiting, err
+	}
 	account.Email = email
 	err = s.changeSignIn(ctx, account.ID, session, func(tx pgx.Tx) (pgconn.CommandTag, error) {
 		return tx.Exec(ctx, "UPDATE users SET email = $1 WHERE id = $2 AND password_hash = $3", email, account.ID, present)
 	}, func(tx pgx.Tx) error {
+		if err := endEmailChange(ctx, tx, account.ID); err != nil {
+			return err
+		}
 		// Again, for a link that was made for the old address while this waited. See CreateReset.
 		return endReset(ctx, tx, account.ID)
 	})
-	var problem *pgconn.PgError
-	if errors.As(err, &problem) && problem.ConstraintName == "users_email_key" {
-		return Account{}, ErrEmailRefused
+	if isEmailTaken(err) {
+		return Account{}, nil, ErrEmailRefused
 	}
 	if err != nil {
-		return Account{}, fmt.Errorf("change email: %w", err)
+		return Account{}, nil, fmt.Errorf("change email: %w", err)
 	}
-	if s.mail != nil && !strings.EqualFold(old, email) {
-		s.mailing.Go(func() { s.tellOldAddress(old) })
-	}
-	return account, nil
+	return account, nil, nil
 }
 
 // confirmChange returns who is signed in and the hash of their password, if current is right.
@@ -122,8 +128,8 @@ func endReset(ctx context.Context, tx pgx.Tx, userID string) error {
 
 func changeEmailKey(userID string) string { return "change-email:" + userID }
 
-// tellOldAddress doesn't name the new address, because somebody else may read this mailbox by now.
-func (s *Service) tellOldAddress(old string) {
+// mailOldAddress doesn't name the new address, because somebody else may read this mailbox by now.
+func (s *Service) mailOldAddress(old string) {
 	ctx, cancel := context.WithTimeout(s.mailContext, s.mailWait)
 	defer cancel()
 	err := s.keepTrying(ctx, func(ctx context.Context) error {

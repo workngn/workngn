@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router";
+import { useState } from "react";
+import { Link } from "react-router";
 import { resetPassword } from "./confirmationWords";
 import { Note } from "./design";
 import { Email, Entrance, EntranceForm, NewPassword } from "./SignInPages";
 import type { Session } from "./session";
+import { useCodeFromAddress } from "./useCodeFromAddress";
 
 /** Asks for an email with a reset link. */
 export function ForgotPassword({ session }: { session: Session }) {
@@ -95,20 +96,4 @@ function ChooseForm({ code, session, onDone }: ChooseProps & { code: string }) {
       <Note kind="warning">{resetPassword}</Note>
     </EntranceForm>
   );
-}
-
-/**
- * Takes the secret code out of the address at once, so it doesn't stay on the screen or in the
- * browser's history. The result is undefined for a moment, and empty if there was no code.
- */
-function useCodeFromAddress(): string | undefined {
-  const { hash, pathname } = useLocation();
-  const navigate = useNavigate();
-  const [code, setCode] = useState("");
-  useEffect(() => {
-    if (!hash) return;
-    setCode(hash.slice(1));
-    navigate(pathname, { replace: true });
-  }, [hash, pathname, navigate]);
-  return hash ? undefined : code;
 }

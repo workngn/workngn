@@ -397,7 +397,7 @@ func fill(t *testing.T, pool *pgxpool.Pool, workspace, person string, messages i
 func TestEveryTableGoesWithItsWorkspace(t *testing.T) {
 	t.Parallel()
 	_, pool := newService(t)
-	forAll := []string{"users", "sessions", "sign_in_attempts", "password_resets", "goose_db_version"} // people keep their accounts
+	forAll := []string{"users", "sessions", "sign_in_attempts", "password_resets", "email_changes", "goose_db_version"} // people keep their accounts
 	rows, _ := pool.Query(t.Context(), `
 		WITH RECURSIVE links AS (
 			SELECT conrelid AS child, confrelid AS parent, confdeltype AS kind, condeferrable AS late, conname,

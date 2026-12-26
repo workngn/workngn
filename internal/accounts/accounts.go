@@ -274,7 +274,7 @@ func (s *Service) SignOut(ctx context.Context, codes ...string) (ended bool, err
 	return result.RowsAffected() > 0, nil
 }
 
-// CleanUp deletes sessions, attempts and reset links that no longer matter.
+// CleanUp deletes sessions, attempts and links that no longer matter.
 func (s *Service) CleanUp(ctx context.Context) error {
 	if _, err := s.db.Exec(ctx, "DELETE FROM sessions WHERE last_used_at < $1", time.Now().Add(-SessionLength)); err != nil {
 		return fmt.Errorf("delete old sessions: %w", err)
@@ -284,6 +284,9 @@ func (s *Service) CleanUp(ctx context.Context) error {
 	}
 	if _, err := s.db.Exec(ctx, "DELETE FROM password_resets WHERE expires_at <= now()"); err != nil {
 		return fmt.Errorf("delete old reset links: %w", err)
+	}
+	if _, err := s.db.Exec(ctx, "DELETE FROM email_changes WHERE expires_at <= now()"); err != nil {
+		return fmt.Errorf("delete old links for new email addresses: %w", err)
 	}
 	return nil
 }

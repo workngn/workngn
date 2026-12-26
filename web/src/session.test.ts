@@ -295,6 +295,16 @@ test("changes the email address and the password with the current one", async ()
     email: "ana@example.org",
   });
 
+  const waiting = { email: "ana@example.org", expiresAt: "2026-12-26T10:00Z" };
+  expect(
+    await session(server(202, waiting)).changeEmail(
+      ana.id,
+      "old words",
+      "ana@example.org",
+      () => {},
+    ),
+  ).toEqual({ ok: true, waiting });
+
   // A wrong password says so, and ends no session.
   const wrong = server(
     403,

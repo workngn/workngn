@@ -76,10 +76,10 @@ func TestANewPasswordSignsOutTheOthers(t *testing.T) {
 	}
 }
 
+// Without email on the server, a new address counts at once.
 func TestANewEmailAddress(t *testing.T) {
 	t.Parallel()
 	service, _, laptop, phone := anaTwice(t)
-	mails := setUpMail(service)
 	if _, _, err := service.SignUp(t.Context(), "Bo", "bo@example.com", goodPassword); err != nil {
 		t.Fatal(err)
 	}
@@ -94,31 +94,19 @@ func TestANewEmailAddress(t *testing.T) {
 		"nobody":               {"made up", goodPassword, "ana@example.org", ErrNotSignedIn},
 		"Bo's":                 {laptop, goodPassword, " BO@example.com", ErrEmailRefused},
 	} {
-		if _, err := service.ChangeEmail(t.Context(), try.session, try.current, try.email); !errors.Is(err, try.want) {
+		if _, _, err := service.ChangeEmail(t.Context(), try.session, try.current, try.email); !errors.Is(err, try.want) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if _, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "ana"); !errors.As(err, &InvalidError{}) {
+	if _, _, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "ana"); !errors.As(err, &InvalidError{}) {
 		t.Errorf("no address: %v", err)
 	}
-	waitSoon(t, service)
-	if len(mails) != 0 {
-		t.Errorf("a refusal sent %q", <-mails)
-	}
 
-	// Another way to write the same address is no news for anybody.
-	if saved, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "Ana@example.com"); err != nil || saved.Email != "Ana@example.com" {
+	if saved, _, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "Ana@example.com"); err != nil || saved.Email != "Ana@example.com" {
 		t.Fatalf("%+v %v", saved, err)
 	}
-	if saved, err := service.ChangeEmail(t.Context(), laptop, goodPassword, " ana@example.org "); err != nil || saved.Email != "ana@example.org" {
+	if saved, _, err := service.ChangeEmail(t.Context(), laptop, goodPassword, " ana@example.org "); err != nil || saved.Email != "ana@example.org" {
 		t.Fatalf("%+v %v", saved, err)
-	}
-	waitSoon(t, service)
-	if len(mails) != 1 {
-		t.Fatalf("%d emails", len(mails))
-	}
-	if sent := <-mails; sent.to != "Ana@example.com" || strings.Contains(sent.text, "example.org") || !strings.Contains(sent.text, "https://chat.example.com") {
-		t.Errorf("%+v", sent)
 	}
 	for _, code := range []string{laptop, phone} {
 		if now, _, err := service.SignedIn(t.Context(), code); err != nil || now.Email != "ana@example.org" {
@@ -147,17 +135,17 @@ func TestChangingIsSlowedDown(t *testing.T) {
 	}
 	// With the right password, she can't try a long list of addresses either.
 	for range freeForEmail {
-		if _, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "bo@example.com"); !errors.Is(err, ErrEmailRefused) {
+		if _, _, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "bo@example.com"); !errors.Is(err, ErrEmailRefused) {
 			t.Fatal(err)
 		}
 	}
-	_, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "ana@example.org")
+	_, _, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "ana@example.org")
 	waitOf(t, err)
 
 	// Wrong passwords count together for both changes, and never against signing in.
 	for i := range freeForEmail {
 		if i%2 == 0 {
-			_, err = service.ChangeEmail(t.Context(), laptop, "wrong password", "ana@example.org")
+			_, _, err = service.ChangeEmail(t.Context(), laptop, "wrong password", "ana@example.org")
 		} else {
 			err = service.ChangePassword(t.Context(), laptop, "wrong password", newPassword)
 		}
@@ -178,7 +166,7 @@ func TestOnlyANameHasNothingToChange(t *testing.T) {
 	if err := service.ChangePassword(t.Context(), session, "", newPassword); !errors.Is(err, ErrNoPassword) {
 		t.Error(err)
 	}
-	if _, err := service.ChangeEmail(t.Context(), session, "", "ana@example.com"); !errors.Is(err, ErrNoPassword) {
+	if _, _, err := service.ChangeEmail(t.Context(), session, "", "ana@example.com"); !errors.Is(err, ErrNoPassword) {
 		t.Error(err)
 	}
 }
@@ -294,7 +282,7 @@ func TestAChangeEndsALinkThatIsBeingSaved(t *testing.T) {
 	}
 	result := make(chan error, 1)
 	go func() {
-		_, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "ana@example.org")
+		_, _, err := service.ChangeEmail(t.Context(), laptop, goodPassword, "ana@example.org")
 		result <- err
 	}()
 	waitUntilBlocked(t, pool, result)

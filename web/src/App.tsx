@@ -1,4 +1,10 @@
-import { useCallback, useEffect, useReducer, useState } from "react";
+import {
+  startTransition,
+  useCallback,
+  useEffect,
+  useReducer,
+  useState,
+} from "react";
 import {
   Navigate,
   Route,
@@ -151,7 +157,9 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
         replace: true,
         state: justSignedIn,
       });
-      setState(() => ({ kind: "signed-in", account }));
+      // The router changes the address in a transition too. Without one here, the pages of this person could be
+      // drawn at the old address first, and would lead from there to Home instead of to the page they wanted.
+      startTransition(() => setState(() => ({ kind: "signed-in", account })));
     };
     // An invite link stays open, because it works for everyone.
     const onContinue = (account: Account) =>
@@ -177,8 +185,13 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
       )
     );
     // Someone who chose to leave starts at Home, and so does the next person.
-    const { pathname, search } = location;
-    const page = pathname.startsWith("/w/") ? pathname + search : pathname;
+    // A search goes on after signing in. A link for a new email address needs its code then, so that comes along.
+    const { pathname, search, hash } = location;
+    const page = isEmailLink(pathname + hash)
+      ? pathname + hash
+      : pathname.startsWith("/w/")
+        ? pathname + search
+        : pathname;
     const from = state.byChoice ? "/" : page;
     // On a new server there is nothing to sign in to.
     const entrance = state.empty ? "/sign-up" : "/sign-in";
@@ -282,6 +295,9 @@ function useSetupLink(): [code: string | undefined, forget: () => void] {
   return [arriving || code, forget];
 }
 
+const isEmailLink = (page: unknown): page is string =>
+  typeof page === "string" && page.startsWith("/confirm-email#");
+
 /**
  * The page someone wanted before signing in. Only our own pages, never another site. "other"
  * says that someone else had it open. An invite link works for everyone.
@@ -290,5 +306,6 @@ function pageAfterSignIn(state: unknown, other = false): string {
   const from = (state as { from?: unknown } | null)?.from;
   if (isInviteLink(from)) return from;
   if (other) return "/";
+  if (isEmailLink(from)) return from;
   return typeof from === "string" && from.startsWith("/w/") ? from : "/";
 }

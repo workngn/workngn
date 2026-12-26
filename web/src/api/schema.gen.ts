@@ -184,13 +184,55 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** Your email address, and a new one that waits for its link */
+        get: operations["getMyEmail"];
         /**
          * Change the email address that you sign in with
-         * @description Everybody stays signed in, and an open reset link ends. The old address gets an email about it, if the server can send any.
+         * @description If the server can send email, it sends a link to the new address, and that one counts only once you have used the link. The answer doesn't say whether somebody else has the address. Without email, the address counts at once. Everybody stays signed in. With the change, an open reset link ends and the old address gets an email about it.
          */
         put: operations["changeEmail"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email/waiting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send another link to your new email address
+         * @description The link before ends.
+         */
+        post: operations["sendEmailLinkAgain"];
+        /** Keep your email address, and end the link to the new one */
+        delete: operations["giveUpEmail"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use the link that was sent to your new email address
+         * @description It works once, for 1 hour, and only for the account that asked for it.
+         */
+        post: operations["confirmEmail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3355,7 +3397,7 @@ export interface components {
         /** @description Why a request was refused. Programs use the code, and people read the message */
         Problem: {
             /** @enum {string} */
-            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "opens_in_app" | "has_password" | "no_password" | "email_refused" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
+            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "opens_in_app" | "has_password" | "no_password" | "email_refused" | "email_link_ended" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
             message: string;
         };
         PairingCode: {
@@ -3791,6 +3833,24 @@ export interface components {
             /** @description Your current password */
             current: string;
             email: string;
+        };
+        MyEmail: {
+            /** @description The address that you sign in with. Empty if your account has only a name */
+            email: string;
+            waiting?: components["schemas"]["WaitingEmail"];
+        };
+        WaitingEmail: {
+            /** @description The new address, which doesn't count yet */
+            email: string;
+            /**
+             * Format: date-time
+             * @description Until then its link works
+             */
+            expiresAt: string;
+        };
+        EmailCode: {
+            /** @description The part of the link after the "#" */
+            code: string;
         };
         AccountDeletion: {
             /** @description Your password. Only an account that has none, because it has only a name, can leave it out */
@@ -6442,6 +6502,35 @@ export interface operations {
             };
         };
     };
+    getMyEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyEmail"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     changeEmail: {
         parameters: {
             query?: never;
@@ -6462,6 +6551,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Account"];
+                };
+            };
+            /** @description A link is on its way to the new address */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingEmail"];
                 };
             };
             /** @description Something in the request isn't allowed */
@@ -6502,6 +6600,140 @@ export interface operations {
             };
             /** @description Too many wrong passwords or changes */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    sendEmailLinkAgain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is on its way */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitingEmail"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description No new address waits */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many messages to this address or from this account */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    giveUpEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No new address waits any more */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    confirmEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailCode"];
+            };
+        };
+        responses: {
+            /** @description Your account with the new address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            /** @description The request can't be read */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The link doesn't work for this account */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The address got an account in the meantime */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

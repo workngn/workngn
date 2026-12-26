@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -77,6 +78,12 @@ func attemptSucceeded(ctx context.Context, tx pgx.Tx, email, address string) err
 }
 
 func emailKey(email string) string { return "email:" + email }
+
+// mailKey counts the emails of one kind to an address. It outlives the account, because the
+// limit is for whoever reads that mailbox. So it holds only a hash: no address of a deleted account may stay.
+func mailKey(kind, email string) string {
+	return fmt.Sprintf("%s-email:%x", kind, hashCode(strings.ToLower(email)))
+}
 
 // addressKey treats an IPv6 network as one address, because one visitor usually owns all of it.
 func addressKey(address string) string {

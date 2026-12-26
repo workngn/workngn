@@ -17,6 +17,7 @@ import {
   useParams,
 } from "react-router";
 import { afterNaming, firstPage, startPage } from "./arrival";
+import { ConfirmEmail } from "./ConfirmEmail";
 import { DeleteAccount } from "./DeleteAccount";
 import { LoadingLines } from "./design";
 import { Frame, usePhoneMenu } from "./Frame";
@@ -251,6 +252,18 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
         element={frame(
           null,
           <PasswordPage
+            account={account}
+            session={session}
+            onChanged={props.onChanged}
+            onSessionEnded={onSessionEnded}
+          />,
+        )}
+      />
+      <Route
+        path="/confirm-email"
+        element={frame(
+          null,
+          <ConfirmEmail
             account={account}
             session={session}
             onChanged={props.onChanged}

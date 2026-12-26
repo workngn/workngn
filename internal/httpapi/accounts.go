@@ -263,6 +263,10 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusNotFound, api.ResetLinkEnded, "This reset link doesn't work any more. Ask for a new one.")
 	case errors.Is(err, accounts.ErrNotSignedIn):
 		reply(http.StatusUnauthorized, api.NotSignedIn, "You were signed out.")
+	case errors.Is(err, accounts.ErrEmailLinkEnded):
+		reply(http.StatusNotFound, api.EmailLinkEnded, "This link doesn't work for your account. It may be old, already used, or meant for another account.")
+	case errors.Is(err, accounts.ErrNothingWaits):
+		reply(http.StatusNotFound, api.NotFound, "No new email address is waiting any more. Reload the page.")
 	case errors.Is(err, accounts.ErrNotHere):
 		reply(http.StatusNotFound, api.NotFound, noAddress)
 	case errors.Is(err, accounts.ErrOneTimeCodeEnded):

@@ -66,8 +66,8 @@ func TestADeletedAccount(t *testing.T) {
 	}
 	phone := bo.another()
 	phone.expect("POST", "/api/v1/session", boSignIn, 200, "")
-	ana.exec("INSERT INTO sign_in_attempts (key, attempts) VALUES ('reset-email:bo@example.com', 1)") // he asked for it by email
-	if _, _, err := ana.people.CreateReset(t.Context(), "bo@example.com"); err != nil {               // a link that he never used
+	ana.exec("INSERT INTO sign_in_attempts (key, attempts) VALUES ('email:bo@example.com', 1)") // a wrong password
+	if _, _, err := ana.people.CreateReset(t.Context(), "bo@example.com"); err != nil {         // a link that he never used
 		t.Fatal(err)
 	}
 
