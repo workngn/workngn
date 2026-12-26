@@ -250,6 +250,14 @@ func TestChoosingAnAIServiceForOpenCode(t *testing.T) {
 	if now, err := w.runner.openCodeAI(); err != nil || now != (aiService{local, "coder:7b"}) {
 		t.Errorf("%+v %v", now, err)
 	}
+	program := httptest.NewServer(nil)
+	t.Cleanup(program.Close)
+	if shown, err := choose(program.URL, "coder", "no"); err == nil || strings.Contains(shown, "Nothing answers") {
+		t.Error("something answers there", shown)
+	}
+	if shown, err := choose("http://127.0.0.1:1", "coder", "no"); err == nil || !strings.Contains(shown, "Nothing answers") {
+		t.Error("nothing answers there", shown)
+	}
 	if shown, err := w.asks(func() error { return w.runner.ShowOpenCodeAI(t.Context()) }); err != nil || !strings.Contains(shown, "coder:7b at "+local) {
 		t.Error(err, shown)
 	}

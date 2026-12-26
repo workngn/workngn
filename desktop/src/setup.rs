@@ -1,7 +1,7 @@
 //! Whether agents have what they need on this computer: Git and Claude Code. The runner looks, also before the
 //! computer is connected. The app only says it, with what to do about each problem.
 use crate::{
-    computer::{self, End, Message, plain},
+    computer::{self, End, Message, OpenCode, cut, plain},
     shell,
 };
 use serde::Serialize;
@@ -27,7 +27,9 @@ pub struct Line {
     text: String,
     /// Which address helps, see `help`.
     help: &'static str,
-    /// What the person can do with the key: "add", "replace" or "delete".
+    /// What stands beside the name instead of "Ready" or "Not ready".
+    word: &'static str,
+    /// What the person can do: "add", "replace" or "delete" the key, "choose", "change" or "remove" the AI service.
     can: &'static [&'static str],
 }
 
@@ -51,7 +53,7 @@ impl Setup {
         self.with(|i| i.shown.clone())
     }
 
-    /// Whether the last check offers this for the key. A runner without a place for a key never does.
+    /// Whether the last check offers this. A runner without a place for a key, or without OpenCode, never does.
     pub fn can(&self, what: &str) -> bool {
         self.with(|i| i.shown.lines.iter().any(|line| line.can.contains(&what)))
     }
@@ -68,7 +70,7 @@ pub fn help(what: &str) -> Option<&'static str> {
 
 fn read(found: &Message) -> Shown {
     const AGAIN: &str = "This couldn't be checked. Check again, or start it once in a terminal.";
-    let line = |name, good, text: &str, help| Line { name, good, text: text.into(), help, can: &[] };
+    let line = |name, good, text: &str, help| Line { name, good, text: text.into(), help, ..Default::default() };
     let version = plain(&found.version);
     let git = match found.git.as_str() {
         "ready" => line("Git", true, "Installed", ""),
@@ -91,8 +93,24 @@ fn read(found: &Message) -> Shown {
         "unknown" => Some(line("API key", false, "This couldn't be checked. Check again.", "")),
         _ => None, // this runner can't keep one, so there is nothing to do about it
     };
-    let lines = if found.claude == "unsupported" { vec![claude] } else { [Some(git), Some(claude), key].into_iter().flatten().collect() };
-    Shown { state: "done", good: lines.iter().all(|line| line.good), lines, ..Default::default() }
+    if found.claude == "unsupported" {
+        return Shown { state: "done", lines: vec![claude], ..Default::default() };
+    }
+    let mut lines: Vec<Line> = [Some(git), Some(claude), key].into_iter().flatten().collect();
+    let good = lines.iter().all(|line| line.good); // nobody needs OpenCode for the other agents
+    lines.extend(found.open_code.as_ref().map(service));
+    Shown { state: "done", good, lines, ..Default::default() }
+}
+
+/// Who answers OpenCode. Whether anything listens there is checked only when somebody chooses it.
+fn service(now: &OpenCode) -> Line {
+    let line = Line { name: "AI service for OpenCode", good: true, ..Default::default() };
+    match now.state.as_str() {
+        "none" => Line { word: "Not chosen", text: "Before agents can use OpenCode here, choose who answers it.".into(), can: &["choose"], ..line },
+        "chosen" => Line { word: "Chosen", text: format!("{} at {}", cut(&now.model, 1000), cut(&now.address, 1000)), can: &["change", "remove"], ..line },
+        "noKey" => Line { good: false, text: format!("{} at {}. Its API key is missing on this computer.", cut(&now.model, 1000), cut(&now.address, 1000)), can: &["change", "remove"], ..line },
+        _ => Line { good: false, text: "The choice can't be read. Choose again.".into(), can: &["choose", "remove"], ..line },
+    }
 }
 
 /// Looks again, in the background. There is never a second look at the same time. `note` stays above what it finds.
@@ -148,6 +166,20 @@ mod tests {
         assert_eq!(found("ready", "unsupported", "missing").lines.len(), 1);
         assert_eq!(found("ready", "found", "unsupported").lines[1].text, "This version can't use Claude Code yet.");
         assert_eq!(help("https://evil.example"), None);
+    }
+
+    #[test]
+    fn talks_about_opencode_only_if_the_runner_does() {
+        let shown = |state: Option<&str>| {
+            let open_code = state.map(|state| OpenCode { state: state.into(), address: "http://127.0.0.1:11434/v1".into(), model: "coder".into() });
+            read(&Message { git: "ready".into(), claude: "ready".into(), open_code, ..Default::default() })
+        };
+        assert_eq!(shown(None).lines.len(), 2);
+        for (state, can) in [("none", &["choose"][..]), ("chosen", &["change", "remove"]), ("noKey", &["change", "remove"]), ("unreadable", &["choose", "remove"])] {
+            let shown = shown(Some(state));
+            assert!(shown.good && shown.lines[2].can == can, "{state}");
+        }
+        assert_eq!(shown(Some("chosen")).lines[2].text, "coder at http://127.0.0.1:11434/v1");
     }
 
     #[test]

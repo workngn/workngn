@@ -88,8 +88,11 @@ func TestNothingAboutOpenCode(t *testing.T) {
 	if run(t.Context(), []string{"help"}, nil, &out, io.Discard); strings.Contains(strings.ToLower(out.String()), "opencode") {
 		t.Error("the help names it")
 	}
-	if code := run(t.Context(), []string{"opencode"}, nil, io.Discard, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") {
-		t.Errorf("code=%d err=%q", code, errOut.String())
+	for _, words := range [][]string{{"opencode"}, {"opencode", "--app"}, {"opencode", "--app", "--delete"}} {
+		errOut.Reset()
+		if code := run(t.Context(), words, nil, io.Discard, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") {
+			t.Errorf("%v: code=%d err=%q", words, code, errOut.String())
+		}
 	}
 }
 

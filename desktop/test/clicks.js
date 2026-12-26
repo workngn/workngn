@@ -117,6 +117,75 @@ setInterval(() => {
     button.click();
 }, 200);
 
+// The same for the AI service of OpenCode. This person looks at the programs first too.
+let step = "";
+setInterval(() => {
+  const seen = (id) => !document.getElementById(id).hidden;
+  const click = (id) => document.getElementById(id).click();
+  const text = (id) => document.getElementById(id).textContent;
+  const person = text("c-workspace");
+  if (!person.startsWith("Service ")) return;
+  if (seen("computer") && step === "") {
+    step = "looks";
+    return click("c-setup");
+  }
+  if (seen("setup")) {
+    const wanted = person.endsWith(" remove") ? "Remove" : /^(Choose|Change)/;
+    const button = [...document.querySelectorAll("#s-lines button")].find((b) =>
+      b.textContent.match(wanted),
+    );
+    if (step === "looks" && button) {
+      step = "opens";
+      return button.click();
+    }
+    // Looks again as a sign that the window says how it ended.
+    if (
+      step === "sent" &&
+      button &&
+      /^(Saved|Removed)\./.test(text("s-note"))
+    ) {
+      step = "done";
+      click("s-again");
+    }
+    return;
+  }
+  if (seen("unservice")) {
+    step = "sent";
+    return click("n-yes"); // counts only after a second
+  }
+  if (person.endsWith(" nobody")) return;
+  const type = (address) => {
+    document.getElementById("v-address").value = address;
+    document.getElementById("v-model").value = "coder";
+    document.getElementById("service").requestSubmit();
+  };
+  if (seen("service")) {
+    if (person.endsWith(" cancel")) return click("v-back");
+    if (step === "opens") {
+      step = "wrong";
+      return type("http://example.com");
+    }
+    // The second try comes only after the window has said what is wrong, and still shows what was typed.
+    const kept = document.getElementById("v-address").value;
+    if (step === "wrong" && text("v-problem") === "Not here." && kept) {
+      step = "right";
+      type("http://localhost:11434/v1");
+    }
+    return;
+  }
+  if (!seen("trust")) return;
+  if (person.endsWith(" leave")) return ask("own_folders", { open: false });
+  if (person.endsWith(" no")) return click("t-no");
+  const full =
+    text("t-address") === "http://127.0.0.1:11434/v1" &&
+    text("t-model") === "coder" &&
+    text("t-risks").includes("It reads everything.") &&
+    seen("t-silent");
+  if (!full) return;
+  step = "sent";
+  click("t-yes"); // counts only after a second
+}, 200);
+
 // The same before quitting: the ticket's name says what this person does.
 setInterval(() => {
   if (document.getElementById("quit").hidden) return;

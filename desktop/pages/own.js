@@ -23,8 +23,12 @@ function show(view) {
         ? view.folders.state
         : view.page === "key" && view.key.state !== "form"
           ? "working"
-          : view.page;
-  const afterKey = !one("key").hidden || !one("working").hidden;
+          : view.page === "service"
+            ? { form: "service", question: "trust" }[view.service.state] ||
+              "working"
+            : view.page;
+  const before = ["key", "service", "trust", "working"];
+  const wasBusy = before.some((page) => !one(page).hidden);
   for (const page of [
     "choose",
     "looking",
@@ -44,6 +48,9 @@ function show(view) {
     "working",
     "unkey",
     "updates",
+    "service",
+    "trust",
+    "unservice",
   ])
     one(page).hidden = page !== part;
   if (part !== "key") one("y-key").value = "";
@@ -68,8 +75,10 @@ function show(view) {
   if (part === "risks") risks(view.folders);
   if (part === "limits") limits(view.folders);
   if (part === "setup") setup(view.setup);
-  if (part === "setup" && afterKey) document.querySelector("#setup h1").focus();
+  if (part === "setup" && wasBusy) document.querySelector("#setup h1").focus();
   if (part === "key") key(view.key);
+  if (part === "service") service(view.service);
+  if (part === "trust") trust(view.service);
   if (part === "quit") quit(view.computer);
   if (part === "updates") updates(view.updates);
   if (view.page === "unreachable") {
@@ -159,7 +168,7 @@ const states = {
   ],
 };
 const asked = { number: 0, since: 0 };
-const careful = ["yes", "a-yes", "k-yes", "x-yes", "d-yes"];
+const careful = ["yes", "a-yes", "k-yes", "x-yes", "d-yes", "t-yes", "n-yes"];
 /** The window can appear right under a click that was meant for something else. So a yes waits a second. */
 function wait() {
   asked.since = performance.now();
@@ -385,18 +394,20 @@ function setup(now) {
           "span",
           "w-fact-name",
           line.name,
-          line.good
-            ? make("span", "w-label w-label-good", "Ready")
-            : make("span", "w-label w-label-problem", "Not ready"),
+          line.word
+            ? make("span", "w-label", line.word)
+            : line.good
+              ? make("span", "w-label w-label-good", "Ready")
+              : make("span", "w-label w-label-problem", "Not ready"),
         ),
-        make("span", "", line.text),
+        make("span", "path", line.text),
       );
       if (line.can.length)
         return make(
           "div",
           "problem",
           row,
-          make("div", "w-buttons", ...line.can.map((what) => keyButton(what))),
+          make("div", "w-buttons", ...line.can.map((what) => offer(what))),
         );
       if (!line.help) return row;
       const open = button("Open instructions", "", () =>
@@ -408,34 +419,37 @@ function setup(now) {
   );
 }
 // The API key. It is only ever in its field, until it is sent or the window shows something else.
-const keyWords = {
+const offers = {
   add: ["Add key", () => ask("own_key")],
   replace: ["Replace key", () => ask("own_key")],
-  delete: ["Delete key…", askToDelete],
+  delete: ["Delete key…", () => askBefore("unkey")],
+  choose: ["Choose AI service", () => ask("own_service")],
+  change: ["Change AI service", () => ask("own_service")],
+  remove: ["Remove AI service…", () => askBefore("unservice")],
 };
-function keyButton(what) {
-  const [text, click] = keyWords[what];
+function offer(what) {
+  const [text, click] = offers[what];
   return button(text, "", async () => {
     try {
       await click();
     } catch (problem) {
-      keepKey(problem);
+      keep(problem);
     }
   });
 }
 /** Back from the question to the programs, perhaps with the reason why something didn't work. */
-function keepKey(problem = "") {
-  one("unkey").hidden = true;
+function keep(problem = "") {
+  for (const question of ["unkey", "unservice"]) one(question).hidden = true;
   one("setup").hidden = false;
   one("s-note").textContent = problem;
   one("s-note").hidden = !problem;
   document.querySelector("#setup h1").focus();
 }
-function askToDelete() {
+function askBefore(question) {
   one("setup").hidden = true;
-  one("unkey").hidden = false;
+  one(question).hidden = false;
   wait(); // a double click must not say yes
-  document.querySelector("#unkey h1").focus();
+  document.querySelector(`#${question} h1`).focus();
 }
 let keyForm = 0;
 function key({ number, saved, text, problem }) {
@@ -465,10 +479,53 @@ one("y-back").addEventListener("click", () => {
   ask("own_save_key", { number: keyForm, key: null });
 });
 one("d-yes").addEventListener("click", () => {
-  if (performance.now() - asked.since > 1000)
-    ask("own_delete_key").catch(keepKey);
+  if (performance.now() - asked.since > 1000) ask("own_delete_key").catch(keep);
 });
-one("d-no").addEventListener("click", () => keepKey());
+one("d-no").addEventListener("click", () => keep());
+// The AI service of OpenCode. The runner checks what is typed here, and names the risks.
+let serviceForm = 0;
+function service({ number, service: now, problem }) {
+  if (serviceForm === number) return; // as for the rules
+  serviceForm = number;
+  const wrong = problem && (problem.includes("model") ? "model" : "address");
+  for (const name of ["address", "model"]) {
+    one(`v-${name}`).value = now[name];
+    one(`v-${name}`).setAttribute("aria-invalid", String(wrong === name));
+  }
+  one("v-problem").textContent = problem;
+  one(`v-${wrong || "address"}`).focus();
+}
+one("service").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const typed = {};
+  for (const name of ["address", "model"]) typed[name] = one(`v-${name}`).value;
+  ask("own_typed_service", { number: serviceForm, service: typed });
+});
+one("v-back").addEventListener("click", () =>
+  ask("own_typed_service", { number: serviceForm, service: null }),
+);
+function trust({ number, service: now, answers, risks }) {
+  for (const name of ["address", "model"])
+    one(`t-${name}`).textContent = now[name];
+  one("t-silent").hidden = answers !== false; // without an answer, nobody tried
+  one("t-risks").replaceChildren(...risks.map((risk) => make("li", "", risk)));
+  asked.number = number;
+  wait();
+  scrollTo(0, 0);
+  document.querySelector("#trust h1").focus();
+}
+one("t-yes").addEventListener("click", () => {
+  if (performance.now() - asked.since > 1000)
+    ask("own_save_service", { number: asked.number, yes: true });
+});
+one("t-no").addEventListener("click", () =>
+  ask("own_save_service", { number: asked.number, yes: false }),
+);
+one("n-yes").addEventListener("click", () => {
+  if (performance.now() - asked.since > 1000)
+    ask("own_remove_service").catch(keep);
+});
+one("n-no").addEventListener("click", () => keep());
 function allow({ number, question: now }) {
   for (const name of ["project", "prefix", "workspace", "server", "name"])
     one(`a-${name}`).textContent = now[name];

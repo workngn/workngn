@@ -91,11 +91,16 @@ func (s *spending) setLimits(now limits) error {
 	return replaceFile(s.limitsPath(), text)
 }
 
-// watch says when the limits have changed. Another window, or the app, can change them while the computer is
-// online, and it couldn't tell us otherwise.
+// watch says when the limits have changed.
 func (s *spending) watch(ctx context.Context, every time.Duration) <-chan struct{} {
+	return watchFile(ctx, s.limitsPath(), every)
+}
+
+// watchFile says when a file has changed, appeared or gone. Another window, or the app, can change what the owner chose
+// while the computer is online, and it couldn't tell us otherwise.
+func watchFile(ctx context.Context, path string, every time.Duration) <-chan struct{} {
 	changed := make(chan struct{}, 1)
-	before, _ := os.ReadFile(s.limitsPath())
+	before, _ := os.ReadFile(path)
 	go func() {
 		look := time.NewTicker(every)
 		defer look.Stop()
@@ -105,7 +110,7 @@ func (s *spending) watch(ctx context.Context, every time.Duration) <-chan struct
 				return
 			case <-look.C:
 			}
-			now, _ := os.ReadFile(s.limitsPath())
+			now, _ := os.ReadFile(path)
 			if string(now) == string(before) {
 				continue
 			}

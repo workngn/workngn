@@ -164,8 +164,11 @@ func (r *Runner) Check(ctx context.Context) error {
 	case api.KeyUnknown:
 		r.say("We couldn't check whether there is an API key for Claude Code. Check again.\n")
 	}
-	r.tell("tools", fields{"git": found.Git, "gitVersion": found.GitVersion, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " "),
-		"others": others})
+	message := fields{"git": found.Git, "gitVersion": found.GitVersion, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " "), "others": others}
+	if r.openCodeOn { // otherwise the app shows nothing about it
+		message["openCode"] = r.openCodeForApp(ctx)
+	}
+	r.tell("tools", message)
 	return nil
 }
 

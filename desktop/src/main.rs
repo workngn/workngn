@@ -13,6 +13,7 @@ mod notices;
 mod picker;
 mod quiet;
 mod saving;
+mod service;
 mod settings;
 mod setup;
 mod shell;
@@ -154,7 +155,11 @@ fn main() {
             shell::own_key,
             shell::own_save_key,
             shell::own_delete_key,
-            shell::own_updates
+            shell::own_updates,
+            shell::own_service,
+            shell::own_typed_service,
+            shell::own_save_service,
+            shell::own_remove_service
         ])
         .menu(menu)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -183,6 +188,7 @@ fn main() {
             app.manage(folders::Folders::default());
             app.manage(setup::Setup::default());
             app.manage(key::Key::default());
+            app.manage(service::Service::default());
             app.manage(notices::Limit::default());
             app.manage(saving::Saves::default());
             updates::start(app.handle());

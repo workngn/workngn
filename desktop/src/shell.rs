@@ -12,6 +12,7 @@ use crate::{
     notices::{self, Limit, Notice},
     quiet,
     saving,
+    service::{self, Service},
     settings::{self, Settings},
     setup::{self, Setup},
     shortcut, updates,
@@ -45,7 +46,7 @@ const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtec
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
 pub struct View {
-    page: &'static str, // "choose", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "updates" or "quit"
+    page: &'static str, // "choose", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "updates" or "quit"
     address: String,
     problem: Option<String>,
     shortcut: Option<String>,
@@ -54,6 +55,7 @@ pub struct View {
     setup: Option<setup::Shown>,
     key: Option<key::Shown>,
     updates: Option<updates::Shown>,
+    service: Option<service::Shown>,
 }
 
 pub struct Shell {
@@ -245,9 +247,27 @@ pub fn key_changed(app: &AppHandle) -> bool {
     serde_json::to_string(&view).is_ok_and(|view| own.eval(format!("show({view})")).is_ok())
 }
 
-/// Goes back to the programs and looks again, unless the person has gone somewhere else.
 pub fn key_done(app: &AppHandle, note: String) {
-    if app.state::<Shell>().with(|i| i.view.page == "key") && app.get_webview_window(OWN).is_some() {
+    done(app, "key", note);
+}
+
+/// The window for the AI service has something new to show. Says whether anybody can see it.
+pub fn service_changed(app: &AppHandle) -> bool {
+    let view = app.state::<Shell>().with(|i| {
+        i.view.service = Some(app.state::<Service>().shown());
+        (i.view.page == "service").then(|| i.view.clone())
+    });
+    let (Some(view), Some(own)) = (view, app.get_webview_window(OWN)) else { return false };
+    serde_json::to_string(&view).is_ok_and(|view| own.eval(format!("show({view})")).is_ok())
+}
+
+pub fn service_done(app: &AppHandle, note: String) {
+    done(app, "service", note);
+}
+
+/// Goes back to the programs and looks again, unless the person has gone somewhere else.
+fn done(app: &AppHandle, page: &str, note: String) {
+    if app.state::<Shell>().with(|i| i.view.page == page) && app.get_webview_window(OWN).is_some() {
         show_own(app, View { page: "setup", ..Default::default() });
         setup::look(app, note);
     }
@@ -273,6 +293,7 @@ pub fn own_closed(app: &AppHandle) {
         "computer" => computer::closed(app),
         "folders" => folders::closed(app),
         "key" => key::closed(app),
+        "service" => service::closed(app),
         _ => {}
     }
 }
@@ -400,7 +421,7 @@ fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
                     eprintln!("the workspace's window didn't open: {e}");
                 }
                 // A question about this computer stays until somebody answers it.
-                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "updates" | "quit")) {
+                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "service" | "updates" | "quit")) {
                     let _ = own.destroy();
                 }
             }
@@ -660,6 +681,9 @@ fn show_own(app: &AppHandle, view: View) {
     }
     if before == "key" && view.page != "key" {
         key::closed(app);
+    }
+    if before == "service" && view.page != "service" {
+        service::closed(app);
     }
     let height = if view.page == "folders" { 680.0 } else { 520.0 };
     if let Some(own) = app.get_webview_window(OWN) {
@@ -1002,5 +1026,48 @@ pub fn own_updates(window: WebviewWindow, what: String) -> Result<(), &'static s
         "page" => open_browser(&Url::parse(updates::PAGE).map_err(|_| "not known")?),
         _ => return Err("not known"),
     }
+    Ok(())
+}
+
+/// Shows the window for the AI service of OpenCode, if the check has offered this. Only the person can open it.
+fn show_service(window: &WebviewWindow, what: &str) -> Result<AppHandle, &'static str> {
+    is_own(window)?;
+    let app = window.app_handle();
+    if !app.state::<Shell>().with(|i| i.view.page == "setup") || !app.state::<Setup>().can(what) {
+        return Err("not possible now");
+    }
+    if !app.state::<Service>().reserve() {
+        return Err("One moment. Then try it again.");
+    }
+    show_own(app, View { page: "service", service: Some(app.state::<Service>().shown()), ..Default::default() });
+    Ok(app.clone())
+}
+
+/// Opens the form for the AI service, also for one that replaces another.
+#[tauri::command]
+pub fn own_service(window: WebviewWindow, setup: State<Setup>) -> Result<(), &'static str> {
+    service::choose(&show_service(&window, if setup.can("choose") { "choose" } else { "change" })?);
+    Ok(())
+}
+
+/// The address and the model as they were typed. Without them, the person went back.
+#[tauri::command]
+pub fn own_typed_service(window: WebviewWindow, number: u32, service: Option<service::Typed>) -> Result<(), &'static str> {
+    is_own(&window)?;
+    service::typed(window.app_handle(), number, service);
+    Ok(())
+}
+
+#[tauri::command]
+pub fn own_save_service(window: WebviewWindow, number: u32, yes: bool) -> Result<(), &'static str> {
+    is_own(&window)?;
+    service::save(window.app_handle(), number, yes);
+    Ok(())
+}
+
+/// Takes the choice back. The page has asked before.
+#[tauri::command]
+pub fn own_remove_service(window: WebviewWindow) -> Result<(), &'static str> {
+    service::forget(&show_service(&window, "remove")?);
     Ok(())
 }

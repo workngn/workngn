@@ -107,7 +107,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	}
 	command, args := args[0], args[1:]
 	forApp := false // the desktop app adds --app. It isn't in the usage text, because it's no use to people
-	if at := slices.Index(args, "--app"); at >= 0 && command != "version" && command != "disconnect" && command != "tools" && command != "opencode" {
+	if at := slices.Index(args, "--app"); at >= 0 && command != "version" && command != "disconnect" && command != "tools" {
 		forApp, args = true, slices.Delete(slices.Clone(args), at, at+1)
 	}
 	insecure := false
@@ -136,7 +136,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("after tools comes nothing, or add, show, set or remove with what is listed below\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && len(args) > 0 && args[0] == "key" && !goodOpenCodeKey(args) {
 		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at its company.\nRun only: workbench-runner opencode key openai, or google, or --delete\n")
-	} else if command == "opencode" && tool.OpenCodeIsOn() && !goodOpenCode(args) {
+	} else if command == "opencode" && tool.OpenCodeIsOn() && (!goodOpenCode(args) || forApp && len(args) == 2) {
 		return wrongUse("after opencode comes nothing, --delete, an address and a model, or key and a company\n")
 	} else if command == "forbid" && len(args) != 1 {
 		return wrongUse("forbid needs a project, such as APP\n")
