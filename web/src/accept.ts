@@ -77,6 +77,19 @@ export function mayDoWords(agent: Agent | undefined, what: string): string {
 export const decidersWords = (agent: Agent | undefined) =>
   mayDoWords(agent, "accept this result or send it back");
 
+/** Says on the ticket whose turn it is, because the buttons are on the page with the changes. */
+export function turnWords(
+  run: Run,
+  status: Ticket["status"],
+  agents: Agent[],
+  me: string,
+): string {
+  if (!waitsForDecision(run, status) || run.work.files === 0) return "";
+  return mayAccept(run, true, status, agents, me)
+    ? " It's your turn: read the changes, then accept this result or send it back."
+    : ` ${decidersWords(agents.find((one) => one.id === run.agent.id))}`;
+}
+
 /**
  * What Git needs to bring in the accepted work. If the agent went on afterwards, the branch has more than
  * people accepted, so then it's the commit.

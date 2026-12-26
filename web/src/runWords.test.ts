@@ -29,7 +29,12 @@ const run: Run = {
   detail: "",
   createdAt: "2026-12-24T10:00:00Z",
 };
-const agent = { computerName: "Laptop", ownerName: "Bo" } as Agent;
+const agent = {
+  computerName: "Laptop",
+  ownerId: "bo",
+  ownerName: "Bo",
+  users: [{ id: "p", name: "Ana" }],
+} as unknown as Agent;
 
 test("a message to an agent says how far it got", () => {
   const sent = {
@@ -390,17 +395,40 @@ test("a run on a computer that is away says so, and when it ends", () => {
 test("after its agent was archived, a run says how another one can take over", () => {
   const over = { ...run, state: "interrupted" } as Run;
   const gone = { ...agent, archived: true };
-  expect(leftBehind(over, gone, "in_progress")).toBe(
+  expect(leftBehind(over, gone, "in_progress", "me")).toBe(
     " Claude is archived. To go on with another agent, choose it as the assignee and move the ticket to Todo.",
   );
   expect(
-    leftBehind({ ...over, reason: "agent-archived" }, gone, "in_progress"),
+    leftBehind(
+      { ...over, reason: "agent-archived" },
+      gone,
+      "in_progress",
+      "me",
+    ),
   ).toMatch(/^ To go on with/); // the reason has just said it
-  expect(leftBehind(over, agent, "in_progress")).toBe("");
-  expect(leftBehind(over, gone, "done")).toBe("");
-  expect(leftBehind({ ...over, state: "finished" }, gone, "in_progress")).toBe(
-    "",
+  expect(leftBehind(over, agent, "in_progress", agent.ownerId)).toBe("");
+  expect(leftBehind(over, gone, "done", "me")).toBe("");
+  expect(
+    leftBehind({ ...over, state: "finished" }, gone, "in_progress", "me"),
+  ).toBe("");
+});
+
+test("after somebody lost an agent, the run says why it stopped and who can go on", () => {
+  const lost = { ...agent, users: [] } as Agent;
+  const over = { ...run, state: "stopped", reason: "no-right" } as Run;
+  const words = (one: Agent, me: string) =>
+    runWords(over, one, "APP-12", me, []);
+  expect(words(lost, "p")).toBe(
+    "It was stopped, because you may no longer use Claude.",
   );
+  expect(words(lost, "cem")).toBe(
+    "It was stopped, because Ana may no longer use Claude.",
+  );
+  expect(words(agent, "p")).toContain("or its owner can't see the ticket");
+  expect(leftBehind(over, lost, "in_progress", "p")).toBe(
+    " Bo can let it continue or start again. To go on without it, choose somebody else as the assignee.",
+  );
+  expect(leftBehind(over, lost, "in_progress", "bo")).toBe("");
 });
 
 test("a changed ticket says how to tell the agent until the run ends", () => {

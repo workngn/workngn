@@ -1,4 +1,5 @@
-import type { Agent } from "./agents";
+import { mayDoWords } from "./accept";
+import { type Agent, usableAgents } from "./agents";
 import { type Computer, toolNames } from "./computers";
 import type { Message } from "./messages";
 import { nameInList } from "./people";
@@ -170,6 +171,14 @@ export function runWords(
     default:
       if (run.reason === "person" && run.stoppedBy)
         return `${run.stoppedBy} stopped it.`;
+      // Archived, nobody may use it. That would be another reason.
+      if (
+        run.reason === "no-right" &&
+        agent &&
+        !agent.archived &&
+        !mayUse(agent, run.starter.id)
+      )
+        return `It was stopped, because ${run.starter.id === accountId ? "you" : run.starter.name} may no longer use ${run.agent.name}.`;
       return (
         reasons[run.reason]?.replaceAll(
           toolNames.claude,
@@ -214,19 +223,31 @@ function awayWords(run: Run, agent: Agent | undefined, ticket: string) {
 }
 
 /**
- * The way on when a run ended without a result and its agent is archived, such as after its owner left.
- * Then there is no Retry, and choosing another agent alone starts nothing.
+ * The way on when a run ended without a result and this person can't let its agent go on. Either the agent is
+ * archived, such as after its owner left. Then there is no Retry, and choosing another agent alone starts
+ * nothing. Or only others may use it.
  */
-export const leftBehind = (
+export function leftBehind(
   run: Run,
   agent: Agent | undefined,
   status: Status,
-): string =>
-  agent?.archived &&
-  status === "in_progress" &&
-  ["failed", "stopped", "interrupted"].includes(run.state)
-    ? `${run.reason === "agent-archived" ? "" : ` ${run.agent.name} is archived.`} To go on with another agent, choose it as the assignee and move the ticket to Todo.`
-    : "";
+  me: string,
+): string {
+  if (
+    !agent ||
+    status !== "in_progress" ||
+    !["failed", "stopped", "interrupted"].includes(run.state)
+  )
+    return "";
+  if (agent.archived)
+    return `${run.reason === "agent-archived" ? "" : ` ${run.agent.name} is archived.`} To go on with another agent, choose it as the assignee and move the ticket to Todo.`;
+  return mayUse(agent, me)
+    ? ""
+    : ` ${mayDoWords(agent, "let it continue or start again")} To go on without it, choose somebody else as the assignee.`;
+}
+
+const mayUse = (agent: Agent, person: string) =>
+  usableAgents([agent], person).length > 0;
 
 /** The state of a run in a few words, for people who hear the page. */
 export const stateWords: Record<Run["state"], string> = {

@@ -158,10 +158,11 @@ test("Ana accepts a result, and reads how to merge it", async ({
   // Bo may read, but not decide.
   await openProject(bo);
   await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+  const whoDecides = "Ana can accept this result or send it back.";
+  await expect(main(bo)).toContainText(whoDecides); // already on the ticket
+  await expect(main(ana)).toContainText("It's your turn: read the changes");
   await read(bo);
-  await expect(main(bo)).toContainText(
-    "Ana can accept this result or send it back.",
-  );
+  await expect(main(bo)).toContainText(whoDecides);
   await expect(bo.button("Accept result")).toHaveCount(0);
 
   await read(ana);

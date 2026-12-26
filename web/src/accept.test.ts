@@ -6,6 +6,7 @@ import {
   newestOf,
   nextOf,
   resultOf,
+  turnWords,
   waitsForDecision,
   whereWords,
 } from "./accept";
@@ -45,6 +46,23 @@ test("someone who can't decide learns who can", () => {
     "Sam and Ana can accept this result or send it back.",
   );
   expect(words({ archived: true })).toContain("Only people who may use");
+});
+
+test("the ticket says whose turn it is while a result waits", () => {
+  const agent = { id: "c", ownerId: "sam", ownerName: "Sam", users: [] };
+  const agents = [agent as unknown as Agent];
+  const waits = { ...run, agent: { id: "c", name: "Claude" } } as Run;
+  const words = (one: Run, me: string) =>
+    turnWords(one, "in_review", agents, me);
+  expect(words(waits, "sam")).toContain("It's your turn");
+  expect(words(waits, "ana")).toBe(
+    " Sam can accept this result or send it back.",
+  );
+  expect(words({ ...waits, accepted }, "sam")).toBe("");
+  // Without changes, the buttons are on the ticket itself.
+  const work = { saved: true, files: 0 } as Run["work"];
+  expect(words({ ...waits, work }, "sam")).toBe("");
+  expect(turnWords(waits, "done", agents, "sam")).toBe("");
 });
 
 test("only the computer's owner is told to do the last step", () => {
