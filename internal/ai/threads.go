@@ -280,7 +280,7 @@ func (s *Services) send(ctx context.Context, ask errand) (sent delivery, err err
 
 // remember keeps what an answer said about the service, because owners would otherwise read "Works" while
 // everyone else gets nothing. Only what an owner has to repair counts as a problem: the others pass. An
-// answer ends a problem of its own model, and one of the whole account.
+// answer ends a problem of its own model, of a model that nobody uses any more, and of the whole account.
 func (s *Services) remember(ctx context.Context, workspaceID string, service stored, model string, problem Problem) error {
 	const update = "UPDATE ai_services SET tested_at = now(), test_model = $1, test_problem = $2 WHERE id = $3 AND key_id = $4"
 	var change string
@@ -291,7 +291,8 @@ func (s *Services) remember(ctx context.Context, workspaceID string, service sto
 		if service.Test == nil || service.Test.Problem == Works {
 			return nil
 		}
-		change = update + " AND test_problem <> '' AND (test_model IN ('', $1) OR test_problem IN ('key_refused', 'no_money'))"
+		change = update + ` AND test_problem <> '' AND (test_model IN ('', $1) OR test_problem IN ('key_refused', 'no_money')
+			OR NOT EXISTS (SELECT FROM ai_uses WHERE service_id = ai_services.id AND model = ai_services.test_model))`
 	default:
 		return nil
 	}
