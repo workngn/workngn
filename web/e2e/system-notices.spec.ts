@@ -195,7 +195,9 @@ test("Bo finds where to get notifications and how to start a project on a phone"
   await expect(bo.heading("No projects yet")).toBeVisible();
   await expect(page.getByText("Everyone can create one")).toBeVisible();
   await expect(
-    page.getByText("a channel where your team talks about the tickets"),
+    page.getByText(
+      "Choose a home channel for conversations about the tickets.",
+    ),
   ).toBeVisible();
   await expect(bo.button("Create project")).toBeEnabled();
 });

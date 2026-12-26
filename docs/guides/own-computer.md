@@ -23,11 +23,11 @@ On a Mac with macOS 14 or newer, you can work alone with just your name. The Mac
 1. Open Workngn. At "Where do you want to use Workngn?" choose "Use it on this computer" and then "Continue". The first start can take half a minute.
 2. At "What should we call you?" enter your name and choose "Start". You don't need an email address or a password. If you see "Getting your workspace ready…", leave the app open.
 3. Under "Create a workspace", give your workspace a name and choose "Create workspace".
-4. In the example, choose "Go to # general". You're in your own workspace.
+4. The example opens. You can try "Accept result" or "Send back" before you start your own work.
 
 ## Make your first ticket
 
-1. Choose "All projects" and then "Create project".
+1. In the example, choose "Create project". If you already left the example, choose "All projects" and then "Create project".
 2. Name the project App, keep the prefix APP and choose `# general` under "Home channel". Choose "Create project".
 3. Choose "Create ticket", give it a title and choose "Create ticket" again. Your first ticket is APP-1.
 

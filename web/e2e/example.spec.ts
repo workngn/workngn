@@ -74,3 +74,35 @@ test("Bo joins and never sees Ana's example", async ({ open }) => {
   await openAccount(ana.page);
   await expect(line(ana)).toBeVisible();
 });
+
+test("Ana goes from the example to her first ticket", async ({ open }) => {
+  const ana = await open("Ana");
+  const { page } = ana;
+  await ana.signUp();
+  await page.getByLabel("Name").fill("Acme");
+  await ana.button("Create workspace").click();
+  await ana.button("Accept result").click();
+  await expect(ana.heading("You accepted the example")).toBeFocused();
+
+  const start = page.getByRole("link", { name: "Create project" });
+  await start.click();
+  await expect(ana.heading("Create a project")).toBeVisible();
+  await page.getByLabel("Name").fill("App");
+  await expect(page.getByLabel("Prefix")).toHaveValue("APP");
+  await page.getByLabel("Home channel").selectOption("# general");
+  await ana.button("Create project").click();
+  await expect(ana.heading("App")).toBeVisible();
+  await ana.button("Create ticket").click();
+  await page.getByLabel("Title").fill("Fix the total");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Fix the total")).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("APP-1");
+
+  await openAccount(page);
+  await line(ana).click();
+  await expect(ana.heading("You accepted the example")).toBeVisible();
+  await expect(start).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Go to # general" }),
+  ).toBeVisible();
+});

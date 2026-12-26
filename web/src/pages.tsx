@@ -39,7 +39,7 @@ export function Home(props: HomeProps) {
       ) : (
         <>
           <p>
-            Your team talks in channels and tracks work in tickets. Agents can
+            Write messages in channels and track work in tickets. Agents can
             write code for those tickets on a computer you connect.
           </p>
           <p>
