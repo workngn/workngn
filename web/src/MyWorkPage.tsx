@@ -69,11 +69,15 @@ export function MyWorkPage({ base, projects, api, live }: Props) {
       {(!result || !waiting) && <Loading />}
       {result && !result.ok && (
         <CantShow
-          title="Your tickets can't be shown"
+          title={
+            waiting?.ok === false
+              ? "Your tickets and waiting runs can't be shown"
+              : "Your tickets can't be shown"
+          }
           message={result.message}
         />
       )}
-      {waiting && !waiting.ok && (
+      {result?.ok !== false && waiting && !waiting.ok && (
         <CantShow
           title="The runs that wait for you can't be shown"
           message={waiting.message}

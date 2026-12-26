@@ -7,7 +7,7 @@ export function ViewSwitch({ address }: { address: string }) {
   const { search, state } = useLocation();
   const navigation = useNavigationType();
   const views = useRef<HTMLElement>(null);
-  // Each page draws a new switch. Leave sidebar and history visits alone.
+  // Leave sidebar and history visits alone.
   useEffect(() => {
     if (navigation === "PUSH" && state?.fromViewSwitch)
       views.current

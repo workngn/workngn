@@ -489,3 +489,41 @@ test("an agent that began a moment ago isn't stopped without a question", async 
   await expect(cards(bo, "Done")).toHaveCount(1);
   await expect(work(ana)).not.toContainText("It works on this ticket now.");
 });
+
+test("the project head stays in place and keeps unfinished settings", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  const { page } = ana;
+  const views = ways(ana, "View");
+  const settings = main(ana).getByText("Project settings", { exact: true });
+  const name = main(ana).getByLabel("Name", { exact: true });
+  const label = page.getByLabel("Name of the new label");
+  await settings.click();
+  await name.fill("Payment");
+  await ana.button("New label").click();
+  await label.fill("Urgent");
+
+  for (const width of [1440, 375]) {
+    await page.setViewportSize({ width, height: 900 });
+    const board = views.getByRole("link", { name: "Board" });
+    const list = views.getByRole("link", { name: "List" });
+    await board.focus();
+    const positions = () =>
+      Promise.all([board, list, settings].map((item) => item.boundingBox()));
+    const before = await positions();
+    for (const link of [board, list]) {
+      await link.press("Enter");
+      await expect(link).toHaveAttribute("aria-current", "page");
+      await expect(link).toBeFocused();
+      await expect(main(ana)).toContainText("Tickets start with PAY.");
+      await expect(
+        main(ana).getByRole("link", { name: "# shop" }),
+      ).toBeVisible();
+      await expect(name).toHaveValue("Payment");
+      await expect(label).toHaveValue("Urgent");
+      expect(await positions()).toEqual(before);
+    }
+  }
+});

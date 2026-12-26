@@ -665,7 +665,14 @@ export function WorkspaceArea(props: Props) {
             live={live}
           />
         }
-      />
+      >
+        <Route
+          path="board"
+          element={<BoardPage {...ticketProps} forms={newTickets} />}
+        >
+          <Route path="t/:ticketId" element={null} />
+        </Route>
+      </Route>
       <Route
         path="p/:projectId/t/:ticketId"
         element={<TicketPage {...ticketProps} />}
@@ -683,12 +690,6 @@ export function WorkspaceArea(props: Props) {
           />
         }
       />
-      <Route
-        path="p/:projectId/board"
-        element={<BoardPage {...ticketProps} forms={newTickets} />}
-      >
-        <Route path="t/:ticketId" element={null} />
-      </Route>
       <Route path="projects" element={<AllProjects {...projectProps} />} />
       <Route
         path="members"
