@@ -4149,7 +4149,7 @@ export interface components {
             kind: "person" | "agent";
             id: string;
             name: string;
-            /** @description The person can't see the ticket any more, because they left the workspace or its private channel. Missing otherwise */
+            /** @description The person can't see the ticket any more, because they left the workspace or its private channel, or the agent is archived. Missing otherwise */
             left?: boolean;
         };
         TicketChanges: {

@@ -321,3 +321,33 @@ test("Ana's default agent is suggested on a ticket, and another one helps this t
   await openAgents(ana);
   await expect(main(ana)).not.toContainText("Your default agent");
 });
+
+test("a ticket says that its agent is archived, once its owner has left", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await connectComputer(bo, newRunner());
+  await createAgent(bo, "Rex");
+  await startProject(bo);
+  await title(bo).fill("Paying fails");
+  await bo.button("Create ticket").click();
+  await bo.page.getByLabel("Assignee").selectOption("Rex");
+  await bo.button("Start Rex").click();
+  const chosen = (person: Person) =>
+    person.page.getByLabel("Assignee").locator("option:checked");
+  await expect(chosen(bo)).toHaveText("Rex");
+  await ana.page.goto(bo.page.url());
+  await expect(chosen(ana)).toHaveText("Rex");
+
+  await bo.page.getByRole("link", { name: "Members" }).click();
+  await bo.button("Leave workspace").click();
+  await bo.button("Leave workspace").click();
+  // Ana's open page hears about it.
+  await expect(chosen(ana)).toHaveText("Rex (archived)");
+  await expect(main(ana)).toContainText(
+    "Rex is archived, so choose somebody else.",
+  );
+  await ana.page.getByRole("link", { name: "PAY Checkout" }).first().click();
+  await expect(main(ana)).toContainText("Rex (archived)");
+});
