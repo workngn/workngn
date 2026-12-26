@@ -6,6 +6,8 @@ group: server
 order: 4
 ---
 
+If you chose ["Use it on this computer"](/docs/own-computer/) in the Mac app, choose "Backups…" in the Workngn menu to save or open a backup. The commands below are for a team server.
+
 **Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop. On Linux, put `sudo` in front of every `docker` command here.
 
 A backup is the database and the uploaded files together, in one file.
