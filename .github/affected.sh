@@ -1,7 +1,10 @@
 #!/bin/bash
 # Says which jobs of .github/workflows/check.yml a change can affect. It reads the names of the changed files,
 # one on each line, and writes lines such as "browser=true". A file that nothing below names runs every job,
-# so forgetting one costs minutes, and never leaves out a check.
+# so forgetting one costs minutes, and never leaves out a check. Only the desktop app is different, because GitHub gives us
+# few Macs: a pull request builds it only if the app itself changes. What it only has inside, such as the runner, and every
+# file that nothing names start its build on main and at night.
+# If the first line is "checked", a pull request has checked exactly these files. Then only what it left out is left.
 # Try it: git diff --no-renames --name-only origin/main | .github/affected.sh
 set -euo pipefail
 
@@ -9,9 +12,12 @@ go=false generated=false web=false browser=false
 builds=false # the finished server and the runner, for each system
 image=false  # the Docker image
 app=false    # the desktop app, for each system
+later=false  # the desktop app, but not in a pull request
+checked=false
 while read -r file; do
 	case "$file" in # the first line that fits counts, and * also covers folders inside folders
-	LICENSE) image=true app=true ;; # both contain it
+	checked) checked=true ;;
+	LICENSE) image=true later=true ;; # both contain it
 	docs/* | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
 	.github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml | .github/CODEOWNERS) ;;
 	.github/workflows/desktop.yml | .github/workflows/desktop-windows.yml | .github/workflows/codeql.yml) ;;
@@ -27,22 +33,27 @@ while read -r file; do
 	desktop/*.go) go=true app=true ;;
 	desktop/*) app=true ;;
 	cmd/*_test.go | internal/*_test.go | web/*_test.go) go=true ;; # not part of any program
-	internal/api/*) go=true generated=true browser=true builds=true image=true app=true ;;
-	cmd/licenses/*) go=true generated=true web=true builds=true image=true app=true ;; # which licenses are allowed
+	internal/api/*) go=true generated=true browser=true builds=true image=true later=true ;;
+	cmd/licenses/*) go=true generated=true web=true builds=true image=true later=true ;; # which licenses are allowed
 	# What the runner is made of. The desktop app has it inside. deploy/affected_test.go says if a folder is missing here.
 	cmd/runner/* | internal/runner/* | internal/buildinfo/* | internal/known/* | internal/mcp/* | internal/models/* | \
-		internal/prices/* | internal/visible/*) go=true browser=true builds=true image=true app=true ;;
+		internal/prices/* | internal/visible/*) go=true browser=true builds=true image=true later=true ;;
 	cmd/* | internal/* | web/*.go) go=true browser=true builds=true image=true ;;
 	web/src/api/*) generated=true web=true browser=true builds=true image=true ;;
 	web/pictures/*) web=true ;; # takes the picture for the README, by hand
 	web/e2e/*) web=true browser=true ;;
 	web/src/design/*.css | web/src/design/fonts/* | web/src/design/scenes/*) # the desktop app's own pages use them too
-		web=true browser=true builds=true image=true app=true ;;
+		web=true browser=true builds=true image=true later=true ;;
 	web/src/*.test.ts | web/src/*.test.tsx) web=true ;; # not part of the page
 	web/src/*) web=true browser=true builds=true image=true ;;
-	*) go=true generated=true web=true browser=true builds=true image=true app=true ;;
+	.github/actions/*) # they also build the app
+		go=true generated=true web=true browser=true builds=true image=true app=true ;;
+	*) go=true generated=true web=true browser=true builds=true image=true later=true ;;
 	esac
 done
+if $checked && $app; then later=false; fi # the pull request has built it already
+if $checked; then go=false generated=false web=false browser=false builds=false image=false app=false; fi
+if $later && [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then app=true; fi
 echo "go=$go"
 echo "generated=$generated"
 echo "web=$web"

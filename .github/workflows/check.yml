@@ -77,14 +77,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # These take less than half a minute each. Together they need one computer instead of three. A person sees everything
-  # that failed, so a step also runs after another one has failed.
+  # Each part takes less than a minute. Together they need one computer instead of four, and are still ready before the
+  # browser tests. A person sees everything that failed, so a step also runs after another one has failed.
+  # The programs and the image are what people get, built and started. The image is only for this computer's processor
+  # here. nightly.yml makes both.
   quick:
-    name: Style, types and page
+    name: Style, types, page and programs
     needs: affected
-    if: needs.affected.outputs.go == 'true' || needs.affected.outputs.generated == 'true' || needs.affected.outputs.web == 'true'
+    if: >-
+      needs.affected.outputs.go == 'true' || needs.affected.outputs.generated == 'true' || needs.affected.outputs.web == 'true' ||
+      needs.affected.outputs.builds == 'true' || needs.affected.outputs.image == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,8 +96,8 @@ jobs:
       - id: tools
         uses: ./.github/actions/tools
         with:
-          go: ${{ (needs.affected.outputs.go == 'true' || needs.affected.outputs.generated == 'true') && 'quick' || '' }}
-          web: ${{ needs.affected.outputs.generated == 'true' || needs.affected.outputs.web == 'true' }}
+          go: ${{ (needs.affected.outputs.go == 'true' || needs.affected.outputs.generated == 'true' || needs.affected.outputs.builds == 'true') && 'quick' || '' }}
+          web: ${{ needs.affected.outputs.generated == 'true' || needs.affected.outputs.web == 'true' || needs.affected.outputs.builds == 'true' }}
           browser: ${{ needs.affected.outputs.web == 'true' }} # some tests measure the page in one
       - run: make check-go
         if: ${{ !cancelled() && steps.tools.outcome == 'success' && needs.affected.outputs.go == 'true' }}
@@ -101,8 +105,12 @@ jobs:
         if: ${{ !cancelled() && steps.tools.outcome == 'success' && needs.affected.outputs.generated == 'true' }}
       - run: make check-web
         if: ${{ !cancelled() && steps.tools.outcome == 'success' && needs.affected.outputs.web == 'true' }}
+      - run: make check-builds
+        if: ${{ !cancelled() && steps.tools.outcome == 'success' && needs.affected.outputs.builds == 'true' }}
+      - run: make check-image
+        if: ${{ !cancelled() && needs.affected.outputs.image == 'true' }} # it brings its own tools
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && needs.affected.outputs.builds == 'true' # only then it holds everything
         with:
           path: |
             ~/.cache/go-build
@@ -211,36 +219,7 @@ jobs:
             ~/go/pkg/mod
           key: go-browser-${{ github.sha }}
 
-  # What people get, built and started. The image is only for this computer's processor here. nightly.yml makes both.
-  builds:
-    name: Finished programs and Docker image
-    needs: affected
-    if: needs.affected.outputs.builds == 'true' || needs.affected.outputs.image == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - id: tools
-        uses: ./.github/actions/tools
-        if: needs.affected.outputs.builds == 'true' # the image brings its own
-        with:
-          go: builds
-          web: true
-      - run: make check-builds
-        if: needs.affected.outputs.builds == 'true'
-      - run: make check-image
-        if: ${{ !cancelled() && needs.affected.outputs.image == 'true' }}
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main'
-        with:
-          path: |
-            ~/.cache/go-build
-            ~/go/pkg/mod
-          key: go-builds-${{ github.sha }}
-
-  # The desktop app has the runner inside. One kind of processor is enough for a change, and each night builds all.
+  # The desktop app has the runner inside. A pull request builds it only if one of these changes. One kind of processor is enough for a change, and each night builds all.
   mac:
     name: Mac app
     needs: affected
@@ -266,7 +245,7 @@ jobs:
   # Green only if nothing failed and nothing was stopped. A job that was skipped, because the change can't affect it, is fine.
   all:
     name: All checks
-    needs: [affected, quick, go-tests, browser, builds, mac, linux]
+    needs: [affected, quick, go-tests, browser, mac, linux]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 3

@@ -12,10 +12,16 @@ import (
 
 const everyJob = "go generated web browser builds image app"
 
-// affected says which jobs on GitHub a change of these files starts.
+// affected says which jobs on GitHub a change of these files starts on main.
 func affected(t *testing.T, files ...string) string {
 	t.Helper()
+	return affectedIn(t, "push", files...)
+}
+
+func affectedIn(t *testing.T, event string, files ...string) string {
+	t.Helper()
 	command := exec.Command("bash", "../.github/affected.sh")
+	command.Env = append(os.Environ(), "GITHUB_EVENT_NAME="+event)
 	command.Stdin = strings.NewReader(strings.Join(files, "\n") + "\n")
 	out, err := command.CombinedOutput()
 	if err != nil {
@@ -88,11 +94,53 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 	}
 }
 
-// What a program is made of must start its build.
+// GitHub gives us few Macs. A pull request builds the app only if the app itself changes, and main also for everything that it has inside.
+func TestPullRequestsSpareTheMacs(t *testing.T) {
+	const withoutApp = "go generated web browser builds image"
+	for files, jobs := range map[string]string{
+		"desktop/src/main.rs":                          "app",
+		"internal/runner/work.go":                      "go browser builds image",
+		"internal/api/api.gen.go":                      "go generated browser builds image",
+		"web/src/design/parts.css":                     "web browser builds image",
+		"LICENSE":                                      "image",
+		"go.sum":                                       withoutApp,
+		".github/actions/tools/action.yml":             everyJob,
+		"scripts/db.sh":                                withoutApp,
+		"Makefile":                                     withoutApp,
+		".github/workflows/check.yml":                  withoutApp,
+		"new-folder/a":                                 withoutApp,
+		"scripts/db.sh\ndesktop/src/main.rs":           everyJob,
+		"internal/tickets/tickets.go\nweb/src/App.tsx": "go web browser builds image",
+	} {
+		if got := affectedIn(t, "pull_request", files); got != jobs {
+			t.Errorf("in a pull request, %q starts %q, not %q", files, got, jobs)
+		}
+	}
+	// After the merge, main builds the app that the pull request left out, and nothing twice.
+	for files, jobs := range map[string]string{
+		"checked\nscripts/db.sh":               "app",
+		"checked\ndesktop/src/main.rs":         "",
+		"checked\ninternal/runner/work.go":     "app",
+		"checked\ngo.mod\ndesktop/src/main.rs": "",
+		"checked\ndocs/roadmap.md":             "",
+	} {
+		if got := affected(t, files); got != jobs {
+			t.Errorf("on main, %q starts %q, not %q", files, got, jobs)
+		}
+	}
+	if got := affectedIn(t, "schedule", "everything"); got != everyJob {
+		t.Errorf("a night starts only %q", got)
+	}
+}
+
+// What a program is made of must start its build. A pull request may leave out only the app.
 func TestNoBuildIsLeftOut(t *testing.T) {
 	needs := func(file string, jobs ...string) {
 		t.Helper()
-		got := strings.Fields(affected(t, file))
+		got := append(strings.Fields(affectedIn(t, "pull_request", file)), "app")
+		if !strings.Contains(affected(t, file), "app") {
+			got = got[:len(got)-1]
+		}
 		for _, job := range jobs {
 			if !slices.Contains(got, job) {
 				t.Errorf("a change of %s doesn't start the job %q", file, job)
@@ -228,7 +276,7 @@ esac
 		{"by hand, everything", changed("workflow_dispatch", "HEAD"), "everything"},
 		{"main checks its newest commit", changed("push"), "two"},
 		{"a pull request has checked other files", changed("push", one), "two"},
-		{"a pull request has checked these files", changed("push", one, "HEAD"), ""},
+		{"a pull request has checked these files", changed("push", one, "HEAD"), "checked two"},
 	} {
 		if c.got != c.want {
 			t.Errorf("%s: %q, not %q", c.why, c.got, c.want)
@@ -289,5 +337,23 @@ func TestMainIsCheckedInTurn(t *testing.T) {
 		if strings.Count(string(text), line) != 1 || strings.Count(string(text), "cancel-in-progress") != 1 {
 			t.Errorf("%s waits in another line, or something can stop a check of main", name)
 		}
+	}
+}
+
+// "All checks" must wait for every other job, or a red one doesn't count.
+func TestAllChecksWaitsForEveryJob(t *testing.T) {
+	text, err := os.ReadFile("../.github/workflows/check.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, jobs, _ := strings.Cut(string(text), "\njobs:\n")
+	var names []string
+	for _, job := range regexp.MustCompile(`(?m)^  ([\w-]+):$`).FindAllStringSubmatch(jobs, -1) {
+		if job[1] != "all" {
+			names = append(names, job[1])
+		}
+	}
+	if want := "\n    needs: [" + strings.Join(names, ", ") + "]\n    if: always()\n"; len(names) < 5 || !strings.Contains(jobs, want) {
+		t.Errorf("\"All checks\" doesn't wait for exactly %v", names)
 	}
 }

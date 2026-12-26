@@ -8,9 +8,11 @@ on:
 
 permissions: {}
 
-# One after the other, so that there is never a second comment.
+# One after the other, so that there is never a second comment. All of them wait, because one that has nothing to do must
+# not push another one out of the line.
 concurrency:
   group: issue-${{ github.event.issue.number }}
+  queue: max
 
 defaults:
   run:
@@ -19,6 +21,12 @@ defaults:
 jobs:
   issue:
     name: Can somebody start with it?
+    # Otherwise it would only find that there is nothing to say, and need a computer for that. "decide" has the rules: an
+    # issue from us counts only with "ready", or if its text changed after a comment. Of the labels, two matter.
+    if: >-
+      github.event.action == 'edited' || github.event.action == 'reopened' ||
+      ((github.event.action == 'opened' || github.event.label.name == 'ready' || github.event.label.name == 'bug') &&
+      (contains(github.event.issue.labels.*.name, 'ready') || !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)))
     runs-on: ubuntu-latest
     timeout-minutes: 3
     # Besides the release, no other job may change what people see on GitHub. A test in deploy/release_test.go allows
