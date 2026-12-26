@@ -36,8 +36,11 @@ export function formSave(busy: boolean, saved?: string) {
 
 type Reply = { ok: true } | { ok: false; message: string };
 
-/** A refusal in the middle of a run still matters when its last choice succeeds. */
-export function useSaveFeedback() {
+/**
+ * A refusal in the middle of a run still matters when its last choice succeeds. While the page asks the
+ * person something first ("asking"), nothing is being saved.
+ */
+export function useSaveFeedback(asking = false) {
   const [saved, setSaved] = useState(false);
   const [earlier, setEarlier] = useState("");
   const [busy, setBusy] = useState(false);
@@ -55,7 +58,7 @@ export function useSaveFeedback() {
   }
   const status = (
     <>
-      <SaveStatus busy={busy} saved={saved} />
+      <SaveStatus busy={busy && !asking} saved={saved} />
       {earlier && <Note kind="problem">{earlier}</Note>}
     </>
   );

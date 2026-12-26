@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { agentTeam } from "./agentRuns";
 import { startTeam, test } from "./journey";
 import { browserOf } from "./keys";
 import { startProject, title } from "./ticketing";
@@ -254,4 +255,28 @@ test("the submitted people stay chosen through a refusal", async ({ open }) => {
   await expect(page.getByText("Conversation refused.")).toBeVisible();
   await expect(field).toBeEditable();
   await expect(button("Remove Bo")).toBeEnabled();
+});
+
+test("nothing says that it saves while the page asks whether to start an agent", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await agentTeam(open, newRunner());
+  const { page, button } = ana;
+  await title(ana).fill("Paying fails");
+  await button("Create ticket").click();
+  const reply = hold();
+  await page.route(/\/tickets\/[^/]+$/, async (route) => {
+    const sent = route.request().postDataJSON();
+    if (route.request().method() === "PATCH" && sent.start) await reply.wait;
+    await route.continue();
+  });
+  await page.getByLabel("Assignee").selectOption("Claude");
+  await expect(button("Start Claude")).toBeVisible();
+  await page.waitForTimeout(800); // the words come after half a second
+  await expect(page.getByText("Saving…")).toHaveCount(0);
+  await button("Start Claude").click();
+  await expect(page.getByText("Saving…")).toBeVisible();
+  reply.release();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
 });

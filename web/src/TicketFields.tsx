@@ -81,6 +81,8 @@ function Choice(props: {
   /** What a person reads for this value. */
   word: string;
   save: (value: string) => Promise<TicketResult>;
+  /** Whether the page asks something before it saves, such as whether to start an agent. */
+  asking?: boolean;
   /** The field's value in a ticket. */
   read: (ticket: Ticket) => string;
   latest: Latest;
@@ -89,7 +91,7 @@ function Choice(props: {
   children: ReactNode;
 }) {
   type Picked = { value: string; word: string; again?: true };
-  const feedback = useSaveFeedback();
+  const feedback = useSaveFeedback(props.asking);
   const next = useRef<Picked>(undefined);
   const field = useRef<HTMLSelectElement>(null);
   const mine = useRef(false); // from the choice of this person until the ticket has it
@@ -294,6 +296,7 @@ export function TicketChoices(props: ChoicesProps) {
   const personNote = personNotes(people);
   const agentNote = agentNotes(agents);
   const { assignee } = ticket;
+  const asking = !props.inList && Boolean(props.question);
   const priorityOnly = props.inList && assignee?.kind === "agent";
   // The field that somebody was in may just have gone. The keyboard stays in this row.
   const fields = useRef<HTMLDivElement>(null);
@@ -319,6 +322,7 @@ export function TicketChoices(props: ChoicesProps) {
           <Choice
             inList={props.inList}
             label="Status"
+            asking={asking}
             shortcut="status"
             read={(one) => one.status}
             latest={latest}
@@ -345,6 +349,7 @@ export function TicketChoices(props: ChoicesProps) {
           <Choice
             inList={props.inList}
             label="Assignee"
+            asking={asking}
             shortcut="assignee"
             self={
               self && self.id !== assignee?.id
