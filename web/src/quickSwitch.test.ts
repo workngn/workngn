@@ -233,3 +233,29 @@ test("only the last result count is spoken after typing stops", () => {
     vi.useRealTimers();
   }
 });
+
+test("quoted names and punctuation find the same places as separate words", () => {
+  const places = placesOf(here);
+  for (const words of ['"#design-team"', '"team" "des"', "team.des"]) {
+    expect(names(findPlaces(places, words, []))).toEqual(["design-team"]);
+  }
+  expect(names(findPlaces(places, '"@Bo"', []))).toEqual(["Bo", "Bo, Cy"]);
+  expect(findPlaces(places, '"design" missing', [])).toEqual([]);
+});
+
+test("another workspace cannot push a local name out of Jump to", () => {
+  const channels = Array.from({ length: 8 }, (_, i) =>
+    channel(String(i), `shop-${i}`),
+  );
+  const local = placesOf({ ...here, channels, workspaces: [] });
+  const all = placesOf({
+    ...here,
+    channels,
+    workspaces: [{ id: "2", name: "Shop" }],
+  });
+  const matches = findPlaces(all, "shop", []);
+  expect(matches[0]?.sign).toBe("workspace");
+  expect(matches.filter((one) => one.sign !== "workspace")).toEqual(
+    findPlaces(local, "shop", []),
+  );
+});

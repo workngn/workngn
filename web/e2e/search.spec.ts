@@ -460,3 +460,99 @@ test("all three search fields count the last emoji once", async ({ open }) => {
   await jump.getByRole("combobox").fill(`${full}x`);
   await expect(jump.getByRole("combobox")).toHaveValue(full);
 });
+
+test("Search and Jump to explain signs and find quoted names and numbers", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await title(ana).fill("Refund today");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Refund today")).toBeVisible();
+  const search = searchOf(ana);
+  await search.find("+");
+  await expect(ana.heading("Enter a letter or number")).toBeVisible();
+  await expect(search.nothing).toHaveCount(0);
+  await search.find('"#shop"');
+  await expect(
+    ana.page.getByRole("list", { name: "Places", exact: true }),
+  ).toContainText("shop");
+  await search.find('"PAY-1"');
+  await expect(search.tickets.first()).toContainText("Refund today");
+  await expect(search.words).toHaveValue('"PAY-1"');
+
+  await ana.page.keyboard.press("ControlOrMeta+k");
+  const jump = ana.page.getByRole("dialog", { name: "Jump to" });
+  const field = jump.getByRole("combobox");
+  await field.fill("+");
+  await expect(jump).toContainText("Enter a letter or number");
+  await field.fill('"#shop"');
+  await expect(jump.getByRole("option").first()).toContainText("shop");
+  await field.fill('"PAY-1"');
+  await expect(jump.getByRole("option").first()).toContainText("Refund today");
+  await field.press("Enter");
+  await expect(ana.heading("Refund today")).toBeVisible();
+});
+
+test("edits remove and add matches while the results stay open", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.sayAll(["First parcel", "Second shipment"]);
+  await ana.hasSentAll();
+  const search = searchOf(bo);
+  await search.find('"parcel"');
+  await expect(search.results).toContainText("First parcel");
+  async function edit(before: string, after: string) {
+    const row = ana.message(before);
+    await row.hover();
+    await row.getByRole("button", { name: "Edit" }).click();
+    await ana.page.getByLabel("Edit message").fill(after);
+    await ana.button("Save changes").click();
+  }
+  await edit("First parcel", "First shipment");
+  await expect(search.nothing).toBeVisible();
+  await edit("Second shipment", "Second parcel");
+  await expect(search.results).toHaveCount(1);
+  await search.result("Second parcel").getByRole("link").press("Enter");
+  await expect(threadsOf(bo).panel).toContainText("Second parcel");
+});
+
+test("Back restores the third page after Show earlier twice", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.saveAll(Array.from({ length: 103 }, (_, n) => `Dispatch ${n}.`));
+  const search = searchOf(bo);
+  await search.find("dispatch");
+  for (const count of [100, 103]) {
+    await bo.button("Show earlier").press("Enter");
+    await expect(search.results).toHaveCount(count);
+  }
+  const link = search.result("Dispatch 1.").getByRole("link");
+  await link.press("Enter");
+  await expect(threadsOf(bo).panel).toContainText("Dispatch 1.");
+  await bo.page.goBack();
+  await expect(search.results).toHaveCount(103);
+  await expect(link).toBeFocused();
+  await expect(link).toBeInViewport();
+});
+
+test("a deletion brings the next earlier match into the list", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.saveAll(Array.from({ length: 51 }, (_, n) => `Receipt ${n}.`));
+  const search = searchOf(bo);
+  await search.find("receipt");
+  await expect(search.results).toHaveCount(50);
+  await expect(search.result("Receipt 0.")).toHaveCount(0);
+  const row = ana.message("Receipt 50.");
+  await row.hover();
+  await row.getByRole("button", { name: "Delete" }).click();
+  await ana.button("Delete message").click();
+  await expect(search.result("Receipt 50.")).toHaveCount(0);
+  await expect(search.result("Receipt 0.")).toBeVisible();
+  await expect(search.results).toHaveCount(50);
+  await expect(bo.button("Show earlier")).toHaveCount(0);
+});

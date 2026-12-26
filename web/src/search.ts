@@ -1,6 +1,7 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import { type Block, displayMention, readMessage, textOf } from "./formatting";
+import type { News } from "./live";
 import { isMessage, type Message, type MessageNews } from "./messages";
 import { failure, hasTexts, limit } from "./replies";
 import { showHidden } from "./showHidden";
@@ -52,6 +53,33 @@ export function readSearch(kept: unknown): Search {
 
 export const isEmpty = (search: Search) =>
   Object.values(search).every((text) => text === "");
+
+/** Whether there are only signs. The search looks for words, so it can't find them. */
+export const onlySigns = (words: string) =>
+  !!words.trim() && !/[\p{L}\p{N}]/u.test(words);
+
+export const emptyTitle = (words: string) =>
+  onlySigns(words) ? "Enter a letter or number" : "Nothing found";
+
+// Keep the original text in the field. Quotes separate words, even around a ticket number.
+export const unquoted = (words: string) => words.replace(/["“”]/g, " ").trim();
+
+export function refreshMessages(search: Search, news: News, view?: SearchView) {
+  // Refill the list before deletions can leave no row to page from.
+  if (news.kind === "deleted")
+    return (
+      !!view?.ok &&
+      view.earlier &&
+      view.results.some(({ message }) => message.id === news.messageId)
+    );
+  // Only the server can tell whether the new text matches. A reaction or a reply changes a message too, but not its words.
+  return (
+    news.kind === "changed" &&
+    !!news.message.editedAt &&
+    !!search.words &&
+    (!search.channel || search.channel === news.channelId)
+  );
+}
 
 export const daysReversed = ({ from, until }: Search) =>
   !!until && from > until;
@@ -195,7 +223,7 @@ function conditionsOf({ words, person, channel, ...days }: Search) {
   const from = startOf(days.from)?.toISOString();
   const until = startOf(days.until, 1)?.toISOString();
   return {
-    ...(words && { words }),
+    ...(words && { words: unquoted(words) || words }),
     ...(person && { person }),
     ...(channel && { channel }),
     ...(from && { from }),

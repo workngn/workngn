@@ -32,9 +32,12 @@ import {
 import { formSave } from "./SaveFeedback";
 import {
   createSearch,
+  emptyTitle,
   mostSigns,
+  onlySigns,
   readSearch,
   type TicketsView,
+  unquoted,
 } from "./search";
 import { hint, isShortcut, keyText, onMac } from "./shortcuts";
 import type { Ticket, Tickets } from "./tickets";
@@ -316,7 +319,7 @@ function WorkspaceWindow(
     const fresh = found?.words === words ? found : undefined;
     looking ||= !fresh;
     const those = fresh?.ok ? asPlaces(fresh.tickets) : [];
-    const wanted = words.toUpperCase();
+    const wanted = unquoted(words).toUpperCase();
     const exact = those.filter(
       ({ number }) => number === wanted || number?.replace("-", "") === wanted,
     );
@@ -472,7 +475,9 @@ function JumpWindow(props: {
   if (active) said = count;
   else if (!looking && !props.problem)
     said = typed.trim()
-      ? "Nothing found. You only find what you can see."
+      ? onlySigns(typed)
+        ? `${emptyTitle(typed)}.`
+        : "Nothing found. You only find what you can see."
       : (props.empty ?? "");
   return (
     <dialog

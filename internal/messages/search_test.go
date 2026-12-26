@@ -354,3 +354,45 @@ func TestSearchHidesMentionsFromOthers(t *testing.T) {
 		t.Errorf("an agent finds %+v, %v", page, err)
 	}
 }
+
+func TestSearchPunctuationAndQuotes(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	const text = "C++ node.js e-mail it's #shop https://example.com/pay"
+	s.send(t, s.ana, 1, text)
+	for _, words := range []string{"C++", "node.js", "e-mail", "it's", "#shop", "https://example.com/pay", `"shop node"`, "c"} {
+		s.wantFound(t, s.bo, words, text)
+	}
+	s.wantFound(t, s.bo, `"node missing"`, "")
+	s.wantFound(t, s.bo, "   ", "")
+}
+
+func TestSearchSharedReplyAfterAuthorLeaves(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	s.send(t, s.ana, 1, "Question")
+	_, err := s.SendReply(t.Context(), s.acme, s.general, s.bo, id(1), id(2), "Decision", true)
+	must(t, err)
+	s.goAway(t, s.bo)
+	page, err := s.Search(t.Context(), s.acme, s.ana, messages.Search{Words: "decision"})
+	must(t, err)
+	if len(page.Results) != 1 || page.Results[0].Message.ThreadID != id(1) || page.Results[0].Message.ID != id(2) {
+		t.Errorf("want the reply once in its original thread, got %+v", page.Results)
+	}
+}
+
+func TestSearchFileWithoutText(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	folder, err := files.OpenFolder(t.TempDir())
+	must(t, err)
+	file, err := files.New(s.pool, folder, 1000).Upload(t.Context(), s.acme, s.bo, "Budget.csv", 6, strings.NewReader("hidden"))
+	must(t, err)
+	_, err = s.Send(t.Context(), s.acme, s.general, s.bo, id(1), "", file.ID)
+	must(t, err)
+	page, err := s.Search(t.Context(), s.acme, s.ana, messages.Search{Words: "budget"})
+	must(t, err)
+	if len(page.Results) != 1 || page.Results[0].Message.ID != id(1) {
+		t.Errorf("want the message with only a file, got %+v", page.Results)
+	}
+}
