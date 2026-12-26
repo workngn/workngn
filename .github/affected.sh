@@ -68,6 +68,7 @@ while read -r file; do
 		go=true generated=true web=true browser=true builds=true image=true app=true ;;
 	*) go=true generated=true web=true browser=true builds=true image=true later=true ;;
 	esac
+	case "$file" in .github/workflows/*) go=true ;; esac # a Go test looks at the rights of all of them
 done
 if $checked && $app; then later=false; fi # the pull request has built it already
 if $checked; then go=false generated=false web=false browser=false builds=false image=false app=false mac=false windows=false; fi
