@@ -24,6 +24,8 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 
 ::: without release
 
+Once version 0.1 is public, one small file is enough, and you won't need the code. Until then, build it:
+
 1. Get the code with [Git](https://git-scm.com/downloads), and go into its folder:
 
    ```
@@ -32,11 +34,10 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
    ```
 ::: with release
 
-1. [Download](/download/) the server "With Docker". Unpack it, and go into the new folder:
+1. Make an empty folder, go into it, and get one small file:
 
    ```
-   tar -xzf workngn-VERSION.tar.gz
-   cd workngn-VERSION
+   curl -fLO https://github.com/workngn/workngn/releases/latest/download/compose.yaml
    ```
 :::
 
@@ -48,11 +49,21 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 
    To try it only on this computer, leave the file out. The address is then `http://localhost:8080`.
 
+::: without release
+
 3. Build and start it. The first time takes a few minutes:
 
    ```
    docker compose up -d --build --wait
    ```
+::: with release
+
+3. Start it. The first time, Docker fetches the finished server and the database:
+
+   ```
+   docker compose up -d --wait
+   ```
+:::
 
    The command ends when the server is ready. If it ends with an error, read "If it doesn't start" below.
 
@@ -67,6 +78,26 @@ A computer with [Docker](https://docs.docker.com/engine/install/) and its Compos
 6. Open the last link after "Open this link to create the first one", fill in the form, and choose "Create account". The link works for one account. If you restart the server before that, use the new link. You can also open the address by hand and type the "Setup code" that stands below the link.
 
 7. Name your workspace and choose "Create workspace". The next page offers an invite link: choose "Copy link", or "Not now". You can make one later under "Members". By default, a new person needs an invite link.
+
+::: with release
+
+## Build it from the code
+
+You also need [Git](https://git-scm.com/downloads). Instead of step 1, get the code and go into its folder:
+
+```
+git clone https://github.com/workngn/workngn.git
+cd workngn
+```
+
+Do step 2 there. Then build and start it, instead of step 3. The first time takes a few minutes:
+
+```
+docker compose up -d --build --wait
+```
+
+Both ways keep the data in the same place, so you can change from one to the other later. [Make a backup](/docs/backup/) first.
+:::
 
 ## If it doesn't start
 

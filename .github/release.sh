@@ -32,6 +32,7 @@ wanted_apps() {
 
 wanted() {
 	echo NOTES.md
+	echo compose.yaml
 	echo "$image"
 	echo "workngn-$version.tar.gz"
 	echo "workngn-runner-$version-linux-amd64.tar.gz"
