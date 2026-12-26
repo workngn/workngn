@@ -8,6 +8,25 @@ function say(problem) {
   one("address").setAttribute("aria-invalid", problem ? "true" : "false");
 }
 
+// Each view owns its requests. An answer from a previous visit must not
+// clear a pending request or show an error on the new page.
+let pending = new Set();
+let revision = 0;
+function once(request, content, problem) {
+  const action = content?.what ?? request;
+  const current = pending;
+  const sent = revision;
+  if (current.has(action)) return;
+  current.add(action);
+  ask(request, content).then(
+    () => current.delete(action),
+    (message) => {
+      current.delete(action);
+      if (sent === revision && problem) problem(message);
+    },
+  );
+}
+
 let shown = "";
 function show(view) {
   // Asking is a part of its own, so that its buttons never appear where others were.
@@ -36,6 +55,8 @@ function show(view) {
                   ? "restore" // a question stays until somebody answers it
                   : view.page;
   const before = shown;
+  revision++;
+  if (before !== part) pending = new Set();
   shown = part;
   const waits = ["key", "service", "trust", "working", "tool"];
   const wasBusy = waits.some((page) => !one(page).hidden);
@@ -85,6 +106,7 @@ function show(view) {
     one("address").focus();
     one("address").select();
   }
+  if (part === "looking") document.querySelector("#looking h1").focus();
   if (view.page === "shortcut") {
     write(view.shortcut);
     one("off").hidden = !view.shortcut;
@@ -104,8 +126,8 @@ function show(view) {
   if (part === "trust") trust(view.service);
   if (part === "coding") coding(view.coding, before);
   if (part === "tool") tool(view.coding);
-  if (part === "quit") quit(view.computer);
-  if (part === "updates") updates(view.updates);
+  if (part === "quit") quit(view.computer, before);
+  if (part === "updates") updates(view.updates, before);
   if (view.page === "backups") backups(view.backups, before);
   if (view.page === "forgotten") forgotten(view.forgotten, before);
   if (view.page === "unreachable") {
@@ -122,10 +144,10 @@ function show(view) {
 one("choose").addEventListener("submit", (event) => {
   event.preventDefault();
   say();
-  ask("own_open", { address: one("address").value }).catch(say);
+  once("own_open", { address: one("address").value }, say);
 });
 for (const id of ["again", "p-again"])
-  one(id).addEventListener("click", () => ask("own_again"));
+  one(id).addEventListener("click", () => once("own_again"));
 
 // Where the person wants to use Workngn. One click on the first button is enough. The app sets "opens" if a workspace on
 // this computer was open before, and an address if nothing answers there any more.
@@ -143,11 +165,11 @@ function places({ here, opens, apart, address }) {
   one("p-gone").hidden = !address;
   one("p-title").focus();
 }
-const useHere = () => ask("own_place", { here: true });
+const useHere = () => once("own_place", { here: true });
 one("p-here").addEventListener("click", useHere);
 one("use-here").addEventListener("click", useHere);
 one("p-team").addEventListener("click", () =>
-  ask("own_place", { here: false }),
+  once("own_place", { here: false }),
 );
 const faults = {
   diskFull: [
@@ -222,6 +244,7 @@ function local(now, before) {
     one("g-title").textContent = title;
     one("g-text").textContent = how;
     one("g-text").hidden = !how;
+    one("g-title").focus();
   }
   if (step === "fault") {
     const [title, what] = faults[reason] ?? [
@@ -247,15 +270,15 @@ function named(problem) {
 one("name").addEventListener("submit", (event) => {
   event.preventDefault();
   named();
-  ask("own_name", { name: one("n-name").value }).catch(named);
+  once("own_name", { name: one("n-name").value }, named);
 });
 for (const id of ["back", "n-back", "t-back"])
-  one(id).addEventListener("click", () => ask("own_places"));
+  one(id).addEventListener("click", () => once("own_places"));
 one("t-again").addEventListener("click", useHere);
 one("t-update").addEventListener("click", () =>
-  ask("own_updates", { what: "show" }),
+  once("own_updates", { what: "show" }),
 );
-one("change").addEventListener("click", () => ask("own_change"));
+one("change").addEventListener("click", () => once("own_change"));
 
 // The shortcut. The page only writes down the keys, and the app decides whether they are allowed.
 let keys = null;
@@ -365,7 +388,7 @@ function question(now) {
 }
 const working = ({ work }) =>
   `${work.length === 1 ? "An agent is" : "Agents are"} working on ${work.join(", ")}.`;
-function quit(now) {
+function quit(now, before) {
   const agents = now.work.length === 1 ? "agent" : "agents";
   const busy = now.work.length > 0;
   const title = busy ? `Stop the ${agents} and quit?` : "Quit Workngn?";
@@ -374,7 +397,7 @@ function quit(now) {
     : "No agent is working any more.";
   one("x-yes").textContent = busy ? `Stop ${agents} and quit` : "Quit";
   wait();
-  if (one("x-title").textContent === title) return;
+  if (before === "quit" && one("x-title").textContent === title) return;
   one("x-title").textContent = title;
   one("x-title").focus();
 }
@@ -397,13 +420,13 @@ one("no").addEventListener("click", () =>
   ask("own_answer", { number: asked.number, yes: false }),
 );
 one("x-yes").addEventListener("click", () => {
-  if (performance.now() - asked.since > 1000) ask("own_quit", { yes: true });
+  if (performance.now() - asked.since > 1000) once("own_quit", { yes: true });
 });
-one("x-no").addEventListener("click", () => ask("own_quit", { yes: false }));
+one("x-no").addEventListener("click", () => once("own_quit", { yes: false }));
 one("online").addEventListener("click", () => ask("own_online"));
 
 // Updates of the app itself.
-function updates(now) {
+function updates(now, before) {
   const next = now.version ? `Workngn ${now.version}` : "A new version";
   const have = `You have ${now.now}.`;
   const [title, text] = {
@@ -438,7 +461,7 @@ function updates(now) {
       `${have} It goes on working. The file that arrived was damaged, or Workngn didn't sign it. Nothing was installed.`,
     ],
   }[now.state];
-  const before = one("v-title").textContent;
+  const focused = document.activeElement;
   one("v-title").textContent = title;
   one("v-text").textContent = text;
   one("v-restart").hidden = now.state !== "ready" || now.working;
@@ -447,17 +470,25 @@ function updates(now) {
   one("v-look").setAttribute("aria-disabled", now.state === "looking");
   one("v-switch").hidden = now.state === "off";
   one("v-self").checked = now.byItself;
-  if (!before) one("v-title").focus();
+  if (before !== "updates" || focused?.hidden) one("v-title").focus();
 }
 for (const [id, what] of [
   ["v-look", "look"],
   ["v-restart", "restart"],
   ["v-page", "page"],
 ])
-  one(id).addEventListener("click", () => ask("own_updates", { what }));
-one("v-self").addEventListener("change", () =>
-  ask("own_updates", { what: one("v-self").checked ? "on" : "off" }),
-);
+  one(id).addEventListener("click", () => {
+    if (one(id).getAttribute("aria-disabled") !== "true")
+      once("own_updates", { what });
+  });
+one("v-self").addEventListener("change", () => {
+  const box = one("v-self");
+  if (pending.has("on") || pending.has("off")) {
+    box.checked = !box.checked;
+    return;
+  }
+  once("own_updates", { what: box.checked ? "on" : "off" });
+});
 
 // The folders for agents. The app chooses the folder and asks. This page only shows it.
 const make = (kind, looks, ...inside) => {
@@ -1179,4 +1210,6 @@ one("f-again").addEventListener("click", () =>
 one("f-back").addEventListener("click", () =>
   ask("own_folders", { open: false }),
 );
-ask("own_view").then(show);
+ask("own_view").then((view) => {
+  if (!shown) show(view);
+});
