@@ -5,7 +5,9 @@ import (
 	"net/http"
 	"strings"
 
+	"workbench/internal/agents"
 	"workbench/internal/api"
+	"workbench/internal/channels"
 	"workbench/internal/messages"
 	"workbench/internal/runs"
 	"workbench/internal/tickets"
@@ -127,6 +129,10 @@ func (s server) CreateTicket(w http.ResponseWriter, r *http.Request, _, projectI
 		wanted.Thread = &tickets.Thread{ChannelID: body.Thread.ChannelId, MessageID: body.Thread.MessageId}
 	}
 	created, err := s.tickets.CreateNew(r.Context(), workspaceOf(r).ID, accountOf(r).ID, projectID, wanted)
+	if wanted.Thread != nil && errors.Is(err, channels.ErrArchived) {
+		writeProblem(w, err) // it can also be the thread's channel
+		return
+	}
 	writeTicket(w, http.StatusCreated, created, err)
 }
 
@@ -317,7 +323,7 @@ func writeTicketProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, runs.ErrStopNeedsYes):
 		reply(http.StatusConflict, api.StopNeedsYes, "An agent works on this ticket, and this change would stop it, so nothing was changed. Try again to decide.")
 	case errors.Is(err, runs.ErrAgentArchived):
-		reply(http.StatusConflict, api.AgentArchived, "This agent is archived, so it can't work.")
+		writeProblem(w, agents.ErrArchived)
 	case errors.Is(err, runs.ErrOpen):
 		reply(http.StatusConflict, api.AgentBusy, "The agent already works on this ticket.")
 	case errors.Is(err, runs.ErrStillStopping):

@@ -569,3 +569,35 @@ test("a refused prefix keeps the new private channel, even after lost answers", 
     sidebar(ana).getByRole("link", { name: "SHP Shop" }),
   ).toHaveCount(1);
 });
+
+test("a missed archive tells the writer who can restore the channel", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.page.getByRole("link", { name: "All channels" }).click();
+  await ana.button("Create channel").click();
+  await ana.page.getByLabel("Name").fill("shop");
+  await ana.button("Create channel").click();
+  await expect(ana.heading("# shop")).toBeVisible();
+  await listenIn(bo, (update) => update.kind !== "channels_changed");
+  await createProject(bo, "Checkout", "PAY", "# shop");
+  await expect(bo.heading("Checkout")).toBeVisible();
+  await openSettings(bo);
+  const name = bo.page.getByLabel("Name");
+  await name.fill("New checkout");
+
+  await ana.page.getByText("Channel settings").click();
+  await ana.button("Archive channel").click();
+  await ana.button("Archive channel").click();
+  await expect(ana.button("Restore channel")).toBeVisible();
+  await bo.button("Save changes").click();
+  await expect(main(bo)).toContainText(
+    "The project's home channel is archived. Anyone who can see it can restore it.",
+  );
+  await expect(name).toHaveValue("New checkout");
+
+  await ana.button("Restore channel").click();
+  await expect(ana.button("Restore channel")).toHaveCount(0);
+  await bo.button("Save changes").click();
+  await expect(bo.heading("New checkout")).toBeVisible();
+});

@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"workbench/internal/api"
+	"workbench/internal/channels"
 	"workbench/internal/projects"
 )
 
@@ -82,6 +83,8 @@ func writeProjectProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusConflict, api.ChangedMeanwhile, "Someone else changed the project in the meantime.")
 	case errors.Is(err, projects.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This project doesn't exist.")
+	case errors.Is(err, channels.ErrArchived):
+		reply(http.StatusConflict, api.ChannelArchived, "The project's home channel is archived. Anyone who can see it can restore it.")
 	default:
 		writeProblem(w, err)
 	}

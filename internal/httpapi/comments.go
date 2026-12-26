@@ -101,7 +101,7 @@ func writeCommentProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, runs.ErrIDTaken):
 		reply(http.StatusConflict, api.IdTaken, "This comment can't be saved. Load the page again, then try again.")
 	case errors.Is(err, channels.ErrArchived):
-		reply(http.StatusConflict, api.ChannelArchived, "This project is archived, so nobody can comment.")
+		writeProjectProblem(w, err)
 	default:
 		writeRunProblem(w, err)
 	}
