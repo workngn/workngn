@@ -205,7 +205,7 @@ func TestAnAgentUsesAProgramOnThisComputer(t *testing.T) {
 		t.Fatal(err)
 	}
 	self, _ := os.Executable()
-	begin := w.runner.beginner(self, (&Runner{limit: 5 * time.Second}).serverAt(web.URL, key), d)
+	begin := w.runner.beginner(self, (&Runner{limit: 5 * time.Second, transport: testTransport(t)}).serverAt(web.URL, key), d)
 	uses := filepath.Join(w.runner.home, "uses")
 	// goes makes one start of the agent, and returns what it did with the server and what it read.
 	stretch := 0

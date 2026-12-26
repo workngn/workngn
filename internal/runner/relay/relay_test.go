@@ -50,6 +50,12 @@ func aRelay(t *testing.T, budget float64, answer http.HandlerFunc) (*Relay, *htt
 	return r, pretend
 }
 
+func testClient(t *testing.T) *http.Client {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	t.Cleanup(transport.CloseIdleConnections)
+	return &http.Client{Transport: transport}
+}
+
 func ask(t *testing.T, r *Relay, method, path, word, body string) (int, string) {
 	t.Helper()
 	q, err := http.NewRequest(method, "http://"+r.Place()+path, strings.NewReader(body))
@@ -57,7 +63,7 @@ func ask(t *testing.T, r *Relay, method, path, word, body string) (int, string) 
 		t.Fatal(err)
 	}
 	q.Header.Set("Authorization", "Bearer "+word)
-	answer, err := http.DefaultClient.Do(q)
+	answer, err := testClient(t).Do(q)
 	if err != nil {
 		t.Error(err)
 		return 0, ""
@@ -314,7 +320,7 @@ func TestRelayWaitsForTheCost(t *testing.T) {
 	})
 	q, _ := http.NewRequest("POST", "http://"+r.Place()+chatPath, strings.NewReader(question))
 	q.Header.Set("Authorization", "Bearer "+r.Word)
-	answer, err := http.DefaultClient.Do(q)
+	answer, err := testClient(t).Do(q)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -325,7 +331,7 @@ func TestRelayWaitsForTheCost(t *testing.T) {
 	if cost, known, _ := r.Sum(); cost != 0.04 || !known {
 		t.Errorf("US$%v, %v", cost, known)
 	}
-	if _, err := http.Get("http://" + r.Place()); err == nil {
+	if _, err := testClient(t).Get("http://" + r.Place()); err == nil {
 		t.Error("it still listens")
 	}
 }

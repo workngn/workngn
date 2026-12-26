@@ -215,7 +215,7 @@ func TestTwoWindows(t *testing.T) {
 	w := newSession(t)
 	w.enter(ana)
 	w.waitFor(yesPrompt)
-	second := &Runner{usedKeys: &usedKeys{}, store: w.runner.store, in: strings.NewReader(""), out: io.Discard, every: time.Millisecond, tries: 3, limit: patient, Timing: quick, find: nothing}
+	second := &Runner{usedKeys: &usedKeys{}, store: w.runner.store, in: strings.NewReader(""), out: io.Discard, every: time.Millisecond, tries: 3, limit: patient, Timing: quick, find: nothing, transport: testTransport(t)}
 	if err := second.Connect(t.Context(), w.server.address, false); err != errBusy {
 		t.Errorf("the second window: %v", err)
 	}
@@ -310,7 +310,7 @@ func TestAnswersHaveLimits(t *testing.T) {
 	connect := func(limit time.Duration, answer func(w http.ResponseWriter, r *http.Request)) error {
 		server := httptest.NewServer(http.HandlerFunc(answer))
 		defer server.Close()
-		r := &Runner{usedKeys: &usedKeys{}, store: store{t.TempDir()}, in: strings.NewReader(""), out: io.Discard, every: time.Millisecond, tries: 2, limit: limit, Timing: quick, find: nothing}
+		r := &Runner{usedKeys: &usedKeys{}, store: store{t.TempDir()}, in: strings.NewReader(""), out: io.Discard, every: time.Millisecond, tries: 2, limit: limit, Timing: quick, find: nothing, transport: testTransport(t)}
 		return r.Connect(t.Context(), server.URL, false)
 	}
 	sent := 0
@@ -375,7 +375,7 @@ func TestStrangeServers(t *testing.T) {
 		},
 	} {
 		server := httptest.NewServer(handler)
-		r := &Runner{usedKeys: &usedKeys{}, store: store{t.TempDir()}, in: strings.NewReader(""), out: io.Discard, every: time.Millisecond, tries: 2, limit: patient, Timing: quick, find: nothing}
+		r := &Runner{usedKeys: &usedKeys{}, store: store{t.TempDir()}, in: strings.NewReader(""), out: io.Discard, every: time.Millisecond, tries: 2, limit: patient, Timing: quick, find: nothing, transport: testTransport(t)}
 		if err := r.Connect(t.Context(), server.URL, false); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%v, want %q", err, want)
 		}
@@ -497,10 +497,16 @@ type session struct {
 	shown strings.Builder
 }
 
+func testTransport(t *testing.T) *http.Transport {
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	t.Cleanup(transport.CloseIdleConnections)
+	return transport
+}
+
 func newSession(t *testing.T) *session {
 	t.Helper()
 	w := &session{t: t, server: newFakeServer(t)}
-	w.runner = &Runner{usedKeys: &usedKeys{}, store: store{t.TempDir()}, out: w, every: time.Millisecond, tries: 3, limit: patient, Timing: quick, find: nothing}
+	w.runner = &Runner{usedKeys: &usedKeys{}, store: store{t.TempDir()}, out: w, every: time.Millisecond, tries: 3, limit: patient, Timing: quick, find: nothing, transport: testTransport(t)}
 	w.connect(t)
 	return w
 }

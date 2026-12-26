@@ -321,7 +321,7 @@ func welcome(next func(conn *websocket.Conn)) http.HandlerFunc {
 func connected(t *testing.T) *session {
 	t.Helper()
 	w := &session{t: t, server: newFakeServer(t)}
-	w.runner = &Runner{usedKeys: &usedKeys{}, store: store{t.TempDir()}, in: strings.NewReader(""), out: w, every: time.Millisecond, tries: 3, limit: patient, Timing: quick, find: nothing}
+	w.runner = &Runner{usedKeys: &usedKeys{}, store: store{t.TempDir()}, in: strings.NewReader(""), out: w, every: time.Millisecond, tries: 3, limit: patient, Timing: quick, find: nothing, transport: testTransport(t)}
 	w.save(t, false)
 	return w
 }

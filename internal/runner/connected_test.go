@@ -69,7 +69,7 @@ func TestAnAgentUsesConnectedTools(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	begin := w.runner.beginner(self, (&Runner{limit: 5 * time.Second}).serverAt(web.URL, key), d)
+	begin := w.runner.beginner(self, (&Runner{limit: 5 * time.Second, transport: testTransport(t)}).serverAt(web.URL, key), d)
 	run := aRun // without the tools for the workspace
 	run.Text.Tools = &[]api.AgentTextTool{{ToolId: "sentry", Name: "My Sentry"}, {ToolId: "gone", Name: "Gone"}, {ToolId: "broken", Name: "Broken"}}
 	a, err := begin(t.Context(), d.home(run.Id), run, nil)
@@ -138,7 +138,7 @@ func TestAnAgentWaitsForAPersonsYes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	worker.begin, worker.keep, worker.clean = w.runner.beginner(self, (&Runner{limit: 5 * time.Second}).serverAt(web.URL, key), d), d.keep, cleanUp
+	worker.begin, worker.keep, worker.clean = w.runner.beginner(self, (&Runner{limit: 5 * time.Second, transport: testTransport(t)}).serverAt(web.URL, key), d), d.keep, cleanUp
 	stop := working(t, worker)
 	defer stop()
 	q.until(t, "it asks", func() bool { return len(q.pauses) == 1 })

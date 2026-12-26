@@ -58,7 +58,7 @@ func aCopy(t *testing.T) (w *session, s *oldServer, old *remover, folder string,
 	if err := os.Chtimes(filepath.Join(w.runner.store.folder, "copies", "APP-1-1", "copy.json"), then, then); err != nil {
 		t.Fatal(err)
 	}
-	return w, s, &remover{desk: d, server: (&Runner{limit: 5 * time.Second}).serverAt(server.URL, newKey()), stays: map[string]bool{}}, filepath.Join(w.runner.home, "workbench-runs", "APP-1-1"), git
+	return w, s, &remover{desk: d, server: (&Runner{limit: 5 * time.Second, transport: testTransport(t)}).serverAt(server.URL, newKey()), stays: map[string]bool{}}, filepath.Join(w.runner.home, "workbench-runs", "APP-1-1"), git
 }
 
 func there(path string) bool { _, err := os.Lstat(path); return err == nil }
