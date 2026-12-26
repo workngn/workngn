@@ -28,7 +28,7 @@ export function takeInstructionsOut(name: string) {
 }
 
 export function disconnectComputer(name: string, owner?: string) {
-  return `Disconnect ${name}? ${owner ? `It belongs to ${owner}. ` : ""}It can only come back with a new code. Runs on ${name} stop and its folder approvals end.`;
+  return `Disconnect ${name}? ${owner ? `It belongs to ${owner}. ` : ""}It can only come back with a new code. Runs on ${name} stop and its folder approvals end. What agents have changed there stays on ${name}.`;
 }
 
 export function changeRole(name: string, role: "owner" | "member") {

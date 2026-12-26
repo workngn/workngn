@@ -358,11 +358,12 @@ func (s *Service) TicketName(ctx context.Context, run Run) (name string, err err
 	return name, nil
 }
 
-// interrupt ends a working run whose computer is gone, if the condition still holds.
+// interrupt ends a working run whose computer is gone, if the condition still holds. If the server had asked
+// for the stop, its reason stays: a disconnected computer never answers, and people should read why.
 func (s *Service) interrupt(ctx context.Context, workspaceID, id, reason, condition string, args ...any) (changed bool, err error) {
 	err = s.log.Save(ctx, workspaceID, func(tx pgx.Tx) error {
 		result, err := tx.Exec(ctx, `
-			UPDATE runs SET state = 'interrupted', reason = $2, ended_at = clock_timestamp()
+			UPDATE runs SET state = 'interrupted', reason = CASE WHEN stop_asked_at IS NOT NULL AND stop_asked_by IS NULL THEN reason ELSE $2 END, ended_at = clock_timestamp()
 			WHERE id = $1 AND state = 'working' AND `+condition, append([]any{id, reason}, args...)...)
 		if err != nil || result.RowsAffected() == 0 {
 			return err

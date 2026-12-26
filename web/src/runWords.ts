@@ -161,6 +161,8 @@ export function runWords(
           )
         : waitingWords(run, agent, accountId, computers);
     case "working":
+      if (run.stopping && run.reason === "computer-gone")
+        return `It was asked to stop, because ${run.computerName} was disconnected. This run ends after about 6 minutes, because nobody knows whether ${run.agent.name} still works there. What it has done for ${ticket} until then stays on ${run.computerName}.`;
       if (isAway(run, agent)) return awayWords(run, agent, ticket) + notice;
       if (run.stopping) return "It was asked to stop, and ends in a moment.";
       return `It works on this ticket now.${notice}`;
@@ -169,6 +171,15 @@ export function runWords(
     case "finished":
       return "It says that it has finished.";
     default:
+      if (run.state === "interrupted" && !run.work && run.computerName) {
+        const { agent: who, computerName: on } = run;
+        // Nobody knows whether it had begun.
+        const kept = `If ${who.name} had changed anything for ${ticket}, it's still there`;
+        if (run.reason === "computer-gone")
+          return `It was stopped, because ${on} was disconnected. ${kept}, in its own copy of the project. To find it, run this on ${on}: ${runnerName(computers.find((one) => one.name === on))} copies`;
+        if (run.reason === "connection-lost" && isAway(run, agent))
+          return `The connection to ${on} was gone for too long. ${kept}. It shows here when ${on} is back, and ${who.name} can continue from it.`;
+      }
       if (run.reason === "person" && run.stoppedBy)
         return `${run.stoppedBy} stopped it.`;
       // Archived, nobody may use it. That would be another reason.
