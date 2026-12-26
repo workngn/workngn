@@ -292,7 +292,8 @@ test("going on from an entry keeps the page and the place in it", async ({
   await items.first().getByRole("link").click();
   await position(1, 1);
   const line = page.locator(".message", { hasText: "Line 20." });
-  await line.scrollIntoViewIfNeeded();
+  // Half under the channel's name counts as in view too, and then the name covers the buttons of the line.
+  await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
   const before = await line.elementHandle();
   await line.hover();
   await line.getByRole("link", { name: "Reply" }).click();
