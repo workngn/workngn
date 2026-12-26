@@ -42,7 +42,7 @@ export function SkillImport(props: SkillProps) {
 
   function show(result: FolderResult, from?: string) {
     setProblem(result.ok ? "" : result.message);
-    if (!result.ok) return setPicked(undefined);
+    if (!result.ok) return;
     const { found } = result;
     const source = from ?? `the folder ${found.folder}`.slice(0, 300);
     setPicked({ id: newId(), found, source, from });
