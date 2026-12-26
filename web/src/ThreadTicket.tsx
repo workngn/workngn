@@ -53,7 +53,13 @@ import {
   type Ticket,
   type Tickets,
 } from "./tickets";
-import { ticketNumber, ticketPath, titleOf } from "./ticketWords";
+import {
+  assigneeWords,
+  statusWords,
+  ticketNumber,
+  ticketPath,
+  titleOf,
+} from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import "./threadTicket.css";
 
@@ -132,7 +138,12 @@ export function useThreadTicket(props: Props): {
   useEffect(
     () =>
       live.subscribe((news) => {
-        if (["tickets", "channels", "reload"].includes(news.kind)) reload();
+        if (
+          ["tickets", "channels", "members", "back", "reload"].includes(
+            news.kind,
+          )
+        )
+          reload();
       }),
     [live, reload],
   );
@@ -188,6 +199,12 @@ export function useThreadTicket(props: Props): {
           {project && `${ticketNumber(project.prefix, ticket.number)} `}
           <bdi>{titleOf(ticket)}</bdi>
         </Link>
+        {`, ${statusWords[ticket.status]}`}
+        {ticket.assignee && (
+          <>
+            , <bdi>{assigneeWords(ticket)}</bdi>
+          </>
+        )}
       </p>
     ) : (
       <p className="thread-ticket">This thread already has a ticket.</p>
