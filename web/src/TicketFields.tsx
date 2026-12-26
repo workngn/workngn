@@ -19,12 +19,14 @@ import {
   LongField,
   Note,
   SendButton,
+  Waiting,
 } from "./design";
 import { FormattedText } from "./FormattedText";
 import { onFocusLost } from "./focus";
 import type { Live } from "./live";
 import { Meanwhile } from "./Meanwhile";
 import type { MemberList, Members } from "./members";
+import { keepsTrying } from "./NotLoaded";
 import { useSaveFeedback } from "./SaveFeedback";
 import { hint } from "./shortcuts";
 import { showHidden } from "./showHidden";
@@ -409,6 +411,12 @@ export function TicketChoices(props: ChoicesProps) {
           </Choice>
         )}
       </div>
+      {!priorityOnly && !result && <Waiting>Loading people…</Waiting>}
+      {!priorityOnly && result && !result.ok && (
+        <Note kind="problem">
+          The list of people couldn't be loaded. {keepsTrying(result.message)}
+        </Note>
+      )}
       {props.inList ? priorityOnly && props.agentLink : props.question}
     </>
   );

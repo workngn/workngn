@@ -59,7 +59,8 @@
 .ticket-choices .w-button {
   margin-top: var(--w-gap-small);
 }
-/* The question before an agent starts keeps its distance from the labels below it. */
+/* A message, or the question before an agent starts, keeps its distance from the labels below it. */
+.ticket-choices + .w-note,
 .projects .w-card > .w-needs-card {
   margin-bottom: var(--w-gap);
 }
