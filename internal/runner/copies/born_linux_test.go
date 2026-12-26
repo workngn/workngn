@@ -2,6 +2,7 @@ package copies
 
 import (
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 )
@@ -22,7 +23,22 @@ func TestKnowsWhenAFolderWasMade(t *testing.T) {
 		t.Error("it changed")
 	}
 	os.Remove(path)
-	time.Sleep(50 * time.Millisecond)
+	for start := time.Now(); ; time.Sleep(time.Millisecond) {
+		probe, err := os.MkdirTemp(filepath.Dir(path), "clock")
+		if err != nil {
+			t.Fatal(err)
+		}
+		now := born(probe)
+		if err := os.Remove(probe); err != nil {
+			t.Fatal(err)
+		}
+		if now > first {
+			break
+		}
+		if time.Since(start) > 20*time.Second {
+			t.Fatal("folder creation time did not advance")
+		}
+	}
 	os.Mkdir(path, 0o700)
 	if born(path) == first {
 		t.Error("a new folder looks like the old one")

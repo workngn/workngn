@@ -8,6 +8,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"workbench/internal/runner/testenv"
 )
 
 // A program can get away from us, if it leaves its parent, group and session at once and has nothing
@@ -17,9 +19,11 @@ import (
 //
 // It starts the program without our helper, which could find and end it before it tries anything.
 func TestSandboxHoldsWhoGetsAway(t *testing.T) {
+	testenv.Need(t, "/usr/bin/perl")
 	t.Parallel()
 	// It says that it's alone, tries, and then writes what happened into the copy, which it may do.
-	const away = `exit if fork; POSIX::setsid(); exit if fork; chdir "/"; sleep 1;
+	const away = `exit if fork; POSIX::setsid(); exit if fork; chdir "/";
+		alarm 15; while (getppid() != 1) { select undef, undef, undef, 0.01 }
 		$p = getppid(); $s = POSIX::getpgrp() == $ENV{GROUP} ? "same group" : "alone";
 		$a = open(F, ">", $ENV{OUT}) ? "wrote" : "no write"; close F;
 		$b = open(G, "<", $ENV{SECRET}) ? "read" : "no read"; close G;
@@ -46,6 +50,9 @@ func TestSandboxHoldsWhoGetsAway(t *testing.T) {
 		var got []byte
 		for deadline := time.Now().Add(20 * time.Second); len(got) == 0 && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 			got, _ = os.ReadFile(own)
+		}
+		if len(got) == 0 {
+			t.Fatal("no result from the reparented Perl process")
 		}
 		if string(got) != want {
 			t.Errorf("sandbox %v: %q, want %q", sandbox, got, want)

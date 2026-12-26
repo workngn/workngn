@@ -34,7 +34,7 @@ func helper() {
 	if err != nil {
 		panic(err)
 	}
-	copies.env = append(copies.env, "HOME="+job.Home)
+	copies.env = append(copies.env, "HOME="+job.Home, "GIT_CONFIG_GLOBAL="+job.Home+"/.gitconfig")
 	if job.Git != "" {
 		copies.git = job.Git
 	}

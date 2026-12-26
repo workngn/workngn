@@ -8,11 +8,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"workbench/internal/runner/testenv"
 )
 
 // The browser tests start our ordinary program, where the check for Go's tests doesn't help. So a
 // program can start a real coding tool only if it was built for that.
 func TestAnOrdinaryProgramStartsNothing(t *testing.T) { // not in parallel, because AllowReal changes a value that the others read
+	testenv.Need(t, "go")
 	const variable = "workbench/internal/runner/tool.may"
 	// Our own, because some programs of the system look at the name that they were started with.
 	stranger := filepath.Join(t.TempDir(), "stranger")

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"workbench/internal/runner/process"
+	"workbench/internal/runner/testenv"
 )
 
 // The test program also plays the helper and every tool. The tool's name says what it does.
@@ -45,7 +46,7 @@ func TestMain(m *testing.M) {
 		}
 		fmt.Println("done")
 	default:
-		os.Exit(m.Run())
+		os.Exit(testenv.Run(m))
 	}
 	os.Exit(0)
 }
@@ -94,7 +95,7 @@ func TestNothingGoesOnRunning(t *testing.T) {
 	for name, hangs := range map[string]bool{"hangs": true, "parent": false} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ctx, cancel := context.WithCancel(t.Context())
+			ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
 			defer cancel()
 			file := filepath.Join(t.TempDir(), "child")
 			if hangs { // our patience ends once the other program runs
@@ -111,12 +112,11 @@ func TestNothingGoesOnRunning(t *testing.T) {
 			}
 			var child int
 			text, _ := os.ReadFile(file)
-			if fmt.Sscan(string(text), &child); child == 0 {
+			if fmt.Sscan(string(text), &child); child < 2 {
 				t.Fatal("it never started another program")
 			}
 			for start := time.Now(); syscall.Kill(child, 0) == nil; time.Sleep(20 * time.Millisecond) {
 				if time.Since(start) > 20*time.Second {
-					syscall.Kill(child, syscall.SIGKILL)
 					t.Fatal("the other program goes on running")
 				}
 			}

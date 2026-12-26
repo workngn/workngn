@@ -253,7 +253,10 @@ func TestRelayGoesOnWithoutAReader(t *testing.T) {
 	}
 	defer silent.Close()
 	fmt.Fprintf(silent, "POST %s HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer %s\r\nContent-Length: %d\r\n\r\n%s", chatPath, r.Word, len(question), question)
-	for asked.Load() == 0 {
+	for start := time.Now(); asked.Load() == 0; {
+		if time.Since(start) > 20*time.Second {
+			t.Fatal("the first request never reached the service")
+		}
 		time.Sleep(time.Millisecond)
 	}
 	if status, _ := ask(t, r, "POST", chatPath, r.Word, question); status != 200 {
@@ -343,8 +346,26 @@ func TestRelayWaitsForTheCost(t *testing.T) {
 	}
 	<-begun
 	answer.Body.Close()
-	time.AfterFunc(100*time.Millisecond, func() { close(rest) })
-	r.Close(5 * time.Second)
+	closed := make(chan struct{})
+	go func() { r.Close(20 * time.Second); close(closed) }()
+	for start := time.Now(); ; time.Sleep(time.Millisecond) {
+		r.mu.Lock()
+		over := r.over
+		r.mu.Unlock()
+		if over {
+			break
+		}
+		if time.Since(start) > 20*time.Second {
+			close(rest)
+			t.Fatal("the relay did not start closing")
+		}
+	}
+	close(rest)
+	select {
+	case <-closed:
+	case <-time.After(25 * time.Second):
+		t.Fatal("the relay did not close after the cost arrived")
+	}
 	if cost, known, _ := r.Sum(); cost != 0.04 || !known {
 		t.Errorf("US$%v, %v", cost, known)
 	}

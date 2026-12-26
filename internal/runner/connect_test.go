@@ -348,9 +348,7 @@ func TestAShortProblemDoesNotMatter(t *testing.T) {
 	w.waitFor("BKTM-WRZD")
 	w.server.set(func(s *fakeServer) { s.broken = true })
 	asked := w.server.count("ask")
-	for w.server.count("ask") < asked+3 {
-		time.Sleep(time.Millisecond)
-	}
+	w.server.waitCount(t, "ask", asked+3)
 	w.server.set(func(s *fakeServer) { s.broken, s.person = false, ana })
 	w.waitFor(yesPrompt)
 	w.typeLine("yes")
@@ -615,6 +613,15 @@ func (s *fakeServer) count(what string) (n int) {
 	return n
 }
 
+func (s *fakeServer) waitCount(t *testing.T, what string, want int) {
+	t.Helper()
+	for start := time.Now(); s.count(what) < want; time.Sleep(time.Millisecond) {
+		if time.Since(start) > patient {
+			t.Fatalf("waiting for %s number %d, got %d", what, want, s.count(what))
+		}
+	}
+}
+
 func (s *fakeServer) lastKey() (key string) {
 	s.set(func(s *fakeServer) { key = s.key })
 	return key
@@ -641,8 +648,13 @@ func (s *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		if live == nil {
 			live = welcome(func(conn *websocket.Conn) {
 				for { // not CloseRead: that ends the connection at the first sign of life
-					if _, _, err := conn.Read(r.Context()); err != nil {
+					_, data, err := conn.Read(r.Context())
+					if err != nil {
 						return
+					}
+					var message api.RunnerMessage
+					if json.Unmarshal(data, &message) == nil && message.Kind == api.Beat {
+						s.set(func(s *fakeServer) { s.counts["beat"]++ })
 					}
 				}
 			})

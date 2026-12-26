@@ -279,7 +279,7 @@ func TestTerminalOpenCode(t *testing.T) {
 	if err := r.ShowOpenCodeAI(ctx); err != nil || !strings.Contains(r.out.(*bytes.Buffer).String(), ProgramName()+" opencode") {
 		t.Fatal(err)
 	}
-	wantAdvice(t, r.ChooseOpenCodeAI(ctx, "http://127.0.0.1:1", "coder"), "Input ended", "Run the command again")
+	wantAdvice(t, r.ChooseOpenCodeAI(ctx, silentAddress(t), "coder"), "Input ended", "Run the command again")
 	if err := r.ForgetOpenCodeAI(ctx); err != nil {
 		t.Fatal(err)
 	}

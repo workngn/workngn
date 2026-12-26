@@ -16,6 +16,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"workbench/internal/runner/testenv"
 )
 
 const (
@@ -33,7 +35,7 @@ func TestMain(m *testing.M) {
 	if tests := flag.Lookup("test.parallel"); tests.Value.(flag.Getter).Get().(int) > 4 {
 		tests.Value.Set("4")
 	}
-	os.Exit(m.Run())
+	os.Exit(testenv.Run(m))
 }
 
 // eventFor makes the event that belongs to a number, so a wrong number can be seen.

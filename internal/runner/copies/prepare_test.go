@@ -72,7 +72,7 @@ func TestPrepareLeavesNothingRunning(t *testing.T) {
 			if (err == nil) != test.works {
 				t.Errorf("prepare: %v", err)
 			}
-			if what == "too long" && !strings.Contains(err.Error(), "1s") {
+			if what == "too long" && (err == nil || !strings.Contains(err.Error(), "1s")) {
 				t.Errorf("it doesn't name the limit: %v", err)
 			}
 			if took := time.Since(began); took > 40*time.Second {
@@ -104,8 +104,8 @@ func TestNothingRunsDuringTheCheck(t *testing.T) {
 func (w *world) ended(path string) {
 	w.Helper()
 	number, err := strconv.Atoi(strings.TrimSpace(w.read(path)))
-	if err != nil {
-		w.Fatal(err)
+	if err != nil || number < 2 {
+		w.Fatalf("invalid child PID %d: %v", number, err)
 	}
 	for range 400 { // 20 seconds, much less than the program would run by itself
 		if syscall.Kill(number, 0) != nil {
@@ -113,8 +113,7 @@ func (w *world) ended(path string) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	syscall.Kill(number, syscall.SIGKILL)
-	w.Error("something is still running")
+	w.Errorf("child %d did not exit after preparation", number)
 }
 
 func TestRefusesLinksThatLeadOut(t *testing.T) {

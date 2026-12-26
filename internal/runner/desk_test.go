@@ -11,12 +11,14 @@ import (
 
 	"workbench/internal/api"
 	"workbench/internal/runner/copies"
+	"workbench/internal/runner/testenv"
 	"workbench/internal/runner/tool"
 )
 
 // The work comes onto the branch only with proof that every program has ended, and only while the
 // project's folder is approved. Otherwise everything stays. No program of an agent runs in this test.
 func TestTheWorkIsKept(t *testing.T) {
+	testenv.Need(t, "git")
 	t.Parallel()
 	if runtime.GOOS == "windows" {
 		t.Skip("runs don't work there yet")

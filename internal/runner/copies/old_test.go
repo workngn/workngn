@@ -263,27 +263,36 @@ func TestAnOldCopyWhoseFolderIsGone(t *testing.T) {
 // Git's index isn't newer than the file. Our copy of the index must not lose that.
 func TestAChangeInTheSameSecond(t *testing.T) {
 	t.Parallel()
-	for try := 1; ; try++ {
-		w := newWorld(t)
-		made := w.ready()
-		for time.Now().Nanosecond() > 20e6 {
-			time.Sleep(time.Millisecond)
+	w := newWorld(t)
+	made := w.ready()
+	// Give both writes and the index the same timestamp, even if Save
+	// takes several seconds. The later check gets a fresh index copy.
+	stamp := time.Now().Add(-time.Minute).Truncate(time.Second)
+	atStamp := func(path string) {
+		t.Helper()
+		if err := os.Chtimes(path, stamp, stamp); err != nil {
+			t.Fatal(err)
 		}
-		second := time.Now().Unix()
-		w.write(made.Folder+"/work", "work")
-		w.save()
-		w.write(made.Folder+"/work", "mine")
-		if time.Now().Unix() != second {
-			if try == 4 {
-				t.Skip("this computer is too busy to do that within a second")
-			}
-			continue
+	}
+	path := made.Folder + "/work"
+	w.write(path, "work")
+	atStamp(path)
+	w.copies.at = func(step string) {
+		if step == "save: open the copy to Git" {
+			atStamp(w.copies.place(name) + "/git/index")
 		}
-		w.aged()
-		time.Sleep(1100 * time.Millisecond)
-		if err := w.copies.RemoveOld(t.Context(), name, runID, time.Now().Add(-7*24*time.Hour)); !errors.Is(err, ErrChanged) || w.read(made.Folder+"/work") != "mine" {
-			t.Errorf("%v", err)
-		}
-		return
+	}
+	w.save()
+	w.write(path, "mine")
+	atStamp(path)
+	index := w.gitIn(made.Folder, "rev-parse", "--path-format=absolute", "--git-path", "index")
+	if info, err := os.Stat(index); err != nil {
+		t.Error(err)
+	} else if !info.ModTime().Equal(stamp) {
+		t.Errorf("copied index time %v, want %v", info.ModTime(), stamp)
+	}
+	w.aged()
+	if err := w.copies.RemoveOld(t.Context(), name, runID, time.Now().Add(-7*24*time.Hour)); !errors.Is(err, ErrChanged) || w.read(path) != "mine" {
+		t.Errorf("a same-size edit must prevent removal, got %v", err)
 	}
 }

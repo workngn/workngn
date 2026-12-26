@@ -23,6 +23,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/connectedtest"
 	"workbench/internal/runner/process"
+	"workbench/internal/runner/testenv"
 	"workbench/internal/runner/tool"
 )
 
@@ -125,6 +126,7 @@ func pretendClaude() {
 // aProject is a computer with a real Git project. Nobody's own settings are read or changed.
 func aProject(t *testing.T) (w *session, project string, git func(args ...string) string) {
 	t.Helper()
+	testenv.Need(t, "git")
 	w, project = withFolders(t)
 	home := w.runner.home
 	t.Setenv("HOME", home)

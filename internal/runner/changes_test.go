@@ -18,6 +18,7 @@ import (
 
 	"workbench/internal/api"
 	"workbench/internal/runner/copies"
+	"workbench/internal/runner/testenv"
 	"workbench/internal/runner/tool"
 )
 
@@ -35,6 +36,7 @@ type changed struct {
 
 func newChanged(t *testing.T, files map[string]string) *changed {
 	t.Helper()
+	testenv.Need(t, "git")
 	base, err := filepath.EvalSymlinks(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

@@ -13,6 +13,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"workbench/internal/runner/testenv"
 )
 
 // An agent could freeze the helper. Then the runner has to do the work.
@@ -118,9 +120,7 @@ func untouched(t *testing.T, p Process) {
 // anyone looks. We must end it or name it, and never say that nothing is left.
 func TestTwoForks(t *testing.T) {
 	t.Parallel()
-	if _, err := os.Stat("/usr/bin/perl"); err != nil {
-		t.Skip("no Perl")
-	}
+	testenv.Need(t, "/usr/bin/perl")
 	for tries, seen := 0, 0; seen < 3; tries++ {
 		if tries == 15 {
 			t.Fatalf("Perl got as far as its own number only %d times", seen)
@@ -164,7 +164,25 @@ func TestThePersonsOwnProgram(t *testing.T) {
 	t.Parallel()
 	folder, extra := t.TempDir(), t.TempDir()
 	older := sleeper(t, folder)
-	time.Sleep(30 * time.Millisecond) // Linux counts in hundredths of a second, and it must be older than the run
+	// Wait until a new process has a distinct start time, even on a coarse clock.
+	for start := time.Now(); ; time.Sleep(time.Millisecond) {
+		probe := exec.Command("/bin/sleep", "60")
+		if err := probe.Start(); err != nil {
+			t.Fatal(err)
+		}
+		p, ok, err := find(probe.Process.Pid)
+		probe.Process.Kill()
+		probe.Wait()
+		if err != nil || !ok {
+			t.Fatal("no start time for the probe", err)
+		}
+		if p.Birth > older.Birth {
+			break
+		}
+		if time.Since(start) > 20*time.Second {
+			t.Fatal("process start time did not advance")
+		}
+	}
 	c := shell(folder, "echo $$; sleep 60")
 	c.Folders = []string{extra}
 	r, lines := start(t, c)
@@ -401,7 +419,7 @@ func TestAHelperThatSaysNothing(t *testing.T) {
 	t.Parallel()
 	nothing, err := exec.LookPath("true")
 	if err != nil {
-		t.Skip(err)
+		testenv.Missing(t, "true", err)
 	}
 	c := shell(t.TempDir(), "exit 0")
 	c.Helper = []string{nothing}

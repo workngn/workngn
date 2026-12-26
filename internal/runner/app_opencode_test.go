@@ -63,7 +63,7 @@ func TestTheAppChoosesAnAIService(t *testing.T) {
 	if again := w.waitForMore("serviceAgain", 5); again["text"] != "" {
 		t.Errorf("%v", again)
 	}
-	const silent = "http://127.0.0.1:1/v1" // a port that no other test gets
+	silent := silentAddress(t) + "/v1"
 	w.typeLine(typeService(silent, "coder:7b"))
 	if question := w.waitForMore("serviceQuestion", 2); question["answers"] != false {
 		t.Errorf("nothing answers there: %v", question)
@@ -261,6 +261,10 @@ func TestTheAppHearsAboutOpenCode(t *testing.T) {
 // While the computer is online, the page hears of a new choice without a click.
 func TestTheServerHearsOfANewAIService(t *testing.T) {
 	w, _ := openCodeProject(t)
+	service, err := w.runner.openCodeAI()
+	if err != nil {
+		t.Fatal(err)
+	}
 	if err := w.runner.ForgetOpenCodeAI(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -278,7 +282,7 @@ func TestTheServerHearsOfANewAIService(t *testing.T) {
 		}
 	}
 	state(api.ToolFound)
-	if err := w.runner.saveOpenCodeAI(t.Context(), aiService{"http://127.0.0.1:11434/v1", "coder"}); err != nil {
+	if err := w.runner.saveOpenCodeAI(t.Context(), service); err != nil {
 		t.Fatal(err)
 	}
 	state(api.ToolReady)

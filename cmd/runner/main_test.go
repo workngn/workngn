@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"workbench/internal/runner"
+	"workbench/internal/runner/testenv"
 )
 
 // The runner starts its own program as a helper. In a test that is the test program, which must not
@@ -19,7 +20,7 @@ func TestMain(m *testing.M) {
 	if os.Getenv("AS_RUNNER") != "" { // so that a test can send it a signal
 		main()
 	}
-	os.Exit(m.Run())
+	os.Exit(testenv.Run(m))
 }
 
 func TestVersionCommand(t *testing.T) {
