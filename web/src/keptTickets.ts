@@ -50,10 +50,17 @@ export function keepTickets(owner: Owner, isKept: () => boolean) {
   > | null;
   const forms = read<Draft>(
     saved?.forms,
-    ({ id, title, description }) =>
+    ({ id, title, description, assigneeId, priority, labelIds }) =>
       typeof id === "string" &&
       typeof title === "string" &&
-      typeof description === "string",
+      typeof description === "string" &&
+      (assigneeId === undefined || typeof assigneeId === "string") &&
+      (priority === undefined ||
+        (typeof priority === "string" &&
+          Object.hasOwn(priorityWords, priority))) &&
+      (labelIds === undefined ||
+        (Array.isArray(labelIds) &&
+          labelIds.every((id) => typeof id === "string"))),
   );
   const edits = read<Changes>(
     saved?.edits,

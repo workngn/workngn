@@ -19,6 +19,8 @@ import {
   Button,
   Buttons,
   Card,
+  ChoiceField,
+  Disclosure,
   EmptyState,
   Fact,
   Field,
@@ -32,14 +34,16 @@ import {
   Priority,
   Scene,
   SendButton,
+  TagChoice,
 } from "./design";
 import { focusOn } from "./focus";
 import { LinkSection } from "./LinkSection";
+import type { TicketLabel } from "./labels";
 import type { Live } from "./live";
-import type { Members } from "./members";
+import type { MemberList, Members } from "./members";
 import type { Messages } from "./messages";
 import { CantShow, Loading } from "./NotLoaded";
-import type { NewTickets } from "./newTickets";
+import { hasChoices, type NewTickets } from "./newTickets";
 import type { Outbox } from "./outbox";
 import type { Project, ProjectList } from "./projects";
 import { RowLink } from "./RowLink";
@@ -64,13 +68,16 @@ import {
   newer,
   type Run,
   type Status,
+  sameText,
   type Ticket,
   type TicketChanges,
   type TicketList,
+  type Priority as TicketPriority,
   type TicketResult,
   type Tickets,
 } from "./tickets";
 import {
+  priorityWords,
   statusWords,
   ticketNumber,
   ticketPath,
@@ -81,6 +88,7 @@ import type { Unread } from "./unread";
 import { useAnswer } from "./useAnswer";
 import { useNarrow } from "./useNarrow";
 import { WriteBox } from "./WriteBox";
+import { personNotes } from "./whoToName";
 import "./projects.css";
 import "./tickets.css";
 
@@ -167,9 +175,9 @@ export function OlderTickets({
   );
 }
 
-/** The tickets of a project, kept up to date. Without "forms", nobody can add one. */
-export function ProjectTickets(props: InProject & { forms?: NewTickets }) {
-  const { base, project, api, live, forms } = props;
+/** The tickets of a project, kept up to date. Without "create", nobody can add one. */
+export function ProjectTickets(props: InProject & { create?: Creation }) {
+  const { base, project, api, live, create } = props;
   const { id } = project;
   const narrow = useNarrow();
   const { result, moreTickets } = useProjectTickets(api, project, live);
@@ -204,7 +212,15 @@ export function ProjectTickets(props: InProject & { forms?: NewTickets }) {
         Tickets
       </h2>
       <div className="ticket-tools">
-        {forms && <NewTicket base={base} project={project} forms={forms} />}
+        {create && (
+          <NewTicket
+            base={base}
+            project={project}
+            live={live}
+            labels={labels}
+            {...create}
+          />
+        )}
         {tickets.length > 0 && (
           <TicketFilters
             filter={filter}
@@ -326,7 +342,9 @@ export function useTicketNews(
   );
 }
 
-type CreateProps = Omit<InProject, "live" | "api"> & { forms: NewTickets };
+type Creation = { forms: NewTickets; assignees: Members["list"] };
+type CreateProps = Omit<InProject, "api"> &
+  Creation & { labels: TicketLabel[] | undefined };
 
 /** What is typed and how a save ended is kept in "forms", so it's still there after a look at another page. */
 function NewTicket(props: CreateProps) {
@@ -334,7 +352,13 @@ function NewTicket(props: CreateProps) {
   const [open, setOpen] = useState(() => {
     // Open from the start if there is something in it that the person must still find.
     const { draft, busy, created } = forms.read(project.id);
-    return busy || !!created || draft.title !== "" || draft.description !== "";
+    return (
+      busy ||
+      !!created ||
+      draft.title !== "" ||
+      draft.description !== "" ||
+      hasChoices(draft)
+    );
   });
   const place = useRef<HTMLDivElement>(null);
   /** The button and the form take each other's place, so the keyboard needs a new one. */
@@ -401,11 +425,16 @@ function CreateTicket(props: CreateProps & { onClose: () => void }) {
         onChange={(event) => forms.edit(id, "description", event.target.value)}
         problem={problems.description}
       />
+      <More {...props} />
       {problems.other && <Note kind="problem">{problems.other}</Note>}
       {created?.older && (
         <Note kind="problem">
-          {link} was created with an earlier version of this text. What you see
-          here isn't saved. Creating it makes another ticket.
+          {link} was created with{" "}
+          {sameText(created.ticket.title, draft.title) &&
+          sameText(created.ticket.description ?? "", draft.description)
+            ? "different choices"
+            : "an earlier version of this text"}
+          . What you see here isn't saved. Creating it makes another ticket.
         </Note>
       )}
       <Buttons>
@@ -421,6 +450,118 @@ function CreateTicket(props: CreateProps & { onClose: () => void }) {
         )}
       </div>
     </form>
+  );
+}
+
+const memberProblem = (answer: MemberList) => !answer.ok;
+
+function More({ forms, project, labels, live, assignees }: CreateProps) {
+  const { id } = project;
+  const { draft } = forms.read(id);
+  const { assigneeId, priority = "none", labelIds = [] } = draft;
+  const [expanded, setExpanded] = useState(false);
+  const [answer, , reload] = useAnswer(assignees, memberProblem);
+  useEffect(
+    () =>
+      live.subscribe((news) => {
+        if (["members", "channels", "reload"].includes(news.kind)) reload();
+      }),
+    [live, reload],
+  );
+  const people = answer?.ok ? answer.members : [];
+  const note = personNotes(people);
+  const person = people.find((one) => one.id === assigneeId);
+  const missing = assigneeId && !person;
+  const chosen = labels?.filter((one) => labelIds.includes(one.id));
+  const gone = chosen && chosen.length < labelIds.length;
+  const summary = [
+    person?.name ?? (assigneeId && "Assignee"),
+    priority !== "none" && priorityWords[priority],
+    labelIds.length === 1
+      ? (chosen?.[0]?.name ?? "1 label")
+      : labelIds.length > 1 && `${labelIds.length} labels`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  return (
+    <div className="ticket-more">
+      <Disclosure
+        name={summary ? `More · ${summary}` : "More"}
+        onToggle={(event) => setExpanded(event.currentTarget.open)}
+      >
+        {expanded && (
+          <>
+            <div className="ticket-choices">
+              <ChoiceField
+                label="Assignee"
+                value={assigneeId ?? ""}
+                onChange={(event) =>
+                  forms.choose(id, { assigneeId: event.target.value })
+                }
+              >
+                <option value="">Nobody</option>
+                {missing && (
+                  <option disabled value={assigneeId}>
+                    Unavailable
+                  </option>
+                )}
+                {people.map((one) => (
+                  <option key={one.id} value={one.id}>
+                    {[one.name, note(one)].filter(Boolean).join(", ")}
+                  </option>
+                ))}
+              </ChoiceField>
+              <ChoiceField
+                label="Priority"
+                value={priority}
+                onChange={(event) =>
+                  forms.choose(id, {
+                    priority: event.target.value as TicketPriority,
+                  })
+                }
+              >
+                {Object.entries(priorityWords).map(([value, word]) => (
+                  <option key={value} value={value}>
+                    {word}
+                  </option>
+                ))}
+              </ChoiceField>
+            </div>
+            {answer && !answer.ok && (
+              <Note kind="problem">{answer.message}</Note>
+            )}
+            {labels ? (
+              <TagChoice
+                name="Labels"
+                all={labels}
+                chosen={labelIds}
+                onChange={(labelIds) => forms.choose(id, { labelIds })}
+                empty="This project has no labels yet."
+              />
+            ) : (
+              <Loading />
+            )}
+            {gone && (
+              <Button
+                onClick={() =>
+                  forms.choose(id, { labelIds: chosen.map((one) => one.id) })
+                }
+              >
+                Remove deleted labels
+              </Button>
+            )}
+          </>
+        )}
+      </Disclosure>
+      {missing && answer?.ok && (
+        <Note kind="problem">
+          This person can no longer see the ticket. Choose again under More.
+        </Note>
+      )}
+      {gone && (
+        <Note kind="problem">A label was deleted. Remove it under More.</Note>
+      )}
+    </div>
   );
 }
 

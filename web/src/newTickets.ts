@@ -58,7 +58,7 @@ export function createNewTickets(
   function change(key: string, part: Partial<Form>) {
     forms.set(key, { ...read(key), ...part });
     if (kept && part.draft) {
-      if (part.draft.title || part.draft.description)
+      if (part.draft.title || part.draft.description || hasChoices(part.draft))
         kept.forms.set(key, part.draft);
       else kept.forms.delete(key);
       kept.save();
@@ -78,6 +78,17 @@ export function createNewTickets(
       return () => {
         listeners.delete(listener);
       };
+    },
+    choose(
+      key: string,
+      choices: Pick<Draft, "assigneeId" | "priority" | "labelIds">,
+    ) {
+      const { draft, created } = read(key);
+      change(key, {
+        draft: { ...draft, ...choices },
+        problems: tooLong(draft.title, draft.description) ?? {},
+        created: created?.older ? created : undefined,
+      });
     },
     edit(key: string, field: "title" | "description", text: string) {
       const { draft, problems, created } = read(key);
@@ -130,6 +141,14 @@ export function createNewTickets(
     /** Forgets the news about the last ticket, because the person is looking at it. */
     seen: (key: string) => change(key, { created: undefined }),
   };
+}
+
+export function hasChoices(draft: Draft) {
+  return !!(
+    draft.assigneeId ||
+    draft.labelIds?.length ||
+    (draft.priority && draft.priority !== "none")
+  );
 }
 
 /** The name of the form that creates tickets in one column of a board. */

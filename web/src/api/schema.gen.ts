@@ -4645,6 +4645,8 @@ export interface components {
             /** @description Up to 10,000 characters, with the same formatting as a message */
             description?: string;
             status?: components["schemas"]["TicketStatus"];
+            /** @description A person who can see the ticket */
+            assigneeId?: string;
             priority?: components["schemas"]["TicketPriority"];
             /** @description Labels of the project */
             labelIds?: string[];

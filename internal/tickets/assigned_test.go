@@ -1,6 +1,7 @@
 package tickets_test
 
 import (
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -172,5 +173,45 @@ func TestAssigningWhileTheChannelIsHidden(t *testing.T) {
 		if err := s.pool.QueryRow(t.Context(), "SELECT count(*) FROM inbox_items WHERE user_id = $1", s.bo).Scan(&left); err != nil || left != 0 {
 			t.Fatalf("Bo keeps %d items, %v", left, err)
 		}
+	}
+}
+
+func TestAssignAtCreation(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	label := s.label(t, "Bug")
+	wanted := tickets.NewTicket{ID: newID(), Title: "Login", Priority: tickets.Urgent, Labels: []string{label}}
+	create := func() (tickets.Ticket, error) {
+		return s.CreateNew(t.Context(), s.acme, s.ana, s.web, wanted)
+	}
+	for _, person := range []string{"bad", s.cy, newID()} {
+		wanted.AssigneeID = person
+		if _, err := create(); !errors.Is(err, tickets.ErrInvalidAssignee) || len(s.list(t, s.ana)) != 0 {
+			t.Fatalf("refused assignment: %v", err)
+		}
+	}
+	wanted.AssigneeID = s.bo
+	for range 2 {
+		got, err := create()
+		if err != nil || got.ID != wanted.ID || got.Number != 1 || got.AssigneeID != s.bo || got.Priority != tickets.Urgent || got.LabelIDs != label {
+			t.Fatalf("%+v %v", got, err)
+		}
+		if len(s.history(t, got.ID)) != 0 || s.inbox(t, s.bo) != "ana assigned WEB-1 to you" || len(s.list(t, s.ana)) != 1 {
+			t.Fatal("expected one ticket, one assignment and no changes")
+		}
+	}
+	wanted.ID, wanted.AssigneeID = newID(), s.ana
+	if got, err := create(); err != nil || got.AssigneeID != s.ana || s.inbox(t, s.ana) != "" {
+		t.Fatalf("self assignment: %+v %v", got, err)
+	}
+}
+
+func TestNewTicketNeedsAnAssigneeWhoCanSeeIt(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	s.exec(t, onlyMembersSee)
+	wanted := tickets.NewTicket{ID: newID(), Title: "Login", AssigneeID: s.bo}
+	if _, err := s.CreateNew(t.Context(), s.acme, s.ana, s.web, wanted); !errors.Is(err, tickets.ErrInvalidAssignee) || len(s.list(t, s.ana)) != 0 {
+		t.Fatalf("hidden ticket: %v", err)
 	}
 }

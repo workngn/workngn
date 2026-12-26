@@ -325,18 +325,23 @@ export function WorkspaceArea(props: Props) {
       ),
     [workspace.id, accountId, onSessionEnded],
   );
+  const inside = useMemo(
+    () =>
+      createChannelPeople(
+        window.location.origin,
+        workspace.id,
+        accountId,
+        onSessionEnded,
+      ).list,
+    [workspace.id, accountId, onSessionEnded],
+  );
   const whoToName = useMemo(
     () =>
       createWhoToName({
         me: accountId,
         channels: result?.ok ? result.channels : [],
         members: members.list,
-        inside: createChannelPeople(
-          window.location.origin,
-          workspace.id,
-          accountId,
-          onSessionEnded,
-        ).list,
+        inside,
         agents: createAgentsToAsk(
           window.location.origin,
           workspace.id,
@@ -344,7 +349,7 @@ export function WorkspaceArea(props: Props) {
           onSessionEnded,
         ),
       }),
-    [workspace.id, accountId, onSessionEnded, members, result],
+    [workspace.id, accountId, onSessionEnded, members, inside, result],
   );
   const [connection, setConnection] = useState(0);
   const [late, setLate] = useState(false);
@@ -668,6 +673,8 @@ export function WorkspaceArea(props: Props) {
         path="p/:projectId"
         element={
           <ProjectPage
+            members={members}
+            inside={inside}
             {...projectProps}
             changes={props.unsaved.projectChanges}
             tickets={tickets}

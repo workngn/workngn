@@ -3537,6 +3537,9 @@ type NewSuggestionDecisionDecision string
 
 // NewTicket defines model for NewTicket.
 type NewTicket struct {
+	// AssigneeId A person who can see the ticket
+	AssigneeId *string `json:"assigneeId,omitempty"`
+
 	// Description Up to 10,000 characters, with the same formatting as a message
 	Description *string `json:"description,omitempty"`
 

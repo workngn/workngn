@@ -18,7 +18,7 @@ Go to "All projects", choose "Create project" and fill in the form:
 
 ## Create a ticket
 
-- **In a project,** choose "Create ticket" and give it a title.
+- **In a project,** choose "Create ticket" and give it a title. Open "More" to choose a person, a priority and labels. If you choose someone else, the ticket goes straight to their inbox.
 - **From a thread,** choose "Create ticket" in the thread. The ticket and the thread then share one conversation: a reply in one is a reply in the other. In a private channel, choose a project whose home is that channel. In a public channel, choose one with a public home channel that isn't archived. You can't create tickets from direct messages or archived channels. If ticket drafts are on for the channel, [AI can suggest the ticket](/docs/ai-help/).
 
 ## Work on a ticket

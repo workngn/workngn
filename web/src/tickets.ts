@@ -21,6 +21,9 @@ export type Draft = {
   id: string;
   title: string;
   description: string;
+  assigneeId?: string;
+  priority?: Priority;
+  labelIds?: string[];
   status?: Status; // the column of the board, or nothing for Todo
 };
 /** A thread, by its first message. */
@@ -389,11 +392,15 @@ export function createTickets(
   };
 }
 
-/** Whether the ticket has the text of this draft. The server removes space around both texts. */
+/** Whether the ticket has the text and choices of this draft. The server removes space around both texts. */
 export function holds(ticket: Ticket, draft: Draft): boolean {
   return (
     sameText(ticket.title, draft.title) &&
-    sameText(ticket.description ?? "", draft.description)
+    sameText(ticket.description ?? "", draft.description) &&
+    (ticket.assignee?.id ?? "") === (draft.assigneeId ?? "") &&
+    (ticket.priority ?? "none") === (draft.priority ?? "none") &&
+    (ticket.labelIds?.length ?? 0) === (draft.labelIds?.length ?? 0) &&
+    (draft.labelIds ?? []).every((id) => ticket.labelIds?.includes(id))
   );
 }
 

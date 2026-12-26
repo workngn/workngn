@@ -171,3 +171,16 @@ test("a late suggestion cannot replace a newer title after reopening the workspa
   await waiting;
   expect(page().threads.ticket("post")?.title).toBe("Mine");
 });
+
+test("a new ticket keeps its choices until sign-out", () => {
+  const p = write();
+  const choices = {
+    assigneeId: "a",
+    priority: "urgent" as const,
+    labelIds: ["bug"],
+  };
+  p.forms.choose("pay", choices);
+  expect(page().forms.read("pay").draft).toMatchObject(choices);
+  p.all.forget("bo");
+  expect(page().forms.read("pay").draft.assigneeId).toBeUndefined();
+});
