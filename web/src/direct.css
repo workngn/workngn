@@ -16,3 +16,37 @@
   width: 100%;
   max-width: 34rem;
 }
+
+.direct-list {
+  overflow-wrap: anywhere;
+}
+.direct-list > .channel-count {
+  min-height: var(--w-line-text);
+}
+.direct-list .direct-title,
+.direct-list form {
+  width: 100%;
+  min-width: 0;
+}
+.direct-details {
+  flex: 1;
+  min-width: 0;
+}
+.direct-list time {
+  max-width: 42%;
+  text-align: end;
+}
+.direct-list .w-button {
+  max-width: 100%;
+  text-align: start;
+}
+@media (max-width: 48rem), (pointer: coarse) {
+  .direct-list .direct-title,
+  .direct-page .w-field-input,
+  .direct-page .w-people-input,
+  .direct-page .w-people-option,
+  .direct-page button {
+    min-height: var(--w-target);
+    min-width: 0;
+  }
+}

@@ -25,6 +25,8 @@ In "Channel settings" you can rename a channel or leave it, except for #general.
 
 Choose the plus sign next to "Direct messages", and pick one person or a small group under "Write to". Only the people in a conversation can see it.
 
+In "All direct messages", type parts of names in any order to find a conversation, or choose someone under "Other people" to write to them. Choose "New" for unread messages and replies, or "Groups" for conversations with several people. Each row shows when someone last wrote and whether a message wasn't sent or the conversation is closed.
+
 ## Messages
 
 - **Formatting.** Messages understand Markdown: `**bold**`, `*italics*`, lists that start with `-` or `1.`, quotes that start with `>`, and code between backticks.

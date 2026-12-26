@@ -1,11 +1,11 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { DirectList, type DirectListProps } from "./BrowseDirect";
 import { CannotReply } from "./CannotReply";
 import { ChannelMessages } from "./ChannelMessages";
 import type { Chat } from "./ChannelPages";
 import { CreateHead } from "./CreateHead";
 import { ConversationSign } from "./DirectLinks";
-import { Card, EmptyState, Scene } from "./design";
 import {
   type Conversation,
   type ConversationList,
@@ -165,7 +165,10 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
   );
 }
 
-type AllProps = {
+type AllProps = Pick<
+  DirectListProps,
+  "owner" | "places" | "outbox" | "writeToPerson"
+> & {
   base: string;
   workspaceId: string;
   accountId: string;
@@ -202,13 +205,13 @@ export function DirectPage(props: AllProps) {
   const navigate = useNavigate();
   // Whoever came through "New message" in the menu writes at once.
   const { key, state } = useLocation();
-  const wanted = (state as { write?: boolean } | null)?.write ? key : undefined;
+  const wanted = state?.write && !state.listPlace ? key : undefined;
   const others = people?.ok
     ? people.members.filter(({ id }) => id !== accountId)
     : [];
   const problem = [people, list].find((result) => result && !result.ok);
   return (
-    <div className="stack">
+    <div className="stack direct-page">
       <title>Direct messages – Workngn</title>
       <CreateHead title="Direct messages" button="New message" wanted={wanted}>
         {people?.ok && others.length > 0
@@ -233,35 +236,13 @@ export function DirectPage(props: AllProps) {
           message={problem.message}
         />
       )}
-      {people?.ok && list?.ok && list.conversations.length === 0 && (
-        <EmptyState
-          title="No conversations yet"
-          level={2}
-          align="left"
-          picture={<Scene name="two-chairs" size="small" />}
-        >
-          {others.length > 0
-            ? "Write to one person or a small group."
-            : "Nobody else is in this workspace yet. When someone joins, you can write to them here."}
-        </EmptyState>
-      )}
-      {list?.ok && list.conversations.length > 0 && (
-        <section>
-          <h2>Your conversations</h2>
-          <Card>
-            <ul className="rows">
-              {list.conversations.map((one) => (
-                <li key={one.id}>
-                  <Link className="direct-title" to={`${base}/c/${one.id}`}>
-                    <ConversationSign conversation={one} small />
-                    <span>{namesOf(one)}</span>
-                  </Link>
-                  {one.closed && <span className="quiet">Closed</span>}
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </section>
+      {(list?.ok || others.length > 0) && (
+        <DirectList
+          {...props}
+          conversations={list?.ok ? list.conversations : undefined}
+          members={others}
+          ready={!!people?.ok && !!list?.ok}
+        />
       )}
     </div>
   );

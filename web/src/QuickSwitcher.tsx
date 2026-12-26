@@ -110,7 +110,7 @@ function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
   );
 }
 
-export function useJump() {
+export function useJump(writing = false) {
   const navigate = useNavigate();
   const { key: visit } = useLocation();
   const jumped = useRef(false);
@@ -119,8 +119,8 @@ export function useJump() {
   useEffect(() => {
     if (!jumped.current) return;
     jumped.current = false;
-    return focusOnPage();
-  }, [visit]);
+    return focusOnPage(writing);
+  }, [visit, writing]);
 
   return (to: string, state?: object) => {
     jumped.current = true;
@@ -150,12 +150,12 @@ function wayBackTo(element: Element | null) {
  * as soon as the messages are there. On a phone, its keyboard would cover half of what people came
  * to read. Answers with what ends the waiting.
  */
-function focusOnPage() {
+function focusOnPage(writing: boolean) {
   const start =
     document.querySelector<HTMLElement>("main h1") ??
     document.querySelector("main");
   focusOn(start);
-  if (!window.matchMedia("(hover: hover)").matches) return;
+  if (!writing && !window.matchMedia("(hover: hover)").matches) return;
   const look = () => {
     // Whoever is elsewhere by now stays there.
     if (document.activeElement !== start) return watch.disconnect();

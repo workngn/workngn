@@ -7,6 +7,9 @@ import { type TicketOrder, ticketOrder } from "./ticketOrder";
 
 type Depth = {
   skills?: { search: string; recent: boolean; showArchived: boolean };
+  directSearch?: string;
+  directChoice?: string;
+  keptNew?: string[];
   channelSearch?: string;
   membership?: string;
   entries?: InboxOrder["entries"];
@@ -45,7 +48,9 @@ export function useReturnToRow(place: Place | null, ready?: boolean) {
       row = rows[Math.min(place.index, rows.length - 1)] ?? null;
     }
     const link =
-      row instanceof HTMLAnchorElement ? row : row?.querySelector("a");
+      row instanceof HTMLAnchorElement
+        ? row
+        : row?.querySelector<HTMLElement>("a, button[data-start]");
     const target =
       link ?? (ready && document.querySelector<HTMLElement>("main h1"));
     if (!target) return;
@@ -68,6 +73,15 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
         : null,
     [accountId, workspaceId, id],
   );
+
+  function save(saved: Place | TicketOrder) {
+    const listPlace = remembered.savePage({ accountId, workspaceId }, saved);
+    navigate(location, {
+      replace: true,
+      state: { ...location.state, listPlace },
+    });
+    return listPlace;
+  }
 
   // Save this entry before the link pushes the next one.
   const keep = (depth: Depth | ProjectList) => (event: MouseEvent) => {
@@ -99,11 +113,7 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
               ...event.currentTarget.querySelectorAll("[data-list-row]"),
             ].indexOf(item),
           };
-    const listPlace = remembered.savePage({ accountId, workspaceId }, saved);
-    navigate(location, {
-      replace: true,
-      state: { ...location.state, listPlace },
-    });
+    const listPlace = save(saved);
     if ("skills" in depth) {
       event.preventDefault();
       navigate(link.pathname, { state: { listPlace } });
@@ -119,5 +129,5 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
       navigate(link.pathname, { state: { ticketList: listPlace } });
     }
   };
-  return [place, keep] as const;
+  return [place, keep, save] as const;
 }
