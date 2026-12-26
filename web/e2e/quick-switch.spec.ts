@@ -176,7 +176,7 @@ test("a person without a conversation, and nothing that is hidden", async ({
   await search("secret");
   await expect(found).toContainText("secret-plans");
   await bo.page.getByRole("link", { name: "# general" }).click();
-  await expect(bo.heading("# general")).toBeVisible(); // arriving there closes the window
+  await expect(bo.heading("# general")).toBeVisible();
   await bos.open();
   await expect(bos.places.first()).toContainText("secret-plans");
   await ana.button("Remove Bo").click();
