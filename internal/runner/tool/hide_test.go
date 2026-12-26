@@ -65,6 +65,7 @@ func TestClean(t *testing.T) {
 		fake("sk-", "ant-api03-abcdefghijklmnop"):               "[hidden]",
 		fake("gh", "p_abcdefghijklmnopqrstuvwxyz0123") + " end": "[hidden] end",
 		fake("AKIA", "ABCDEFGHIJKLMNOP"):                        "[hidden]",
+		fake("AQ.", "made-up_KEY-0123456789"):                   "[hidden]",
 		fake("-----BEGIN RSA PRIVATE", " KEY-----\nabc\n-----END RSA PRIVATE", " KEY-----\nrest"): "[hidden]\nrest",
 		fake("-----BEGIN PRIVATE", " KEY-----\nabc cut off"):                                      "[hidden]",
 		`API_TOKEN=abcdefgh "password": "hunter22"`:                                               `API_TOKEN=[hidden] "password": "[hidden]"`,

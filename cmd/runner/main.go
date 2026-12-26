@@ -14,6 +14,7 @@ import (
 	"syscall"
 
 	"workbench/internal/buildinfo"
+	"workbench/internal/prices"
 	"workbench/internal/runner"
 	"workbench/internal/runner/programs"
 	"workbench/internal/runner/tool"
@@ -25,6 +26,10 @@ const openCodeUsage = `  opencode           show which AI service answers OpenCo
   opencode <address> <model>
                      choose one that runs on this computer
   opencode --delete  take that back
+  opencode key <openai or google>
+                     save your API key of this company for OpenCode, or replace it
+  opencode key --delete
+                     delete it from this computer
 `
 
 const usage = `usage: workbench-runner <command>
@@ -130,8 +135,10 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("after copies comes nothing, or --remove and the name of a copy\n")
 	} else if command == "tools" && !goodTools(args) {
 		return wrongUse("after tools comes nothing, or add, show, set or remove with what is listed below\n")
+	} else if command == "opencode" && tool.OpenCodeIsOn() && len(args) > 0 && args[0] == "key" && !goodOpenCodeKey(args) {
+		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at its company.\nRun only: workbench-runner opencode key openai, or google, or --delete\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && !goodOpenCode(args) {
-		return wrongUse("after opencode comes nothing, --delete, or an address and a model\n")
+		return wrongUse("after opencode comes nothing, --delete, an address and a model, or key and a company\n")
 	} else if command == "forbid" && len(args) != 1 {
 		return wrongUse("forbid needs a project, such as APP\n")
 	} else if command == "rules" && (forApp && slices.Contains(args, "--change") || len(args) > 2 || len(args) == 2 && (args[0] == "--change" || args[1] != "--change")) {
@@ -148,10 +155,14 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		if !tool.OpenCodeIsOn() {
 			return wrongUse("unknown command\n")
 		}
-		switch len(args) {
-		case 0:
+		switch {
+		case len(args) == 0:
 			do = (*runner.Runner).ShowOpenCodeAI
-		case 1:
+		case args[0] == "key" && args[1] == "--delete":
+			do = func(r *runner.Runner) error { return r.DeleteCompanyKey(ctx) }
+		case args[0] == "key":
+			do = func(r *runner.Runner) error { return r.EnterCompanyKey(ctx, prices.Company(args[1])) }
+		case len(args) == 1:
 			do = func(r *runner.Runner) error { return r.ForgetOpenCodeAI(ctx) }
 		default:
 			do = func(r *runner.Runner) error { return r.ChooseOpenCodeAI(ctx, args[0], args[1]) }
@@ -235,6 +246,11 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 // goodOpenCode says if the words after opencode make sense.
 func goodOpenCode(args []string) bool {
 	return len(args) == 0 || len(args) == 1 && args[0] == "--delete" || len(args) == 2 && !strings.HasPrefix(args[0], "-")
+}
+
+// goodOpenCodeKey keeps everything else out of the command, because it could be a key.
+func goodOpenCodeKey(args []string) bool {
+	return len(args) == 2 && slices.Contains([]string{string(prices.OpenAI), string(prices.Google), "--delete"}, args[1])
 }
 
 // goodTools says if the words after tools make sense. What a program gets as arguments is not ours to judge here.

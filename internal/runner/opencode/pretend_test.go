@@ -34,6 +34,10 @@ func TestMain(m *testing.M) {
 	tool.ShortTimes(500*time.Millisecond, 8*time.Second, 50*time.Millisecond)
 	patience = time.Second
 	name, version := filepath.Base(os.Args[0]), len(os.Args) == 2 && os.Args[1] == "--version"
+	// On a Mac, every program of the person can read how another one was started. So no start of ours may have the key.
+	if strings.Contains(strings.Join(append(os.Environ(), os.Args...), "\n"), key) {
+		os.Exit(97)
+	}
 	switch {
 	case len(os.Args) > 1 && os.Args[1] == "helper":
 		os.Exit(process.Helper())

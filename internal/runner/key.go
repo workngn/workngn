@@ -75,7 +75,7 @@ func (r *Runner) secretNotes() *secretNotes {
 	return &secretNotes{filepath.Join(r.store.folder, "secrets-given"), r.usedKeys}
 }
 
-// values are the keys that must stay on this computer: its own, the person's API key, and the agents' secrets.
+// values are the keys that must stay on this computer: its own, the person's API keys, and the agents' secrets.
 // If nobody can say whether there is an API key, that is an error. So is one of the runs whose secrets were lost.
 func (r *Runner) values(own Key) func(ctx context.Context, runs []string) ([]string, error) {
 	return func(ctx context.Context, runs []string) ([]string, error) {
@@ -83,7 +83,11 @@ func (r *Runner) values(own Key) func(ctx context.Context, runs []string) ([]str
 		if errors.Is(err, apikey.ErrNoKey) {
 			err = nil
 		}
-		return append(r.usedKeys.list(), own.reveal()), errors.Join(err, r.secretNotes().check(runs...))
+		_, _, other := r.companyKey(ctx)
+		if errors.Is(other, apikey.ErrNoKey) {
+			other = nil
+		}
+		return append(r.usedKeys.list(), own.reveal()), errors.Join(err, other, r.secretNotes().check(runs...))
 	}
 }
 
@@ -223,5 +227,11 @@ func (r *Runner) tellTools(ctx context.Context) {
 func (r *Runner) mentionKey(ctx context.Context) {
 	if r.hasKey(ctx) == api.KeyThere {
 		r.say("Your API key for Claude Code is still on this computer. To delete it, run: workbench-runner key --delete\n")
+	}
+	if r.otherKeys == nil {
+		return
+	}
+	if there, err := r.otherKeys.Has(ctx); err == nil && there {
+		r.say("Your API key for OpenCode is still on this computer. To delete it, run: workbench-runner opencode key --delete\n")
 	}
 }

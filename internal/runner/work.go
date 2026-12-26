@@ -598,7 +598,10 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 		if err != nil {
 			return nil, err
 		}
-		key := r.keyFor(coding)
+		key, err := r.keyFor(ctx, coding)
+		if err != nil {
+			return nil, err
+		}
 		begin := func(ctx context.Context, tell func(tool.Event)) (agent, error) {
 			self, err := os.Executable()
 			if err != nil {
