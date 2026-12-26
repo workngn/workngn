@@ -36,6 +36,13 @@ commit_of() { git -C "$project" rev-parse --verify --quiet "$1^{commit}" || fail
 old=$(commit_of "$old")
 with18=$(commit_of "$with18")
 
+nginx_site=/etc/nginx/conf.d/workngn-rehearsal.conf
+[ ! -e "$nginx_site" ] || fail "$nginx_site is left from an earlier try"
+without_nginx() {
+	sudo rm -f "$nginx_site"
+	sudo systemctl stop nginx
+}
+
 work=$(mktemp -d)
 clean_up() {
 	code=$?
@@ -44,7 +51,9 @@ clean_up() {
 		(cd "$work/workngn" && docker compose ps -a && docker compose logs --tail 40) || true
 		docker logs --tail 20 rehearsal-caddy || true
 		docker logs --tail 20 rehearsal-mail || true
+		[ ! -f "$nginx_site" ] || sudo tail -20 /var/log/nginx/error.log || true
 	fi
+	[ ! -f "$nginx_site" ] || without_nginx || true
 	docker rm -f -v rehearsal-caddy rehearsal-mail rehearsal-registry >/dev/null 2>&1 || true
 	[ ! -d "$work/workngn" ] || (cd "$work/workngn" && docker compose down -v >/dev/null 2>&1) || true
 	docker volume rm -f workngn_database_18 workngn_files_18 >/dev/null 2>&1 || true
@@ -220,6 +229,31 @@ here begin "$(setup_code)"
 say "Visitors behind Caddy don't share one limit"
 people bridge host-gateway guess
 here look
+
+# With the nginx that Ubuntu has, because most people take the one of their system.
+say "The same with nginx, and the example in the guide"
+docker stop rehearsal-caddy >/dev/null # both need the ports 80 and 443
+command -v nginx >/dev/null || { sudo apt-get update -q && sudo apt-get install -qy nginx; }
+openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=chat.example.com -addext subjectAltName=DNS:chat.example.com \
+	-keyout "$work/nginx.key" -out "$work/nginx.pem" 2>/dev/null
+cat "$work/nginx.pem" >>"$work/people/https.pem"
+guide=docs/guides/settings.md block "proxy_pass" |
+	sed "s|/path/to/certificate.pem|$work/nginx.pem|; s|/path/to/key.pem|$work/nginx.key|" >"$work/nginx.conf"
+[ "$(grep -c "$work/" "$work/nginx.conf")" = 2 ] || fail "the example no longer has the two paths of the certificate"
+sudo cp "$work/nginx.conf" "$nginx_site"
+sudo nginx -t
+sudo systemctl start nginx
+sudo systemctl reload nginx
+say "It is $(nginx -v 2>&1)"
+docker compose exec -T database psql -U workngn -d workngn -qc "DELETE FROM sign_in_attempts" # nobody has to wait any more
+people bridge host-gateway guess
+here proxy
+without_nginx
+docker start rehearsal-caddy >/dev/null
+for _ in $(seq 30); do
+	curl -fso /dev/null --cacert "$work/people/https.pem" --resolve chat.example.com:443:127.0.0.1 https://chat.example.com && break
+	sleep 1
+done
 
 say "A password reset by email"
 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=mail.example.com -addext subjectAltName=DNS:mail.example.com \
