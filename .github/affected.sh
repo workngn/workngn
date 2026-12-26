@@ -29,6 +29,7 @@ while read -r file; do
 	.github/sign-mac.sh | .github/try-sign-mac.sh) go=true app=true ;; # the build of the Mac app tries them
 	.github/workflows/description.yml | .github/workflows/issues.yml) go=true ;; # a Go test looks at their rights
 	scripts/check-description.*) ;; # always checked
+	.github/postgres-news.sh) go=true ;; # its test
 	.github/workflows/postgres.yml | scripts/postgres.sh | cmd/licenses/postgres.txt) go=true ;; # postgres.yml checks them itself
 	deploy/workngn.sh) go=true image=true ;; # the image starts it
 	deploy/*) go=true ;;
