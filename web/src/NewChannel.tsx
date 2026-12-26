@@ -6,6 +6,7 @@ import { channelNameProblem } from "./nameProblem";
 import { useSubmit } from "./useSubmit";
 
 type Props = {
+  startName?: string;
   /** What a name may look like. */
   hint: string;
   /** With the same request ID again, the server doesn't create a second channel. */
@@ -56,8 +57,16 @@ export function useChannelVisibility(disabled = false) {
 }
 
 /** Creates a channel, for everyone or only for some people. */
-export function NewChannel({ hint, create, onDone, onCancel }: Props) {
-  const [nameError, setNameError] = useState<string>();
+export function NewChannel({
+  startName,
+  hint,
+  create,
+  onDone,
+  onCancel,
+}: Props) {
+  const [nameError, setNameError] = useState(() =>
+    channelNameProblem(startName ?? ""),
+  );
   const send = useChannelRequest(create);
   const visibility = useChannelVisibility();
   const { busy, problem, submit } = useSubmit(
@@ -74,6 +83,7 @@ export function NewChannel({ hint, create, onDone, onCancel }: Props) {
         label="Name"
         hint={hint}
         name="name"
+        defaultValue={startName}
         problem={nameError}
         onChange={(event) =>
           setNameError(channelNameProblem(event.target.value))

@@ -33,12 +33,7 @@ import {
 import { createComputers } from "./computers";
 import { DirectLinks } from "./DirectLinks";
 import { ConversationPage, DirectPage } from "./DirectPages";
-import {
-  LoadingLines,
-  PictureConnection,
-  SideHeading,
-  SideList,
-} from "./design";
+import { LoadingLines, PictureConnection, SideList } from "./design";
 import {
   type ConversationList,
   createDirect,
@@ -55,6 +50,7 @@ import { Confirmations } from "./JustArrived";
 import { createLinked, createLinks } from "./links";
 import { createLive, type Live } from "./live";
 import { MembersPage } from "./MembersPage";
+import { MenuHeading, useMenuGroups } from "./MenuHeading";
 import { personChat } from "./MessagePerson";
 import { MyWorkRoute } from "./MyWorkPage";
 import { createMembers } from "./members";
@@ -119,6 +115,7 @@ const isProblem = (result: ChannelList | ConversationList) => !result.ok;
 /** Everything inside one workspace. It keeps the list of channels. */
 export function WorkspaceArea(props: Props) {
   const { accountId, workspace, onSessionEnded, onStale } = props;
+  const group = useMenuGroups({ accountId, workspaceId: workspace.id });
   const base = `/w/${workspace.id}`;
   const channelApi = useMemo(
     () =>
@@ -462,6 +459,9 @@ export function WorkspaceArea(props: Props) {
   const channels = result.channels;
   const general = channels.find((channel) => channel.general);
   const listed = projects.result?.ok ? projects.result.projects : [];
+  const channelGroup = group("Channels");
+  const projectGroup = group("Projects");
+  const workspaceGroup = group("Workspace");
   const links = (
     <>
       <WorkspaceSwitcher
@@ -488,8 +488,9 @@ export function WorkspaceArea(props: Props) {
         <SideLink to={`${base}/my-work`}>My work</SideLink>
       </SideList>
       <SideList name="Channels">
-        <SideHeading>Channels</SideHeading>
+        <MenuHeading group={channelGroup}>Channels</MenuHeading>
         <ChannelLinks
+          folded={channelGroup.folded}
           base={base}
           channels={channels}
           places={places}
@@ -498,34 +499,53 @@ export function WorkspaceArea(props: Props) {
         <SideLink to={`${base}/channels`}>All channels</SideLink>
       </SideList>
       <DirectLinks
+        group={group("Direct messages")}
         base={base}
         conversations={direct?.ok ? direct.conversations : []}
         places={places}
         outbox={outbox}
       />
       <SideList name="Projects">
-        <SideHeading>Projects</SideHeading>
-        {listed
-          .filter((project) => !homeOf(project, channels)?.archived)
-          .map((project) => (
-            <SideLink key={project.id} to={`${base}/p/${project.id}`}>
-              {project.prefix} {project.name}
-            </SideLink>
-          ))}
+        <MenuHeading group={projectGroup}>Projects</MenuHeading>
+        {listed.map((project) => (
+          <SideLink
+            currentOnly={
+              projectGroup.folded || homeOf(project, channels)?.archived
+            }
+            key={project.id}
+            to={`${base}/p/${project.id}`}
+          >
+            {project.prefix} {project.name}
+          </SideLink>
+        ))}
         <SideLink to={`${base}/projects`}>All projects</SideLink>
       </SideList>
       <SideList name="Workspace">
-        <SideHeading>Workspace</SideHeading>
-        <SideLink to={`${base}/members`}>Members</SideLink>
-        <SideLink to={`${base}/agents`}>Agents</SideLink>
-        <SideLink to={`${base}/skills`}>Skills</SideLink>
-        <SideLink to={`${base}/computers`}>Computers</SideLink>
+        <MenuHeading group={workspaceGroup}>Workspace</MenuHeading>
+        <SideLink currentOnly={workspaceGroup.folded} to={`${base}/members`}>
+          Members
+        </SideLink>
+        <SideLink currentOnly={workspaceGroup.folded} to={`${base}/agents`}>
+          Agents
+        </SideLink>
+        <SideLink currentOnly={workspaceGroup.folded} to={`${base}/skills`}>
+          Skills
+        </SideLink>
+        <SideLink currentOnly={workspaceGroup.folded} to={`${base}/computers`}>
+          Computers
+        </SideLink>
         {/* Owners connect a service there. For members the page is empty until some help is on. */}
         {(workspace.role === "owner" ||
           summaries.service ||
-          drafts.service) && <SideLink to={`${base}/ai`}>AI help</SideLink>}
+          drafts.service) && (
+          <SideLink currentOnly={workspaceGroup.folded} to={`${base}/ai`}>
+            AI help
+          </SideLink>
+        )}
         {workspace.role === "owner" && (
-          <SideLink to={`${base}/settings`}>Workspace settings</SideLink>
+          <SideLink currentOnly={workspaceGroup.folded} to={`${base}/settings`}>
+            Workspace settings
+          </SideLink>
         )}
       </SideList>
     </>
@@ -715,6 +735,8 @@ export function WorkspaceArea(props: Props) {
         path="channels"
         element={
           <BrowseChannels
+            accountId={accountId}
+            workspaceId={workspace.id}
             base={base}
             channels={channels}
             api={channelApi}

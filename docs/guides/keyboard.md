@@ -8,6 +8,8 @@ order: 5
 
 Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space presses a button. The buttons on a message are one stop for Tab. Use Left and Right to move between them.
 
+Tab to a menu heading and press Enter or Space to fold or open the group. In "All channels", joining leaves the keyboard on the channel name. If you open a channel and go back, the list remembers your filters and puts the keyboard back on that row.
+
 | Keys                             | What they do                                                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Cmd+K on a Mac, Ctrl+K elsewhere | Open or close "Jump to…" for channels, people, direct messages, projects, tickets and workspaces              |

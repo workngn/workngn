@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { NavLink } from "react-router";
+import { NavLink, useMatch } from "react-router";
 import { ListRow, type RowLinkProps } from "./design";
 
 // NavLink marks the open page itself, so the row's own mark is left out.
@@ -14,6 +14,8 @@ const exactLink = ({ href, "aria-current": _, ...rest }: RowLinkProps) => (
 export function SideLink(props: {
   to: string;
   end?: boolean;
+  /** In a folded group or archived project, keep just the open page. */
+  currentOnly?: boolean;
   /** Something behind this link is new for the person. */
   unread?: boolean;
   /** Something new there mentions them. */
@@ -24,6 +26,8 @@ export function SideLink(props: {
   count?: ReactNode;
   children: ReactNode;
 }) {
+  const current = useMatch({ path: props.to, end: !!props.end });
+  if (props.currentOnly && !current) return null;
   return (
     <ListRow
       href={props.to}

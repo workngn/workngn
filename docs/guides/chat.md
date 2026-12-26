@@ -10,6 +10,10 @@ order: 1
 
 A channel is for one topic. "All channels" lists every channel that you may see. Open one and join it to write there. Archived channels are read-only.
 
+With ten or more channels, type part of a name in "Find a channel", with or without #. Choose "Not joined" to find one to join, or "Joined" to see yours. Joining keeps your place until you change the filters or leave the list.
+
+Choose a heading in the menu to fold the group. The open page, new messages, mentions, replies and messages marked "Not sent" stay in view. Choose "new above" or "new below" to reach what’s off screen. This browser remembers folded groups for each workspace until you sign out.
+
 To create one, go to "All channels", choose "Create channel" and fill in the form:
 
 - **Name.** Letters, numbers, `-` and `_`. Capitals become lowercase, and spaces become `-`.

@@ -2,6 +2,7 @@ import {
   type ReactNode,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   useSyncExternalStore,
@@ -158,7 +159,8 @@ export function Frame(props: Props) {
     setMenuOpen(false);
     menuButton.current?.focus();
   }, [visit, menuOpen]);
-  useMenuEdge(menu, visit);
+  const scroll = useRef<HTMLDivElement>(null);
+  const { above, below, fromMenu } = useMenuEdge(scroll, visit, menuOpen);
   // The new page starts at its title. Otherwise a screen reader says nothing about it.
   useNewPage("inside");
   const chosen = useRef(false);
@@ -179,8 +181,8 @@ export function Frame(props: Props) {
         if (!event.defaultPrevented || !(event.target instanceof Element))
           return;
         const link = event.target.closest("a");
-        chosen.current =
-          opensPage(link, pathname) || menu.current?.contains(link) === true;
+        fromMenu.current = !!link && menu.current?.contains(link) === true;
+        chosen.current = opensPage(link, pathname) || fromMenu.current;
       }}
     >
       {/* biome-ignore lint/a11y/useValidAnchor: it goes to a place on this page, as the rule wants */}
@@ -215,36 +217,40 @@ export function Frame(props: Props) {
         ref={menu}
         tabIndex={-1}
       >
-        <p className="wordmark">
-          <Wordmark />
-        </p>
-        {workspaces.length > 0 && <Switcher workspaces={workspaces} />}
-        {/* Inside a workspace, "All workspaces" above leads there. A line here would empty the menu. */}
-        {!workspace && (
-          <SideList name="Main">
-            <SideLink to="/" end>
-              Home
-            </SideLink>
-          </SideList>
-        )}
-        {props.links}
-        <AccountMenu
-          account={account}
-          onSignOut={signOut}
-          signingOut={signingOut}
-          own={
-            // Only the person who made the workspace has one. The menu itself has no room for a line.
-            workspace?.example && (
-              <SideList name="Example">
-                <SideLink to={`/w/${workspace.id}/example`}>
-                  {exampleName}
-                </SideLink>
-              </SideList>
-            )
-          }
-        >
-          {problem && <Note kind="problem">{problem}</Note>}
-        </AccountMenu>
+        {above}
+        <div className="menu-scroll" ref={scroll}>
+          <p className="wordmark">
+            <Wordmark />
+          </p>
+          {workspaces.length > 0 && <Switcher workspaces={workspaces} />}
+          {/* Inside a workspace, "All workspaces" above leads there. A line here would empty the menu. */}
+          {!workspace && (
+            <SideList name="Main">
+              <SideLink to="/" end>
+                Home
+              </SideLink>
+            </SideList>
+          )}
+          {props.links}
+          <AccountMenu
+            account={account}
+            onSignOut={signOut}
+            signingOut={signingOut}
+            own={
+              // Only the person who made the workspace has one. The menu itself has no room for a line.
+              workspace?.example && (
+                <SideList name="Example">
+                  <SideLink to={`/w/${workspace.id}/example`}>
+                    {exampleName}
+                  </SideLink>
+                </SideList>
+              )
+            }
+          >
+            {problem && <Note kind="problem">{problem}</Note>}
+          </AccountMenu>
+        </div>
+        {below}
       </header>
       {/* biome-ignore lint/a11y/noStaticElementInteractions: Escape and the Menu button close it too */}
       {/* biome-ignore lint/a11y/useKeyWithClickEvents: see above */}
@@ -359,48 +365,109 @@ function useMenuFacts(menu: { current: HTMLElement | null }) {
   return facts;
 }
 
-/**
- * The menu's foot stays in view while the list above it scrolls. This marks the menu while
- * there is more below, so that a soft edge can say so, and brings the open place into view
- * when it lies under the foot or above the top.
- */
-function useMenuEdge(menu: { current: HTMLElement | null }, visit: string) {
-  useEffect(() => {
+/** The buttons stand outside the scrolling list, so they never cover a link. */
+function useMenuEdge(
+  menu: { current: HTMLElement | null },
+  visit: string,
+  open: boolean,
+) {
+  const fromMenu = useRef(false);
+  const [counts, setCounts] = useState({ above: 0, below: 0 });
+  const targets = useRef<{ above?: HTMLElement; below?: HTMLElement }>({});
+  // Each visit gets one chance to reveal its row, including lists that arrive late.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a visit or opening the phone menu starts a new search
+  useLayoutEffect(() => {
     const list = menu.current;
     if (!list) return;
-    const read = () =>
+    let reveal = !fromMenu.current;
+    fromMenu.current = false;
+    let frame = 0;
+    const read = () => {
+      const box = list.getBoundingClientRect();
+      if (!box.height) return;
+      const foot = list.querySelector(".person");
+      const bottom =
+        foot && getComputedStyle(foot).position === "sticky"
+          ? foot.getBoundingClientRect().top
+          : box.bottom;
+      if (reveal) {
+        const current = list.querySelector('a[aria-current="page"]');
+        if (current) {
+          // An edge button appearing in the same visit also changes the available height.
+          if (!frame)
+            frame = requestAnimationFrame(() => {
+              read();
+              reveal = false;
+            });
+          const rect = current.getBoundingClientRect();
+          if (rect.bottom > bottom - 32)
+            list.scrollTop += rect.bottom - bottom + 32;
+          else if (rect.top < box.top) list.scrollTop += rect.top - box.top;
+        }
+      }
       list.toggleAttribute(
         "data-more",
         list.scrollHeight - list.scrollTop - list.clientHeight > 1,
       );
+      let above = 0;
+      let below = 0;
+      targets.current = {};
+      for (const row of list.querySelectorAll<HTMLElement>(
+        "a.w-row-unread, a.new-replies, a:has(.w-row-mention, .w-needs-count, .not-sent)",
+      )) {
+        const rect = row.getBoundingClientRect();
+        if (rect.top < box.top - 0.5) {
+          above++;
+          targets.current.above = row;
+        } else if (rect.bottom > bottom + 0.5) {
+          below++;
+          targets.current.below ??= row;
+        }
+      }
+      setCounts((old) =>
+        old.above === above && old.below === below ? old : { above, below },
+      );
+    };
     read();
     list.addEventListener("scroll", read, { passive: true });
     const size = new ResizeObserver(read);
     size.observe(list);
     const rows = new MutationObserver(read);
-    rows.observe(list, { subtree: true, childList: true });
+    rows.observe(list, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributeFilter: ["class", "aria-current"],
+    });
     return () => {
+      cancelAnimationFrame(frame);
       list.removeEventListener("scroll", read);
       size.disconnect();
       rows.disconnect();
     };
-  }, [menu]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: every visit can change the open place
-  useEffect(() => {
-    const list = menu.current;
-    const row = list?.querySelector('a[aria-current="page"]');
-    if (!list || !row || list.scrollHeight <= list.clientHeight) return;
-    const foot = list.querySelector(".person");
-    const stays = foot && getComputedStyle(foot).position === "sticky";
-    const top = list.getBoundingClientRect().top;
-    const bottom = stays
-      ? foot.getBoundingClientRect().top
-      : list.getBoundingClientRect().bottom;
-    const { top: rowTop, bottom: rowBottom } = row.getBoundingClientRect();
-    const edge = 32; // the soft edge above the foot, see styles.css
-    if (rowBottom > bottom - edge) list.scrollTop += rowBottom - bottom + edge;
-    else if (rowTop < top) list.scrollTop -= top - rowTop + 8;
-  }, [menu, visit]);
+  }, [menu, visit, open]);
+
+  function edge(side: "above" | "below") {
+    if (!counts[side]) return null;
+    return (
+      <button
+        type="button"
+        className="menu-edge"
+        onClick={() => {
+          const link = targets.current[side];
+          const list = menu.current;
+          if (!link || !list) return;
+          link.focus({ preventScroll: true });
+          const row = link.getBoundingClientRect();
+          const box = list.getBoundingClientRect();
+          list.scrollTop += row.top - box.top + (row.height - box.height) / 2;
+        }}
+      >
+        {counts[side]} new {side}
+      </button>
+    );
+  }
+  return { above: edge("above"), below: edge("below"), fromMenu };
 }
 
 const all = "all"; // no workspace has this ID

@@ -1,8 +1,11 @@
 import {
+  Component,
   type ComponentProps,
   type ReactNode,
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
@@ -22,7 +25,15 @@ import { ChannelNotify } from "./ChannelNotify";
 import { ChannelPeople } from "./ChannelPeople";
 import { CreateHead } from "./CreateHead";
 import type { Channel, ChannelResult, Channels } from "./channels";
-import { Card, Disclosure, LongField, SendButton } from "./design";
+import {
+  Button,
+  Card,
+  ChoiceField,
+  Disclosure,
+  Field,
+  LongField,
+  SendButton,
+} from "./design";
 import { focusOn, onFocusLost } from "./focus";
 import type { Live } from "./live";
 import { backToWriter } from "./MessageList";
@@ -32,6 +43,7 @@ import { NameForm } from "./NameForm";
 import { type CreateChannel, channelNameHint, NewChannel } from "./NewChannel";
 import { channelNameProblem } from "./nameProblem";
 import type { Outbox } from "./outbox";
+import type { Owner } from "./remembered";
 import { ThreadMessages } from "./Thread";
 import { ThreadPanel } from "./ThreadPanel";
 import {
@@ -44,6 +56,7 @@ import type { Unread } from "./unread";
 import { useAddress } from "./useAddress";
 import type { GoTo } from "./useGoTo";
 import { useLinkedMessage } from "./useLinkedMessage";
+import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useOpen } from "./useOpen";
 import { WriteBox } from "./WriteBox";
 
@@ -473,66 +486,235 @@ function ChannelSettings(props: SettingsProps) {
   );
 }
 
+const withoutSign = (text: string) => text.trim().replace(/^#/, "").trim();
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\p{M}_-]/gu, "")
+    .toLowerCase();
+
+export function matchingChannels(channels: Channel[], search: string) {
+  const part = plain(withoutSign(search));
+  return channels.filter((channel) => plain(channel.name).includes(part));
+}
+
+// As in StillView, measure just before a live update changes the list.
+class KeepChannelRow extends Component<{ channels: Channel[] }> {
+  override getSnapshotBeforeUpdate(old: { channels: Channel[] }) {
+    if (old.channels === this.props.channels) return null;
+    const row = document.activeElement?.closest<HTMLElement>(
+      ".channel-list [data-list-row]",
+    );
+    if (!row) return null;
+    return {
+      id: row.dataset.listRow,
+      index: Number(row.dataset.index),
+      top: row.getBoundingClientRect().top,
+    };
+  }
+  override componentDidUpdate(
+    _: unknown,
+    __: unknown,
+    before: ReturnType<KeepChannelRow["getSnapshotBeforeUpdate"]>,
+  ) {
+    if (!before) return;
+    const rows = [
+      ...document.querySelectorAll<HTMLElement>(
+        ".channel-list [data-list-row]",
+      ),
+    ];
+    // The row may have moved to Archived or disappeared entirely.
+    const row =
+      rows.find((one) => one.dataset.listRow === before.id) ??
+      rows[Math.min(before.index, rows.length - 1)];
+    if (document.activeElement === document.body) {
+      const next =
+        row?.querySelector("a") ??
+        document.querySelector<HTMLInputElement>(".channel-filters input");
+      next?.focus({ preventScroll: !!row });
+    }
+    if (row?.contains(document.activeElement))
+      window.scrollBy(0, row.getBoundingClientRect().top - before.top);
+  }
+  override render() {
+    return null;
+  }
+}
+
 export function BrowseChannels(
-  props: Props & { createChannel: CreateChannel },
+  props: Props & Owner & { createChannel: CreateChannel },
 ) {
   const { base, channels, api, onSaved, createChannel } = props;
   const navigate = useNavigate();
   const here = useOpen();
-  const active = channels.filter((channel) => !channel.archived);
-  const archived = channels.filter((channel) => channel.archived);
-  const save = (result: Saved) => onSaved(result.channel);
+  const [place, keep] = useSavedList(props);
+  useReturnToRow(place, true);
+  const [search, setSearch] = useState(place?.channelSearch ?? "");
+  const [membership, setMembership] = useState(place?.membership ?? "all");
+  // A live update can arrive before the answer to Join.
+  const [keepJoined, setKeepJoined] = useState<string[]>(
+    place ? [place.row] : [],
+  );
+  const field = useRef<HTMLInputElement>(null);
+  const [wanted, setWanted] = useState<{ id: number; name: string }>();
+  // Keep the field under the keyboard if the list shrinks.
+  const [many, setMany] = useState(
+    channels.length >= 10 || !!search || membership !== "all",
+  );
+  if (!many && channels.length >= 10) setMany(true);
+  const matches = matchingChannels(channels, search);
+  const joined = matches.filter((channel) => channel.joined).length;
+  const rows = matches.filter(
+    (channel) =>
+      membership === "all" ||
+      (membership === "joined"
+        ? channel.joined
+        : !channel.joined || keepJoined.includes(channel.id)),
+  );
+  const active = rows.filter((channel) => !channel.archived);
+  const archived = rows.filter((channel) => channel.archived);
+  const count = rows.length;
+  const [announced, setAnnounced] = useState<number>();
+  useEffect(() => {
+    if (!many) return;
+    const timer = window.setTimeout(() => setAnnounced(count), 350);
+    return () => window.clearTimeout(timer);
+  }, [count, many]);
+  useLayoutEffect(() => {
+    if (wanted)
+      document
+        .querySelector<HTMLInputElement>(".channel-list input[name=name]")
+        ?.focus();
+  }, [wanted]);
+
+  function list(items: Channel[], offset: number) {
+    if (!items.length) return null;
+    return (
+      <Card>
+        <ul className="rows">
+          {items.map((channel, index) => (
+            <li
+              key={channel.id}
+              data-list-row={channel.id}
+              data-index={index + offset}
+            >
+              <Link to={`${base}/c/${channel.id}`}>
+                <ChannelName channel={channel} />
+              </Link>
+              {!channel.archived &&
+                (channel.joined ? (
+                  <span className="quiet">Joined</span>
+                ) : (
+                  <SendButton
+                    send={() => {
+                      if (membership === "other")
+                        setKeepJoined((old) => [...old, channel.id]);
+                      return api.join(channel.id);
+                    }}
+                    onDone={(result) => onSaved(result.channel)}
+                  >
+                    Join <span className="for-readers"># {channel.name}</span>
+                  </SendButton>
+                ))}
+            </li>
+          ))}
+        </ul>
+      </Card>
+    );
+  }
+
+  const name = withoutSign(search);
   return (
-    <div className="stack">
+    <div
+      className="stack channel-list"
+      onClickCapture={keep({ channelSearch: search, membership })}
+    >
+      <KeepChannelRow channels={channels} />
       <title>All channels – Workngn</title>
-      <CreateHead title="All channels" button="Create channel">
+      <CreateHead
+        title="All channels"
+        button="Create channel"
+        wanted={wanted?.id.toString()}
+      >
         {(close) => (
           <NewChannel
+            key={wanted?.id}
+            startName={wanted?.name}
             hint={channelNameHint}
             create={createChannel}
             onDone={(result) => {
-              save(result);
-              // Creating can be slow. Whoever went elsewhere meanwhile stays there.
+              onSaved(result.channel);
               if (here.current) navigate(`${base}/c/${result.channel.id}`);
             }}
             onCancel={close}
           />
         )}
       </CreateHead>
-      <Card>
-        <ul className="rows">
-          {active.map((channel) => (
-            <li key={channel.id}>
-              <Link to={`${base}/c/${channel.id}`}>
-                <ChannelName channel={channel} />
-              </Link>
-              {channel.joined ? (
-                <span className="quiet">Joined</span>
-              ) : (
-                <ActionButton send={() => api.join(channel.id)} onDone={save}>
-                  Join <span className="for-readers"># {channel.name}</span>
-                </ActionButton>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Card>
-      {archived.length > 0 && (
+      {many && (
         <>
-          <h2>Archived</h2>
-          <Card>
-            <ul className="rows">
-              {archived.map((channel) => (
-                <li key={channel.id}>
-                  <Link to={`${base}/c/${channel.id}`}>
-                    <ChannelName channel={channel} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <div className="channel-filters">
+            <Field
+              label="Find a channel"
+              type="search"
+              autoComplete="off"
+              ref={field}
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setKeepJoined([]);
+              }}
+            />
+            <ChoiceField
+              label="Membership"
+              value={membership}
+              onChange={(event) => {
+                setMembership(event.target.value);
+                setKeepJoined([]);
+              }}
+            >
+              <option value="all">All ({matches.length})</option>
+              <option value="other">
+                Not joined ({matches.length - joined})
+              </option>
+              <option value="joined">Joined ({joined})</option>
+            </ChoiceField>
+          </div>
+          <div role="status" className="quiet channel-count">
+            {announced === count &&
+              (count === 1 ? "1 channel" : `${count} channels`)}
+          </div>
         </>
       )}
+      {count === 0 && (
+        <Card>
+          <p>No channels match these filters.</p>
+          <div className="actions">
+            <Button
+              onClick={() => {
+                setSearch("");
+                setMembership("all");
+                setKeepJoined([]);
+                field.current?.focus();
+              }}
+            >
+              Clear filters
+            </Button>
+            {/* If the choice only hides a channel, creating it again would fail. */}
+            {name && matches.length === 0 && (
+              <Button
+                onClick={() =>
+                  setWanted((old) => ({ id: (old?.id ?? 0) + 1, name }))
+                }
+              >
+                Create #{name}
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+      {list(active, 0)}
+      {archived.length > 0 && <h2>Archived</h2>}
+      {list(archived, active.length)}
     </div>
   );
 }

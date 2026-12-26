@@ -6,6 +6,8 @@ import { type Owner, remembered } from "./remembered";
 import { type TicketOrder, ticketOrder } from "./ticketOrder";
 
 type Depth = {
+  channelSearch?: string;
+  membership?: string;
   entries?: InboxOrder["entries"];
   messages?: number;
   tickets?: number;
