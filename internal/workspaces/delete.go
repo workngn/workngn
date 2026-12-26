@@ -48,40 +48,53 @@ func (s *Service) Delete(ctx context.Context, workspace Workspace, userID, name 
 		if strings.TrimSpace(name) != now {
 			return ErrWrongName
 		}
-		for _, personID := range slices.Sorted(maps.Keys(roles)) {
-			if err := computers.DisconnectMember(ctx, tx, workspace.ID, personID); err != nil {
-				return err
-			}
-		}
-		// The packages that keep these come after this one. No notice is written about them, because that
-		// would take the workspace's counter before the tools are locked.
-		for _, change := range []string{
-			"SELECT FROM ai_services WHERE workspace_id = $1 ORDER BY id FOR UPDATE",
-			"DELETE FROM ai_channels WHERE workspace_id = $1",
-			"DELETE FROM ai_services WHERE workspace_id = $1",
-			"SELECT FROM connected_tools WHERE workspace_id = $1 ORDER BY id FOR UPDATE",
-			"DELETE FROM connected_tools WHERE workspace_id = $1",
-		} {
-			if _, err := tx.Exec(ctx, change, workspace.ID); err != nil {
-				return fmt.Errorf("delete keys: %w", err)
-			}
-		}
-		// This takes the workspace's counter, so nothing else may be locked from here on. The members come after
-		// it: someone who is joining with a link made a moment ago has either saved by now, or is refused by joinIn.
-		var moment time.Time
-		err = tx.QueryRow(ctx, "UPDATE workspaces SET deleted_at = clock_timestamp(), deleted_by = $2 WHERE id = $1 RETURNING deleted_at", workspace.ID, userID).Scan(&moment)
-		if err != nil {
+		if err := disconnectAll(ctx, tx, workspace.ID, roles); err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, "UPDATE members SET removed_at = $2 WHERE workspace_id = $1 AND removed_at IS NULL", workspace.ID, moment); err != nil {
-			return err
-		}
-		return recordMembers(ctx, tx, workspace.ID) // open pages and computers look, and are refused
+		return closeNow(ctx, tx, workspace.ID, userID)
 	})
 	if err != nil {
 		return fmt.Errorf("delete workspace: %w", err)
 	}
 	return nil
+}
+
+// disconnectAll ends the connections to everybody's computers, and deletes the keys. The caller has locked the members.
+func disconnectAll(ctx context.Context, tx pgx.Tx, workspaceID string, roles map[string]Role) error {
+	for _, personID := range slices.Sorted(maps.Keys(roles)) {
+		if err := computers.DisconnectMember(ctx, tx, workspaceID, personID); err != nil {
+			return err
+		}
+	}
+	// The packages that keep these come after this one. No notice is written about them, because that
+	// would take the workspace's counter before the tools are locked.
+	for _, change := range []string{
+		"SELECT FROM ai_services WHERE workspace_id = $1 ORDER BY id FOR UPDATE",
+		"DELETE FROM ai_channels WHERE workspace_id = $1",
+		"DELETE FROM ai_services WHERE workspace_id = $1",
+		"SELECT FROM connected_tools WHERE workspace_id = $1 ORDER BY id FOR UPDATE",
+		"DELETE FROM connected_tools WHERE workspace_id = $1",
+	} {
+		if _, err := tx.Exec(ctx, change, workspaceID); err != nil {
+			return fmt.Errorf("delete keys: %w", err)
+		}
+	}
+	return nil
+}
+
+// closeNow removes everybody at one moment. It's the last step of deleting a workspace.
+func closeNow(ctx context.Context, tx pgx.Tx, workspaceID, userID string) error {
+	// This takes the workspace's counter, so nothing else may be locked from here on. The members come after
+	// it: someone who is joining with a link made a moment ago has either saved by now, or is refused by joinIn.
+	var moment time.Time
+	err := tx.QueryRow(ctx, "UPDATE workspaces SET deleted_at = clock_timestamp(), deleted_by = $2 WHERE id = $1 RETURNING deleted_at", workspaceID, userID).Scan(&moment)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, "UPDATE members SET removed_at = $2 WHERE workspace_id = $1 AND removed_at IS NULL", workspaceID, moment); err != nil {
+		return err
+	}
+	return recordMembers(ctx, tx, workspaceID) // open pages and computers look, and are refused
 }
 
 // Deleted is a workspace that can still come back, as one of its people sees it.

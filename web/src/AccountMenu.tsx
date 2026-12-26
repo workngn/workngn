@@ -90,6 +90,7 @@ export function AccountMenu(props: {
             <ThemePicker />
             <SideList name="Account">
               <SideLink to="/account/name">Change name</SideLink>
+              <SideLink to="/account/delete">Delete account</SideLink>
             </SideList>
             {props.own}
             {account.email ? (

@@ -295,6 +295,9 @@ h3 {
   flex-wrap: wrap;
   gap: 0.75rem;
 }
+.name-form .actions {
+  align-items: center;
+}
 .rows {
   max-width: 48rem;
 }

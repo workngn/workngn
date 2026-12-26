@@ -238,6 +238,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	}
 	var invalid accounts.InvalidError
 	var tooMany accounts.TooManyAttemptsError
+	var onlyOwner workspaces.OnlyOwnerError
 	switch {
 	case errors.As(err, &invalid):
 		reply(http.StatusBadRequest, api.InvalidRequest, invalid.Message)
@@ -278,6 +279,12 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusBadRequest, api.InvalidRequest, "Write one line with at most 200 characters for the people you invite, or nothing.")
 	case errors.Is(err, workspaces.ErrWrongName):
 		reply(http.StatusConflict, api.ChangedMeanwhile, "That isn't the name of this workspace. Someone may have renamed it. Load the page again.")
+	case errors.Is(err, accounts.ErrWrongName):
+		reply(http.StatusBadRequest, api.InvalidRequest, "That isn't your name. Type it as it's shown.")
+	case errors.As(err, &onlyOwner):
+		reply(http.StatusConflict, api.LastOwner, "You're the only owner of "+strings.Join(onlyOwner.Names, ", ")+". Make someone else an owner there first, or delete the workspace.")
+	case errors.Is(err, workspaces.ErrOthersNow):
+		reply(http.StatusConflict, api.ChangedMeanwhile, "Someone joined or left one of your workspaces meanwhile. Look again at what will be deleted.")
 	case errors.Is(err, workspaces.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This workspace doesn't exist, or you don't belong to it.")
 	case errors.Is(err, workspaces.ErrInvitationEnded):

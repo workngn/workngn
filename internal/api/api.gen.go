@@ -2011,6 +2011,27 @@ type Account struct {
 	Name  string `json:"name"`
 }
 
+// AccountDeletion defines model for AccountDeletion.
+type AccountDeletion struct {
+	// Name Your name, typed by you. Only needed without a password
+	Name *string `json:"name,omitempty"`
+
+	// Password Your password. Only an account that has none, because it has only a name, can leave it out
+	Password *string `json:"password,omitempty"`
+
+	// Workspaces The IDs of the workspaces that you saw in "alone"
+	Workspaces []string `json:"workspaces"`
+}
+
+// AccountDeletionPlan defines model for AccountDeletionPlan.
+type AccountDeletionPlan struct {
+	// Alone Nobody else is in these, so they are deleted with your account, at once and for good
+	Alone []NamedWorkspace `json:"alone"`
+
+	// OnlyOwner Others are in these, and you're their only owner. Make someone else an owner or delete them first
+	OnlyOwner []NamedWorkspace `json:"onlyOwner"`
+}
+
 // ActionLevel What an agent may do with an action. Everything starts as "approval"
 type ActionLevel string
 
@@ -3193,6 +3214,12 @@ type MyRun struct {
 // MyRunList defines model for MyRunList.
 type MyRunList struct {
 	Runs []MyRun `json:"runs"`
+}
+
+// NamedWorkspace defines model for NamedWorkspace.
+type NamedWorkspace struct {
+	Id   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // NewAICatchUp defines model for NewAICatchUp.
@@ -5296,6 +5323,9 @@ type AcceptInvitationJSONRequestBody = InvitationCode
 // LookUpInvitationJSONRequestBody defines body for LookUpInvitation for application/json ContentType.
 type LookUpInvitationJSONRequestBody = InvitationCode
 
+// DeleteAccountJSONRequestBody defines body for DeleteAccount for application/json ContentType.
+type DeleteAccountJSONRequestBody = AccountDeletion
+
 // ChangeNameJSONRequestBody defines body for ChangeName for application/json ContentType.
 type ChangeNameJSONRequestBody = ChangeNameRequest
 
@@ -5580,6 +5610,12 @@ type ServerInterface interface {
 	// GetMe Who is signed in?
 	// (GET /api/v1/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// GetAccountDeletion What stands in the way of deleting your account, and which workspaces would go with it
+	// (GET /api/v1/me/deletion)
+	GetAccountDeletion(w http.ResponseWriter, r *http.Request)
+	// DeleteAccount Delete your account for good
+	// (POST /api/v1/me/deletion)
+	DeleteAccount(w http.ResponseWriter, r *http.Request)
 	// ChangeName Change your own name in every workspace
 	// (PUT /api/v1/me/name)
 	ChangeName(w http.ResponseWriter, r *http.Request)
@@ -6270,6 +6306,34 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetMe(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccountDeletion operation middleware
+func (siw *ServerInterfaceWrapper) GetAccountDeletion(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccountDeletion(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAccount operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAccount(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11402,6 +11466,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/one-time-sign-in", wrapper.UseOneTimeCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/password", wrapper.AddPassword)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/deletion", wrapper.GetAccountDeletion)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/deletion", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces", wrapper.ListWorkspaces)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces", wrapper.CreateWorkspace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/deleted-workspaces", wrapper.ListDeletedWorkspaces)

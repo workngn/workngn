@@ -17,6 +17,7 @@ import {
   useParams,
 } from "react-router";
 import { afterNaming, firstPage, startPage } from "./arrival";
+import { DeleteAccount } from "./DeleteAccount";
 import { LoadingLines } from "./design";
 import { Frame } from "./Frame";
 import { focusOn } from "./focus";
@@ -48,6 +49,7 @@ type Props = {
   onSessionEnded: (accountId: string) => void; // the server says so
   onSignedOut: (accountId: string, refused: boolean) => void; // the person chose to
   onChanged: (account: Account) => void;
+  onDeleted: (accountId: string) => void; // the whole account
 };
 
 const isProblem = (result: ListResult) => !result.ok;
@@ -249,6 +251,18 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
             account={account}
             session={session}
             onAdded={props.onChanged}
+            onSessionEnded={onSessionEnded}
+          />,
+        )}
+      />
+      <Route
+        path="/account/delete"
+        element={frame(
+          null,
+          <DeleteAccount
+            account={account}
+            session={session}
+            onDeleted={() => props.onDeleted(account.id)}
             onSessionEnded={onSessionEnded}
           />,
         )}

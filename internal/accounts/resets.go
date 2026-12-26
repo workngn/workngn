@@ -226,7 +226,7 @@ func (s *Service) ResetPassword(ctx context.Context, code, password string) erro
 		var userID, email string
 		err := tx.QueryRow(ctx, `
 			DELETE FROM password_resets AS r USING users AS u
-			WHERE r.code_hash = $1 AND r.expires_at > now() AND u.id = r.user_id
+			WHERE r.code_hash = $1 AND r.expires_at > now() AND u.id = r.user_id AND u.deleted_at IS NULL
 			RETURNING u.id::text, u.email`, hashCode(code)).Scan(&userID, &email)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrResetLinkEnded

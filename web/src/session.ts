@@ -17,6 +17,7 @@ export type SessionState =
   | {
       kind: "signed-out";
       byChoice?: true;
+      deleted?: true; // they deleted their account just now
       empty?: true; // nobody has an account on this server yet
       needsCode?: true; // and the first one needs the code that the server printed
       opensInApp?: true; // only the app on the server's own computer can sign in here
@@ -45,6 +46,10 @@ export function nextState(old: SessionState, next: SessionState): SessionState {
 }
 
 type Failure = { ok: false; message: string };
+
+export type NamedWorkspace = components["schemas"]["NamedWorkspace"];
+export type DeletionPlan =
+  { ok: true; onlyOwner: NamedWorkspace[]; alone: NamedWorkspace[] } | Failure;
 
 /** The answer to signing in or up: the account, or a message to show. */
 export type SignInResult = { ok: true; account: Account } | Failure;
@@ -159,6 +164,31 @@ export function createSession(
       );
     },
 
+    /** What stands in the way of deleting the account, and what would go with it. */
+    async deletionPlan(
+      accountId: string,
+      onSessionEnded: () => void,
+    ): Promise<DeletionPlan> {
+      const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+      try {
+        const { data, error } = await own.GET("/api/v1/me/deletion", limit());
+        return areNamed(data?.onlyOwner) && areNamed(data?.alone)
+          ? { ok: true, onlyOwner: data.onlyOwner, alone: data.alone }
+          : failure(error);
+      } catch {
+        return failure();
+      }
+    },
+
+    deleteAccount(
+      accountId: string,
+      body: components["schemas"]["AccountDeletion"],
+      onSessionEnded: () => void,
+    ): Promise<{ ok: true } | Failure> {
+      const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+      return done(own.POST("/api/v1/me/deletion", { body, ...limit() }));
+    },
+
     /** It never signs out someone else. onSignedOut hears when this person already is. */
     async signOut(
       accountId: string,
@@ -231,6 +261,9 @@ function messageFor(problem: Problem, response: Response): string {
   const plural = amount === 1 ? "" : "s";
   return `Too many attempts. Try again in ${amount} ${unit}${plural}.`;
 }
+
+const areNamed = (value: unknown): value is NamedWorkspace[] =>
+  Array.isArray(value) && value.every((one) => hasTexts(one, ["id", "name"]));
 
 function isAccount(value: unknown): value is Account {
   return hasTexts(value, ["id", "name", "email"]);
