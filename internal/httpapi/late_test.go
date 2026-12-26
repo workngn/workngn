@@ -363,25 +363,31 @@ func TestABusyPersonCanBeRemoved(t *testing.T) {
 	ana, bo, acme, general := twoInAcme(t)
 	id := ana.members(acme)["Bo"].Id
 	var busy sync.WaitGroup
+	defer busy.Wait()
+	var started atomic.Int32
 	ctx, stop := context.WithCancel(t.Context())
 	defer stop()
 	for sender := range 20 {
 		busy.Go(func() {
 			for n := 0; ctx.Err() == nil; n++ {
 				if reply, err := bo.try("POST", general+"/messages", newMessage(sender*100_000+n, "x")); err != nil || !strings.HasPrefix(reply, "201 ") {
+					if n == 0 {
+						t.Errorf("sender %d couldn't start: %s %v", sender, reply, err)
+					}
 					return
+				}
+				if n == 0 {
+					started.Add(1)
 				}
 			}
 		})
 	}
-	time.Sleep(300 * time.Millisecond)
+	waitForRequests(t, 20, func() int { return int(started.Load()) })
 	start := time.Now()
 	ana.expect("DELETE", acme+"/members/"+id, "", 204, "")
 	if took := time.Since(start); took > 10*time.Second {
 		t.Errorf("the removal took %v", took)
 	}
-	stop()
-	busy.Wait()
 }
 
 // Everything that locks a member, a link, a channel or the counter, all at once. Two changes
@@ -444,7 +450,7 @@ func TestNothingWaitsForever(t *testing.T) {
 	// Whoever is removed comes back at once. The link may end first, because every removal ends all links, also
 	// the other person's. Without another try, someone could be away for the whole test.
 	comesBack := func(who *browser) (all string) {
-		for range 50 {
+		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); {
 			reply := ask(ana, "POST", acme+"/invitations", "")
 			var link api.NewInvitation
 			if err := json.NewDecoder(strings.NewReader(strings.TrimPrefix(reply, "201 "))).Decode(&link); err != nil {
@@ -460,7 +466,7 @@ func TestNothingWaitsForever(t *testing.T) {
 	}
 	// Someone who is away is refused at once, and would use up all their turns in a moment.
 	untilBack := func(try func() (reply string, away bool)) string {
-		for range 200 {
+		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); {
 			if reply, away := try(); !away || strings.Contains(reply, "server_error") {
 				return reply
 			}
@@ -522,20 +528,47 @@ func TestNothingWaitsForever(t *testing.T) {
 		}
 		// Starts them one after another while something they need is taken, so that they all meet.
 		whileTaken := func(what string, do ...func() string) string {
-			const step = 20 * time.Millisecond
 			taken, err := ana.pool.Begin(ana.t.Context())
-			if err == nil {
-				_, err = taken.Exec(ana.t.Context(), what+" FOR NO KEY UPDATE")
-			}
 			if err != nil {
+				return "server_error: starting inbox transaction: " + err.Error()
+			}
+			defer taken.Rollback(context.Background())
+			if _, err := taken.Exec(ana.t.Context(), what+" FOR NO KEY UPDATE"); err != nil {
 				return "server_error: it isn't taken: " + err.Error()
 			}
-			later := make([]func() string, len(do))
+			answers := make([]string, len(do))
+			var all sync.WaitGroup
+			var finished atomic.Int32
 			for i := range do {
-				later[i] = func() string { time.Sleep(time.Duration(i) * step); return do[i]() }
+				all.Go(func() {
+					answers[i] = do[i]()
+					finished.Add(1)
+				})
+				// Clearing an inbox can finish without needing the counter.
+				for end := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+					var blocked int
+					// Use the holder's connection even when all the others are busy.
+					_, err := taken.Exec(ana.t.Context(), "SELECT pg_stat_clear_snapshot()")
+					if err == nil {
+						err = taken.QueryRow(ana.t.Context(), `SELECT count(*) FROM pg_stat_activity
+							WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&blocked)
+					}
+					if err != nil || time.Now().After(end) {
+						taken.Rollback(context.Background())
+						all.Wait()
+						return fmt.Sprintf("server_error: waiting for inbox request %d to finish or block on %s: %v", i+1, what, err)
+					}
+					if blocked+int(finished.Load()) >= i+1 {
+						break
+					}
+				}
 			}
-			time.AfterFunc(time.Duration(len(do)+1)*step, func() { taken.Commit(context.Background()) })
-			return atOnce(later...)
+			err = taken.Commit(context.Background())
+			all.Wait()
+			if err != nil {
+				return "server_error: releasing inbox requests: " + err.Error()
+			}
+			return strings.Join(answers, "")
 		}
 		clearAll := func() string {
 			return ask(kim, "PUT", acme+"/inbox/done", `{"upTo":"ffffffff-ffff-ffff-ffff-ffffffffffff"}`)

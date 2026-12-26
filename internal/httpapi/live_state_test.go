@@ -110,7 +110,7 @@ func (p *livePage) wantKind(want api.LiveUpdateKind) api.LiveUpdate {
 
 func TestOnlyThePersonsOwnPagesGetTheirState(t *testing.T) {
 	t.Parallel()
-	ana, bo, acme, _ := twoInAcme(t)
+	ana, bo, acme, _ := twoInAcmeWith(t, time.Hour) // only the change itself can tell the page, no regular look
 	counters := newCounters(t, ana)
 	other := "/api/v1/workspaces/" + bo.createWorkspace("Other")
 	boID := ana.members(acme)["Bo"].Id
@@ -123,13 +123,9 @@ func TestOnlyThePersonsOwnPagesGetTheirState(t *testing.T) {
 
 	counters.mustAdd(acme, boID)
 	for _, page := range []*livePage{laptop, phone} {
-		start := time.Now()
 		update := page.next()
 		if count(update) != 1 || update.Number != number {
 			t.Errorf("%+v, want the count 1 and still number %d", update, number)
-		}
-		if waited := time.Since(start); waited > 700*time.Millisecond {
-			t.Errorf("it took %v, so the page wasn't told at once", waited)
 		}
 	}
 	// The next thing the others hear is something else.

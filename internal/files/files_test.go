@@ -119,14 +119,14 @@ func TestAnUploadThatIsCancelled(t *testing.T) {
 func TestUploadsAtOnceStayBelowTheLimit(t *testing.T) {
 	t.Parallel()
 	s := setUp(t, 35)
-	results := make(chan error)
+	const people = 12
+	results := make(chan error, people)
 	// Counting works, but writing waits. So without a lock of their own, several would count the same.
 	hold, err := s.pool.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer hold.Rollback(context.Background())
-	const people = 12
 	var everyone []string
 	for range people { // different ones, because the same person's uploads wait for each other anyway
 		var person string
@@ -146,9 +146,11 @@ func TestUploadsAtOnceStayBelowTheLimit(t *testing.T) {
 			results <- err
 		}()
 	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
 	for waiting := 0; waiting < 4; time.Sleep(10 * time.Millisecond) { // all of the pool's other connections
-		if err := hold.QueryRow(t.Context(), "SELECT count(*) FROM pg_locks WHERE NOT granted AND (database IS NULL OR database = (SELECT oid FROM pg_database WHERE datname = current_database()))").Scan(&waiting); err != nil {
-			t.Fatal(err)
+		if err := hold.QueryRow(ctx, "SELECT count(*) FROM pg_locks WHERE NOT granted AND (database IS NULL OR database = (SELECT oid FROM pg_database WHERE datname = current_database()))").Scan(&waiting); err != nil {
+			t.Fatalf("waiting for four blocked uploads, saw %d: %v", waiting, err)
 		}
 	}
 	if err := hold.Rollback(t.Context()); err != nil {

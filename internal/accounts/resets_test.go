@@ -263,7 +263,7 @@ func TestFewEmailsAreSentAtOnce(t *testing.T) {
 	select {
 	case <-sender.started:
 		t.Fatal("a fifth email is being sent at the same time")
-	case <-time.After(100 * time.Millisecond): // too short can only miss a fault, never invent one
+	case <-time.After(100 * time.Millisecond): // A fifth send must stay quiet until a sender is free.
 	}
 
 	// The server stops waiting for emails when it has to.
@@ -401,7 +401,7 @@ func TestTheNewestEmailHasTheWorkingLink(t *testing.T) {
 			select {
 			case <-started:
 				t.Error("the newer email didn't wait until the older one ended")
-			case <-time.After(100 * time.Millisecond): // too short can only miss a fault, never invent one
+			case <-time.After(100 * time.Millisecond): // No new send may start while the old one is still running.
 			}
 			return ctx.Err()
 		case 2: // waits for its next try

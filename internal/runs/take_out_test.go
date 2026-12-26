@@ -157,13 +157,19 @@ func TestTakingOutWaitsForAStart(t *testing.T) {
 			return err
 		}
 		go func() { taken <- w.runs.TakeInstructionsOut(t.Context(), w.acme, w.bo, w.claude) }()
-		select {
-		case err := <-taken:
-			t.Errorf("it didn't wait: %v", err)
-			taken <- ErrAgentHasRun
-		case <-time.After(300 * time.Millisecond):
+		for end := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+			select {
+			case err := <-taken:
+				return errors.Join(errors.New("instruction removal didn't wait for the start"), err)
+			default:
+			}
+			if w.text("SELECT count(*)::text FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") != "0" {
+				return nil
+			}
+			if time.Now().After(end) {
+				return errors.New("waiting for instruction removal to block on the start")
+			}
 		}
-		return nil
 	})
 	if err != nil {
 		t.Fatal(err)

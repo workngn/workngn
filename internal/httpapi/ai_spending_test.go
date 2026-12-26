@@ -55,7 +55,7 @@ func newCrowd(t *testing.T, size int) *crowd {
 	t.Helper()
 	ana, _, acme, _ := twoInAcme(t)
 	c := &crowd{browser: ana, path: acme, workspace: workspaces.Workspace{ID: strings.TrimPrefix(acme, "/api/v1/workspaces/"), Role: workspaces.Owner}}
-	c.at(time.Now())
+	c.at(billingTime())
 	c.services = ai.New(ana.pool, ana.log, ai.Settings{
 		Secrets: secrets.NewBox(secrets.NewKey()), Local: []netip.AddrPort{ana.fake.Address}, Prices: testPrices, Tests: 1000,
 		Now: func() time.Time { return *c.now.Load() },
@@ -130,7 +130,7 @@ func isFull(err error) bool {
 func TestEveryTestIsCounted(t *testing.T) {
 	t.Parallel()
 	ana, _, acme, _ := twoInAcme(t)
-	month := time.Now().UTC().Format("2006-01")
+	const month = "2026-12"
 	empty := ana.use(acme, "")
 	if empty.Month != month || len(empty.Months) != 1 || empty.Limit == nil || *empty.Limit != int64(50*ai.Dollar) || empty.Total.Requests != 0 || len(*empty.People) != 0 {
 		t.Fatalf("at the start: %+v", empty)
@@ -256,6 +256,19 @@ func TestTheLimitHoldsAtEveryMoment(t *testing.T) {
 	}
 }
 
+func waitForRequests(t *testing.T, want int, count func() int) {
+	t.Helper()
+	for end := time.Now().Add(20 * time.Second); ; time.Sleep(5 * time.Millisecond) {
+		got := count()
+		if got >= want {
+			return
+		}
+		if time.Now().After(end) {
+			t.Fatalf("waiting for %d requests, saw %d", want, got)
+		}
+	}
+}
+
 // An owner lowers the limit while everybody asks. From the moment it's saved, nothing more goes out.
 func TestALowerLimitCountsAtOnce(t *testing.T) {
 	t.Parallel()
@@ -264,8 +277,12 @@ func TestALowerLimitCountsAtOnce(t *testing.T) {
 	arrived, goOn := c.hold()
 	var all sync.WaitGroup
 	var worked, full atomic.Int32
+	lowered := make(chan struct{})
 	for person := range c.people {
 		all.Go(func() {
+			if person >= 30 { // so some always ask after it, however quick the others are
+				<-lowered
+			}
 			if err := c.try(person); err == nil {
 				worked.Add(1)
 			} else if isFull(err) {
@@ -275,10 +292,15 @@ func TestALowerLimitCountsAtOnce(t *testing.T) {
 			}
 		})
 	}
-	<-arrived
+	defer all.Wait()
+	defer goOn()
+	low := sync.OnceFunc(func() { close(lowered) })
+	defer low()
+	waitForRequests(t, 1, func() int { return len(arrived) })
 	c.limit(highestCost / 2) // less than what already runs
 	atThatMoment, _ := c.counted()
-	time.Sleep(200 * time.Millisecond)
+	low()
+	waitForRequests(t, len(c.people), func() int { return len(arrived) + int(full.Load()) })
 	if later, _ := c.counted(); later != atThatMoment {
 		t.Errorf("%d were asked, and then %d", atThatMoment, later)
 	}
@@ -485,7 +507,7 @@ func TestOtherWorkspacesDoNotUseUpTheLimit(t *testing.T) {
 	other := strings.TrimPrefix("/api/v1/workspaces/"+c.createWorkspace("Other"), "/api/v1/workspaces/")
 	c.sql("INSERT INTO members (workspace_id, user_id, role) VALUES ($1, $2, 'owner')", other, c.people[0])
 	c.sql(`INSERT INTO ai_requests (workspace_id, user_id, month, asked_at, company, address, model, input_price, output_price, cost, settled)
-		VALUES ($1, $2, date_trunc('month', now() AT TIME ZONE 'UTC'), now(), 'openai', '', 'small', 1, 1, $3, true)`, other, c.people[0], 40*ai.Dollar)
+		VALUES ($1, $2, date_trunc('month', $4::timestamptz AT TIME ZONE 'UTC'), $4, 'openai', '', 'small', 1, 1, $3, true)`, other, c.people[0], 40*ai.Dollar, *c.now.Load())
 	if err := c.try(0); err != nil {
 		t.Error(err)
 	}
@@ -514,12 +536,13 @@ func TestAPageThatClosesLateIsStillCounted(t *testing.T) {
 	c := newCrowd(t, 1)
 	arrived, goOn := c.hold()
 	ctx, leave := context.WithCancel(t.Context())
+	defer leave()
 	answer := make(chan error, 1)
 	go func() {
 		_, err := c.services.Try(ctx, c.workspace, c.people[0], c.service.ID, "small")
 		answer <- err
 	}()
-	<-arrived
+	waitForRequests(t, 1, func() int { return len(arrived) })
 	other, err := c.pool.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -529,17 +552,16 @@ func TestAPageThatClosesLateIsStillCounted(t *testing.T) {
 		t.Fatal(err)
 	}
 	goOn()
-	for waits := false; !waits; time.Sleep(10 * time.Millisecond) {
-		if err := c.pool.QueryRow(t.Context(), "SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')").Scan(&waits); err != nil {
-			t.Fatal(err)
-		}
-	}
-	leave()
-	time.Sleep(50 * time.Millisecond)
+	c.waitUntil("SELECT EXISTS (SELECT FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock')")
+	leave() // cancel returns only after the page context is done
 	if err := other.Commit(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	<-answer
+	select {
+	case <-answer:
+	case <-time.After(20 * time.Second):
+		t.Fatal("waiting for the cost to be saved after the page closed")
+	}
 	if requests, cost := c.counted(); requests != 1 || cost != oneTest {
 		t.Errorf("%d requests for %d", requests, cost)
 	}

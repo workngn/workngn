@@ -197,11 +197,15 @@ func TestNoAgentOutlivesARemoval(t *testing.T) {
 		}
 		var all sync.WaitGroup
 		start := make(chan struct{})
+		created := make(chan struct{}, 6)
 		for page := range 6 {
 			all.Go(func() {
 				<-start
 				for n := range 100 {
 					_, err := w.agents.Create(t.Context(), w.acme, w.bo, agents.Details{ID: newID(), Name: fmt.Sprint(round, page, " ", n), ComputerID: computer})
+					if err == nil && n == 0 {
+						created <- struct{}{}
+					}
 					if err == nil && page%2 == 0 {
 						_, err = w.agents.Restore(t.Context(), w.acme, w.bo, old.ID)
 					}
@@ -216,7 +220,13 @@ func TestNoAgentOutlivesARemoval(t *testing.T) {
 			})
 		}
 		close(start)
-		time.Sleep(time.Duration(round) * time.Millisecond)
+		for range round % 7 {
+			select {
+			case <-created:
+			case <-time.After(20 * time.Second):
+				t.Fatalf("round %d: waiting for agent creation before removal", round)
+			}
+		}
 		w.remove(t, w.bo)
 		all.Wait()
 		for _, agent := range w.list(t) {

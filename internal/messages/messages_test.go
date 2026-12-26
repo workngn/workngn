@@ -1,6 +1,7 @@
 package messages_test
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"reflect"
@@ -479,15 +480,17 @@ func (s setup) mustWait(t *testing.T, do, release func() error) {
 	t.Helper()
 	result := make(chan error, 1)
 	go func() { result <- do() }()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
 	for waiting := false; !waiting; time.Sleep(10 * time.Millisecond) {
 		select {
 		case err := <-result:
 			t.Fatalf("it didn't wait: err=%v", err)
 		default:
 		}
-		if err := s.pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
+		if err := s.pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
 			WHERE datname = current_database() AND wait_event_type = 'Lock')`).Scan(&waiting); err != nil {
-			t.Fatal(err)
+			t.Fatalf("waiting for the database lock: %v", err)
 		}
 	}
 	if err := release(); err != nil {

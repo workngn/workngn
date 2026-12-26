@@ -4,7 +4,6 @@ import (
 	"errors"
 	"sync"
 	"testing"
-	"time"
 
 	"workbench/internal/tickets"
 )
@@ -103,12 +102,24 @@ func TestAnAgentBeginsWhileSomeoneMovesItsTicket(t *testing.T) {
 		var all sync.WaitGroup
 		var taken *Run
 		var takes, bos error
-		all.Go(func() { taken, takes = w.runs.Take(t.Context(), w.laptop, w.taking()) })
-		all.Go(func() {
-			time.Sleep(time.Duration(round%5) * 2 * time.Millisecond) // so that sometimes the computer is first
-			bos = w.moves(w.bo, run, tickets.Changes{Status: &done})
-		})
-		all.Wait()
+		take := func() { taken, takes = w.runs.Take(t.Context(), w.laptop, w.taking()) }
+		move := func() { bos = w.moves(w.bo, run, tickets.Changes{Status: &done}) }
+		// Exercise each order explicitly and keep racing the remaining requests.
+		switch round % 5 {
+		case 0:
+			take()
+			move()
+		case 1:
+			move()
+			take()
+		default:
+			all.Go(take)
+			all.Go(move)
+			all.Wait()
+		}
+		if round%5 == 0 && taken == nil || round%5 == 1 && taken != nil {
+			t.Fatalf("round %d: unexpected start: %v, %v, %v", round, taken, takes, bos)
+		}
 		if takes != nil || bos != nil && !errors.Is(bos, ErrStopNeedsYes) {
 			t.Fatal(takes, bos)
 		}

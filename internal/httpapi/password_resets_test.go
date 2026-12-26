@@ -115,7 +115,7 @@ func TestWithoutMailPeopleAreSentToTheAdministrator(t *testing.T) {
 
 func TestAResetEndsLiveConnections(t *testing.T) {
 	t.Parallel()
-	ana, bo, acme, general := twoInAcme(t)
+	ana, bo, acme, general := twoInAcmeWith(t, time.Hour) // only the change itself can tell the page, no regular look
 	anas, bos := ana.watch(acme, ""), bo.watch(acme, "")
 	anas.next()
 	bos.next()
@@ -124,12 +124,8 @@ func TestAResetEndsLiveConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	ana.expect("POST", "/api/v1/password-resets/use", `{"code":"`+code+`","password":"a brand new password"}`, 204, "")
-	start := time.Now()
 	if code, _ := bos.untilClosed(); code != 4401 {
 		t.Errorf("closed with %d, want 4401", code)
-	}
-	if took := time.Since(start); took > 500*time.Millisecond {
-		t.Errorf("it took %v, so the connection wasn't told at once", took)
 	}
 	ana.expect("POST", general+"/messages", newMessage(1, "Hi"), 201, "")
 	if got := anas.next(); describe(got) != "message_sent 1 Hi" {

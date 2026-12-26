@@ -150,7 +150,7 @@ func TestAServiceThatSpeaksFirstIsNotLogged(t *testing.T) {
 		select {
 		case text := <-heard:
 			t.Errorf("%s: it heard %q before asking", scheme, text)
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(100 * time.Millisecond): // The peer must hear nothing until it sends its request.
 			io.WriteString(conn, "GET / HTTP/1.1\r\n\r\n")
 			if text := <-heard; text != "HTTP/1.1 200" {
 				t.Errorf("%s: it heard %q", scheme, text)

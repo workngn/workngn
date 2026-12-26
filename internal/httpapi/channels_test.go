@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-	"time"
 
 	"workbench/internal/api"
 )
@@ -101,12 +100,7 @@ func TestLosingSightDuringALiveUpdate(t *testing.T) {
 		t.Fatal(err)
 	}
 	ana.expect("POST", inApp+"/messages", newMessage(1, "old"), 201, "")
-	for waiting := false; !waiting; time.Sleep(10 * time.Millisecond) {
-		if err := ana.pool.QueryRow(t.Context(), `SELECT EXISTS (SELECT 1 FROM pg_stat_activity
-			WHERE datname = current_database() AND wait_event = 'advisory')`).Scan(&waiting); err != nil {
-			t.Fatal(err)
-		}
-	}
+	ana.waitUntil("SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname = current_database() AND wait_event = 'advisory')")
 	if _, err := ana.pool.Exec(t.Context(), "DELETE FROM channel_members USING users WHERE users.id = user_id AND users.name = 'Bo' AND channel_id = $1", app.Id); err != nil {
 		t.Fatal(err)
 	}

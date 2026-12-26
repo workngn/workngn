@@ -165,7 +165,7 @@ func TestABusyChannelCanBeChanged(t *testing.T) {
 	var busy sync.WaitGroup
 	defer busy.Wait()
 	defer stop()
-	var sent atomic.Int64
+	var sent, started atomic.Int64
 	for sender, person := range people {
 		busy.Go(func() {
 			for n := 0; ctx.Err() == nil; n++ {
@@ -174,10 +174,17 @@ func TestABusyChannelCanBeChanged(t *testing.T) {
 					return
 				}
 				sent.Add(1)
+				if n == 0 {
+					started.Add(1)
+				}
 			}
 		})
 	}
-	time.Sleep(300 * time.Millisecond)
+	for end := time.Now().Add(20 * time.Second); started.Load() < 20; time.Sleep(5 * time.Millisecond) {
+		if t.Failed() || time.Now().After(end) {
+			t.Fatalf("waiting for all 20 writers to send a message, got %d", started.Load())
+		}
+	}
 	longest := time.Duration(0)
 	for n := range 20 {
 		change := s.channels.Leave

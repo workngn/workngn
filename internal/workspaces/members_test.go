@@ -445,10 +445,11 @@ func TestARemovedOwnerCannotInviteThemselves(t *testing.T) {
 		_, _, err := service.Invite(t.Context(), acme, bo, "")
 		invited <- err
 	}()
+	waitForLocks(t, pool, 2)
 	select {
 	case err := <-invited:
 		t.Fatalf("Bo didn't wait for the removal: err=%v", err)
-	case <-time.After(300 * time.Millisecond):
+	default:
 	}
 	if err := gate.Commit(t.Context()); err != nil {
 		t.Fatal(err)

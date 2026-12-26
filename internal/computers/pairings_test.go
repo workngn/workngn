@@ -474,16 +474,26 @@ func TestConnectingAtTheMomentOfAReset(t *testing.T) {
 func TestAYesAtTheMomentOfAReset(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
-	for range 20 {
+	for round := range 20 {
 		w.forgetGuesses(t)
 		link := w.resetLink(t)
 		key, code := w.start(t)
 		w.mustClaim(t, w.ana, code)
+		if round%2 == 0 {
+			if _, err := w.service.Accept(t.Context(), key); err != nil {
+				t.Fatal(err)
+			}
+		}
 		reset := make(chan error, 1)
 		go func() { reset <- w.people.ResetPassword(t.Context(), link, newPassword) }()
+		ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 		var err error
-		for err == nil { // yes again and again, until the reset is through
-			_, err = w.service.Accept(t.Context(), key)
+		for err == nil { // keep racing repeated answers against the reset
+			_, err = w.service.Accept(ctx, key)
+		}
+		cancel()
+		if errors.Is(err, context.DeadlineExceeded) {
+			t.Fatal("waiting for the reset to end the pairing code")
 		}
 		if err != ErrCodeEnded {
 			t.Fatal(err)

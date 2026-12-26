@@ -914,7 +914,6 @@ func TestTheSameClaimManyTimes(t *testing.T) {
 		var group sync.WaitGroup
 		for i := range 6 {
 			group.Go(func() {
-				time.Sleep(time.Duration(i) * 1500 * time.Microsecond)
 				if run, err := w.runs.Take(t.Context(), w.laptop, taking); err != nil || run == nil || run.ID != waits.ID {
 					t.Errorf("question %d: %+v, %v", i, run, err)
 				}
@@ -1200,7 +1199,14 @@ func TestChaos(t *testing.T) {
 	t.Log(w.text("SELECT coalesce(string_agg(state || ' ' || n, ', '), 'no runs') FROM (SELECT state, count(*) AS n FROM runs GROUP BY state) AS s"))
 
 	// Afterwards, everything comes to an end.
-	time.Sleep(w.runs.silence + 100*time.Millisecond)
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if w.text("SELECT count(*)::text FROM runs WHERE state = 'working' AND heard_at >= clock_timestamp() - make_interval(secs => $1)", w.runs.silence.Seconds()) == "0" {
+			break
+		}
+		if time.Now().After(end) {
+			t.Fatal("waiting for the last working run to fall silent")
+		}
+	}
 	w.check()
 	if open := w.text("SELECT count(*)::text FROM runs WHERE state = 'working'"); open != "0" {
 		t.Errorf("%s runs work for ever", open)
