@@ -25,8 +25,9 @@ function Picture(
       width={width}
       height={(width * h) / w}
       viewBox={`0 0 ${w} ${h}`}
-      role="img"
-      aria-label={props.title}
+      role={props.title ? "img" : undefined}
+      aria-label={props.title || undefined}
+      aria-hidden={props.title ? undefined : true}
     >
       {props.children}
     </svg>
