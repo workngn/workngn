@@ -302,7 +302,7 @@ export function WorkspaceArea(props: Props) {
   useEffect(() => {
     const unsubscribe = live.subscribe((news) => {
       if (news.kind === "tickets") cards.reload(news.home);
-      if (news.kind === "channels" || news.kind === "reload") cards.reload();
+      if (["channels", "members", "reload"].includes(news.kind)) cards.reload();
     });
     return () => {
       unsubscribe();
@@ -311,7 +311,8 @@ export function WorkspaceArea(props: Props) {
   }, [live, cards]);
   useEffect(() => {
     const unsubscribe = live.subscribe((news) => {
-      if (news.kind === "tickets") linked.reloadTickets();
+      if (news.kind === "tickets" || news.kind === "members")
+        linked.reloadTickets();
       if (news.kind === "deleted") linked.reloadMessage(news.messageId);
       if (["channels", "projects", "reload"].includes(news.kind))
         linked.again();
@@ -413,6 +414,7 @@ export function WorkspaceArea(props: Props) {
       }),
     [workspace.id, accountId, onSessionEnded, members, result, people],
   );
+  const naming = useMemo(() => ({ live, whoToName }), [live, whoToName]);
   const [connection, setConnection] = useState(0);
   const [late, setLate] = useState(false);
   useEffect(() => {
@@ -1001,7 +1003,7 @@ export function WorkspaceArea(props: Props) {
       {notice}
       <FilesContext value={filesAt(workspace.id)}>
         <LastSeenContext value={seen}>
-          <WhoToNameContext value={whoToName}>
+          <WhoToNameContext value={naming}>
             <LinksContext value={linkPlaces}>
               <TicketCardsContext value={ticketCards}>
                 <RunTextsContext

@@ -1,5 +1,6 @@
 import {
   type RefObject,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -37,7 +38,7 @@ type Options = {
  */
 export function useNaming(options: Options) {
   const { field, channelId, start, known = [], asks } = options;
-  const whoToName = useContext(WhoToNameContext);
+  const { live, whoToName } = useContext(WhoToNameContext);
   const written = useRef(start);
   const picked = useRef<Choosable>(undefined);
   const id = useId();
@@ -50,23 +51,27 @@ export function useNaming(options: Options) {
   const [projectId, setProjectId] = useState(""); // for an agent that reads several here
   const [code, setCode] = useState(false); // "@" means nobody there
 
-  async function load() {
+  const request = useRef(0);
+  const load = useCallback(async () => {
+    const mine = ++request.current;
     const found = await whoToName(channelId);
-    if (found) setPeople(found); // without an answer, the old ones are better
-  }
+    // Without an answer, the old ones are better.
+    if (found && mine === request.current) setPeople(found);
+  }, [whoToName, channelId]);
+  useEffect(() => {
+    // The channel list can change while the box still has focus.
+    if (request.current) void load();
+    return live?.subscribe(({ kind }) => {
+      if (request.current && ["members", "channels", "reload"].includes(kind))
+        void load();
+    });
+  }, [live, load]);
   const offered = asks ? all : all.filter(({ agent }) => !agent);
   // A draft can name an agent already, before anyone is in the box.
   const mustKnow = asks && !agents && names.some(({ agent }) => agent);
   useEffect(() => {
-    if (!mustKnow) return;
-    let open = true;
-    whoToName(channelId).then((found) => {
-      if (open && found) setPeople(found);
-    });
-    return () => {
-      open = false;
-    };
-  }, [mustKnow, whoToName, channelId]);
+    if (mustKnow && !request.current) void load();
+  }, [mustKnow, load]);
 
   const list = useMentionList({
     field,

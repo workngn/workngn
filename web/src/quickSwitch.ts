@@ -6,6 +6,7 @@ import { remembered } from "./remembered";
 import { unquoted } from "./search";
 import type { Ticket } from "./tickets";
 import { ticketNumber, ticketPath } from "./ticketWords";
+import { personNotes } from "./whoToName";
 import type { Workspace } from "./workspaces";
 
 /** Something that a person can jump to. */
@@ -47,6 +48,7 @@ type Here = {
 export function placesOf(here: Here): Jump[] {
   const { base, conversations } = here;
   const others = here.people.filter(({ id }) => id !== here.accountId);
+  const noteFor = personNotes(others);
   const withOne = new Map(
     conversations.flatMap(({ id, people }) =>
       people.length === 1 && people[0] ? [[people[0].id, id] as const] : [],
@@ -66,13 +68,10 @@ export function placesOf(here: Here): Jump[] {
     ...others.map((person): Jump => {
       const { id, name } = person;
       const conversation = withOne.get(id);
-      const twice = others.some(
-        (one) => one.id !== id && one.name.toLowerCase() === name.toLowerCase(),
-      );
       return {
         key: conversation ? `c/${conversation}` : `person/${id}`,
         name,
-        note: twice ? `joined ${dayOf(person)}` : "Person",
+        note: noteFor(person) ?? "Person",
         sign: "person",
         ...(conversation ? { to: `${base}/c/${conversation}` } : { start: id }),
       };
@@ -113,9 +112,6 @@ export const workspacePlaces = (
     sign: "workspace",
     to: `/w/${id}`,
   }));
-
-const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
-const dayOf = ({ joinedAt }: Person) => day.format(new Date(joinedAt));
 
 /** Nothing for a ticket whose project the page doesn't know, because it has no number then. */
 export function ticketPlace(

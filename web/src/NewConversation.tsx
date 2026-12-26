@@ -12,18 +12,39 @@ type NewProps = {
   onCancel: () => void;
 };
 
+/** Keep the group intact until the writer removes anyone who left. */
+export function recipients(selected: Choosable[], people: Choosable[]) {
+  let left = false;
+  const chosen = selected.map(({ id, name }) => {
+    const current = people.find((one) => one.id === id);
+    if (current) return current;
+    left = true;
+    return { id, name: `${name} (left)` };
+  });
+  return { chosen, left };
+}
+
 /** Chooses who to write to. */
 export function NewConversation(props: NewProps) {
   const { people, start, onDone, onCancel } = props;
-  const [chosen, setChosen] = useState<Choosable[]>([]);
+  const [selected, setSelected] = useState<Choosable[]>([]);
+  const { chosen, left } = recipients(selected, people);
+  // Remember the last name even if the person leaves after a rename.
+  const latest = selected.map(
+    (one) => people.find(({ id }) => id === one.id) ?? one,
+  );
+  if (latest.some((one, i) => one.name !== selected[i]?.name))
+    setSelected(latest);
   const [typed, setTyped] = useState("");
   const [missing, setMissing] = useState("");
   const field = useRef<HTMLInputElement>(null);
   const heading = useId();
-  const choose = useCallback((next: Choosable[]) => {
-    setChosen(next);
+  function choose(next: Choosable[]) {
+    setSelected(
+      next.map((one) => selected.find(({ id }) => id === one.id) ?? one),
+    );
     setMissing("");
-  }, []);
+  }
   const type = useCallback((text: string) => {
     setTyped(text.trim());
     setMissing("");
@@ -49,6 +70,7 @@ export function NewConversation(props: NewProps) {
       aria-labelledby={heading}
       onSubmit={(event) => {
         // Whoever typed a name believes that this person is in the conversation.
+        if (left) return event.preventDefault();
         if (chosen.length > 0 && !typed) return submit(event);
         event.preventDefault();
         setMissing(
@@ -64,8 +86,12 @@ export function NewConversation(props: NewProps) {
         label="Write to"
         readOnly={saving.readOnly}
         hint="One person or a small group. Only the people in a conversation can see it."
-        problem={missing || undefined}
-        people={people.map(({ id, name }) => ({ id, name }))}
+        problem={
+          left
+            ? "Remove anyone who left before starting."
+            : missing || undefined
+        }
+        people={people}
         chosen={chosen}
         onChange={choose}
         onType={type}
@@ -73,7 +99,7 @@ export function NewConversation(props: NewProps) {
         fieldRef={field}
         beside={
           <Buttons>
-            <Button type="submit" kind="main" aria-disabled={busy}>
+            <Button type="submit" kind="main" aria-disabled={busy || left}>
               Start conversation
             </Button>
             <Button onClick={onCancel}>Cancel</Button>

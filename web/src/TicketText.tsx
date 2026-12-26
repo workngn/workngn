@@ -10,7 +10,7 @@ import { PersonSign, TicketLink } from "./design";
 import { RowLink } from "./RowLink";
 import { splitNames, type TicketCards } from "./ticketCards";
 import type { Ticket } from "./tickets";
-import { stages, statusWords, titleOf } from "./ticketWords";
+import { assigneeWords, stages, statusWords, titleOf } from "./ticketWords";
 
 type Context = { cards: TicketCards; addressOf: (ticket: Ticket) => string };
 export const TicketCardsContext = createContext<Context | undefined>(undefined);
@@ -74,7 +74,7 @@ export function TicketCard({ ticket, number, href }: CardProps) {
       stage={stages[status]}
       {...(assignee && {
         assignee: {
-          name: assignee.name,
+          name: assigneeWords(ticket),
           sign: <PersonSign name={assignee.name} small />,
         },
       })}

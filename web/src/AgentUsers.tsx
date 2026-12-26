@@ -5,6 +5,7 @@ import { Button, Card, ChoiceField, Note, PersonSign } from "./design";
 import { createMembers, type MemberList } from "./members";
 import { useSaveChoice } from "./SaveFeedback";
 import { useAnswer } from "./useAnswer";
+import { personChoices } from "./whoToName";
 
 type Props = AgentProps & {
   agent: Agent;
@@ -139,7 +140,7 @@ function AddPerson(
 
   if (!result) return null;
   if (!result.ok) return <Note kind="problem">{result.message}</Note>;
-  const people = peopleToAdd(result.members, agent);
+  const people = personChoices(peopleToAdd(result.members, agent));
   if (people.length === 0) {
     const alone = result.members.length === 1;
     return (
@@ -165,7 +166,7 @@ function AddPerson(
         <option value="">Choose a person</option>
         {people.map((one) => (
           <option key={one.id} value={one.id}>
-            {one.name}
+            {[one.name, one.note].filter(Boolean).join(", ")}
           </option>
         ))}
       </ChoiceField>

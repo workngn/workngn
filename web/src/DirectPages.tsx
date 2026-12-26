@@ -31,6 +31,7 @@ import { useAddress } from "./useAddress";
 import { useAnswer } from "./useAnswer";
 import { useLinkedMessage } from "./useLinkedMessage";
 import { WriteBox } from "./WriteBox";
+import { personChoices } from "./whoToName";
 import "./direct.css";
 
 type PlaceProps = Chat & {
@@ -232,7 +233,7 @@ export function DirectPage(props: AllProps) {
         {people?.ok && others.length > 0
           ? (close) => (
               <NewConversation
-                people={others}
+                people={personChoices(others)}
                 start={api.start}
                 onDone={({ conversation }) =>
                   navigate(`${base}/c/${conversation.id}`, {

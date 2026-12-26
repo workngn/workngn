@@ -45,9 +45,10 @@ export async function withPages<H extends History>(
   newest: H | Failure,
   load: Source<H>["load"],
   from: number | undefined,
+  limit = mostPages,
 ): Promise<H | Failure> {
   let all = newest;
-  for (let page = 1; from !== undefined && page < mostPages; page++) {
+  for (let page = 1; from !== undefined && page < limit; page++) {
     const first = all.ok ? all.messages[0]?.number : undefined;
     if (!all.ok || !all.earlier || first === undefined || first <= from) break;
     const more = await load(first);
@@ -71,12 +72,20 @@ export function useMessages<H extends History>(
   useEffect(() => outbox.forgetSent(place), [outbox, place]);
 
   const oldFrom = useRef<number>(undefined); // where a copy from an earlier visit starts, while it's shown
+  const renamed = useRef<History>(undefined);
   const missed = useRef({ times: 0, asked: 0, loaded: 0 }); // changes that never reached the page
   const ask = useCallback(async () => {
     const now = missed.current;
     const { times } = now;
     const mine = ++now.asked;
-    const answer = await withPages(await load(), load, oldFrom.current);
+    const history = renamed.current;
+    const answer = await withPages(
+      await load(),
+      load,
+      history?.messages[0]?.number ?? oldFrom.current,
+      history && Math.max(mostPages, history.messages.length),
+    );
+    if (answer.ok && history === renamed.current) renamed.current = undefined;
     if (answer.ok && mine === now.asked) now.loaded = times; // useAnswer skips older answers too
     return answer;
   }, [load]);
@@ -127,7 +136,11 @@ export function useMessages<H extends History>(
   useEffect(
     () =>
       live.subscribe((news) => {
-        if (news.kind === "reload") {
+        if (news.kind === "members") {
+          // The author, mentions and reactions can change on every loaded page.
+          renamed.current = shown.current;
+          reload();
+        } else if (news.kind === "reload") {
           reloadChannel(place.channelId);
         } else if (news.kind === "tickets" && place.threadId) {
           // A ticket can start a follow even when its home is another channel.

@@ -65,6 +65,7 @@ export const emptyTitle = (words: string) =>
 export const unquoted = (words: string) => words.replace(/["“”]/g, " ").trim();
 
 export function refreshMessages(search: Search, news: News, view?: SearchView) {
+  if (news.kind === "members") return true;
   // Refill the list before deletions can leave no row to page from.
   if (news.kind === "deleted")
     return (
