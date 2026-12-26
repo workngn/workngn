@@ -403,3 +403,36 @@ test("Bo's runner says why it stops when Ana removes him", async ({
     `because you aren't in the workspace "Acme" any more. To connect it again, join with a new invite link`,
   );
 });
+
+test("Bo knows who can set up Ana's computer", async ({ open }) => {
+  const { bo } = await startTeam(open);
+  await bo.page.route("**/workspaces/*/computers", (route) =>
+    route.fulfill({
+      json: {
+        computers: [
+          {
+            id: "desk",
+            name: "Desk",
+            ownerId: "ana",
+            ownerName: "Ana",
+            system: "Linux",
+            status: "online",
+            lastSeenAt: "",
+            tools: {
+              checkedAt: "2027-01-01T12:00:00Z",
+              git: "missing",
+              tools: [],
+            },
+          },
+        ],
+      },
+    }),
+  );
+  await openComputers(bo);
+  await expect(listOf(bo)).toContainText("Git isn't installed.");
+  await expect(listOf(bo)).toContainText(
+    "Ask Ana to finish setting up this computer.",
+  );
+  await expect(link(bo, "Install Git")).toHaveCount(0);
+  await expect(listOf(bo)).not.toContainText("Check again");
+});

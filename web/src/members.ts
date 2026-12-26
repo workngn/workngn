@@ -65,8 +65,20 @@ export function inviteHint(members: Person[]): string {
 }
 
 /** Whom a member asks for what only owners can do. */
-export function askOwner(members: Person[]): string {
-  const owners = members.filter((person) => person.role === "owner");
+export function askOwner(members: Person[], people?: { id: string }[]): string {
+  let owners = members.filter((person) => person.role === "owner");
+  if (people) {
+    const here = new Set(people.map((person) => person.id));
+    const joined = owners.filter((owner) => here.has(owner.id));
+    if (!joined.length) {
+      const who =
+        owners.length && owners.length <= 2
+          ? owners.map((owner) => owner.name).join(" or ")
+          : "a workspace owner";
+      return `Add ${who} first.`;
+    }
+    owners = joined;
+  }
   return owners.length > 2 || owners.length === 0
     ? "Ask one of them."
     : `Ask ${owners.map((owner) => owner.name).join(" or ")}.`;

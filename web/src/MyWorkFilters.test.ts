@@ -9,6 +9,7 @@ import type { Project } from "./projects";
 import { remembered } from "./remembered";
 import { step, workOrder } from "./ticketOrder";
 import type { Tickets } from "./tickets";
+import type { Workspace } from "./workspaces";
 
 const projects = ["PAY", "CAT", "EMPTY"].map(
   (id) => ({ id, name: id, prefix: id }) as Project,
@@ -53,6 +54,7 @@ function page(query: string, words?: string) {
       },
       createElement(MyWorkRoute, {
         base: "/w/1",
+        workspace: { role: "owner" } as Workspace,
         members: {} as Members,
         inside: vi.fn(),
         channels: [],

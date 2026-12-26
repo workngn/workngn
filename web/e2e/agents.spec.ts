@@ -66,6 +66,7 @@ test("Bo prepares an agent, and Ana sees its state change", async ({
   await ana.page.goto(`${pathname}/edit`); // she can't get there by hand either
   await expect(ana.heading("Claude Agent")).toBeVisible();
   await expect(ana.page).toHaveURL(new RegExp(`${pathname}$`));
+  await expect(main(ana)).toContainText("Only Bo can edit this agent.");
 
   await link(bo, "Edit agent").click();
   await expect(bo.heading("Edit Claude")).toBeFocused();

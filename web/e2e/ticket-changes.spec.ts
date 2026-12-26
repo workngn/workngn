@@ -464,6 +464,24 @@ test("an owner can follow the removal notice and reassign the ticket", async ({
   await expect(main(ana)).toContainText("No tickets need somebody else.");
 });
 
+test("Bo learns that only owners see the tickets to reassign, whoever the link is about", async ({
+  open,
+}) => {
+  const { bo } = await startTeam(open);
+  const base = new URL(bo.page.url()).pathname.replace(/\/c\/.*/, "");
+  for (const person of [crypto.randomUUID(), "nobody"]) {
+    await bo.page.goto(`${base}/my-work?left=${person}`);
+    await expect(bo.heading("Tickets to reassign")).toBeVisible();
+    await expect(main(bo)).toContainText(
+      "can see the open tickets of people who left. Ask Ana.",
+    );
+    await expect(main(bo)).not.toContainText("No tickets");
+    await expect(
+      main(bo).getByRole("link", { name: "See all members" }),
+    ).toBeVisible();
+  }
+});
+
 test("an owner can open the tickets from the inbox when Bo leaves", async ({
   open,
 }) => {

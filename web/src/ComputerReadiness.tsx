@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import type { Computer, Computers } from "./computers";
 import { CopyButton, SendButton } from "./design";
-import { otherTools, type ReadinessLine, readiness } from "./readiness";
+import {
+  finding,
+  otherTools,
+  type ReadinessLine,
+  readiness,
+} from "./readiness";
 
 const patience = 60_000; // milliseconds. Two programs may each take 20 seconds to answer
 
@@ -55,6 +60,11 @@ export function ComputerReadiness(props: {
   }, [checking, answer]);
 
   const { good, lines, checked, result } = readiness(computer, new Date());
+  const needsOwner =
+    !props.mine &&
+    lines.some(
+      (line) => line.command || line.link || finding(line) !== line.text,
+    );
   const others = otherTools(computer.tools);
   const status = checking
     ? "Checking…"
@@ -65,8 +75,14 @@ export function ComputerReadiness(props: {
     <div className="computers-tools">
       <div className={good ? "quiet" : undefined}>
         {lines.map((line) => (
-          <WhatToDo key={line.text} line={line} />
+          <WhatToDo
+            key={line.text}
+            line={props.mine ? line : { text: finding(line) }}
+          />
         ))}
+        {needsOwner && (
+          <p>Ask {computer.ownerName} to finish setting up this computer.</p>
+        )}
         {others && <p className="quiet">{others}</p>}
         <p className="quiet" role="status">
           {status}
