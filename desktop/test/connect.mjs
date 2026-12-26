@@ -29,6 +29,7 @@ import {
   serve,
   stop,
   windows,
+  words,
 } from "./app.mjs";
 
 before(prepare);
@@ -45,7 +46,7 @@ async function until(what, check, limit = 45_000) {
   for (const end = Date.now() + limit; Date.now() < end; await pause(50))
     if (check()) return;
   assert.fail(
-    `never happened: ${what}. The runner's log: ${log().join(" | ")}`,
+    `never happened: ${what}. The runner's log: ${log().join(" | ")}. The app says: ${words()}`,
   );
 }
 const none = [{ kind: "status", connected: false }];

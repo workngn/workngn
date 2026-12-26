@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { execFile, execFileSync, spawn } from "node:child_process";
 import {
+  appendFileSync,
   closeSync,
   existsSync,
   mkdirSync,
@@ -92,7 +93,9 @@ export async function stop() {
     quit();
     asked = Date.now();
   }
-  assert.equal(running().length, 0, "the app is still running");
+  const left = running();
+  for (const id of left) process.kill(id, "SIGKILL"); // or everything after it would fail or wait too
+  assert.equal(left.length, 0, `the app is still running. It says: ${words()}`);
   // Otherwise, the next test would count the windows of this app.
   for (let i = 0; i < 100 && seen.windows > 0; i++) await pause(50);
 }
@@ -102,13 +105,21 @@ export function quit() {
     if (running().length) writeFileSync(join(folder, "quit"), "");
     return;
   }
-  for (const id of running())
-    execFileSync("osascript", [
-      "-l",
-      "JavaScript",
-      "-e",
-      `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${id}).terminate`,
-    ]);
+  for (const id of running()) {
+    const answer = execFileSync(
+      "osascript",
+      [
+        "-l",
+        "JavaScript",
+        "-e",
+        `ObjC.import("AppKit"); $.NSRunningApplication.runningApplicationWithProcessIdentifier(${id}).terminate`,
+      ],
+      { encoding: "utf8" },
+    ).trim();
+    // Beside the app's own words. "true" only means that the Mac has sent the request.
+    if (existsSync(said))
+      appendFileSync(said, `the test asked the Mac to quit ${id}: ${answer}\n`);
+  }
 }
 /** Why a test that needs a window to go away can't run now. While the screen is locked, the Mac keeps every window. */
 export const locked = () =>
@@ -147,6 +158,9 @@ export async function open(server, more = {}) {
 }
 // What the app says about problems, which must never be a secret.
 const said = join(folder, "app.log");
+/** The last of it, for a test that fails. */
+export const words = () =>
+  existsSync(said) ? readFileSync(said, "utf8").slice(-2000) : "nothing";
 function start(...words) {
   const out = openSync(said, "a");
   spawn(program, words, {
@@ -292,8 +306,11 @@ export async function prepare() {
 export async function finish() {
   // Nobody can look into a test computer of GitHub afterwards.
   if (pc && existsSync(said)) console.log(readFileSync(said, "utf8"));
+  // If the app didn't quit, the servers and the watcher end all the same. They would keep this program open for ever.
+  const problem = await stop().catch((e) => e);
   await cleanUp();
   stopWatching();
+  if (problem) throw problem;
 }
 export async function cleanUp() {
   await stop();

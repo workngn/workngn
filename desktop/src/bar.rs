@@ -441,6 +441,8 @@ mod mac {
         let ends = computer_ends();
         let yes = agreed.is_some_and(|since| since.elapsed() < Duration::from_secs(5)) || app.state::<Computer>().shown().work.is_empty() || ends;
         updates::leaving(app, yes, ends);
+        // Once, the app was told to quit and nothing followed. The next time, these lines say how far it came.
+        eprintln!("the system asks whether the app may quit: {}, tickets in work: {}, {}", if yes { "yes" } else { "no" }, app.state::<Computer>().shown().work.len(), agreed.map_or("the person hasn't agreed".into(), |since| format!("the person agreed {:?} ago", since.elapsed())));
         if yes {
             return 1;
         }
