@@ -684,7 +684,12 @@ function Row(props: Props & { found: Found; search: Search }) {
         </p>
       )}
       {(message.files ?? []).length > 0 && (
-        <p className="search-text">{fileNames(message)}</p>
+        <p className="search-text">
+          Files:{" "}
+          <Marked
+            pieces={markMatches(fileNames(message), props.search.words)}
+          />
+        </p>
       )}
     </InboxRow>
   );
