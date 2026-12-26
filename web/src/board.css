@@ -1,6 +1,9 @@
 /* The board of a project, and the ticket beside it. The look comes from the design system. This only places its parts. */
-.board-page h1 {
-  margin: 0;
+.board-page {
+  display: grid;
+  gap: var(--w-gap-large);
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
 }
 .board-main {
   display: grid;
@@ -60,6 +63,9 @@
   text-decoration: none;
   cursor: pointer;
 }
+.project-views .view-switch a {
+  font-weight: var(--w-weight-strong);
+}
 .view-switch :is(a, button):hover {
   color: var(--w-text);
 }
@@ -77,11 +83,13 @@
 
 /* The ticket beside the board. It has its own height, and scrolls by itself. */
 .board-beside {
-  display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(20rem, 28rem);
-  gap: 2rem;
+  grid-template-rows: max-content 1fr;
+  column-gap: 2rem;
 }
 .board-beside > .board-ticket {
+  grid-column: 2;
+  grid-row: 1 / span 2;
   position: sticky;
   top: 0;
   width: auto;
@@ -111,7 +119,7 @@
 /* Too narrow for both. The board keeps its place underneath, but nobody can reach it. */
 @media (max-width: 64rem) {
   .board-beside {
-    display: block;
+    grid-template-columns: minmax(0, 1fr);
   }
   .board-beside > .board-ticket {
     position: fixed;
@@ -121,6 +129,7 @@
     margin: 0;
     border: 0;
   }
+  .board-beside > header,
   .board-beside > .board-main,
   .frame:has(.board-ticket) > .sidebar {
     visibility: hidden;

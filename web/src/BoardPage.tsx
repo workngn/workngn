@@ -1,12 +1,14 @@
 import {
   Fragment,
   type ReactNode,
+  type RefObject,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { useOutletContext } from "react-router";
 import { AddTicket } from "./AddTicket";
 import {
   type Columns,
@@ -31,7 +33,6 @@ import {
   ChoiceField,
   DropLine,
   MoveMenu,
-  Note,
   PersonSign,
   Priority,
   SidePanel,
@@ -61,7 +62,6 @@ import { useDragging } from "./useDragging";
 import { useKeyboardMoves } from "./useKeyboardMoves";
 import { useMoves } from "./useMoves";
 import { CardLink, cardOf, useOpenCard } from "./useOpenCard";
-import { ViewSwitch } from "./ViewSwitch";
 import "./board.css";
 
 type Props = TicketPageProps & { forms: NewTickets };
@@ -83,7 +83,8 @@ type OpenProps = Props & { project: Project; home: Channel | undefined };
 
 function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   const { base, api, live } = rest;
-  const address = `${base}/p/${project.id}`;
+  const heading = useOutletContext<RefObject<HTMLHeadingElement | null>>();
+  const open = useOpenCard(`${base}/p/${project.id}/board`, heading);
   const { result, setResult, reload, moreTickets } = useProjectTickets(
     api,
     project,
@@ -93,7 +94,6 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
     setResult((old) =>
       old?.ok ? { ...old, tickets: putTicket(old.tickets, ticket, add) } : old,
     );
-  const open = useOpenCard(`${address}/board`);
   const tickets = result?.ok ? result.tickets : [];
   const [change, asked] = useTicketQuestion(
     api,
@@ -117,16 +117,8 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   );
   const readOnly = home?.archived === true;
   return (
-    <div className={open.id ? "board-page board-beside" : "board-page"}>
+    <>
       <section className="board-main" aria-label="Board">
-        {!open.id && <title>{`${project.name}, board – Workngn`}</title>}
-        <h1 ref={open.heading}>{project.name}</h1>
-        <ViewSwitch address={address} />
-        {readOnly && (
-          <Note>
-            The home channel is archived, so nobody can change these tickets.
-          </Note>
-        )}
         {!result && <Loading />}
         {result && !result.ok && (
           <CantShow title="The board can't be shown" message={result.message} />
@@ -188,7 +180,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
           />
         </TicketPanel>
       )}
-    </div>
+    </>
   );
 }
 

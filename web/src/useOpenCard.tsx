@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useRef } from "react";
 import { Link, useLocation, useMatch, useNavigate } from "react-router";
 import type { RowLinkProps } from "./design";
 import { focusOn } from "./focus";
@@ -27,7 +27,10 @@ export function CardLink({ href, ...rest }: RowLinkProps) {
  * The open ticket is part of the address, so it can be shared. Closing it goes back if it was
  * opened from the board. So the back button of a phone closes it too, and isn't in the way later.
  */
-export function useOpenCard(board: string) {
+export function useOpenCard(
+  board: string,
+  heading: RefObject<HTMLHeadingElement | null>,
+) {
   const id = useMatch(`${board}/t/:ticketId`)?.params.ticketId;
   const { key, search, state } = useLocation();
   const way = useWay();
@@ -46,7 +49,6 @@ export function useOpenCard(board: string) {
   }, [fromBoard, navigate, board, search]);
 
   // However it closes, focus returns to the card, unless the person is already elsewhere.
-  const heading = useRef<HTMLHeadingElement>(null);
   const last = useRef<string>(undefined);
   const panelBody = useCallback(
     (body: HTMLDivElement | null) => {
@@ -65,11 +67,10 @@ export function useOpenCard(board: string) {
       else focusOn(heading.current);
     }
     last.current = undefined;
-  }, [id]);
+  }, [id, heading]);
 
   return {
     id,
-    heading,
     panelBody,
     // Another filter is another address, but nobody opened anything then. See useFilter.
     opened: (state?.opened as string | undefined) ?? key,

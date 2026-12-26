@@ -5,7 +5,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import {
+  Link,
+  useMatch,
+  useNavigate,
+  useOutlet,
+  useParams,
+} from "react-router";
 import { ChannelName } from "./ChannelName";
 import { CreateHead } from "./CreateHead";
 import type { Channel } from "./channels";
@@ -258,7 +264,10 @@ function OpenProject(props: OpenProps) {
   const [settings, setSettings] = useState(() =>
     hasTyped(changes.read(project.id)),
   );
+  const address = `${base}/p/${project.id}`;
   const heading = useRef<HTMLHeadingElement>(null);
+  const board = useOutlet(heading);
+  const beside = useMatch(`${address}/board/t/:ticketId`);
   const settingsRef = useCallback((details: HTMLDetailsElement | null) => {
     if (!details) return;
     return () => {
@@ -271,54 +280,65 @@ function OpenProject(props: OpenProps) {
     </Link>
   );
   return (
-    <div className="projects">
-      <title>{`${project.name} – Workngn`}</title>
-      <h1 ref={heading}>{project.name}</h1>
-      <p className="project-about">
-        Tickets start with {project.prefix}.
-        {homeLink && <> Talk about them in {homeLink}.</>}
-      </p>
-      <div
-        role="status"
-        className={home?.archived ? undefined : "w-hidden-text"}
-      >
-        {home?.archived && (
-          <Note>
-            The home channel is archived, so nobody can change this project or
-            add tickets. Restore {homeLink} to change it.
-          </Note>
+    <div
+      className={
+        beside ? "board-page board-beside" : board ? "board-page" : "projects"
+      }
+    >
+      <header className="projects">
+        {!beside && (
+          <title>{`${project.name}${board ? ", board" : ""} – Workngn`}</title>
         )}
-      </div>
-      <div className="project-views">
-        <ViewSwitch address={`${base}/p/${project.id}`} />
-        {!home?.archived && (
-          <Disclosure
-            ref={settingsRef}
-            name="Project settings"
-            open={settings}
-            onToggle={(event) => setSettings(event.currentTarget.open)}
-          >
-            <ChangeProject
-              project={project}
-              api={api}
-              onSaved={onSaved}
-              changes={changes}
-            />
-            <ProjectLabels
-              api={props.tickets}
-              live={props.live}
-              projectId={project.id}
-            />
-          </Disclosure>
-        )}
-      </div>
-      <ProjectTickets
-        base={base}
-        project={project}
-        api={props.tickets}
-        live={props.live}
-        forms={home?.archived ? undefined : props.newTickets}
-      />
+        <h1 ref={heading}>{project.name}</h1>
+        <p className="project-about">
+          Tickets start with {project.prefix}.
+          {homeLink && <> Talk about them in {homeLink}.</>}
+        </p>
+        <div
+          role="status"
+          className={home?.archived ? undefined : "w-hidden-text"}
+        >
+          {home?.archived && (
+            <Note>
+              The home channel is archived, so nobody can change this project or
+              add tickets. Until someone restores {homeLink}, nobody can change
+              these tickets.
+            </Note>
+          )}
+        </div>
+        <div className="project-views">
+          <ViewSwitch address={address} />
+          {!home?.archived && (
+            <Disclosure
+              ref={settingsRef}
+              name="Project settings"
+              open={settings}
+              onToggle={(event) => setSettings(event.currentTarget.open)}
+            >
+              <ChangeProject
+                project={project}
+                api={api}
+                onSaved={onSaved}
+                changes={changes}
+              />
+              <ProjectLabels
+                api={props.tickets}
+                live={props.live}
+                projectId={project.id}
+              />
+            </Disclosure>
+          )}
+        </div>
+      </header>
+      {board ?? (
+        <ProjectTickets
+          base={base}
+          project={project}
+          api={props.tickets}
+          live={props.live}
+          forms={home?.archived ? undefined : props.newTickets}
+        />
+      )}
     </div>
   );
 }
