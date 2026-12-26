@@ -12,6 +12,7 @@ go=false generated=false web=false browser=false
 builds=false # the finished server and the runner, for each system
 image=false  # the Docker image
 app=false    # the desktop app, for each system
+mac=false    # the desktop app, only for the Mac
 windows=false # the desktop app for Windows, with the attacks on it
 later=false  # the desktop app, but not in a pull request
 checked=false
@@ -23,19 +24,22 @@ while read -r file; do
 	.github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml | .github/CODEOWNERS) ;;
 	.github/workflows/desktop.yml | .github/workflows/codeql.yml) ;;
 	.github/workflows/desktop-windows.yml) windows=true ;;
-	.github/workflows/desktop-mac.yml | .github/workflows/desktop-linux.yml) app=true ;;
+	.github/workflows/desktop-mac.yml) mac=true ;;
+	.github/workflows/desktop-linux.yml) app=true ;;
 	.github/workflows/test-build.yml | .github/test-build.sh) go=true ;; # its tests
 	.github/workflows/rehearsal.yml | scripts/rehearse-server.*) ;; # it starts by hand and once a week
 	.github/workflows/nightly.yml) ;; # each night
 	.github/workflows/canary.yml | .github/canary.sh | .github/beta.sh | .github/channel.sh | .github/workflows/beta.yml | .github/locks.sh | .github/first-start.sh) go=true ;; # each night, and its tests
-	.github/sign-mac.sh | .github/try-sign-mac.sh) go=true app=true ;; # the build of the Mac app tries them
+	.github/sign-mac.sh | .github/try-sign-mac.sh) go=true mac=true ;; # the build of the Mac app tries them
 	.github/workflows/description.yml | .github/workflows/issues.yml) go=true ;; # a Go test looks at their rights
 	scripts/check-description.*) ;; # always checked
 	.github/postgres-news.sh) go=true ;; # its test
 	.github/workflows/postgres.yml | scripts/postgres.sh | cmd/licenses/postgres.txt) go=true later=true ;; # postgres.yml checks them itself, and the Mac app has it inside
 	deploy/workngn.sh) go=true image=true ;; # the image starts it
 	deploy/*) go=true ;;
-	desktop/*.go | desktop/eject.sh) go=true app=true ;; # the second has its test in deploy
+	desktop/eject.sh) go=true mac=true ;; # its test is in deploy
+	desktop/installer.sh | desktop/sign.sh | desktop/sign-parts.sh | desktop/sign-runners.sh | desktop/check-signed.sh | desktop/notarize.sh) mac=true ;; # no other system uses them
+	desktop/*.go) go=true app=true ;;
 	desktop/src/windows.rs | desktop/tauri.windows.conf.json | desktop/test/*.ps1) app=true windows=true ;; # no other system uses them
 	desktop/*) app=true ;;
 	cmd/*_test.go | internal/*_test.go | web/*_test.go) go=true ;; # not part of any program
@@ -59,7 +63,7 @@ while read -r file; do
 	esac
 done
 if $checked && $app; then later=false; fi # the pull request has built it already
-if $checked; then go=false generated=false web=false browser=false builds=false image=false app=false windows=false; fi
+if $checked; then go=false generated=false web=false browser=false builds=false image=false app=false mac=false windows=false; fi
 if $later && [ "${GITHUB_EVENT_NAME:-}" != pull_request ]; then app=true; fi
 echo "go=$go"
 echo "generated=$generated"
@@ -68,4 +72,5 @@ echo "browser=$browser"
 echo "builds=$builds"
 echo "image=$image"
 echo "app=$app"
+echo "mac=$mac"
 echo "windows=$windows"

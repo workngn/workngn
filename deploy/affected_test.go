@@ -101,6 +101,11 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 	for files, jobs := range map[string]string{
 		"desktop/src/main.rs":                          "app",
 		"desktop/src/windows.rs":                       "app windows",
+		"desktop/installer.sh":                         "mac",
+		"desktop/eject.sh":                             "go mac",
+		".github/workflows/desktop-mac.yml":            "mac",
+		".github/workflows/desktop-linux.yml":          "app",
+		"desktop/sign.sh\ndesktop/src/main.rs":         "app mac",
 		"desktop/tauri.windows.conf.json":              "app windows",
 		"desktop/test/install.ps1":                     "app windows",
 		".github/workflows/desktop-windows.yml":        "windows",
@@ -126,6 +131,8 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 		"checked\nscripts/db.sh":               "app",
 		"checked\ndesktop/src/main.rs":         "",
 		"checked\ndesktop/src/windows.rs":      "",
+		"checked\ndesktop/installer.sh":        "",
+		"checked\ngo.mod\ndesktop/sign.sh":     "app",
 		"checked\ninternal/runner/work.go":     "app",
 		"checked\ngo.mod\ndesktop/src/main.rs": "",
 		"checked\ndocs/roadmap.md":             "",
@@ -136,6 +143,37 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 	}
 	if got := affectedIn(t, "schedule", "everything"); got != everyJob {
 		t.Errorf("a night starts only %q", got)
+	}
+}
+
+// A change of these is built only on a Mac, so nothing that builds for another system may use them.
+func TestOnlyTheMacUsesItsScripts(t *testing.T) {
+	names := regexp.MustCompile(`desktop/([\w-]+\.sh)`)
+	text, err := os.ReadFile("../.github/affected.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ours []string
+	for line := range strings.Lines(string(text)) {
+		if strings.Contains(line, "mac=true") {
+			for _, name := range names.FindAllStringSubmatch(line, -1) {
+				ours = append(ours, name[1])
+			}
+		}
+	}
+	if len(ours) < 5 {
+		t.Fatal(ours)
+	}
+	for _, file := range []string{"../.github/workflows/desktop-linux.yml", "../.github/workflows/desktop-windows.yml", "../desktop/tauri.linux.conf.json", "../desktop/tauri.windows.conf.json"} {
+		text, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, name := range ours {
+			if strings.Contains(string(text), "/"+name) {
+				t.Errorf("%s uses %s", file, name)
+			}
+		}
 	}
 }
 
