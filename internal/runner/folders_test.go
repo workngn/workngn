@@ -328,6 +328,7 @@ func TestAFolderThatChanged(t *testing.T) {
 
 // A server that was taken over can only take approvals away. It can't add one, name a folder, or
 // turn the approval of one project into that of another.
+// The public page promises this: the page can take the approval of a folder away, but never give it.
 func TestATakenOverServerGainsNothing(t *testing.T) {
 	t.Parallel()
 	w, project := withFolders(t)

@@ -61,6 +61,7 @@ func (w *world) end(run Run, result Result) {
 	}
 }
 
+// The public page promises this: an agent's start and end stand in the thread.
 func TestAnAgentsLinesInTheThread(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)

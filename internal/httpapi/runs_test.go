@@ -34,7 +34,7 @@ func TestARunFromBeginningToEnd(t *testing.T) {
 	laptop.expect("PUT", runnerFolders, folderList(approvalOne, project, "app"), 200, "")
 	ana.expect("GET", ticket+"/run-preview", "", 200, `"needsFolder":false`)
 	conn := laptop.online(hello)
-	// Without a yes to exactly what would happen, nothing starts and nothing changes.
+	// The public page promises this: without a yes to exactly what would happen, nothing starts and nothing changes.
 	ana.expect("GET", ticket+"/run-preview", "", 200, `"agentName":"Claude"`)
 	bo.expect("GET", ticket+"/run-preview?agentId="+unknownID, "", 403, `"agent_not_allowed"`)
 	yes := ana.yes(ticket)

@@ -234,6 +234,7 @@ test("a line about an agent's run has the agent's sign and leads to the run", ()
   expect(row({ notice: true, text })).not.toContain("w-sign-agent");
 });
 
+// The public page promises this: what an agent writes carries the label "Agent", and it has no photo.
 test("what an agent wrote has its sign, leads to the run and has no links", () => {
   const run = {
     number: 2,
@@ -247,6 +248,8 @@ test("what an agent wrote has its sign, leads to the run and has no links", () =
   const wrote = { author: run.agent, byAgent: true, run, text };
   const seen = (me: string) => row(wrote, { mine: false, me });
   expect(seen("x")).toContain("w-sign-agent");
+  expect(seen("x")).toContain(">Agent<");
+  expect(seen("x")).not.toContain("<img");
   expect(seen("x")).toContain('/p/p1/t/t1#run-2"');
   expect(seen("x")).toContain(text);
   expect(seen("x")).not.toContain('example.com"');

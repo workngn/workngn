@@ -241,6 +241,7 @@ func TestTheAppHearsWhoWorks(t *testing.T) {
 	}
 }
 
+// The public page promises this: stopping keeps the work done so far.
 func TestStoppingAnAgent(t *testing.T) {
 	t.Parallel()
 	for name, end := range map[string]func(q *queue, stop func()){
@@ -251,6 +252,7 @@ func TestStoppingAnAgent(t *testing.T) {
 			t.Parallel()
 			q := &queue{run: oneRun, open: true}
 			w, started := newWorker(t, q, t.TempDir())
+			w.keep = func(string) *api.RunWork { return &api.RunWork{Saved: true, Files: 2} }
 			ctx, stop := context.WithCancel(t.Context())
 			done := make(chan error)
 			go func() { done <- w.work(ctx) }()
@@ -259,6 +261,9 @@ func TestStoppingAnAgent(t *testing.T) {
 			q.until(t, "it says that the run was stopped", func() bool { return len(q.ended) == 1 && q.ended[0].State == api.RunResultStateStopped })
 			stop()
 			<-done
+			if work := q.ended[0].Work; work == nil || !work.Saved || work.Files != 2 {
+				t.Errorf("its work: %+v", work)
+			}
 		})
 	}
 }
@@ -311,6 +316,7 @@ func TestAMessageForAWorkingAgent(t *testing.T) {
 }
 
 // After a crash, a run that has perhaps started is only reported. Nothing else begins before its programs are gone.
+// The public page promises this: a run that was interrupted never starts again by itself.
 func TestACrashNeverStartsARunAgain(t *testing.T) {
 	t.Parallel()
 	folder := t.TempDir()

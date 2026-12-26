@@ -396,6 +396,7 @@ func TestStartIsRefused(t *testing.T) {
 	}
 }
 
+// The public page promises this: an agent works on one ticket at a time, and the oldest one comes first.
 func TestWhatAComputerCanTake(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -462,6 +463,7 @@ func TestWhatAComputerCanTake(t *testing.T) {
 	}
 }
 
+// The public page promises this: everybody who may use an agent can stop it.
 func TestStop(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
@@ -509,6 +511,21 @@ func TestStop(t *testing.T) {
 	}
 	w.forbid(w.ana+" use", false)
 	w.forbid(w.bo+" use", false)
+
+	// Ana may use the agent. She neither started this run nor owns the computer.
+	bos, err := w.start(w.ticket(w.app), w.claude, w.bo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if taken, err := w.runs.Take(t.Context(), w.laptop, w.taking()); err != nil || taken == nil || taken.ID != bos.ID {
+		t.Fatal(taken, err)
+	}
+	if stopped, err := w.stop(t.Context(), w.ana, bos.ID); err != nil || !stopped.Stopping {
+		t.Errorf("someone else who may use it: %+v, %v", stopped, err)
+	}
+	if _, err := w.runs.End(t.Context(), w.laptop, bos.ID, Result{State: Stopped, Reason: "other"}); err != nil {
+		t.Fatal(err)
+	}
 
 	// Taking the agent off the ticket does the same.
 	waits, works := w.waiting(), Run{}

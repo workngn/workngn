@@ -28,6 +28,7 @@ func setLimits(t *testing.T, folder string, now limits) *spending {
 	return s
 }
 
+// The public page promises this: 60 minutes and US$10 for a run and US$50 a day at first, and at most 240, 50 and 200.
 func TestChoosingLimits(t *testing.T) {
 	t.Parallel()
 	w, _ := withRules(t)
