@@ -14,6 +14,8 @@ Whoever creates a workspace owns it. Only owners can invite people, change roles
 2. Choose "Create invite link", and then "Copy link" at once. The link is shown only once.
 3. Send it to the people you want. Anyone who has the link can join as a member.
 
+The invited person sees who made the link and for which workspace. If you opened Workngn at an address that only your own computer reaches, such as `localhost`, the page says so: nobody else could open a link from there.
+
 A link works for up to 7 days. An owner can cancel it sooner. When someone leaves or is removed, all invite links stop working. "Invite links" lists them with their creator and their last day.
 
 ## Members and owners

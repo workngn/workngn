@@ -2918,7 +2918,9 @@ type InvitationList struct {
 
 // InvitedTo defines model for InvitedTo.
 type InvitedTo struct {
-	WorkspaceName string `json:"workspaceName"`
+	// InvitedBy The name of the person who made the link. Missing once they have left the workspace
+	InvitedBy     *string `json:"invitedBy,omitempty"`
+	WorkspaceName string  `json:"workspaceName"`
 }
 
 // KeyState Whether the owner saved an API key for this coding tool on the computer. The key itself never leaves it. Unsupported means that this runner can't keep one there
@@ -5472,7 +5474,7 @@ type ServerInterface interface {
 	// AcceptInvitation Join the workspace. If you already belong to it, nothing changes
 	// (POST /api/v1/invitations/accept)
 	AcceptInvitation(w http.ResponseWriter, r *http.Request)
-	// LookUpInvitation Which workspace is this link for? Works without signing in
+	// LookUpInvitation Which workspace is this link for, and who made it? Works without signing in
 	// (POST /api/v1/invitations/look-up)
 	LookUpInvitation(w http.ResponseWriter, r *http.Request)
 	// GetMe Who is signed in?

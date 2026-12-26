@@ -4,6 +4,7 @@ import {
   createInvitations,
   inviteLink,
   isInviteLink,
+  opensOnlyHere,
 } from "./invitations";
 
 const url = "http://test.local";
@@ -58,6 +59,32 @@ test("looking up a link", async () => {
   expect(await sent()).toBe(
     `POST ${url}/api/v1/invitations/look-up {"code":"ABC"}`,
   );
+});
+
+test("a link says who made it, if the server knows", async () => {
+  const reply = { workspaceName: "Acme", invitedBy: "Bo" };
+  const { api } = setup(200, reply);
+  expect(await api.lookUp("ABC")).toEqual({ kind: "works", ...reply });
+});
+
+test("only an address of this computer itself works for nobody else", () => {
+  for (const own of [
+    "http://localhost:8080",
+    "http://acme.localhost",
+    "http://127.0.0.1:8080",
+    "http://[::1]",
+  ])
+    expect(opensOnlyHere(new URL(own).hostname), own).toBe(true);
+  for (const shared of [
+    "https://chat.example.com",
+    "http://192.168.1.20:8080",
+    "http://10.0.0.4",
+    "http://anas-mac.local:8080",
+    "http://office",
+    "https://localhost.example.com",
+    "http://[fd00::1]",
+  ])
+    expect(opensOnlyHere(new URL(shared).hostname), shared).toBe(false);
 });
 
 test("a link that ended is different from a server that can't be reached", async () => {

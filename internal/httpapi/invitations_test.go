@@ -23,7 +23,7 @@ func TestInvitationJourney(t *testing.T) {
 
 	// Bo is new: a look at the link, then an account and membership in one step.
 	bo := ana.another()
-	bo.expect("POST", "/api/v1/invitations/look-up", `{"code":"`+link.Code+`"}`, 200, `{"workspaceName":"Acme"}`)
+	bo.expect("POST", "/api/v1/invitations/look-up", `{"code":"`+link.Code+`"}`, 200, `{"invitedBy":"Ana","workspaceName":"Acme"}`)
 	bo.expect("POST", "/api/v1/accounts", `{`+boDetails+`}`, 403, `"sign_up_closed"`)
 	bo.expect("POST", "/api/v1/accounts", `{`+boDetails+`,"invitation":""}`, 403, `"sign_up_closed"`)
 	bo.expect("POST", "/api/v1/accounts", `{`+boDetails+`,"invitation":"nope"}`, 404, `"invitation_ended"`)

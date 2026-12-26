@@ -9,7 +9,7 @@ export type InvitationList = { ok: true; invitations: Invitation[] } | Failure;
 export type NewInvitation =
   { ok: true; invitation: Invitation; code: string } | Failure;
 export type LookUp =
-  | { kind: "works"; workspaceName: string }
+  | { kind: "works"; workspaceName: string; invitedBy?: string }
   | { kind: "ended"; message: string }
   | { kind: "problem"; message: string };
 
@@ -19,6 +19,10 @@ export const inviteLink = (origin: string, code: string) =>
 export const codeFromHash = (hash: string) => hash.replace(/^#/, "");
 export const isInviteLink = (page: unknown): page is string =>
   typeof page === "string" && page.startsWith("/join#");
+
+/** Whether an address leads every computer to itself, so nobody else can open a link that starts with it. */
+export const opensOnlyHere = (hostname: string) =>
+  /^((.+\.)?localhost|127(\.\d+){3}|\[::1\])$/.test(hostname);
 
 /** Everything the page can ask about invite links. Nothing here throws. */
 export function createInvitations(
@@ -37,7 +41,11 @@ export function createInvitations(
           { body: { code }, ...limit() },
         );
         if (hasTexts(data, ["workspaceName"]) && data) {
-          return { kind: "works", workspaceName: data.workspaceName };
+          const { workspaceName, invitedBy } = data;
+          // An older server doesn't say who.
+          return typeof invitedBy === "string" && invitedBy
+            ? { kind: "works", workspaceName, invitedBy }
+            : { kind: "works", workspaceName };
         }
         if (isProblem(error) && error.code === "invitation_ended") {
           return { kind: "ended", message: error.message };

@@ -40,18 +40,22 @@ func (s server) CancelInvitation(w http.ResponseWriter, r *http.Request, _, invi
 	w.WriteHeader(http.StatusNoContent)
 }
 
-// LookUpInvitation says which workspace a link is for. People open links before they have an account.
+// LookUpInvitation says which workspace a link is for, and who made it. People open links before they have an account.
 func (s server) LookUpInvitation(w http.ResponseWriter, r *http.Request) {
 	var body api.InvitationCode
 	if !readJSON(w, r, &body) {
 		return
 	}
-	name, err := s.workspaces.LookUp(r.Context(), body.Code)
+	to, err := s.workspaces.LookUp(r.Context(), body.Code)
 	if err != nil {
 		writeProblem(w, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, api.InvitedTo{WorkspaceName: name})
+	reply := api.InvitedTo{WorkspaceName: to.WorkspaceName}
+	if to.InvitedBy != "" {
+		reply.InvitedBy = &to.InvitedBy
+	}
+	writeJSON(w, http.StatusOK, reply)
 }
 
 // AcceptInvitation lets someone who is signed in join.

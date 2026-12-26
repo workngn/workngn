@@ -51,7 +51,7 @@ export function SignIn({ session, onDone, notice }: Props) {
 
 type SignUpProps = Props & {
   firstAccount?: boolean;
-  invitation?: { code: string; workspaceName: string };
+  invitation?: { code: string; workspaceName: string; invitedBy?: string };
   needsCode?: boolean; // for the first account of a server
   linkCode?: string; // the setup code from the link that the server printed
 };
@@ -90,6 +90,9 @@ export function SignUp(props: SignUpProps) {
         </Link>
       }
     >
+      {invitation?.invitedBy && (
+        <InvitedBy name={invitation.invitedBy} to={invitation.workspaceName} />
+      )}
       {!invitation && !props.firstAccount && (
         <p>
           If your team invited you, open its invite link. You can create an
@@ -164,6 +167,12 @@ export function Email({ problemId }: { problemId?: string }) {
     />
   );
 }
+
+export const InvitedBy = (props: { name: string; to: string }) => (
+  <p>
+    {props.name} invited you to {props.to}.
+  </p>
+);
 
 type FormProps<Success> = {
   title: string;
