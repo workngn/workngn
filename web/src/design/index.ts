@@ -28,6 +28,7 @@ export {
   fileWord,
   MessageFiles,
   mostFiles,
+  PictureConnection,
   PictureView,
   pastedFiles,
   pictureBox,

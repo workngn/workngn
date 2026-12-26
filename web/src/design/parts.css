@@ -1922,8 +1922,22 @@ a.w-mention:hover {
   max-width: 100%;
   margin: 0;
 }
-.w-file-picture > a,
-.w-file-tile > a {
+.w-picture-retry {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--w-size-small);
+  cursor: pointer;
+}
+.w-picture-retry > span:first-child {
+  display: block;
+  color: var(--w-link);
+  text-decoration: underline;
+}
+.w-file-picture > :is(a, button),
+.w-file-tile > :is(a, button) {
   display: block;
   width: 100%;
   overflow: hidden;
@@ -1934,7 +1948,7 @@ a.w-mention:hover {
 .w-file-tile {
   width: 100%;
 }
-.w-file-tile > a {
+.w-file-tile > :is(a, button) {
   aspect-ratio: 1;
 }
 .w-file-picture img,
@@ -1999,6 +2013,7 @@ a.w-mention:hover {
 a.w-file-row:hover {
   background: var(--w-soft);
 }
+.w-picture-retry:focus-visible,
 .w-file-picture > a:focus-visible,
 .w-file-tile > a:focus-visible,
 .w-file-row:focus-visible {
