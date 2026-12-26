@@ -203,3 +203,60 @@ test("new replies lead to their thread, on a phone too", {
   await expect(threadsOf(bo).inThread("At noon")).toBeVisible();
   await expect(phones.newReplies).toHaveCount(0);
 });
+
+test("a thread opens at the first of 300 new replies", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await bo.say("Where do we start?");
+  await ana.sees("Where do we start?");
+  await threadsOf(ana).open("Where do we start?");
+  await ana.saveAll(Array.from({ length: 300 }, (_, i) => `Answer ${i + 1}`));
+  await marksOf(bo).newReplies.click();
+  const thread = threadsOf(bo);
+  await expect(thread.inThread("Answer 300")).toBeVisible();
+  await expect(thread.inThread("Answer 1")).toBeInViewport();
+  await expect(thread.panel.getByRole("separator")).toBeInViewport();
+  await expect(thread.inThread("Answer 300")).not.toBeInViewport();
+  await expect(marksOf(bo).newReplies).toBeVisible();
+});
+
+test("the new line leaves a deleted thread starter", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await setFocus(bo.page, false);
+  await ana.say("First question");
+  const thread = threadsOf(ana);
+  await thread.open("First question");
+  await thread.reply("Keep this thread");
+  await expect(thread.inChannel("First question")).toContainText("1 reply");
+  await ana.say("Second question");
+  await bo.sees("Second question");
+  const after = bo.page.locator(".new-line + .message");
+  await expect(after).toContainText("First question");
+  const row = thread.inChannel("First question");
+  await row.hover();
+  await row.getByText("Delete", { exact: true }).click();
+  await ana.button("Delete message").click();
+  await expect(bo.page.getByText("Message deleted")).toBeVisible();
+  await expect(after).toContainText("Second question");
+  await expect(marksOf(bo).newInChannel).toBeVisible();
+});
+
+test("deleting the first loaded message keeps the new line in view", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const marks = marksOf(bo);
+  await marks.leave();
+  await ana.saveAll(Array.from({ length: 50 }, (_, i) => `News ${i + 1}`));
+  await setFocus(bo.page, false);
+  await marks.newInChannel.click();
+  await expect(bo.button("Show earlier messages")).toBeVisible();
+  const after = bo.page.locator(".new-line + .message");
+  await expect(after).toContainText("News 1");
+  const first = ana.message("News 1");
+  await first.hover();
+  await first.getByText("Delete", { exact: true }).click();
+  await ana.button("Delete message").click();
+  await bo.doesNotSee("News 1");
+  await expect(after).toContainText("News 2");
+  await expect(marks.newInChannel).toBeVisible();
+});

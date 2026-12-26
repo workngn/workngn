@@ -202,3 +202,19 @@ test("the text that Ana reads stays still in a thread", {
     anas.inThread("Lunch?").getByRole("button", { name: "👍 Bo" }),
   );
 });
+
+test("ten messages arrive while Ana reads far above", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await bo.saveAll(numbered(bo, 1, 45));
+  await ana.sees("Bo 45");
+  const channel = ana.page.locator(".channel");
+  await read(channel, ana.page.locator("html"), "Bo 10");
+  await expectStill(
+    channel,
+    "Bo 10",
+    "ten messages",
+    () => bo.saveAll(numbered(bo, 46, 55)),
+    ana.message("Bo 55"),
+  );
+  await expect(ana.message("Bo 55")).not.toBeInViewport();
+});

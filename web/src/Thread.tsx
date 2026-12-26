@@ -90,6 +90,7 @@ export function ThreadMessages(props: Props) {
     place: source.place,
     me: accountId,
     history: thread,
+    linked: Boolean(props.goTo),
     hasGap: rest.hasGap,
     loading: rest.loading,
     problem: rest.problem,
