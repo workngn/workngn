@@ -73,6 +73,7 @@ import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useOpen } from "./useOpen";
+import { personChoices } from "./whoToName";
 import "./search.css";
 
 /** The field at the top of the menu. It opens the page of the search. */
@@ -265,7 +266,7 @@ export function SearchPage(props: Props) {
               name="person"
               all="Anyone"
               chosen={fields.person}
-              choices={people?.ok ? people.members : []}
+              choices={people?.ok ? personChoices(people.members) : []}
             />
             <Choice
               label="Where"
@@ -340,7 +341,7 @@ function Choice(props: {
   name: string;
   all: string;
   chosen: string;
-  choices: { id: string; name: string }[];
+  choices: { id: string; name: string; note?: string }[];
 }) {
   const { chosen, choices } = props;
   // The list may still be loading, or no longer have what the address says.
@@ -359,9 +360,9 @@ function Choice(props: {
           Not in this list
         </option>
       )}
-      {choices.map(({ id, name }) => (
+      {choices.map(({ id, name, note }) => (
         <option key={id} value={id}>
-          {name}
+          {[name, note].filter(Boolean).join(", ")}
         </option>
       ))}
     </ChoiceField>
@@ -414,6 +415,8 @@ function Results(
     () =>
       live.subscribe((news) => {
         const everything = news.kind === "reload" || news.kind === "channels";
+        if (news.kind === "members" && found?.ok)
+          messageCountToLoad.current = found.results.length;
         if (everything || refreshMessages(search, news, found)) reload();
         if (everything || news.kind === "tickets") reloadTickets();
         if (news.kind === "deleted") leaveResult(news.messageId);

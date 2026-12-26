@@ -3,6 +3,7 @@ import { AskFirst } from "./AskFirst";
 import type { Channel } from "./channels";
 import {
   ChoiceField,
+  type Choosable,
   FindRows,
   Note,
   PersonSign,
@@ -24,6 +25,7 @@ import {
 } from "./people";
 import { matchingPeople, personWords } from "./personList";
 import { useAnswer } from "./useAnswer";
+import { personChoices } from "./whoToName";
 import "./ChannelPeople.css";
 
 type Props = {
@@ -92,7 +94,7 @@ export function ChannelPeople(props: Props) {
       accountId={accountId}
       owner={props.owner}
       people={here.people}
-      addable={whoCanBeAdded(all.members, here.people)}
+      addable={personChoices(whoCanBeAdded(all.members, here.people))}
       whomToAsk={askOwner(all.members)}
       message={message}
       api={api}
@@ -123,7 +125,7 @@ export type PanelProps = {
   accountId: string;
   owner: boolean;
   people: Somebody[];
-  addable: Somebody[];
+  addable: Choosable[];
   /** For what only an owner of the workspace can do. */
   whomToAsk: string;
   /** What the person just did. */
@@ -288,7 +290,7 @@ function AddForm({ channel, addable, api, onAdded, onFocusLost }: AddProps) {
         <option value="">Choose a person</option>
         {addable.map((one) => (
           <option key={one.id} value={one.id}>
-            {one.name}
+            {[one.name, one.note].filter(Boolean).join(", ")}
           </option>
         ))}
       </ChoiceField>

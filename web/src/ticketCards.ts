@@ -64,4 +64,5 @@ export function createTicketCards(
 export const isSameTicket = (a: Ticket, b: Ticket) =>
   a.id === b.id &&
   a.version === b.version &&
-  a.assignee?.name === b.assignee?.name;
+  a.assignee?.name === b.assignee?.name &&
+  a.assignee?.left === b.assignee?.left;

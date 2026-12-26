@@ -2,6 +2,7 @@ import { createContext } from "react";
 import type { AgentsToAsk } from "./askingAgents";
 import type { Channel } from "./channels";
 import type { Choosable } from "./design";
+import type { Live } from "./live";
 import type { MemberList, Person } from "./members";
 import type { PeopleList, Somebody } from "./people";
 
@@ -15,7 +16,10 @@ export type Nameable = {
 };
 /** Whom people can name in a channel or conversation. Missing if the server doesn't answer. */
 export type WhoToName = (channelId: string) => Promise<Nameable | undefined>;
-export const WhoToNameContext = createContext<WhoToName>(async () => undefined);
+export const WhoToNameContext = createContext<{
+  whoToName: WhoToName;
+  live?: Live;
+}>({ whoToName: async () => undefined });
 
 type Options = {
   me: string;
@@ -45,12 +49,7 @@ export function createWhoToName(options: Options): WhoToName {
       if (here && !here.has(id)) outside.push({ id, name: person.name });
       else people.push(person);
     }
-    const noteFor = personNotes(people);
-    const offered: Choosable[] = people.map((person) => {
-      const { id, name } = person;
-      const note = noteFor(person);
-      return note ? { id, name, note } : { id, name };
-    });
+    const offered = personChoices(people);
     const askable = agents?.agents ?? [];
     const agentNote = agentNotes(askable);
     for (const agent of askable) {
@@ -91,8 +90,33 @@ const joined = (person: Person) =>
 
 export function personNotes(people: Person[]) {
   const shared = sharedNames(people);
-  return (person: Person) =>
-    shared.has(plain(person.name)) ? joined(person) : undefined;
+  const notes = new Map<string, string>();
+  const dates = new Map<string, Person>();
+  const withTime = (person: Person) =>
+    `${joined(person)} at ${new Date(person.joinedAt).toLocaleTimeString()}`;
+  for (const person of people) {
+    const name = plain(person.name);
+    if (!shared.has(name)) continue;
+    const note = joined(person);
+    const first = dates.get(name + note);
+    if (first) {
+      notes.set(first.id, withTime(first));
+      notes.set(person.id, withTime(person));
+    } else {
+      dates.set(name + note, person);
+      notes.set(person.id, note);
+    }
+  }
+  return (person: Person) => notes.get(person.id);
+}
+
+export function personChoices(people: Person[]): Choosable[] {
+  const noteFor = personNotes(people);
+  return people.map((person) => {
+    const { id, name } = person;
+    const note = noteFor(person);
+    return note ? { id, name, note } : { id, name };
+  });
 }
 
 type NamedAgent = { id: string; name: string; ownerName: string };

@@ -78,7 +78,8 @@ export function LinkSection(props: Props) {
     () =>
       live.subscribe((news) => {
         // A linked ticket can be in any project.
-        if (["tickets", "channels", "reload"].includes(news.kind)) reload();
+        if (["tickets", "channels", "members", "reload"].includes(news.kind))
+          reload();
       }),
     [live, reload],
   );
