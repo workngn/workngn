@@ -4295,6 +4295,14 @@ export interface components {
             needsFolder: boolean;
             blockedBy?: components["schemas"]["RunBlockers"];
             text: components["schemas"]["AgentText"];
+            leaves?: components["schemas"]["RunLeft"];
+        };
+        /** @description The newest result of the ticket, if the run would begin without it. Missing if there is none, if someone accepted it, or if the run goes on with it */
+        RunLeft: {
+            agentName: string;
+            branch: string;
+            /** @description The number of the run that made it */
+            run: number;
         };
         /** @description The open tickets that block a run's ticket, so that it waits. Missing if there are none */
         RunBlockers: {

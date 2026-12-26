@@ -20,6 +20,15 @@ export function startWords(preview: Preview, ticket: string): string {
   return `${where}, ${limitWords(preview, ticket)}`;
 }
 
+/** Which work it begins without. Empty if there is none. */
+export function leavesWords({ agentName, leaves }: Preview): string {
+  if (!leaves) return "";
+  const whose =
+    leaves.agentName === agentName ? "its own changes" : "the changes";
+  const by = leaves.agentName === agentName ? "" : ` of ${leaves.agentName}`;
+  return `${agentName} starts from the beginning, without ${whose}${by} from run ${leaves.run}. They stay on the branch ${leaves.branch}, but once ${agentName} has finished, only the new result can be accepted.`;
+}
+
 /** The same before it goes on with its earlier work. The question itself stands above. */
 export function goOnWords(preview: Preview, ticket: string): string {
   const { ownerName, computerName } = preview;

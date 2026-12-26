@@ -133,9 +133,13 @@ func (s server) PreviewTicketRun(w http.ResponseWriter, r *http.Request, _, tick
 	if offer.PrivateChannel != "" {
 		private = &offer.PrivateChannel
 	}
+	var leaves *api.RunLeft
+	if left := offer.Leaves; left != nil {
+		leaves = &api.RunLeft{AgentName: left.AgentName, Branch: left.Branch, Run: left.Number}
+	}
 	writeJSON(w, http.StatusOK, api.RunPreview{
-		WorkspaceChannel: private,
-		AgentName:        offer.AgentName, OwnerName: offer.OwnerName, ComputerName: offer.ComputerName, Channel: channelOf(offer.RunnerVersion), NeedsFolder: offer.NeedsFolder, BlockedBy: blockersToAPI(offer.Blocked), Text: agentText(offer.Gets),
+		WorkspaceChannel: private, Leaves: leaves,
+		AgentName: offer.AgentName, OwnerName: offer.OwnerName, ComputerName: offer.ComputerName, Channel: channelOf(offer.RunnerVersion), NeedsFolder: offer.NeedsFolder, BlockedBy: blockersToAPI(offer.Blocked), Text: agentText(offer.Gets),
 		Start: start,
 	})
 }
