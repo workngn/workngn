@@ -17,8 +17,11 @@ Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space 
 | Shift+Enter, in a message        | Start a new line                                                                                              |
 | Escape                           | Close a window or the buttons of a message                                                                    |
 | Arrow keys, on the board         | Go from card to card                                                                                          |
+| Home or End, on a card           | Go to the first or last card shown in the column, or move a card you picked up there                           |
 | Enter, on a card                 | Open the ticket, or put down a card you picked up                                                             |
 | Space, on a card                 | Pick it up unless the home channel is archived. Move with the arrows. Space or Enter drops it. Escape cancels |
+
+When you change columns or press Home or End, a screen reader says the column and your place in it. After Enter opens a ticket, Tab to "Previous ticket" or "Next ticket" to stay in that column. Escape closes the panel and returns to the last card you read.
 
 On a phone or tablet used by touch alone, Return starts a new line in a message, reply or edit. Tap Send to send a message or reply, or Save changes to finish an edit. If the list of names is open, Return picks the highlighted name.
 

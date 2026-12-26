@@ -69,13 +69,14 @@ export function useKeyboardMoves(props: Props) {
     if (event.target !== event.currentTarget) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     const { key } = event;
+    const move = key.startsWith("Arrow") || key === "Home" || key === "End";
     if (held && (key === " " || key === "Enter")) {
       setPicked(undefined);
       drop(id, held.spot);
     } else if (held && key === "Escape") {
       cancel();
       focus(id, findCard(columns, id)?.status);
-    } else if (held && key.startsWith("Arrow")) {
+    } else if (held && move) {
       const spot = step(visible(shown, id), id, key);
       if (spot) {
         setPicked({ id, spot });
@@ -91,10 +92,14 @@ export function useKeyboardMoves(props: Props) {
       );
     } else if (key === "Enter") {
       open(id);
-    } else if (key.startsWith("Arrow")) {
+    } else if (move) {
       const cards = visible(columns, id);
       const next = neighbour(cards, id, key);
-      if (next) focus(next, findCard(cards, next)?.status);
+      if (next) {
+        if (key === "ArrowUp" || key === "ArrowDown") say("");
+        else say(`${whereIs(columns, next)}.`);
+        focus(next, findCard(cards, next)?.status);
+      }
     } else {
       return;
     }

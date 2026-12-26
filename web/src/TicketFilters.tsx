@@ -43,7 +43,14 @@ export function useFilter(labels: TicketLabel[] | undefined) {
     // Filtering is no step to go back to. An open ticket stays as it is, see useOpenCard.
     navigate(
       { search: address.toString() },
-      { replace: true, state: { opened: state?.opened ?? key } },
+      {
+        replace: true,
+        state: {
+          opened: state?.opened ?? key,
+          ticketList: state?.ticketList,
+          direction: state?.direction,
+        },
+      },
     );
   }
   return [chosen?.before === key ? chosen.filter : filter, change] as const;
