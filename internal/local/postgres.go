@@ -40,15 +40,21 @@ type Database struct {
 	program *exec.Cmd
 }
 
+// CheckPrograms says whether this folder has a Postgres. Ask before Open: once our folder is there, agents have to
+// stay away from it, and some don't work any more.
+func CheckPrograms(programs string) error {
+	for _, name := range []string{"postgres", "initdb", "pg_dump", "pg_restore"} { // the last two are for backups
+		if _, err := os.Stat(filepath.Join(programs, "bin", name)); err != nil {
+			return fmt.Errorf("there is no Postgres in %s: %w", programs, err)
+		}
+	}
+	return nil
+}
+
 // StartDatabase starts the Postgres in the folder programs, which has a folder bin. It makes the database if
 // there is none, and first ends a Postgres that an earlier start left running.
 func (p *Place) StartDatabase(ctx context.Context, programs string) (*Database, error) {
 	postgres, initdb := filepath.Join(programs, "bin", "postgres"), filepath.Join(programs, "bin", "initdb")
-	for _, name := range []string{"postgres", "initdb", "pg_dump", "pg_restore"} { // the last two are for backups
-		if _, err := os.Stat(filepath.Join(programs, "bin", name)); err != nil {
-			return nil, fmt.Errorf("there is no Postgres in %s: %w", programs, err)
-		}
-	}
 	data, run := p.path("data"), p.path("run")
 	if len(filepath.Join(run, socketFile)) > socketLimit {
 		return nil, fmt.Errorf("the path of the folder is too long for Postgres: %s", p.Folder)
@@ -77,7 +83,7 @@ func (p *Place) StartDatabase(ctx context.Context, programs string) (*Database, 
 			return d, nil
 		}
 		// The rest of a killed Postgres can hold its memory for another moment.
-		if !errors.Is(err, errEnded) || try == 3 || ctx.Err() != nil {
+		if fault, ok := errors.AsType[*Fault](err); !ok || fault.Reason != "crashed" || try == 3 || ctx.Err() != nil {
 			return nil, err
 		}
 		pause(ctx, time.Second)
@@ -88,7 +94,7 @@ func (p *Place) StartDatabase(ctx context.Context, programs string) (*Database, 
 // is cut off, its initdb can go on for a while, but it never gets in the way of the next one.
 func (p *Place) makeData(ctx context.Context, initdb, data string) error {
 	if p.space() < firstSpace {
-		return fmt.Errorf("the first start needs %d MB on the disk. Make space, then start again", firstSpace>>20)
+		return &Fault{"diskFull", fmt.Sprintf("the first start needs %d MB on the disk. Make space, then start again", firstSpace>>20)}
 	}
 	half, err := os.MkdirTemp(p.Folder, "data.new-")
 	if err != nil {
@@ -138,7 +144,7 @@ func quoteGlob(path string) string {
 func checkVersion(ctx context.Context, postgres, data string) error {
 	made, err := os.ReadFile(filepath.Join(data, "PG_VERSION"))
 	if err != nil {
-		return fmt.Errorf("the database isn't whole. Nothing was changed: %w", err)
+		return broken("the database isn't whole. Nothing was changed: %v", err)
 	}
 	said, err := exec.CommandContext(ctx, postgres, "--version").Output() // postgres (PostgreSQL) 19.0
 	if err != nil {
@@ -147,9 +153,19 @@ func checkVersion(ctx context.Context, postgres, data string) error {
 	words := strings.Fields(string(said))
 	was := strings.TrimSpace(string(made))
 	if len(words) < 3 || !strings.HasPrefix(words[2]+".", was+".") {
-		return fmt.Errorf("the database was made with Postgres %s, and this is %s. Nothing was changed. Use a Workngn with Postgres %s", was, strings.TrimSpace(string(said)), was)
+		reason := "error"
+		if len(words) > 2 && mainNumber(was) > mainNumber(words[2]) {
+			reason = "tooNew"
+		}
+		return &Fault{reason, fmt.Sprintf("the database was made with Postgres %s, and this is %s. Nothing was changed. Use a Workngn with Postgres %s", was, strings.TrimSpace(string(said)), was)}
 	}
 	return nil
+}
+
+func mainNumber(version string) int {
+	before, _, _ := strings.Cut(version, ".")
+	number, _ := strconv.Atoi(before)
+	return number
 }
 
 // endOld ends the Postgres of a start that was killed. Its lock file names a number, but after a restart of the
@@ -229,8 +245,6 @@ func end(ctx context.Context, pid int, ended func() bool) error {
 	return fmt.Errorf("the old Postgres (%d) doesn't stop. Restart the computer, then start again", pid)
 }
 
-var errEnded = errors.New("Postgres ended by itself")
-
 func (p *Place) start(ctx context.Context, postgres, data, run string) (*Database, error) {
 	log, err := p.openLog()
 	if err != nil {
@@ -295,7 +309,7 @@ func (d *Database) prepare(ctx context.Context) (err error) {
 			return d.place.reason("look into the database", err)
 		}
 		if left {
-			return fmt.Errorf("the database %s is missing, but another one from an update is there. Nothing was changed. Your backups are in %s", user, d.place.path("backups"))
+			return broken("the database %s is missing, but another one from an update is there. Nothing was changed. Your backups are in %s", user, d.place.path("backups"))
 		}
 		if _, err := conn.Exec(limit, "CREATE DATABASE "+user); err != nil {
 			return d.place.reason("make the database", err)
@@ -312,7 +326,7 @@ func (d *Database) Why() error {
 	if log, err := os.ReadFile(d.place.path("postgres.log")); err == nil && noMemory(log[min(d.before, int64(len(log))):]) {
 		return errMemory
 	}
-	return fmt.Errorf("%w. Its log is %s", errEnded, d.place.path("postgres.log"))
+	return &Fault{"crashed", "Postgres ended by itself. Its log is " + d.place.path("postgres.log")}
 }
 
 // Stop returns when Postgres has saved everything and ended.

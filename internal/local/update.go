@@ -181,7 +181,7 @@ func (d *Database) enoughSpace(ctx context.Context) error {
 	}
 	need += spareSpace
 	if free := d.place.space(); free < uint64(need) {
-		return fmt.Errorf("this needs %d MB of free space on the disk, and %d MB are missing. Make space, then start again", need>>20, (uint64(need)-free)>>20+1)
+		return &Fault{"diskFull", fmt.Sprintf("this needs %d MB of free space on the disk, and %d MB are missing. Make space, then start again", need>>20, (uint64(need)-free)>>20+1)}
 	}
 	return nil
 }

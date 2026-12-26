@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log/slog"
 	"net"
 	"os"
 	"path/filepath"
@@ -23,9 +24,25 @@ const (
 	littleSpace = 20 << 20  // with less, a full disk is the likely reason why Postgres ended
 )
 
+// Fault is an error that the desktop app tells apart by its reason. The words are for people.
+type Fault struct{ Reason, Text string }
+
+func (f *Fault) Error() string { return f.Text }
+
+// broken is only for a folder that something is wrong with: the app then says that the data is damaged.
+func broken(text string, values ...any) error { return &Fault{"broken", fmt.Sprintf(text, values...)} }
+
+// Runs is the error if a Workngn already serves this folder.
+type Runs struct{ Address string }
+
+func (r *Runs) Error() string { return "Workngn already runs on this computer. Open " + r.Address }
+
+// ErrBusy means that an earlier start isn't ready yet, or still saves.
+var ErrBusy = &Fault{"busy", "Workngn already starts on this computer, or still saves. Wait a moment, then try again"}
+
 var errMemory = errors.New("this computer has no shared memory left for another database. Databases that crashed can have used it up. Restart the computer, then start again")
 
-var errFull = errors.New("the disk is full. Make space on it, then start again. Everything that was saved is still there")
+var errFull = &Fault{"diskFull", "the disk is full. Make space on it, then start again. Everything that was saved is still there"}
 
 // Place is the folder, held by this start until Close.
 type Place struct {
@@ -47,7 +64,7 @@ func Open(folder string, port int, may func() (done func(), err error)) (*Place,
 	if isNew {
 		for _, name := range names { // only a start that was cut off leaves these alone
 			if name.Name() != "lock" && !strings.HasPrefix(name.Name(), "port.new") {
-				return nil, fmt.Errorf("the folder %s has no file \"port\", but other files. Nothing was changed. Move them away, or restore the whole folder", folder)
+				return nil, broken("the folder %s has no file \"port\", but other files. Nothing was changed. Move them away, or restore the whole folder", folder)
 			}
 		}
 		done, err := may()
@@ -68,19 +85,34 @@ func Open(folder string, port int, may func() (done func(), err error)) (*Place,
 		return nil, err
 	}
 	p := &Place{Folder: folder, Port: port}
-	if p.unlock, err = Lock(p.path("lock")); errors.Is(err, ErrBusy) {
-		if p.checkPort() == nil {
-			return nil, fmt.Errorf("Workngn already runs on this computer. Open %s", p.Address())
+	if p.unlock, err = Lock(p.path("lock")); errors.Is(err, ErrLocked) {
+		if state, _ := os.ReadFile(p.path("lock")); string(state) == serves {
+			return nil, &Runs{p.Address()}
 		}
-		return nil, errors.New("Workngn already starts on this computer. Wait a moment")
+		return nil, ErrBusy
 	} else if err != nil {
 		return nil, fmt.Errorf("can't write to the folder of this Workngn: %w", err)
 	}
+	p.Serves(false) // a start that was killed may have left it
 	if err := p.takePort(); err != nil {
 		p.Close()
 		return nil, err
 	}
 	return p, nil
+}
+
+const serves = "serves"
+
+// Serves notes whether the page answers. Another start reads it, and must not ask at the port instead: once we
+// stop, any program could answer there.
+func (p *Place) Serves(yes bool) {
+	text := ""
+	if yes {
+		text = serves
+	}
+	if err := os.WriteFile(p.path("lock"), []byte(text), 0o600); err != nil {
+		slog.Warn("another start won't see that this one runs", "error", err)
+	}
 }
 
 // Close lets another start take the folder.
@@ -110,7 +142,7 @@ func (p *Place) checkPort() error {
 		return err
 	}
 	if strings.TrimSpace(string(text)) != strconv.Itoa(p.Port) {
-		return fmt.Errorf("the file %s must hold the number %d. Nothing was changed", p.path("port"), p.Port)
+		return broken("the file %s must hold the number %d. Nothing was changed", p.path("port"), p.Port)
 	}
 	return nil
 }
@@ -122,7 +154,7 @@ func (p *Place) takePort() error {
 		return err
 	}
 	if !p.listen() { // never another one: agents would reach that
-		return fmt.Errorf("another program uses port %d, which this Workngn needs. End that program, then start again", p.Port)
+		return &Fault{"portsTaken", fmt.Sprintf("another program uses port %d, which this Workngn needs. End that program, then start again", p.Port)}
 	}
 	if isNew {
 		return p.write("port", strconv.Itoa(p.Port)+"\n")
@@ -151,7 +183,7 @@ func (p *Place) KeyFile() (string, error) {
 	path := p.path("secrets-key")
 	if info, err := os.Lstat(path); err == nil {
 		if !info.Mode().IsRegular() {
-			return "", fmt.Errorf("%s must be a file. Nothing was changed", path)
+			return "", broken("%s must be a file. Nothing was changed", path)
 		}
 		if info.Mode().Perm()&0o077 != 0 { // a copy from elsewhere can be open for others
 			if err := os.Chmod(path, 0o600); err != nil {
@@ -180,6 +212,14 @@ func (p *Place) write(name, text string) error {
 		return p.reason("save a file", err)
 	}
 	return syncFolder(p.Folder)
+}
+
+// Full returns an error if hardly anything fits on the disk any more.
+func (p *Place) Full() error {
+	if p.space() < littleSpace {
+		return errFull
+	}
+	return nil
 }
 
 // reason says in plain words that the disk is full, if that is why something failed.

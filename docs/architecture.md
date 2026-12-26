@@ -648,7 +648,7 @@ The tabs of a browser share the same session cookies. So when Bo signs out and C
 
 ## Workngn on one computer
 
-`server local POSTGRES-FOLDER` runs everything for the person at this Mac: the server, the page and a Postgres of its own. The folder has Postgres's programs in `bin`. The command prints the address, and on a new Workngn the link for the first account. Ctrl+C stops all of it. **It isn't ready for real use:** there is no download with a Postgres in it, and the desktop app doesn't call it yet.
+`server local POSTGRES-FOLDER` runs everything for the person at this Mac: the server, the page and a Postgres of its own. The folder has Postgres's programs in `bin`. The command prints the address, and on a new Workngn the link for the first account. Ctrl+C stops all of it. **It isn't ready for real use:** there is no download with a Postgres in it, and the desktop app doesn't call it yet. How the app will talk to it stands [below](#how-the-desktop-app-talks-to-the-server-on-the-same-computer).
 
 [local.go](../internal/local/local.go) looks after the folder, and [postgres.go](../internal/local/postgres.go) after the database. [local.go](../cmd/server/local.go) of the server puts both together. The version of the program says which app it belongs to:
 
@@ -663,7 +663,7 @@ None opens, moves or updates the data of another one. If another program has the
 | In the folder | What it is |
 |---|---|
 | `port` | The port of the page. It's there before everything else. With the port of another app in it, nothing starts |
-| `lock` | Held while it runs. A second start sees that, names the address and ends |
+| `lock` | Held while it runs. It says `serves` while the page answers. A second start reads that, names the address and ends. It never asks at the port, because another program can have it while the first one still saves |
 | `secrets-key` | Encrypts keys in the database. Without it, people enter them again |
 | `data`, `postgres.log` | The database and its log |
 | `run` | The socket file, the only way to the database. It has no port |
@@ -690,6 +690,28 @@ A Workngn in which nobody has an account yet, or a version that changes nothing 
 **The way back:** an older version refuses the changed database, and names the command `server local-back POSTGRES-FOLDER`. Run with the older version, it saves what is there now, and then brings back the backup from before the update, in the same way as above. What people wrote since the update is only in the backup that it just made, which the newer version can open. Uploaded files stay in their folder all the time, and missing ones come back from the backup. `secrets-key` is in no backup, but it stays in the folder.
 
 The tests in [local_test.go](../cmd/server/local_test.go) kill the real program at several moments, and those in [update_test.go](../internal/local/update_test.go) cut off an update. They need Postgres in the `PATH`, or its folder in `TEST_LOCAL_POSTGRES`.
+
+### How the desktop app talks to the server on the same computer
+
+The app starts `server local --app POSTGRES-FOLDER`. As with [the runner](#how-the-desktop-app-talks-to-the-runner), both write one JSON object on each line, and ignore kinds and fields that they don't know. The code is in [local_app.go](../cmd/server/local_app.go).
+
+| From the command | Meaning |
+|---|---|
+| `starting` | At once. If a command from before still saves, this one waits for it by itself, for up to 2 minutes |
+| `updating` | This version first saves a backup and changes the data of an earlier one. With much data, that takes minutes |
+| `ready` | The page answers at `address`. `account` is `none`, `name` (one that has only a name) or `password` |
+| `signIn` | `link` signs the person in, once and within a minute |
+| `nameAgain`, `signInFailed` | `text` for people. The app can ask again |
+| `passwordNeeded` | No account belongs to this computer. People sign in on the page |
+| `running`, a last line | Another command serves already, at `address`. The app opens it and never stops it |
+| `stopping` | At once, also if the database crashes. From now on, nobody of ours answers at `address`, so the app closes the page. Saving can take over a minute, so the app must not end the command by force |
+| `ended`, otherwise the last line | `reason`, and `text` for people |
+
+- **To the command:** `{"kind":"signIn","name":"Ana"}`, without a name if there is an account, and `{"kind":"stop"}`. A line longer than 8 KB doesn't count.
+- **If the app is gone**, also after a crash, the pipe closes. That counts as `stop`. No other program holds an end of the pipe, so if the command is killed, the app notices at once too.
+- **Why it ended:** `stopped`, `diskFull`, `noRights`, `portsTaken`, `agentsWork` (only at a first start), `busy`, `tooNew`, `crashed` (the database ended by itself, and the next start repairs it), `broken` (something is wrong with the folder) or `error`. If the output closes without a last line, the command was killed, and the next start repairs what is left.
+- **An update that fails** ends with `diskFull` or `error`, and the text says that nothing was changed. The way back to an older version isn't in these lines yet.
+- **The link is a secret.** It goes only through this pipe. Logs go to the error output, and nobody is told the setup code.
 
 ## If a part of the page breaks
 
