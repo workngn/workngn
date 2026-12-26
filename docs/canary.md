@@ -1,6 +1,6 @@
 # Try Workngn Canary
 
-**Workngn Canary is the newest code, made by itself up to four times a day.** It's for people who want to see what is new, and tell us what doesn't work. For your team's real work, wait for a finished version.
+**Workngn Canary is new code that has passed our checks, made by itself up to four times a day.** It's for people who want to see what is new, and tell us what doesn't work. For your team's real work, wait for a finished version.
 
 If there is one, it's under [Releases](https://github.com/workngn/workngn/releases), marked "Pre-release". The app is for a Mac with macOS 14 or newer.
 
@@ -14,7 +14,7 @@ If there is one, it's under [Releases](https://github.com/workngn/workngn/releas
 
 ## Start the server
 
-You need [Docker](https://docs.docker.com/engine/install/) with its Compose plugin, and [Git](https://git-scm.com/downloads). On Linux, put `sudo` in front of every `docker` command. Replace `canary-812` with the one that you want to try.
+You need [Docker](https://docs.docker.com/engine/install/) with its Compose plugin, and [Git](https://git-scm.com/downloads). On Linux, put `sudo` in front of each `docker` command if your account needs it. Run the server on the Mac that has the app. Replace `canary-812` with the one that you want to try.
 
 1. Get its code into a folder of its own:
 
@@ -44,7 +44,7 @@ You need [Docker](https://docs.docker.com/engine/install/) with its Compose plug
    docker compose logs server
    ```
 
-If it doesn't start, [Your own server](own-server.md#if-it-doesnt-start) helps.
+If it doesn't start, [Your own server](own-server.md#if-it-doesnt-start) helps. **Where it says `workngn_database`, write `workngn-canary_database`.** The other name is the data of your other Workngn.
 
 ## Install the app
 
@@ -72,7 +72,7 @@ The app doesn't update itself yet, so you do both by hand, in the folder `workng
 
 3. Quit the app, download the new one, and replace the old one in "Applications".
 
-Only the newest ten canaries stay on GitHub. To go back to an older one, keep its app, and [restore the backup](own-server.md#restore) that you made with it.
+Only the newest ten canaries stay on GitHub. To go back to an older one, keep its app, check out its code again, and [restore the backup](own-server.md#restore) that you made with it. **In those commands, write `workngn-canary_database` and `workngn-canary_files`,** or you delete the data of your other Workngn. What you wrote since the backup is lost.
 
 ## Tell us what doesn't work
 
@@ -87,4 +87,4 @@ docker compose down --volumes
 docker image rm workngn-canary
 ```
 
-Then delete the folder, and "Workngn Canary" from "Applications". Your other Workngn stays as it is.
+Then delete the folder, which also has your backups, and "Workngn Canary" from "Applications". The app's settings stay on the Mac. Your other Workngn stays as it is.
