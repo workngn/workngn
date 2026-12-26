@@ -26,6 +26,7 @@ export default defineConfig({
     { name: "chromium", use: { browserName: "chromium" } },
     { name: "webkit", use: { browserName: "webkit" }, grep: /@webkit/ },
     { name: "webkit-all", use: { browserName: "webkit" } },
+    { name: "firefox", use: { browserName: "firefox" } },
   ],
   // One page for each worker, because each passes its requests on to another server.
   webServer: Array.from({ length: workers }, (_, worker) => {

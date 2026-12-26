@@ -378,10 +378,9 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   }
 });
 
-test("Ana allows a command on her computer once, and the agent goes on by itself", async ({
-  open,
-  newRunner,
-}) => {
+test("Ana allows a command on her computer once, and the agent goes on by itself", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
   const { ana } = await startTeam(open);
   const laptop = newRunner();
   await startClaude(ana, laptop, async () => {

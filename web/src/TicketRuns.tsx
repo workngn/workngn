@@ -176,7 +176,10 @@ export function TicketRuns(props: Props) {
   const loaded = result !== undefined;
   // biome-ignore lint/correctness/useExhaustiveDependencies: a second click on the same link leads there again
   useEffect(() => {
-    if (loaded) linked.current?.focus();
+    if (!loaded) return;
+    linked.current?.focus({ preventScroll: true });
+    // Firefox doesn't scroll by itself if a little of the run is in view already.
+    linked.current?.scrollIntoView({ block: "nearest" });
   }, [loaded, visit]);
   const list = useRef<HTMLOListElement>(null);
   const news = useStateNews(

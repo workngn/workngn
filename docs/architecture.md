@@ -954,7 +954,7 @@ Every browser test runs in Chromium. The desktop app draws our pages with WebKit
 - **Leave it out** if the test is about our own logic, such as a late answer, a wrong code or who may do something.
 - **To move with the keyboard,** press `tabKey(page)` from [keys.ts](../web/e2e/keys.ts) and not "Tab". On a Mac, WebKit skips links and buttons without Option.
 
-GitHub runs only Chromium. `E2E_PROJECTS` chooses the browsers: `scripts/e2e.sh` has the normal choice, and `.github/workflows/check.yml` sets its own. To try every test in WebKit, run `E2E_PROJECTS=webkit-all scripts/e2e.sh`.
+GitHub runs only Chromium. `E2E_PROJECTS` chooses the browsers: `scripts/e2e.sh` has the normal choice, and `.github/workflows/check.yml` sets its own. To try every test in WebKit, run `E2E_PROJECTS=webkit-all scripts/e2e.sh`. `E2E_PROJECTS=firefox` runs them in Firefox, which no check does by itself.
 
 ## Three rules
 
