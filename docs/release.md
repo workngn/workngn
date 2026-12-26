@@ -105,6 +105,8 @@ To try the newest code in the real app, without tools and without a version. "Te
 | `on` | It's built, signed and started once. Then it waits in a hidden draft |
 | `public` | The same, and everybody sees it at once |
 
+**For Windows,** the same run builds an installer that nobody has signed. It lies beside the run for 14 days, and isn't part of the release. The same counts for a beta.
+
 **To stop it,** set the word to `off`. A run that has already begun goes on, so also cancel it under [Actions](https://github.com/workngn/workngn/actions/workflows/canary.yml), and then delete it there. It still knows the old word, and somebody could run its last jobs again.
 
 **To take a bad one back:** `gh release delete canary-812 --cleanup-tag --repo workngn/workngn` deletes it with its tag. Whoever has it keeps it. Repair the fault on `main`, and the next canary has a higher number.

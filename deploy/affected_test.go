@@ -195,6 +195,38 @@ func TestWindowsIsBuiltOnce(t *testing.T) {
 	}
 }
 
+// Nobody gets Workngn Beta or Workngn Canary for Windows yet, because it isn't signed. So both workflows only build it: no other
+// job waits for it or takes its file, and a fault there stops nothing.
+func TestWindowsIsOnlyBuiltForAChannel(t *testing.T) {
+	for _, name := range []string{"canary", "beta"} {
+		text, err := os.ReadFile("../.github/workflows/" + name + ".yml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		all := string(text)
+		_, job, _ := strings.Cut(all, "\n  windows:\n")
+		job, _, _ = strings.Cut(job, "\n\n")
+		for _, want := range []string{"    permissions:\n      contents: read\n    uses: ./.github/workflows/desktop-windows.yml\n", "      commit: ${{ needs.number.outputs.commit }}\n", "      may-fail: true"} {
+			if !strings.Contains(job, want) {
+				t.Errorf("%s.yml doesn't build the app for Windows with %q", name, want)
+			}
+		}
+		if found := regexp.MustCompile(`needs:.*windows|needs\.windows`).FindString(all); found != "" {
+			t.Errorf("in %s.yml, a job waits for Windows: %s", name, found)
+		}
+		downloads := strings.Split(all, "uses: actions/download-artifact@")[1:]
+		if len(downloads) == 0 {
+			t.Fatalf("%s.yml takes no files at all", name)
+		}
+		for _, one := range downloads {
+			one, _, _ = strings.Cut(one, "\n      - ")
+			if !regexp.MustCompile(`(?m)^          (name|pattern): `).MatchString(one) || strings.Contains(one, "windows") || regexp.MustCompile(`pattern: "?(app-)?\*`).MatchString(one) {
+				t.Errorf("a job of %s.yml could take the installer for Windows: %s", name, one)
+			}
+		}
+	}
+}
+
 // What a program is made of must start its build. A pull request may leave out only the app.
 func TestNoBuildIsLeftOut(t *testing.T) {
 	needs := func(file string, jobs ...string) {

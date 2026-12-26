@@ -47,9 +47,6 @@ if [[ $(uname) == MINGW* ]]; then
   # Git Bash would turn everything here that looks like a path into one of Windows.
   export MSYS2_ENV_CONV_EXCL="WORKNGN_TEST_FOLDER;CARGO_ENCODED_RUSTFLAGS"
 fi
-if [ -n "$exe" ] && [ -n "$channel" ]; then
-  echo "$app can't be built for Windows yet. Its installer, links and data aren't kept apart from Workngn there."; exit 1
-fi
 command -v go >/dev/null || PATH=$PATH:$HOME/.local/toolchains/go/bin
 runner() {
   local more=
@@ -172,8 +169,17 @@ app | installer)
   if [ -n "$exe" ]; then
     # Unsigned, so Windows warns people before they open it. Tauri checks what it downloads for this.
     rm -rf "$CARGO_TARGET_DIR"/release/bundle
-    nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis --config "{$numbered}" -- --locked
-    clean "$CARGO_TARGET_DIR"/release/workngn.exe "$CARGO_TARGET_DIR"/release/workbench-runner.exe
+    bundle=
+    if [ -n "$channel" ]; then
+      # The installer takes its folder, its entry in the registry and the one in the start menu from the app's name.
+      bundle=",\"bundle\":{$bundled,\"shortDescription\":\"$app\",\"windows\":{\"nsis\":{\"installerIcon\":\"icons/$from/icon.ico\"}}}"
+      bundle+=",\"plugins\":{\"deep-link\":{\"desktop\":{\"schemes\":[\"$program\"]}}}"
+    fi
+    nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis --config "{$numbered$bundle}" -- --locked
+    clean "$CARGO_TARGET_DIR/release/$program.exe" "$CARGO_TARGET_DIR/release/$runner.exe"
+    if [ -n "$channel" ]; then
+      for package in "$CARGO_TARGET_DIR"/release/bundle/nsis/*-setup.exe; do mv "$package" "${package/"$app"/${app// /-}}"; done # as for Linux
+    fi
     exit
   fi
   mac="\"signingIdentity\":\"$name\""

@@ -132,12 +132,14 @@ They are three apps from the same code, and can stand beside each other. **The e
 | The runner's folder, with the computer's key, copies and limits | `workbench-runner` | `workbench-runner-beta` | `workbench-runner-canary` |
 | The runner's program | `workbench-runner` | `workbench-runner-beta` | `workbench-runner-canary` |
 | Installer for the Mac | `Workngn-…` | `Workngn-Beta-…` | `Workngn-Canary-…` |
+| Installer for Windows | `Workngn_…` | `Workngn-Beta_…` | `Workngn-Canary_…` |
+| Its folder on Windows, in `%LOCALAPPDATA%` | `Workngn` | `Workngn Beta` | `Workngn Canary` |
 | Asks for updates at `workngn.ai` | `/desktop/updates.json` | `/desktop/beta/updates.json` | `/desktop/canary/updates.json` |
 
 - **Each is a computer of its own** for the server, with limits of its own. An agent's work in one doesn't count in the other.
 - **The test build of a pull request is a fourth app,** for example `Workngn Pull Request 549` from `0.1.0-pull.549`. Its windows and its menu show that name. It has its own identifier, links (`workngn-pull://`) and runner, and never touches the data of the others: [On one computer](architecture.md#workngn-on-one-computer). Two pull requests share the settings of the app and the runner, but neither what people wrote nor what the page remembers of it. It looks like Workngn Canary in the Dock, and never updates itself. Only the workflow "Test build" makes one: [Test builds](release.md#test-builds).
 - **No agent reaches the folders of any of them.** Every build protects all four: `internal/runner/keyplaces`.
-- **The number for the system:** Apple gets `100.812` as the number of the build of `0.1.0-canary.812`. It only grows: `0.2.0-beta.1` is `200.1`. In the package for Debian, `-` becomes `~`, because `0.1.0-beta.1` would count as newer than `0.1.0` there.
+- **The number for the system:** Apple gets `100.812` as the number of the build of `0.1.0-canary.812`. It only grows: `0.2.0-beta.1` is `200.1`. In the package for Debian, `-` becomes `~`, because `0.1.0-beta.1` would count as newer than `0.1.0` there. Windows gets the whole version as text, which its list of apps shows. The number that Windows keeps for programs has room for digits and points only, so it's `0.1.0.0` for all of them.
 
 ## On this computer
 
@@ -211,7 +213,8 @@ The installer is for Windows 10 and 11 on x64. It installs the app only for the 
 - **Every server has a folder of its own** for its sign-in, in `%LOCALAPPDATA%\ai.workngn.desktop\servers\`. The settings are in `%APPDATA%\ai.workngn.desktop\`.
 - **The job "Desktop app for Windows"** on GitHub builds the installer, looks into it, installs it, lets the installed app open a server and a link to another website, removes it, and runs the tests. It runs for each change of the app and every night, and somebody can start it by hand under "Actions". The tests take long, so a pull request runs them only if it changes what Windows alone uses. The installer and a picture of the app then wait beside the run for 14 days. A release doesn't have the Windows app yet.
 - **To build or check it yourself,** you need Git Bash, Go, Node, Rust 1.101.0 and Microsoft's C++ Build Tools. `desktop/check.sh` shows its windows there, so run it on a computer that nobody uses.
-- **Only Workngn itself can be built for Windows.** `build.sh` refuses Workngn Beta and Workngn Canary there, because nothing keeps their installers, links and data apart from Workngn's yet.
+- **Workngn Beta and Workngn Canary** are built in the same way, and [stand beside Workngn](#workngn-workngn-beta-and-workngn-canary). `canary.yml` and `beta.yml` start the same job for theirs. Nobody gets that installer yet: it isn't signed, so it only waits beside the run, and a fault in this job doesn't hold up the canary or the beta.
+- **When the job runs the tests,** it builds a second app and keeps it installed and open the whole time: Workngn Canary, or Workngn Beta beside a canary. `test/install.ps1` checks that each link opens only its own app, and that installing and removing one leaves the other as it was.
 - **It isn't signed.** Windows says "Windows protected your PC", and the person must choose "More info" and "Run anyway". Where Smart App Control is on, or in some companies, they can't open it at all.
 - **Tried so far:** the code was checked against Windows' own interfaces on another system. Only the job on GitHub starts the app on a real Windows. By hand, nobody has tried the windows for files, the notifications, the shortcut, the icon beside the clock, or how it all looks.
 
