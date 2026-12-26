@@ -6,8 +6,8 @@ import (
 	"os/exec"
 )
 
-// ErrBusy means that another program has the lock.
-var ErrBusy = errors.New("another program has the lock")
+// ErrLocked means that another program has the lock.
+var ErrLocked = errors.New("another program has the lock")
 
 var errWindows = errors.New("this doesn't work on Windows yet")
 

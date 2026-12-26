@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"net"
 	"os"
@@ -29,8 +30,8 @@ import (
 // The tests kill the whole program, so they start it as a program of its own: this one, with a folder and a port in these
 // settings.
 const (
-	localFolder, localPort = "TEST_LOCAL_FOLDER", "TEST_LOCAL_PORT"
-	localBack              = "TEST_LOCAL_BACK" // it only brings back what was there before an update
+	localFolder, localPort, localAsApp = "TEST_LOCAL_FOLDER", "TEST_LOCAL_PORT", "TEST_LOCAL_APP"
+	localBack                          = "TEST_LOCAL_BACK" // it only brings back what was there before an update
 )
 
 func TestMain(m *testing.M) {
@@ -48,7 +49,19 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	if err := startLocal(ctx, keyplaces.Place{Folder: folder, Port: port}, os.Getenv("TEST_LOCAL_POSTGRES"), noAgents(keyplaces.Runners(filepath.Dir(folder))), os.Stdout); err != nil {
+	work := func(ctx context.Context, app *localApp) error {
+		return startLocal(ctx, keyplaces.Place{Folder: folder, Port: port}, os.Getenv("TEST_LOCAL_POSTGRES"), noAgents(keyplaces.Runners(filepath.Dir(folder))), app, os.Stdout)
+	}
+	if os.Getenv(localAsApp) != "" {
+		app := newLocalApp(os.Stdin, os.Stdout)
+		os.Stdout = os.Stderr
+		signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
+		if app.run(ctx, func(ctx context.Context) error { return work(ctx, app) }) != nil {
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
+	if err := work(ctx, nil); err != nil {
 		fmt.Println("error:", err)
 		os.Exit(1)
 	}
@@ -107,6 +120,11 @@ type started struct {
 
 func begin(t *testing.T, folder string, more ...string) *started {
 	t.Helper()
+	return beginWith(t, folder, func(program *exec.Cmd) { program.Env = append(program.Env, more...) })
+}
+
+func beginWith(t *testing.T, folder string, change func(*exec.Cmd)) *started {
+	t.Helper()
 	s := &started{t, folder, exec.Command(os.Args[0]), "", make(chan struct{})}
 	out, err := os.Create(filepath.Join(filepath.Dir(folder), fmt.Sprint("said-", time.Now().UnixNano())))
 	if err != nil {
@@ -122,8 +140,8 @@ func begin(t *testing.T, folder string, more ...string) *started {
 		port = fmt.Append(nil, free.Addr().(*net.TCPAddr).Port)
 	}
 	s.program.Env = append(os.Environ(), localFolder+"="+folder, localPort+"="+strings.TrimSpace(string(port)), "TEST_LOCAL_POSTGRES="+postgresFolder(t), "PGPORT=1", "PGUSER=nobody")
-	s.program.Env = append(s.program.Env, more...)
 	s.program.Stdout, s.program.Stderr = out, out
+	change(s.program)
 	if err := s.program.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -444,6 +462,18 @@ func TestLocalLeavesOtherProgramsAlone(t *testing.T) {
 	}
 }
 
+func inDatabase(t *testing.T, folder, sql string, values ...any) {
+	t.Helper()
+	conn, err := pgx.Connect(t.Context(), "host='"+strings.ReplaceAll(folder, "'", `\'`)+"/run' port=5432 user=workngn dbname=workngn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = conn.Exec(t.Context(), sql, values...)
+	if err := errors.Join(err, conn.Close(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+}
+
 // The tests of internal/local go through a whole update. This is what the command says around it.
 func TestLocalNamesTheWayBack(t *testing.T) {
 	t.Parallel()
@@ -458,14 +488,7 @@ func TestLocalNamesTheWayBack(t *testing.T) {
 	folder = aFolder(t)
 	first := begin(t, folder)
 	first.ready()
-	conn, err := pgx.Connect(t.Context(), "host='"+strings.ReplaceAll(folder, "'", `\'`)+"/run' port=5432 user=workngn dbname=workngn")
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = conn.Exec(t.Context(), "INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)", database.Latest()+1)
-	if err := errors.Join(err, conn.Close(t.Context())); err != nil {
-		t.Fatal(err)
-	}
+	inDatabase(t, folder, "INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)", database.Latest()+1)
 	first.end(os.Interrupt)
 	older := begin(t, folder)
 	if code := older.end(); code != 1 || !strings.Contains(older.output(), "a newer version of this program") || !strings.Contains(older.output(), "server local-back \"/") {
@@ -474,6 +497,15 @@ func TestLocalNamesTheWayBack(t *testing.T) {
 	back := begin(t, folder, localBack+"=1")
 	if code := back.end(); code != 1 || !strings.Contains(back.output(), "there is no backup in") {
 		t.Errorf("going back without a backup: %d %s", code, back.output())
+	}
+}
+
+// Our folder closes this computer for some agents. So it isn't made for nothing.
+func TestLocalWithoutPostgres(t *testing.T) {
+	folder := aHome(t)
+	err := startLocal(t.Context(), keyplaces.Place{Folder: folder, Port: 1}, t.TempDir(), noAgents(nil), nil, io.Discard)
+	if _, there := os.Stat(folder); err == nil || !strings.Contains(err.Error(), "there is no Postgres in") || !errors.Is(there, fs.ErrNotExist) {
+		t.Errorf("%v, %v", err, there)
 	}
 }
 

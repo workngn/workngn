@@ -13,8 +13,8 @@ import (
 	"time"
 )
 
-// ErrBusy means that another program has the lock.
-var ErrBusy = errors.New("another program has the lock")
+// ErrLocked means that another program has the lock.
+var ErrLocked = errors.New("another program has the lock")
 
 // Lock takes a lock that the system releases when this program ends, however that happens.
 func Lock(path string) (unlock func(), err error) {
@@ -25,7 +25,7 @@ func Lock(path string) (unlock func(), err error) {
 	if err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		file.Close()
 		if errors.Is(err, syscall.EWOULDBLOCK) {
-			return nil, ErrBusy
+			return nil, ErrLocked
 		}
 		return nil, err
 	}

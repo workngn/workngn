@@ -44,7 +44,7 @@ import (
 )
 
 const (
-	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key|local POSTGRES-FOLDER|local-back POSTGRES-FOLDER\n" +
+	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key|local [--app] POSTGRES-FOLDER|local-back POSTGRES-FOLDER\n" +
 		"  server backup > backup.tar\n  server restore < backup.tar"
 	newKey      = "new-secrets-key"
 	headerLimit = 10 * time.Second // for a visitor to send the start of a request
@@ -73,6 +73,14 @@ func main() {
 
 // run does the work and returns the exit code: 0 for success, 1 for a failure, 2 for wrong use.
 func run(ctx context.Context, args []string, lookup func(string) (string, bool), out io.Writer) int {
+	if len(args) == 3 && args[0] == "local" && args[1] == "--app" {
+		lines := os.Stdout
+		os.Stdout = os.Stderr // so that nothing else can get into the lines
+		if localForApp(ctx, args[2], os.Stdin, lines) != nil {
+			return 1
+		}
+		return 0
+	}
 	if len(args) == 0 || len(args) != 1+arguments[args[0]] {
 		fmt.Fprintln(out, usage)
 		return 2
@@ -97,7 +105,7 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	case "check-backup": // it needs no settings
 		return fail(checkBackup(out))
 	case "local", "local-back": // they make their own settings
-		return fail(onThisComputer(ctx, args[1], args[0] == "local-back", out))
+		return fail(onThisComputer(ctx, args[1], args[0] == "local-back", nil, out))
 	case newKey:
 		fmt.Fprintln(out, secrets.NewKey().Reveal()) // it needs no settings
 		return 0
@@ -241,11 +249,11 @@ func serve(ctx context.Context, settings config.Config, out io.Writer) error {
 		}
 		return fmt.Errorf("can't listen on LISTEN_ADDR: %s. Use an address of this computer, like 127.0.0.1:8080", reason)
 	}
-	return serveOn(ctx, listener, settings, out)
+	return serveOn(ctx, listener, settings, func(people *accounts.Service) error { return announce(ctx, people, listener, settings, out) })
 }
 
 // serveOn also closes the listener.
-func serveOn(ctx context.Context, listener net.Listener, settings config.Config, out io.Writer) error {
+func serveOn(ctx context.Context, listener net.Listener, settings config.Config, begin func(*accounts.Service) error) error {
 	defer listener.Close()
 	folder, err := openFolder(settings)
 	if err != nil {
@@ -270,14 +278,8 @@ func serveOn(ctx context.Context, listener net.Listener, settings config.Config,
 	httpapi.LoadOwnState(log, pool)
 	people, places := accounts.New(pool, settings.OpenSignUp), workspaces.New(pool, log)
 	defer people.StopMail() // before the database closes, which waits for everyone who uses it
-	setupCode, err := people.RequireSetupCode(ctx)
-	if err != nil {
+	if err := begin(people); err != nil {
 		return err
-	}
-	fmt.Fprintf(out, "Listening on http://%s\n", listener.Addr())
-	if setupCode != "" {
-		fmt.Fprintln(out, "Nobody has an account yet. Open this link to create the first one:", accounts.SetupLink(pageAddress(settings.PublicURL, listener.Addr()), setupCode))
-		fmt.Fprintln(out, "If the page asks for it, this is the code. Setup code for the first person:", setupCode)
 	}
 	if settings.Mail.Server != "" {
 		people.SetUpMail(mail.New(settings.Mail), settings.PublicURL)
@@ -310,6 +312,20 @@ func serveOn(ctx context.Context, listener net.Listener, settings config.Config,
 	}
 	// People were told that an email is coming, so send those before the database closes.
 	return serveUntilStopped(ctx, listener, handler, log, people.Wait)
+}
+
+// announce says where the page is, and on a new server how the first person gets in.
+func announce(ctx context.Context, people *accounts.Service, listener net.Listener, settings config.Config, out io.Writer) error {
+	setupCode, err := people.RequireSetupCode(ctx)
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Listening on http://%s\n", listener.Addr())
+	if setupCode != "" {
+		fmt.Fprintln(out, "Nobody has an account yet. Open this link to create the first one:", accounts.SetupLink(pageAddress(settings.PublicURL, listener.Addr()), setupCode))
+		fmt.Fprintln(out, "If the page asks for it, this is the code. Setup code for the first person:", setupCode)
+	}
+	return nil
 }
 
 // pageAddress is where people open the page. Without PUBLIC_URL, only this computer is known to reach it.

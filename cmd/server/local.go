@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"syscall"
 
+	"workbench/internal/accounts"
 	"workbench/internal/buildinfo"
 	"workbench/internal/config"
 	data "workbench/internal/database"
@@ -21,8 +23,8 @@ import (
 )
 
 // onThisComputer runs Workngn for the person at this computer, with a Postgres of its own, until ctx ends. With back,
-// it only brings back the data from before the last update.
-func onThisComputer(ctx context.Context, programs string, back bool, out io.Writer) error {
+// it only brings back the data from before the last update. app is nil if they started it in a terminal.
+func onThisComputer(ctx context.Context, programs string, back bool, app *localApp, out io.Writer) error {
 	if runtime.GOOS != "darwin" {
 		return errors.New("this works only on a Mac so far. On other computers, use compose.yaml: docs/own-server.md says how")
 	}
@@ -39,7 +41,7 @@ func onThisComputer(ctx context.Context, programs string, back bool, out io.Writ
 	if back {
 		return backLocal(ctx, at, programs, out)
 	}
-	return startLocal(ctx, at, programs, noAgents(keyplaces.Runners(settings)), out)
+	return startLocal(ctx, at, programs, noAgents(keyplaces.Runners(settings)), app, out)
 }
 
 // noAgents makes sure that no agent works while the folder is made. An agent that started before that wouldn't
@@ -59,8 +61,8 @@ func noAgents(runners []string) func() (func(), error) {
 			unlock, err := local.Lock(filepath.Join(runner, "lock"))
 			if err != nil {
 				done()
-				if errors.Is(err, local.ErrBusy) {
-					err = errors.New("this computer is connected to a Workngn, and agents may work on it. For the first start, quit the Workngn app or the runner, also Workngn Beta and Workngn Canary. You can open them again right afterwards")
+				if errors.Is(err, local.ErrLocked) {
+					err = &local.Fault{Reason: "agentsWork", Text: "this computer is connected to a Workngn, and agents may work on it. For the first start, quit the Workngn app or the runner, also Workngn Beta and Workngn Canary. You can open them again right afterwards"}
 				}
 				return nil, err
 			}
@@ -70,8 +72,8 @@ func noAgents(runners []string) func() (func(), error) {
 	}
 }
 
-func startLocal(ctx context.Context, at keyplaces.Place, programs string, may func() (func(), error), out io.Writer) error {
-	return withDatabase(ctx, at, programs, may, out, func(ctx context.Context, place *local.Place, database *local.Database) error {
+func startLocal(ctx context.Context, at keyplaces.Place, programs string, may func() (func(), error), app *localApp, out io.Writer) error {
+	return withDatabase(ctx, at, programs, may, app, out, func(ctx context.Context, place *local.Place, database *local.Database) error {
 		key, err := place.KeyFile()
 		if err != nil {
 			return err
@@ -84,24 +86,38 @@ func startLocal(ctx context.Context, at keyplaces.Place, programs string, may fu
 		if err != nil {
 			return err
 		}
-		if err := database.Update(ctx, out); errors.Is(err, data.ErrNewer) {
+		app.updates(ctx, database.Address)
+		if err := database.Update(ctx, out); err != nil && ctx.Err() != nil {
+			return ctx.Err() // somebody stopped it. Nothing was changed, and the next start begins again
+		} else if errors.Is(err, data.ErrNewer) && app == nil {
 			return fmt.Errorf("%w. To go back to how it was before the update, run: server local-back %q", err, programs)
 		} else if err != nil {
 			return err
 		}
-		return serveOn(ctx, place.Listener, settings, out)
+		return serveOn(ctx, place.Listener, settings, func(people *accounts.Service) (err error) {
+			if app != nil {
+				err = app.serve(ctx, people, place.Address())
+			} else {
+				err = announce(ctx, people, place.Listener, settings, out)
+			}
+			if err == nil {
+				place.Serves(true)
+				context.AfterFunc(ctx, func() { place.Serves(false) })
+			}
+			return err
+		})
 	})
 }
 
 func backLocal(ctx context.Context, at keyplaces.Place, programs string, out io.Writer) error {
 	none := func() (func(), error) { return nil, errors.New("there is no Workngn on this computer yet") }
-	return withDatabase(ctx, at, programs, none, out, func(ctx context.Context, _ *local.Place, database *local.Database) error {
+	return withDatabase(ctx, at, programs, none, nil, out, func(ctx context.Context, _ *local.Place, database *local.Database) error {
 		return database.GoBack(ctx, out)
 	})
 }
 
 // withDatabase holds the folder of one app and runs its Postgres while do works. If Postgres ends, do has to stop.
-func withDatabase(ctx context.Context, at keyplaces.Place, programs string, may func() (func(), error), out io.Writer, do func(context.Context, *local.Place, *local.Database) error) (err error) {
+func withDatabase(ctx context.Context, at keyplaces.Place, programs string, may func() (func(), error), app *localApp, out io.Writer, do func(context.Context, *local.Place, *local.Database) error) (err error) {
 	programs, err = filepath.Abs(programs)
 	if err != nil {
 		return err
@@ -125,7 +141,10 @@ func withDatabase(ctx context.Context, at keyplaces.Place, programs string, may 
 		}
 	}()
 
-	place, err := local.Open(at.Folder, at.Port, may)
+	if err := local.CheckPrograms(programs); err != nil {
+		return err
+	}
+	place, err := app.open(ctx, func() (*local.Place, error) { return local.Open(at.Folder, at.Port, may) })
 	if err != nil {
 		return err
 	}
@@ -152,6 +171,9 @@ func withDatabase(ctx context.Context, at keyplaces.Place, programs string, may 
 	case <-database.Ended:
 		return database.Why()
 	default:
-		return err
 	}
+	if err != nil && asked.Err() == nil && reasonOf(err) != "diskFull" { // that one says more already
+		return cmp.Or(place.Full(), err)
+	}
+	return err
 }
