@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"workbench/internal/runner/relay"
 	"workbench/internal/runner/tool"
 )
 
@@ -27,7 +28,7 @@ const lastRequest = 5 * time.Second
 // we know that it has our model and our rules, and nothing has cost anything.
 type language struct {
 	job   work
-	relay *relay
+	relay *relay.Relay
 
 	mu      sync.Mutex
 	session string // empty until the agent works
@@ -137,9 +138,9 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 	over, ended := make(chan struct{}), make(chan struct{})
 	go func() {
 		select {
-		case <-l.relay.full:
+		case <-l.relay.Full:
 			to.TooMuch()
-		case <-l.relay.broken:
+		case <-l.relay.Broken:
 			select {
 			case <-ended: // it has said how it went, and needs no more requests
 			default:
@@ -154,12 +155,12 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		if seen.Ended {
 			wait = lastRequest
 		}
-		if l.relay.isBroken() && seen.Wrong == "" && !good {
+		if l.relay.IsBroken() && seen.Wrong == "" && !good {
 			seen.Ended, seen.Why, seen.Result = true, tool.WithError, "The runner's connection between OpenCode and the AI service broke."
 		}
-		l.relay.close(wait)
-		cost, known, answered := l.relay.sum()
-		seen.Did, seen.How, seen.Free, seen.Worked = t.did, tool.Unknown, job.service.free, answered
+		l.relay.Close(wait)
+		cost, known, answered := l.relay.Sum()
+		seen.Did, seen.How, seen.Free, seen.Worked = t.did, tool.Unknown, job.service.Free, answered
 		if seen.Cost = cost; known {
 			seen.How, seen.Spent = tool.Estimated, cost
 			if job.GoesOn {
@@ -255,7 +256,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 				wrong(why)
 				return
 			}
-			seen.Model, seen.Turns, begun = job.service.model, 1, true
+			seen.Model, seen.Turns, begun = job.service.Model, 1, true
 			l.mu.Lock()
 			l.session = session
 			l.mu.Unlock()
@@ -272,7 +273,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			tell(t.said())
 			seen.Ended = true
 			switch {
-			case l.relay.isFull() && (m.Error != nil || got.Why != "end_turn"):
+			case l.relay.IsFull() && (m.Error != nil || got.Why != "end_turn"):
 				seen.Why = tool.CostLimit
 			case m.Error != nil:
 				seen.Result, seen.Why = m.Error.Message, m.Error.why()

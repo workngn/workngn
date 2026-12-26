@@ -1,4 +1,5 @@
-package opencode
+// Package relay stands between a coding tool and an AI service, so that the tool never has the key.
+package relay
 
 import (
 	"bufio"
@@ -23,14 +24,14 @@ import (
 	"workbench/internal/runner/tool"
 )
 
-// relay stands between OpenCode and the AI service, only while one run works. OpenCode gets its address and a
+// Relay stands between a coding tool and the AI service, only while one run works. The tool gets its address and a
 // random word instead of the key. So no command of the agent ever has the key, and we count what each request
 // costs. OpenCode itself says that only after a turn, and not always.
-type relay struct {
-	service service
+type Relay struct {
+	service Service
 	key     func() string // nil for a model on this computer
 	limit   prices.Money
-	word    string // OpenCode shows it instead of a key
+	Word    string // the coding tool shows it instead of a key
 
 	listener net.Listener
 	server   *http.Server
@@ -38,8 +39,8 @@ type relay struct {
 	working  context.Context // ends with the run
 	stop     context.CancelFunc
 	turn     chan struct{} // one request at a time. Otherwise several could pass the limit together
-	full     chan struct{} // closed when the limit is reached
-	broken   chan struct{} // closed when it stops listening before anybody has closed it
+	Full     chan struct{} // closed when the limit is reached
+	Broken   chan struct{} // closed when it stops listening before anybody has closed it
 
 	mu       sync.Mutex
 	spent    prices.Money
@@ -48,6 +49,11 @@ type relay struct {
 	answered bool         // the model said something
 	over     bool         // no request goes out any more
 }
+
+// LongestAnswer is in tokens. Commands of the agent are held to it too.
+const LongestAnswer = 20_000
+
+type table = map[string]any
 
 const (
 	mostAsked = 32 << 20                // bytes of one request, with its pictures
@@ -59,20 +65,20 @@ const (
 // patience is for somebody who doesn't read the answer, because the others wait for their turn. Tests make it short.
 var patience = 10 * time.Second
 
-// host is where the relay listens. On Linux, the sandbox has its own local network, and only its proxy leads
+// Host is where the relay listens. On Linux, the sandbox has its own local network, and only its proxy leads
 // out. Programs don't use a proxy for 127.0.0.1, so there it's another address that is just as local.
-func host() string {
+func Host() string {
 	if runtime.GOOS == "linux" {
 		return "127.0.0.2"
 	}
 	return "127.0.0.1"
 }
 
-// startRelay takes requests from this listener, and closes it.
-func startRelay(listener net.Listener, to service, key func() string, budget float64) *relay {
-	r := &relay{
-		service: to, key: key, limit: prices.Money(budget * float64(prices.Dollar)), word: rand.Text() + rand.Text(),
-		listener: listener, turn: make(chan struct{}, 1), full: make(chan struct{}), broken: make(chan struct{}),
+// Start takes requests from this listener, and closes it.
+func Start(listener net.Listener, to Service, key func() string, budget float64) *Relay {
+	r := &Relay{
+		service: to, key: key, limit: prices.Money(budget * float64(prices.Dollar)), Word: rand.Text() + rand.Text(),
+		listener: listener, turn: make(chan struct{}, 1), Full: make(chan struct{}), Broken: make(chan struct{}),
 		client: &http.Client{
 			// Without a proxy, and it never follows to another address, because that one would get the key.
 			Transport:     &http.Transport{DialContext: (&net.Dialer{Timeout: 30 * time.Second}).DialContext, TLSHandshakeTimeout: 30 * time.Second, DisableCompression: true, ForceAttemptHTTP2: true},
@@ -83,19 +89,19 @@ func startRelay(listener net.Listener, to service, key func() string, budget flo
 	r.server = &http.Server{Handler: r, ReadHeaderTimeout: 30 * time.Second, MaxHeaderBytes: 64 << 10}
 	go func() { // it tries again by itself after problems that can pass
 		if err := r.server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
-			close(r.broken)
+			close(r.Broken)
 		}
 	}()
 	return r
 }
 
-// address is what OpenCode gets, and place is the same as the sandbox needs it.
-func (r *relay) address() string { return "http://" + r.place() + "/v1" }
-func (r *relay) place() string   { return r.listener.Addr().String() }
+// Address is what the coding tool gets, and Place is the same as the sandbox needs it.
+func (r *Relay) Address() string { return "http://" + r.Place() + "/v1" }
+func (r *Relay) Place() string   { return r.listener.Addr().String() }
 
-// close ends the relay. A request that still runs gets so much time to name its cost. OpenCode may have gone
-// already, and the service counts all the same.
-func (r *relay) close(wait time.Duration) {
+// Close ends the relay. A request that still runs gets so much time to name its cost. The coding tool may have
+// gone already, and the service counts all the same.
+func (r *Relay) Close(wait time.Duration) {
 	r.mu.Lock()
 	r.over = true
 	r.mu.Unlock()
@@ -110,15 +116,15 @@ func (r *relay) close(wait time.Duration) {
 	r.client.CloseIdleConnections()
 }
 
-// sum is what all requests cost, in US$. It's known only if every one named its tokens.
-func (r *relay) sum() (cost float64, known, answered bool) {
+// Sum is what all requests cost, in US$. It's known only if every one named its tokens.
+func (r *Relay) Sum() (cost float64, known, answered bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return float64(r.spent) / float64(prices.Dollar), !r.unclear, r.answered
 }
 
-func (r *relay) isFull() bool   { return isClosed(r.full) }
-func (r *relay) isBroken() bool { return isClosed(r.broken) }
+func (r *Relay) IsFull() bool   { return isClosed(r.Full) }
+func (r *Relay) IsBroken() bool { return isClosed(r.Broken) }
 
 func isClosed(this chan struct{}) bool {
 	select {
@@ -129,8 +135,8 @@ func isClosed(this chan struct{}) bool {
 	}
 }
 
-func (r *relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
-	if subtle.ConstantTimeCompare([]byte(q.Header.Get("Authorization")), []byte("Bearer "+r.word)) != 1 {
+func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
+	if subtle.ConstantTimeCompare([]byte(q.Header.Get("Authorization")), []byte("Bearer "+r.Word)) != 1 {
 		refuse(w, http.StatusUnauthorized, "wrong_word")
 		return
 	}
@@ -158,7 +164,7 @@ func (r *relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	r.mu.Lock()
 	over := r.over
 	r.mu.Unlock()
-	if over || r.isFull() {
+	if over || r.IsFull() {
 		refuse(w, http.StatusPaymentRequired, "cost_limit")
 		return
 	}
@@ -199,7 +205,7 @@ func textIn(value any) (length int) {
 }
 
 // request writes a request anew, with nothing but what we know.
-func (s service) request(body []byte) ([]byte, error) {
+func (s Service) request(body []byte) ([]byte, error) {
 	var asked map[string]json.RawMessage
 	if err := json.Unmarshal(body, &asked); err != nil {
 		return nil, err
@@ -208,10 +214,10 @@ func (s service) request(body []byte) ([]byte, error) {
 	var stream bool
 	json.Unmarshal(asked["model"], &model)
 	json.Unmarshal(asked["stream"], &stream)
-	if model != s.model || !stream {
+	if model != s.Model || !stream {
 		return nil, errors.New("another model, or an answer in one piece")
 	}
-	send := map[string]any{"model": s.model, "stream": true, "stream_options": map[string]bool{"include_usage": true}}
+	send := map[string]any{"model": s.Model, "stream": true, "stream_options": map[string]bool{"include_usage": true}}
 	for _, name := range fields {
 		if value, ok := asked[name]; ok {
 			send[name] = value
@@ -231,7 +237,7 @@ func (s service) request(body []byte) ([]byte, error) {
 			return nil, err
 		}
 	}
-	if s.free {
+	if s.Free {
 		for _, name := range answerLimits {
 			if value, ok := asked[name]; ok {
 				send[name] = value
@@ -239,11 +245,11 @@ func (s service) request(body []byte) ([]byte, error) {
 		}
 		return json.Marshal(send)
 	}
-	// One request can pass the cost limit, so it can't be as long as it likes. Commands can ask too, not only OpenCode.
+	// One request can pass the cost limit, so it can't be as long as it likes. Commands can ask too, not only the coding tool.
 	if textIn(send) > mostText {
 		return nil, errors.New("too much text")
 	}
-	most := int64(longAsk)
+	most := int64(LongestAnswer)
 	for _, name := range answerLimits {
 		if value, ok := asked[name]; ok {
 			var wish int64
@@ -253,21 +259,24 @@ func (s service) request(body []byte) ([]byte, error) {
 			most = min(most, wish)
 		}
 	}
-	if s.company == prices.OpenAI {
+	switch s.Company {
+	case prices.OpenAI:
 		send["service_tier"] = "default"     // the one that our prices are for
 		send["max_completion_tokens"] = most // its newer models refuse the other name
-	} else {
+	case prices.Moonshot:
+		send["max_completion_tokens"] = most
+	default:
 		send["max_tokens"] = most
 	}
 	return json.Marshal(send)
 }
 
-// pass sends one request on, and its answer back. It reads the answer to its end even if OpenCode has gone,
+// pass sends one request on, and its answer back. It reads the answer to its end even if the coding tool has gone,
 // because the cost comes last.
-func (r *relay) pass(w http.ResponseWriter, body []byte) {
+func (r *Relay) pass(w http.ResponseWriter, body []byte) {
 	var connected atomic.Bool
 	ctx := httptrace.WithClientTrace(r.working, &httptrace.ClientTrace{GotConn: func(httptrace.GotConnInfo) { connected.Store(true) }})
-	q, err := http.NewRequestWithContext(ctx, http.MethodPost, r.service.address+"/chat/completions", bytes.NewReader(body))
+	q, err := http.NewRequestWithContext(ctx, http.MethodPost, r.service.Address+"/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		refuse(w, http.StatusBadGateway, "no_connection")
 		return
@@ -303,7 +312,7 @@ func (r *relay) pass(w http.ResponseWriter, body []byte) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.WriteHeader(http.StatusOK)
 	flush := http.NewResponseController(w)
-	flush.Flush() // OpenCode sees that the model works
+	flush.Flush() // the coding tool sees that the model works
 	reads := true
 	write := func(piece []byte) { // whoever stops reading gets no more, and we go on counting
 		if reads {
@@ -373,33 +382,36 @@ func usage(data []byte) (prices.Tokens, bool) {
 	return used, true
 }
 
-func (r *relay) count(used prices.Tokens) {
+func (r *Relay) count(used prices.Tokens) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.service.free {
+	if r.service.Free {
 		return
 	}
+	if r.service.Company == prices.Moonshot {
+		used.Remembered = 0 // it keeps text for five minutes at the price of reading. Longer costs more, and nobody can ask for it here
+	}
 	r.unclear = r.unclear || used.Input > prices.LongestInput
-	r.spent += r.service.price.Cost(used)
+	r.spent += r.service.Price.Cost(used)
 	r.look()
 }
 
 // uncounted is for a request that may have cost something, and nobody says how much. So that such requests
 // can't go on forever, they count for the limit by their length.
-func (r *relay) uncounted(asked, answered int) {
+func (r *Relay) uncounted(asked, answered int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.service.free {
+	if r.service.Free {
 		return
 	}
 	r.unclear = true
-	r.guessed += r.service.price.Cost(prices.Tokens{Input: int64(asked)/3 + 1, Output: int64(answered) / 3})
+	r.guessed += r.service.Price.Cost(prices.Tokens{Input: int64(asked)/3 + 1, Output: int64(answered) / 3})
 	r.look()
 }
 
-func (r *relay) look() {
-	if r.spent+r.guessed >= r.limit && !r.isFull() {
-		close(r.full)
+func (r *Relay) look() {
+	if r.spent+r.guessed >= r.limit && !r.IsFull() {
+		close(r.Full)
 	}
 }
 

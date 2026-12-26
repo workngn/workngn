@@ -22,6 +22,7 @@ const (
 	Anthropic Company = "anthropic"
 	OpenAI    Company = "openai"
 	Google    Company = "google"
+	Moonshot  Company = "moonshot" // it makes Kimi
 )
 
 // Up writes the money in dollars and cents. Part of a cent becomes a whole one.
@@ -61,6 +62,7 @@ const LongestInput = 100_000
 //	           https://platform.claude.com/docs/en/about-claude/model-deprecations (the names of the models)
 //	OpenAI:    https://developers.openai.com/api/docs/pricing
 //	Google:    https://aistudio.google.com/docs/pricing
+//	Moonshot:  https://platform.kimi.ai/docs/pricing/chat (compared two days later)
 //
 // These are the normal prices for text. A model that costs more for a long text has the price for
 // up to LongestInput tokens, so nobody may use it for a longer one. A name that a page doesn't show isn't
@@ -129,6 +131,11 @@ var prices = map[Company]map[string]Price{
 		"gemini-3.1-pro-preview": {2000, 12000},
 		"gemini-3-flash-preview": {500, 3000},
 		"gemini-2.5-flash-lite":  {100, 400},
+	},
+	Moonshot: { // kimi-k3.2-flash isn't sold to everyone yet
+		"kimi-k3.1-pro":           {2000, 10000},
+		"kimi-k3.1-pro-highspeed": {4000, 20000},
+		"kimi-k3":                 {3000, 15000},
 	},
 }
 

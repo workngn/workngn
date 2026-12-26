@@ -87,7 +87,11 @@ func (r *Runner) values(own Key) func(ctx context.Context, runs []string) ([]str
 		if errors.Is(other, apikey.ErrNoKey) {
 			other = nil
 		}
-		return append(r.usedKeys.list(), own.reveal()), errors.Join(err, other, r.secretNotes().check(runs...))
+		_, kimis := r.kimiKey(ctx)
+		if errors.Is(kimis, apikey.ErrNoKey) {
+			kimis = nil
+		}
+		return append(r.usedKeys.list(), own.reveal()), errors.Join(err, other, kimis, r.secretNotes().check(runs...))
 	}
 }
 
@@ -228,10 +232,12 @@ func (r *Runner) mentionKey(ctx context.Context) {
 	if r.hasKey(ctx) == api.KeyThere {
 		r.say("Your API key for Claude Code is still on this computer. To delete it, run: %s key --delete\n", ProgramName())
 	}
-	if r.otherKeys == nil {
-		return
-	}
-	if there, err := r.otherKeys.Has(ctx); err == nil && there {
-		r.say("Your API key for OpenCode is still on this computer. To delete it, run: %s opencode key --delete\n", ProgramName())
+	for _, of := range []keyUser{r.forOpenCode(), r.forKimi()} {
+		if of.place == nil {
+			continue
+		}
+		if there, err := of.place.Has(ctx); err == nil && there {
+			r.say("Your API key for %s is still on this computer. To delete it, run: %s --delete\n", of.tool, of.command)
+		}
 	}
 }

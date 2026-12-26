@@ -18,6 +18,7 @@ import (
 	"testing"
 	"time"
 
+	"workbench/internal/runner/relay"
 	"workbench/internal/runner/tool"
 	"workbench/internal/runner/tool/tooltest"
 )
@@ -288,18 +289,20 @@ func TestRules(t *testing.T) {
 // OpenCode removes a provider unless both actions are allowed for it. The last policy that fits counts.
 func TestOnlyOurProvider(t *testing.T) {
 	t.Parallel()
-	job := work{service: service{model: priceModel}}
-	policies := job.config(&relay{listener: noListener{}})["policies"].([]rule)
+	listener, err := net.Listen("tcp", net.JoinHostPort(relay.Host(), "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	job := work{service: relay.Service{Model: priceModel, Free: true}}
+	between := relay.Start(listener, job.service, nil, 1)
+	defer between.Close(0)
+	policies := job.config(between)["policies"].([]rule)
 	for _, action := range []string{"provider.use", "integration.use"} {
 		if ours, other := decide(policies, action, "workbench"), decide(policies, action, "opencode"); ours != "allow" || other != "deny" {
 			t.Errorf("%s: ours %s, another %s", action, ours, other)
 		}
 	}
 }
-
-type noListener struct{ net.Listener }
-
-func (noListener) Addr() net.Addr { return &net.TCPAddr{} }
 
 // OpenCode and its commands get the relay's word, and never the key or anything of the person's terminal.
 func TestEnvironment(t *testing.T) {

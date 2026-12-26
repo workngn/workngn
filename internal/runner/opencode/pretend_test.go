@@ -27,13 +27,22 @@ import (
 	"workbench/internal/runner/tool"
 )
 
+const (
+	key        = "sk-pretend-key-of-a-company-0123456789"
+	priceModel = "gpt-6.2-sol" // US$2 and US$10 for a million tokens
+)
+
+// counted is an answer with its number of tokens, as services in OpenAI's format write it.
+func counted(in, out int) string {
+	return fmt.Sprintf("data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}],\"usage\":null}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d,\"total_tokens\":%d}}\n\ndata: [DONE]\n\n", in, out, in+out)
+}
+
 // The test program also plays the helper, Sandbox Runtime and OpenCode. It knows which one by the name that it's
 // started with. The pretend OpenCode speaks the language of "opencode acp" as the source of version 2.6.7
 // describes it, and asks the pretend AI service below through our relay. The first word of the task says what it
 // does. Nothing here can start one of the real programs, and nothing asks a real AI service anything.
 func TestMain(m *testing.M) {
 	tool.ShortTimes(500*time.Millisecond, 8*time.Second, 50*time.Millisecond)
-	patience = time.Second
 	name, version := filepath.Base(os.Args[0]), len(os.Args) == 2 && os.Args[1] == "--version"
 	// On a Mac, every program of the person can read how another one was started. So no start of ours may have the key.
 	if strings.Contains(strings.Join(append(os.Environ(), os.Args...), "\n"), key) {

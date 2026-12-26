@@ -24,7 +24,9 @@ func TestPricesFromTheList(t *testing.T) {
 		{Google, "gemini-helium", newYear, Price{1500, 7500}, true},
 		{OpenAI, "gpt-4o-2024-05-13", today, Price{}, false}, // nobody confirmed it
 		{Google, "gpt-6-luna", today, Price{}, false},
-		{"compatible", "gpt-6-luna", today, Price{}, false}, // someone else runs it, at their own price
+		{Moonshot, "kimi-k3.1-pro", today, Price{2000, 10000}, true},
+		{Moonshot, "kimi-k3.2-flash", today, Price{}, false}, // not sold to everyone
+		{"compatible", "gpt-6-luna", today, Price{}, false},  // someone else runs it, at their own price
 	} {
 		if got, known := Listed(tt.company, tt.model, tt.at); got != tt.want || known != tt.known {
 			t.Errorf("%s %s: %v %v", tt.company, tt.model, got, known)
