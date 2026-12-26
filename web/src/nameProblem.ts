@@ -1,11 +1,7 @@
-function excess(name: string, limit: number) {
-  const length = [...name].length; // An emoji counts as one, as on the server.
-  if (length > limit)
-    return `That's ${length.toLocaleString("en")} characters. A name can have ${limit}.`;
-}
+import { excess } from "./excess";
 
 export function nameProblem(name: string) {
-  return excess(name.trim(), 80);
+  return excess(name.trim(), "A name", 80);
 }
 
 export function channelNameProblem(name: string) {
@@ -13,5 +9,5 @@ export function channelNameProblem(name: string) {
 }
 
 export function skillNameProblem(name: string) {
-  return excess(name, 64);
+  return excess(name, "A name", 64);
 }
