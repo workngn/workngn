@@ -19,6 +19,8 @@ Run them in the folder with `compose.yaml`. On Linux, put `sudo` in front.
 | What did the server say?     | `docker compose logs server`                 |
 | Stop it, and keep everything | `docker compose down`                        |
 
+If the server doesn't start, look for the reason with `docker compose logs`.
+
 A server that you built from the code calls its version `dev`.
 
 **Never add `-v` to `docker compose down`.** It deletes every message and file.
@@ -33,7 +35,7 @@ Replace `ana@example.com` with the person's email address.
 docker compose exec server workngn reset-link ana@example.com
 ```
 
-Send the link only to that person. It works once and expires after an hour. The new password signs that person out everywhere and disconnects their computers. Runs there stop, and the secrets of their agents are deleted.
+Send the link only to that person. It works once and expires after an hour. A newer link replaces it. The new password signs that person out everywhere and disconnects their computers. Runs there stop, and the secrets of their agents are deleted.
 
 ## Where things are
 
@@ -41,7 +43,7 @@ Docker keeps the data in four volumes:
 
 | Volume             | What's in it                                                              |
 | ------------------ | ------------------------------------------------------------------------- |
-| `workngn_database` | Everything that people write                                              |
+| `workngn_database` | Messages, tickets and everything else that people write                   |
 | `workngn_files`    | The files they upload                                                     |
 | `workngn_password` | The database's password. The first start creates it                       |
 | `workngn_secrets`  | The key that encrypts keys for AI services and connected tools            |

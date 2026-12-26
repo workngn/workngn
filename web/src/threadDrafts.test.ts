@@ -174,3 +174,11 @@ test("a draft suggests nobody, so without a choice the ticket stays unassigned",
   await answer({ ok: true, draft });
   expect(drafts.ticket("1")?.assigneeId).toBeUndefined();
 });
+
+test("reconnecting a service under the same name needs a new yes for drafts", async () => {
+  const { drafts, answer } = setup();
+  drafts.ask(thread, start, openAI, "2 messages", []);
+  await answer({ ok: true, draft });
+  expect(drafts.mayAsk(openAI)).toBe(true);
+  expect(drafts.mayAsk({ ...openAI, serviceId: "2" })).toBe(false);
+});

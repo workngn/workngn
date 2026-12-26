@@ -154,3 +154,47 @@ test("a draft that fails says why, and one that nobody wants goes away", async (
   await expect(panel.getByLabel("Title")).toHaveValue("Old cards fail");
   await expect(more).toContainText("Bo, Urgent");
 });
+
+test("agreeing to a summary still leaves project labels unsent until a separate yes", async ({
+  open,
+  fake,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await startProject(ana);
+  const { projects } = await request(ana.page, "GET", "projects");
+  await request(ana.page, "POST", `projects/${projects[0].id}/labels`, {
+    id: crypto.randomUUID(),
+    name: "Billing",
+    color: "teal",
+  });
+  const serviceId = await turnOn(ana, fake, "summaries");
+  await request(ana.page, "PUT", "ai/drafts", { serviceId, model: "small" });
+  fake.say(
+    JSON.stringify({
+      about: [{ text: "Old cards fail", messages: [1] }],
+      decided: [],
+      open: [],
+    }),
+  );
+  await bo.say("Payment problem");
+  const thread = threadsOf(bo);
+  await thread.open("Payment problem");
+  await thread.reply("New cards work");
+  const button = (name: RegExp) => thread.panel.getByRole("button", { name });
+  await button(/^Summarize with/).click();
+  await button(/^Send thread$/).click();
+  await expect(
+    thread.panel.getByRole("region", { name: "Summary" }),
+  ).toBeVisible();
+  await button(/^Draft with AI$/).click();
+  await expect(thread.panel.getByRole("group")).toContainText(
+    "project's labels",
+  );
+  expect(fake.asked).toHaveLength(1);
+  expect(fake.asked[0]).not.toContain("Billing");
+  fake.say(answer);
+  await button(/^Send thread$/).click();
+  await expect(thread.panel.getByLabel("Title")).toHaveValue("Old cards fail");
+  expect(fake.asked).toHaveLength(2);
+  expect(fake.asked[1]).toContain("Billing");
+});
