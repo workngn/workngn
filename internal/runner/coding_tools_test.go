@@ -130,6 +130,17 @@ func TestTheListOfCodingTools(t *testing.T) {
 	}
 }
 
+// The owner must read which company gets everything, also for Claude Code.
+func TestTheQuestionNamesTheCompany(t *testing.T) {
+	w := allTools(t)
+	for name, who := range map[api.CodingTool]string{api.ToolClaude: "Anthropic", api.ToolCodex: "OpenAI"} {
+		risks, err := w.runner.connectRisks(t.Context(), name)
+		if shown := strings.Join(risks, " "); err != nil || !strings.Contains(shown, "reads goes to "+who+".") || !strings.Contains(shown, "your own API key of "+who+".") {
+			t.Errorf("%s: %v %s", name, err, shown)
+		}
+	}
+}
+
 // Without a yes on this computer, nothing starts and no copy is made. The yes is looked at anew each time.
 func TestOnlyConnectedToolsStart(t *testing.T) {
 	w, _ := codexProject(t)
