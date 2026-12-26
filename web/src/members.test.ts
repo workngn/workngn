@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { createMembers, onlyOwner } from "./members";
+import { createMembers, inviteHint, onlyOwner } from "./members";
 
 const url = "http://test.local";
 const ana = {
@@ -10,6 +10,18 @@ const ana = {
 };
 const bo = { ...ana, id: "8", name: "Bo", role: "member" as const };
 const unreachable = "The server can't be reached. Try again in a moment.";
+
+test("the invitation hint names up to two owners", () => {
+  const cy = { ...ana, id: "9", name: "Cy" };
+  const dan = { ...ana, id: "10", name: "Dan" };
+  expect(inviteHint([ana, bo])).toBe("Ana can invite people and change roles.");
+  expect(inviteHint([ana, bo, cy])).toBe(
+    "Ana and Cy can invite people and change roles.",
+  );
+  expect(inviteHint([ana, bo, cy, dan])).toBe(
+    "The owners can invite people and change roles.",
+  );
+});
 
 /** Pretends to be the server: always gives the same reply, and remembers the request. */
 function setup(status: number, body?: unknown) {

@@ -55,6 +55,15 @@ export function onlyOwner(members: Person[], person: Person): boolean {
   );
 }
 
+export function inviteHint(members: Person[]): string {
+  const owners = members.filter((person) => person.role === "owner");
+  const who =
+    owners.length > 2
+      ? "The owners"
+      : owners.map((owner) => owner.name).join(" and ");
+  return `${who} can invite people and change roles.`;
+}
+
 function isPerson(value: unknown): value is Person {
   return hasTexts(value, ["id", "name", "role", "joinedAt"]);
 }
