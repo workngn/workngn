@@ -58,6 +58,8 @@ type Seen struct {
 	Cost    float64 // of this run alone, as far as we know
 	How     Cost
 	Spent   float64 // of the whole session
+	Tokens  *Tokens // of this run alone, or nil
+	Used    *Tokens // of the whole session, or nil
 	Worked  bool    // the model answered, so it can't have been free
 	Free    bool    // except for a model on this computer
 	Asked   *Question
@@ -329,18 +331,21 @@ func (r *Working) judge(s Seen, ended process.End, problems string) End {
 	r.mu.Lock()
 	stopped, good, ending := r.stopped, r.good, r.ending
 	if r.cutOff {
-		s.How = Unknown
+		s.How, s.Tokens, s.Used = Unknown, nil, nil
 	}
 	r.mu.Unlock()
 
 	end := End{State: Failed, Message: s.Message, Did: s.Did, Left: ended.Left, Version: Short(s.Version), Model: Short(s.Model),
-		Session: r.Job.Session, Turns: s.Turns, Cost: s.Cost, How: s.How, Spent: s.Spent}
+		Session: r.Job.Session, Turns: s.Turns, Cost: s.Cost, How: s.How, Spent: s.Spent, Tokens: s.Tokens, Used: s.Used}
 	if s.Session != "" {
 		end.Session = s.Session
 	}
 	// An answer from the model is never free.
 	if !end.Known() || s.Worked && !s.Free && end.Cost == 0 {
 		end.Cost, end.How, end.Spent = max(r.Job.Budget, end.Cost), Unknown, -1
+	}
+	if end.Tokens != nil && (!end.Tokens.good() || s.Worked && end.Tokens.Input == 0) { // a model that answers has read something
+		end.Tokens = nil
 	}
 	detail := func(texts ...string) string {
 		for _, text := range texts {

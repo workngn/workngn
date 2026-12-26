@@ -359,6 +359,7 @@ func (l language) follow(to *tool.Working) (settle func(seen *tool.Seen, good bo
 			seen.Why, seen.Result = tool.WithError, problem // Claude Code would only name a number, or say that it isn't signed in
 		}
 		cost, known, answered := l.relay.Sum()
+		seen.Tokens, seen.Used = l.relay.Tokens(), nil
 		seen.Cost, seen.Spent, seen.How, seen.Worked = cost, cost, tool.Unknown, seen.Worked || answered
 		if known {
 			seen.How = tool.Estimated

@@ -63,8 +63,11 @@
 .ai-lines span {
   overflow-wrap: anywhere;
 }
-.ai-lines li > :last-child {
+.ai-lines li > :nth-child(2) {
   margin-left: auto; /* the cost stays on the right, also on a line of its own */
+}
+.ai-lines .ai-tokens {
+  flex-basis: 100%; /* below the name and the cost, so that these stay beside each other */
 }
 .ai-late {
   margin: 0;

@@ -195,7 +195,17 @@ test("the use of a month", async () => {
 });
 
 test("what agents used in a month", async () => {
-  const line = { name: "", runs: 2, unknownCost: 1, seconds: 60, cost: 14_000 };
+  const line = {
+    name: "",
+    runs: 2,
+    unknownCost: 1,
+    seconds: 60,
+    cost: 14_000,
+    unknownTokens: 1,
+    input: 900,
+    cached: 100,
+    output: 40,
+  };
   const use = {
     month: "2026-12",
     months: ["2026-12"],

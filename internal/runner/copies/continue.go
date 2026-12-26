@@ -548,4 +548,6 @@ type Session struct {
 	ID    string
 	Spent float64 // in US$, for all runs that used it. Negative if nobody knows
 	Tool  string  `json:",omitempty"` // whose session it is. Empty from before there were others, for Claude Code
+	// Used is for a tool that counts the earlier runs of its session too. Missing if nobody knows.
+	Used *tool.Tokens `json:",omitempty"`
 }

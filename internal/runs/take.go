@@ -411,7 +411,13 @@ type Result struct {
 	Summary                        *Summary // nil if the agent never worked
 	Cost                           float64  // in US$
 	CostKnown                      bool
+	Tokens                         *Tokens // nil if nobody knows them
 }
+
+// Tokens is how much a model read and wrote. Cached is the part of the input that the AI service still had.
+type Tokens struct{ Input, Cached, Output int64 }
+
+const mostTokens = 10_000_000_000 // more than any run can use
 
 // Work is what a run left behind on its computer. The agent chose the names.
 type Work struct {
@@ -515,6 +521,9 @@ func (w *Work) clean() error {
 // others mean something to programs, so we don't change them.
 func (r Result) clean() (Result, error) {
 	if !slices.Contains([]State{Finished, Failed, Stopped, Interrupted}, r.State) || math.IsNaN(r.Cost) || r.Cost < 0 || r.Cost > 1e6 {
+		return Result{}, ErrInvalidResult
+	}
+	if t := r.Tokens; t != nil && (min(t.Input, t.Cached, t.Output) < 0 || t.Cached > t.Input || max(t.Input, t.Output) > mostTokens) {
 		return Result{}, ErrInvalidResult
 	}
 	for _, text := range []*string{&r.Detail, &r.Version, &r.Model} {

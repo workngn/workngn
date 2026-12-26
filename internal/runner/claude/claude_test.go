@@ -545,3 +545,38 @@ func TestChosenAPIKey(t *testing.T) {
 		t.Errorf("files: %v", files)
 	}
 }
+
+// Claude Code counts tokens for each model, and those of earlier runs too. We want all models, and only this run.
+func TestTheTokensOfARun(t *testing.T) {
+	t.Parallel()
+	const both = `"modelUsage":{"a":{"inputTokens":100,"cacheCreationInputTokens":200,"cacheReadInputTokens":700,"outputTokens":50},"b":{"inputTokens":10,"outputTokens":5}}`
+	all := tool.Tokens{Input: 1010, Cached: 700, Output: 55}
+	for name, test := range map[string]struct {
+		task       string
+		goesOn     bool
+		before     *tool.Tokens
+		want, used *tool.Tokens
+	}{
+		"as usual":                 {`result {` + both + `}`, false, nil, &all, &all},
+		"the budget":               {`result {"subtype":"error_max_budget_usd","is_error":true,"total_cost_usd":10.4,"exit":1,` + both + `}`, false, nil, &all, &all},
+		"it goes on":               {`result {` + both + `}`, true, &tool.Tokens{Input: 1000, Cached: 700, Output: 50}, &tool.Tokens{Input: 10, Output: 5}, &all},
+		"nobody knows the earlier": {`result {` + both + `}`, true, nil, nil, &all},
+		"less than the earlier":    {`result {` + both + `}`, true, &tool.Tokens{Input: 2000}, nil, &all},
+		"it doesn't say them":      {`result {}`, false, nil, nil, nil},
+		"none, although it worked": {`result {"modelUsage":{"a":{"inputTokens":0}}}`, false, nil, nil, &tool.Tokens{}},
+		"less than nothing":        {`result {"modelUsage":{"a":{"inputTokens":-1}}}`, false, nil, nil, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			job := pretendJob(t, test.task)
+			if job.Used = test.before; test.goesOn {
+				job.GoesOn, job.SessionOf, job.Spent = true, tool.Claude, 0.1
+			}
+			_, end := play(t, job)
+			same := func(a, b *tool.Tokens) bool { return a == nil && b == nil || a != nil && b != nil && *a == *b }
+			if !same(end.Tokens, test.want) || !same(end.Used, test.used) {
+				t.Errorf("tokens %+v, of the session %+v", end.Tokens, end.Used)
+			}
+		})
+	}
+}

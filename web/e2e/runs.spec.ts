@@ -280,8 +280,12 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   const use = ana.page.getByRole("region", { name: "Use by agents" });
   await expect(use).toContainText(": 1 run, less than 1 min, about $0.25");
   await expect(use).toContainText("Claude of Ana 1 run");
+  // Once for the month, and once by person, agent, coding tool and model.
+  await expect(
+    use.getByText("41.2K tokens in (40K from the cache), 1.5K out"),
+  ).toHaveCount(5);
   await expect(use).toContainText("Claude Code 1 run");
-  await expect(use).toContainText("These are estimates");
+  await expect(use).toContainText("The costs are estimates");
   await expect(use).not.toContainText("PAY");
   const his = bo.page.getByRole("region", { name: "Your use of agents" });
   await expect(his).toContainText("No agent finished any work for you");

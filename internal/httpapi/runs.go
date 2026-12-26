@@ -556,7 +556,7 @@ func (s server) ClaimRun(w http.ResponseWriter, r *http.Request) {
 		if taken.Stretch > 1 {
 			reply.Run.Stretch.Seconds, reply.Run.Stretch.UsedSeconds = &next.Seconds, &next.Used
 		}
-		reply.Run.Workspace = onlyTrue(taken.WorkspaceTools)
+		reply.Run.Workspace, reply.Run.Tokens = onlyTrue(taken.WorkspaceTools), onlyTrue(true)
 		if next.GoesOn {
 			reply.Run.Continues = &api.RunToContinue{Folder: next.Folder, Summary: next.Said}
 		}
@@ -706,6 +706,9 @@ func stretchOf(body api.RunResult) int {
 func resultFrom(body api.RunResult) runs.Result {
 	result := runs.Result{
 		Stretch: stretchOf(body), State: runs.State(body.State), Reason: body.Reason, Detail: body.Detail, Version: body.Version, Model: body.Model, Cost: body.Cost, CostKnown: body.CostKnown,
+	}
+	if used := body.Tokens; used != nil {
+		result.Tokens = &runs.Tokens{Input: used.Input, Cached: used.Cached, Output: used.Output}
 	}
 	if work := body.Work; work != nil {
 		result.Branch, result.Commit = work.Branch, work.Commit

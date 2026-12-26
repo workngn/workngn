@@ -60,6 +60,12 @@ type result struct {
 	Result  string          `json:"result"`
 	Cost    json.RawMessage `json:"total_cost_usd"`
 	Turns   int             `json:"num_turns"`
+	Models  map[string]struct {
+		New    int64 `json:"inputTokens"` // neither kept nor known
+		Kept   int64 `json:"cacheCreationInputTokens"`
+		Known  int64 `json:"cacheReadInputTokens"`
+		Output int64 `json:"outputTokens"`
+	} `json:"modelUsage"`
 }
 
 type block struct {
@@ -293,6 +299,22 @@ func countLines(raw json.RawMessage) (added, removed int) {
 		added = strings.Count(strings.TrimSuffix(change.Content, "\n"), "\n") + 1
 	}
 	return added, removed
+}
+
+// tokens adds up all models, because helpers of the agent can use another one. Like the cost, it's of the whole
+// session. Its field "usage" isn't: that is only the last turn, without helpers.
+func (r result) tokens() *tool.Tokens {
+	if len(r.Models) == 0 {
+		return nil
+	}
+	var all tool.Tokens
+	for _, one := range r.Models {
+		if min(one.New, one.Kept, one.Known, one.Output) < 0 {
+			return nil
+		}
+		all.Add(tool.Tokens{Input: one.New + one.Kept + one.Known, Cached: one.Known, Output: one.Output})
+	}
+	return &all
 }
 
 // cost reads the estimate. It isn't known if it's missing, not a number, or less than nothing.

@@ -117,7 +117,8 @@ type Job struct {
 	GoesOn    bool
 	SessionOf Name
 	Spent     float64
-	Folder    string // our own folder for this run, for settings and records. The agent can't open it
+	Used      *Tokens // what the session had used until then, or nil if nobody knows
+	Folder    string  // our own folder for this run, for settings and records. The agent can't open it
 
 	Copy   string   // the project's copy, where the agent works. Its .git stays closed
 	Temp   string   // an empty folder for the agent, outside the copy

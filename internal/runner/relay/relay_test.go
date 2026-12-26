@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"workbench/internal/prices"
+	"workbench/internal/runner/tool"
 )
 
 const (
@@ -95,6 +96,9 @@ func TestRelayPassesAndCounts(t *testing.T) {
 	r.Close(0)
 	if cost, known, answered := r.Sum(); cost != 0.04 || !known || !answered {
 		t.Errorf("%v %v %v", cost, known, answered)
+	}
+	if used := r.Tokens(); used == nil || *used != (tool.Tokens{Input: 10_000, Output: 2_000}) {
+		t.Errorf("%+v", used)
 	}
 }
 
@@ -294,6 +298,10 @@ func TestRelayUnclear(t *testing.T) {
 			r, _ := aRelay(t, 10, func(w http.ResponseWriter, _ *http.Request) { test.answer(w) })
 			status, text := ask(t, r, "POST", chatPath, r.Word, question)
 			r.Close(0)
+			// Tokens have no price, so a long text doesn't make them unclear.
+			if used := r.Tokens(); (used != nil) != (test.known || name == "too long for us") {
+				t.Errorf("tokens: %+v", used)
+			}
 			if cost, known, _ := r.Sum(); status != test.status || known != test.known || strings.Contains(text, key) {
 				t.Errorf("%d %s, US$%v, %v", status, text, cost, known)
 			} else if name == "thoughts in total" && cost != 0.010018 {
@@ -351,7 +359,7 @@ func TestRelayCountsForMoonshot(t *testing.T) {
 	var got map[string]any
 	pretend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
 		json.NewDecoder(q.Body).Decode(&got)
-		io.WriteString(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":10000,\"completion_tokens\":2000,\"total_tokens\":12000,\"prompt_tokens_details\":{\"cache_write_tokens\":8000}}}\n\ndata: [DONE]\n\n")
+		io.WriteString(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":10000,\"completion_tokens\":2000,\"total_tokens\":12000,\"cached_tokens\":1500,\"prompt_tokens_details\":{\"cache_write_tokens\":8000}}}\n\ndata: [DONE]\n\n")
 	}))
 	t.Cleanup(pretend.Close)
 	to, err := ServiceFor(pretend.URL, "kimi-k3.1-pro", map[string]prices.Company{pretend.URL: prices.Moonshot}, time.Now())
@@ -375,6 +383,9 @@ func TestRelayCountsForMoonshot(t *testing.T) {
 	}
 	if cost, known, _ := r.Sum(); cost != 0.04 || !known {
 		t.Errorf("%v %v", cost, known)
+	}
+	if used := r.Tokens(); used == nil || *used != (tool.Tokens{Input: 10_000, Cached: 1_500, Output: 2_000}) {
+		t.Errorf("%+v", used)
 	}
 	// Its own search costs extra, and the runner never sees which addresses it opens.
 	if status, _ := ask(t, r, "POST", chatPath, r.Word, asks+`,"tools":[{"type":"builtin_function","function":{"name":"$web_search"}}]}`); status != 400 {
@@ -409,6 +420,26 @@ func TestServices(t *testing.T) {
 	for _, model := range []string{"", "gpt-unknown", "a b", "../x\n"} {
 		if _, err := ServiceFor("https://api.openai.com/v1", model, companies, time.Now()); err == nil {
 			t.Errorf("%q has a price", model)
+		}
+	}
+}
+
+// A model on this computer costs nothing, but it reads and writes.
+func TestRelayCountsTokensForFree(t *testing.T) {
+	t.Parallel()
+	for name, test := range map[string]struct {
+		answer string
+		want   *tool.Tokens
+	}{
+		"it counts":    {strings.Replace(counted(90, 10), `"total_tokens":100`, `"total_tokens":100,"prompt_tokens_details":{"cached_tokens":80}`, 1), &tool.Tokens{Input: 90, Cached: 80, Output: 10}},
+		"it says none": {"data: {\"choices\":[]}\n\ndata: [DONE]\n\n", nil},
+	} {
+		r, _ := aRelay(t, 10, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, test.answer) })
+		r.service.Free = true
+		ask(t, r, "POST", chatPath, r.Word, question)
+		r.Close(0)
+		if got := r.Tokens(); (got == nil) != (test.want == nil) || got != nil && *got != *test.want {
+			t.Errorf("%s: %+v", name, got)
 		}
 	}
 }

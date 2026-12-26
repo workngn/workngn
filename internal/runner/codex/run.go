@@ -177,6 +177,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		seen.Did, seen.How = t.did, tool.Unknown
 		if !begun {
 			seen.How, seen.Spent = tool.Estimated, max(job.Spent, 0) // nobody asked the model yet
+			seen.Tokens = &tool.Tokens{}
 		} else if cost, known := bill.sum(); known && seen.Ended {
 			seen.How, seen.Cost, seen.Spent = tool.Estimated, cost, cost
 			if job.GoesOn {
@@ -186,6 +187,9 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			}
 		} else {
 			seen.Cost = cost
+		}
+		if begun && seen.Ended {
+			seen.Tokens = bill.tokens()
 		}
 	}()
 	wrong := func(why string) {
@@ -340,7 +344,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 				seen.Worked = true
 			}
 			if m.Params.Item.Type == "contextCompaction" {
-				bill.unclear = true // we don't know whether Codex counts the request for it
+				bill.miss() // we don't know whether Codex counts the request for it
 			}
 			events, strange := t.item(m.Params.Item, m.Method == "item/completed")
 			for _, e := range events {
@@ -373,21 +377,21 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 					bill.before(m.Params.Usage.Total)
 					continue
 				}
-				bill.unclear = true // nobody knows what this one is
+				bill.miss() // nobody knows what this one is
 			}
 			bill.add(m.Params.Usage.Total, m.Params.Usage.Last)
 			if cost, _ := bill.sum(); cost >= job.Budget {
 				to.TooMuch()
 			}
 		case m.Method == "error":
-			bill.unclear = true // Codex doesn't count a request that broke, and OpenAI may
+			bill.miss() // Codex doesn't count a request that broke, and OpenAI may
 		case m.Method == "turn/started":
 			ours = m.Params.Turn.ID
 		case m.Method == "turn/completed":
 			seen.Ended = true
 			good := m.Params.Turn.Status == "completed"
 			if !good {
-				bill.unclear = true
+				bill.miss()
 			}
 			if p := m.Params.Turn.Error; !good && p != nil {
 				seen.Result, seen.Why = p.Message, p.why()

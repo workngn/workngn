@@ -491,3 +491,43 @@ func TestARunIsWrittenDownBeforeItStarts(t *testing.T) {
 		t.Errorf("at the start, the file said %+v", atStart)
 	}
 }
+
+// A server from before refuses a result with a field that it doesn't know. Then the run would never end there.
+func TestTokensGoOnlyToAServerThatKeepsThem(t *testing.T) {
+	t.Parallel()
+	yes := true
+	for name, keeps := range map[string]*bool{"it keeps them": &yes, "from before": nil} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			part := func(number int) api.RunForRunner {
+				run := api.RunForRunner{Id: oneRun, ProjectId: appID, Ticket: "APP-1", Open: true, Minutes: 60, Cost: 10, Tokens: keeps, Stretch: &api.RunStretch{Number: number}}
+				if number > 1 {
+					run.Continues, run.Stretch.Question = &api.RunToContinue{}, &api.RunQuestion{}
+				}
+				return run
+			}
+			over := part(3)
+			over.Open = false // it never starts, so it has used nothing
+			q := &queue{next: []api.RunForRunner{part(1), part(2), over}}
+			w, started := newWorker(t, q, t.TempDir())
+			stop := working(t, w)
+			defer stop()
+			used := tool.Tokens{Input: 1000, Cached: 700, Output: 50}
+			for number, tokens := range []*tool.Tokens{&used, nil} {
+				a := <-started
+				a.over <- tool.End{State: tool.Finished, How: tool.Reported, Cost: 1, Tokens: tokens, Asked: &tool.Question{Text: "Which one?"}}
+				a.once.Do(func() { close(a.events) })
+				q.until(t, "it asks", func() bool { return len(q.pauses) == number+1 })
+			}
+			q.until(t, "it ends", func() bool { return len(q.ended) == 1 })
+			first, second, last := q.pauses[0].Result.Tokens, q.pauses[1].Result.Tokens, q.ended[0].Tokens
+			if keeps == nil {
+				if first != nil || second != nil || last != nil {
+					t.Errorf("%+v %+v %+v", first, second, last)
+				}
+			} else if first == nil || *first != (api.RunTokens{Input: 1000, Cached: 700, Output: 50}) || second != nil || last == nil || *last != (api.RunTokens{}) {
+				t.Errorf("%+v %+v %+v", first, second, last)
+			}
+		})
+	}
+}

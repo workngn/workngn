@@ -1,7 +1,17 @@
 import { expect, test } from "vitest";
-import { sumWords, unknownWords, workWords } from "./agentUseWords";
+import { sumWords, tokenWords, unknownWords, workWords } from "./agentUseWords";
 
-const line = { name: "", runs: 3, unknownCost: 0, seconds: 2460, cost: 0 };
+const line = {
+  name: "",
+  runs: 3,
+  unknownCost: 0,
+  seconds: 2460,
+  cost: 0,
+  unknownTokens: 0,
+  input: 0,
+  cached: 0,
+  output: 0,
+};
 const dollar = 1_000_000_000;
 
 test("an unknown cost is never shown as nothing", () => {
@@ -28,4 +38,19 @@ test("a partial cost counts only whole cents", () => {
   const partial = { ...line, unknownCost: 1 };
   expect(sumWords({ ...partial, cost: 19_999_999 })).toBe("at least $0.01");
   expect(sumWords({ ...partial, cost: 9_999_999 })).toBe("cost unknown");
+});
+
+test("unknown tokens are never shown as nothing", () => {
+  expect(tokenWords(line)).toBe("0 tokens in, 0 out");
+  expect(tokenWords({ ...line, unknownTokens: 3 })).toBe("tokens not known");
+  const some = { ...line, input: 1_290_000, cached: 900_000, output: 40_100 };
+  expect(tokenWords(some)).toBe(
+    "1.2M tokens in (900K from the cache), 40.1K out",
+  );
+  expect(tokenWords({ ...some, cached: 0, unknownTokens: 1 })).toBe(
+    "at least 1.2M tokens in, 40.1K out",
+  );
+  expect(unknownWords({ ...line, unknownTokens: 1 })).toContain(
+    "The tokens of 1 run aren't",
+  );
 });

@@ -156,7 +156,8 @@ func main() {
 
 // Without a cost, a run can't go on after a question.
 func end(messages <-chan object, text string, cost float64) {
-	write(object{"type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "total_cost_usd": cost, "result": text})
+	write(object{"type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "total_cost_usd": cost, "result": text,
+		"modelUsage": object{"pretend": object{"inputTokens": 400, "cacheCreationInputTokens": 800, "cacheReadInputTokens": 40_000, "outputTokens": 1_500}}})
 	for range messages { // the real one also stays until its input ends
 	}
 }

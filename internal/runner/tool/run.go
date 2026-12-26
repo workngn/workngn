@@ -82,6 +82,8 @@ type End struct {
 	Cost    float64 // in US$. If it isn't known, this is the whole budget
 	How     Cost    // how we know the cost
 	Spent   float64 // of the whole session with its earlier runs, in US$. Negative if it isn't known
+	Tokens  *Tokens // of this run alone. Nil if nobody knows
+	Used    *Tokens // of the whole session, for a tool that counts its earlier runs too. Nil if nobody knows
 	Left    []process.Process
 }
 

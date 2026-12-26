@@ -25,6 +25,7 @@ type stretch struct {
 	began   time.Time
 	minutes int
 	cost    any
+	tokens  []int64 // input, from the cache and output. Empty if nobody knows them
 }
 
 // oldRun puts a run into the database that the ticket's creator started, as its computer would have reported it.
@@ -47,6 +48,9 @@ func (b *browser) oldRun(ticketID, agentID, computerID, state, model string, str
 			SELECT workspace_id, id, $2, gen_random_uuid(), $3::timestamptz, CASE WHEN $4::integer > 0 THEN $3::timestamptz + make_interval(mins => $4::integer) END,
 				$5::double precision IS NOT NULL, coalesce($5, 0), $5 IS NOT NULL
 			FROM runs WHERE id = $1`, id, i+1, one.began, one.minutes, one.cost)
+		if t := one.tokens; t != nil {
+			exec("UPDATE run_stretches SET tokens_in = $3, tokens_cached = $4, tokens_out = $5 WHERE run_id = $1 AND number = $2", id, i+1, t[0], t[1], t[2])
+		}
 	}
 }
 
@@ -81,10 +85,10 @@ func TestWhatAgentsUsed(t *testing.T) {
 	before := month.AddDate(0, -1, 0).Format(layout)
 	hers, his := ticket(ana), ticket(bo)
 	// It waited for an answer, over the end of a month. Each part counts where it began, also if that is a second before.
-	ana.oldRun(hers, claude.Id, laptop.id, "finished", "opus-5", stretch{month.Add(-time.Second), 10, 0.5}, stretch{month, 20, 1.25})
-	ana.oldRun(hers, helper.Id, laptop.id, "interrupted", "", stretch{month, 5, nil})
-	bo.oldRun(his, claude.Id, laptop.id, "failed", "opus-5", stretch{month, 1, 0.1}, stretch{month, 1, nil})
-	bo.oldRun(ticket(bo), claude.Id, laptop.id, "working", "", stretch{month, 0, nil}) // isn't over
+	ana.oldRun(hers, claude.Id, laptop.id, "finished", "opus-5", stretch{month.Add(-time.Second), 10, 0.5, []int64{7, 0, 7}}, stretch{month, 20, 1.25, []int64{1000, 800, 50}})
+	ana.oldRun(hers, helper.Id, laptop.id, "interrupted", "", stretch{month, 5, nil, nil})
+	bo.oldRun(his, claude.Id, laptop.id, "failed", "opus-5", stretch{month, 1, 0.1, []int64{200, 0, 10}}, stretch{month, 1, nil, nil})
+	bo.oldRun(ticket(bo), claude.Id, laptop.id, "working", "", stretch{month, 0, nil, nil}) // isn't over
 	bo.waitingRun(ticket(bo), claude.Id)
 
 	all := current()
@@ -97,7 +101,7 @@ func TestWhatAgentsUsed(t *testing.T) {
 	if all.Month != empty.Month || !slices.Equal(all.Months, months) {
 		t.Errorf("month %s, months %v", all.Month, all.Months)
 	}
-	if want := (api.AgentUseLine{Runs: 3, UnknownCost: 2, Seconds: 27 * 60, Cost: 1_350_000_000}); all.Total != want {
+	if want := (api.AgentUseLine{Runs: 3, UnknownCost: 2, Seconds: 27 * 60, Cost: 1_350_000_000, UnknownTokens: 2, Input: 1200, Cached: 800, Output: 60}); all.Total != want {
 		t.Errorf("total: %+v", all.Total)
 	}
 	lines := func(list []api.AgentUseLine) string {
@@ -105,16 +109,16 @@ func TestWhatAgentsUsed(t *testing.T) {
 		return string(text)
 	}
 	for _, one := range []struct{ got, want string }{
-		{lines(*all.People), `[{"cost":1250000000,"name":"Ana","runs":2,"seconds":1500,"unknownCost":1},{"cost":100000000,"name":"Bo","runs":1,"seconds":120,"unknownCost":1}]`},
-		{lines(all.Agents), `[{"cost":1350000000,"name":"Claude","owner":"Bo","runs":2,"seconds":1320,"unknownCost":1},{"cost":0,"name":"Helper","owner":"Bo","runs":1,"seconds":300,"unknownCost":1}]`},
-		{lines(all.Tools), `[{"cost":1350000000,"name":"claude","runs":3,"seconds":1620,"unknownCost":2}]`},
-		{lines(all.Models), `[{"cost":1350000000,"name":"opus-5","runs":2,"seconds":1320,"unknownCost":1},{"cost":0,"name":"","runs":1,"seconds":300,"unknownCost":1}]`},
+		{lines(*all.People), `[{"cached":800,"cost":1250000000,"input":1000,"name":"Ana","output":50,"runs":2,"seconds":1500,"unknownCost":1,"unknownTokens":1},{"cached":0,"cost":100000000,"input":200,"name":"Bo","output":10,"runs":1,"seconds":120,"unknownCost":1,"unknownTokens":1}]`},
+		{lines(all.Agents), `[{"cached":800,"cost":1350000000,"input":1200,"name":"Claude","output":60,"owner":"Bo","runs":2,"seconds":1320,"unknownCost":1,"unknownTokens":1},{"cached":0,"cost":0,"input":0,"name":"Helper","output":0,"owner":"Bo","runs":1,"seconds":300,"unknownCost":1,"unknownTokens":1}]`},
+		{lines(all.Tools), `[{"cached":800,"cost":1350000000,"input":1200,"name":"claude","output":60,"runs":3,"seconds":1620,"unknownCost":2,"unknownTokens":2}]`},
+		{lines(all.Models), `[{"cached":800,"cost":1350000000,"input":1200,"name":"opus-5","output":60,"runs":2,"seconds":1320,"unknownCost":1,"unknownTokens":1},{"cached":0,"cost":0,"input":0,"name":"","output":0,"runs":1,"seconds":300,"unknownCost":1,"unknownTokens":1}]`},
 	} {
 		if one.got != one.want {
 			t.Errorf("got  %s\nwant %s", one.got, one.want)
 		}
 	}
-	if old := ana.agentUse(acme, "?month="+before); old.Total != (api.AgentUseLine{Runs: 1, Seconds: 600, Cost: 500_000_000}) {
+	if old := ana.agentUse(acme, "?month="+before); old.Total != (api.AgentUseLine{Runs: 1, Seconds: 600, Cost: 500_000_000, Input: 7, Output: 7}) {
 		t.Errorf("the month before: %+v", old.Total)
 	}
 	ana.expect("GET", acme+"/agent-use?month=12-2026", "", 400, "must look like 2026-12")
@@ -132,11 +136,11 @@ func TestWhoSeesWhatAgentsUsed(t *testing.T) {
 	ticket := bo.createTicket(project, `{"id":"`+newID()+`","title":"Secret plan"}`).Id
 	ana.expect("GET", acme+"/tickets/"+ticket, "", 404, "")
 	now := time.Now()
-	bo.oldRun(ticket, claude.Id, laptop.id, "finished", "opus-5", stretch{now, 10, 2})
+	bo.oldRun(ticket, claude.Id, laptop.id, "finished", "opus-5", stretch{now, 10, 2, []int64{300, 200, 30}})
 
 	// She sees that he used something, and nothing about for what.
 	reply := ana.read("GET", acme+"/agent-use", "")
-	if !strings.Contains(reply, `"cost":2000000000,"name":"Bo"`) {
+	if !strings.Contains(reply, `"cost":2000000000,"input":300,"name":"Bo"`) {
 		t.Error(reply)
 	}
 	for _, secret := range []string{"hush", "HUSH", "Secret", ticket, private, strings.TrimPrefix(project, acme+"/projects/")} {
@@ -151,13 +155,16 @@ func TestWhoSeesWhatAgentsUsed(t *testing.T) {
 	general := ana.createChannel(acme, "open")
 	open := acme + "/projects/" + ana.createProject(acme, "OPEN", general)
 	hers := ana.createTicket(open, `{"id":"`+newID()+`","title":"Hers"}`).Id
-	ana.oldRun(hers, claude.Id, laptop.id, "finished", "opus-5", stretch{now.AddDate(0, -2, 0), 1, 1}, stretch{now, 1, 1})
+	ana.oldRun(hers, claude.Id, laptop.id, "finished", "opus-5", stretch{now.AddDate(0, -2, 0), 1, 1, nil}, stretch{now, 1, 1, []int64{5, 0, 1}})
 	seen := func(person *browser) (runs int64, months int, people bool) {
 		use := person.agentUse(acme, "")
 		return use.Total.Runs, len(use.Months), use.People != nil
 	}
 	check := func(who string, person *browser, runs int64, months int, people bool) {
 		t.Helper()
+		if input := map[int64]int64{0: 0, 1: 300, 2: 305}[runs]; person.agentUse(acme, "").Total.Input != input {
+			t.Errorf("%s doesn't see %d tokens", who, input)
+		}
 		if gotRuns, gotMonths, gotPeople := seen(person); gotRuns != runs || gotMonths != months || gotPeople != people {
 			t.Errorf("%s sees %d runs, %d months, people %v", who, gotRuns, gotMonths, gotPeople)
 		}

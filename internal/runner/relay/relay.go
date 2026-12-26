@@ -49,8 +49,10 @@ type Relay struct {
 	guessed  prices.Money // for requests without a count. Only for the limit, and never shown
 	unclear  bool         // a request broke, came without a count, or was longer than our prices hold
 	answered bool         // the model said something
-	over     bool         // no request goes out any more
-	problem  string       // why the last request got no answer, for people. Empty if it got one
+	used     tool.Tokens
+	missed   bool   // a request broke or came without a count, so nobody knows all tokens
+	over     bool   // no request goes out any more
+	problem  string // why the last request got no answer, for people. Empty if it got one
 }
 
 // LongestAnswer is in tokens. Commands of the agent are held to it too.
@@ -86,6 +88,8 @@ type counter interface {
 	piece(data []byte) (ended bool)
 	// cost is nil if the answer didn't say what it used. sure is false if the price could be another one.
 	cost(to Service) (cost *prices.Money, sure bool)
+	// tokens is right only if there is a cost.
+	tokens() tool.Tokens
 }
 
 func (s Service) format() format {
@@ -167,6 +171,17 @@ func (r *Relay) setProblem(text string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.problem = text
+}
+
+// Tokens is what all requests used, or nil if one didn't say it. A model on this computer counts too.
+func (r *Relay) Tokens() *tool.Tokens {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.missed {
+		return nil
+	}
+	used := r.used
+	return &used
 }
 
 func (r *Relay) IsFull() bool   { return isClosed(r.Full) }
@@ -326,14 +341,15 @@ func (r *Relay) pass(w http.ResponseWriter, came *http.Request, to Service, body
 		return
 	}
 	to.tell("a request to %s cost US$%.4f", tool.Short(to.Model), float64(*cost)/float64(prices.Dollar))
-	r.count(*cost, sure)
+	r.count(*cost, sure, counter.tokens())
 }
 
 var plainValue = regexp.MustCompile(`^([0-9]{1,6}|true|false)$`)
 
-func (r *Relay) count(cost prices.Money, sure bool) {
+func (r *Relay) count(cost prices.Money, sure bool, used tool.Tokens) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.used.Add(used)
 	if r.service.Free {
 		return
 	}
@@ -347,6 +363,7 @@ func (r *Relay) count(cost prices.Money, sure bool) {
 func (r *Relay) uncounted(to Service, asked, answered int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	r.missed = true
 	if r.service.Free {
 		return
 	}

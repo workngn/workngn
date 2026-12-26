@@ -33,6 +33,9 @@ type UseLine struct {
 	Unknown  int64         // how many of them have a cost that nobody knows, at least in part
 	Worked   time.Duration // without the time that an agent waited for an answer
 	Billions int64         // the known cost, in billionths of a dollar, as AI help counts it
+
+	UnknownTokens int64  // how many of the runs have tokens that nobody knows, at least in part
+	Tokens        Tokens // the known ones
 }
 
 func (l *UseLine) add(more UseLine) {
@@ -40,6 +43,10 @@ func (l *UseLine) add(more UseLine) {
 	l.Unknown += more.Unknown
 	l.Worked += more.Worked
 	l.Billions += more.Billions
+	l.UnknownTokens += more.UnknownTokens
+	l.Tokens.Input += more.Tokens.Input
+	l.Tokens.Cached += more.Tokens.Cached
+	l.Tokens.Output += more.Tokens.Output
 }
 
 // used is every stretch that is over and that this person may see. An owner sees all, and a member those of
@@ -68,11 +75,13 @@ func (s *Service) Use(ctx context.Context, workspace workspaces.Workspace, userI
 
 	rows, _ = s.db.Query(ctx, `
 		SELECT r.starter_id::text, r.agent_id::text, r.model, u.name, m.removed_at IS NOT NULL, a.name, o.name, a.archived_at IS NOT NULL, r.tool,
-			month.unknown, month.seconds, month.cost
+			month.unknown, month.seconds, month.cost, month.unknown_tokens, month.tokens_in, month.tokens_cached, month.tokens_out
 		FROM (
 			SELECT s.run_id, bool_or(NOT s.cost_known) AS unknown,
 				sum(greatest(0, extract(epoch FROM least(s.ended_at, r.ended_at) - s.taken_at)))::double precision AS seconds,
-				coalesce(sum(round(s.cost * 1e9)) FILTER (WHERE s.cost_known), 0)::bigint AS cost`+used+`
+				coalesce(sum(round(s.cost * 1e9)) FILTER (WHERE s.cost_known), 0)::bigint AS cost,
+				bool_or(s.tokens_in IS NULL) AS unknown_tokens, coalesce(sum(s.tokens_in), 0)::bigint AS tokens_in,
+				coalesce(sum(s.tokens_cached), 0)::bigint AS tokens_cached, coalesce(sum(s.tokens_out), 0)::bigint AS tokens_out`+used+`
 				AND s.taken_at >= $4 AND s.taken_at < $5
 			GROUP BY s.run_id
 		) AS month
@@ -83,13 +92,18 @@ func (s *Service) Use(ctx context.Context, workspace workspaces.Workspace, userI
 		JOIN users AS o ON o.id = a.owner_id`, workspace.ID, all, userID, month, month.AddDate(0, 1, 0)) // ForEachRow reports the error
 	people, agents, tools, models := map[string]*UseLine{}, map[string]*UseLine{}, map[string]*UseLine{}, map[string]*UseLine{}
 	var personID, agentID, model, person, agent, owner, tool string
-	var left, archived, unknown bool
+	var left, archived, unknown, unknownTokens bool
 	var seconds float64
 	var cost int64
-	_, err = pgx.ForEachRow(rows, []any{&personID, &agentID, &model, &person, &left, &agent, &owner, &archived, &tool, &unknown, &seconds, &cost}, func() error {
-		run := UseLine{Runs: 1, Worked: time.Duration(seconds * float64(time.Second)), Billions: cost}
+	var tokens Tokens
+	_, err = pgx.ForEachRow(rows, []any{&personID, &agentID, &model, &person, &left, &agent, &owner, &archived, &tool, &unknown, &seconds, &cost,
+		&unknownTokens, &tokens.Input, &tokens.Cached, &tokens.Output}, func() error {
+		run := UseLine{Runs: 1, Worked: time.Duration(seconds * float64(time.Second)), Billions: cost, Tokens: tokens}
 		if unknown {
 			run.Unknown = 1
+		}
+		if unknownTokens {
+			run.UnknownTokens = 1
 		}
 		use.Total.add(run)
 		addTo(people, personID, UseLine{Name: person, Gone: left}, run)

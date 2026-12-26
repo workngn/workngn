@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"workbench/internal/prices"
+	"workbench/internal/runner/tool"
 )
 
 // chat is the format of OpenAI. For its messages and tools, see content.go.
@@ -52,6 +53,7 @@ func (chat) count() counter { return &chatCount{} }
 
 type chatCount struct {
 	used    prices.Tokens
+	cached  int64 // the part of the input that the service still had
 	counted bool
 }
 
@@ -59,10 +61,14 @@ func (c *chatCount) piece(data []byte) (ended bool) {
 	if string(data) == "[DONE]" {
 		return true
 	}
-	if tokens, ok := usage(data); ok {
-		c.used, c.counted = tokens, true // some services count after each piece, and the last one holds
+	if tokens, cached, ok := usage(data); ok {
+		c.used, c.cached, c.counted = tokens, cached, true // some services count after each piece, and the last one holds
 	}
 	return false
+}
+
+func (c *chatCount) tokens() tool.Tokens {
+	return tool.Tokens{Input: c.used.Input, Cached: c.cached, Output: c.used.Output}
 }
 
 func (c *chatCount) cost(to Service) (*prices.Money, bool) {
@@ -182,27 +188,29 @@ func (s Service) request(body []byte) ([]byte, error) {
 const mostTokens = 100_000_000 // more than any model can read or write at once
 
 // usage finds the number of tokens in a piece of the answer. Most pieces have none.
-func usage(data []byte) (prices.Tokens, bool) {
+func usage(data []byte) (used prices.Tokens, cached int64, ok bool) {
 	var piece struct {
 		Usage *struct {
 			In      *int64 `json:"prompt_tokens"`
 			Out     *int64 `json:"completion_tokens"`
 			All     int64  `json:"total_tokens"`
+			Cached  int64  `json:"cached_tokens"` // Moonshot has it here
 			Details struct {
+				Cached     int64 `json:"cached_tokens"`
 				Remembered int64 `json:"cache_write_tokens"`
 			} `json:"prompt_tokens_details"`
 		} `json:"usage"`
 	}
 	if json.Unmarshal(data, &piece) != nil || piece.Usage == nil || piece.Usage.In == nil || piece.Usage.Out == nil {
-		return prices.Tokens{}, false
+		return prices.Tokens{}, 0, false
 	}
 	u := piece.Usage
 	// Some services leave what the model thought out of its answer, and have it only in the total.
-	used := prices.Tokens{Input: *u.In, Output: max(*u.Out, u.All-*u.In), Remembered: u.Details.Remembered}
+	used = prices.Tokens{Input: *u.In, Output: max(*u.Out, u.All-*u.In), Remembered: u.Details.Remembered}
 	if used.Input < 1 || *u.Out < 0 || used.Remembered < 0 || used.Remembered > used.Input || max(used.Input, used.Output) > mostTokens {
-		return prices.Tokens{}, false
+		return prices.Tokens{}, 0, false
 	}
-	return used, true
+	return used, min(max(u.Cached, u.Details.Cached, 0), used.Input), true
 }
 
 var codeName = regexp.MustCompile(`^[a-z][a-z_]{1,60}$`)

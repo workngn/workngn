@@ -98,7 +98,19 @@ func TestARunFromBeginningToEnd(t *testing.T) {
 	laptop.expect("POST", "/api/v1/runner/work", limits(120), 200, `{"stop":[],"waiting":false}`)
 	ana.expect("GET", ticket+"/run-preview", "", 200, `"minutes":120`)
 	laptop.expect("POST", "/api/v1/runner/work", report, 200, `{"stop":[],"waiting":false}`) // the usual ones again
-	laptop.expect("POST", run+"/end", result, 204, "")
+	// The server says that it keeps tokens, and refuses those that can't be.
+	if taken.Run.Tokens == nil || !*taken.Run.Tokens {
+		t.Error("the runner doesn't hear that it may send tokens")
+	}
+	with := func(tokens string) string { return strings.TrimSuffix(result, "}") + `,"tokens":` + tokens + `}` }
+	for _, wrong := range []string{`{"input":-1,"cached":0,"output":0}`, `{"input":5,"cached":6,"output":0}`, `{"input":10000000001,"cached":0,"output":0}`} {
+		laptop.expect("POST", run+"/end", with(wrong), 400, `"invalid_request"`)
+	}
+	laptop.expect("POST", run+"/end", with(`{"input":900,"cached":600,"output":40}`), 204, "")
+	laptop.expect("POST", run+"/end", with(`{"input":1,"cached":1,"output":1}`), 204, "") // the first one counts
+	if use := ana.agentUse(acme, "").Total; use.Runs != 1 || use.UnknownTokens != 0 || use.Input != 900 || use.Cached != 600 || use.Output != 40 {
+		t.Errorf("the use: %+v", use)
+	}
 	laptop.expect("POST", run+"/end", strings.Replace(result, "finished", "failed", 1), 204, "") // the first one counts
 	if run := ana.runs(ticket)[0]; run.State != "finished" || run.EndedAt == nil || run.Cost == nil || *run.Cost != 0.25 || run.Model != "opus" || run.Level != "high" || run.UsedModel == nil || *run.UsedModel != "pretend-1" {
 		t.Errorf("%+v", run)
