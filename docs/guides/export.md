@@ -28,7 +28,13 @@ Look for a zip file with the workspace name and date in your downloads. People c
 
 The JSON files show one moment. The server checks each attachment again before sending it.
 
-- **Mentions:** a message has the names in `text`, and the text with the marks `<@person:ID>` and `<@agent:ID>` in `original`. A ticket has the marks in its description. `mentions` says which name belongs to which ID.
+## Read it with a program
+
+Start with `workspace.json`. Its `format` is 1. Ignore new optional fields. A change that breaks existing readers raises the number. See `README.txt` in the zip for every field, list order and exception. Times use RFC 3339 with UTC or an offset. Missing lists are empty, missing flags are false and other missing values usually mean none.
+
+Follow each channel or project's `file` path. Messages come oldest first, with replies mixed in. Match a reply's `threadId` to the first message's `id`. Tickets come in number order. Find a ticket's thread by channel name and `threadId`, and follow links by ticket name across projects.
+
+- **Mentions:** a message has the names in `text`, and the text with the marks `<@person:ID>` and `<@agent:ID>` in `original` when names were found. A ticket keeps the marks in its title and description. `mentions` says which name belongs to which ID.
 - **People who left** keep their name. Whoever deleted their account is called "Deleted person".
 - **Names of files** can be shorter or a little different in the export, so that every computer can save them. The JSON files have the right paths, and `name` is always the full name.
 
