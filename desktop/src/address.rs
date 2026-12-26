@@ -9,7 +9,21 @@ use tauri::Url;
 /// Turns what a person typed into the server's address, without the path.
 /// The error is a sentence for that person.
 pub fn read(typed: &str) -> Result<Url, &'static str> {
-    const UNCLEAR: &str = "This isn't a complete address. It looks like https://chat.example.com.";
+    let whole = whole(typed)?;
+    Url::parse(&whole.origin().ascii_serialization()).map_err(|_| UNCLEAR)
+}
+
+/// The page to join, such as /join#ABC, if a person pasted an invite link. Opening it changes nothing yet: they
+/// still have to say yes there.
+pub fn invitation(typed: &str) -> Option<String> {
+    let link = whole(typed).ok()?;
+    let code = link.fragment().filter(|code| (1..=100).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_alphanumeric()))?;
+    (link.path() == "/join" && link.query().is_none()).then(|| format!("/join#{code}"))
+}
+
+const UNCLEAR: &str = "This isn't a complete address. It looks like https://chat.example.com.";
+
+fn whole(typed: &str) -> Result<Url, &'static str> {
     let typed = typed.trim();
     if typed.is_empty() {
         return Err("Enter the address of your workspace.");
@@ -33,7 +47,7 @@ pub fn read(typed: &str) -> Result<Url, &'static str> {
         "http" => return Err("The address must start with https, so that nobody can read along."),
         _ => return Err(UNCLEAR),
     }
-    Url::parse(&url.origin().ascii_serialization()).map_err(|_| UNCLEAR)
+    Ok(url)
 }
 
 fn on_this_computer(url: &Url) -> bool {
@@ -149,6 +163,23 @@ mod tests {
         assert_eq!(ok("localhost:5173"), "http://localhost:5173/");
         assert_eq!(ok("http://127.0.0.1:5173/w"), "http://127.0.0.1:5173/");
         assert_eq!(ok("http://[::1]:5173"), "http://[::1]:5173/");
+    }
+
+    #[test]
+    fn an_invite_link_leads_to_its_page() {
+        let join = Some("/join#K7Q2ABC".to_owned());
+        assert_eq!(invitation(" https://chat.example.com/join#K7Q2ABC "), join);
+        assert_eq!(invitation("chat.example.com/join#K7Q2ABC"), join);
+        assert_eq!(invitation("http://127.0.0.1:8080/join#K7Q2ABC"), join);
+        assert_eq!(ok("https://chat.example.com/join#K7Q2ABC"), "https://chat.example.com/");
+        for other in [
+            "https://chat.example.com", "https://chat.example.com/join", "https://chat.example.com/join#", "https://chat.example.com/w/1#K7Q2ABC",
+            "https://chat.example.com/join/x#K7Q2ABC", "https://chat.example.com/join?x=1#K7Q2ABC", "https://chat.example.com/join#a/../b",
+            "http://chat.example.com/join#K7Q2ABC", "https://chat.example.com@evil.example/join#K7Q2ABC", "javascript:alert(1)",
+        ] {
+            assert_eq!(invitation(other), None, "{other}");
+        }
+        assert_eq!(invitation(&format!("https://chat.example.com/join#{}", "a".repeat(101))), None);
     }
 
     #[test]

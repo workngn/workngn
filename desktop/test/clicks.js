@@ -124,3 +124,17 @@ setInterval(() => {
   if (text.includes(" YES-1.")) document.getElementById("x-yes").click(); // counts only after a second
   if (text.includes(" NO-1.")) document.getElementById("x-no").click();
 }, 200);
+
+// Somebody whose server doesn't answer at "localhost" enters an invite link of the same server instead.
+let invited = 0;
+setInterval(() => {
+  const seen = (id) => !document.getElementById(id).hidden;
+  const field = document.getElementById("address");
+  const old = document.querySelector("#unreachable .address").textContent;
+  if (!old.startsWith("http://localhost:")) return;
+  if (seen("unreachable") && !invited)
+    document.getElementById("change").click();
+  if (!seen("choose") || invited++) return;
+  field.value = `${old}/join#MadeUp123`;
+  document.getElementById("choose").requestSubmit();
+}, 200);
