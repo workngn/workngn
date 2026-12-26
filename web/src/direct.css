@@ -17,6 +17,10 @@
   max-width: 34rem;
 }
 
+.direct-list > section {
+  display: grid;
+  gap: var(--w-gap-small);
+}
 .direct-list {
   overflow-wrap: anywhere;
 }

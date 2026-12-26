@@ -233,6 +233,9 @@ h3 {
   display: grid;
   gap: var(--w-gap-large);
 }
+.invite-create {
+  margin-top: var(--w-gap); /* not right below the hint of the field */
+}
 .invite p {
   margin: 0;
 }
@@ -354,20 +357,6 @@ h3 {
   flex-basis: 100%;
 }
 /* The title of a page, with the one button that opens its form. */
-.create-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--w-gap);
-  align-items: center;
-  justify-content: space-between;
-  max-width: 48rem; /* as wide as the lists below */
-}
-.stack:has(> .create-head) {
-  margin-bottom: var(--w-gap-large);
-}
-.create-head h1 {
-  margin: 0;
-}
 /* It only shows where the button of the thread goes. */
 .follow-place {
   display: contents;

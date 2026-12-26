@@ -152,7 +152,12 @@ export function InvitePeople(props: Props) {
           readOnly={saving.readOnly}
           hint="One sentence, if you like. They read it before they join."
         />
-        <Button type="submit" kind="main" aria-disabled={busy || blocked}>
+        <Button
+          type="submit"
+          kind="main"
+          className="invite-create"
+          aria-disabled={busy || blocked}
+        >
           Create invite link
         </Button>
         {saving.status}

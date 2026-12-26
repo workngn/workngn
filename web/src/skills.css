@@ -1,14 +1,10 @@
 /* The layout of the pages about skills. Every look comes from the design system. */
-.skills-head,
 .skills-title,
 .skills-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--w-gap-small);
   align-items: center;
-}
-.skills-head {
-  justify-content: space-between;
 }
 .skills-title > h1,
 .skills-rows li > div {

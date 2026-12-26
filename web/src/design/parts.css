@@ -731,6 +731,19 @@ a.w-mention:hover {
   background: var(--w-soft);
 }
 
+/* The top of a page: its name, and beside it the buttons for something new. */
+.w-page-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-small) var(--w-gap);
+  align-items: center;
+  justify-content: space-between;
+  max-width: 48rem; /* as wide as the lists below */
+}
+.w-page-head > h1 {
+  margin: 0;
+}
+
 /* List row: one line to choose in a list. The second kind lies on the dark side. */
 .w-row {
   display: flex;

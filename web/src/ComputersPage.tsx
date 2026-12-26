@@ -97,7 +97,7 @@ export function ComputersPage(props: Props) {
   return (
     <div className="stack">
       <title>{`Computers of ${workspace.name} – Workngn`}</title>
-      <div className="computers-head">
+      <div className="w-page-head">
         <h1 ref={heading} tabIndex={-1}>
           Computers
         </h1>
