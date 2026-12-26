@@ -287,6 +287,18 @@ func TestReleaseRights(t *testing.T) {
 			if filepath.Base(name) == "issues.yml" && strings.Contains(code, "\non:\n  issues:\n    types: [opened, edited, reopened, labeled]\n\npermissions: {}\n") {
 				code = strings.Replace(code, "\n      issues: write\n", "\n", 1)
 			}
+			// The hidden draft of a test build. Its job may write, so it runs none of the code that was built.
+			if filepath.Base(name) == "test-build.yml" {
+				start, draft, _ := strings.Cut(code, "\n  draft:\n")
+				_, build, _ := strings.Cut(start, "\n  build:\n")
+				runs := regexp.MustCompile(`(?m)^\s*-?\s*run:.*$`).FindAllString(draft, -1)
+				if !strings.Contains(code, "\non:\n  schedule:\n") || strings.Contains(code, "pull_request") || !strings.Contains(start, "&& github.ref == 'refs/heads/main'\n") || !strings.Contains(start, "\npermissions: {}\n") ||
+					strings.Contains(build, "github.token") || strings.Contains(code, "secrets") || strings.Contains(draft, "uses: ./") || strings.Contains(draft, "ref:") ||
+					len(runs) != 1 || strings.TrimSpace(runs[0]) != "- run: .github/test-build.sh draft trial/workngn-trial-mac.zip" {
+					t.Error("a stranger's code could reach the job that writes the draft of a test build")
+				}
+				code = start + strings.Replace(draft, "\n      contents: write", "\n", 1)
+			}
 			if strings.Contains(code, ": write") {
 				t.Errorf("%s can write", name)
 			}
