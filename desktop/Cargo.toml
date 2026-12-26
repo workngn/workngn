@@ -41,7 +41,7 @@ objc2-user-notifications = { version = "=0.3.2", default-features = false, featu
 gtk = { version = "0.19", features = ["v3_24"] }
 libloading = "0.9"
 # The part that Tauri uses for its own icon. That one also adds requests that a page could try.
-tray-icon = { version = "=0.27.0", default-features = false, features = ["libappindicator"] }
+tray-icon = { version = "=0.28.0", default-features = false, features = ["libappindicator"] }
 webkit2gtk = "3" # for the tests
 
 [profile.release]
