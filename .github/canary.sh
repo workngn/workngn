@@ -12,7 +12,7 @@ step=${1:-} folder=${2:-}
 keep=10
 
 look() {
-	local public last night all commits commit chosen=""
+	local public last night all commits commit chosen="" ended
 	started_right
 	switched_on || return 0
 	last=$(before canary-of-main) || exit 1
@@ -20,6 +20,10 @@ look() {
 	# After each night, exactly the commit that it has checked. A beta comes only from such a canary.
 	all=$(nights) || exit 1
 	night=$(head -1 <<<"$all")
+	# If the last run failed, the same commit could fail again, and its repair would wait for the next green night.
+	ended=$(gh api "$here/actions/workflows/canary.yml/runs?branch=main&status=completed&per_page=1" |
+		jq -r '.workflow_runs[0].conclusion // "none"') || fail "GitHub didn't say how the last canary went"
+	[[ "$ended" = success || "$ended" = none ]] || night=""
 	for commit in $([ -z "$night" ] || grep -xF "$night" <<<"$commits" || true) $commits; do
 		[ -z "$last" ] || programs "$last" "$commit" || continue
 		if green "$commit"; then

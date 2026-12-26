@@ -38,7 +38,7 @@ jobs:
     timeout-minutes: 3
     permissions:
       contents: read
-      actions: read # to see what a pull request and the last night have checked
+      actions: read # to see what a pull request has checked, and how the last runs by the clock went
     outputs:
       files: ${{ steps.affected.outputs.files }}
       go: ${{ steps.affected.outputs.go }}
@@ -69,12 +69,9 @@ jobs:
       - run: make check-links
       - run: make check-descriptions
       # So that a person sees it. It never stops a pull request, which isn't to blame.
-      - name: How the last night went
+      - name: How the last runs by the clock went
         if: always() && github.event_name == 'pull_request'
-        run: |
-          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/nightly.yml/runs?branch=main&status=completed&per_page=1" \
-            --jq '.workflow_runs[0] // empty | select(.conclusion != "success") | .html_url') || exit 0
-          [ -z "$last" ] || echo "::warning title=The nightly check of main is not green::This pull request isn't to blame. Somebody should look at $last"
+        run: .github/last-runs.sh
         env:
           GH_TOKEN: ${{ github.token }}
 

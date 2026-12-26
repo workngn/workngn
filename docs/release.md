@@ -95,7 +95,7 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 **What it makes:** a pre-release such as `Workngn Canary 0.1.0-canary.812` with the tag `canary-812` and the app for both kinds of Mac. GitHub never calls it "latest". There is no Docker image and no file for a server.
 
-**When:** four times a day, a job looks for the newest commit of `main` with a green "All checks". If people would notice a change since the canary before, it builds one. After each night, it takes exactly the commit that "Nightly" has passed. The number is GitHub's own count of the runs, so some numbers are missing.
+**When:** four times a day, a job looks for the newest commit of `main` with a green "All checks". If people would notice a change since the canary before, it builds one. After each night, it takes exactly the commit that "Nightly" has passed. If the canary before failed, it takes the newest green commit instead, so a repair doesn't wait for the next night. A red night holds up no canary, only the next beta. The number is GitHub's own count of the runs, so some numbers are missing.
 
 **The switch** is `SIGN_CHANNELS` in the environment `signing-channels`, and only an admin can change it:
 
@@ -125,6 +125,7 @@ To try the newest code in the real app, without tools and without a version. "Te
 **The switch** is the same as for Canary: `off`, `on` for hidden drafts, or `public`. So is [how to stop it](#workngn-canary), but its runs are under [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). `gh release delete beta-0.1.0-3 --repo workngn/workngn` takes a bad one back. Its tag stays. If it was public, delete its image under the package's versions too.
 
 - **For a repair:** merge it into `main`, wait until a canary with it has passed the night, and an admin presses "Run workflow" at [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). You can't choose a commit or a number there.
+- **GitHub's clock can be hours late, or leave out a run.** No job needs a certain hour. If "Nightly", a canary or a beta was red, or no "Nightly" ended for two days, each pull request says so on its job "What changed".
 - **If the clock didn't start "Nightly",** an admin can start it at [Nightly](https://github.com/workngn/workngn/actions/workflows/nightly.yml) on `main`. It then counts like every other night. One that somebody else has started doesn't count.
 - **No job ever deletes a beta,** and a number is never used twice.
 - **The first public one:** its image starts private. Make the package public once, as for the first version. This can't be undone.

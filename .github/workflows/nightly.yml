@@ -2,7 +2,7 @@
 # change without us. It publishes nothing. It also saves the build caches that pull requests use, because main builds nothing
 # after a merge that changed nothing since the pull request.
 #
-# If it's red, each new pull request shows a warning on its job "What changed", and GitHub tells the person who last
+# If it's red or missing for two days, each new pull request shows a warning on its job "What changed", and GitHub tells the person who last
 # changed the schedule below.
 name: Nightly
 
