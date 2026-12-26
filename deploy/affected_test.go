@@ -357,3 +357,56 @@ func TestAllChecksWaitsForEveryJob(t *testing.T) {
 		t.Errorf("\"All checks\" doesn't wait for exactly %v", names)
 	}
 }
+
+// It runs the step's own lines. Only "success" and "skipped" are good, whatever other words GitHub may use.
+func TestAllChecksIsOnlyGreenIfAllWentWell(t *testing.T) {
+	if _, err := exec.LookPath("jq"); err != nil {
+		t.Skip(err)
+	}
+	text, err := os.ReadFile("../.github/workflows/check.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, all, _ := strings.Cut(string(text), "\n  all:\n")
+	_, step, _ := strings.Cut(all, "\n      - run: |\n")
+	step, _, found := strings.Cut(step, "\n        env:\n          RESULTS: ${{ toJSON(needs) }}\n")
+	if !found {
+		t.Fatal("the step that looks at the results isn't there")
+	}
+	green := func(results string) bool {
+		command := exec.Command("bash", "-e", "-c", step) // as GitHub starts it
+		command.Env = append(os.Environ(), "RESULTS="+results)
+		return command.Run() == nil
+	}
+	const others = `{"affected": {"result": "success"}, "quick": {"result": "skipped"}, "mac": {"result": `
+	for result, want := range map[string]bool{
+		`"success"`: true, `"skipped"`: true,
+		`"failure"`: false, `"cancelled"`: false, `"abandoned"`: false, `"a word of tomorrow"`: false, `""`: false, `null`: false,
+	} {
+		if got := green(others + result + "}}"); got != want {
+			t.Errorf("the result %s: green is %v", result, got)
+		}
+	}
+	for _, results := range []string{"", "{}", `{"affected": {"result": "skipped"}, "mac": {"result": "skipped"}}`} {
+		if green(results) {
+			t.Errorf("%q is green", results)
+		}
+	}
+}
+
+// Whoever judges other jobs must name what is good. A list of what is bad misses the words that nobody has thought of.
+func TestNoJobListsWhatIsBad(t *testing.T) {
+	all, err := filepath.Glob("../.github/workflows/*.yml")
+	if err != nil || len(all) == 0 {
+		t.Fatal(all, err)
+	}
+	for _, name := range all {
+		text, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if line := regexp.MustCompile(`(?m)^[^#\n]*(!\s*failure\(\)|(conclusion|result) == ['"](failure|cancelled|timed_out)).*$`).Find(text); line != nil {
+			t.Errorf("%s: %s", name, line)
+		}
+	}
+}

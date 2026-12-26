@@ -152,7 +152,10 @@ jobs:
   together:
     name: Put them together, with a proof of their origin
     needs: [files, mac, linux, sign]
-    if: ${{ !failure() && !cancelled() && needs.files.result == 'success' }} # "sign" may be left out
+    # Every job has to go well. Only "sign" may be left out, and only while it's off.
+    if: >-
+      ${{ !cancelled() && needs.files.result == 'success' && needs.mac.result == 'success' && needs.linux.result == 'success' &&
+      (needs.sign.result == 'success' || (needs.sign.result == 'skipped' && vars.SIGN_MAC != 'on')) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
