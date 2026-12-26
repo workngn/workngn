@@ -155,11 +155,13 @@
           <p class="w-fact"><span class="w-fact-name">Folder</span><span class="path" id="a-folder" dir="ltr"></span></p>
           <p class="w-fact" id="a-before"><span class="w-fact-name">Instead of</span><span class="path" id="a-instead" dir="ltr"></span></p>
         </div>
-        <p>Agents on this computer then work on this project in a copy of the folder. <strong>Programs from the project can run on this computer, and can do everything that you can do on it.</strong></p>
+        <p id="a-replace" hidden>The old folder's rules won't carry over.</p>
+        <p>Agents on this computer then work on this project in a copy of the folder. <strong>The project's own scripts and programs can run on this computer, with your rights. They can do everything that you can do on it.</strong></p>
         <p id="a-people"></p>
         <h2>What others can see</h2>
-        <p>Agents also get the project's rules, its committed CLAUDE.md or AGENTS.md. Everyone who can see the ticket can read them, also people who can't open the project. Known kinds of keys are hidden before, but that can't catch everything.</p>
+        <p>An agent gets the project's CLAUDE.md or AGENTS.md, as it is committed. Everyone who can see the ticket can read that text in Workngn, also people who can't open the project. Known kinds of keys are hidden before, but that can't catch everything.</p>
         <p>People who can see the project also see the folder's name, <bdi id="a-name"></bdi>, but not where it is.</p>
+        <p class="w-field-problem" id="a-problem" role="alert"></p>
         <div class="w-buttons">
           <button class="w-button" id="a-no" type="button">Don't allow</button>
           <button class="w-button w-button-main" id="a-yes" type="button">Allow folder</button>
@@ -172,6 +174,7 @@
           <p class="w-fact"><span class="w-fact-name">Folder</span><span class="path" id="r-folder" dir="ltr"></span></p>
         </div>
         <p>Agents can't start new work on this project on this computer. The folder itself stays as it is.</p>
+        <p class="w-field-problem" id="r-problem" role="alert"></p>
         <div class="w-buttons">
           <button class="w-button" id="r-yes" type="button">Remove folder</button>
           <button class="w-button w-button-main" id="r-no" type="button">Keep folder</button>
@@ -247,6 +250,7 @@
         <div class="w-card" id="k-list"></div>
         <p>These always count:</p>
         <ul id="k-all"></ul>
+        <p class="w-field-problem" id="k-problem" role="alert"></p>
         <div class="w-buttons">
           <button class="w-button" id="k-no" type="button">Back</button>
           <button class="w-button w-button-main" id="k-yes" type="button">Save rules</button>
