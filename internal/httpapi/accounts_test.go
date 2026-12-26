@@ -204,6 +204,12 @@ type browser struct {
 
 // Closing any httptest server also closes idle connections on the default transport.
 func testClient(t *testing.T, jar http.CookieJar) *http.Client {
+	client := privateClient(t, jar)
+	client.Transport = contractTransport{client.Transport, t}
+	return client
+}
+
+func privateClient(t *testing.T, jar http.CookieJar) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	t.Cleanup(transport.CloseIdleConnections)
 	return &http.Client{Transport: transport, Jar: jar}

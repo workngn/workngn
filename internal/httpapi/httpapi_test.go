@@ -90,6 +90,10 @@ func TestHealth(t *testing.T) {
 			New(fakeDB{tt.ping}, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, "1.2.3", "https://example.com/source", nil).ServeHTTP(rec,
 				httptest.NewRequestWithContext(ctx, "GET", "/api/v1/health", nil))
 
+			if err := checkAnswer("GET /api/v1/health", rec.Code, rec.Header().Get("Content-Type"), rec.Body.Bytes()); err != nil {
+				t.Error(err)
+			}
+			compared("GET /api/v1/health", rec.Code)
 			if took := time.Since(start); took >= 3*time.Second {
 				t.Errorf("took %v", took)
 			}

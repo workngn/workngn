@@ -50,7 +50,9 @@ func TestMain(m *testing.M) {
 	case "runner":
 		playRunner()
 	default:
-		os.Exit(m.Run())
+		result := m.Run()
+		reportCoverage()
+		os.Exit(result)
 	}
 }
 
