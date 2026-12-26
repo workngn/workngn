@@ -36,6 +36,7 @@ var (
 // queue is a pretend server with one run.
 type queue struct {
 	mu     sync.Mutex
+	server *httptest.Server // of the last worker
 	run    string
 	open   bool
 	stop   bool
@@ -155,6 +156,7 @@ func (a *pretendAgent) Stop()                     { a.finish(tool.Stopped) }
 func newWorker(t *testing.T, q *queue, folder string) (w *worker, started chan *pretendAgent) {
 	server := httptest.NewServer(q)
 	t.Cleanup(server.Close)
+	q.server = server
 	started = make(chan *pretendAgent, 9)
 	return &worker{
 		server: (&Runner{limit: patient}).serverAt(server.URL, newKey()), folder: folder, say: t.Logf,
