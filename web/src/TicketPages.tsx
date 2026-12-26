@@ -9,6 +9,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
+import { TicketRunContext } from "./AgentText";
 import { type Agents, defaultFirst, usableAgents } from "./agents";
 import { putTicket } from "./board";
 import { CannotReply } from "./CannotReply";
@@ -990,28 +991,30 @@ export function OpenTicket(props: OpenProps) {
             onRefused={reload}
           />
         )}
-        <TicketRuns
-          readOnly={readOnly}
-          ticketId={id}
-          projectId={project.id}
-          channelId={ticket.channelId}
-          address={addressOf(base, ticket)}
-          status={ticket.status}
-          retry={
-            ticket.needsAttention && !readOnly
-              ? () => send({ status: "todo" })
-              : undefined
-          }
-          name={name}
-          base={base}
-          home={project.homeChannelId}
-          agents={agents}
-          computers={computers}
-          accountId={rest.accountId}
-          api={api}
-          live={live}
-          onRuns={onRuns}
-        />
+        <TicketRunContext value={work.runs}>
+          <TicketRuns
+            readOnly={readOnly}
+            ticketId={id}
+            projectId={project.id}
+            channelId={ticket.channelId}
+            address={addressOf(base, ticket)}
+            status={ticket.status}
+            retry={
+              ticket.needsAttention && !readOnly
+                ? () => send({ status: "todo" })
+                : undefined
+            }
+            name={name}
+            base={base}
+            home={project.homeChannelId}
+            agents={agents}
+            computers={computers}
+            accountId={rest.accountId}
+            api={api}
+            live={live}
+            onRuns={onRuns}
+          />
+        </TicketRunContext>
         <LinkSection
           base={base}
           ticket={ticket}

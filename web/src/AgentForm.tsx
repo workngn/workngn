@@ -5,7 +5,13 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router";
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from "react-router";
 import {
   type AgentProps,
   AgentsProblem,
@@ -149,6 +155,8 @@ type FormProps = AgentProps & {
 /** What is typed here is kept in "forms", so it's still there after a look at another page. */
 function AgentForm(props: FormProps) {
   const { agent, base, computers, forms, workspace } = props;
+  const { state } = useLocation();
+  const fromRun = state?.fromRun;
   const secretsGone = goneWords(workspace, "Its");
   const navigate = useNavigate();
   // It stays, also when the name changes elsewhere.
@@ -220,7 +228,10 @@ function AgentForm(props: FormProps) {
     const page = `${base}/agents/${done.agent.id}`;
     if (done.complete)
       navigate(page, {
-        state: `You ${agent ? "changed" : "created"} ${done.agent.name}.`,
+        state: {
+          message: `You ${agent ? "changed" : "created"} ${done.agent.name}.`,
+          fromRun,
+        },
       });
     else if (!agent) navigate(`${page}/edit`);
   }
@@ -249,6 +260,9 @@ function AgentForm(props: FormProps) {
   return (
     <>
       <FocusHeading>{title}</FocusHeading>
+      {fromRun && (
+        <Link to={fromRun.address}>Back to run {fromRun.number}</Link>
+      )}
       <NotYet />
       <form className="agents-form" onSubmit={submit}>
         {agent?.archived && (
@@ -403,6 +417,13 @@ function AgentForm(props: FormProps) {
           rows={8}
         />
         {conflict("instructions", "instructions", saved.instructions)}
+        {agent && (
+          <p className="quiet">
+            New runs use these instructions and this model, also when you
+            continue earlier work. A run that already waits, works or waits for
+            an answer keeps what it started with.
+          </p>
+        )}
         {problems.other && <Note kind="problem">{problems.other}</Note>}
         <Buttons>
           <Button
@@ -421,6 +442,7 @@ function AgentForm(props: FormProps) {
           <CancelChanges
             changed={changedAgent(typed, saved)}
             to={agent ? `${base}/agents/${agent.id}` : `${base}/agents`}
+            state={{ fromRun }}
             onDiscard={() => forms.discard(key)}
           />
         </Buttons>

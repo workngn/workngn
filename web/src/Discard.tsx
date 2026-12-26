@@ -59,10 +59,12 @@ export function Discard(props: {
 
 export function CancelChanges({
   to,
+  state,
   changed,
   onDiscard,
 }: {
   to: string;
+  state?: unknown; // for the page that it leads to
   changed: boolean;
   onDiscard: () => void;
 }) {
@@ -73,6 +75,7 @@ export function CancelChanges({
       <Link
         className="w-button"
         to={to}
+        state={state}
         ref={opener}
         onClick={(event) => {
           if (!changed) return onDiscard();
@@ -94,7 +97,7 @@ export function CancelChanges({
         kind="danger"
         onClick={() => {
           onDiscard();
-          navigate(to);
+          navigate(to, { state });
         }}
       >
         Discard changes

@@ -69,15 +69,14 @@ export function AgentPage(props: AgentProps) {
   const { result, put, reload } = useAgents(props);
   const heading = useRef<HTMLHeadingElement>(null);
   const { state: cameFrom } = useLocation(); // the form says what it did
-  const [message, setMessage] = useState(
-    typeof cameFrom === "string" ? cameFrom : "",
-  );
+  const fromRun = cameFrom?.fromRun;
+  const [message, setMessage] = useState<string>(cameFrom?.message ?? "");
   const [shared, setShared] = useState(""); // said beside the form for sharing
   // The browser keeps it for a reload. By then it's old news.
   const navigate = useNavigate();
   useEffect(() => {
-    if (typeof cameFrom === "string") navigate(".", { replace: true });
-  }, [cameFrom, navigate]);
+    if (cameFrom?.message) navigate(".", { replace: true, state: { fromRun } });
+  }, [cameFrom, fromRun, navigate]);
   const agent = result?.ok && result.agents.find((one) => one.id === agentId);
   const computer = computers.find(
     (one) => agent && one.id === agent.computerId,
@@ -116,16 +115,25 @@ export function AgentPage(props: AgentProps) {
               <Owner agent={agent} mine={mine} />
               {sharedWords(agent, accountId)}
               {mine && !agent.archived && (
-                <Link className="w-button" to={edit}>
+                <Link className="w-button" to={edit} state={{ fromRun }}>
                   Edit agent
                 </Link>
+              )}
+              {!mine && !agent.archived && (
+                <span>Only {agent.ownerName} can edit this agent.</span>
+              )}
+              {fromRun && (
+                <Link to={fromRun.address}>Back to run {fromRun.number}</Link>
               )}
             </div>
             {mine && !agent.archived && unsaved && (
               <div className="agents-unsaved">
                 <Note kind={problems.other ? "problem" : "plain"}>
                   You have changes to this agent that aren't saved.{" "}
-                  {problems.other} <Link to={edit}>See your changes</Link>
+                  {problems.other}{" "}
+                  <Link to={edit} state={{ fromRun }}>
+                    See your changes
+                  </Link>
                 </Note>
               </div>
             )}

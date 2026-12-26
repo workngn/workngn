@@ -71,7 +71,9 @@ export type TicketResult =
 /** What to say yes to before an agent starts. */
 export type Preview = components["schemas"]["RunPreview"];
 /** What an agent gets to read about a ticket. */
-export type AgentText = components["schemas"]["AgentText"];
+export type AgentText = components["schemas"]["AgentText"] & {
+  runId?: string; // Only for a run, not a preview.
+};
 export type SentResult = { ok: true; text: AgentText } | Failure;
 /** What a run left behind on its computer. */
 export type Work = components["schemas"]["RunWork"];
@@ -274,7 +276,9 @@ export function createTickets(
           `${workspace}/runs/{runId}/sent`,
           { params: { path: { workspaceId, runId } }, ...limit() },
         );
-        return isAgentText(data) ? { ok: true, text: data } : failure(error);
+        return isAgentText(data)
+          ? { ok: true, text: { ...data, runId } }
+          : failure(error);
       } catch {
         return failure();
       }
