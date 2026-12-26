@@ -39,6 +39,9 @@ func TestAnAgentUsesConnectedTools(t *testing.T) {
 		case "/tools/gone":
 			rw.Write([]byte(`{"state":"gone","actions":[]}`))
 			return
+		case "/tools/ended":
+			rw.Write([]byte(`{"state":"needs-owner","actions":[]}`))
+			return
 		case "/tools/broken":
 			rw.Write([]byte(`{"state":"problem","actions":[]}`))
 			return
@@ -71,7 +74,7 @@ func TestAnAgentUsesConnectedTools(t *testing.T) {
 	}
 	begin := w.runner.beginner(self, (&Runner{limit: 5 * time.Second, transport: testTransport(t)}).serverAt(web.URL, key), d)
 	run := aRun // without the tools for the workspace
-	run.Text.Tools = &[]api.AgentTextTool{{ToolId: "sentry", Name: "My Sentry"}, {ToolId: "gone", Name: "Gone"}, {ToolId: "broken", Name: "Broken"}}
+	run.Text.Tools = &[]api.AgentTextTool{{ToolId: "sentry", Name: "My Sentry"}, {ToolId: "gone", Name: "Gone"}, {ToolId: "broken", Name: "Broken"}, {ToolId: "ended", Name: "Ended"}}
 	a, err := begin(t.Context(), d.home(run.Id), run, nil)
 	if err != nil {
 		t.Fatal(err)

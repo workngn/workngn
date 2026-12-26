@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo } from "react";
+import { Link } from "react-router";
 import { ActionWords } from "./ActionWords";
 import type { AgentProps } from "./AgentsPage";
 import type { Agent } from "./agents";
@@ -20,6 +21,8 @@ type Props = AgentProps & { agent: Agent; runner: string };
 type Row = {
   tool: AgentTool;
   api: Api;
+  workspace: Props["workspace"];
+  agentName: string;
   onAnswer: (now: AgentToolList) => void;
 };
 
@@ -63,7 +66,14 @@ export function AgentTools(props: Props) {
   const programs = all.filter((tool) => tool.program);
   const rows = (tools: AgentTool[]) =>
     tools.map((tool) => (
-      <Tool key={tool.id} tool={tool} api={api} onAnswer={answered} />
+      <Tool
+        key={tool.id}
+        tool={tool}
+        api={api}
+        workspace={workspace}
+        agentName={agent.name}
+        onAnswer={answered}
+      />
     ));
   return (
     <>
@@ -102,7 +112,7 @@ export function AgentTools(props: Props) {
 }
 
 function Tool(props: Row) {
-  const { tool, api, onAnswer } = props;
+  const { tool, api, onAnswer, workspace, agentName } = props;
   const { pending, choose, problem, status } = useSaveChoice(
     async (value: boolean) => {
       const result = await api.turn(tool.id, value);
@@ -128,11 +138,31 @@ function Tool(props: Row) {
       </label>
       {status}
       {problem && <Note kind="problem">{problem}</Note>}
-      {tool.on && !tool.program && tool.actions.length === 0 && (
-        <p className="quiet">
-          Nobody has asked {tool.name} yet what it can do.
-        </p>
+      {tool.needsOwner && (
+        <Note>
+          {tool.name} doesn't work right now
+          {tool.on && `, so ${agentName} works without it`}.{" "}
+          {workspace.role === "owner" ? (
+            <>
+              See what is wrong under{" "}
+              <Link to={`/w/${workspace.id}/tools`}>Connected tools</Link>.
+            </>
+          ) : (
+            <>
+              An owner of {workspace.name} can put that right.{" "}
+              <Link to={`/w/${workspace.id}/members`}>See who that is</Link>
+            </>
+          )}
+        </Note>
       )}
+      {tool.on &&
+        !tool.needsOwner &&
+        !tool.program &&
+        tool.actions.length === 0 && (
+          <p className="quiet">
+            Nobody has asked {tool.name} yet what it can do.
+          </p>
+        )}
       {tool.on && tool.actions.length > 0 && (
         <Disclosure name={`What it may do with ${tool.name}`}>
           <p className="w-quiet w-small">

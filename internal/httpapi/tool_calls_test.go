@@ -148,6 +148,33 @@ func TestAnAgentCallsATool(t *testing.T) {
 	}
 }
 
+// A key that doesn't work any more stops nothing. Whoever owns or starts the agent hears that an owner of the
+// workspace has to do something, but not what the tool said.
+func TestAToolThatNeedsAnOwner(t *testing.T) {
+	c := newCallers(t)
+	ana, bo := c.ana, c.bo
+	list := c.acme + "/agents/" + c.claude + "/tools"
+	bo.expect("PUT", c.mine(), `{"on":true}`, 200, "")
+	ticket := c.acme + "/tickets/" + ana.createTicket(c.acme+"/projects/"+c.project, `{"id":"`+newID()+`","title":"Login fails","status":"backlog"}`).Id
+	bo.expect("PATCH", ticket, `{"agentId":"`+c.claude+`"}`, 200, "")
+	yes := bo.yes(ticket)
+	ana.askTool("PUT", c.one()+"/key", `{"header":"","key":"a-key-that-is-wrong"}`, "200")
+	ana.askTool("POST", c.one()+"/check", "", "200")
+	if body := bo.read("GET", list, ""); !strings.Contains(body, `"needsOwner":true`) || strings.Contains(body, "refused") {
+		t.Errorf("%s", body)
+	}
+	bo.expect("GET", ticket+"/run-preview", "", 200, `"needsOwner":true`)
+	bo.expect("PATCH", ticket, `{"status":"todo"`+yes+`}`, 200, "") // a yes from before still counts
+	ana.exec("UPDATE runs SET state = 'finished', ended_at = now() WHERE state = 'waiting'")
+	c.starts(bo)
+	c.opens(`"state":"needs-owner"`)
+	ana.askTool("PUT", c.one()+"/key", `{"header":"","key":"`+toolSecret+`"}`, "200")
+	c.opens(`"state":"ready"`)
+	if body := bo.read("GET", list, ""); strings.Contains(body, "needsOwner") {
+		t.Errorf("%s", body)
+	}
+}
+
 // Whoever removes a tool takes it from nobody who works right now, unless they want that.
 func TestRemovingAToolDuringARun(t *testing.T) {
 	t.Parallel()
@@ -292,6 +319,6 @@ func TestAToolThatChanged(t *testing.T) {
 	c.calls(2, "new", `"reason":"second"`)
 	c.laptop.expect("POST", "/api/v1/runner/runs/"+c.run+"/calls", c.call(3, "close_error"), 400, "")
 	c.ana.tool.Key = "changed-there-too"
-	c.opens(`{"actions":[],"state":"problem"}`)
+	c.opens(`{"actions":[],"state":"needs-owner"}`)
 	c.ana.expect("GET", c.acme+"/connected-tools", "", 200, "refused the key")
 }

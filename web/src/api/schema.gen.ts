@@ -5692,6 +5692,8 @@ export interface components {
             program?: boolean;
             /** @description The agent has it from its next run on */
             on: boolean;
+            /** @description It didn't work at the last check, and won't until an owner of the workspace does something, such as signing in again */
+            needsOwner?: boolean;
             /** @description What the tool could do at the last check that worked, sorted by name */
             actions: components["schemas"]["ToolAction"][];
         };
@@ -5710,13 +5712,15 @@ export interface components {
             takenAway: boolean;
             /** @description It is a program on the agent's computer */
             program?: boolean;
+            /** @description It didn't work at the last check, and won't until an owner of the workspace does something, such as signing in again. Only before a start */
+            needsOwner?: boolean;
         };
         RunTool: {
             /**
-             * @description "gone" means that it was removed or turned off, or that the run may not use it any more. "problem" means that it didn't answer properly
+             * @description "gone" means that it was removed or turned off, or that the run may not use it any more. "problem" means that it didn't answer properly. "needs-owner" means that it won't work until an owner of the workspace does something. A runner from before treats it like "problem"
              * @enum {string}
              */
-            state: "ready" | "gone" | "problem";
+            state: "ready" | "gone" | "problem" | "needs-owner";
             /** @description It is a program on this computer, which starts it itself and knows what it can do. Then there are no actions here */
             program?: boolean;
             /** @description Without the blocked ones */

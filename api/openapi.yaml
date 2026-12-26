@@ -13757,6 +13757,10 @@ components:
         "on":
           description: The agent has it from its next run on
           type: boolean
+        needsOwner:
+          description: It didn't work at the last check, and won't until an owner of the workspace does something, such as signing in again
+          type: boolean
+          x-go-type-skip-optional-pointer: true
         actions:
           description: What the tool could do at the last check that worked, sorted by name
           type: array
@@ -13796,6 +13800,10 @@ components:
           description: It is a program on the agent's computer
           type: boolean
           x-go-type-skip-optional-pointer: true
+        needsOwner:
+          description: It didn't work at the last check, and won't until an owner of the workspace does something, such as signing in again. Only before a start
+          type: boolean
+          x-go-type-skip-optional-pointer: true
 
     RunTool:
       type: object
@@ -13804,10 +13812,11 @@ components:
         state:
           description: >
             "gone" means that it was removed or turned off, or that the run may not use it any more. "problem"
-            means that it didn't answer properly
+            means that it didn't answer properly. "needs-owner" means that it won't work until an owner of the
+            workspace does something. A runner from before treats it like "problem"
           type: string
-          enum: [ready, gone, problem]
-          x-enum-varnames: [RunToolReady, RunToolGone, RunToolProblem]
+          enum: [ready, gone, problem, needs-owner]
+          x-enum-varnames: [RunToolReady, RunToolGone, RunToolProblem, RunToolNeedsOwner]
         program:
           description: It is a program on this computer, which starts it itself and knows what it can do. Then there are no actions here
           type: boolean

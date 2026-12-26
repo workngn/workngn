@@ -1354,15 +1354,18 @@ func (e RunResultState) Valid() bool {
 
 // Defines values for RunToolState.
 const (
-	RunToolGone    RunToolState = "gone"
-	RunToolProblem RunToolState = "problem"
-	RunToolReady   RunToolState = "ready"
+	RunToolGone       RunToolState = "gone"
+	RunToolNeedsOwner RunToolState = "needs-owner"
+	RunToolProblem    RunToolState = "problem"
+	RunToolReady      RunToolState = "ready"
 )
 
 // Valid indicates whether the value is a known member of the RunToolState enum.
 func (e RunToolState) Valid() bool {
 	switch e {
 	case RunToolGone:
+		return true
+	case RunToolNeedsOwner:
 		return true
 	case RunToolProblem:
 		return true
@@ -2448,6 +2451,9 @@ type AgentTextSkill struct {
 type AgentTextTool struct {
 	Name string `json:"name"`
 
+	// NeedsOwner It didn't work at the last check, and won't until an owner of the workspace does something, such as signing in again. Only before a start
+	NeedsOwner bool `json:"needsOwner,omitempty"`
+
 	// Program It is a program on the agent's computer
 	Program bool `json:"program,omitempty"`
 
@@ -2484,6 +2490,9 @@ type AgentTool struct {
 	Address string       `json:"address"`
 	Id      string       `json:"id"`
 	Name    string       `json:"name"`
+
+	// NeedsOwner It didn't work at the last check, and won't until an owner of the workspace does something, such as signing in again
+	NeedsOwner bool `json:"needsOwner,omitempty"`
 
 	// On The agent has it from its next run on
 	On bool `json:"on"`
@@ -4579,11 +4588,11 @@ type RunTool struct {
 	// Program It is a program on this computer, which starts it itself and knows what it can do. Then there are no actions here
 	Program bool `json:"program,omitempty"`
 
-	// State "gone" means that it was removed or turned off, or that the run may not use it any more. "problem" means that it didn't answer properly
+	// State "gone" means that it was removed or turned off, or that the run may not use it any more. "problem" means that it didn't answer properly. "needs-owner" means that it won't work until an owner of the workspace does something. A runner from before treats it like "problem"
 	State RunToolState `json:"state"`
 }
 
-// RunToolState "gone" means that it was removed or turned off, or that the run may not use it any more. "problem" means that it didn't answer properly
+// RunToolState "gone" means that it was removed or turned off, or that the run may not use it any more. "problem" means that it didn't answer properly. "needs-owner" means that it won't work until an owner of the workspace does something. A runner from before treats it like "problem"
 type RunToolState string
 
 // RunToolAction defines model for RunToolAction.

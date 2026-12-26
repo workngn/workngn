@@ -62,7 +62,10 @@ export function workspaceWords(preview: Preview): string {
 
 /** Which connected tools and programs it can use. Empty if there is none. */
 export function toolWords({ tools }: AgentText): string {
-  const connected = (tools ?? []).filter((one) => !one.program);
+  const connected = (tools ?? []).filter(
+    (one) => !one.program && !one.needsOwner,
+  );
+  const broken = (tools ?? []).filter((one) => one.needsOwner);
   const programs = (tools ?? []).filter((one) => one.program);
   const names = (all: typeof connected) => listed(all.map((one) => one.name));
   const words: string[] = [];
@@ -74,6 +77,10 @@ export function toolWords({ tools }: AgentText): string {
     // only the computer's owner ever gets this question with programs
     words.push(
       `It can use the ${programs.length === 1 ? "program" : "programs"} ${names(programs)} on your computer, with all your rights.`,
+    );
+  if (broken.length)
+    words.push(
+      `It works without ${names(broken)}, until an owner of the workspace puts that right under Connected tools.`,
     );
   return words.join(" ");
 }

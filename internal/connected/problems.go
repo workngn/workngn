@@ -1,5 +1,7 @@
 package connected
 
+import "slices"
+
 // Problem says why a tool didn't give us its actions. We never store, show or log what it said itself,
 // because it can repeat a part of the key.
 type Problem string
@@ -24,6 +26,12 @@ const (
 	NoSignIn      Problem = "no_sign_in"
 	NotKnownThere Problem = "not_known_there" // no person reads it: they get a form instead
 )
+
+// NeedOwner are the problems that stay until an owner of the workspace does something. The others can pass by themselves.
+var NeedOwner = []Problem{KeyRefused, NotPermitted, Moved, RepeatsKey, SignInNeeded, SignInEnded, NoSignIn}
+
+// NeedsOwner is what others than owners may hear about a problem.
+func (p Problem) NeedsOwner() bool { return slices.Contains(NeedOwner, p) }
 
 // Words explains a problem to an owner: what happened, then what to do. name is what they call the tool.
 func (p Problem) Words(name string) string {

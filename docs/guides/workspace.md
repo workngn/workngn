@@ -54,7 +54,7 @@ Like everyone else, owners can see only the private channels they belong to.
 
 "Workspace settings" leads to "Connected tools". Owners choose "Connect a tool" and enter its name, its address for MCP and a key if needed, using "The key goes into another header" if the tool says so. Choose "Connect this tool", and Workngn asks the tool at once what it can do. When it works, choose what agents may do with it. Then the owner of an agent opens the agent's page and turns the tool on there.
 
-Some tools want you to sign in to them in the browser instead. Leave the key empty for those. If a tool only lets in programs that somebody registered there, the page asks for the client ID and the secret, and shows the return address to enter there. In the desktop app, the tool's page opens in your browser, and at the end the browser opens the app again. After a sign-in, agents use that account at the tool, for everybody in the workspace.
+Some tools want you to sign in to them in the browser instead. Leave the key empty for those. If a tool only lets in programs that somebody registered there, the page asks for the client ID and the secret, and shows the return address to enter there. In the desktop app, the tool's page opens in your browser, and at the end the browser opens the app again. After a sign-in, agents use that account at the tool, for everybody in the workspace. If the sign-in ends one day, agents work without the tool. The agent's page and the log of its run say so, and an owner signs in again under "Connected tools".
 
 ## Export
 
