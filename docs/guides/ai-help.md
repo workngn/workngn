@@ -22,7 +22,7 @@ Only owners can do this. You need an API key from the AI company, and requests u
 
 Each kind has its own switch and can use another service. A message in #general tells everyone when you turn one on or off. For another model, choose "Change model": private channels keep their choice.
 
-To use a model in your own network, choose "Compatible service" and enter its address. The person who runs the server must allow that address first, with `AI_LOCAL_SERVICES` in the [settings](/docs/settings/). If the model costs nothing, enter 0 as its price.
+To use a model in your own network or on the server's computer, choose "Compatible service" and enter its address. The person who runs the server must allow that address first, with `AI_LOCAL_SERVICES` in the [settings](/docs/settings/). If the model costs nothing, enter 0 as its price.
 
 To change a key, choose "Replace key". AI help stays on, except with a new address: then an owner has to turn it on again.
 

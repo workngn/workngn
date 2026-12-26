@@ -52,7 +52,7 @@ They open it, create their account, and are in the workspace. They don't need a 
 Tickets live in projects, and each project belongs to a channel.
 
 1. Choose "All projects" in the menu, and then "Create project".
-2. Enter a name such as "App". Keep the suggested prefix APP or enter your own 2 to 6 letters from A to Z.
+2. Enter a name such as "App". Keep the suggested prefix APP or enter your own 2 to 6 letters from A to Z. It can't change once the project has a ticket.
 3. Under "Home channel", pick a channel or choose "New channel". For a new one, check the suggested name and choose who can see it. Everyone who sees the channel sees the project. You can't change the home channel later.
 4. Choose "Create project" below. The project opens, and it's in the menu.
 5. Choose "Create ticket", give it a title, and choose "Create ticket" again. It's now APP-1.

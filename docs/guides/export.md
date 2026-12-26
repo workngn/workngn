@@ -34,6 +34,7 @@ The JSON files show one moment. The server checks each attachment again before s
 - **Tickets of private channels,** and links to them.
 - **The text of deleted messages.** A deleted message with replies stays marked as deleted.
 - **Files that were uploaded but never sent.**
+- **Agents and skills,** with their instructions and settings.
 - **The history of tickets,** which says who changed what.
 - **Agent runs.** Public messages by agents are included and marked with `agent`. Public tickets also say which agent created them, if any.
 - **Account email addresses, passwords and service keys.** Check what people wrote or uploaded before you share the file.

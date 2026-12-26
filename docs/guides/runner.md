@@ -99,7 +99,7 @@ Run `workbench-runner tools` to list programs and `workbench-runner tools show <
 
 If an action needs approval, run `workbench-runner rules <project> --change` after you approve the project's folder. Replace `<project>` with the project's prefix. Say yes when the runner asks if the agent may ask for a command outside your list. Otherwise the runner refuses the action.
 
-Then turn the tool on for an agent, on the agent's page. It works only in runs that you start. If the program changes, also by an update, it's off until you add it again with the same name.
+Then turn the tool on for an agent, on the agent's page. It works only in runs that you start, and not for tickets in private channels. If the program changes, also by an update, it's off until you add it again with the same name.
 
 ## Kimi, in a later version
 

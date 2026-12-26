@@ -28,7 +28,7 @@ Then tell the server to believe that program. Otherwise everyone behind it share
 docker network inspect workngn_outside --format '{{(index .IPAM.Config 0).Gateway}}'
 ```
 
-Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d --wait`. Look again after `docker compose down`, because the address can change. Trust only the proxy's address. Keep `ADDRESS` at its default, `127.0.0.1:8080`. Anyone connecting from a trusted address can invent visitor addresses and get around these limits.
+Write it into `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d --wait`. Look again after `docker compose down`, because the address can change. Trust only the proxy's address. Keep `127.0.0.1` in `ADDRESS`, also with another port. Anyone connecting from a trusted address can invent visitor addresses and get around these limits.
 
 ## Settings
 
@@ -43,7 +43,7 @@ Invalid settings stop startup. Empty values use the defaults, except for `FILES_
 | `MAIL_SERVER`                | A host name or IP address and a port, such as `smtp.example.com:587`. The port must be 1 to 65535                                                                                                                                                                        |
 | `MAIL_FROM`                  | One valid sender address, such as `Workngn <workngn@example.com>`                                                                                                                                                                                                        |
 | `MAIL_USER`, `MAIL_PASSWORD` | Set both to sign in to the mail server, or leave both empty                                                                                                                                                                                                              |
-| `AI_LOCAL_SERVICES`          | By default, only public addresses over HTTPS work. List exceptions as numeric IP addresses with ports from 1 to 65535, such as `192.168.1.20:11434` or `[::1]:11434`. Names, `0.0.0.0` and `::` are refused                                                              |
+| `AI_LOCAL_SERVICES`          | By default, only public addresses over HTTPS work. List exceptions as numeric IP addresses with ports from 1 to 65535, such as `192.168.1.20:11434` or `[fd00::20]:11434`. For a service on this same computer, use its address in your network, because `127.0.0.1` is the container itself. Names, `0.0.0.0` and `::` are refused                                                              |
 | `TOOLS_LOCAL_ADDRESSES`      | The same for tools that owners connect, such as `192.168.1.30:8443`                                                                                                                                                                                                      |
 | `TRUSTED_PROXIES`            | By default, the server ignores `X-Forwarded-For`. List trusted proxy IP addresses or networks, such as `172.18.0.1` or `172.18.0.0/16`. Use the network's first address. No names, ports, `/0` or IPv4-mapped IPv6 networks                                              |
 | `FILES_LIMIT_GB`             | Total space for uploads across all workspaces. Use a whole number from 1 to 1,000,000. Leave the setting out for the default of 10 GiB, because an empty value stops the server. Each GiB is 1,073,741,824 bytes. The server refuses uploads that would exceed the limit |
@@ -59,7 +59,7 @@ Any workspace owner can use the exact addresses and ports in `AI_LOCAL_SERVICES`
 
 Leave all four `MAIL_` settings empty to turn email off. If you set any of them, you need `MAIL_SERVER`, `MAIL_FROM` and `PUBLIC_URL`. The server checks the connection and sign-in when it sends mail.
 
-Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If an email can't be sent, the reason is in the server's log, at the latest after about two minutes. The page doesn't say so. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container.
+Port `465` uses TLS from the start. Other ports require STARTTLS, except for `localhost`, `127.0.0.1` and `::1`, where mail and credentials travel without encryption. With TLS, the server checks the certificate. If an email can't be sent, the reason is in the server's log, after a few minutes at the latest. The page doesn't say so. `localhost` as `MAIL_SERVER` doesn't lead to this computer if the server runs in a container.
 
 To try it, ask for a link with "Forgot your password?" for your own account.
 

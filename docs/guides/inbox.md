@@ -16,12 +16,13 @@ order: 3
 - Questions from a run you started. You also hear how it ended unless you stopped it yourself.
 - Requests to run commands on your computer. You also hear when work someone else accepted is ready to merge there.
 - Someone else took you out of a private channel. Anyone in it can add you again.
+- Someone left the workspace and still has open tickets that you can see. Only owners hear about this.
 
 The number beside "Inbox" in the menu says how many wait.
 
 ## Deal with an item
 
-Open it with its link, such as "Open thread" or "Open ticket". Choose "Mark as done" when you have dealt with it, or "Mark all as done" for everything. "Take back" brings a done item back, for 30 days.
+Open it with its link, such as "Open thread" or "Open ticket". Choose "Mark as done" when you have dealt with it, or "Mark all as done" for everything. "Take back" brings a done item back, for 30 days. "Done items" at the end of the inbox lists them.
 
 Above the page, "Mark as done" and "Take back" work just as they do in the inbox. "Next" skips items that are already done. "Previous" lets you go back, even to a finished item. New arrivals wait in the inbox without changing your place.
 
@@ -43,7 +44,7 @@ In a channel you've joined, open "Channel settings". "Notifications" has three c
 
 "Notification settings" at the end of the inbox has them. In a browser, choose "Allow notifications" and give permission when asked. Notifications work only while the workspace is open in a tab or the app. Even in another window, you can hear about mentions, direct messages and ticket assignments. You also hear when a run needs an answer or ends.
 
-- "Pause for a time" keeps them quiet on all your devices, for example until tomorrow at 8:00. Your inbox still fills.
+- "Pause for a time" keeps the ones from this workspace quiet on all your devices, for example until tomorrow at 8:00. Your inbox still fills.
 - You can hide the message's text, so a notification says only that there is a new message.
 - On an insecure connection, the page tells you that browser notifications need HTTPS.
 

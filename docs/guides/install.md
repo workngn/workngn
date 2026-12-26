@@ -105,7 +105,7 @@ Both ways keep the data in the same place, so you can change from one to the oth
 
 | What you see                                   | What to do                                                                                                                                               |
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `address already in use`                       | Another program uses port 8080. Write another one into `.env`, such as `ADDRESS=127.0.0.1:8090`. Without `https`, add `PUBLIC_URL=http://localhost:8090` |
+| `address already in use`                       | Another program uses port 8080. Write another one into `.env`, such as `ADDRESS=127.0.0.1:8090`. With `https`, write the same port into the `Caddyfile`. Without it, add `PUBLIC_URL=http://localhost:8090` |
 | `workngn-server-1 is unhealthy`                | Often a wrong setting in `.env`. `docker compose logs server` names it. After an update, read "If the upgrade fails" in [Back up, restore and upgrade](/docs/backup/)                                                                                |
 | `No space left on device`                      | Make space on the disk. If the server was already running, it goes on by itself                                                                          |
 | `database unavailable` in the log              | The database is stopped or restarting. `docker compose logs database` says why                                                                           |

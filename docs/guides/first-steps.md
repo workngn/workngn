@@ -8,7 +8,7 @@ order: 2
 
 On a Mac you can [use Workngn on your own computer](/docs/own-computer/) with just your name.
 
-To join a team, ask someone for the address of the team's server or an invite link. The steps below are for a team account. There is no account with us.
+To join a team, ask one of its owners for an invite link. The address of the server alone is enough only if you're in the team already. The steps below are for a team account. There is no account with us.
 
 ## Join with an invite link
 

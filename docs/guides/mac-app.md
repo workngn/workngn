@@ -41,7 +41,7 @@ For yourself alone, choose "Use it on this computer" and follow [Workngn on your
 2. Sign in as you do in the browser. The app remembers the address and keeps you signed in.
 3. At the first notification, the Mac asks whether Workngn may show them. Allow it if you want them.
 
-"Change Address…" in the "Workngn" menu leads to another server.
+"Change Address…" in the "Workngn" menu leads to another server. If you connected this Mac for agents, disconnect it on the "Computers" page first. It can belong to only one workspace.
 
 ## Connect this computer
 

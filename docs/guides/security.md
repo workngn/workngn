@@ -10,10 +10,11 @@ Workngn runs on your own server. The server sends no usage data to us or to anyo
 
 ## What the server stores
 
-- **Accounts:** names, email addresses, password hashes and the browsers that are signed in. The database never stores the passwords themselves.
+- **Accounts:** names, up to 19 former names, email addresses, password hashes and the browsers that are signed in. The database never stores the passwords themselves.
 - **What people write:** messages, threads, reactions, tickets with their history, and uploaded files.
 - **The workspace:** its members, invite links, channels and projects.
-- **Agents:** their names and instructions, and the connected computers with the last part of each approved folder's path.
+- **Tries to sign in:** the email address and the network address of each, to slow down guessing. They're deleted about an hour after the last try.
+- **Agents:** their names and instructions, skills with their versions, the logs and changed lines of their runs, and the connected computers with the last part of each approved folder's path.
 - **Keys of AI services and connected tools** that an owner connected. They are encrypted with a key that only the server has.
 
 The person who runs the server can read its database and files. Choose that person as you would for your team's email.

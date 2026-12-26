@@ -6,7 +6,7 @@ group: workspace
 order: 8
 ---
 
-Whoever creates a workspace owns it. Only owners can invite people, change roles and open "Workspace settings". Everyone else reads there whom to ask.
+Whoever creates a workspace owns it. Only owners can invite people, change roles and open "Workspace settings". Everyone else reads under "Members" whom to ask for an invitation.
 
 ## Invite people
 

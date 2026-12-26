@@ -14,7 +14,7 @@ export PUBLIC_URL="https://chat.example.com"
 export FILES_FOLDER="/var/lib/workngn/files"
 ```
 
-The user that runs the server must be allowed to write to `FILES_FOLDER`. Without this setting, nobody can upload or download files. Leave `FILES_LIMIT_GB` empty too if you omit the folder.
+The user that runs the server must be allowed to write to `FILES_FOLDER`. Without this setting, nobody can upload or download files. If you leave out the folder, leave out `FILES_LIMIT_GB` too.
 
 Now update the database and start. Do both again after every new version, always `migrate` before `serve`. If you forget `migrate`, the server says so and doesn't start:
 

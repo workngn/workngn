@@ -42,7 +42,7 @@ You need a computer with [Docker](https://docs.docker.com/engine/install/) and i
 
 6. Open the last link after "Open this link to create the first one", fill in the form, and choose "Create account". The link works for one account. If you restart the server before that, use the new link. You can also open the address by hand and type the "Setup code" that stands below the link.
 
-7. Name your workspace and choose "Create workspace". Open "Members" and choose "Create invite link". By default, a new person needs an invite link.
+7. Name your workspace and choose "Create workspace". With a real address, the page then offers an invite link. Otherwise open "Members" and choose "Create invite link". By default, a new person needs an invite link.
 
 Whoever can run the server commands can administer it. The first account has no special rights on the page. Whoever creates a workspace owns it.
 
@@ -122,7 +122,7 @@ Use the full path to `bin/workbench-runner` in place of `workbench-runner`. This
 
 They go into `.env`, one on each line. Run `docker compose up -d --wait` after a change. If a setting is wrong, it fails, and `docker compose logs server` names the setting. [Settings](settings.md) explains each one: `PUBLIC_URL`, `OPEN_SIGN_UP`, `MAIL_SERVER`, `MAIL_FROM`, `MAIL_USER`, `MAIL_PASSWORD`, `AI_LOCAL_SERVICES`, `TOOLS_LOCAL_ADDRESSES`, `TRUSTED_PROXIES` and `FILES_LIMIT_GB`.
 
-- **To try email,** ask for a link with "Forgot your password?" for your own account. If none comes, the reason is in the log, at the latest after about two minutes. `localhost` as `MAIL_SERVER` doesn't lead to this computer, because the server runs in a container.
+- **To try email,** ask for a link with "Forgot your password?" for your own account. If none comes, the reason is in the log, after a few minutes at the latest. `localhost` as `MAIL_SERVER` doesn't lead to this computer, because the server runs in a container.
 - **Put a password in single quotes,** such as `MAIL_PASSWORD='pa$word'`. Otherwise `$` has a meaning of its own.
 - `ADDRESS` sets the host IP and port that Compose forwards to port 8080 in the container. It defaults to `127.0.0.1:8080`. Another IP can expose unencrypted traffic. An invalid mapping or a port already in use prevents startup. If another program already uses 8080, set `ADDRESS=127.0.0.1:8090` and point your proxy at that port. For a local trial without a proxy, set `PUBLIC_URL=http://localhost:8090` too.
 
@@ -138,7 +138,7 @@ People can go on working meanwhile. The backup takes the database and list of up
 
 - **Keep it somewhere else,** not only on this computer.
 - **Protect it.** It isn't encrypted, and private conversations are in it too.
-- **Keep the server's encryption key safe.** It stays in `workngn_secrets`. If you lose it, owners must enter the keys for AI services and connected tools again.
+- **The server's encryption key isn't in it.** It stays in the volume `workngn_secrets`, so don't delete that. A new computer makes a key of its own. After a restore there, owners must enter the keys for AI services and connected tools again.
 - **A deleted workspace stays in older backups.** The server deletes it for good after 30 days, but every backup from before still holds all of it. Delete those backups too if it has to be gone. Restoring one brings the workspace back.
 - **A deleted account stays in older backups too,** with its name, email address and password hash. Restoring one brings the account back.
 - **Your settings in `.env` aren't in it.** Keep a copy of that file too.
@@ -220,7 +220,7 @@ Upgrade the server first, then the runners. An older server may not understand r
 docker image rm IMAGE_ID
 ```
 
-To go back, get the old files again. For the small file, put the old version into the address: `curl -fLO https://github.com/workngn/workngn/releases/download/v0.1.0/compose.yaml`. Then do everything under "On the same computer" in [Restore](#restore), with the backup from step 1. A backup that was made after the upgrade doesn't work with the old version. What people wrote since then is lost.
+To go back, get the old files again. For the small file, put the old version into the address: `curl -fLO https://github.com/workngn/workngn/releases/download/v0.1.0/compose.yaml`. Then do everything under "On the same computer" in [Restore](#restore), with the backup from step 1. A backup made after the upgrade may not work with the old version. What people wrote since then is lost.
 
 If the new version needs another main version of Postgres, it doesn't start, and your data stays as it is. Then follow [To a new Postgres](#to-a-new-postgres).
 
@@ -324,6 +324,6 @@ docker compose up -d --wait
 | `workngn_database` | Everything that people write |
 | `workngn_files` | The files they upload |
 | `workngn_password` | The database's password. The first start creates it |
-| `workngn_secrets` | The key that encrypts the keys of AI services. The first start creates it |
+| `workngn_secrets` | The key that encrypts the keys of AI services and connected tools. The first start creates it |
 
 The first start creates the database password and keeps it out of the log. Neither program runs as root. The database uses only Docker's internal network, which it shares with the server.
