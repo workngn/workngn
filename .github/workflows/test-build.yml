@@ -51,10 +51,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PULL: ${{ inputs.pull }}
 
+  postgres:
+    name: Postgres
+    needs: look
+    if: needs.look.outputs.commit != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/postgres.yml
+    with:
+      commit: ${{ needs.look.outputs.commit }}
+      kinds: '["apple"]'
+
   # It runs the project's code and the libraries of others, so it can only read. The long codes are exact copies of each step.
   build:
     name: Build for the Mac
-    needs: look
+    needs: [look, postgres]
     if: needs.look.outputs.commit != ''
     runs-on: macos-15
     timeout-minutes: 45
@@ -79,7 +90,13 @@ jobs:
       - run: make build
       - run: pnpm install --frozen-lockfile --ignore-workspace
         working-directory: desktop/tool
-      - run: desktop/build.sh installer
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: postgres-mac-apple
+          path: bin/postgres
+      - run: WORKNGN_POSTGRES=$(ls "$PWD"/bin/postgres/*.tar.gz) desktop/build.sh installer
+        env:
+          WORKNGN_POSTGRES_SUM: ${{ needs.postgres.outputs.apple }}
       - name: Pack them into one file
         run: |
           installers=(desktop/target/installer/*.dmg)

@@ -1,5 +1,7 @@
 #!/bin/bash
-# Builds the app for the system it runs on, a Mac, Linux or Windows (in Git Bash), with 4 cores and low priority. Usage: desktop/build.sh app | installer | attack | front | test
+# Builds the app for the system it runs on, a Mac, Linux or Windows (in Git Bash), with 4 cores and low priority. Usage: desktop/build.sh app | installer | attack | front | local | test
+# For "installer" and "local" on a Mac, WORKNGN_POSTGRES names the file of our small Postgres, and WORKNGN_POSTGRES_SUM its
+# checksum: docs/postgres.md. "app" also works without them, and then lacks Workngn on this computer.
 set -euo pipefail
 cd "$(dirname "$0")"
 toolchain=${WORKNGN_RUST:-$HOME/.local/toolchains/rust}
@@ -21,14 +23,13 @@ numbered= # for Tauri's settings, so that the app calls itself the same
 [ "$version" = dev ] || numbered="\"version\":\"$version\""
 # The ending of the number decides which app this is. Workngn Beta and Workngn Canary stand beside Workngn, and share
 # nothing with it: another name, other settings, another runner. src/channel.rs has the same names for the app itself.
-app=Workngn program=workngn runner=workbench-runner server=workngn-server channel=
+app=Workngn program=workngn runner=workbench-runner server=workngn-server channel= icons=
 case $version in
 *-beta.*) app="Workngn Beta" channel=beta ;;
 *-canary.*) app="Workngn Canary" channel=canary ;;
 esac
 if [ -n "$channel" ]; then
   program=workngn-$channel runner=workbench-runner-$channel server=workngn-server-$channel
-  icons=
   for icon in 32x32.png 128x128.png 128x128@2x.png icon.icns icon.ico; do icons+="${icons:+,}\"icons/$channel/$icon\""; done
   numbered+=",\"productName\":\"$app\",\"identifier\":\"ai.workngn.desktop.$channel\",\"mainBinaryName\":\"$program\""
 fi
@@ -57,6 +58,9 @@ runner() {
   esac
   (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/${3:-$runner}-$system$exe" "$2")
 }
+server() {
+  CGO_ENABLED=0 GOFLAGS="${GOFLAGS:-} -tags=page" runner real ./cmd/server "$server"
+}
 clean() {
   local program account # "name" is the certificate's
   account=/$(id -un)/
@@ -78,8 +82,27 @@ clean() {
     fi
   done
 }
-# "yes" once the server for one person is packed into the app, and "later" where it doesn't work yet: src/local.rs.
+# "yes" if the server for one person is packed into the app, and "later" where it doesn't work yet: src/local.rs.
 unset WORKNGN_LOCAL
+packs= # whether this build packs it
+case $(uname):${1:-app} in
+Darwin:installer | Darwin:local) packs=yes ;;
+Darwin:app) packs=${WORKNGN_POSTGRES:+yes} ;;
+esac
+postgres=
+if [ -n "$packs" ]; then
+  # Only the file that the job "Postgres for the Mac" has made, or whose checksum somebody has just seen.
+  [ -f "${WORKNGN_POSTGRES:-}" ] && [[ ${WORKNGN_POSTGRES_SUM:-} =~ ^[0-9a-f]{64}$ ]] ||
+    { echo "Set WORKNGN_POSTGRES and WORKNGN_POSTGRES_SUM. See docs/postgres.md."; exit 1; }
+  echo "$WORKNGN_POSTGRES_SUM  $WORKNGN_POSTGRES" | shasum -a 256 -c - >/dev/null 2>&1 ||
+    { echo "$WORKNGN_POSTGRES has another checksum. Nothing was built."; exit 1; }
+  rm -rf programs/postgres
+  mkdir -p programs/postgres
+  tar -xzf "$WORKNGN_POSTGRES" -C programs/postgres --strip-components 1
+  [ "$(lipo -archs programs/postgres/bin/postgres)" = "$(uname -m)" ] || { echo "This Postgres is for another kind of Mac."; exit 1; }
+  postgres=$(programs/postgres/bin/postgres --version | sed -nE 's/^postgres \(PostgreSQL\) ([0-9.]+)$/\1/p')
+  [ -n "$postgres" ] || { echo "This Postgres doesn't start."; exit 1; }
+fi
 command -v cargo >/dev/null || { echo "Rust is missing. See docs/desktop.md."; exit 1; }
 [ "${1:-app}" = test ] || [ -d tool/node_modules ] || { echo "Tauri's tool is missing. See docs/desktop.md."; exit 1; }
 export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$PWD/target}
@@ -92,7 +115,11 @@ flags=
 for path in "${paths[@]}"; do flags+=${flags:+$'\x1f'}--remap-path-prefix=$path; done # this sign parts them, so a path may have spaces
 export CARGO_ENCODED_RUSTFLAGS=$flags
 mkdir -p programs
-(cd .. && go run ./cmd/licenses app "$version" desktop/programs/LICENSES-OF-OTHERS.txt) # goes into the app
+if [ -n "$packs" ]; then # the page goes into the server
+  (cd ../web && pnpm install --frozen-lockfile --loglevel=error && nice -n 15 pnpm vite build --logLevel warn)
+  (cd .. && go run ./cmd/licenses server "$version" web/dist/licenses.txt)
+fi
+(cd .. && go run ./cmd/licenses app "$version" desktop/programs/LICENSES-OF-OTHERS.txt $postgres) # goes into the app
 mkdir -p built # Tauri's tool looks for it before build.rs can create it
 case ${1:-app} in
 app | installer)
@@ -103,6 +130,12 @@ app | installer)
   unset WORKNGN_TEST_CLICKS WORKNGN_TEST_FOLDER WORKNGN_TEST_NOTICES WORKNGN_TEST_QUIET WORKNGN_TEST_UPDATE_KEY WORKNGN_UPDATE_KEY # the real app never answers by itself, and has only our key
   touch build.rs # packs the pages again. Otherwise, the test clicks of another build could stay in them
   runner real ./cmd/runner
+  if [ -n "$packs" ]; then
+    server
+    WORKNGN_SIGN_AS=$name ./sign-parts.sh "$PWD/programs/postgres" # Tauri signs only what is beside the app's own program
+    bundled="\"externalBin\":[\"programs/real/$runner\",\"programs/real/$server\"],\"resources\":{\"programs/postgres\":\"postgres\"}${icons:+,\"icon\":[$icons]}"
+    export WORKNGN_LOCAL=yes
+  fi
   if [ "$(uname)" = Linux ]; then
     # Only the package for Debian and Ubuntu. For others, Tauri would download tools without a fixed checksum.
     rm -rf "$CARGO_TARGET_DIR"/release/bundle
@@ -154,9 +187,17 @@ app | installer)
   ;;
 # An app with another name for the attack tests, so that they never touch the settings and sign-ins of the real one.
 # It never comes to the front, and nobody sees it: src/quiet.rs. With "front" it does, for test/front.mjs alone.
-attack | front)
+# With "local", it has the real server and Postgres inside, for test/packed.mjs.
+attack | front | local)
   runner pretend ./desktop/test/pretend
-  runner pretend ./desktop/test/pretend "$server" # the same program plays both
+  if [ -n "$packs" ]; then
+    server
+    WORKNGN_SIGN_AS=- ./sign-parts.sh "$PWD/programs/postgres"
+    inside="\"programs/real/$server\"],\"resources\":{\"programs/postgres\":\"postgres\"}"
+  else
+    runner pretend ./desktop/test/pretend "$server" # the same program plays both
+    inside="\"programs/pretend/$server\"]"
+  fi
   export WORKNGN_LOCAL=later
   [ "$(uname)" != Darwin ] || WORKNGN_LOCAL=yes
   export WORKNGN_TEST_NOTICES=1 WORKNGN_TEST_CLICKS=test/clicks.js WORKNGN_TEST_FOLDER="/Test/a  b/שלום/עולם"
@@ -172,12 +213,12 @@ attack | front)
   fi
   [ "$1" = front ] || { export WORKNGN_TEST_QUIET=1; quiet=',"macOS":{"infoPlist":"test/quiet.plist"}'; }
   [ "$(uname)" = Darwin ] && pack="--bundles app" || pack=--no-bundle # the tests on Linux and Windows start the program itself
-  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/$runner\",\"programs/pretend/$server\"]$quiet}}" -- --locked
+  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/$runner\",$inside$quiet}}" -- --locked
   ;;
 test)
   unset WORKNGN_TEST_UPDATE_KEY
   runner real ./cmd/runner
   nice -n 15 cargo test --locked
   ;;
-*) echo "Usage: desktop/build.sh app | installer | attack | front | test"; exit 1 ;;
+*) echo "Usage: desktop/build.sh app | installer | attack | front | local | test"; exit 1 ;;
 esac

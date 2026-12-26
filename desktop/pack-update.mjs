@@ -2,7 +2,7 @@
 // sign-channel.mjs for a beta or a canary.
 // Usage: node desktop/pack-update.mjs "…/Workngn Canary.app" FOLDER   only for a beta or a canary, from build.sh
 import { execFileSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
 /** One line of what an app says about itself. */
@@ -19,14 +19,20 @@ export function pack(app, folder) {
   const title = basename(app, ".app");
   const channel = { "Workngn Beta": "beta", "Workngn Canary": "canary" }[title];
   const end = channel ? `-${channel}` : "";
-  const kinds = [`workngn${end}`, `workbench-runner${end}`].map((program) =>
-    execFileSync("lipo", ["-archs", join(app, "Contents/MacOS", program)], {
-      encoding: "utf8",
-    }).trim(),
-  );
+  const kinds = [
+    `MacOS/workngn${end}`,
+    `MacOS/workbench-runner${end}`,
+    `MacOS/workngn-server${end}`,
+    "Resources/postgres/bin/postgres",
+  ]
+    .map((program) => join(app, "Contents", program))
+    .filter(existsSync) // installer.sh has stopped if one is missing. The test app lacks some
+    .map((program) =>
+      execFileSync("lipo", ["-archs", program], { encoding: "utf8" }).trim(),
+    );
   const names = { arm64: ["apple", "aarch64"], x86_64: ["intel", "x86_64"] };
   const [name, kind] = names[kinds[0]] ?? [];
-  if (!name || kinds[0] !== kinds[1])
+  if (!name || kinds.some((other) => other !== kinds[0]))
     throw new Error(`This app is for ${kinds.join(" and ")}.`);
   const version = read(app, "CFBundleShortVersionString");
   const system = read(app, "LSMinimumSystemVersion");

@@ -14,7 +14,9 @@ esac
 [ "$(info CFBundleIdentifier)" = "$id" ] || { echo "This isn't the real app."; exit 1; }
 codesign --verify --deep --strict "$app"
 kind=$(lipo -archs "$app/Contents/MacOS/workngn$end")
-[ "$kind" = "$(lipo -archs "$app/Contents/MacOS/workbench-runner$end")" ] || { echo "The app and its runner are for different Macs."; exit 1; }
+for part in "$app"/Contents/MacOS/{workbench-runner,workngn-server}"$end" "$app"/Contents/Resources/postgres/bin/{postgres,initdb,pg_dump,pg_restore}; do
+  [ "$kind" = "$(lipo -archs "$part")" ] || { echo "The app and its ${part##*/} are for different Macs."; exit 1; }
+done
 case $kind in arm64) kind=apple ;; x86_64) kind=intel ;; *) kind=mac ;; esac
 [ "$name" = - ] && end=-unsigned || end=
 mkdir -p "$target/installer"

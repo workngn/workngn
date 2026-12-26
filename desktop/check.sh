@@ -64,4 +64,13 @@ if [ "$(uname)" = Darwin ]; then
 fi
 echo "== Updates, with a key of their own and a server on this computer"
 all updates
+if [ "$(uname)" = Darwin ]; then
+  echo "== Workngn on this computer, with the real server and our small Postgres"
+  if [ -n "${WORKNGN_POSTGRES:-}" ]; then
+    ./build.sh local
+    node --test test/packed.mjs
+  else
+    echo "NOT TESTED: WORKNGN_POSTGRES isn't set. docs/postgres.md says where to get the file."
+  fi
+fi
 echo "The desktop app passed. A ﹣ above marks a test that was skipped."

@@ -121,8 +121,18 @@ export async function open(server, more = {}) {
     JSON.stringify({ server, told: ["closed"], ...more }),
   );
   if (!mac) start();
-  else
-    execFileSync("open", ["-n", "-g", "--stdout", said, "--stderr", said, app]);
+  else {
+    // The system starts it, and wouldn't know if this test has a home folder of its own.
+    const out = ["--stdout", said, "--stderr", said];
+    execFileSync("open", [
+      "-n",
+      "-g",
+      "--env",
+      `HOME=${homedir()}`,
+      ...out,
+      app,
+    ]);
+  }
 }
 // What the app says about problems, which must never be a secret.
 const said = join(folder, "app.log");

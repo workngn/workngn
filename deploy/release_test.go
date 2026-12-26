@@ -310,6 +310,44 @@ func TestNoSwitchForEverybody(t *testing.T) {
 	}
 }
 
+// What people get has a Postgres that was built from the source in the same run. Only main's own commit is kept for others.
+func TestPostgresOfAVersionIsBuiltFresh(t *testing.T) {
+	read := func(name string) string {
+		text, err := os.ReadFile("../.github/workflows/" + name + ".yml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(text)
+	}
+	postgres := read("postgres")
+	for action, want := range map[string]string{"restore": "!inputs.fresh && ", "save": " && github.ref == 'refs/heads/main' && !inputs.commit"} {
+		steps := strings.Split(postgres, "uses: actions/cache/"+action+"@")
+		if len(steps) != 2 {
+			t.Fatalf("%d steps %q", len(steps)-1, action)
+		}
+		_, condition, _ := strings.Cut(steps[1], "\n        if: ")
+		condition, _, _ = strings.Cut(condition, "\n")
+		if !strings.Contains(condition, want) || strings.Contains(condition, "||") {
+			t.Errorf("%s: %q", action, condition)
+		}
+	}
+	if strings.Count(postgres, "actions/cache") != 2 {
+		t.Error("another step uses what is kept")
+	}
+	_, call, _ := strings.Cut(read("desktop-mac"), "uses: ./.github/workflows/postgres.yml\n")
+	call, _, _ = strings.Cut(call, "\n\n")
+	if !strings.Contains(call+"\n", "\n      fresh: ${{ !inputs.cache }}\n") {
+		t.Errorf("the Mac app takes a kept Postgres: %s", call)
+	}
+	for _, name := range []string{"release", "canary", "beta"} {
+		_, call, found := strings.Cut(read(name), "uses: ./.github/workflows/desktop-mac.yml\n")
+		call, _, _ = strings.Cut(call, "\n\n")
+		if !found || strings.Contains(call, "cache:") {
+			t.Errorf("%s: %s", name, call)
+		}
+	}
+}
+
 // betaRights looks at each job of beta.yml that can write or sees the certificate, and gives back the file without what they may do.
 func betaRights(t *testing.T, code string) string {
 	t.Helper()
