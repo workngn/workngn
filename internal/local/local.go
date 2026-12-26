@@ -19,9 +19,8 @@ import (
 )
 
 const (
-	firstPort, lastPort = 8470, 8489 // the first start takes a free one of these, and keeps it for ever
-	firstSpace          = 300 << 20  // bytes that the first start needs, with room for some work
-	littleSpace         = 20 << 20   // with less, a full disk is the likely reason why Postgres ended
+	firstSpace  = 300 << 20 // bytes that the first start needs, with room for some work
+	littleSpace = 20 << 20  // with less, a full disk is the likely reason why Postgres ended
 )
 
 var errMemory = errors.New("this computer has no shared memory left for another database. Databases that crashed can have used it up. Restart the computer, then start again")
@@ -37,9 +36,9 @@ type Place struct {
 	unlock   func()
 }
 
-// Open takes the folder, and makes it if it's missing. Before a new one exists, it asks may, which can refuse
+// Open takes the folder and the port, and makes the folder if it's missing. Before a new one exists, it asks may, which can refuse
 // and which gives back its answer only when the folder says its port: from then on, agents stay away from it.
-func Open(folder string, may func() (done func(), err error)) (*Place, error) {
+func Open(folder string, port int, may func() (done func(), err error)) (*Place, error) {
 	names, err := os.ReadDir(folder)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, fmt.Errorf("can't open the folder of this Workngn: %w", err)
@@ -68,9 +67,9 @@ func Open(folder string, may func() (done func(), err error)) (*Place, error) {
 	if folder, err = filepath.EvalSymlinks(folder); err != nil {
 		return nil, err
 	}
-	p := &Place{Folder: folder}
+	p := &Place{Folder: folder, Port: port}
 	if p.unlock, err = Lock(p.path("lock")); errors.Is(err, ErrBusy) {
-		if p.readPort() == nil {
+		if p.checkPort() == nil {
 			return nil, fmt.Errorf("Workngn already runs on this computer. Open %s", p.Address())
 		}
 		return nil, errors.New("Workngn already starts on this computer. Wait a moment")
@@ -92,7 +91,7 @@ func (p *Place) Close() {
 	p.unlock()
 }
 
-// Address is where the page is. It never changes, because the rules for agents name the port.
+// Address is where the page is. It never changes, because the rules for agents name the port, see keyplaces.
 func (p *Place) Address() string {
 	return "http://" + net.JoinHostPort("127.0.0.1", strconv.Itoa(p.Port))
 }
@@ -104,36 +103,31 @@ func (p *Place) path(names ...string) string {
 // Files is the folder for uploads.
 func (p *Place) Files() string { return p.path("files") }
 
-func (p *Place) readPort() error {
+// checkPort refuses a folder that was made for another port, such as one that belongs to Workngn Beta.
+func (p *Place) checkPort() error {
 	text, err := os.ReadFile(p.path("port"))
 	if err != nil {
 		return err
 	}
-	port, err := strconv.ParseUint(strings.TrimSpace(string(text)), 10, 16)
-	if err != nil || port == 0 {
-		return fmt.Errorf("the file %s must hold one number", p.path("port"))
+	if strings.TrimSpace(string(text)) != strconv.Itoa(p.Port) {
+		return fmt.Errorf("the file %s must hold the number %d. Nothing was changed", p.path("port"), p.Port)
 	}
-	p.Port = int(port)
 	return nil
 }
 
 func (p *Place) takePort() error {
-	err := p.readPort()
-	if err == nil {
-		if !p.listen() {
-			return fmt.Errorf("another program uses port %d, which this Workngn needs. End that program, then start again", p.Port)
-		}
-		return nil
-	}
-	if !errors.Is(err, fs.ErrNotExist) {
+	err := p.checkPort()
+	isNew := errors.Is(err, fs.ErrNotExist)
+	if err != nil && !isNew {
 		return err
 	}
-	for p.Port = firstPort; !p.listen(); p.Port++ {
-		if p.Port == lastPort {
-			return fmt.Errorf("other programs use all ports from %d to %d. End one of them, then start again", firstPort, lastPort)
-		}
+	if !p.listen() { // never another one: agents would reach that
+		return fmt.Errorf("another program uses port %d, which this Workngn needs. End that program, then start again", p.Port)
 	}
-	return p.write("port", strconv.Itoa(p.Port)+"\n")
+	if isNew {
+		return p.write("port", strconv.Itoa(p.Port)+"\n")
+	}
+	return nil
 }
 
 // listen returns false if another program has the port. It also asks whether somebody answers, because a Mac lets two programs share a port if one of them

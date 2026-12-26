@@ -43,7 +43,23 @@ func TestOurOwnPlacesAreThoseOfEveryApp(t *testing.T) {
 			}
 		}
 	}
-	if !slices.Contains(own, Local("/home/ana")) || !slices.Contains(In("/home/ana"), Local("/home/ana")) {
-		t.Error("the Workngn on this computer is open")
+}
+
+// Three apps, three folders, three ports, and every list closes all of them.
+func TestAllThreeAreClosed(t *testing.T) {
+	t.Parallel()
+	const home = "/Users/ana"
+	folders, ports := map[string]bool{}, map[int]bool{}
+	for _, place := range Locals(home) {
+		folders[place.Folder], ports[place.Port] = true, true
+		if !slices.Contains(In(home), place.Folder) || !slices.Contains(OurOwn(home), place.Folder) {
+			t.Errorf("%s stays open", place.Folder)
+		}
+	}
+	if len(folders) != 3 || len(ports) != 3 || len(locals) != 3 {
+		t.Errorf("not three: %v, %v", folders, ports)
+	}
+	if beta := Local(home, "beta"); beta.Folder != filepath.Join(home, "Library/Application Support/Workngn Local Beta") || beta.Port != 8471 {
+		t.Errorf("%v", beta)
 	}
 }

@@ -163,7 +163,7 @@ func besides() int {
 		fmt.Fprintln(os.Stderr, "wrong start")
 		return 2
 	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(os.Args[1]), "besides"), []byte(rules+"\n"+probe[len(probe)-2]), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(filepath.Dir(os.Args[1]), "besides"), []byte(rules+"\n"+strings.Join(probe[4:], " ")), 0o600); err != nil {
 		return 2
 	}
 	os.Args = append([]string{"srt", "--settings", os.Args[3]}, os.Args[6:]...)

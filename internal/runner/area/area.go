@@ -1,5 +1,5 @@
-// Package area keeps the programs that the runner starts away from a Workngn that runs on this same
-// computer: its database, files, backups and key, and the port of its page. Only a Mac can have one so far.
+// Package area keeps the programs that the runner starts away from every Workngn that runs on this same
+// computer: its database, files, backups and key, and the port of its page. There can be three, one for each app. Only a Mac can have one so far.
 // As long as there is none, nothing changes.
 //
 // Every program names its area, or it doesn't start, see process.Command. So nobody can forget it.
@@ -48,37 +48,57 @@ var (
 	ErrProbe = errors.New("this computer has a Workngn of its own, and the protection around it didn't work when we tried it. So nothing was started")
 )
 
-// Local is the Workngn on this computer.
+// Local is what to close: the folders of the Workngn on this computer, and the ports of their pages.
 type Local struct {
-	Folder string
-	Port   int // of its page
+	Folders []string // only those that are there
+	Ports   []int    // always all of them, because another one can start later
 }
 
-// Find returns the Workngn on this computer, or nil if there is none. It's there as soon as its folder is,
-// also while it doesn't run. Its port is in the file "port", which is there before it starts for the first time.
+// Find returns what to close, or nil if there is no Workngn on this computer. One is there as soon as its folder
+// is, also while it doesn't run. The file "port" is there before it starts for the first time.
 func Find(home string) (*Local, error) {
 	if runtime.GOOS != "darwin" {
 		return nil, nil
 	}
-	folder := keyplaces.Local(home)
-	if _, err := os.Lstat(folder); errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	} else if err != nil {
-		return nil, fmt.Errorf("look for a Workngn on this computer: %w", err)
+	var local Local
+	for _, place := range keyplaces.Locals(home) {
+		local.Ports = append(local.Ports, place.Port)
 	}
-	real, err := filepath.EvalSymlinks(folder)
+	for _, place := range keyplaces.Locals(home) {
+		if _, err := os.Lstat(place.Folder); errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return nil, fmt.Errorf("look for a Workngn on this computer: %w", err)
+		}
+		folder, port, err := look(place.Folder)
+		if err != nil {
+			return nil, err
+		}
+		local.Folders = append(local.Folders, folder)
+		if !slices.Contains(local.Ports, port) { // somebody has changed the file
+			local.Ports = append(local.Ports, port)
+		}
+	}
+	if len(local.Folders) == 0 {
+		return nil, nil
+	}
+	return &local, nil
+}
+
+func look(folder string) (real string, port int, err error) {
+	real, err = filepath.EvalSymlinks(folder)
 	if err != nil {
-		return nil, fmt.Errorf("look for a Workngn on this computer: %w", err)
+		return "", 0, fmt.Errorf("look for a Workngn on this computer: %w", err)
 	}
 	text, err := os.ReadFile(filepath.Join(real, "port"))
 	if err != nil {
-		return nil, fmt.Errorf("the Workngn on this computer doesn't say its port: %w", err)
+		return "", 0, fmt.Errorf("the Workngn on this computer doesn't say its port: %w", err)
 	}
-	port, err := strconv.ParseUint(strings.TrimSpace(string(text)), 10, 16)
-	if err != nil || port == 0 {
-		return nil, errors.New("the Workngn on this computer doesn't say its port")
+	number, err := strconv.ParseUint(strings.TrimSpace(string(text)), 10, 16)
+	if err != nil || number == 0 {
+		return "", 0, errors.New("the Workngn on this computer doesn't say its port")
 	}
-	return &Local{Folder: real, Port: int(port)}, nil
+	return real, int(number), nil
 }
 
 // Around returns what to start instead of this program, so that it's in its area. It returns an error if
@@ -117,7 +137,7 @@ func (l Local) light(home string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	own := append(keyplaces.OurOwn(home), l.Folder)
+	own := append(keyplaces.OurOwn(home), l.Folders...)
 	makeAbove(home, slices.Concat(own, later))
 	var shut, unchanged, above []string
 	closed := func(way string) {
@@ -312,9 +332,13 @@ func Why(home string, errors []byte) string {
 	return ""
 }
 
-// PortRules refuse to reach the page and to take its port, in the language of macOS's own sandbox.
+// PortRules refuse to reach the pages and to take their ports, in the language of macOS's own sandbox.
 func (l Local) PortRules() string {
-	return fmt.Sprintf("(deny network-outbound (remote ip \"localhost:%d\"))\n(deny network-bind (local ip \"*:%d\"))", l.Port, l.Port)
+	var rules []string
+	for _, port := range l.Ports {
+		rules = append(rules, fmt.Sprintf("(deny network-outbound (remote ip \"localhost:%d\"))\n(deny network-bind (local ip \"*:%d\"))", port, port))
+	}
+	return strings.Join(rules, "\n")
 }
 
 func plain(path string) error {
@@ -330,22 +354,33 @@ const Closed = "closed"
 // The words matter: a page that doesn't run at the moment refuses too, and that proves nothing.
 const probe = `refused() { case "$1" in *"Operation not permitted"*) ;; *) exit 3 ;; esac; }
 LC_ALL=C; export LC_ALL
-said=$(/bin/ls "$1" 2>&1) && exit 3
-refused "$said"
-said=$(/usr/bin/nc -vz -w 2 127.0.0.1 "$2" 2>&1) && exit 3
-refused "$said"
+ports=
+for one; do
+	if [ "$one" = ports ]; then ports=1; continue; fi
+	if [ "$ports" ]; then said=$(/usr/bin/nc -vz -w 2 127.0.0.1 "$one" 2>&1) && exit 3
+	else said=$(/bin/ls "$one" 2>&1) && exit 3; fi
+	refused "$said"
+done
+[ "$ports" ] || exit 3
 echo ` + Closed
 
-// Probe is a program that tries to look into the folder and to reach the page. In an area that holds, it
+// Probe is a program that tries to look into the folders and to reach the pages. In an area that holds, it
 // prints Closed. Start it in the same area as the real program, right before it.
 func (l Local) Probe() []string {
-	return []string{"/bin/sh", "-c", probe, "probe", l.Folder, strconv.Itoa(l.Port)}
+	words := append([]string{"/bin/sh", "-c", probe, "probe"}, l.Folders...)
+	words = append(words, "ports")
+	for _, port := range l.Ports {
+		words = append(words, strconv.Itoa(port))
+	}
+	return words
 }
 
 // try starts the probe behind these words.
 func (l Local) try(around []string) error {
-	if _, err := os.ReadDir(l.Folder); err != nil { // if we can't either, the probe proves nothing
-		return fmt.Errorf("%w (%w)", ErrProbe, err)
+	for _, folder := range l.Folders {
+		if _, err := os.ReadDir(folder); err != nil { // if we can't either, the probe proves nothing
+			return fmt.Errorf("%w (%w)", ErrProbe, err)
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

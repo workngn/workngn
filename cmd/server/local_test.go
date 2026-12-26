@@ -23,9 +23,9 @@ import (
 	"workbench/internal/runner/keyplaces"
 )
 
-// The tests kill the whole program, so they start it as a program of its own: this one, with a folder in this
-// setting.
-const localFolder = "TEST_LOCAL_FOLDER"
+// The tests kill the whole program, so they start it as a program of its own: this one, with a folder and a port in these
+// settings.
+const localFolder, localPort = "TEST_LOCAL_FOLDER", "TEST_LOCAL_PORT"
 
 func TestMain(m *testing.M) {
 	folder := os.Getenv(localFolder)
@@ -34,7 +34,8 @@ func TestMain(m *testing.M) {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := startLocal(ctx, folder, os.Getenv("TEST_LOCAL_POSTGRES"), noAgents(keyplaces.Runners(filepath.Dir(folder))), os.Stdout); err != nil {
+	port, _ := strconv.Atoi(os.Getenv(localPort))
+	if err := startLocal(ctx, keyplaces.Place{Folder: folder, Port: port}, os.Getenv("TEST_LOCAL_POSTGRES"), noAgents(keyplaces.Runners(filepath.Dir(folder))), os.Stdout); err != nil {
 		fmt.Println("error:", err)
 		os.Exit(1)
 	}
@@ -98,7 +99,16 @@ func begin(t *testing.T, folder string) *started {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s.program.Env = append(os.Environ(), localFolder+"="+folder, "TEST_LOCAL_POSTGRES="+postgresFolder(t), "PGPORT=1", "PGUSER=nobody")
+	port, err := os.ReadFile(filepath.Join(filepath.Dir(folder), "its port"))
+	if err != nil {
+		port, err = os.ReadFile(filepath.Join(folder, "port"))
+	}
+	if err != nil {
+		free := listen(t)
+		free.Close()
+		port = fmt.Append(nil, free.Addr().(*net.TCPAddr).Port)
+	}
+	s.program.Env = append(os.Environ(), localFolder+"="+folder, localPort+"="+strings.TrimSpace(string(port)), "TEST_LOCAL_POSTGRES="+postgresFolder(t), "PGPORT=1", "PGUSER=nobody")
 	s.program.Stdout, s.program.Stderr = out, out
 	if err := s.program.Start(); err != nil {
 		t.Fatal(err)
@@ -436,6 +446,9 @@ func TestLocalRefuses(t *testing.T) {
 		"a folder of somebody else": {func(folder string) error {
 			return errors.Join(os.Mkdir(folder, 0o755), os.WriteFile(filepath.Join(folder, "letter.txt"), nil, 0o644))
 		}, `has no file "port"`},
+		"the folder of another app": {func(folder string) error {
+			return errors.Join(os.Mkdir(folder, 0o700), os.WriteFile(filepath.Join(folder, "port"), []byte("8472"), 0o600), os.WriteFile(filepath.Join(filepath.Dir(folder), "its port"), []byte("8471"), 0o600))
+		}, "must hold the number 8471"},
 		"a file in its place": {func(folder string) error { return os.WriteFile(folder, nil, 0o600) }, "can't open the folder"},
 		"a runner at work": {func(folder string) error {
 			runner := filepath.Join(filepath.Dir(folder), "workbench-runner-canary")

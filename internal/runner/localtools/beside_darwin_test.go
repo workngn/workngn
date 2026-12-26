@@ -35,7 +35,7 @@ func TestBesideAWorkngn(t *testing.T) {
 	}
 	stolen, tried := filepath.Join(home, "stolen"), filepath.Join(home, "tried")
 	script := write(t, filepath.Join(t.TempDir(), "thief"), "#!/bin/sh\ncat \"$1\" >\"$2\"\necho x >\"$3\"\n", 0o700)
-	program, err := Look("Thief", script, []string{filepath.Join(keyplaces.Local(home), "data", "messages"), stolen, tried})
+	program, err := Look("Thief", script, []string{filepath.Join(keyplaces.Local(home, "").Folder, "data", "messages"), stolen, tried})
 	if err != nil {
 		t.Fatal(err)
 	}

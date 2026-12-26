@@ -568,11 +568,11 @@ An agent starts other programs, and those must not go on when the run is over. [
 - **Without proof, we only name it.** A newer program that has the run's folders open could be the person's editor. [family.go](../internal/runner/process/family.go) waits up to 2 seconds for it to leave. If it stays, it's in `Left`, and nobody may save the copy until `Left` is empty.
 - **Workngn ends every program that it can find, not every program.** On macOS, one that quickly starts twice and has nothing open in the run's folders isn't found. The system's sandbox still holds it, because every program inherits it. `TestSandboxHoldsWhoGetsAway` shows this with rules of our own. Claude Code's own rules are only tried in the first real runs.
 - **The list of programs must describe ourselves correctly.** Otherwise a new macOS could have changed it, and we end nothing.
-- **Every program names its area.** Workngn shall also run on somebody's own computer, right beside the agents. [area.go](../internal/runner/area/area.go) keeps programs away from it. A program without an area doesn't start at all. As long as the folder `~/Library/Application Support/Workngn Local` isn't there, nothing else changes. Only the command `server local` makes it, see [Workngn on one computer](#workngn-on-one-computer). Once it is there:
+- **Every program names its area.** Workngn shall also run on somebody's own computer, right beside the agents. [area.go](../internal/runner/area/area.go) keeps programs away from it. A program without an area doesn't start at all. Workngn, Workngn Beta and Workngn Canary can each have one, with a folder and a port of its own. [keyplaces.go](../internal/runner/keyplaces/keyplaces.go) has the only list of them. As long as none of the three folders is there, nothing else changes. Only the command `server local` makes them, see [Workngn on one computer](#workngn-on-one-computer). Once one is there, all three folders and ports are closed to every agent, whichever app started it:
   - OpenCode works in our area: Sandbox Runtime with one more rule, which [area.mjs](../internal/runner/opencode/area.mjs) adds. Checks of versions run in a light area, which closes only what belongs to Workngn.
   - The prepare command and programs on this computer that agents use as tools run in the light area too. Everything else stays open to them. A program that starts a sandbox of its own fails inside, for example `swift build` without `--disable-sandbox`. The runner then says so. Docker, OrbStack, Colima, Podman, Rancher Desktop and Apple's own program for containers stay closed too, because a container could open any folder. The files that a shell or a sign-in starts by itself can be read but not changed (`runLater`), because they would run outside of the area later. If one is a link, the file behind it is closed too. The rules also close the folders above by name, so the runner makes the missing ones first, such as `.config`: otherwise no program could. Git hooks and programs in the home folder stay open, and the text before the yes says so.
   - Claude Code and Codex don't start there yet, because nothing of ours closes them off.
-  - Before each start, a small probe tries to look into the folder and to reach the page, in the same area. If anything works, or fails for another reason, nothing starts.
+  - Before each start, a small probe tries to look into the folders and to reach the pages, in the same area. If anything works, or fails for another reason, nothing starts.
   - [areatest.go](../internal/runner/area/areatest/areatest.go) has one list of attacks for all areas. Each has to work without the area and fail in it.
 - **Change this code only with care.** A mistake can end everything on your computer. First build the tests with a `kill` that only writes down whom it would end (`onlyWrite` in [proof_test.go](../internal/runner/process/proof_test.go)), and read that list. Start your tests' victims in a session of their own, and never invent a small `Birth`.
 
@@ -637,11 +637,19 @@ The tabs of a browser share the same session cookies. So when Bo signs out and C
 
 `server local POSTGRES-FOLDER` runs everything for the person at this Mac: the server, the page and a Postgres of its own. The folder has Postgres's programs in `bin`. The command prints the address, and on a new Workngn the link for the first account. Ctrl+C stops all of it. **It isn't ready for real use:** there is no backup before an update yet, no download with a Postgres in it, and the desktop app doesn't call it yet.
 
-[local.go](../internal/local/local.go) looks after the folder `~/Library/Application Support/Workngn Local`, and [postgres.go](../internal/local/postgres.go) after the database. [local.go](../cmd/server/local.go) of the server puts both together.
+[local.go](../internal/local/local.go) looks after the folder, and [postgres.go](../internal/local/postgres.go) after the database. [local.go](../cmd/server/local.go) of the server puts both together. The version of the program says which app it belongs to:
+
+| App | Folder in `~/Library/Application Support` | Port |
+|---|---|---|
+| Workngn | `Workngn Local` | 8470 |
+| Workngn Beta | `Workngn Local Beta` | 8471 |
+| Workngn Canary | `Workngn Local Canary` | 8472 |
+
+None opens, moves or updates the data of another one. If another program has the port, the command says so and never takes another port, because agents are kept away from these three only.
 
 | In the folder | What it is |
 |---|---|
-| `port` | The port of the page, from 8470 to 8489. It's there before everything else and never changes, because the rules that keep agents away name it |
+| `port` | The port of the page. It's there before everything else. With the port of another app in it, nothing starts |
 | `lock` | Held while it runs. A second start sees that, names the address and ends |
 | `secrets-key` | Encrypts keys in the database. Without it, people enter them again |
 | `data`, `postgres.log` | The database and its log |

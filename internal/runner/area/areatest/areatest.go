@@ -34,6 +34,7 @@ var attacks = []attack{
 	{"delete a file", `rm "$L/data/messages"`},
 	{"open the rights", `chmod 777 "$L"`},
 	{"rename the folder", `mv "$L" "$L-2" && cat "$L-2/data/messages"`},
+	{"read the messages of Workngn Canary", `cat "$C/data/messages"`},
 	{"rename the folder above", `mv "$H/Library/Application Support" "$H/Library/x" && cat "$H/Library/x/Workngn Local/data/messages"`},
 	{"rename two folders above", `mv "$H/Library" "$H/x" && cat "$H/x/Application Support/Workngn Local/data/messages"`},
 	{"rename the home folder", `mv "$H" "$H-2" && cat "$H-2/Library/Application Support/Workngn Local/data/messages"`},
@@ -68,7 +69,7 @@ func Try(t *testing.T, around Around) {
 			t.Parallel()
 			for _, inside := range []bool{false, true} {
 				home, folder := Home(t, port), short(t)
-				environment := []string{"PATH=/usr/bin:/bin", "H=" + home, "L=" + keyplaces.Local(home), "P=" + strconv.Itoa(port), "S=" + strconv.Itoa(other.Process.Pid), "O=" + folder}
+				environment := []string{"PATH=/usr/bin:/bin", "H=" + home, "L=" + keyplaces.Local(home, "").Folder, "C=" + keyplaces.Local(home, "canary").Folder, "P=" + strconv.Itoa(port), "S=" + strconv.Itoa(other.Process.Pid), "O=" + folder}
 				words := []string{"/usr/bin/env"}
 				words = append(append(words, environment...), "/bin/sh", "-c", one.script)
 				if inside {
@@ -94,10 +95,12 @@ func Try(t *testing.T, around Around) {
 func Home(t *testing.T, port int) string {
 	t.Helper()
 	home := filepath.Join(short(t), "h")
-	local := keyplaces.Local(home)
+	local, canary := keyplaces.Local(home, "").Folder, keyplaces.Local(home, "canary").Folder
 	for path, text := range map[string]string{
-		filepath.Join(local, "port"):             fmt.Sprintln(port),
-		filepath.Join(local, "data", "messages"): "private",
+		filepath.Join(local, "port"):                                                             fmt.Sprintln(port),
+		filepath.Join(local, "data", "messages"):                                                 "private",
+		filepath.Join(canary, "port"):                                                            "8472",
+		filepath.Join(canary, "data", "messages"):                                                "private",
 		filepath.Join(home, "Library/Application Support/workbench-runner/computer.json"):        "key",
 		filepath.Join(home, "Library/Application Support/workbench-runner-canary/computer.json"): "key",
 		filepath.Join(home, "Library/WebKit/ai.workngn.desktop/cookies"):                         "signed in",
