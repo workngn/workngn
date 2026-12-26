@@ -15,12 +15,14 @@ import (
 
 	"workbench/internal/buildinfo"
 	"workbench/internal/config"
+	data "workbench/internal/database"
 	"workbench/internal/local"
 	"workbench/internal/runner/keyplaces"
 )
 
-// onThisComputer runs Workngn for the person at this computer, with a Postgres of its own, until ctx ends.
-func onThisComputer(ctx context.Context, programs string, out io.Writer) error {
+// onThisComputer runs Workngn for the person at this computer, with a Postgres of its own, until ctx ends. With back,
+// it only brings back the data from before the last update.
+func onThisComputer(ctx context.Context, programs string, back bool, out io.Writer) error {
 	if runtime.GOOS != "darwin" {
 		return errors.New("this works only on a Mac so far. On other computers, use compose.yaml: docs/own-server.md says how")
 	}
@@ -33,7 +35,11 @@ func onThisComputer(ctx context.Context, programs string, out io.Writer) error {
 		return fmt.Errorf("find the settings folder: %w", err)
 	}
 	// It is a list of places that agents never open. So the folder and the port can't be others. Each app has its own.
-	return startLocal(ctx, keyplaces.Local(home, buildinfo.Channel()), programs, noAgents(keyplaces.Runners(settings)), out)
+	at := keyplaces.Local(home, buildinfo.Channel())
+	if back {
+		return backLocal(ctx, at, programs, out)
+	}
+	return startLocal(ctx, at, programs, noAgents(keyplaces.Runners(settings)), out)
 }
 
 // noAgents makes sure that no agent works while the folder is made. An agent that started before that wouldn't
@@ -64,11 +70,50 @@ func noAgents(runners []string) func() (func(), error) {
 	}
 }
 
-func startLocal(ctx context.Context, at keyplaces.Place, programs string, may func() (func(), error), out io.Writer) (err error) {
+func startLocal(ctx context.Context, at keyplaces.Place, programs string, may func() (func(), error), out io.Writer) error {
+	return withDatabase(ctx, at, programs, may, out, func(ctx context.Context, place *local.Place, database *local.Database) error {
+		key, err := place.KeyFile()
+		if err != nil {
+			return err
+		}
+		values := map[string]string{
+			"DATABASE_URL": database.Address, "PUBLIC_URL": place.Address(), "ONLY_PUBLIC_URL": "true",
+			"SECRETS_KEY_FILE": key, "FILES_FOLDER": place.Files(),
+		}
+		settings, err := config.Load(func(name string) (string, bool) { value, ok := values[name]; return value, ok })
+		if err != nil {
+			return err
+		}
+		if err := database.Update(ctx, out); errors.Is(err, data.ErrNewer) {
+			return fmt.Errorf("%w. To go back to how it was before the update, run: server local-back %q", err, programs)
+		} else if err != nil {
+			return err
+		}
+		return serveOn(ctx, place.Listener, settings, out)
+	})
+}
+
+func backLocal(ctx context.Context, at keyplaces.Place, programs string, out io.Writer) error {
+	none := func() (func(), error) { return nil, errors.New("there is no Workngn on this computer yet") }
+	return withDatabase(ctx, at, programs, none, out, func(ctx context.Context, _ *local.Place, database *local.Database) error {
+		return database.GoBack(ctx, out)
+	})
+}
+
+// withDatabase holds the folder of one app and runs its Postgres while do works. If Postgres ends, do has to stop.
+func withDatabase(ctx context.Context, at keyplaces.Place, programs string, may func() (func(), error), out io.Writer, do func(context.Context, *local.Place, *local.Database) error) (err error) {
+	programs, err = filepath.Abs(programs)
+	if err != nil {
+		return err
+	}
 	for _, setting := range os.Environ() { // these are for another Postgres of this person
 		if name, _, _ := strings.Cut(setting, "="); strings.HasPrefix(name, "PG") {
 			os.Unsetenv(name)
 		}
+	}
+	// Backups need Postgres's programs of the same version, and not others that this person has.
+	if err := os.Setenv("PATH", filepath.Join(programs, "bin")+string(filepath.ListSeparator)+os.Getenv("PATH")); err != nil {
+		return err
 	}
 	// Closing the window of a terminal must stop everything too.
 	ctx, stop := signal.NotifyContext(ctx, syscall.SIGHUP)
@@ -85,10 +130,6 @@ func startLocal(ctx context.Context, at keyplaces.Place, programs string, may fu
 		return err
 	}
 	defer place.Close()
-	key, err := place.KeyFile()
-	if err != nil {
-		return err
-	}
 	fmt.Fprintln(out, "Starting. The first time takes a few seconds longer.")
 	database, err := place.StartDatabase(ctx, programs)
 	if err != nil {
@@ -106,17 +147,7 @@ func startLocal(ctx context.Context, at keyplaces.Place, programs string, may fu
 		case <-ctx.Done():
 		}
 	}()
-	values := map[string]string{
-		"DATABASE_URL": database.Address, "PUBLIC_URL": place.Address(), "ONLY_PUBLIC_URL": "true",
-		"SECRETS_KEY_FILE": key, "FILES_FOLDER": place.Files(),
-	}
-	settings, err := config.Load(func(name string) (string, bool) { value, ok := values[name]; return value, ok })
-	if err == nil {
-		err = migrate(ctx, settings, io.Discard)
-	}
-	if err == nil {
-		err = serveOn(ctx, place.Listener, settings, out)
-	}
+	err = do(ctx, place, database)
 	select {
 	case <-database.Ended:
 		return database.Why()

@@ -648,7 +648,7 @@ The tabs of a browser share the same session cookies. So when Bo signs out and C
 
 ## Workngn on one computer
 
-`server local POSTGRES-FOLDER` runs everything for the person at this Mac: the server, the page and a Postgres of its own. The folder has Postgres's programs in `bin`. The command prints the address, and on a new Workngn the link for the first account. Ctrl+C stops all of it. **It isn't ready for real use:** there is no backup before an update yet, no download with a Postgres in it, and the desktop app doesn't call it yet.
+`server local POSTGRES-FOLDER` runs everything for the person at this Mac: the server, the page and a Postgres of its own. The folder has Postgres's programs in `bin`. The command prints the address, and on a new Workngn the link for the first account. Ctrl+C stops all of it. **It isn't ready for real use:** there is no download with a Postgres in it, and the desktop app doesn't call it yet.
 
 [local.go](../internal/local/local.go) looks after the folder, and [postgres.go](../internal/local/postgres.go) after the database. [local.go](../cmd/server/local.go) of the server puts both together. The version of the program says which app it belongs to:
 
@@ -668,6 +668,7 @@ None opens, moves or updates the data of another one. If another program has the
 | `data`, `postgres.log` | The database and its log |
 | `run` | The socket file, the only way to the database. It has no port |
 | `files` | Uploaded files |
+| `backups` | What it saved before each update, and before going back. The newest three of each kind stay, and one of a try that failed |
 
 - **One program and its Postgres:** the server runs inside the command. If either ends, the other one stops too, and the command says why.
 - **A killed command leaves its Postgres running.** The next start ends that one first. It looks at how the program was started, because the number in Postgres's lock file can belong to another program after a restart of the computer. It also asks at the socket in `run`, and never removes the lock while somebody answers there: two Postgres on the same data can destroy it.
@@ -675,7 +676,20 @@ None opens, moves or updates the data of another one. If another program has the
 - **The first start waits for agents:** it refuses while the runner of Workngn, Workngn Beta or Workngn Canary is open, because an agent that already works wouldn't know that it has to stay away.
 - **A full disk** has its own sentence, in the command and on the page. Reading still works.
 
-The tests in [local_test.go](../cmd/server/local_test.go) kill the real program at several moments. They need Postgres in the `PATH`, or its folder in `TEST_LOCAL_POSTGRES`.
+**An update** is a start with a newer version that has to change the database. [update.go](../internal/local/update.go) does it in this order:
+
+1. It looks whether there is enough space: three times the database, the uploaded files and 100 MB. If not, it says how much is missing.
+2. It saves a complete backup and reads it once more from the disk. Without a good one, the update doesn't begin.
+3. It loads this backup into a second database, `workngn_new`, and changes that one. So the backup has shown that it can be loaded, and the first database is still untouched.
+4. In one step, the second database takes the place of the first. Whatever fails before that, also a power cut, the version from before still finds everything as it was.
+
+A backup keeps `unused-` before its name until step 4 is done. The next try replaces such a backup, so failed tries never push out one that people may need for the way back.
+
+A Workngn in which nobody has an account yet, or a version that changes nothing in the database, makes no backup.
+
+**The way back:** an older version refuses the changed database, and names the command `server local-back POSTGRES-FOLDER`. Run with the older version, it saves what is there now, and then brings back the backup from before the update, in the same way as above. What people wrote since the update is only in the backup that it just made, which the newer version can open. Uploaded files stay in their folder all the time, and missing ones come back from the backup. `secrets-key` is in no backup, but it stays in the folder.
+
+The tests in [local_test.go](../cmd/server/local_test.go) kill the real program at several moments, and those in [update_test.go](../internal/local/update_test.go) cut off an update. They need Postgres in the `PATH`, or its folder in `TEST_LOCAL_POSTGRES`.
 
 ## If a part of the page breaks
 

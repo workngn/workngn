@@ -67,6 +67,15 @@ func (f *Folder) Save(id string, content io.Reader) (size int64, err error) {
 // Open gives a content, which the caller must close.
 func (f *Folder) Open(id string) (*os.File, error) { return f.root.Open(id) }
 
+// Has says whether a content is there with this size. One that was cut off while it was saved is smaller.
+func (f *Folder) Has(id string, size int64) (bool, error) {
+	info, err := f.root.Lstat(id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	return err == nil && info.Mode().IsRegular() && info.Size() == size, err
+}
+
 // change lets do rewrite parts of a content. Do it before anyone can open the file.
 func (f *Folder) change(id string, do func(*os.File) error) error {
 	file, err := f.root.OpenFile(id, os.O_RDWR, 0)
