@@ -299,3 +299,16 @@ test("guide commands and their options appear together in program help", () => {
   }
   expect(missing).toEqual([]);
 });
+
+test.each(["first-day", "first-steps", "tickets", "workspace"])(
+  "%s ends with a link to another guide",
+  (name) => {
+    const last = read(`../docs/guides/${name}.md`).trim().split(/\n\n/).at(-1);
+    const links = [...(last ?? "").matchAll(/\]\(\/docs\/([\w-]+)\/\)/g)];
+    expect(links.length).toBeGreaterThan(0);
+    for (const [, target] of links) {
+      expect(target).not.toBe(name);
+      expect(guides.some(({ file }) => file === `${target}.md`)).toBe(true);
+    }
+  },
+);
