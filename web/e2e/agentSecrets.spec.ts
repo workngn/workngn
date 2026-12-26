@@ -96,6 +96,9 @@ test("Bo adds, replaces and deletes a secret, and each question warns him", asyn
   await expect(main(bo)).toContainText("You replaced NPM_TOKEN.");
   await bo.button("Delete NPM_TOKEN").click();
   await expect(bo.button("Keep secret")).toBeFocused();
+  await expect(main(bo)).toContainText(
+    "Delete the secret NPM_TOKEN for Claude? Nobody can bring it back here.",
+  );
   await bo.button("Delete secret").click();
   await expect(main(bo)).toContainText("Claude has no secrets.");
 

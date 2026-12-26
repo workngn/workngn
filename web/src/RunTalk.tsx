@@ -433,8 +433,8 @@ export function OneComment(props: {
         <Question
           text={
             sentWith === undefined
-              ? "Delete this comment? It doesn't come back."
-              : "Delete this comment? It doesn't come back. An agent that has read it still knows it."
+              ? "Remove this comment for everyone? You can't undo this."
+              : "Remove this comment for everyone? You can't undo this. An agent that has read it still knows it."
           }
           keep="Keep comment"
           onKeep={close}
@@ -444,7 +444,7 @@ export function OneComment(props: {
             send={() => talk.api.remove(talk.runId, id)}
             onDone={deleted}
           >
-            Delete comment
+            Remove comment
           </SendButton>
         </Question>
       )}
@@ -456,7 +456,7 @@ export function OneComment(props: {
             </Button>
           )}
           <Button kind="quiet" onClick={() => setDoing("delete")}>
-            Delete<span className="w-hidden-text"> your comment</span>
+            Remove<span className="w-hidden-text"> your comment</span>
           </Button>
         </Buttons>
       )}

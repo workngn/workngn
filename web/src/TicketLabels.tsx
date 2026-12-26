@@ -522,7 +522,7 @@ export function ProjectLabels(props: OfProjectProps) {
                 </>
               ) : open.deleting ? (
                 <Question
-                  text={`Delete the label “${one.name}”? It goes away from all tickets that have it.`}
+                  text={`Delete the label “${one.name}”? Everyone loses this label on all tickets in the project. Its name stays in the history. You can't undo this.`}
                   afterDetail={tickets(one)}
                   keep="Keep label"
                   onKeep={() => close(one.id)}

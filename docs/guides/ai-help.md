@@ -12,7 +12,7 @@ We have built and tested AI help with pretend services only. Nobody has tried it
 
 ## Turn it on
 
-Only owners can do this. You need an API key from the AI company, and requests usually cost money on it. A compatible service may need no key.
+Only owners can do this. You need a key from the AI company, and requests usually cost money on it. A compatible service may need no key.
 
 1. Open "AI help" in the menu and choose "Connect a service". Anthropic, OpenAI, Google and services that accept the OpenAI format are possible. The page says what each company does with the text. With Google, use a key from a paid account and confirm that: what a free key sends improves Google's products, and people there may read it.
 2. For a compatible service, enter its address. Paste the key if needed and choose the button to connect, such as "Connect Anthropic". The key is stored encrypted, and nobody can see it again.
@@ -82,4 +82,4 @@ You read what happened, whether it may have cost money, and what to do next. Wor
 
 ## Turn it all off
 
-"Turn off summaries" and "Turn off ticket drafts" stop each kind, also in every private channel. A message in #general tells everyone. To delete the key here as well, choose the remove button, such as "Remove Anthropic", and confirm. That also turns off what uses it. The key itself still works until you delete it at the AI company. What was used stays in the list.
+"Turn off summaries" and "Turn off ticket drafts" stop each kind, also in every private channel. A message in #general tells everyone. To remove the service for everyone in the workspace, choose its button, such as "Remove Anthropic", and confirm. Workngn deletes the saved key for good. That also turns off what uses it. The key itself still works until you delete it at the AI company. What was used stays in the list.

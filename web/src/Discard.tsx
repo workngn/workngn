@@ -39,7 +39,12 @@ export function Discard(props: {
       </Button>
     );
   return (
-    <Question text={props.question} keep={props.keep} onKeep={keep}>
+    <Question
+      text={props.question}
+      detail="Only your unsaved work is lost. You can't undo this."
+      keep={props.keep}
+      onKeep={keep}
+    >
       <Button
         kind="danger"
         ref={props.buttonRef}
@@ -81,6 +86,7 @@ export function CancelChanges({
   return (
     <Question
       text="Discard your unsaved changes?"
+      detail="Saved changes stay. You can't undo this."
       keep="Keep editing"
       onKeep={keep}
     >

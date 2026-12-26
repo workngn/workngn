@@ -94,6 +94,9 @@ test("labels on tickets, and filters that can be shared", async ({ open }) => {
   await ana.button("Save label").click();
   await expect(card(bo, "Login fails")).toContainText("Defect");
   await ana.button("Delete the label Defect").click();
+  await expect(
+    ana.page.getByText("Its name stays in the history. You can't undo this."),
+  ).toBeVisible();
   await ana.button("Delete label").click();
   await expect(card(bo, "Login fails")).not.toContainText("Defect");
   await card(bo, "Login fails").getByRole("link").click();
@@ -217,6 +220,9 @@ test("a rename and a color both stay, and deleting keeps the draft", async ({
   await expect(bo.button("Purple")).toHaveAttribute("aria-pressed", "true");
   await name.fill("Needs a fix");
   await ana.button("Delete the label Defect").click();
+  await expect(
+    ana.page.getByText("Its name stays in the history. You can't undo this."),
+  ).toBeVisible();
   await ana.button("Delete label").click();
   await expect(name).toHaveAccessibleDescription(/deleted.*copy/i);
   await expect(name).toHaveValue("Needs a fix");

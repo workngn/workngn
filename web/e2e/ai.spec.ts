@@ -199,6 +199,9 @@ test("an owner connects a service, tests it, replaces its key and removes it", a
     await expect(one.getByText(/AI (summaries are|help is) off/)).toBeVisible();
 
   await button(`Remove ${name}`).click();
+  await expect(
+    page.getByText(`Remove ${name} for everyone in this workspace?`),
+  ).toBeVisible();
   await button(`Keep ${name}`).press("Escape");
   await expect(button(`Remove ${name}`)).toBeFocused();
   await button(`Remove ${name}`).press("Enter");
@@ -355,7 +358,7 @@ test("a limit or price that is saved late is still shown", async ({
   // Forgetting one price leaves the form of another model alone.
   await button("Change price").click();
   const third = await holdPrice();
-  await button("Forget this price").click();
+  await button("Remove custom price").click();
   await third.isSaved;
   await model.selectOption("only-pictures");
   await sent.fill("9");
@@ -438,7 +441,7 @@ test("use is counted, and owners change the limit and hear about 80%", async ({
   await enterPrice(ana, "0", "1000");
   await expect(page.getByText("An owner entered this price.")).toBeVisible();
   await button("Change price").click();
-  await button("Forget this price").click();
+  await button("Remove custom price").click();
   await expect(page.getByText("We don't know what small costs")).toBeVisible();
   await enterPrice(ana, "0", "1000");
 

@@ -93,6 +93,8 @@ test("instructions that the owner took out say who did it and when", () => {
       },
     }),
   );
-  expect(page).toMatch(/Bo took this text out of earlier runs on .*2026/);
+  expect(page).toMatch(
+    /Bo deleted these instructions from earlier runs on .*2026/,
+  );
   expect(page).toContain("Paying fails");
 });

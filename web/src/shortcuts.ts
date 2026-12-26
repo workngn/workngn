@@ -44,7 +44,7 @@ export const shortcuts = [
   shortcut("Tickets", "status", "S", "Choose the status"),
   shortcut("Tickets", "priority", "P", "Choose the priority"),
   shortcut("Tickets", "labels", "L", "Choose labels"),
-  shortcut("Tickets", "move", "Space", "Pick up a card to move it", true),
+  shortcut("Tickets", "move", "Space", "Pick up a ticket to move it", true),
   shortcut("Writing", "send", "Enter", "Send, or save an edit", true),
   shortcut("Writing", "line", "Shift+Enter", "Start a new line", true),
   shortcut("Writing", "pick", "Tab", "Take the marked name after @", true),

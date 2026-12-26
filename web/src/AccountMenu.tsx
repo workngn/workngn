@@ -174,7 +174,7 @@ function SignOut(props: {
   return (
     <Question
       text="Sign out and lose what you wrote?"
-      detail="Something isn't sent or saved yet. Signing out deletes it."
+      detail="Signing out deletes your unsent messages and unsaved changes here for good. Sent messages and saved changes stay."
       keep="Stay signed in"
       onKeep={props.onStay}
     >

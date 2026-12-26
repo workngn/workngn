@@ -39,7 +39,8 @@ test("Bo sees what his agent still needs, step by step, and Ana only that someth
   await expect(next(bo)).toContainText("Approve a folder");
   await expect(steps(bo)).toContainText("Done: Connect a computer");
   await expect(steps(bo)).toContainText("Done: Install Git and Claude Code");
-  await expect(steps(bo)).not.toContainText("API key"); // this runner can't keep one
+  await expect(steps(bo)).not.toContainText("API key");
+  await expect(steps(bo)).not.toContainText("Save a key"); // this runner can't keep one
   await fits(bo);
   // Ana hears nothing about Bo's computer.
   await openAgents(ana);

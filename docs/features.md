@@ -259,7 +259,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - A label has a name of up to 30 characters and a color, and belongs to one project. Everyone who can see the project can add, change and delete its labels unless its home channel is archived. The history of a ticket keeps the name that a label had at the time. Deleting a label leaves a line on every ticket that had it.
 
 **History and links (F3.8, F3.9, F3.10)**
-- The ticket's history shows who changed what and when. Nobody can edit it. Moving a card within the same column leaves no entry in the history. For a description, the history says only that it changed. The old text isn't kept, so a password pasted by mistake can be removed.
+- The ticket's history shows who changed what and when. Nobody can edit it. Moving a ticket within the same column leaves no entry in the history. For a description, the history says only that it changed. The old text isn't kept, so a password pasted by mistake can be removed.
 - A ticket can have sub-tickets one level deep, and can block, be blocked by or relate to others. Links that would form a loop are refused.
 - Find a ticket to link by number or words. For a new sub-ticket, you can use those words as its title, right on its parent's page.
 - Two tickets can be linked if the same people see both. Everyone who sees both can add and remove links. A sub-ticket belongs to the same project as its parent.

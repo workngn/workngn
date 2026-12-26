@@ -175,9 +175,11 @@ function Tools(props: {
     );
     const what = signedIn(tool) ? "sign-in" : "key";
     setMessage(
-      now || !usersOf(tool)
-        ? `You removed ${tool.name}. Its ${what} is deleted here.`
-        : `You removed ${tool.name}. Its ${what} is deleted here when the runs that use it have ended.`,
+      !signedIn(tool) && !tool.hasKey
+        ? `You removed ${tool.name} and its action settings.`
+        : now || !usersOf(tool)
+          ? `You removed ${tool.name}. Its ${what} is deleted here.`
+          : `You removed ${tool.name}. Its ${what} is deleted here when the runs that use it have ended.`,
     );
     // The button that had the focus is gone, unless the person went on to something else.
     if (document.activeElement === document.body) heading.current?.focus();
@@ -283,8 +285,8 @@ function Tools(props: {
           picture={<Scene name="closed-toolbox" size="small" />}
           action={usable && add}
         >
-          You need the address of a tool that speaks MCP, and usually a key or
-          an account there.
+          You need the address the tool gives you for connecting agents (MCP).
+          Most tools also need a key or an account.
         </EmptyState>
       )}
       <p className="w-quiet w-small" aria-live="polite">
@@ -331,6 +333,7 @@ function ToolCard(props: CardProps) {
   const [tried, setTried] = useState(false); // without a click
   const state = stateOf(tool);
   const users = usersOf(tool);
+  const access = signedIn(tool) ? "sign-in" : tool.hasKey ? "key" : undefined;
 
   /** It can take long, so the button says what it waits for. */
   async function check() {
@@ -431,14 +434,18 @@ function ToolCard(props: CardProps) {
         <Question
           text={
             signedIn(tool)
-              ? `Remove ${name}? Workngn deletes its sign-in and what you set for its actions, and asks ${name} to end the access.`
-              : `Remove ${name}? Workngn deletes its key and what you set for its actions. The key itself still works until you delete it at ${name}.`
+              ? `Remove ${name} for everyone in this workspace? Workngn deletes its saved sign-in and action settings for good and asks ${name} to end the access.`
+              : !tool.hasKey
+                ? `Remove ${name} for everyone in this workspace? Workngn deletes its action settings for good.`
+                : `Remove ${name} for everyone in this workspace? Workngn deletes its saved key and action settings for good. The key itself still works until you delete it at ${name}.`
           }
           detail={
             users && (
               <p>
-                {users} can still use it until the work there has ended. To stop
-                that too, delete the {signedIn(tool) ? "sign-in" : "key"} now.
+                {users} can still use it until the work there has ended.{" "}
+                {access
+                  ? `To stop that too, delete the ${access} now.`
+                  : "You can end access for those runs now too."}
               </p>
             )
           }
@@ -456,7 +463,9 @@ function ToolCard(props: CardProps) {
               send={() => api.remove(tool.id, true)}
               onDone={() => props.onRemoved(true)}
             >
-              Remove and delete {signedIn(tool) ? "sign-in" : "key"} now
+              {access
+                ? `Remove and delete ${access} now`
+                : "Remove and end access now"}
             </SendButton>
           )}
         </Question>

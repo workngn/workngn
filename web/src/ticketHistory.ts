@@ -28,7 +28,7 @@ const linkWords: Partial<
 > = {
   parent: (name) => [
     `made this a sub-ticket of ${name}`,
-    `took this out of the sub-tickets of ${name}`,
+    `removed this from the sub-tickets of ${name}`,
   ],
   sub_ticket: (name) => [
     `added the sub-ticket ${name}`,
@@ -59,19 +59,25 @@ export function describeChange(change: TicketChange): string {
 function whatChanged(change: TicketChange): string {
   const { field } = change;
   if (field === "description") return "changed the description";
-  const link = linkWords[field]?.(change.to ?? change.from ?? "");
+  const link = Object.hasOwn(linkWords, field)
+    ? linkWords[field]?.(change.to ?? change.from ?? "")
+    : undefined;
   if (link) return change.to ? link[0] : link[1];
   if (field === "labels")
     return change.to
       ? `added the label “${change.to}”`
       : `removed the label “${change.from}”`;
+  if (!["title", "assignee", "priority", "status"].includes(field))
+    return "changed the ticket";
   const word = (value: string | undefined) => {
     if (field === "assignee") return value ?? "Nobody";
     const words: Record<string, string> =
       field === "status" ? statusWords : priorityWords;
-    return field === "title"
-      ? `“${showHidden(value ?? "")}”`
-      : (words[value ?? ""] ?? value);
+    if (field === "title") return `“${showHidden(value ?? "")}”`;
+    return value && Object.hasOwn(words, value) ? words[value] : undefined;
   };
-  return `changed the ${field} from ${word(change.from)} to ${word(change.to)}`;
+  const from = word(change.from);
+  const to = word(change.to);
+  if (!from || !to) return `changed the ${field}`;
+  return `changed the ${field} from ${from} to ${to}`;
 }

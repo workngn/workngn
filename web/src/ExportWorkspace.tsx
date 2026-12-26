@@ -5,7 +5,7 @@ export function ExportWorkspace(props: { workspaceId: string }) {
       <h2>Export</h2>
       <p>
         Download the public channels with their tickets and files, and the list
-        of members. You get a zip file with JSON, which other programs can read.
+        of members. You get a zip file with data that other programs can read.
       </p>
       <p>
         Private channels and direct messages are left out, also your own. This

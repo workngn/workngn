@@ -91,7 +91,7 @@ If an agent is working when you quit, the app asks first. Quitting then stops th
 ## What is missing in this version
 
 - **Work by agents.** You can connect the computer and choose folders, rules and limits. A run that you start waits. Nobody has done a real one with this app yet, so this guide doesn't say how it looks.
-- **An API key.** The app can't save one for Claude Code or Kimi yet. Never paste a key anywhere else in Workngn for this.
+- **A key.** The app can't save one for Claude Code or Kimi yet. Never paste a key anywhere else in Workngn for this.
 ::: without mac
 - **A download.** It comes once Apple has checked the app. Until then, an app that you build yourself isn't signed, and on another Mac you have to allow it in System Settings.
 - **Updates.** The app that you build doesn't update itself. "Updates…" in the "Workngn" menu says so.

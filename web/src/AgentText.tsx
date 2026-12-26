@@ -105,7 +105,7 @@ export function AgentTextView({ text, tool = "claude", asked }: Props) {
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
 const takenOutWords = (by = "The agent's owner", at?: string) =>
-  `${by} took this text out of earlier runs${at ? ` on ${dayFormat.format(new Date(at))}` : ""}. It was deleted.`;
+  `${by} deleted these instructions from earlier runs${at ? ` on ${dayFormat.format(new Date(at))}` : ""}.`;
 
 /** Which file or which ticket it was. */
 function partDetail({ kind, file, ticket, link }: Part): string {

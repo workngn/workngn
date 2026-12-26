@@ -49,7 +49,8 @@ test("the keyboard keeps its place when a message is deleted or edited", async (
   for (const answer of ["Escape", "Enter"]) {
     await keyboard.press("Enter");
     const question = ana.page.getByRole("group", {
-      name: "Delete this message, its files and reactions? You can't undo this.",
+      name: "Delete this message, its files and reactions for everyone? Replies stay. You can't undo this.",
+      exact: true,
     });
     await expect(
       question.getByRole("button", { name: "Keep message" }),

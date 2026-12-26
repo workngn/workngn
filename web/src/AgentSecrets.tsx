@@ -112,7 +112,7 @@ export function AgentSecrets(props: Props) {
                 )}
                 {open?.what === "delete" && open.name === secret.name && (
                   <Question
-                    text={`Delete ${secret.name}? A computer could still have a copy, so also replace it at ${secret.website}.`}
+                    text={`Delete the secret ${secret.name} for ${agent.name}? Nobody can bring it back here. A computer could still have a copy, so also replace it at ${secret.website}.`}
                     keep="Keep secret"
                     onKeep={close}
                   >

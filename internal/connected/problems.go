@@ -39,7 +39,7 @@ func (p Problem) Words(name string) string {
 	case Works:
 		return ""
 	case KeyRefused:
-		return name + " refused the key, or wants one. Check that you copied all of it, or make a new one there. If it offers a sign-in in the browser, take the key away and check the tool again."
+		return name + " refused the key, or wants one. Check that you copied all of it, or make a new one there. If it offers a sign-in in the browser, remove the key and check the tool again."
 	case NotPermitted:
 		return name + " doesn't allow this key or account to see its actions. Check there what it may do."
 	case Busy:

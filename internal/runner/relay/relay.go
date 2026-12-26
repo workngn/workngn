@@ -285,7 +285,7 @@ func (r *Relay) pass(w http.ResponseWriter, came *http.Request, to Service, body
 			}
 		}
 		if status == http.StatusUnauthorized {
-			r.setProblem("The AI service didn't accept the API key on the agent's computer. Save another one there, then start the agent again.")
+			r.setProblem("The AI service didn't accept the key on the agent's computer. Save another one there, then start the agent again.")
 		} else {
 			r.setProblem("") // the coding tool says it itself
 		}
