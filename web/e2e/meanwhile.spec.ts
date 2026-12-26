@@ -320,7 +320,16 @@ test("an edit in a thread survives a reload and ends on Cancel or Discard", asyn
   await box(bo).fill("Better answer");
   await bo.page.reload();
   await expect(box(bo)).toHaveValue("Better answer");
+  await box(bo).press("Escape");
+  await expect(bo.button("Keep editing")).toBeFocused();
+  await bo.button("Keep editing").press("Escape");
+  await expect(box(bo)).toBeFocused();
+  await expect(box(bo)).toHaveValue("Better answer");
   await here.panel.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(bo.button("Keep editing")).toBeFocused();
+  await bo.button("Discard changes").press("Enter");
+  await expect(box(bo)).toHaveCount(0);
+  await expect(reply).toBeVisible();
   await bo.page.reload();
   await expect(reply).toBeVisible();
   await expect(box(bo)).toHaveCount(0);

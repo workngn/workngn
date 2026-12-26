@@ -736,3 +736,40 @@ test("a phone shows both links, the next title and the last card's column", {
   await expect(column(bo, "Done")).toBeVisible();
   await expect(card(bo, "One")).toBeFocused();
 });
+
+test("a failed correction stays on the card after the first move saves", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await start(ana, bo);
+  let release: (() => void) | undefined;
+  let first = true;
+  await ana.page.route(/\/tickets\/[^/]+$/, async (route) => {
+    if (route.request().method() !== "PATCH") return route.fallback();
+    if (!first) return route.abort();
+    first = false;
+    await new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await route.continue();
+  });
+
+  const one = card(ana, "One");
+  await one.focus();
+  await press(ana, "Space", "ArrowLeft", "Space");
+  try {
+    await expect(cards(ana, "Backlog")).toHaveText([/One/]);
+    await expect(one).toBeFocused();
+    await expect.poll(() => !!release).toBe(true);
+    await press(ana, "Space", "ArrowRight", "Space");
+    await expect(cards(ana, "Todo")).toHaveCount(3);
+  } finally {
+    release?.();
+  }
+  await expect(cards(bo, "Backlog")).toHaveText([/One/]);
+  await expect(cards(ana, "Backlog")).toHaveText([/One/]);
+  await expect(one.getByRole("alert")).toContainText(
+    "The server can't be reached",
+  );
+  await expect(one).toBeFocused();
+});

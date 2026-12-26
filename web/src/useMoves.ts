@@ -24,9 +24,14 @@ export function useMoves(
     new Map(),
   );
   const last = useRef<Promise<unknown>>(Promise.resolve());
+  // A correction may be queued before the first move gives the card a new version.
+  const pending = useRef(new Map<string, { spot: Spot; version: number }>());
 
   function move(ticket: Ticket, spot: Spot) {
-    const { id, version } = ticket;
+    const { id } = ticket;
+    const queue = pending.current.get(id) ?? { spot, version: ticket.version };
+    queue.spot = spot;
+    pending.current.set(id, queue);
     const mine: Waiting = { spot, slow: false };
     setRefused((all) => without(all, id));
     setWaiting((all) => new Map(without(all, id)).set(id, mine));
@@ -42,15 +47,22 @@ export function useMoves(
     last.current = last.current.then(async () => {
       const result: TicketResult = await change(ticket, spot);
       window.clearTimeout(timer);
-      if (result.ok) onSaved(result.ticket);
+      if (result.ok) {
+        queue.version = result.ticket.version;
+        onSaved(result.ticket);
+      }
+      if (queue.spot === spot) pending.current.delete(id);
       // If the card was moved again meanwhile, that move is still waiting.
       setWaiting((all) =>
         all.get(id)?.spot === spot ? without(all, id) : all,
       );
       if (result.ok) return;
-      setRefused((all) =>
-        new Map(all).set(id, { message: result.message, version }),
-      );
+      if (queue.spot === spot) {
+        const version = Math.max(ticket.version, queue.version);
+        setRefused((all) =>
+          new Map(all).set(id, { message: result.message, version }),
+        );
+      }
       onRefused();
     });
   }

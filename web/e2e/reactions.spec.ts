@@ -194,6 +194,9 @@ test("a slow answer doesn't disturb what Ana does next", async ({ open }) => {
   await expect(edit).toHaveValue("Lunch at 12?");
   await expect(edit).toBeFocused();
   await ana.button("Cancel").click();
+  await expect(ana.button("Keep editing")).toBeFocused();
+  await ana.button("Discard changes").click();
+  await expect(edit).toHaveCount(0);
 
   await choose("🎉");
   await ana.writeBox.click();
