@@ -21,10 +21,16 @@ A link works for up to 7 days. An owner can cancel it sooner. When someone leave
 
 ## Members and owners
 
-"Members" shows everyone in the workspace and when they joined. An owner can:
+Open "Members" to see everyone in the workspace. With ten or more people, type part of a name in "Find a person". Capitals and accents don't matter. You can also show only owners, sort by name or by who joined last, and choose "Clear filters" to see everyone again. The same search works under "Show people" in a channel.
+
+On a phone, press the three dots by a name to see the buttons. If invite links already exist, press "Invite people" to see them or make another.
+
+An owner can:
 
 - make a member an owner, or an owner a member again,
 - remove a person from the workspace.
+
+"Make owner" and "Make member" ask you to confirm first. A new owner can remove anyone, including you.
 
 An owner can also "Step down" to become a member. Only another owner can make them an owner again.
 

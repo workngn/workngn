@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { useNavigate } from "react-router";
-import { removeMember } from "./confirmationWords";
+import { changeRole, removeMember } from "./confirmationWords";
 import {
   Button,
   Card,
+  ChoiceField,
+  Icon,
   Label,
   Note,
   PersonSign,
@@ -24,8 +26,10 @@ import {
   type Role,
 } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
+import { FindPerson, type Order, orderedMembers } from "./personList";
 import { goneWords } from "./secrets";
 import { useAnswer } from "./useAnswer";
+import { useRowFocus } from "./useRowFocus";
 import type { Workspace } from "./workspaces";
 
 type Props = {
@@ -40,6 +44,17 @@ type Props = {
   isHere: () => boolean;
 };
 
+type Action = "remove" | "step down" | Role;
+type Place = { person: Person; index: number };
+type Notice = Place & { text: string };
+
+function focusMember(row: HTMLElement, fallback: HTMLElement | null) {
+  const button = Array.from(row.querySelectorAll("button")).find(
+    (one) => one.getClientRects().length,
+  );
+  (button ?? fallback)?.focus();
+}
+
 const isProblem = (result: MemberList) => !result.ok;
 const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
@@ -47,8 +62,17 @@ const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 export function MembersPage(props: Props) {
   const { workspace, accountId, live, onSessionEnded, onStale } = props;
   const navigate = useNavigate();
-  const heading = useRef<HTMLHeadingElement>(null);
-  const [message, setMessage] = useState("");
+  const [typed, setTyped] = useState("");
+  const [owners, setOwners] = useState(false);
+  const [order, setOrder] = useState<Order>("name");
+  const [active, setActive] = useState<Place & { asking?: Action }>();
+  const [focused, setFocused] = useState<Place>();
+  const [sending, setSending] = useState<string>();
+  const [notice, setNotice] = useState<Notice>();
+  function reset() {
+    setActive(undefined);
+    setNotice(undefined);
+  }
   const api = useMemo(
     () =>
       createMembers(
@@ -71,28 +95,71 @@ export function MembersPage(props: Props) {
     [live, reload],
   );
   const members = result?.ok ? result.members : [];
+  const visible = orderedMembers(members, accountId, typed, owners, order);
+  // A name or role can change while the safe answer has focus.
+  const pinned = active?.asking ? active : (focused ?? active);
+  if (pinned) {
+    const index = visible.findIndex((one) => one.id === pinned.person.id);
+    const person = members.find((one) => one.id === pinned.person.id);
+    if (person && (index >= 0 || active?.asking)) {
+      if (index >= 0) visible.splice(index, 1);
+      visible.splice(pinned.index, 0, person);
+    }
+  }
+  const { heading, rowRef } = useRowFocus(
+    visible.map((one) => one.id),
+    (row) => focusMember(row, heading.current),
+  );
+  const current = members.find((one) => one.id === active?.person.id);
+  // The news of a change can arrive before the reply to our own request.
+  if (active && !current && sending !== active.person.id) {
+    setActive(undefined);
+    if (active.asking)
+      setNotice({
+        ...active,
+        text: `${active.person.name} is no longer in this workspace.`,
+      });
+  }
+  if (current && active?.asking) {
+    const leaving = active.asking === "remove" && current.id === accountId;
+    if ((!leaving && workspace.role !== "owner") || onlyOwner(members, current))
+      setActive(undefined);
+    else if (current.role === active.asking && sending !== current.id) {
+      // Another owner was faster, so there's nothing left to ask.
+      const what = current.role === "owner" ? "an owner" : "a member";
+      setActive(undefined);
+      setNotice({ ...active, text: `${current.name} is already ${what}.` });
+    }
+  }
+  const here = visible.findIndex((one) => one.id === notice?.person.id);
+  // Show the result in the gap before the next person, or below the last one.
+  const position =
+    here < 0 ? Math.min(notice?.index ?? -1, visible.length - 1) : here;
   const update = (change: (old: Person[]) => Person[]) =>
     setResult((old) =>
       old?.ok ? { ok: true, members: change(old.members) } : old,
     );
 
-  function roleChanged(person: Person, role: Role) {
+  function roleChanged(place: Place, role: Role) {
+    const { person } = place;
+    setSending(undefined);
+    setActive(undefined);
     update((old) =>
       old.map((one) => (one.id === person.id ? { ...one, role } : one)),
     );
     reload(); // someone else may have changed the same role in the meantime
     const me = person.id === accountId;
-    if (me) {
-      onStale();
-      heading.current?.focus(); // the button that had the focus is gone
-    }
+    if (me) onStale();
     const what = role === "owner" ? "an owner" : "a member";
-    setMessage(
-      me ? `You are now ${what}.` : `You made ${person.name} ${what}.`,
-    );
+    setNotice({
+      ...place,
+      text: me ? `You are now ${what}.` : `You made ${person.name} ${what}.`,
+    });
   }
 
-  function removed(person: Person) {
+  function removed(place: Place) {
+    setSending(undefined);
+    const { person } = place;
     // The answer can come so late that this is someone else's page.
     if (!props.isHere()) return;
     if (person.id === accountId) {
@@ -102,8 +169,8 @@ export function MembersPage(props: Props) {
     }
     update((old) => old.filter((one) => one.id !== person.id));
     reload();
-    setMessage(`You removed ${person.name}.`);
-    heading.current?.focus(); // here too
+    setActive(undefined);
+    setNotice({ ...place, text: `You removed ${person.name}.` });
   }
 
   return (
@@ -131,36 +198,129 @@ export function MembersPage(props: Props) {
           {workspace.role === "member" && (
             <p className="quiet">{inviteHint(members)}</p>
           )}
-          <ul className="rows members">
-            {members.map((person) => (
-              <PersonRow
-                key={person.id}
-                person={person}
-                chatWithPerson={props.chatWithPerson}
-                me={person.id === accountId}
-                canChange={workspace.role === "owner"}
-                mustStay={onlyOwner(members, person)}
-                workspaceName={workspace.name}
-                secretsGone={goneWords(
-                  workspace,
-                  person.id === accountId ? "Your agents'" : "Their agents'",
-                )}
-                api={api}
-                onRole={(role) => roleChanged(person, role)}
-                onRemoved={() => removed(person)}
-              />
-            ))}
+          {(members.length >= 10 || typed || owners || order === "latest") && (
+            <FindPerson
+              typed={typed}
+              onType={(value) => {
+                reset();
+                setTyped(value);
+              }}
+              count={visible.length}
+              clear={
+                typed || owners
+                  ? () => {
+                      reset();
+                      setTyped("");
+                      setOwners(false);
+                    }
+                  : undefined
+              }
+            >
+              <ChoiceField
+                label="Show"
+                value={owners ? "owners" : "all"}
+                onChange={(e) => {
+                  reset();
+                  setOwners(e.target.value === "owners");
+                }}
+              >
+                <option value="all">Everyone ({members.length})</option>
+                <option value="owners">
+                  Owners ({members.filter((one) => one.role === "owner").length}
+                  )
+                </option>
+              </ChoiceField>
+              <ChoiceField
+                label="Sort by"
+                value={order}
+                onChange={(e) => {
+                  reset();
+                  setOrder(e.target.value === "latest" ? "latest" : "name");
+                }}
+              >
+                <option value="name">Name</option>
+                <option value="latest">Joined last</option>
+              </ChoiceField>
+            </FindPerson>
+          )}
+          <ul className="rows members workspace-members">
+            {visible.map((person, index) => {
+              const place = { person, index };
+              const open = active?.person.id === person.id;
+              return (
+                <PersonRow
+                  key={person.id}
+                  rowRef={rowRef(person.id)}
+                  onFocus={() => setFocused(place)}
+                  onBlur={() => setFocused(undefined)}
+                  open={open}
+                  asking={open ? active.asking : undefined}
+                  toggle={() => {
+                    reset();
+                    if (!open) setActive(place);
+                  }}
+                  ask={(asking) => {
+                    setNotice(undefined);
+                    setActive({ ...place, asking });
+                  }}
+                  feedback={position === index ? notice?.text : undefined}
+                  before={here < 0 && notice?.index === index}
+                  sendRemoval={async () => {
+                    setSending(person.id);
+                    const result = await api.remove(person.id);
+                    if (!result.ok) setSending(undefined);
+                    return result;
+                  }}
+                  sendRole={async (role) => {
+                    setSending(person.id);
+                    const result = await api.changeRole(person.id, role);
+                    if (!result.ok) setSending(undefined);
+                    return result;
+                  }}
+                  person={person}
+                  chatWithPerson={props.chatWithPerson}
+                  me={person.id === accountId}
+                  canChange={workspace.role === "owner"}
+                  mustStay={onlyOwner(members, person)}
+                  workspaceName={workspace.name}
+                  secretsGone={goneWords(
+                    workspace,
+                    person.id === accountId ? "Your agents'" : "Their agents'",
+                  )}
+                  api={api}
+                  onRole={(role) => roleChanged(place, role)}
+                  onRemoved={() => removed(place)}
+                />
+              );
+            })}
           </ul>
+          <Feedback text={visible.length === 0 ? notice?.text : undefined} />
         </Card>
       )}
-      <div aria-live="polite">
-        {message && <Note kind="good">{message}</Note>}
-      </div>
+    </div>
+  );
+}
+
+function Feedback({ text, before }: { text?: string; before?: boolean }) {
+  return (
+    <div className="member-feedback" data-before={before} aria-live="polite">
+      {text && <Note kind="good">{text}</Note>}
     </div>
   );
 }
 
 type RowProps = {
+  rowRef: React.Ref<HTMLLIElement>;
+  onFocus: () => void;
+  onBlur: () => void;
+  open: boolean;
+  asking?: Action;
+  toggle: () => void;
+  ask: (action?: Action) => void;
+  feedback?: string;
+  before: boolean;
+  sendRemoval: () => ReturnType<Members["remove"]>;
+  sendRole: (role: Role) => ReturnType<Members["changeRole"]>;
   chatWithPerson: PersonChat;
   person: Person;
   me: boolean;
@@ -175,14 +335,16 @@ type RowProps = {
 
 function PersonRow(props: RowProps) {
   const { person, me, api, workspaceName } = props;
-  const [asking, setAsking] = useState<"step down" | "remove">();
+  const { asking, ask } = props;
+  const more = useRef<HTMLButtonElement>(null);
+  const roleButton = useRef<HTMLButtonElement>(null);
   const stepDown = useRef<HTMLButtonElement>(null);
   const remove = useRef<HTMLButtonElement>(null);
 
   /** Closes the question, and puts the focus back on the button that opened it. */
   function stop() {
-    const opener = asking === "remove" ? remove : stepDown;
-    flushSync(() => setAsking(undefined));
+    const opener = asking === "remove" ? remove : me ? stepDown : roleButton;
+    flushSync(() => ask());
     opener.current?.focus();
   }
 
@@ -190,18 +352,35 @@ function PersonRow(props: RowProps) {
   const other = person.role === "owner" ? "member" : "owner";
   const name = <span className="for-readers"> {person.name}</span>;
   return (
-    <li>
+    <li
+      ref={props.rowRef}
+      onFocus={props.onFocus}
+      onBlur={props.onBlur}
+      data-open={props.open}
+    >
       <div className="member">
         <PersonSign name={person.name} />
         <div>
           <strong>{person.name}</strong>
           {me && " (you)"} {person.role === "owner" && <Label>Owner</Label>}
           <p className="quiet">
-            {person.role === "owner" ? "Joined" : "Member, joined"}{" "}
-            {dayFormat.format(new Date(person.joinedAt))}
+            {person.role === "member" && "Member"}
+            <span className="joined">
+              {person.role === "owner" ? "Joined" : ", joined"}{" "}
+              {dayFormat.format(new Date(person.joinedAt))}
+            </span>
           </p>
         </div>
       </div>
+      <Button
+        ref={more}
+        className="member-more"
+        aria-label={`${props.canChange || me ? "Change" : "Actions for"} ${person.name}`}
+        aria-expanded={props.open}
+        onClick={props.toggle}
+      >
+        <Icon name="more" />
+      </Button>
       {props.canChange && props.mustStay && (
         <p className="quiet only-owner">
           The only owner. To step down or leave, make someone else an owner
@@ -212,26 +391,44 @@ function PersonRow(props: RowProps) {
         <div className="actions">
           {!me && <MessagePerson person={person} chat={props.chatWithPerson} />}
           {props.canChange && me && (
-            <Button ref={stepDown} onClick={() => setAsking("step down")}>
+            <Button ref={stepDown} onClick={() => ask("step down")}>
               Step down
             </Button>
           )}
           {props.canChange && !me && (
-            <SendButton
-              send={() => api.changeRole(person.id, other)}
-              onDone={() => props.onRole(other)}
-            >
+            <Button ref={roleButton} onClick={() => ask(other)}>
               Make {other}
               {name}
-            </SendButton>
+            </Button>
           )}
           {canRemove && (
-            <Button ref={remove} onClick={() => setAsking("remove")}>
+            <Button ref={remove} onClick={() => ask("remove")}>
               {me ? "Leave workspace" : <>Remove{name}</>}
             </Button>
           )}
         </div>
       )}
+      {props.canChange &&
+        !me &&
+        (asking === "owner" || asking === "member") && (
+          <Question
+            text={changeRole(person.name, asking)}
+            keep={`Keep ${person.name} as ${asking === "owner" ? "a member" : "an owner"}`}
+            onKeep={stop}
+          >
+            <SendButton
+              send={() => props.sendRole(asking)}
+              onDone={() => {
+                flushSync(() => props.onRole(asking));
+                if (more.current?.getClientRects().length) more.current.focus();
+                else roleButton.current?.focus();
+              }}
+            >
+              Make {asking}
+              {name}
+            </SendButton>
+          </Question>
+        )}
       {props.canChange && !props.mustStay && asking === "step down" && (
         <Question
           text="Become a member? Only another owner can make you an owner again."
@@ -241,8 +438,9 @@ function PersonRow(props: RowProps) {
           <SendButton
             send={() => api.changeRole(person.id, "member")}
             onDone={() => {
-              setAsking(undefined);
-              props.onRole("member");
+              flushSync(() => props.onRole("member"));
+              if (more.current?.getClientRects().length) more.current.focus();
+              else remove.current?.focus();
             }}
           >
             Step down
@@ -258,13 +456,14 @@ function PersonRow(props: RowProps) {
         >
           <SendButton
             kind="danger"
-            send={() => api.remove(person.id)}
+            send={props.sendRemoval}
             onDone={props.onRemoved}
           >
             {me ? "Leave workspace" : `Remove ${person.name}`}
           </SendButton>
         </Question>
       )}
+      <Feedback text={props.feedback} before={props.before} />
     </li>
   );
 }

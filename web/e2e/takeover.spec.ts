@@ -262,6 +262,7 @@ test("a late answer to leaving a workspace doesn't move Ana's page", async ({
   const { ana, bo } = await startTeam(open);
   await ana.page.getByRole("link", { name: "Members" }).click();
   await ana.button("Make owner Bo").click();
+  await ana.button("Make owner Bo").click(); // confirm
   await bo.page.getByRole("link", { name: "Members" }).click();
   const leaving = await holdAnswer(
     bo.page,

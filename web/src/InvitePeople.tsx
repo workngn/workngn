@@ -49,6 +49,7 @@ export function InvitePeople(props: Props) {
   const [cancellations, setCancellations] = useState<
     Record<string, { busy: boolean; problem?: string }>
   >({});
+  const [expanded, setExpanded] = useState(false);
   const list = result?.ok ? result.invitations : [];
 
   const { heading, rowRef } = useRowFocus(
@@ -59,6 +60,7 @@ export function InvitePeople(props: Props) {
   const { busy, problem, submit } = useSubmit(
     (text) => api.create(workspaceId, text("welcome")),
     ({ invitation, code }) => {
+      setExpanded(true);
       setCreated({
         id: invitation.id,
         link: inviteLink(window.location.origin, code),
@@ -104,14 +106,30 @@ export function InvitePeople(props: Props) {
   }
 
   return (
-    <section className="invite">
-      <h2 ref={heading}>Invite people</h2>
+    <section className="invite" data-folded={list.length > 0 && !expanded}>
+      <h2 ref={heading}>
+        {list.length > 0 ? (
+          <>
+            <span className="invite-title">Invite people</span>
+            <Button
+              className="invite-toggle"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
+            >
+              Invite people{" "}
+              <span aria-hidden="true">{expanded ? "−" : "+"}</span>
+            </Button>
+          </>
+        ) : (
+          "Invite people"
+        )}
+      </h2>
       <p>
         Anyone who has the link can join as a member. A link works for 7 days,
         and you can cancel it at any time.
       </p>
       <OnlyHere />
-      <form onSubmit={submit}>
+      <form onFocus={() => setExpanded(true)} onSubmit={submit}>
         <Welcome hint="One sentence, if you like. They read it before they join." />
         <Button type="submit" kind="main" aria-disabled={busy}>
           Create invite link

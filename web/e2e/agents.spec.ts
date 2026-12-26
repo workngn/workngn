@@ -237,6 +237,7 @@ test("Bo shares his agent with Ana, and takes it back", async ({
   const others = await ana.page.context().newPage();
   await others.goto(ana.page.url().replace(/agents.*/, "members"));
   await others.getByRole("button", { name: "Make owner Bo" }).click();
+  await others.getByRole("button", { name: "Make owner Bo" }).click(); // confirm
   await others.getByRole("button", { name: "Leave workspace" }).click();
   await others.getByRole("button", { name: "Leave workspace" }).click();
   await expect(main(bo)).toContainText("Nobody else is in this workspace yet");

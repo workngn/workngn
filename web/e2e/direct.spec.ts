@@ -221,6 +221,7 @@ test("Bo writes to Ana from Members on a phone", { tag: "@webkit" }, async ({
   const { ana, bo } = await startTeam(open, { phone: true });
   await openMenu(bo.page);
   await bo.page.getByRole("link", { name: "Members" }).tap();
+  await bo.button("Actions for Ana").tap();
   await bo.button("Message Ana").tap();
   await expect(bo.heading("Ana")).toBeVisible();
   await expect(bo.page.getByRole("button", { name: /^Menu/ })).toHaveAttribute(

@@ -30,3 +30,9 @@ export function takeInstructionsOut(name: string) {
 export function disconnectComputer(name: string, owner?: string) {
   return `Disconnect ${name}? ${owner ? `It belongs to ${owner}. ` : ""}It can only come back with a new code. Runs on ${name} stop and its folder approvals end.`;
 }
+
+export function changeRole(name: string, role: "owner" | "member") {
+  return role === "owner"
+    ? `Make ${name} an owner who can change roles and remove anyone, including you?`
+    : `Make ${name} a member so they can no longer invite people, change roles or remove anyone?`;
+}

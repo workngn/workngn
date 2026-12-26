@@ -14,6 +14,7 @@ import {
   type Somebody,
   whoCanBeAdded,
 } from "./people";
+import { FindPerson, matchingPeople } from "./personList";
 import { useAnswer } from "./useAnswer";
 import "./ChannelPeople.css";
 
@@ -127,6 +128,8 @@ export type PanelProps = {
 export function PeoplePanel(props: PanelProps) {
   const { channel, accountId, people, api, onClose } = props;
   const heading = useRef<HTMLHeadingElement>(null);
+  const [typed, setTyped] = useState("");
+  const visible = matchingPeople(people, typed);
   const canRemove = channel.joined && !channel.general;
   const canHide =
     canRemove && props.owner && !channel.private && !channel.archived;
@@ -151,8 +154,16 @@ export function PeoplePanel(props: PanelProps) {
       <h3 className="people-count" ref={heading} tabIndex={-1}>
         {people.length === 1 ? "1 person" : `${people.length} people`}
       </h3>
+      {(people.length >= 10 || typed) && (
+        <FindPerson
+          typed={typed}
+          onType={setTyped}
+          count={visible.length}
+          clear={typed ? () => setTyped("") : undefined}
+        />
+      )}
       <ul className="rows members">
-        {people.map((person) => (
+        {visible.map((person) => (
           <li key={person.id}>
             <div className="member">
               <PersonSign name={person.name} />

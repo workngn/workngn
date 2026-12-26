@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
 import { tabKey } from "./keys";
 import { openMenu } from "./menu";
+import { refuse } from "./refusal";
 
 test("members see who can invite people as owners change", async ({ open }) => {
   const { ana, bo } = await startTeam(open);
@@ -18,10 +19,12 @@ test("members see who can invite people as owners change", async ({ open }) => {
     ana.page.getByText(/can invite people and change roles\./),
   ).toHaveCount(0);
   await ana.button("Make owner Cy").click();
+  await ana.button("Make owner Cy").click(); // confirm
   await expect(hint).toHaveText(
     "Ana and Cy can invite people and change roles.",
   );
   await ana.button("Make owner Dan").click();
+  await ana.button("Make owner Dan").click(); // confirm
   await expect(hint).toHaveText(
     "The owners can invite people and change roles.",
   );
@@ -180,20 +183,221 @@ test("200 people and long names fit both lists at 320 pixels", async ({
     await route.fulfill({ response, json: data });
   });
   await page.setViewportSize({ width: 320, height: 720 });
-  async function checkList() {
+  async function checkList(workspace: boolean) {
     const list = page.locator(".members");
     await expect(list.getByRole("listitem")).toHaveCount(200);
-    const buttons = list.getByRole("button", { name: /^Message / });
+    const buttons = workspace
+      ? list.locator('button[aria-label^="Message "]')
+      : list.getByRole("button", { name: /^Message / });
     await expect(buttons).toHaveCount(199);
     const overflow = await list.evaluate(
       (ul) => ul.scrollWidth - ul.clientWidth,
     );
     expect(overflow).toBeLessThanOrEqual(0);
+    const find = page.getByLabel("Find a person");
+    await find.fill("BO");
+    await expect(list.getByRole("listitem")).toHaveCount(1);
+    await expect(list).toContainText("Bo");
+    await ana.button("Clear filters").click();
+    await expect(find).toBeFocused();
+    await expect(list.getByRole("listitem")).toHaveCount(200);
   }
   await page.getByRole("link", { name: "Show people" }).click();
-  await checkList();
+  await checkList(false);
   await ana.button("Close").click();
   await openMenu(page);
   await page.getByRole("link", { name: "Members" }).click();
-  await checkList();
+  await checkList(true);
+  const toggle = ana.button("Invite people");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  const welcome = page.getByLabel("What should they know first?");
+  await welcome.fill("See you soon");
+  await toggle.click();
+  await expect(welcome).toBeHidden();
+  await toggle.click();
+  await expect(welcome).toHaveValue("See you soon");
+
+  const changes = page.getByRole("button", { name: /^Change Person/ });
+  await expect(changes).toHaveCount(198);
+  await expect(page.locator(".members").getByRole("button")).toHaveCount(200);
+  await expect(ana.button("Message Bo")).toBeHidden();
+  await changes.first().click();
+  const messages = page.getByRole("button", { name: /^Message Person/ });
+  await expect(messages).toHaveCount(1);
+  await ana.button("Change Bo").click();
+  await expect(messages).toHaveCount(0);
+  await expect(ana.button("Message Bo")).toBeVisible();
+  await ana.button("Make owner Bo").click();
+  await expect(ana.button("Keep Bo as a member")).toBeFocused();
+  await ana.button("Make owner Bo").click();
+  await expect(ana.button("Change Bo")).toBeFocused();
+  await page.setViewportSize({ width: 1200, height: 800 });
+  await expect(
+    page.locator(".members").getByRole("button", { name: /^Message / }),
+  ).toHaveCount(199);
+  await expect(
+    page.locator(".members li").filter({ hasText: "You made Bo an owner." }),
+  ).toHaveCount(1);
+});
+
+test("find Bo, decline, retry a refused change and confirm by keyboard", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await manyPeople(page);
+  await page.getByRole("link", { name: "Members" }).press("Enter");
+  const find = page.getByLabel("Find a person");
+  await find.focus();
+  await page.keyboard.type("bo");
+  const rows = page.locator(".members > li");
+  await expect(rows).toHaveCount(1);
+  for (const name of [
+    "Show",
+    "Sort by",
+    "Clear filters",
+    "Message Bo",
+    "Make owner Bo",
+  ]) {
+    await page.keyboard.press(tabKey(page));
+    await expect(
+      page.getByRole(
+        name === "Show" || name === "Sort by" ? "combobox" : "button",
+        { name, exact: true },
+      ),
+    ).toBeFocused();
+  }
+  const make = ana.button("Make owner Bo");
+  const safe = ana.button("Keep Bo as a member");
+  await page.keyboard.press("Enter");
+  await expect(safe).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(make).toBeFocused();
+  await page.route("**/members/*", refuse, { times: 1 });
+  for (const attempt of [1, 2]) {
+    await page.keyboard.press("Enter");
+    await expect(safe).toBeFocused();
+    await page.keyboard.press(`Shift+${tabKey(page)}`);
+    await expect(make).toBeFocused();
+    await page.keyboard.press("Enter");
+    if (attempt === 1) {
+      await expect(rows.getByRole("alert")).toHaveText(
+        "Something went wrong here.",
+      );
+      await expect(rows).toContainText("Member, joined");
+      await page.keyboard.press("Escape");
+      await expect(make).toBeFocused();
+    }
+  }
+  await expect(rows).toContainText("You made Bo an owner.");
+  await expect(ana.button("Make member Bo")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ana.button("Keep Bo as an owner")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ana.button("Make member Bo")).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(ana.button("Keep Bo as an owner")).toBeFocused();
+  await page.keyboard.press(`Shift+${tabKey(page)}`);
+  await page.keyboard.press("Enter");
+  await expect(rows).toContainText("You made Bo a member.");
+  await expect(make).toBeFocused();
+});
+
+async function manyPeople(page: import("@playwright/test").Page) {
+  await page.route("**/workspaces/*/members", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    for (let i = 0; i < 40; i++) {
+      data.members.push({
+        ...data.members[0],
+        role: "member",
+        id: `p${i}`,
+        name: `Andréa ${i}`,
+      });
+    }
+    await route.fulfill({ response, json: data });
+  });
+}
+
+test("a live join leaves the question in place and a departure closes it", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const link = await ana.createInviteLink();
+  const { page } = ana;
+  await manyPeople(page);
+  await page.getByRole("link", { name: "Members" }).click();
+  const find = page.getByLabel("Find a person");
+  await find.fill("REA");
+  await expect(page.locator(".members li")).toHaveCount(40);
+  await page.getByLabel("Show", { exact: true }).selectOption("owners");
+  await expect(
+    page.getByText("Nobody matches these filters.", { exact: true }).first(),
+  ).toBeVisible();
+  await ana.button("Clear filters").click();
+  await expect(find).toHaveValue("");
+  await expect(page.locator(".members li")).toHaveCount(42);
+  await find.fill("bo");
+  await ana.button("Make owner Bo").click();
+  const other = await open("Abou");
+  await other.joinWith(link, "Acme");
+  const rows = page.locator(".members li");
+  await expect(rows).toHaveCount(2);
+  await expect(
+    rows.first().getByRole("button", { name: "Keep Bo as a member" }),
+  ).toBeFocused();
+  await expect(find).toHaveValue("bo");
+  await bo.page.getByRole("link", { name: "Members" }).click();
+  await bo.button("Leave workspace").click();
+  await bo.button("Leave workspace").click();
+  await expect(ana.button("Keep Bo as a member")).toHaveCount(0);
+  await expect(
+    page.getByText("Bo is no longer in this workspace."),
+  ).toBeVisible();
+  await expect(ana.button("Message Abou")).toBeFocused();
+  await expect(find).toHaveValue("bo");
+  await ana.button("Clear filters").click();
+  await ana.button("Remove Abou").press("Enter");
+  await expect(ana.button("Keep Abou")).toBeFocused();
+  await ana.button("Remove Abou").press("Enter");
+  await expect(ana.button("Message Andréa 0")).toBeFocused();
+  await expect(rows.nth(1)).toContainText("You removed Abou.");
+});
+
+test("a question closes when another owner was faster", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  const cy = await open("Cy");
+  await cy.joinWith(await ana.createInviteLink(), "Acme");
+  await ana.page.getByRole("link", { name: "Members" }).click();
+  // The news about her own change can come before the answer to it.
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => {
+    answer = resolve;
+  });
+  await ana.page.route(
+    "**/members/*",
+    async (route) => {
+      const response = await route.fetch();
+      await held;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const rowOfCy = ana.page.locator(".members > li", { hasText: "Cy" });
+  await ana.button("Make owner Cy").click();
+  await ana.button("Make owner Cy").click(); // confirm
+  await expect(rowOfCy.getByText("Owner", { exact: true })).toBeVisible();
+  await expect(ana.button("Keep Cy as a member")).toBeVisible();
+  await expect(ana.page.getByText("Cy is already an owner.")).toHaveCount(0);
+  answer();
+  await expect(ana.page.getByText("You made Cy an owner.")).toBeVisible();
+  await cy.page.getByRole("link", { name: "Members" }).click();
+  await ana.button("Make owner Bo").click();
+  await cy.button("Make owner Bo").click();
+  await cy.button("Make owner Bo").click(); // confirm
+  await expect(ana.page.getByText("Bo is already an owner.")).toBeVisible();
+  await expect(ana.button("Keep Bo as a member")).toHaveCount(0);
+  await bo.page.getByRole("link", { name: "Members" }).click();
+  await expect(bo.heading("Invite people")).toBeVisible();
 });
