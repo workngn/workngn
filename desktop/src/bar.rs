@@ -27,36 +27,37 @@ fn working(tickets: &[String]) -> String {
 #[cfg(target_os = "macos")]
 pub use mac::{leave, quit, show, start};
 
+#[cfg(not(target_os = "macos"))]
+pub use panel::{close, leave, own_closes, show, start};
 #[cfg(target_os = "linux")]
-pub use linux::{close, leave, own_closes, show, start, unread};
+pub use panel::unread;
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn start(_: &AppHandle) {}
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn show(_: &AppHandle, _: &Shown) {}
 #[cfg(not(target_os = "macos"))]
 pub fn quit(app: &AppHandle) {
     app.exit(0);
 }
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn leave(app: &AppHandle) {
-    app.exit(0);
-}
 
-#[cfg(target_os = "linux")]
-mod linux {
+/// The icon in the panel on Linux, and beside the clock on Windows.
+#[cfg(not(target_os = "macos"))]
+mod panel {
     use super::*;
-    use crate::{computer::Computer, linux as system, picker, shell, updates};
+    #[cfg(target_os = "linux")]
+    use crate::linux as system;
+    use crate::{computer::Computer, picker, shell, updates};
+    #[cfg(target_os = "linux")]
     use gtk::{
         gdk_pixbuf::Pixbuf,
         gio::DBusCallFlags,
         glib::variant::{ToVariant, Variant},
     };
-    use std::{cell::RefCell, collections::HashMap};
+    use std::cell::RefCell;
+    #[cfg(target_os = "linux")]
+    use std::collections::HashMap;
     use tauri::Manager;
     use tray_icon::{Icon, TrayIcon, TrayIconBuilder, menu::{Menu, MenuItem, PredefinedMenuItem}};
 
     /// Which program the number belongs to. The package installs this file.
+    #[cfg(target_os = "linux")]
     const FILE: &str = "application://Workngn.desktop";
 
     struct Parts {
@@ -75,23 +76,47 @@ mod linux {
 
     /// The app's icon, with a dot while an agent works, and pale without a connection.
     fn picture(busy: bool, online: bool) -> Option<Icon> {
-        let file: &[u8] = if busy { include_bytes!("../icons/tray-busy.png") } else { include_bytes!("../icons/tray.png") };
-        let image = Pixbuf::from_read(file).ok()?;
-        let mut colors = image.read_pixel_bytes().to_vec();
+        let (mut colors, width, height) = colors(busy)?;
         if !busy && !online {
             colors.iter_mut().skip(3).step_by(4).for_each(|clear| *clear /= 2);
         }
-        Icon::from_rgba(colors, image.width().try_into().ok()?, image.height().try_into().ok()?).ok()
+        Icon::from_rgba(colors, width, height).ok()
+    }
+
+    #[cfg(target_os = "linux")]
+    fn colors(busy: bool) -> Option<(Vec<u8>, u32, u32)> {
+        let file: &[u8] = if busy { include_bytes!("../icons/tray-busy.png") } else { include_bytes!("../icons/tray.png") };
+        let image = Pixbuf::from_read(file).ok()?;
+        Some((image.read_pixel_bytes().to_vec(), image.width().try_into().ok()?, image.height().try_into().ok()?))
+    }
+
+    #[cfg(target_os = "windows")]
+    fn colors(busy: bool) -> Option<(Vec<u8>, u32, u32)> {
+        let image = if busy { tauri::include_image!("./icons/tray-busy.png") } else { tauri::include_image!("./icons/tray.png") };
+        Some((image.rgba().to_vec(), image.width(), image.height()))
     }
 
     /// Without this library there is no icon, and asking for one would end the app.
+    #[cfg(target_os = "linux")]
     fn can_have_icon() -> bool {
         ["libayatana-appindicator3.so.1", "libappindicator3.so.1"].into_iter().any(|name| unsafe { libloading::Library::new(name) }.map(std::mem::forget).is_ok())
     }
 
     pub fn start(app: &AppHandle) {
+        #[cfg(target_os = "linux")]
         if !can_have_icon() {
             return;
+        }
+        // On Windows, a click opens the app, and the other button opens the menu.
+        #[cfg(target_os = "windows")]
+        {
+            use tray_icon::{MouseButton, MouseButtonState, TrayIconEvent};
+            let own = app.clone();
+            TrayIconEvent::set_event_handler(Some(move |event| {
+                if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                    shell::come_back(&own);
+                }
+            }));
         }
         let shown = app.state::<Computer>().shown();
         let menu = Menu::new();
@@ -106,7 +131,7 @@ mod linux {
             &MenuItem::with_id("quit", "Quit Workngn", true, None),
         ]);
         let Some(first) = picture(false, false) else { return };
-        match (made, TrayIconBuilder::new().with_id("workngn").with_menu(Box::new(menu.clone())).with_icon(first).build()) {
+        match (made, TrayIconBuilder::new().with_id("workngn").with_menu(Box::new(menu.clone())).with_menu_on_left_click(cfg!(target_os = "linux")).with_icon(first).build()) {
             (Ok(()), Ok(icon)) => {
                 let update = MenuItem::with_id("update", "", true, None);
                 PARTS.set(Some(Parts { icon, menu, line, update, offered: false, shown: (false, false) }));
@@ -135,6 +160,8 @@ mod linux {
                 parts.offered = update.is_some();
                 let _ = if parts.offered { parts.menu.insert(&parts.update, 1) } else { parts.menu.remove(&parts.update) };
             }
+            #[cfg(target_os = "windows")]
+            let _ = parts.icon.set_tooltip(Some(format!("Workngn. {}", line(now)).chars().take(120).collect::<String>()));
             let look = (!now.work.is_empty(), now.state == "online");
             if look != parts.shown && let Some(picture) = picture(look.0, look.1) {
                 parts.shown = look;
@@ -144,6 +171,7 @@ mod linux {
     }
 
     /// Whether the person can see the icon. Some desktops show none, for example GNOME without an extension.
+    #[cfg(target_os = "linux")]
     fn in_panel() -> bool {
         const WHO: &str = "org.kde.StatusNotifierWatcher";
         let ask = (WHO, "IsStatusNotifierHostRegistered").to_variant();
@@ -153,7 +181,26 @@ mod linux {
                 .unwrap_or(false)
     }
 
+    /// Windows may keep it behind the small arrow, and the person hears that once.
+    #[cfg(target_os = "windows")]
+    fn in_panel() -> bool {
+        PARTS.with_borrow(Option::is_some)
+    }
+
+    /// The person closes the workspace. The app goes on, and they hear once how to find it again.
+    #[cfg(target_os = "windows")]
+    pub fn close(app: &AppHandle, name: &str) {
+        let Some(window) = app.get_webview_window(name) else { return };
+        if !shell::tell_once(app, "closed") {
+            let _ = window.hide();
+            return;
+        }
+        let text = "You still get notifications. To see this window again, click on Workngn's icon beside the clock, perhaps behind the small arrow, or open Workngn like any other app. To quit, click on the icon with the right button.";
+        picker::windows_say(&window.clone(), "Workngn keeps running", text, move || drop(window.hide()));
+    }
+
     /// The person closes the workspace. The app goes on only if they can find it again, and know how.
+    #[cfg(target_os = "linux")]
     pub fn close(app: &AppHandle, name: &str) {
         let Some(window) = app.get_webview_window(name) else { return };
         if in_panel() {
@@ -198,6 +245,7 @@ mod linux {
     }
 
     /// Shows a number on the app's icon in the dock. Ubuntu's and KDE's do, and the others don't listen.
+    #[cfg(target_os = "linux")]
     pub fn unread(count: u32) {
         let what = HashMap::from([("count", i64::from(count).to_variant()), ("count-visible", (count > 0).to_variant())]);
         if let Some(bus) = system::bus() {

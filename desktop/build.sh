@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the app for the system it runs on, a Mac or Linux, with 4 cores and low priority. Usage: desktop/build.sh app | installer | attack | front | test
+# Builds the app for the system it runs on, a Mac, Linux or Windows (in Git Bash), with 4 cores and low priority. Usage: desktop/build.sh app | installer | attack | front | test
 set -euo pipefail
 cd "$(dirname "$0")"
 toolchain=${WORKNGN_RUST:-$HOME/.local/toolchains/rust}
@@ -18,6 +18,13 @@ fi
 numbered= # for Tauri's settings, so that the app calls itself the same
 [ "$version" = dev ] || numbered="\"version\":\"$version\""
 # The runner is packed into the app. The test app gets a pretend one, which never touches a real connection.
+command -v nice >/dev/null || nice() { shift 2 && "$@"; } # not every Git Bash has it
+exe= home=$HOME here=$PWD
+if [[ $(uname) == MINGW* ]]; then
+  exe=.exe home=$(cygpath -w "$HOME") here=$(cygpath -w "$PWD")
+  # Git Bash would turn everything here that looks like a path into one of Windows.
+  export MSYS2_ENV_CONV_EXCL="WORKNGN_TEST_FOLDER;CARGO_ENCODED_RUSTFLAGS"
+fi
 command -v go >/dev/null || PATH=$PATH:$HOME/.local/toolchains/go/bin
 runner() {
   case $(uname -sm) in
@@ -25,14 +32,24 @@ runner() {
   Darwin*) system=x86_64-apple-darwin ;;
   "Linux aarch64") system=aarch64-unknown-linux-gnu ;;
   "Linux x86_64") system=x86_64-unknown-linux-gnu ;;
+  MINGW*x86_64) system=x86_64-pc-windows-msvc ;;
   *) echo "The app can't be built on this system yet."; exit 1 ;;
   esac
-  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/workbench-runner-$system" "$2")
+  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version" -o "desktop/programs/$1/workbench-runner-$system$exe" "$2")
 }
 clean() {
   local program account # "name" is the certificate's
   account=/$(id -un)/
   [ "$account" != /runner/ ] || account=$HOME # GitHub's computers are called like a part of our own code
+  if [ -n "$exe" ]; then
+    for program in "$@"; do
+      if grep -aqF -e "$home" -e "${home//\\//}" -e "$here" -e "${here//\\//}" "$program"; then
+        echo "$program contains folders of this computer. Nobody may get it."
+        exit 1
+      fi
+    done
+    return
+  fi
   for program in "$@"; do
     # Not with grep -q, which would end strings early and so hide what it finds.
     if strings -a "$program" | grep -F -e "$HOME" -e "$account" >&2; then
@@ -46,8 +63,9 @@ command -v cargo >/dev/null || { echo "Rust is missing. See docs/desktop.md."; e
 export CARGO_BUILD_JOBS=4 CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-$PWD/target}
 # Rust writes the path of each source file into the program, for its error messages. Without this, everyone who
 # downloads the app could read the account name of whoever built it. The last one that fits a path counts.
-paths=("$HOME=/home" "$PWD=/app" "$(pwd -P)=/app" "$CARGO_TARGET_DIR=/target")
-[ -z "${CARGO_HOME:-}" ] || paths+=("$CARGO_HOME=/cargo" "$RUSTUP_HOME=/rustup")
+paths=("$home=/home" "$here=/app" "$(pwd -P)=/app" "$CARGO_TARGET_DIR=/target")
+[ -z "$exe" ] || paths=("$home=/home" "$here=/app")
+[ -z "${CARGO_HOME:-}" ] || [ -n "$exe" ] || paths+=("$CARGO_HOME=/cargo" "$RUSTUP_HOME=/rustup")
 flags=
 for path in "${paths[@]}"; do flags+=${flags:+$'\x1f'}--remap-path-prefix=$path; done # this sign parts them, so a path may have spaces
 export CARGO_ENCODED_RUSTFLAGS=$flags
@@ -70,6 +88,13 @@ app | installer)
     clean "$CARGO_TARGET_DIR"/release/workngn "$CARGO_TARGET_DIR"/release/workbench-runner
     exit
   fi
+  if [ -n "$exe" ]; then
+    # Unsigned, so Windows warns people before they open it. Tauri checks what it downloads for this.
+    rm -rf "$CARGO_TARGET_DIR"/release/bundle
+    nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --bundles nsis --config "{$numbered}" -- --locked
+    clean "$CARGO_TARGET_DIR"/release/workngn.exe "$CARGO_TARGET_DIR"/release/workbench-runner.exe
+    exit
+  fi
   nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{$numbered${numbered:+,}\"bundle\":{\"macOS\":{\"signingIdentity\":\"$name\"}}}" -- --locked
   clean "$CARGO_TARGET_DIR"/release/bundle/macos/Workngn.app/Contents/MacOS/*
   [ "${1:-app}" = app ] || ./installer.sh "$CARGO_TARGET_DIR" "$name"
@@ -90,7 +115,7 @@ attack | front)
     WORKNGN_TEST_UPDATE_KEY=$(cat "$CARGO_TARGET_DIR/test-key/key.pub")
   fi
   [ "$1" = front ] || { export WORKNGN_TEST_QUIET=1; quiet=',"macOS":{"infoPlist":"test/quiet.plist"}'; }
-  [ "$(uname)" = Darwin ] && pack="--bundles app" || pack=--no-bundle # the tests on Linux start the program itself
+  [ "$(uname)" = Darwin ] && pack="--bundles app" || pack=--no-bundle # the tests on Linux and Windows start the program itself
   nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci $pack --config "{\"productName\":\"Workngn Test\",\"identifier\":\"ai.workngn.desktop-test\",\"bundle\":{\"externalBin\":[\"programs/pretend/workbench-runner\"]$quiet}}" -- --locked
   ;;
 test)

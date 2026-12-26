@@ -17,13 +17,19 @@ mod setup;
 mod shell;
 mod shortcut;
 mod updates;
+#[cfg(target_os = "windows")]
+mod windows;
 
 use std::sync::{Mutex, OnceLock};
+#[cfg(target_os = "linux")]
+use linux as system;
+#[cfg(target_os = "windows")]
+use self::windows as system;
 use tauri::{
     AppHandle, Manager, RunEvent, WindowEvent, Wry,
     menu::{AboutMetadata, Menu, MenuBuilder, MenuItem, MenuItemBuilder, Submenu, SubmenuBuilder},
 };
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 use tauri::Url;
 
 /// The first menu, and its entry for an update that is there.
@@ -45,7 +51,7 @@ fn show_update(app: &AppHandle, line: Option<(String, bool)>) {
     });
 }
 
-#[cfg(not(target_os = "linux"))]
+#[cfg(target_os = "macos")]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
     let about = AboutMetadata { name: Some("Workngn".into()), ..Default::default() };
@@ -81,7 +87,7 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 }
 
 /// The bar inside the workspace's window. The library can't undo, hide or fill the screen on Linux.
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
     let about = AboutMetadata { name: Some("Workngn".into()), version: Some(app.package_info().version.to_string()), copyright: app.config().bundle.copyright.clone(), ..Default::default() };
@@ -111,10 +117,10 @@ fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
 
 fn main() {
     let context = tauri::generate_context!();
-    #[cfg(target_os = "linux")]
+    #[cfg(not(target_os = "macos"))]
     {
         let link = std::env::args().nth(1).and_then(|text| Url::parse(&text).ok());
-        if !linux::first(&context.config().identifier, link.as_ref()) {
+        if !system::first(&context.config().identifier, link.as_ref()) {
             return;
         }
         link.iter().for_each(shell::early);
@@ -155,11 +161,11 @@ fn main() {
             "computer" => shell::show_computer(app),
             "shortcut" => shell::choose_shortcut(app),
             "licenses" => shell::open_licenses(app),
-            #[cfg(target_os = "linux")]
+            #[cfg(not(target_os = "macos"))]
             "open" => shell::come_back(app),
-            #[cfg(target_os = "linux")]
+            #[cfg(not(target_os = "macos"))]
             "close" => shell::close(app),
-            #[cfg(target_os = "linux")]
+            #[cfg(not(target_os = "macos"))]
             "quit" => bar::leave(app),
             "updates" => shell::show_updates(app),
             "update" => updates::go(app),
@@ -180,8 +186,8 @@ fn main() {
             app.manage(saving::Saves::default());
             updates::start(app.handle());
             saving::clean(app.handle());
-            #[cfg(target_os = "linux")]
-            linux::listen(app.handle());
+            #[cfg(not(target_os = "macos"))]
+            system::listen(app.handle());
             notices::listen(app.handle());
             bar::start(app.handle());
             computer::start(app.handle());
@@ -196,12 +202,12 @@ fn main() {
                 // Closing the workspace keeps the app and its connection. A click on its icon shows it again.
                 (WindowEvent::CloseRequested { api, .. }, _) if window.label().starts_with("workspace-") => {
                     api.prevent_close();
-                    #[cfg(not(target_os = "linux"))]
+                    #[cfg(target_os = "macos")]
                     let _ = window.hide();
-                    #[cfg(target_os = "linux")]
+                    #[cfg(not(target_os = "macos"))]
                     bar::close(window.app_handle(), window.label());
                 }
-                #[cfg(target_os = "linux")]
+                #[cfg(not(target_os = "macos"))]
                 (WindowEvent::CloseRequested { .. }, _) if window.label() == "own" => bar::own_closes(window.app_handle()),
                 // Destroyed, and not CloseRequested: a window can also end in other ways.
                 (WindowEvent::Destroyed, _) if window.label() == "own" => shell::own_closed(window.app_handle()),

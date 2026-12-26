@@ -42,7 +42,7 @@ The backend stays entirely in Go. The shell needs a little Rust, and it holds no
 
 ## Result on the Mac
 
-Tried on 2026-12-24 with Tauri 2.13.1, on a Mac with Apple silicon, 16 GB and macOS 27.2.1. The Mac was busy with other work at the same time. **Nothing speaks against Tauri on the Mac.** Windows is not tried yet. On Linux, the real interface was drawn correctly on 2026-12-25, after one small fix: [what works there](../desktop.md#on-linux).
+Tried on 2026-12-24 with Tauri 2.13.1, on a Mac with Apple silicon, 16 GB and macOS 27.2.1. The Mac was busy with other work at the same time. **Nothing speaks against Tauri on the Mac.** On Windows, only the build was prepared: [what is untried](../desktop.md#on-windows). On Linux, the real interface was drawn correctly on 2026-12-25, after one small fix: [what works there](../desktop.md#on-linux).
 
 | Question | Result | Good enough |
 |---|---|---|

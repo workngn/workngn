@@ -19,24 +19,29 @@ import { fileURLToPath } from "node:url";
 
 /** On Linux, the tests start the program itself, on a screen that exists only in memory. See check.sh. */
 export const linux = process.platform === "linux";
+export const mac = process.platform === "darwin";
+/** On Windows too, but there everybody sees them. So only a computer that nobody uses runs them. */
+export const pc = process.platform === "win32";
 const built =
   process.env.CARGO_TARGET_DIR ??
   fileURLToPath(new URL("../target", import.meta.url));
 export let app = join(built, "release/bundle/macos/Workngn Test.app");
-export let program = linux
-  ? join(built, "release/workngn")
-  : join(app, "Contents/MacOS/workngn");
+export let program = mac
+  ? join(app, "Contents/MacOS/workngn")
+  : join(built, pc ? "release/workngn.exe" : "release/workngn");
 /** From now on, the tests start this copy of the Mac's app. */
 export function use(copy) {
   app = copy;
   program = join(app, "Contents/MacOS/workngn");
 }
 export const name = "ai.workngn.desktop-test"; // never the real app's name
-export const folder = join(
-  homedir(),
-  linux ? ".config" : "Library/Application Support",
-  name,
-);
+export const folder = pc
+  ? join(process.env.APPDATA, name)
+  : join(homedir(), linux ? ".config" : "Library/Application Support", name);
+/** Where the app keeps what it can lose. */
+export const caches = pc
+  ? join(process.env.LOCALAPPDATA, name)
+  : join(homedir(), linux ? ".cache" : "Library/Caches", name);
 export const settings = join(folder, "settings.json");
 export const pause = (ms) => new Promise((done) => setTimeout(done, ms));
 
@@ -52,6 +57,20 @@ export function running() {
         return []; // somebody else's, or just ended
       }
     });
+  if (pc)
+    return execFileSync(
+      "powershell",
+      [
+        "-NoProfile",
+        "-Command",
+        'Get-Process workngn -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) $($_.Path)" }; exit 0',
+      ],
+      { encoding: "utf8" },
+    )
+      .split(/\r?\n/)
+      .map((line) => /^(\d+) (.*)$/.exec(line))
+      .filter((found) => found?.[2].toLowerCase() === program.toLowerCase())
+      .map((found) => Number(found[1]));
   return execFileSync("ps", ["-axo", "pid=,comm="], { encoding: "utf8" })
     .split("\n")
     .map((line) => /^\s*(\d+)\s+(.*)$/.exec(line))
@@ -68,7 +87,7 @@ export async function stop() {
 }
 /** Quits it like the menu does. When it is killed, a sign-in of the last 2 seconds can get lost. */
 export function quit() {
-  if (linux) {
+  if (!mac) {
     if (running().length) writeFileSync(join(folder, "quit"), "");
     return;
   }
@@ -82,7 +101,7 @@ export function quit() {
 }
 /** Why a test that needs a window to go away can't run now. While the screen is locked, the Mac keeps every window. */
 export const locked = () =>
-  !linux &&
+  mac &&
   /"CGSSessionScreenIsLocked"\s*=\s*Yes/.test(
     execFileSync("ioreg", ["-n", "Root", "-d1"], { encoding: "utf8" }),
   ) &&
@@ -101,7 +120,7 @@ export async function open(server, more = {}) {
     settings,
     JSON.stringify({ server, told: ["closed"], ...more }),
   );
-  if (linux) start();
+  if (!mac) start();
   else
     execFileSync("open", ["-n", "-g", "--stdout", said, "--stderr", said, app]);
 }
@@ -117,7 +136,7 @@ function start(...words) {
 }
 /** Follows a link into the app, as the system does. It also starts the app. */
 export function follow(link) {
-  if (linux) start(link);
+  if (!mac) start(link);
   else execFileSync("open", ["-g", "-a", app, link]);
 }
 
@@ -173,8 +192,19 @@ let watcher;
 /** How many windows of the test app are open. Nobody can see them. */
 export const windows = () => seen.windows;
 
-/** On Linux, nobody can be disturbed. So this only counts the windows. */
+/** On Linux and Windows, nobody can be disturbed. So this only counts the windows. */
 function count() {
+  if (pc) {
+    const script = fileURLToPath(new URL("watch.ps1", import.meta.url));
+    const how = ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"];
+    watcher = spawn("powershell", [...how, script, program]);
+    watcher.stdout.on("data", (text) => {
+      const last = String(text).trim().split(/\s+/).at(-1);
+      if (last) seen.windows = Number(last);
+      seen.most = Math.max(seen.most, seen.windows);
+    });
+    return;
+  }
   watcher = setInterval(() => {
     execFile("wmctrl", ["-lp"], (_, list) => {
       const own = running().map(String);
@@ -186,7 +216,7 @@ function count() {
   }, 200);
 }
 function watch() {
-  if (linux) return count();
+  if (!mac) return count();
   watcher = spawn("osascript", [
     "-l",
     "JavaScript",
@@ -211,8 +241,9 @@ function watch() {
   });
 }
 function stopWatching() {
-  if (linux) {
-    clearInterval(watcher);
+  if (!mac) {
+    if (pc) watcher.kill();
+    else clearInterval(watcher);
     assert.ok(seen.most > 0, "no window was ever seen");
     return;
   }
@@ -225,7 +256,7 @@ function stopWatching() {
 
 /** Call it before the first test. */
 export async function prepare() {
-  if (!linux)
+  if (mac)
     assert.match(
       readFileSync(join(app, "Contents/Info.plist"), "utf8"),
       /LSBackgroundOnly/,
@@ -245,7 +276,10 @@ export async function cleanUp() {
     server.closeAllConnections();
     server.close();
   }
-  rmSync(folder, { recursive: true, force: true });
+  // On Windows, the web engine ends a moment after the app and holds its files until then.
+  const all = { recursive: true, force: true, maxRetries: 20, retryDelay: 250 };
+  rmSync(folder, all);
+  if (pc) rmSync(caches, all);
   if (linux)
     for (const place of [".local/share", ".cache"])
       rmSync(join(homedir(), place, name), { recursive: true, force: true });

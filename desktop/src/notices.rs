@@ -85,6 +85,10 @@ pub fn clear() {
     }
     #[cfg(target_os = "linux")]
     linux::clear();
+    #[cfg(target_os = "windows")]
+    if !TEST {
+        windows::clear();
+    }
 }
 
 /// Does it only if nothing was cleared since `before`, and holds back the next clearing until it is done.
@@ -110,11 +114,79 @@ use mac::system;
 #[cfg(target_os = "linux")]
 pub use linux::{explain_missed, listen, work};
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn listen(_: &AppHandle) {}
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn system(_: Notice) -> Result<(), &'static str> {
-    Err("This version of the app can't show notifications yet.")
+#[cfg(target_os = "windows")]
+pub use windows::listen;
+#[cfg(target_os = "windows")]
+use windows::system;
+
+/// Windows knows the app by the name that the installer gave to its entry in the start menu. A click opens the link,
+/// also after the app has ended, and that comes back like every other link. See src/windows.rs.
+#[cfg(target_os = "windows")]
+mod windows {
+    use super::*;
+    use ::windows::{
+        Data::Xml::Dom::XmlDocument,
+        UI::Notifications::{NotificationSetting, ToastNotification, ToastNotificationManager},
+        core::{HSTRING, Result},
+    };
+    use std::sync::OnceLock;
+
+    static NAME: OnceLock<HSTRING> = OnceLock::new();
+
+    pub fn listen(app: &AppHandle) {
+        let _ = NAME.set(HSTRING::from(&app.config().identifier));
+    }
+
+    pub fn clear() {
+        if let Some(name) = NAME.get() {
+            let _ = ToastNotificationManager::History().and_then(|all| all.ClearWithId(name));
+        }
+    }
+
+    pub fn system(notice: Notice) -> std::result::Result<(), &'static str> {
+        let before = *cleared();
+        let mut done = Ok(true);
+        unless_cleared(before, || done = show(&notice));
+        match done {
+            Ok(true) => Ok(()),
+            Ok(false) => Err("Notifications are turned off for this app in the system's settings."),
+            Err(e) => {
+                eprintln!("a notification wasn't shown: {e}");
+                Err("The system doesn't show notifications of this app.")
+            }
+        }
+    }
+
+    /// False means that the person has turned them off.
+    fn show(notice: &Notice) -> Result<bool> {
+        let shower = ToastNotificationManager::CreateToastNotifierWithId(NAME.get().unwrap_or(&HSTRING::new()))?;
+        if shower.Setting()? != NotificationSetting::Enabled {
+            return Ok(false);
+        }
+        let page = XmlDocument::new()?;
+        page.LoadXml(&HSTRING::from(written(notice)))?;
+        shower.Show(&ToastNotification::CreateToastNotification(&page)?)?;
+        Ok(true)
+    }
+
+    fn written(notice: &Notice) -> String {
+        let plain = |text: &str| text.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;");
+        format!(
+            r#"<toast activationType="protocol" launch="{}"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual></toast>"#,
+            plain(&notice.link), plain(&notice.title), plain(&notice.text),
+        )
+    }
+
+    #[test]
+    fn a_name_cant_change_the_notification() {
+        let notice = Notice { title: "</text><action a=\"b\"/>".into(), text: "a & b".into(), link: "workngn://a.example/w/1?a=1&b=\"2".into() };
+        let page = XmlDocument::new().unwrap();
+        page.LoadXml(&HSTRING::from(written(&notice))).unwrap();
+        let all = page.GetElementsByTagName(&HSTRING::from("text")).unwrap();
+        assert_eq!(all.Item(0).unwrap().InnerText().unwrap().to_string(), notice.title);
+        assert_eq!(page.DocumentElement().unwrap().GetAttribute(&HSTRING::from("launch")).unwrap().to_string(), notice.link);
+        assert_eq!(page.GetElementsByTagName(&HSTRING::from("action")).unwrap().Length().unwrap(), 0);
+    }
 }
 
 #[cfg(target_os = "linux")]

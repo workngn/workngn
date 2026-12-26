@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"github.com/coder/websocket"
 
 	"workbench/internal/api"
+	"workbench/internal/runner/process"
 )
 
 // startApp starts a command as the desktop app does. typeLine then sends one message.
@@ -246,5 +248,21 @@ func TestTheAppAsksForTheStatus(t *testing.T) {
 	want := []map[string]any{{"kind": "status", "connected": false, "unfinished": false, "server": "", "computer": "", "workspace": ""}}
 	if got := w.lines(); fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Error(got)
+	}
+}
+
+// The app shows this instead of connecting a computer where no agent can work, such as one with Windows.
+func TestAppHearsThatAgentsCantWorkHere(t *testing.T) {
+	for _, command := range []string{"status", "run", "connect", "folders", "key"} {
+		var known ending
+		if err := notHere(command, process.ErrNotHere); !errors.As(err, &known) || known.reason != "unsupported" {
+			t.Errorf("%s: %v", command, err)
+		}
+	}
+	if err := notHere("check", process.ErrNotHere); err != nil {
+		t.Errorf("the check has an answer of its own: %v", err)
+	}
+	if err := notHere("connect", errors.New("a package is missing")); err != nil {
+		t.Errorf("a missing package can be installed: %v", err)
 	}
 }

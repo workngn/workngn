@@ -35,7 +35,7 @@ pub fn read(text: &str) -> Result<HotKey, &'static str> {
     }
     // With one of them alone, everyday keys such as Command+C would stop working everywhere.
     if held.bits().count_ones() < 2 {
-        return Err(if cfg!(target_os = "macos") { "Hold at least two of Control, Option, Shift and Command." } else { "Hold at least two of Control, Alt, Shift and Super." });
+        return Err(if cfg!(target_os = "macos") { "Hold at least two of Control, Option, Shift and Command." } else if cfg!(target_os = "windows") { "Hold at least two of Control, Alt, Shift and the Windows key." } else { "Hold at least two of Control, Alt, Shift and Super." });
     }
     Ok(HotKey::new(Some(held), key.parse::<Code>().map_err(|_| UNCLEAR)?))
 }

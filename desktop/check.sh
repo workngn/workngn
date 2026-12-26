@@ -2,7 +2,8 @@
 # Checks the desktop app. Needs Rust, so "make check" doesn't run it. Run it after every change in desktop/,
 # and after a change of the colors or fonts in web/src/design. It takes about 6 minutes. Nobody at this computer
 # notices it, and the tests fail if the app ever comes to the front or can be seen.
-# On Linux it needs xvfb, dbus, openbox and wmctrl.
+# On Linux it needs xvfb, dbus, openbox and wmctrl. On Windows, everybody sees its windows, so run it in Git Bash on
+# a computer that nobody uses. The job on GitHub does that.
 # "desktop/check.sh front" is a test of its own, only for the Mac. It takes the screen for some seconds, so ask
 # before you start it.
 set -euo pipefail
@@ -25,12 +26,35 @@ fi
 trap 'rm -rf "${CARGO_TARGET_DIR:-target}/test-key"' EXIT # the key for the tests of updates
 echo "== Rules for addresses, colors and settings"
 ./build.sh test
+if [[ $(uname) == MINGW* ]]; then
+  echo "== The runner says what it can't do here"
+  answer=$(programs/real/workbench-runner-x86_64-pc-windows-msvc.exe status --app </dev/null) || true
+  echo "$answer"
+  [[ $answer == *'"reason":"unsupported"'* ]] || { echo "The app wouldn't hear that agents can't work here."; exit 1; }
+fi
 echo "== Build, under another name"
 ./build.sh attack
+# On Windows, only the job on GitHub ever runs this, and nobody watches it. So a test that didn't run must not look fine there.
+all() {
+  if [[ $(uname) != MINGW* ]]; then
+    node --test "test/$1.mjs"
+    return
+  fi
+  local out=${CARGO_TARGET_DIR:-target}/$1.txt
+  node --test --test-reporter=spec "test/$1.mjs" 2>&1 | tee "$out"
+  if [ "$1" = attack ] && grep -F "﹣" "$out" | grep -vF "a window that isn't in front leaves its page alone"; then # only the Mac has that
+    echo "An attack was skipped."
+    exit 1
+  fi
+  if [ "$1" = updates ] && ! grep -qF "✔ on Linux and Windows it looks, and downloads nothing" "$out"; then
+    echo "Nobody checked what the app does with an update here."
+    exit 1
+  fi
+}
 echo "== Attacks on the running app"
-node --test test/attack.mjs
+all attack
 echo "== Connecting this computer, with a pretend runner"
 node --test test/connect.mjs
 echo "== Updates, with a key of their own and a server on this computer"
-node --test test/updates.mjs
+all updates
 echo "The desktop app passed. A ﹣ above marks a test that was skipped."

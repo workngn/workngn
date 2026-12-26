@@ -14,7 +14,7 @@ while read -r file; do
 	LICENSE) image=true app=true ;; # both contain it
 	docs/* | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
 	.github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml | .github/CODEOWNERS) ;;
-	.github/workflows/desktop.yml | .github/workflows/codeql.yml) ;;
+	.github/workflows/desktop.yml | .github/workflows/desktop-windows.yml | .github/workflows/codeql.yml) ;;
 	.github/workflows/desktop-mac.yml | .github/workflows/desktop-linux.yml) app=true ;;
 	.github/workflows/test-build.yml | .github/test-build.sh) go=true ;; # its tests
 	.github/workflows/rehearsal.yml | scripts/rehearse-server.*) ;; # it starts by hand and once a week
