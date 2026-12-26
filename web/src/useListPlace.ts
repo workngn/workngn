@@ -1,10 +1,16 @@
 import { type MouseEvent, useEffect, useMemo, useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { focusOn } from "./focus";
+import type { InboxOrder } from "./inboxOrder";
 import { type Owner, remembered } from "./remembered";
 import { type TicketOrder, ticketOrder } from "./ticketOrder";
 
-type Depth = { messages?: number; tickets?: number; last?: string };
+type Depth = {
+  entries?: InboxOrder["entries"];
+  messages?: number;
+  tickets?: number;
+  last?: string;
+};
 type Place = Depth & {
   row: string;
   index?: number;
@@ -95,7 +101,14 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
       replace: true,
       state: { ...location.state, listPlace },
     });
-    if ("rows" in depth) {
+    if ("entries" in depth) {
+      const entry = depth.entries?.find((one) => one.id === row);
+      if (!entry) return;
+      event.preventDefault();
+      navigate(link.pathname + link.hash, {
+        state: { inboxOrder: listPlace, goTo: entry.goTo },
+      });
+    } else if ("rows" in depth) {
       event.preventDefault();
       navigate(link.pathname, { state: { ticketList: listPlace } });
     }

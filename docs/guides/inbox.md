@@ -22,6 +22,10 @@ The number beside "Inbox" in the menu says how many wait.
 
 Open it with its link, such as "Open thread" or "Open ticket". Choose "Mark as done" when you have dealt with it, or "Mark all as done" for everything. "Take back" brings a done item back, for 30 days.
 
+Above the page, "Mark as done" and "Take back" work just as they do in the inbox. "Next" skips items that are already done. "Previous" lets you go back, even to a finished item. New arrivals wait in the inbox without changing your place.
+
+At the end, choose "Back to the inbox". Your browser's Back button also takes you there in one step.
+
 You follow a ticket's thread when you create the ticket or someone assigns it to you. Only new replies count. You keep following if the ticket changes hands. If you chose "Stop following", creating or getting the ticket won't start it again.
 
 Reading a thread, channel or conversation marks the messages you read as done. Reading a mention leaves it in your inbox.
