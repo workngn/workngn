@@ -42,20 +42,42 @@ export const addressFor = (base: string, path: string) =>
 export const ticketAddress = (base: string, projectId: string, id: string) =>
   addressFor(base, ticketPath(projectId, id));
 
+/** Mail can include the end of a sentence in a link. Leave unrelated query values alone. */
+export function cleanAddress(path: string) {
+  if (!/[.)\]]$/.test(path)) return path;
+  if (/^\/(?!\/)[^?#]*$/.test(path)) return path.replace(/[.)\]]+$/, "");
+  if (!path.startsWith("/w/")) return path;
+  return path.replace(
+    /([?&](?:message|status|assignee|priority|label|sort|project|left)=[\w-]+|#[\w-]+)[.)\]]+$/,
+    "$1",
+  );
+}
+
 /**
- * A message or ticket copied in the Mac app keeps its workspace ID after
- * a move. Only the four local app addresses can stand for an old origin.
+ * An address copied in the Mac app keeps its workspace ID after a move. Only
+ * the four local app addresses can stand for an old origin.
  */
+function workspaceUrl(address: string, origin: string, base: string) {
+  const url = URL.parse(address);
+  if (!url || url.username || url.password) return undefined;
+  const fromMac = /^http:\/\/127\.0\.0\.1:847[0-3]$/.test(url.origin);
+  if (url.origin !== origin && !fromMac) return undefined;
+  if (url.pathname === base || url.pathname.startsWith(`${base}/`)) return url;
+}
+
+export function workspacePath(address: string, origin: string, base: string) {
+  const url = workspaceUrl(address, origin, base);
+  return url && url.pathname + url.search + url.hash;
+}
+
+/** Reads an address, if it leads to a message or a ticket of this very workspace. */
 export function readPlace(
   address: string,
   origin: string,
   base: string,
 ): Place | undefined {
-  const url = URL.parse(address);
-  if (!url || url.username || url.password || url.hash) return undefined;
-  const fromMac = /^http:\/\/127\.0\.0\.1:847[0-3]$/.test(url.origin);
-  if (url.origin !== origin && !fromMac) return undefined;
-  if (!url.pathname.startsWith(`${base}/`)) return undefined;
+  const url = workspaceUrl(address, origin, base);
+  if (!url || url.hash) return undefined;
   const inside = url.pathname.slice(base.length + 1);
   const path = url.pathname + url.search;
   const [, projectId, ticketId] = ticketPlace.exec(inside) ?? [];

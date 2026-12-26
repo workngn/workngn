@@ -18,6 +18,7 @@ import { LoadingState, Note } from "./design";
 import { icon } from "./desktopApp";
 import { codeFromHash, isInviteLink } from "./invitations";
 import { JoinAsNewPerson } from "./JoinPages";
+import { cleanAddress } from "./links";
 import { TryAgain } from "./NotLoaded";
 import { ChoosePassword, ForgotPassword } from "./ResetPages";
 import { remembered } from "./remembered";
@@ -149,6 +150,11 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
     );
   }
 
+  const { pathname, search, hash } = location;
+  const address = pathname + search + hash;
+  const clean = cleanAddress(address);
+  if (clean !== address) return <Navigate to={clean} replace />;
+
   if (state.kind === "signed-out") {
     const { before, now, asking } = state;
     const onDone = (account: Account, page?: string) => {
@@ -186,13 +192,12 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
       )
     );
     // Someone who chose to leave starts at Home, and so does the next person.
-    // A search goes on after signing in. A link for a new email address needs its code then, so that comes along.
-    const { pathname, search, hash } = location;
+    // Workspace links can select filters, a message, a run or a section of an agent.
     const page = isEmailLink(pathname + hash)
       ? pathname + hash
       : pathname.startsWith("/w/")
-        ? pathname + search
-        : pathname;
+        ? address
+        : pathname + search;
     const from = state.byChoice ? "/" : page;
     // On a new server there is nothing to sign in to.
     const entrance = state.empty ? "/sign-up" : "/sign-in";
@@ -308,5 +313,9 @@ function pageAfterSignIn(state: unknown, other = false): string {
   if (isInviteLink(from)) return from;
   if (other) return "/";
   if (isEmailLink(from)) return from;
-  return typeof from === "string" && from.startsWith("/w/") ? from : "/";
+  if (typeof from !== "string") return "/";
+  return from.startsWith("/w/") ||
+    /^\/(?:account\/(?:name|delete)|password|confirm-email)?(?:\?|$)/.test(from)
+    ? from
+    : "/";
 }

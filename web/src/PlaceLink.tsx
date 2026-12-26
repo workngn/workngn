@@ -17,6 +17,7 @@ import {
   type Links,
   type Place,
   readPlace,
+  workspacePath,
 } from "./links";
 import type { Project } from "./projects";
 import { RowLink } from "./RowLink";
@@ -60,7 +61,7 @@ type Props = {
 };
 
 /**
- * A link in what a person wrote. One to a message or a ticket of this workspace opens in the same window.
+ * A link in what a person wrote. One to this workspace opens in the same window.
  * Its address becomes a name if the reader can see what it leads to. If not, the address stays, exactly as
  * for one that leads nowhere.
  */
@@ -68,15 +69,18 @@ export function TextLink({ address, bare, children }: Props) {
   const context = useContext(LinksContext);
   const place =
     context && readPlace(address, window.location.origin, context.base);
-  if (!place)
+  const path =
+    place?.path ??
+    (context && workspacePath(address, window.location.origin, context.base));
+  if (!path)
     // "noopener noreferrer" keeps the other site away from our page and its address.
     return (
       <a href={address} target="_blank" rel="noopener noreferrer">
         {children}
       </a>
     );
-  const link = <Link to={place.path}>{children}</Link>;
-  return bare ? (
+  const link = <Link to={path}>{children}</Link>;
+  return bare && place && context ? (
     <Named context={context} place={place}>
       {link}
     </Named>
