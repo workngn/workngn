@@ -95,8 +95,9 @@ go build -tags page -o "$E2E_FILES/" ./cmd/server # the server with the page, as
 go build -o "$E2E_FILES/pretend-claude" ./web/e2e/claude
 may="-X workbench/internal/runner/tool.may=$E2E_FILES/pretend-claude"
 go build -ldflags "$may" -o "$E2E_FILES/" ./cmd/runner
-# The same with Codex switched on, which no release has. The pretend Claude Code plays that too.
+# The same with Codex or OpenCode switched on, which no release has. The pretend Claude Code plays those too.
 go build -ldflags "$may -X workbench/internal/runner/tool.codex=on" -o "$E2E_FILES/runner-codex" ./cmd/runner
+go build -ldflags "$may -X workbench/internal/runner/tool.openCode=on" -o "$E2E_FILES/runner-opencode" ./cmd/runner
 cp -R web/dist "$E2E_FILES/page"
 
 psql -X -q -v ON_ERROR_STOP=1 "$E2E_MAIN_DATABASE_URL" -c "SET client_min_messages = warning" \

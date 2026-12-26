@@ -39,11 +39,11 @@ for await (const line of createInterface({ input: process.stdin })) {
  * The real runner in its own window, as if on someone's own computer. It keeps its file in an
  * empty folder, so it never touches the files of the person who runs the tests.
  */
-export function createRunner({ codex = false } = {}) {
+export function createRunner({ other }: { other?: "codex" | "opencode" } = {}) {
   const home = mkdtempSync(`${E2E_FILES}/home-`);
   const programs = `${home}/programs`; // the runner looks here first
-  // Agents can work with Codex only with a runner that has it switched on.
-  const program = `${E2E_FILES}/${codex ? "runner-codex" : "runner"}`;
+  // Agents can work with another tool only with a runner that has it switched on.
+  const program = `${E2E_FILES}/${other ? `runner-${other}` : "runner"}`;
   mkdirSync(programs, { recursive: true });
   // Linux needs these two packages for agents. Always both pretend ones, because a computer can
   // have only one of them. The pretend Claude Code never starts them.
@@ -148,8 +148,14 @@ export function createRunner({ codex = false } = {}) {
     /** The pretend one, for a runner that has Codex switched on. */
     installPretendCodex: () =>
       symlinkSync(`${E2E_FILES}/pretend-claude`, `${programs}/codex`),
-    /** Lets agents work with Codex in a project, and people read what they changed. */
-    allowCodex: (prefix: string) =>
+    /** The same for OpenCode. It also plays Sandbox Runtime, without any protection. */
+    installPretendOpenCode() {
+      for (const name of ["opencode", "srt"])
+        symlinkSync(`${E2E_FILES}/pretend-claude`, `${programs}/${name}`);
+      writeFileSync(`${programs}/rg`, "#!/bin/sh\nexit 1\n", { mode: 0o700 }); // Linux needs it to be there
+    },
+    /** Lets agents work with the runner's other tool in a project, and people read what they changed. */
+    allowOther: (prefix: string) =>
       changeRules(prefix, ["", "", "", "", "", "yes", "", "yes"]),
     /** Puts something in the place of Claude Code. The runner starts only the pretend one. */
     installClaude(kind: "pretend" | "strange") {
