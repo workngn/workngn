@@ -1,6 +1,8 @@
 #!/bin/bash
 # The steps of .github/workflows/test-build.yml. deploy/test_build_test.go tries them with a gh that only pretends.
 #   look          says which commit to build, or nothing if nobody would notice a difference. It only reads
+#   wait          says whether a Mac with an Apple chip has taken the job, or "no" after five minutes. It only reads
+#   report        says for people what was built and where it is, or why there is nothing. It only reads
 #   draft FILE    puts a finished build into its hidden draft on GitHub, in place of the one before
 # It makes drafts only, never a release. It deletes only a draft whose name and whose word instead of a version are both
 # exactly its own. PULL is the number of a pull request, or empty for main.
@@ -39,6 +41,66 @@ look() {
 		fi
 	fi
 	echo "commit=$GITHUB_SHA"
+}
+
+apple="Build on a Mac with an Apple chip" # the names of the two jobs in test-build.yml
+intel="Build on a Mac with Intel, for Apple chips"
+
+# How it stands with a job of this run: "waits", "came", "never" if GitHub gave up without a Mac or the other job took its
+# place, or nothing if it isn't there.
+mac() {
+	gh api "$here/actions/runs/${GITHUB_RUN_ID:?}/attempts/${GITHUB_RUN_ATTEMPT:?}/jobs?per_page=100" | jq -r --arg name "$1" '
+		.jobs[] | select(.name == $name and .conclusion != "skipped") |
+		if (.runner_id // 0) > 0 or .status == "in_progress" then "came" elif .status == "completed" then "never" else "waits" end'
+}
+
+wait_for_mac() {
+	local end=$((SECONDS + ${PATIENCE:-300})) now
+	while :; do
+		now=$(mac "$apple") || now=
+		case "$now" in
+		came) echo "came=yes" && return ;;
+		never) echo "came=no" && return ;;
+		esac
+		[ "$SECONDS" -lt "$end" ] || break
+		sleep "${PAUSE:-10}"
+	done
+	# Without an answer from GitHub, nobody may push the first job out of its place.
+	[ "$now" = waits ] || fail "GitHub didn't say whether a Mac has come"
+	echo "came=no"
+}
+
+report() {
+	local server=${GITHUB_SERVER_URL:-https://github.com}/$GITHUB_REPOSITORY what on_apple on_intel
+	if [ "${LOOKED:-}" != success ]; then
+		echo "**Nothing was built.** The job \"What to build\" says why."
+		return
+	fi
+	if [ -z "${COMMIT:-}" ]; then
+		echo "**Nothing was built,** because nothing changed in the programs since the build before. To build it anyway, press \"Run workflow\"."
+		return
+	fi
+	what="commit [${COMMIT:0:8}]($server/commit/$COMMIT)"
+	if [ -n "$pull" ]; then what="[pull request $pull]($server/pull/$pull), $what"; else what="\`main\`, $what: $(git log -1 --format=%s "$COMMIT")"; fi
+	on_apple=$(mac "$apple") || on_apple=
+	on_intel=$(mac "$intel") || on_intel=
+	if [ "${DRAFTED:-}" = success ]; then
+		echo "**Built:** $what"
+		echo
+		echo "**Where it is:** \`workngn-trial-mac.zip\` in the hidden draft \"$name\" under [Releases]($server/releases). Only people who can change this repository see it. It's for Macs with an Apple chip."
+		if [ "$on_intel" = came ]; then
+			echo
+			echo "GitHub had no Mac with an Apple chip free, so one with Intel built it. One job is therefore marked as cancelled, and so is this run. The build is complete."
+		fi
+	elif [ "$on_intel" = never ] || { [ "$on_apple" = never ] && [ -z "$on_intel" ]; }; then
+		echo "**Nothing was built, because GitHub had no Mac free.** Press \"Run workflow\" again later. The build before is still there."
+		echo
+		echo "It should have been: $what"
+	else
+		echo "**The build failed.** The first red job of [this run]($server/actions/runs/$GITHUB_RUN_ID) says why. The build before is still there."
+		echo
+		echo "It should have been: $what"
+	fi
 }
 
 draft() {
@@ -85,6 +147,7 @@ draft() {
 }
 
 case "$step" in
-look | draft) "$step" ;;
-*) fail "usage: test-build.sh look | draft FILE" ;;
+look | report | draft) "$step" ;;
+wait) wait_for_mac ;;
+*) fail "usage: test-build.sh look | wait | report | draft FILE" ;;
 esac

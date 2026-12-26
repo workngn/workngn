@@ -2,6 +2,7 @@
 # Builds the app for the system it runs on, a Mac, Linux or Windows (in Git Bash), with 4 cores and low priority. Usage: desktop/build.sh app | installer | attack | front | local | test
 # For "installer" and "local" on a Mac, WORKNGN_POSTGRES names the file of our small Postgres, and WORKNGN_POSTGRES_SUM its
 # checksum: docs/postgres.md. "app" also works without them, and then lacks Workngn on this computer.
+# WORKNGN_FOR=apple builds the app and the installer for Apple's own processors, also on a Mac with Intel. That Mac can't start them.
 set -euo pipefail
 cd "$(dirname "$0")"
 toolchain=${WORKNGN_RUST:-$HOME/.local/toolchains/rust}
@@ -48,6 +49,15 @@ if [[ $(uname) == MINGW* ]]; then
   export MSYS2_ENV_CONV_EXCL="WORKNGN_TEST_FOLDER;CARGO_ENCODED_RUSTFLAGS"
 fi
 command -v go >/dev/null || PATH=$PATH:$HOME/.local/toolchains/go/bin
+other='' processor='' # only if the app is for another kind of Mac than this one
+case ${WORKNGN_FOR:-}:$(uname -sm) in
+:* | "apple:Darwin arm64") ;;
+"apple:Darwin x86_64")
+  [[ ${1:-app} =~ ^(app|installer)$ ]] || { echo "This Mac can't start what is made for Apple's processors, so it can't test it."; exit 1; }
+  other=aarch64-apple-darwin processor=arm64
+  ;;
+*) echo "WORKNGN_FOR can only be \"apple\", and only on a Mac."; exit 1 ;;
+esac
 runner() {
   local more=
   [ "$1" != pretend ] || more=" -X main.name=$test"
@@ -59,7 +69,8 @@ runner() {
   MINGW*x86_64) system=x86_64-pc-windows-msvc ;;
   *) echo "The app can't be built on this system yet."; exit 1 ;;
   esac
-  (cd .. && nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version$more" -o "desktop/programs/$1/${3:-$runner}-$system$exe" "$2")
+  system=${other:-$system}
+  (cd .. && GOARCH=$processor nice -n 15 go build -p 4 -trimpath -ldflags "-s -w -X workbench/internal/buildinfo.Version=$version$more" -o "desktop/programs/$1/${3:-$runner}-$system$exe" "$2")
 }
 server() {
   CGO_ENABLED=0 GOFLAGS="${GOFLAGS:-} -tags=page" runner real ./cmd/server "$server"
@@ -102,8 +113,9 @@ if [ -n "$packs" ]; then
   rm -rf programs/postgres
   mkdir -p programs/postgres
   tar -xzf "$WORKNGN_POSTGRES" -C programs/postgres --strip-components 1
-  [ "$(lipo -archs programs/postgres/bin/postgres)" = "$(uname -m)" ] || { echo "This Postgres is for another kind of Mac."; exit 1; }
-  postgres=$(programs/postgres/bin/postgres --version | sed -nE 's/^postgres \(PostgreSQL\) ([0-9.]+)$/\1/p')
+  [ "$(lipo -archs programs/postgres/bin/postgres)" = "${processor:-$(uname -m)}" ] || { echo "This Postgres is for another kind of Mac."; exit 1; }
+  if [ -n "$other" ]; then about=$(strings -a programs/postgres/bin/postgres); else about=$(programs/postgres/bin/postgres --version); fi
+  postgres=$(sed -nE 's/^postgres \(PostgreSQL\) ([0-9.]+)$/\1/p' <<<"$about")
   [ -n "$postgres" ] || { echo "This Postgres doesn't start."; exit 1; }
 fi
 command -v cargo >/dev/null || { echo "Rust is missing. See docs/desktop.md."; exit 1; }
@@ -191,11 +203,16 @@ app | installer)
     sed "s/<string>Workngn</<string>$app</; s/<string>workngn</<string>$program</" Info.plist >built/Info.plist
     mac+=',"infoPlist":"built/Info.plist"'
   fi
-  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci --config "{$numbered${numbered:+,}\"bundle\":{\"macOS\":{$mac}${bundled:+,$bundled}}}" -- --locked
-  clean "$CARGO_TARGET_DIR/release/bundle/macos/$app.app/Contents/MacOS"/*
-  [ "${1:-app}" = app ] || ./installer.sh "$CARGO_TARGET_DIR" "$name" "$app"
+  out=$CARGO_TARGET_DIR${other:+/$other} # where Rust puts what is for another Mac
+  nice -n 15 node tool/node_modules/@tauri-apps/cli/tauri.js build --ci ${other:+--target "$other"} --config "{$numbered${numbered:+,}\"bundle\":{\"macOS\":{$mac}${bundled:+,$bundled}}}" -- --locked
+  clean "$out/release/bundle/macos/$app.app/Contents/MacOS"/*
+  [ "${1:-app}" = app ] || ./installer.sh "$out" "$name" "$app"
+  if [ -n "$other" ] && [ "${1:-app}" = installer ]; then
+    mkdir -p "$CARGO_TARGET_DIR/installer"
+    mv "$out"/installer/*.dmg "$CARGO_TARGET_DIR/installer/"
+  fi
   # The same app once more, as the file that updates an installed one. Nobody has signed it yet: sign-channel.mjs.
-  [ "${1:-app}" = app ] || [ -z "$channel" ] || [ "$channel" = pull ] || node pack-update.mjs "$CARGO_TARGET_DIR/release/bundle/macos/$app.app" "$CARGO_TARGET_DIR/installer"
+  [ "${1:-app}" = app ] || [ -z "$channel" ] || [ "$channel" = pull ] || node pack-update.mjs "$out/release/bundle/macos/$app.app" "$CARGO_TARGET_DIR/installer"
   ;;
 # An app with another name for the attack tests, so that they never touch the settings and sign-ins of the real one.
 # It never comes to the front, and nobody sees it: src/quiet.rs. With "front" it does, for test/front.mjs alone.
