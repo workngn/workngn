@@ -167,7 +167,7 @@ export function runWords(
       if (run.stopping) return "It was asked to stop, and ends in a moment.";
       return `It works on this ticket now.${notice}`;
     case "paused":
-      return pausedWords(run, agent) + notice;
+      return pausedWords(run, agent, accountId) + notice;
     case "finished":
       return "It says that it has finished.";
     default:
@@ -337,8 +337,9 @@ function waitingWords(
   if (agent?.status === "needs_computer")
     return `It waits until ${agent.ownerName} chooses a computer for it.`;
   if (agent && run.pausedUntil)
-    return `It waits because the maximum cost of this run would put ${agent.computerName} over its cost limit for today. It goes on after ${sentWhen(new Date(run.pausedUntil))}.`;
-  if (agent) return `It waits for its turn on ${agent.computerName}.`;
+    return `It waits because the maximum cost of this run would put ${agent.computerName} over its cost limit for today. It goes on after ${sentWhen(new Date(run.pausedUntil))}, or once ${agent.ownerId === accountId ? "you raise" : `${agent.ownerName} raises`} the limits there.`;
+  if (agent)
+    return `It waits for its turn on ${agent.computerName}. Agents there work one after another, and what was started first comes first.`;
   return "It waits for its turn.";
 }
 

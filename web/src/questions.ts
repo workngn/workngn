@@ -58,8 +58,12 @@ const holds: Record<string, string> = {
 };
 
 /** Why a paused run waits. */
-export function pausedWords(run: Run, agent: Agent | undefined): string {
-  const { question, holdReason, pausedUntil } = run;
+export function pausedWords(
+  run: Run,
+  agent: Agent | undefined,
+  accountId: string,
+): string {
+  const { question, holdReason, pausedUntil, computerOwner } = run;
   if (question && isTooLate(question))
     return question.kind === "action"
       ? "Nobody decided in time. It goes on without that in a moment."
@@ -69,8 +73,13 @@ export function pausedWords(run: Run, agent: Agent | undefined): string {
   const on = run.computerName ?? agent?.computerName ?? "its computer";
   const next = () => {
     if (agent?.status === "offline") return `It goes on when ${on} is online.`;
-    if (pausedUntil)
-      return `The maximum cost of this run would put ${on} over its cost limit for today, so it goes on after ${timeOf(pausedUntil)}.`;
+    if (pausedUntil) {
+      const raise =
+        computerOwner?.id === accountId
+          ? "you raise"
+          : `${computerOwner?.name || "its owner"} raises`;
+      return `The maximum cost of this run would put ${on} over its cost limit for today, so it goes on after ${timeOf(pausedUntil)}, or once ${raise} the limits there.`;
+    }
     if (holdReason)
       return `${holds[holdReason] ?? "Its computer can't go on yet."} It tries again every few minutes.`;
     return "It goes on in a moment.";

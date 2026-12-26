@@ -60,20 +60,20 @@ test("a run needs somebody until its question has an answer", () => {
 test("a run that goes on by itself waits for nobody", () => {
   const goesOn = run({}, { question: undefined });
   expect(lookOf(goesOn, [], "ana")).toBe("waiting");
-  expect(pausedWords(goesOn, undefined)).toBe("It goes on in a moment.");
+  expect(pausedWords(goesOn, undefined, "me")).toBe("It goes on in a moment.");
 });
 
 test("an answered run says what it waits for", () => {
   const offline = { status: "offline" } as Agent;
-  expect(pausedWords(run({ answer }), offline)).toBe(
+  expect(pausedWords(run({ answer }), offline, "me")).toBe(
     "It goes on when Sams-MacBook is online.",
   );
   const held = { holdReason: "copy-changed" };
-  expect(pausedWords(run({ answer }, held), undefined)).toBe(
+  expect(pausedWords(run({ answer }, held), undefined, "me")).toBe(
     "It can't go on yet, because its copy has changes that aren't in a commit, or another branch is open there. The program on its computer says what to do. It tries again every few minutes.",
   );
   const later = { pausedUntil: "2027-06-01T12:00:00Z" };
-  expect(pausedWords(run({ answer }, later), undefined)).toMatch(
+  expect(pausedWords(run({ answer }, later), undefined, "me")).toMatch(
     /^The maximum cost of this run would put Sams-MacBook over its cost limit for today, so it goes on after ./,
   );
 });
@@ -141,6 +141,6 @@ test("an answer is the choice, the text, or both", () => {
 
 test("a question from another year shows the year", () => {
   expect(
-    pausedWords(run({ askedAt: "2001-06-01T12:00:00Z" }), undefined),
+    pausedWords(run({ askedAt: "2001-06-01T12:00:00Z" }), undefined, "me"),
   ).toContain("2001");
 });
