@@ -12,6 +12,7 @@ import { Button, Buttons, Card, ChoiceField, Field, Note } from "./design";
 import { followFocus } from "./focus";
 import type { Live } from "./live";
 import { about, dollars, tooFine, toUnits } from "./money";
+import { formSave } from "./SaveFeedback";
 import { useAnswer } from "./useAnswer";
 import { useNewMonth } from "./useCalendar";
 import { useOpen } from "./useOpen";
@@ -212,7 +213,7 @@ function Limit({ limit, api, onSaved }: LimitProps) {
           }}
           onCancel={close}
           onDone={() => {
-            setLate("");
+            setLate("Limit saved.");
             onSaved();
             close();
           }}
@@ -278,6 +279,7 @@ function LimitForm(props: LimitFormProps) {
       if (open.current) props.onDone();
     },
   );
+  const saving = formSave(busy);
   return (
     <form
       ref={form}
@@ -289,6 +291,7 @@ function LimitForm(props: LimitFormProps) {
     >
       <Field
         label="Limit for each month, in dollars"
+        readOnly={saving.readOnly}
         name="limit"
         inputMode="decimal"
         autoComplete="off"
@@ -298,8 +301,9 @@ function LimitForm(props: LimitFormProps) {
       />
       <Buttons>
         <Button type="submit" aria-disabled={busy}>
-          {busy ? "Saving…" : "Save limit"}
+          Save limit
         </Button>
+        {saving.status}
         <Button onClick={props.onCancel}>Keep old limit</Button>
       </Buttons>
       {problem && <Note kind="problem">{problem}</Note>}

@@ -30,6 +30,7 @@ import type { Live } from "./live";
 import { newId } from "./messages";
 import type { ProjectChanges, Typed } from "./projectChanges";
 import type { Owner } from "./remembered";
+import { formSave, useSaveFeedback } from "./SaveFeedback";
 import type { Ticket, TicketChanges, TicketResult, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
 import { useReturnToRow, useSavedList } from "./useListPlace";
@@ -100,7 +101,7 @@ export function TicketLabels(props: OfTicketProps) {
   const { ticket, send, api, live, readOnly } = props;
   const { projectId } = ticket;
   const { labels, reload } = useLabels(api, live, projectId);
-  const { chosen, choose, problem, retry, save } = useChoice(
+  const { chosen, choose, problem, retry, save, status } = useChoice(
     ticket,
     send,
     props.inRow,
@@ -141,6 +142,7 @@ export function TicketLabels(props: OfTicketProps) {
           </Button>
         )}
       </div>
+      {status}
       {problem && !retry && <Note kind="problem">{problem}</Note>}
       {retry && (
         <>
@@ -185,6 +187,7 @@ function useChoice(
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
   const waiting = useRef(new Map<string, boolean>());
   const busy = useRef(false);
+  const feedback = useSaveFeedback();
   const [problem, setProblem] = useState("");
   type Changes = [string, boolean][];
   const [retry, setRetry] = useState<Changes>();
@@ -217,6 +220,8 @@ function useChoice(
     setProblem("");
     if (busy.current) return;
     busy.current = true;
+    feedback.begin();
+    let lastSaved = false;
     while (waiting.current.size > 0) {
       const before = known.current;
       const now = [...waiting.current];
@@ -227,6 +232,8 @@ function useChoice(
         addLabelIds: ids(true),
         removeLabelIds: ids(false),
       });
+      lastSaved = result.ok;
+      if (!result.ok && waiting.current.size) feedback.refused(result.message);
       if (!result.ok && !waiting.current.size && known.current === before) {
         if (result.unreachable) setRetry(now);
         else {
@@ -241,9 +248,10 @@ function useChoice(
         return rest;
       });
     }
+    feedback.finish(lastSaved);
     busy.current = false;
   }
-  return { chosen, choose, problem, retry, save };
+  return { chosen, choose, problem, retry, save, status: feedback.status };
 }
 
 type FormProps = {
@@ -284,6 +292,7 @@ function LabelForm({
   const deleted = original && !label;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
+  const saving = formSave(busy);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => form.current?.querySelector("input")?.focus(), []);
 
@@ -318,12 +327,13 @@ function LabelForm({
           setProblem("");
         }}
         problem={warning ?? problem}
-        readOnly={!!deleted}
+        readOnly={saving.readOnly || !!deleted}
         autoComplete="off"
         required
       />
       {!deleted && (
         <TagColorChoice
+          disabled={busy}
           name="Color"
           value={color}
           onChange={(value) =>
@@ -340,7 +350,10 @@ function LabelForm({
             {original ? "Save label" : "Add label"}
           </Button>
         )}
-        <Button onClick={onClose}>Cancel</Button>
+        <Button aria-disabled={busy} onClick={() => !busy && onClose()}>
+          Cancel
+        </Button>
+        {saving.status}
       </Buttons>
     </form>
   );

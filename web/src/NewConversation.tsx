@@ -2,6 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocation } from "react-router";
 import { Button, Buttons, type Choosable, Note, PeopleChoice } from "./design";
 import { type ConversationResult, type Direct, mostPeople } from "./direct";
+import { formSave } from "./SaveFeedback";
 import { useSubmit } from "./useSubmit";
 
 type NewProps = {
@@ -31,6 +32,7 @@ export function NewConversation(props: NewProps) {
     () => start(chosen.map(({ id }) => id)),
     onDone,
   );
+  const saving = formSave(busy);
   // Whoever came through "New message" in the menu writes at once.
   const { key, state } = useLocation();
   const write = Boolean((state as { write?: boolean } | null)?.write);
@@ -60,6 +62,7 @@ export function NewConversation(props: NewProps) {
       <h2 id={heading}>New message</h2>
       <PeopleChoice
         label="Write to"
+        readOnly={saving.readOnly}
         hint="One person or a small group. Only the people in a conversation can see it."
         problem={missing || undefined}
         people={people.map(({ id, name }) => ({ id, name }))}
@@ -77,6 +80,7 @@ export function NewConversation(props: NewProps) {
           </Buttons>
         }
       />
+      {saving.status}
       {problem && <Note kind="problem">{problem}</Note>}
     </form>
   );

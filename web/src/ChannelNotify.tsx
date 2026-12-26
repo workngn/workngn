@@ -1,6 +1,6 @@
-import { useRef, useState } from "react";
 import type { Channel, ChannelResult, Notify } from "./channels";
 import { ChoiceField } from "./design";
+import { useSaveChoice } from "./SaveFeedback";
 
 const choices: Record<Notify, { name: string; hint: string }> = {
   all: {
@@ -23,29 +23,14 @@ export function ChannelNotify(props: {
   send: (notify: Notify) => Promise<ChannelResult>;
   onSaved: (channel: Channel) => void;
 }) {
-  const [wanted, setWanted] = useState<Notify>(); // while it's on its way
-  const [message, setMessage] = useState("");
-  const [problem, setProblem] = useState("");
-  const latest = useRef<Notify>(undefined);
-  const before = useRef<Promise<void>>(Promise.resolve());
-  const chosen = wanted ?? props.channel.notify;
-
-  function choose(notify: Notify) {
-    latest.current = notify;
-    setWanted(notify);
-    setMessage("");
-    setProblem("");
-    // One after the other, so that the last choice wins on the server too.
-    before.current = before.current.then(async () => {
-      if (latest.current !== notify) return;
+  const { pending, choose, problem, status } = useSaveChoice(
+    async (notify: Notify) => {
       const result = await props.send(notify);
       if (result.ok) props.onSaved(result.channel);
-      if (latest.current !== notify) return;
-      setWanted(undefined);
-      if (result.ok) setMessage("Saved.");
-      else setProblem(result.message);
-    });
-  }
+      return result;
+    },
+  );
+  const chosen = pending ?? props.channel.notify;
 
   return (
     <div className="channel-notify">
@@ -62,9 +47,7 @@ export function ChannelNotify(props: {
           </option>
         ))}
       </ChoiceField>
-      <p className="quiet" role="status">
-        {message}
-      </p>
+      {status}
     </div>
   );
 }

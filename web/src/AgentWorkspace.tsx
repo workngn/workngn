@@ -1,6 +1,7 @@
-import { useId, useState } from "react";
+import { useId } from "react";
 import type { Agent, Agents } from "./agents";
 import { Note } from "./design";
+import { useSaveChoice } from "./SaveFeedback";
 import "./notices.css";
 
 /** Whether the agent may read and write in the workspace. Only its owner can change that. */
@@ -13,25 +14,24 @@ export function AgentWorkspace(props: {
   const { agent, mine, api } = props;
   const id = useId();
   const on = agent.workspaceTools === true;
-  const [sending, setSending] = useState<boolean>(); // shown at once
-  const [problem, setProblem] = useState("");
-
-  async function change() {
-    if (sending !== undefined) return;
-    setSending(!on);
-    setProblem("");
-    const result = await api.change(agent.id, { workspaceTools: !on });
-    if (result.ok) props.onChanged(result.agent);
-    else setProblem(result.message);
-    setSending(undefined);
-  }
+  const { pending, choose, problem, status } = useSaveChoice(
+    async (value: boolean) => {
+      const result = await api.change(agent.id, { workspaceTools: value });
+      if (result.ok) props.onChanged(result.agent);
+      return result;
+    },
+  );
 
   return (
     <section className="agents-users" aria-labelledby={id}>
       <h2 id={id}>Workspace</h2>
       {mine && !agent.archived ? (
         <label className="notices-text">
-          <input type="checkbox" checked={sending ?? on} onChange={change} />
+          <input
+            type="checkbox"
+            checked={pending ?? on}
+            onChange={(event) => choose(event.target.checked)}
+          />
           <span>
             Let it use the workspace
             <span className="quiet">
@@ -49,6 +49,7 @@ export function AgentWorkspace(props: {
             : `${agent.name} can't use the workspace.`}
         </p>
       )}
+      {status}
       {problem && <Note kind="problem">{problem}</Note>}
     </section>
   );

@@ -1,9 +1,10 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo } from "react";
 import { ActionWords } from "./ActionWords";
 import type { AgentProps } from "./AgentsPage";
 import type { Agent } from "./agents";
 import { type ActionLevel, levels, type ToolAction } from "./connectedTools";
 import { ChoiceField, Disclosure, Note } from "./design";
+import { useSaveChoice } from "./SaveFeedback";
 import {
   type AgentTool,
   type AgentToolList,
@@ -19,7 +20,7 @@ type Props = AgentProps & { agent: Agent; runner: string };
 type Row = {
   tool: AgentTool;
   api: Api;
-  onChange: (now: AgentToolList) => void;
+  onAnswer: (now: AgentToolList) => void;
 };
 
 const isProblem = (result: AgentToolList) => !result.ok;
@@ -49,6 +50,12 @@ export function AgentTools(props: Props) {
       }),
     [live, reload],
   );
+  // Nobody announces these changes. A lost answer can have been a yes, and two answers can
+  // overtake each other. So the page asks again, or it could show less than the agent may do.
+  function answered(now: AgentToolList) {
+    if (now.ok) setResult(() => now);
+    reload();
+  }
   const id = useId();
   if (!result) return null;
   const all = result.ok ? result.tools : [];
@@ -56,12 +63,7 @@ export function AgentTools(props: Props) {
   const programs = all.filter((tool) => tool.program);
   const rows = (tools: AgentTool[]) =>
     tools.map((tool) => (
-      <Tool
-        key={tool.id}
-        tool={tool}
-        api={api}
-        onChange={(now) => setResult(() => now)}
-      />
+      <Tool key={tool.id} tool={tool} api={api} onAnswer={answered} />
     ));
   return (
     <>
@@ -100,24 +102,23 @@ export function AgentTools(props: Props) {
 }
 
 function Tool(props: Row) {
-  const { tool, api, onChange } = props;
-  const [sending, setSending] = useState<boolean>(); // shown at once
-  const [problem, setProblem] = useState("");
-
-  async function change() {
-    if (sending !== undefined) return;
-    setSending(!tool.on);
-    setProblem("");
-    const result = await api.turn(tool.id, !tool.on);
-    if (result.ok) onChange(result);
-    else setProblem(result.message);
-    setSending(undefined);
-  }
+  const { tool, api, onAnswer } = props;
+  const { pending, choose, problem, status } = useSaveChoice(
+    async (value: boolean) => {
+      const result = await api.turn(tool.id, value);
+      onAnswer(result);
+      return result;
+    },
+  );
 
   return (
     <div className="tools-one">
       <label className="notices-text">
-        <input type="checkbox" checked={sending ?? tool.on} onChange={change} />
+        <input
+          type="checkbox"
+          checked={pending ?? tool.on}
+          onChange={(event) => choose(event.target.checked)}
+        />
         <span>
           Let it use {tool.name}
           {tool.address && (
@@ -125,6 +126,7 @@ function Tool(props: Row) {
           )}
         </span>
       </label>
+      {status}
       {problem && <Note kind="problem">{problem}</Note>}
       {tool.on && !tool.program && tool.actions.length === 0 && (
         <p className="quiet">
@@ -151,20 +153,15 @@ function Tool(props: Row) {
   );
 }
 
-function Action({ tool, action, api, onChange }: Row & { action: ToolAction }) {
-  const [saving, setSaving] = useState<ActionLevel>();
-  const [problem, setProblem] = useState("");
+function Action({ tool, action, api, onAnswer }: Row & { action: ToolAction }) {
   const choices = choicesFor(action);
-
-  async function choose(level: ActionLevel) {
-    if (saving) return;
-    setSaving(level);
-    setProblem("");
-    const result = await api.setLimit(tool.id, action.name, level);
-    if (result.ok) onChange(result);
-    else setProblem(result.message);
-    setSaving(undefined);
-  }
+  const { pending, choose, problem, status } = useSaveChoice(
+    async (level: ActionLevel) => {
+      const result = await api.setLimit(tool.id, action.name, level);
+      onAnswer(result);
+      return result;
+    },
+  );
 
   return (
     <div className="tools-action">
@@ -180,8 +177,8 @@ function Action({ tool, action, api, onChange }: Row & { action: ToolAction }) {
         <ChoiceField
           label="This agent"
           aria-label={`What this agent may do with ${action.name}`}
-          value={saving ?? levelFor(action)}
-          aria-disabled={saving !== undefined}
+          value={pending ?? levelFor(action)}
+          aria-busy={pending !== undefined}
           problem={problem}
           onChange={(event) => choose(event.target.value as ActionLevel)}
         >
@@ -194,6 +191,7 @@ function Action({ tool, action, api, onChange }: Row & { action: ToolAction }) {
             ))}
         </ChoiceField>
       )}
+      {status}
     </div>
   );
 }

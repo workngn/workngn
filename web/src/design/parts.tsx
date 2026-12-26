@@ -369,6 +369,7 @@ export type Choosable = {
  * empty field takes out the last one. A screen reader hears what was found and what changed.
  */
 export function PeopleChoice(props: {
+  readOnly?: boolean;
   label: string;
   hint?: string;
   problem?: string;
@@ -402,7 +403,7 @@ export function PeopleChoice(props: {
         people.filter((one) => !chosen.some((other) => other.id === one.id)),
         text,
       );
-  const shown = open && !full;
+  const shown = open && !full && !props.readOnly;
   const active = shown ? found[Math.min(at, found.length - 1)] : undefined;
 
   function type(next: string) {
@@ -482,6 +483,7 @@ export function PeopleChoice(props: {
                   )}
                   <button
                     type="button"
+                    disabled={props.readOnly}
                     className="w-people-remove"
                     aria-label={`Remove ${nameOf(one)}`}
                     onClick={() => remove(one)}
@@ -500,6 +502,7 @@ export function PeopleChoice(props: {
               if (typeof given === "function") given(input);
               else if (given) given.current = input;
             }}
+            readOnly={props.readOnly}
             className="w-people-input"
             role="combobox"
             aria-expanded={shown && found.length > 0}
@@ -513,7 +516,7 @@ export function PeopleChoice(props: {
             autoComplete="off"
             value={text}
             onChange={(event) => type(event.target.value)}
-            onKeyDown={onKey}
+            onKeyDown={props.readOnly ? undefined : onKey}
             onClick={() => text && setOpen(true)} // it closed when somebody left the field
             onBlur={() => setOpen(false)}
           />

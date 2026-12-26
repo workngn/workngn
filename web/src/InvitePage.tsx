@@ -2,9 +2,9 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { firstPage } from "./arrival";
 import { Button, Buttons, Note } from "./design";
-import { NewLink, OnlyHere, Welcome } from "./InvitePeople";
+import { NewLink, OnlyHere, useInvite, Welcome } from "./InvitePeople";
 import { createInvitations, inviteLink } from "./invitations";
-import { useSubmit } from "./useSubmit";
+import { formSave } from "./SaveFeedback";
 import type { Workspace } from "./workspaces";
 
 type Props = {
@@ -26,9 +26,9 @@ export function InvitePage(props: Props) {
   );
   const written = useRef("");
   const [link, setLink] = useState<string>();
-  const { busy, problem, submit } = useSubmit(
-    (text) => {
-      written.current = text("welcome").trim();
+  const { busy, problem, submit, blocked } = useInvite(
+    (welcome) => {
+      written.current = welcome.trim();
       return api.create(workspace.id, written.current);
     },
     ({ code }) => {
@@ -36,6 +36,7 @@ export function InvitePage(props: Props) {
       setLink(inviteLink(window.location.origin, code));
     },
   );
+  const saving = formSave(busy);
   return (
     <div className="stack">
       <title>{`Invite people – ${workspace.name} – Workngn`}</title>
@@ -56,13 +57,19 @@ export function InvitePage(props: Props) {
         </>
       ) : (
         <form onSubmit={submit}>
-          <Welcome hint="One sentence, if you like. They read it before they join, and it becomes your first message in # general." />
+          <Welcome
+            readOnly={saving.readOnly}
+            hint="One sentence, if you like. They read it before they join, and it becomes your first message in # general."
+          />
           <Buttons>
-            <Button type="submit" kind="main" aria-disabled={busy}>
+            <Button type="submit" kind="main" aria-disabled={busy || blocked}>
               Copy link
             </Button>
-            <Button onClick={goOn}>Not now</Button>
+            <Button aria-disabled={busy} onClick={() => !busy && goOn()}>
+              Not now
+            </Button>
           </Buttons>
+          {saving.status}
           {problem && <Note kind="problem">{problem}</Note>}
         </form>
       )}

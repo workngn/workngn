@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { AgentProps } from "./AgentsPage";
 import { type Agent, peopleToAdd } from "./agents";
-import { Card, ChoiceField, Note, PersonSign, SendButton } from "./design";
+import { Button, Card, ChoiceField, Note, PersonSign } from "./design";
 import { createMembers, type MemberList } from "./members";
+import { useSaveChoice } from "./SaveFeedback";
 import { useAnswer } from "./useAnswer";
 
 type Props = AgentProps & {
@@ -16,12 +17,29 @@ export function AgentUsers(props: Props) {
   const { agent, accountId, api } = props;
   const mine = agent.ownerId === accountId;
   const id = useId();
+  const [picked, setPicked] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
 
-  function changed(now: Agent, message: string) {
-    props.onChanged(now, message);
-    heading.current?.focus(); // what was pressed may be gone
-  }
+  const { pending, choose, status, problem } = useSaveChoice(
+    async ({ person, add }: Share) => {
+      if (!person) return { ok: false, message: "Choose a person first." };
+      const result = await (add
+        ? api.share(agent.id, person.id)
+        : api.unshare(agent.id, person.id));
+      if (result.ok) {
+        if (add) setPicked("");
+        props.onChanged(
+          result.agent,
+          add
+            ? `${person.name} can use ${agent.name} now.`
+            : `${person.name} can't use ${agent.name} any more.`,
+        );
+        heading.current?.focus();
+      }
+      return result;
+    },
+    "once",
+  );
 
   const you = (personId: string) => personId === accountId && " (you)";
   return (
@@ -58,34 +76,47 @@ export function AgentUsers(props: Props) {
                 </span>
               </div>
               {mine && (
-                <SendButton
-                  send={() => api.unshare(agent.id, person.id)}
-                  onDone={(result) =>
-                    changed(
-                      result.agent,
-                      `${person.name} can't use ${agent.name} any more.`,
-                    )
-                  }
+                <Button
+                  aria-disabled={!!pending}
+                  onClick={() => choose({ person, add: false })}
                 >
                   <span>
                     Stop sharing
                     <span className="w-hidden-text"> with {person.name}</span>
                   </span>
-                </SendButton>
+                </Button>
               )}
             </li>
           ))}
         </ul>
       </Card>
-      {mine && !agent.archived && <AddPerson {...props} onChanged={changed} />}
+      {mine && !agent.archived && (
+        <AddPerson
+          {...props}
+          picked={picked}
+          setPicked={setPicked}
+          busy={!!pending}
+          choose={choose}
+        />
+      )}
+      {status}
+      {problem && <Note kind="problem">{problem}</Note>}
     </section>
   );
 }
 
 const isProblem = (result: MemberList) => !result.ok;
 
-function AddPerson(props: Props) {
-  const { agent, workspace, accountId, api, live, onSessionEnded } = props;
+type Share = { person?: { id: string; name: string }; add: boolean };
+function AddPerson(
+  props: Props & {
+    picked: string;
+    setPicked: (id: string) => void;
+    busy: boolean;
+    choose: (choice: Share) => void;
+  },
+) {
+  const { agent, workspace, accountId, live, onSessionEnded } = props;
   const members = useMemo(
     () =>
       createMembers(
@@ -104,7 +135,7 @@ function AddPerson(props: Props) {
       }),
     [live, reload],
   );
-  const [picked, setPicked] = useState("");
+  const { picked, setPicked } = props;
 
   if (!result) return null;
   if (!result.ok) return <Note kind="problem">{result.message}</Note>;
@@ -122,13 +153,10 @@ function AddPerson(props: Props) {
   // Someone can leave while they are chosen here. Then nobody is chosen.
   const person = people.find((one) => one.id === picked);
 
-  async function share() {
-    if (person) return api.share(agent.id, person.id);
-    return { ok: false as const, message: "Choose a person first." };
-  }
   return (
     <div className="agents-add">
       <ChoiceField
+        disabled={props.busy}
         label="Share with"
         hint="They can use this agent. They can't change it or share it with others. This covers every folder approved on its computer, also later ones."
         value={person?.id ?? ""}
@@ -141,18 +169,12 @@ function AddPerson(props: Props) {
           </option>
         ))}
       </ChoiceField>
-      <SendButton
-        send={share}
-        onDone={(shared) => {
-          setPicked("");
-          props.onChanged(
-            shared.agent,
-            `${person?.name} can use ${agent.name} now.`,
-          );
-        }}
+      <Button
+        aria-disabled={props.busy}
+        onClick={() => props.choose({ person, add: true })}
       >
         Share agent
-      </SendButton>
+      </Button>
     </div>
   );
 }

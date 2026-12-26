@@ -263,8 +263,16 @@ test("an agent uses a connected tool, and people see every call", async ({
   await link(ana, "Claude").click();
   const on = page.getByLabel("Let it use Sentry");
   await expect(on).not.toBeChecked(); // a new tool belongs to no agent
+  // The answer gets lost, but the agent may use the tool from now on. The page must not say no.
+  const turn = "**/agents/*/tools/*";
+  await page.route(turn, async (route) => {
+    await route.fetch();
+    await route.abort();
+  });
   await on.click();
+  await expect(page.getByText("The server can't be reached.")).toBeVisible();
   await expect(on).toBeChecked();
+  await page.unroute(turn);
   await page.getByText("What it may do with Sentry").click();
   const mine = page.getByLabel("What this agent may do with list_errors");
   await expect(mine).toHaveValue("allowed");

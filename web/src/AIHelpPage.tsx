@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
 import { OnlyOwners } from "./OnlyOwners";
+import { formSave } from "./SaveFeedback";
 import "./AIHelpPage.css";
 import { AgentUseSection } from "./AgentUse";
 import { KindSection, WhatIsSent } from "./AIKinds";
@@ -458,6 +459,7 @@ function TestForm(props: TestProps) {
     () => service.lastTest?.model ?? models[0]?.name, // stays, also when a new price changes the order
   );
   const [pricing, setPricing] = useState(false);
+  const [priceMessage, setPriceMessage] = useState("");
   const asks = useRef(false);
   const model = models.find(({ name }) => name === chosen) ?? models[0];
   if (!model) return null;
@@ -480,7 +482,12 @@ function TestForm(props: TestProps) {
 
   function closePrice(priced?: AIModel) {
     flushSync(() => {
-      if (priced) props.onPriced(priced);
+      if (priced) {
+        props.onPriced(priced);
+        setPriceMessage(
+          priced.ownPrice ? "Price saved." : "Custom price removed.",
+        );
+      }
       setPricing(false);
     });
     (change.current ?? menu.current)?.focus(); // without a price, there is nothing to change
@@ -493,6 +500,7 @@ function TestForm(props: TestProps) {
         value={name}
         onChange={(event) => {
           setChosen(event.target.value);
+          setPriceMessage("");
           setPricing(false);
         }}
         hint={`${service.name} accepted the key and listed these models. The test asks one tiny question, which can cost a little. An answer can take up to 2 minutes.`}
@@ -521,11 +529,20 @@ function TestForm(props: TestProps) {
           >
             Ask this model
           </SendButton>
-          <Button ref={change} onClick={() => setPricing(true)}>
+          <Button
+            ref={change}
+            onClick={() => {
+              setPriceMessage("");
+              setPricing(true);
+            }}
+          >
             Change price
           </Button>
         </Buttons>
       )}
+      <span role="status" className="w-quiet w-small">
+        {priceMessage}
+      </span>
       {asksPrice && (
         <PriceForm
           key={name} // another model starts with its own price
@@ -603,8 +620,10 @@ function PriceForm(props: PriceProps) {
   function done(answer: { model: AIModel }) {
     if (open.current) props.onDone(answer.model);
   }
+  const forget = useRef(false);
   const { busy, problem, submit } = useSubmit<Priced>(
     async (text) => {
+      if (forget.current) return send();
       const input = readPrice(text("input"));
       const output = readPrice(text("output"));
       if (typeof input === "number" && typeof output === "number")
@@ -617,60 +636,73 @@ function PriceForm(props: PriceProps) {
     },
     (answer) => done(answer),
   );
+  const saving = formSave(busy);
   return (
-    <>
-      <form
-        ref={form}
-        className="ai-form"
-        onSubmit={submit}
-        onKeyDown={(event: KeyboardEvent) => {
-          if (event.key === "Escape" && price) onCancel();
-        }}
-      >
-        {!price && (
-          <Note>
-            We don't know what {name} costs. Enter its price, so that it counts
-            for the monthly limit. For a model on your own computer, enter 0.
-          </Note>
-        )}
-        <Field
-          label="Price for a million tokens sent, in dollars"
-          name="input"
-          inputMode="decimal"
-          autoComplete="off"
-          required
-          hint="Each price can be up to $10,000 with at most 3 digits after the point."
-          onChange={(event) => check("input", event.target.value)}
-          problem={errors.input}
-          defaultValue={price && priceText(price.input)}
-        />
-        <Field
-          label="Price for a million tokens in answers, in dollars"
-          name="output"
-          inputMode="decimal"
-          autoComplete="off"
-          required
-          onChange={(event) => check("output", event.target.value)}
-          problem={errors.output}
-          defaultValue={price && priceText(price.output)}
-          hint="The company's page about prices shows both. Past requests keep the price they were counted with."
-        />
-        <Buttons>
-          <Button type="submit" aria-disabled={busy}>
-            {busy ? "Saving…" : "Save price"}
-          </Button>
-          {price && <Button onClick={onCancel}>Keep old price</Button>}
-        </Buttons>
-        {problem && <Note kind="problem">{problem}</Note>}
-      </form>
+    <form
+      ref={form}
+      className="ai-form"
+      onSubmit={(event) => {
+        forget.current =
+          (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
+            "value",
+          ) === "forget";
+        return submit(event);
+      }}
+      onKeyDown={(event: KeyboardEvent) => {
+        if (event.key === "Escape" && price) onCancel();
+      }}
+    >
+      {!price && (
+        <Note>
+          We don't know what {name} costs. Enter its price, so that it counts
+          for the monthly limit. For a model on your own computer, enter 0.
+        </Note>
+      )}
+      <Field
+        label="Price for a million tokens sent, in dollars"
+        readOnly={saving.readOnly}
+        name="input"
+        inputMode="decimal"
+        autoComplete="off"
+        required
+        hint="Each price can be up to $10,000 with at most 3 digits after the point."
+        onChange={(event) => check("input", event.target.value)}
+        problem={errors.input}
+        defaultValue={price && priceText(price.input)}
+      />
+      <Field
+        label="Price for a million tokens in answers, in dollars"
+        readOnly={saving.readOnly}
+        name="output"
+        inputMode="decimal"
+        autoComplete="off"
+        required
+        onChange={(event) => check("output", event.target.value)}
+        problem={errors.output}
+        defaultValue={price && priceText(price.output)}
+        hint="The company's page about prices shows both. Past requests keep the price they were counted with."
+      />
+      <Buttons>
+        <Button type="submit" aria-disabled={busy}>
+          Save price
+        </Button>
+        {price && <Button onClick={onCancel}>Keep old price</Button>}
+      </Buttons>
       {model.ownPrice && (
         <Buttons>
-          <SendButton<Priced> send={() => send()} onDone={done}>
+          <Button
+            type="submit"
+            value="forget"
+            formNoValidate
+            aria-disabled={busy}
+          >
             Forget this price
-          </SendButton>
+          </Button>
         </Buttons>
       )}
-    </>
+      {saving.status}
+      {problem && <Note kind="problem">{problem}</Note>}
+    </form>
   );
 }
 

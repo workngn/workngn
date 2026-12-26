@@ -10,6 +10,7 @@ import {
   permissionNow,
   type SetNotices,
 } from "./notices";
+import { useSaveChoice } from "./SaveFeedback";
 import { useReturn } from "./useReturn";
 import "./notices.css";
 
@@ -119,8 +120,6 @@ const until = new Intl.DateTimeFormat(undefined, {
 
 export function Pause(props: Props & { choice: NoticeChoice }) {
   const { choice, send, onSaved } = props;
-  const [sending, setSending] = useState<NoticeChoice>(); // shown at once
-  const [problem, setProblem] = useState("");
   const [now, setNow] = useState(Date.now);
   const paused = isPaused(choice, Math.max(now, Date.now()));
   useEffect(() => {
@@ -131,22 +130,21 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
     return () => clearTimeout(timer);
   }, [choice.pausedUntil]);
 
-  async function choose(next: NoticeChoice) {
-    if (sending) return;
-    setSending(next);
-    setProblem("");
-    const result = await send(next);
-    if (result.ok) onSaved(next);
-    setSending(undefined);
-    if (!result.ok) setProblem(result.message);
-  }
+  const { pending, choose, status, problem } = useSaveChoice(
+    async (next: NoticeChoice) => {
+      const result = await send(next);
+      if (result.ok) onSaved(next);
+      return result;
+    },
+  );
   const [button] = useState(followFocus);
-  const { hideText } = choice;
+  const current = pending ?? choice;
+  const { hideText } = current;
 
   return (
     <div className="stack">
       <h2>Settings for all your devices</h2>
-      <p role="status">
+      <p>
         {choice.off && "Notifications from this workspace are off."}
         {!choice.off &&
           (paused && choice.pausedUntil
@@ -192,8 +190,8 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
       <label className="notices-text">
         <input
           type="checkbox"
-          checked={!(sending ?? choice).hideText}
-          onChange={() => choose({ ...choice, hideText: !hideText })}
+          checked={!hideText}
+          onChange={() => choose({ ...current, hideText: !hideText })}
         />
         <span>
           Show the message in notifications
@@ -202,6 +200,7 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
           </span>
         </span>
       </label>
+      {status}
       {problem && <Note kind="problem">{problem}</Note>}
     </div>
   );
