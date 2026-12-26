@@ -7,6 +7,7 @@ import { HelpBeside } from "./CopyDetails";
 import { focusOnClick } from "./clickFocus";
 import { ProblemHelp } from "./design";
 import { SafetyNet, UnsentContext } from "./SafetyNet";
+import "./pageStyles"; // before styles.css
 import "./styles.css";
 import { watchBack } from "./closeWithBack";
 import { applyTheme, readTheme } from "./theme";
