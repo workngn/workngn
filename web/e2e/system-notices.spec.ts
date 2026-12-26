@@ -666,3 +666,57 @@ test("allowing a blocked site takes effect on return without another prompt", as
     .poll(() => shownIn(page))
     .toEqual(["Ana mentioned you in #general: @channel Back"]);
 });
+
+test("Done on the phone beats a late notification on the laptop", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await pretend(page.context(), "granted");
+  await page.reload();
+  const inbox = page.getByRole("link", { name: /^Inbox/ });
+  await inbox.click();
+  await page.getByRole("link", { name: "Notification settings" }).click();
+  await bo.button("Allow notifications").click();
+  const phone = await open("Bo", { phone: true });
+  await phone.signIn("some other random words");
+  await openMenu(phone.page);
+  await phone.page.getByRole("link", { name: /^Inbox/ }).click();
+  await expect(phone.heading("Nothing waits for you")).toBeVisible();
+
+  // Closing a notification replaces the list. Keep the first list to catch a flash.
+  const first = await page.evaluateHandle(
+    () => (window as unknown as Pretending).shown,
+  );
+  // Hold the last look at the inbox, after the laptop has claimed the item.
+  let release = () => {};
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let held = false;
+  await page.route(/\/inbox$/, async (route) => {
+    if (held || (await dealtWith(page)) === 0) return route.continue();
+    const response = await route.fetch();
+    held = true;
+    await delayed;
+    await route.fulfill({ response });
+  });
+  try {
+    await ana.say("<@channel> Already settled");
+    await expect.poll(() => held).toBe(true);
+    await expect(inbox).toHaveAccessibleName("Inbox 1 waiting for you");
+    await phone.page.getByRole("button", { name: /^Mark as done/ }).click();
+    await expect(inbox).toHaveAccessibleName("Inbox");
+  } finally {
+    release();
+  }
+  // Another notification proves that the laptop has gone on listening.
+  await ana.say("<@channel> Still waiting");
+  await expect
+    .poll(() => shownIn(page))
+    .toEqual(["Ana mentioned you in #general: @channel Still waiting"]);
+  expect(await first.evaluate((items) => items.map((one) => one.body))).toEqual(
+    ["@channel Still waiting"],
+  );
+  await first.dispose();
+});

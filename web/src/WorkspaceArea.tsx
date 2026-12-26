@@ -439,6 +439,10 @@ export function WorkspaceArea(props: Props) {
   useEffect(() => {
     const unsubscribe = live.subscribe((news) => {
       if (news.kind === "late") setLate(news.late);
+      if (news.kind === "stale") {
+        setInbox(undefined);
+        unread.stale();
+      }
       if (news.kind === "back") {
         setConnection((n) => n + 1);
         outbox.wake();

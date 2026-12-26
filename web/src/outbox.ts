@@ -57,7 +57,7 @@ const tooLate: SendResult = {
 };
 /** It doesn't say "Not sent", because only the answer may have got lost. */
 export const waitsForServer =
-  "The server can't be reached. This goes out by itself once it can, and never twice.";
+  "The server can't be reached. This goes out by itself from this tab once it can, and never twice.";
 const longAgo = "It was written more than 12 hours ago.";
 const tooOld = 12 * 60 * 60 * 1000;
 const isOld = (at = 0) => Date.now() - at > tooOld;

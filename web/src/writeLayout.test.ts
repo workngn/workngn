@@ -24,3 +24,15 @@ test("Add files follows the text box only when the controls stand below it", () 
     vi.unstubAllGlobals();
   }
 });
+
+test("only a draft that somebody comes back to says where it stays", () => {
+  const outbox = createOutbox(vi.fn(), () => true);
+  const place = { channelId: "7" };
+  const box = () =>
+    renderToStaticMarkup(
+      createElement(WriteBox, { place, label: "Message #general", outbox }),
+    );
+  expect(box()).not.toContain("only in this tab");
+  outbox.keepDraft(place, { text: "See you", names: [], alsoInChannel: false });
+  expect(box()).toContain("This draft is only in this tab.");
+});

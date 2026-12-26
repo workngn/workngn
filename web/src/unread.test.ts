@@ -338,3 +338,14 @@ test("a mention counts until the person has read that far", () => {
   expect(mentionsYou(place({ readTo: 5, mention: 6 }))).toBe(true);
   expect(mentionsYou(place({ readTo: 6, mention: 6 }))).toBe(false);
 });
+
+test("waking hides unread places without losing the local reading position", () => {
+  const { unread } = setup();
+  const state = { unread: [place()] };
+  unread.apply(state);
+  unread.read(place(), 7);
+  unread.stale();
+  expect(unread.current()).toEqual({ known: false, places: [] });
+  unread.apply(state);
+  expect(unread.current().places).toEqual([place({ readTo: 7 })]);
+});

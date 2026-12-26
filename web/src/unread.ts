@@ -97,6 +97,10 @@ export function createUnread(send: Send, isOpen: () => boolean) {
       };
     },
     current: () => now,
+    stale() {
+      fromServer = undefined;
+      update();
+    },
     /** Takes the person's own state from the live connection. */
     apply(state: unknown) {
       const places = readPlaces(state);

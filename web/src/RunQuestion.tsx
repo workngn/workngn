@@ -94,13 +94,14 @@ export function RunQuestion(props: Props) {
   );
   const latest = run.question;
   const goesOn = ["paused", "working"].includes(run.state);
-  const decided =
-    latest && goesOn && decidedWords(latest, mine === latest.number);
   // The answer to a kept text can get lost in a reload. Then the run already has what the person wrote.
   const number = latest?.number ?? 0;
   const choice = latest?.choices[Number(typed[choiceOf(number)] || NaN)] ?? "";
   const mineToo = answerFrom(choice, typed[number] ?? "");
   const used = mineToo !== "" && latest?.answer?.text === mineToo;
+  const unused = !used && !!typed[number]?.trim();
+  const decided =
+    latest && (goesOn || unused) && decidedWords(latest, mine === number);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only once, when the run has it
   useEffect(() => {
     if (used) forget();

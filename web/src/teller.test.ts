@@ -486,3 +486,48 @@ test("results that come one by one in the night become one notification, which g
   expect(one.gone).toEqual(one.shown);
   expect(one.shown.at(-1)).toBe("5");
 });
+
+test("a final check overtaken by Done on the phone cannot bring back a notification", async () => {
+  const one = tab(new Set());
+  await one.get();
+  let release = () => {};
+  const delayed = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  one.list.mockImplementationOnce(async () => ({
+    ok: true,
+    rows: [item("2")],
+    earlier: false,
+  }));
+  one.list.mockImplementationOnce(async () => {
+    await delayed;
+    return { ok: true, rows: [item("2")], earlier: false };
+  });
+  await one.get(item("2"));
+  expect(one.list).toHaveBeenCalledTimes(3);
+  await one.get();
+  release();
+  await settled();
+  expect(one.shown).toEqual([]);
+});
+
+test("a busy inbox doesn't lose a notification during its final check", async () => {
+  const one = tab(new Set());
+  await one.get();
+  const rows = [item("9", { kind: "reply" }), item("2")];
+  let changes = 0;
+  let inside = false;
+  // While each answer is on its way, something else happens in the inbox.
+  one.list.mockImplementation(async () => {
+    if (!inside && changes < 20) {
+      inside = true;
+      one.teller.changed(`busy ${++changes}`);
+      inside = false;
+    }
+    return { ok: true, rows, earlier: false };
+  });
+  await one.get(...rows);
+  await settled();
+  expect(changes).toBe(20);
+  expect(one.shown).toEqual(["2"]);
+});

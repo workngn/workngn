@@ -367,3 +367,35 @@ test("an hour of refused upgrades leaves one warning and paced retries", () => {
   expect(fresh()).toEqual([{ kind: "late", late: false }]);
   stop();
 });
+
+test("a sleeping page drops yesterday's count until fresh personal state arrives", () => {
+  const { live, fresh, stop } = setup();
+  newest().say({ kind: "ready", number: 7 });
+  newest().say({ kind: "own_state", number: 7, state: { inbox: { open: 3 } } });
+  fresh();
+  vi.setSystemTime(Date.now() + 3_600_000);
+  live.check();
+  expect(fresh()).toEqual([{ kind: "stale" }]);
+  const later: News[] = [];
+  live.subscribe((item) => later.push(item));
+  expect(later).toEqual([]);
+  newest().say({ kind: "ready", number: 7 });
+  expect(later).toEqual([{ kind: "back" }]);
+  const state = { inbox: { open: 0 } };
+  newest().say({ kind: "own_state", number: 7, state });
+  expect(later.at(-1)).toEqual({ kind: "state", state });
+  stop();
+});
+
+test("a page without a connection keeps its marks, because it says that news may be late", () => {
+  const { fresh, stop } = setup();
+  newest().say({ kind: "ready", number: 7 });
+  newest().say({ kind: "own_state", number: 7, state: { inbox: { open: 3 } } });
+  fresh();
+  newest().onclose?.({ code: 1006 });
+  vi.advanceTimersByTime(10_000);
+  expect(fresh().filter(({ kind }) => kind !== "refused")).toEqual([
+    { kind: "late", late: true },
+  ]);
+  stop();
+});
