@@ -62,7 +62,6 @@ text() {
 
 		## What isn't signed
 
-		- **The runner for macOS:** macOS warns about it. Its guide says how to open it.
 		- **The packages for Debian and Ubuntu** have no signature of their own.
 
 		Made from commit $COMMIT.

@@ -24,14 +24,33 @@ sum=$(shasum -a 256 "${files[0]}" | cut -d ' ' -f 1)
 if [[ ${files[0]} == *-intel-* ]]; then export SUM_INTEL=$sum; else export SUM_APPLE=$sum; fi
 mkdir "$work/unsigned"
 cp "${files[0]}" "$work/unsigned/"
-if PATH=$work/bin:$PATH CERTIFICATE=$(base64 <"$work/both.p12") CERTIFICATE_PASSWORD=only-a-trial APPLE_KEY=none APPLE_KEY_ID=none APPLE_ISSUER=none \
-  .github/sign-mac.sh "$work/unsigned" "$work/signed" >"$work/says" 2>&1; then
+# Signs what lies in a folder, and says whether it was refused for the right reason, and how often Apple was asked.
+try() { # FOLDER, what the check says before Apple decides, and the number
+  : >"$ASKED"
+  if PATH=$work/bin:$PATH CERTIFICATE=$(base64 <"$work/both.p12") CERTIFICATE_PASSWORD=only-a-trial APPLE_KEY=none APPLE_KEY_ID=none APPLE_ISSUER=none \
+    .github/sign-mac.sh "$1" "$work/signed" >"$work/says" 2>&1; then
+    cat "$work/says"
+    echo "::error::A certificate that Apple doesn't know passed as signed"
+    exit 1
+  fi
   cat "$work/says"
-  echo "::error::A certificate that Apple doesn't know passed as signed"
-  exit 1
-fi
-cat "$work/says"
-grep -q "have the right signature and the hardened runtime" "$work/says" || { echo "::error::It failed before the step where Apple decides"; exit 1; }
-grep -q "the certificate doesn't come from Apple" "$work/says" || { echo "::error::It was refused for another reason"; exit 1; }
-[ "$(grep -c "notarytool submit" "$work/asked")" = 2 ] || { echo "::error::Apple should be asked twice, for the app and for the installer"; exit 1; }
+  grep -q "$2 the right signature and the hardened runtime" "$work/says" || { echo "::error::It failed before the step where Apple decides"; exit 1; }
+  grep -q "the certificate doesn't come from Apple" "$work/says" || { echo "::error::It was refused for another reason"; exit 1; }
+  [ "$(grep -c "notarytool submit" "$work/asked")" = "$3" ] || { echo "::error::Apple should be asked $3 times"; exit 1; }
+}
+try "$work/unsigned" have 2 # for the app and for the installer
+unset SUM_APPLE SUM_INTEL
+
+# Both runners without the app. Any program of the Mac does for a trial.
+mkdir "$work/runners"
+for processor in amd64 arm64; do
+  name=workngn-runner-0.0.0-macos-$processor
+  mkdir "$work/$name"
+  cp /usr/bin/true "$work/$name/workbench-runner"
+  for text in LICENSE LICENSES-OF-OTHERS.txt README.md; do echo "A trial." >"$work/$name/$text"; done
+  COPYFILE_DISABLE=1 tar -czf "$work/runners/$name.tar.gz" -C "$work" "$name"
+done
+SUM_RUNNERS=$(cd "$work/runners" && shasum -a 256 -- * | xargs)
+export SUM_RUNNERS
+try "$work/runners" has 1 # for both together
 echo "The signing works up to the step where Apple decides, and a certificate from somewhere else is refused."

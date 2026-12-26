@@ -175,18 +175,36 @@ func TestReleaseDraft(t *testing.T) {
 func TestReleaseApps(t *testing.T) {
 	s := newReleaseSteps(t)
 	apps := filepath.Join(s.folder, "apps")
-	if said, _, ok := s.run([]string{"SIGN_MAC=on"}, "together", "v0.1.0", s.files, apps); ok || !strings.Contains(said, "missing or empty: Workngn-0.1.0-apple.dmg") {
-		t.Errorf("unsigned apps passed as signed: %s", said)
+	var sums []string
+	for _, name := range []string{"Workngn-0.1.0-apple.dmg", "Workngn-0.1.0-intel.dmg", "workngn-runner-0.1.0-macos-amd64.tar.gz", "workngn-runner-0.1.0-macos-arm64.tar.gz"} {
+		sums = append(sums, fmt.Sprintf("%x", sha256.Sum256([]byte("signed "+name))), name)
 	}
-	for _, kind := range []string{"apple", "intel"} {
-		s.write("apps/Workngn-0.1.0-"+kind+".dmg", kind)
+	refused := func(what, want string, sums ...string) {
+		t.Helper()
+		if said, _, ok := s.run([]string{"SIGN_MAC=on", "SUMS=" + strings.Join(sums, " ")}, "together", "v0.1.0", s.files, apps); ok || !strings.Contains(said, want) {
+			t.Errorf("%s passed: %s", what, said)
+		}
 	}
-	if said, _, ok := s.run([]string{"SIGN_MAC=on"}, "together", "v0.1.0", s.files, apps); !ok {
+	refused("unsigned apps", "isn't the one that was signed", sums...)
+	for _, name := range []string{sums[1], sums[3], sums[5], sums[7]} {
+		s.write("apps/"+name, "signed "+name)
+	}
+	refused("files without checksums", "the signing job has named other files")
+	refused("a runner without a checksum", "the signing job has named other files", sums[:6]...)
+	for _, name := range []string{sums[1], sums[7]} {
+		s.write("apps/"+name, "changed")
+		refused("a changed "+name, "isn't the one that was signed", sums...)
+		s.write("apps/"+name, "signed "+name)
+	}
+	if said, _, ok := s.run([]string{"SIGN_MAC=on", "SUMS=" + strings.Join(sums, " ")}, "together", "v0.1.0", s.files, apps); !ok {
 		t.Fatal(said)
 	}
 	said, asked, ok := s.run([]string{"SIGN_MAC=on"}, "draft", "v0.1.0", s.files)
-	if !ok || !strings.Contains(asked, "Workngn-0.1.0-apple.dmg") || strings.Contains(asked, "-unsigned") || strings.Contains(asked, "The app for the Mac:** macOS blocks") {
+	if !ok || !strings.Contains(asked, "Workngn-0.1.0-apple.dmg") || strings.Contains(asked, "-unsigned") || strings.Contains(asked, "The app for the Mac:** macOS blocks") || strings.Contains(asked, "The runner for macOS") {
 		t.Errorf("%s\n%s", said, asked)
+	}
+	if runner, err := os.ReadFile(filepath.Join(s.files, "workngn-runner-0.1.0-macos-arm64.tar.gz")); err != nil || !strings.HasPrefix(string(runner), "signed ") {
+		t.Errorf("the draft has the runner from before the signing: %q, %v", runner, err)
 	}
 	if said, _, ok := s.run(nil, "draft", "v0.1.0", s.files); ok {
 		t.Errorf("signed apps passed as unsigned: %s", said)
@@ -278,7 +296,8 @@ func onlySigns(t *testing.T, job string) {
 		}
 	}
 	for _, run := range regexp.MustCompile(`(?m)^\s*-?\s*run:\s*(.*)$`).FindAllStringSubmatch(job, -1) {
-		if run[1] != ".github/sign-mac.sh unsigned signed" && run[1] != `echo "sums=$(cd signed && shasum -a 256 -- *.dmg | xargs)" >>"$GITHUB_OUTPUT"` && !strings.HasPrefix(run[1], `echo "on=$([ "$WORD" = on ]`) {
+		sums := strings.Replace(run[1], " workngn-runner-*.tar.gz", "", 1) // a canary has no runner of its own
+		if run[1] != ".github/sign-mac.sh unsigned signed" && sums != `echo "sums=$(cd signed && shasum -a 256 -- *.dmg | xargs)" >>"$GITHUB_OUTPUT"` && !strings.HasPrefix(run[1], `echo "on=$([ "$WORD" = on ]`) {
 			t.Errorf("%q runs beside the certificate", run[1])
 		}
 	}
@@ -288,7 +307,7 @@ func onlySigns(t *testing.T, job string) {
 			t.Errorf("the job with the certificate has %q", never)
 		}
 	}
-	if !strings.Contains(job, "SUM_APPLE: ${{ needs.") || !strings.Contains(job, "SUM_INTEL: ${{ needs.") {
+	if strings.Contains(job, "runner-") != strings.Contains(job, "SUM_RUNNERS: ${{ needs.files.") || !strings.Contains(job, "SUM_APPLE: ${{ needs.") || !strings.Contains(job, "SUM_INTEL: ${{ needs.") {
 		t.Error("the job with the certificate doesn't compare the files with what was built")
 	}
 }
@@ -370,7 +389,7 @@ func betaRights(t *testing.T, code string) string {
 		"files":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
 		"mac":      {"    needs: number", "    if: needs.number.outputs.version != ''"},
 		"linux":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
-		"sign":     {"    needs: mac", "    environment: signing-channels"},
+		"sign":     {"    needs: [files, mac]", "    environment: signing-channels"},
 		"open":     {"    needs: sign"},
 		"together": {"    needs: [number, files, mac, linux, sign, open]", "      id-token: write", "      attestations: write"},
 		"release":  {"    needs: [number, together]", "      contents: write"},

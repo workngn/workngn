@@ -53,7 +53,7 @@ It must say "OK" after the file's name. If it doesn't, don't use the file.
    cd workngn-runner-0.1.0-macos-arm64
    ```
 
-2. Only on a Mac: macOS may block the unsigned program after a browser download. After you have checked the file, remove the quarantine mark. "No such xattr" means that there was none:
+2. Only on a Mac: the first start needs the internet, because macOS asks Apple whether it has checked the runner. If the notes of the version say that macOS refuses the runner, remove the browser's quarantine mark after you have checked the file. "No such xattr" means that there was none:
 
    ```
    xattr -d com.apple.quarantine workbench-runner

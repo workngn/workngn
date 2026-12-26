@@ -151,6 +151,8 @@ To try only the apps, without a tag, start "Desktop app for the Mac" or "Desktop
 
 **This is off, and has never run with a real certificate.** The apps are called `-unsigned` until then, and the notes say so. Once it's on, people open the app like any other: it's signed with a "Developer ID Application" certificate, Apple has checked it, and Apple's answer is attached to the app and to the installer, so it also opens without the internet.
 
+**The runners that people download without the app** are signed in the same job, and Apple checks both at once. A single program can't carry Apple's answer, so its first start needs the internet. The signed files take the place of the unsigned ones before the checksums and the proof of origin are made. As long as signing is off, the notes say that macOS refuses the runner.
+
 **The certificate lies in two environments,** because Beta and Canary come out by themselves, and a finished version never does:
 
 | | `signing` | `signing-channels` |
@@ -170,7 +172,7 @@ Both hold the same five secrets: `MAC_CERTIFICATE` (the certificate with its key
 
 **Try it before the first real use:** set `SIGN_CHANNELS` to `on`. Then the job "Canary" signs, and everything waits in a hidden draft: [Workngn Canary](#workngn-canary).
 
-- **What is checked each time:** every program in the app has the signature, a time from Apple, and the hardened runtime. The Mac says that Apple has checked it, and Apple's answer is attached. Then another computer, which never sees the certificate, starts the app with the mark for downloaded files. If something is missing, there is no draft.
+- **What is checked each time:** every program in the app has the signature, a time from Apple, and the hardened runtime. The Mac says that Apple has checked it, and Apple's answer is attached. Then another computer, which never sees the certificate, starts the app and the runner with the mark for downloaded files. If something is missing, there is no draft.
 - **What no computer can check for us:** Apple's question whether to open an app from the internet. Download the first one with a browser and open it yourself.
 - **Each certificate is good for one year.** Apps that are signed already go on working after that. Make a new one in time, and replace the secrets.
 - **If the name or the team changes,** make a new certificate and replace the secrets. No code names either. Installed apps go on working and get their updates, because those have a key of their own. But with another team, the Mac takes the app for another one, and may ask people again for what they had allowed.

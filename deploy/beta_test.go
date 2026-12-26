@@ -72,7 +72,10 @@ func TestBetaRelease(t *testing.T) {
 		}
 	}
 	s.sums()
-	out, err := exec.Command("bash", "-c", `cd "$1/apps" && shasum -a 256 -- *.dmg | xargs`, "-", s.folder).Output()
+	for _, processor := range []string{"amd64", "arm64"} {
+		s.write("apps/workngn-runner-"+version+"-macos-"+processor+".tar.gz", "signed")
+	}
+	out, err := exec.Command("bash", "-c", `cd "$1/apps" && shasum -a 256 -- *.dmg workngn-runner-*.tar.gz | xargs`, "-", s.folder).Output()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,6 +115,9 @@ func TestBetaRelease(t *testing.T) {
 		if !strings.Contains(asked, want) {
 			t.Errorf("the draft has no %s: %s", want, asked)
 		}
+	}
+	if strings.Contains(asked, "The runner for macOS") {
+		t.Error("the page says that the runner isn't signed")
 	}
 	if strings.Contains(asked, "Internal.") {
 		t.Error("the page shows the lines for the website")

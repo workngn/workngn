@@ -1,7 +1,8 @@
 #!/bin/bash
 # Stops unless a Mac would open this file without a detour: signed by a publisher whom Apple knows, checked by Apple, and
-# with Apple's answer attached, so that it also opens without the internet. It starts nothing.
-# Usage: desktop/check-signed.sh FILE.dmg | FILE.app.tar.gz | NAME.app
+# with Apple's answer attached, so that it also opens without the internet. The runner by itself can't have it attached, so
+# there this asks Apple. It starts nothing.
+# Usage: desktop/check-signed.sh FILE.dmg | FILE.app.tar.gz | NAME.app | workngn-runner-….tar.gz
 set -euo pipefail
 file=$1
 work=$(mktemp -d)
@@ -34,6 +35,33 @@ accepted() {
   xcrun stapler validate -q "$what" || no "Apple's answer isn't attached to $name"
 }
 
+# Every program in a folder.
+all_programs() {
+  programs=0
+  while IFS= read -r -d '' part; do
+    [[ $(file -b "$part") == *Mach-O* ]] || continue
+    signed "$part" "${part#"$1/"}"
+    locked "$part" "${part#"$1/"}"
+    programs=$((programs + 1))
+  done < <(find "$1" -type f -print0)
+  [ "$programs" -gt 0 ] || no "there is no program in it"
+}
+from_apple() { [ -n "$team" ] && [ "$team" != "not set" ] || no "the certificate doesn't come from Apple"; }
+
+if [[ $(basename "$file") == workngn-runner-*.tar.gz ]]; then
+  mkdir "$work/runner"
+  tar -xzf "$file" -C "$work/runner"
+  all_programs "$work/runner"
+  runner=("$work"/runner/*/workbench-runner)
+  [ "$programs" = 1 ] && [ -f "${runner[0]}" ] || no "it doesn't hold exactly the runner"
+  echo "$(basename "$file"): the runner has the right signature and the hardened runtime."
+  from_apple
+  # spctl answers only for apps and installers.
+  says=$(codesign --verify --strict --check-notarization -R=notarized "${runner[0]}" 2>&1) || no "Apple hasn't checked the runner: $says"
+  echo "$(basename "$file"): Apple has checked it. Team $team."
+  exit 0
+fi
+
 case $file in
 *.dmg)
   signed "$file" "the installer"
@@ -47,24 +75,17 @@ case $file in
   apps=("$work"/app/*.app)
   ;;
 *.app) apps=("$file") ;;
-*) echo "Usage: desktop/check-signed.sh FILE.dmg | FILE.app.tar.gz | NAME.app"; exit 1 ;;
+*) echo "Usage: desktop/check-signed.sh FILE.dmg | FILE.app.tar.gz | NAME.app | workngn-runner-….tar.gz"; exit 1 ;;
 esac
 [ "${#apps[@]}" = 1 ] && [ -d "${apps[0]}" ] || no "it doesn't hold exactly one app"
 app=${apps[0]}
 signed "$app" "the app"
 codesign --verify --deep --strict "$app" || no "something in the app was changed"
-programs=0
-while IFS= read -r -d '' part; do
-  [[ $(file -b "$part") == *Mach-O* ]] || continue
-  signed "$part" "${part#"$app/"}"
-  locked "$part" "${part#"$app/"}"
-  programs=$((programs + 1))
-done < <(find "$app" -type f -print0)
-[ "$programs" -gt 0 ] || no "there is no program in it"
+all_programs "$app"
 echo "$(basename "$file"): the app and its $programs programs have the right signature and the hardened runtime."
 
 # From here on, Apple decides.
-[ -n "$team" ] && [ "$team" != "not set" ] || no "the certificate doesn't come from Apple"
+from_apple
 [[ $file != *.dmg ]] || accepted "$file" "the installer" --type open --context context:primary-signature
 accepted "$app" "the app" --type execute
 echo "$(basename "$file"): Apple has checked it, the answer is attached, and this Mac would open it. Team $team."

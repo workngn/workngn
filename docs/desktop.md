@@ -229,7 +229,7 @@ For a release, put `WORKNGN_VERSION=0.1.0` in front, so that the runner inside s
 
 The script then signs every program and library in the app, and the app itself, sends it to Apple for its automatic check, and attaches the answer. It does the same with the installer. At the end, `desktop/check-signed.sh` stops if a Mac would refuse the file. **This part has never run,** because the project has no certificate yet.
 
-On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished installer with `desktop/sign.sh`, so that the certificate never lies where the libraries of others are built.
+On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished installer with `desktop/sign.sh`, and the runners that people download without the app with `desktop/sign-runners.sh`, so that the certificate never lies where the libraries of others are built.
 ## Updates
 
 [Note 0008](decisions/0008-updates.md) says how updates work and why. The app looks at `https://workngn.ai/desktop/updates.json`, which doesn't exist yet. A beta and a canary have [their own address](#workngn-workngn-beta-and-workngn-canary) and their own key, and take only versions with their own ending. The build stops if two of the apps have the same key.

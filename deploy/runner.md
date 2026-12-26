@@ -33,7 +33,7 @@ tar -xzf workngn-runner-0.1.0-macos-arm64.tar.gz
 cd workngn-runner-0.1.0-macos-arm64
 ```
 
-**Only on a Mac:** this version isn't signed, so macOS refuses to open it if a browser downloaded it. After you have checked the file, take that mark away. If it says "No such xattr", there was none:
+**Only on a Mac:** the first start needs the internet, because macOS asks Apple whether it has checked the runner. If the notes of this version say under "What isn't signed" that macOS refuses the runner, and a browser downloaded it, take the browser's mark away after you have checked the file. If it says "No such xattr", there was none:
 
 ```bash
 xattr -d com.apple.quarantine workbench-runner
