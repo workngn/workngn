@@ -153,7 +153,7 @@ func TestTakingOutWaitsForAStart(t *testing.T) {
 	ticket := w.ticket(w.app)
 	taken := make(chan error, 1)
 	err := w.change(w.ana, func(tx pgx.Tx) error {
-		if _, err := w.runs.Start(t.Context(), tx, Order{w.acme, ticket, w.app, w.claude, w.ana, w.yes(ticket, w.claude, w.ana)}); err != nil {
+		if _, err := w.runs.Start(t.Context(), tx, Order{w.acme, ticket, w.app, w.claude, w.ana, w.yesIn(tx, ticket, w.claude, w.ana)}); err != nil {
 			return err
 		}
 		go func() { taken <- w.runs.TakeInstructionsOut(t.Context(), w.acme, w.bo, w.claude) }()

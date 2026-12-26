@@ -78,7 +78,7 @@ func (w *world) MaySee(ctx context.Context, tx pgx.Tx, _, personID, _ string) (b
 func newWorld(t *testing.T) *world {
 	t.Helper()
 	address := dbtest.Ready(t, database.Migrate)
-	pool, err := database.Open(t.Context(), address)
+	pool, err := database.Open(t.Context(), dbtest.Pooled(address))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,12 +178,24 @@ func (w *world) approve(computer computers.Known) {
 		SELECT $1, workspace_id, id, gen_random_uuid(), 'app' FROM projects ON CONFLICT (computer_id, project_id) DO UPDATE SET removed_at = NULL`, computer.ID)
 }
 
+// transactor is the pool, or a transaction, which then begins a smaller one inside.
+type transactor interface {
+	Begin(ctx context.Context) (pgx.Tx, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
 // yes is to what a run of this agent would be right now.
 func (w *world) yes(ticketID, agentID, personID string) *tickets.Yes {
+	return w.yesIn(w.pool, ticketID, agentID, personID)
+}
+
+// yesIn is the same inside a change. Whoever holds one connection of the pool and asks for another waits
+// forever once everybody does that.
+func (w *world) yesIn(db transactor, ticketID, agentID, personID string) *tickets.Yes {
 	yes := tickets.Yes{AgentID: agentID, Minutes: mostMinutes, Cost: mostCost, Tool: "claude"}
-	w.pool.QueryRow(context.Background(), `SELECT c.id::text FROM agents AS a JOIN computers AS c ON c.id = a.computer_id
+	db.QueryRow(context.Background(), `SELECT c.id::text FROM agents AS a JOIN computers AS c ON c.id = a.computer_id
 		WHERE a.id::text = $1 AND c.disconnected_at IS NULL`, agentID).Scan(&yes.ComputerID) // without one, it stays empty
-	pgx.BeginFunc(context.Background(), w.pool, func(tx pgx.Tx) error {
+	pgx.BeginFunc(context.Background(), db, func(tx pgx.Tx) error {
 		text, err := textFor(context.Background(), tx, w.acme, ticketID, agentID, personID)
 		if err == nil {
 			yes.Text, err = text.mark()
@@ -196,7 +208,7 @@ func (w *world) yes(ticketID, agentID, personID string) *tickets.Yes {
 func (w *world) start(ticketID, agentID, personID string) (run Run, err error) {
 	projectID := w.text("SELECT project_id::text FROM tickets WHERE id = $1", ticketID)
 	err = w.change(personID, func(tx pgx.Tx) error {
-		run, err = w.runs.Start(context.Background(), tx, Order{w.acme, ticketID, projectID, agentID, personID, w.yes(ticketID, agentID, personID)})
+		run, err = w.runs.Start(context.Background(), tx, Order{w.acme, ticketID, projectID, agentID, personID, w.yesIn(tx, ticketID, agentID, personID)})
 		return err
 	})
 	return run, err
@@ -767,7 +779,7 @@ func TestOnlyBeforeRecording(t *testing.T) {
 	works, ticket := w.working(), w.ticket(w.app)
 	steps := map[string]func(tx pgx.Tx) error{
 		"start": func(tx pgx.Tx) error {
-			_, err := w.runs.Start(t.Context(), tx, Order{w.acme, ticket, w.app, w.claude, w.ana, w.yes(ticket, w.claude, w.ana)})
+			_, err := w.runs.Start(t.Context(), tx, Order{w.acme, ticket, w.app, w.claude, w.ana, w.yesIn(tx, ticket, w.claude, w.ana)})
 			return err
 		},
 		"stop": func(tx pgx.Tx) error {

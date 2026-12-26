@@ -380,7 +380,7 @@ func checkOften(ctx context.Context, checks ...func(context.Context) error) {
 		case <-time.After(5 * time.Second):
 		}
 		for _, check := range checks {
-			if err := check(ctx); err != nil && ctx.Err() == nil {
+			if err := check(ctx); err != nil && ctx.Err() == nil && !database.Unavailable(err) {
 				slog.Error("look after agents", "error", err)
 			}
 		}
@@ -407,7 +407,7 @@ func cleanUpHourly(ctx context.Context, cleanUps ...func(context.Context) error)
 func runCleanUps(ctx context.Context, hours <-chan time.Time, cleanUps []func(context.Context) error) {
 	for {
 		for _, cleanUp := range cleanUps {
-			if err := cleanUp(ctx); err != nil && ctx.Err() == nil {
+			if err := cleanUp(ctx); err != nil && ctx.Err() == nil && !database.Unavailable(err) {
 				slog.Error("clean up", "error", err)
 			}
 		}

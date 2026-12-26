@@ -14,6 +14,7 @@ import (
 
 	"workbench/internal/accounts"
 	"workbench/internal/api"
+	"workbench/internal/database"
 	"workbench/internal/events"
 	"workbench/internal/workspaces"
 )
@@ -77,6 +78,8 @@ func (s server) WatchWorkspace(w http.ResponseWriter, r *http.Request, _ string,
 		conn.Close(websocket.StatusGoingAway, "the server is stopping")
 	case errors.Is(err, errPageGone) || ctx.Err() != nil:
 		// Pages come and go. That's no problem of ours.
+	case database.Unavailable(err):
+		conn.Close(websocket.StatusTryAgainLater, databaseMessage)
 	default:
 		slog.Error("live connection", "error", err)
 		conn.Close(websocket.StatusInternalError, "something went wrong")
@@ -278,6 +281,9 @@ func (c liveConnection) sendState(ctx context.Context, number int64) (loaded boo
 		return false, ctx.Err()
 	}
 	if err != nil {
+		if database.Unavailable(err) {
+			return false, err
+		}
 		slog.Error("live connection", "error", err)
 		return false, nil
 	}

@@ -38,6 +38,14 @@ func Open(ctx context.Context, address string) (*pgxpool.Pool, error) {
 	if err != nil {
 		return nil, errAddress
 	}
+	return openPool(ctx, config)
+}
+
+func openPool(ctx context.Context, config *pgxpool.Config) (*pgxpool.Pool, error) {
+	if config.ConnConfig.ConnectTimeout == 0 {
+		config.ConnConfig.ConnectTimeout = connectLimit
+	}
+	follow(config)
 	pool, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		return nil, cantConnect(err)
