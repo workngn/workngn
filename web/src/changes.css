@@ -356,3 +356,13 @@
 .changes-command {
   white-space: nowrap;
 }
+
+@media (forced-colors: active) {
+  /* Keep the edge beside + or − for the full height of a wrapped line. */
+  .changes-added {
+    border-inline-start: 3px solid CanvasText;
+  }
+  .changes-removed {
+    border-inline-start: 3px dashed CanvasText;
+  }
+}
