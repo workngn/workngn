@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Agent } from "./agents";
 import type { Channel } from "./channels";
 import type { Person } from "./members";
-import { createWhoToName } from "./whoToName";
+import { channelReach, createWhoToName } from "./whoToName";
 
 const person = (id: string, name: string, day = 3): Person => ({
   id,
@@ -185,4 +185,61 @@ test("with 200 members, each name is read a bounded number of times", async () =
   expect(board?.outside).toEqual(
     [cy, ...extra].map(({ id, name }) => ({ id, name })),
   );
+});
+
+const cem = () => ({ ...ana, name: "Cem", joinedAt: new Date().toISOString() });
+
+test("a new writer can distinguish readers from the people they mention", async () => {
+  const team = [cem(), bo, cy];
+  expect((await nameable("app", team))?.readers).toBe(
+    "Everyone in this workspace can read this.",
+  );
+  expect((await nameable("board", team))?.readers).toBe(
+    "Only the people in #board can read this.",
+  );
+  expect((await nameable("conversation", team))?.readers).toBe(
+    "Only the people in this conversation can read this.",
+  );
+  const earlier = {
+    ...ana,
+    joinedAt: new Date(Date.now() - 7200000).toISOString(),
+  };
+  expect((await nameable("app", [earlier, bo]))?.readers).toBeUndefined();
+});
+
+test("the first list of names says what an agent is", async () => {
+  const lookup = createWhoToName({
+    me: ana.id,
+    channels: [channel("app", false)],
+    members: async () => ({ ok: true, members: [cem(), bo] }),
+    inside: async () => ({ ok: true, people: [ana, bo] }),
+    agents: async () => ({
+      agents: [
+        {
+          id: "a",
+          name: "Sam",
+          ownerName: "Bo",
+          computerId: "c",
+          computerName: "Mac",
+          online: true,
+          projects: [],
+        },
+      ],
+      minutes: 5,
+      cost: 1,
+    }),
+  });
+  expect((await lookup("app"))?.offered.find((one) => one.agent)?.note).toBe(
+    "Agent (AI program)",
+  );
+});
+
+test("a channel mention counts the others, or nobody knows", async () => {
+  const reach = channelReach(ana.id, async () => ({
+    ok: true,
+    people: [ana, bo],
+  }));
+  expect(await reach("app")).toBe(1);
+  const failed = channelReach(ana.id, async () => ({ ok: false, message: "" }));
+  expect(await failed("app")).toBeUndefined();
 });

@@ -89,6 +89,7 @@ export function WriteBox(props: Props) {
   const naming = useNaming({
     field: box,
     channelId: place.channelId,
+    reply: !!place.threadId,
     start: { text: draft?.text ?? "", names: draft?.names ?? [] },
     asks: { files: files.length > 0, onChoice: () => setProblem("") },
   });

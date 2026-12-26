@@ -184,7 +184,9 @@ test("typing the channel mention by hand asks before sending", async ({
 }) => {
   const { ana } = await startTeam(open);
   await ana.writeBox.pressSequentially("Hello <@channel>");
-  await expect(told(ana, "This tells everyone in this channel.")).toBeVisible();
+  await expect(
+    told(ana, "This tells up to 1 person in this channel."),
+  ).toBeVisible();
   await ana.writeBox.press("Enter");
   await expect(ana.button("Keep writing")).toBeFocused();
   await ana.button("Keep writing").click();
