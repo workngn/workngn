@@ -98,7 +98,7 @@ func pretendPrograms() (err error) {
 	}
 	if runtime.GOOS == "linux" { // it needs these to be there, and nothing runs them
 		for _, name := range []string{"bwrap", "socat", "rg"} {
-			err = errors.Join(err, os.WriteFile(filepath.Join(pretends, name), []byte("#!/bin/sh\nexit 1\n"), 0o700))
+			err = errors.Join(err, os.WriteFile(filepath.Join(pretends, name), []byte("#!/bin/sh\n"), 0o700))
 		}
 		err = errors.Join(err, os.Setenv("PATH", pretends+string(filepath.ListSeparator)+os.Getenv("PATH")))
 	}

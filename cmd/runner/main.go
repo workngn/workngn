@@ -99,7 +99,11 @@ func main() {
 	if slices.Equal(os.Args[1:], []string{runner.HelperCommand}) {
 		os.Exit(runner.Helper())
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	endings := []os.Signal{os.Interrupt, syscall.SIGTERM}
+	if !signal.Ignored(syscall.SIGHUP) { // nohup ignores it, so that the program goes on
+		endings = append(endings, syscall.SIGHUP) // the window or the connection of the terminal has closed
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), endings...)
 	defer stop()
 	os.Exit(run(ctx, os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }

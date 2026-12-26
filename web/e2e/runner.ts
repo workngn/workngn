@@ -50,9 +50,9 @@ export function createRunner({
   const program = `${E2E_FILES}/${other ? `runner-${other}` : "runner"}`;
   mkdirSync(programs, { recursive: true });
   // Linux needs these two packages for agents. Always both pretend ones, because a computer can
-  // have only one of them. The pretend Claude Code never starts them.
+  // have only one of them. The runner only looks if they start.
   for (const name of ["bwrap", "socat"])
-    writeFileSync(`${programs}/${name}`, "#!/bin/sh\nexit 1\n", {
+    writeFileSync(`${programs}/${name}`, "#!/bin/sh\n", {
       mode: 0o700,
     });
   const env: Record<string, string | undefined> = {

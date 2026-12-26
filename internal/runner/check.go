@@ -101,12 +101,19 @@ func (r *Runner) cantUse(name api.CodingTool) string {
 	return "This version can't use " + titleOf(name) + " yet."
 }
 
-// morePrograms is what Claude Code needs besides itself.
-func (r *Runner) morePrograms() string {
-	if r.besideOwn() {
-		return claude.MorePrograms
+// morePrograms says what Claude Code needs besides itself, and what to do about it.
+func (r *Runner) morePrograms() string { return moreWords(r.besideOwn(), claude.System()) }
+
+// moreWords tells nobody to install what is there already: bubblewrap can be installed, and the system stops it.
+func moreWords(beside bool, system error) string {
+	all := "Agents need the system packages bubblewrap and socat. Install them."
+	switch {
+	case beside:
+		all = claude.MorePrograms + " Install them."
+	case errors.Is(system, programs.ErrBlocked):
+		all = Sentence(system)
 	}
-	return "Agents need the system packages bubblewrap and socat."
+	return all + " Then check again."
 }
 
 // lookForOpenCode says that it's ready only if there is also somebody who answers it.
@@ -200,7 +207,7 @@ func (r *Runner) whatToDo(found api.RunnerTools) (all []string) {
 	case api.ToolTooOld:
 		all = append(all, "Claude Code "+one.Version+" is too old. Update it to "+claude.OldestVersion+" or newer, then check again.")
 	case api.ToolNeedsPackages:
-		all = append(all, r.morePrograms()+" Install them, then check again.")
+		all = append(all, r.morePrograms())
 	case api.ToolFound: // checking again never helps
 		all = append(all, r.cantUse(api.ToolClaude))
 	case api.ToolUnsupported:

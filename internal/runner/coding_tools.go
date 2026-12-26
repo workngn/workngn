@@ -174,7 +174,7 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 		if one.Tool == api.ToolOpenCode || one.Tool == api.ToolKimi {
 			return title + " needs Node and the program Sandbox Runtime, version " + srt.Version + ". On Linux, it also needs the system packages bubblewrap, socat and ripgrep. Install them, then check again."
 		}
-		return r.morePrograms() + " Install them, then check again."
+		return r.morePrograms()
 	case api.ToolUnsupported:
 		return "Agents can't work on this system yet, only on macOS and Linux."
 	case api.ToolFound:

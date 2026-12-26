@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"workbench/internal/runner/process"
+	"workbench/internal/runner/programs"
 	"workbench/internal/runner/tool"
 )
 
@@ -129,7 +130,10 @@ func TestReady(t *testing.T) {
 		t.Errorf("an old one: %v", err)
 	}
 	missing := func(string) (string, error) { return "", errors.New("missing") }
-	if system("darwin", missing) != nil || system("linux", missing) == nil || !errors.Is(system("windows", missing), process.ErrNotHere) {
+	there := func(string) (string, error) { return "/somewhere", nil }
+	works, blocked := func() error { return nil }, func() error { return programs.ErrBlocked }
+	if system("darwin", missing, blocked) != nil || !errors.Is(system("linux", missing, works), errNeedsPackages) || !errors.Is(system("windows", missing, works), process.ErrNotHere) ||
+		system("linux", there, works) != nil || !errors.Is(system("linux", there, blocked), programs.ErrBlocked) {
 		t.Error("the check of the system is wrong")
 	}
 }

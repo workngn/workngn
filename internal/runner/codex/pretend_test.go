@@ -59,7 +59,7 @@ func pretendPackage() (remove func(), err error) {
 	if err != nil {
 		return nil, err
 	}
-	err = errors.Join(os.WriteFile(filepath.Join(folder, "bwrap"), []byte("#!/bin/sh\nexit 1\n"), 0o700),
+	err = errors.Join(os.WriteFile(filepath.Join(folder, "bwrap"), []byte("#!/bin/sh\n"), 0o700),
 		os.Setenv("PATH", folder+string(filepath.ListSeparator)+os.Getenv("PATH")))
 	return func() { os.RemoveAll(folder) }, err
 }

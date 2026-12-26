@@ -61,7 +61,7 @@ var parts = map[string]func([]string) int{}
 var asksAI = func(cost any) {}
 
 // pretendPackages puts pretend programs of the two packages that Linux needs for the sandbox first into
-// PATH, for us and all that we start. The product only looks if they are there, and nothing here runs them.
+// PATH, for us and all that we start. The product only looks if they are there and start.
 func pretendPackages(system string) (remove func(), err error) {
 	if system != "linux" {
 		return func() {}, nil
@@ -71,7 +71,7 @@ func pretendPackages(system string) (remove func(), err error) {
 		return nil, err
 	}
 	for _, name := range []string{"bwrap", "socat"} {
-		err = errors.Join(err, os.WriteFile(filepath.Join(folder, name), []byte("#!/bin/sh\nexit 1\n"), 0o700))
+		err = errors.Join(err, os.WriteFile(filepath.Join(folder, name), []byte("#!/bin/sh\n"), 0o700))
 	}
 	err = errors.Join(err, os.Setenv("PATH", folder+string(filepath.ListSeparator)+os.Getenv("PATH")))
 	return func() { os.RemoveAll(folder) }, err

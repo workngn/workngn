@@ -16,6 +16,9 @@ func TestMain(m *testing.M) {
 	if len(os.Args) == 2 && os.Args[1] == runner.HelperCommand {
 		main() // as in the real program, also what it does before
 	}
+	if os.Getenv("AS_RUNNER") != "" { // so that a test can send it a signal
+		main()
+	}
 	os.Exit(m.Run())
 }
 
