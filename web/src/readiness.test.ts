@@ -60,7 +60,7 @@ test("each problem says what to do", () => {
     "Claude Code 2.1.99 is too old. Update it",
   );
   expect(said(but({ state: "needsPackages" }))).toContain(
-    "bubblewrap and socat",
+    "Node and Sandbox Runtime",
   );
   // Then nothing else matters.
   expect(said({ ...but({ state: "unsupported" }), git: "unknown" })).toBe(

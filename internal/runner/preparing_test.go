@@ -102,7 +102,7 @@ func TestAMessageWhilePreparing(t *testing.T) {
 
 func TestPreparingFails(t *testing.T) {
 	t.Parallel()
-	for reason, err := range map[tool.Reason]error{"no-copy": noCopy{errors.New("/Users/ana/secret")}, "own-workngn": fmt.Errorf("start: %w", area.ErrOpen), "no-start": errors.New("can't open /Users/ana/secret")} {
+	for reason, err := range map[tool.Reason]error{"no-copy": noCopy{errors.New("/Users/ana/secret")}, "no-key": fmt.Errorf("start: %w", noKey{errNoPlace}), "own-workngn": fmt.Errorf("start: %w", area.ErrOpen), "no-start": errors.New("can't open /Users/ana/secret")} {
 		a := startPreparing(t.Context(), func(context.Context, func(tool.Event)) (agent, error) { return nil, err })
 		end, _ := ends(t, a)
 		if end.State != tool.Failed || end.Reason != reason || !end.Known() || end.Detail != "" || end.Cost != 0 {

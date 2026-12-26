@@ -159,6 +159,9 @@ func (job work) settings(home string) settings {
 		*allow = append(*allow, "Read(/"+folder+"/**)")
 	}
 	*allow = append(*allow, job.ours()...)
+	if job.inOurArea() {
+		*deny = append(*deny, "Read(//**/*.pdf)") // the relay refuses them, and then the whole run would end
+	}
 
 	s.Sandbox = sandbox{
 		Enabled: true, FailIfUnavailable: true, ExcludedCommands: []string{},

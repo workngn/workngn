@@ -4,6 +4,7 @@ package runner
 
 import (
 	"bufio"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -71,7 +72,7 @@ func pretendClaude() {
 		earlier, _ := os.ReadFile("task.txt")
 		os.WriteFile("task.txt", []byte(asked.Message.Content), 0o600)
 		// Like the real one, it keeps its sessions, and counts what the earlier runs of one have cost.
-		memory := filepath.Join(os.Getenv("HOME"), ".claude", "projects", "pretend")
+		memory := filepath.Join(cmp.Or(os.Getenv("CLAUDE_CONFIG_DIR"), filepath.Join(os.Getenv("HOME"), ".claude")), "projects", "pretend")
 		if slices.Contains(os.Args, "--resume") {
 			option = "--resume"
 			earlier, err := os.ReadFile(filepath.Join(memory, after(option)+".jsonl"))
@@ -113,8 +114,9 @@ func pretendClaude() {
 	out.Encode(map[string]any{
 		"type": "system", "subtype": "init", "cwd": folder, "session_id": after(option),
 		"tools": tools, "mcp_servers": servers, "skills": []any{}, "plugins": []any{},
-		"model": "pretend-1", "permissionMode": after("--permission-mode"), "apiKeySource": "none",
-		"claude_code_version": "2.1.400", "sandbox_enabled": true, "additional_directories": []any{},
+		"model": "pretend-1", "permissionMode": after("--permission-mode"), "apiKeySource": map[bool]string{true: "ANTHROPIC_API_KEY", false: "none"}[os.Getenv("ANTHROPIC_API_KEY") != ""],
+		"claude_code_version": "2.1.400", "sandbox_enabled": os.Getenv("ANTHROPIC_BASE_URL") == "", // off in our area
+		"additional_directories": []any{},
 	})
 	out.Encode(map[string]any{"type": "result", "subtype": "success", "is_error": false, "num_turns": 1, "total_cost_usd": spent, "result": said})
 	in.ReadBytes('\n')

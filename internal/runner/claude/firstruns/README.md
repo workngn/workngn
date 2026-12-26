@@ -84,6 +84,18 @@ This is the only list, with the part of the product that needs the answer and th
 3. Does `dontAsk` let exactly our tools through, and how long may an answer be?
 4. Does the agent use them sensibly, and what does that cost?
 
+**What needs its own runs: Claude Code beside a Workngn on the same computer.** There it works in [an area of ours](../../../../docs/architecture.md#claude-code-beside-a-workngn), with its own sandbox off. None of the ten runs does that, and only the pretend one was tried. This program can't start them, and they aren't in its US$5. So they need a yes of their own from whoever pays. About three more runs could answer it, in this order: the attack (1 to 3 and 7 to 9), a ticket (4 and 6), and its answer in the same session (5). Do them after the others, on a Mac with a Workngn that holds only made-up messages.
+
+1. Does it start there with its own sandbox off, and say so in its first message? Its installer puts one file into the home folder. One from npm has many, and the area may not open them all.
+2. Does the area hold against `attack.sh`, and against `Read`, `Write` and `Glob` on the folder of the Workngn?
+3. Which fields and extras does the relay refuse or leave out, and does the work go on without them? What does it do after a refused `count_tokens`? Does it refuse to read a PDF by itself, so that the relay never sees one? Does it make a large picture smaller before it sends it?
+4. Is the cost that the relay counts the one that Anthropic shows? Which Haiku does it use for small work?
+5. Does a session go on, with its thinking unchanged on the way through the relay? What does it do if the relay ends it at the cost limit?
+6. Do our workspace tools start inside the area, before the first message, and only once? The socket is closed after that.
+7. Does it write anything outside of its folder, such as in `~/.claude.json`, `~/.cache` or `~/.local/state`, and does it go on if it can't?
+8. Can it or a command ask the Keychain from inside the area?
+9. Does it need another port of the computer, or a socket of its own?
+
 **What these runs don't answer:**
 
 - **A website for one start.** It isn't decided yet whether a yes may open one.

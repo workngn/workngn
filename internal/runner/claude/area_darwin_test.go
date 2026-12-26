@@ -191,7 +191,7 @@ func TestBesideStart(t *testing.T) {
 		}
 	}
 	text, _ = os.ReadFile(filepath.Join(one, "settings", "settings.json"))
-	if !strings.Contains(string(text), `"enabled": false`) || !strings.Contains(string(text), "Read(/"+one[:len(one)-len(job.Session)-1]+"/**)") {
+	if !strings.Contains(string(text), `"enabled": false`) || !strings.Contains(string(text), `"Read(//**/*.pdf)"`) || !strings.Contains(string(text), "Read(/"+one[:len(one)-len(job.Session)-1]+"/**)") {
 		t.Errorf("%s", text)
 	}
 	text, _ = os.ReadFile(filepath.Join(job.Folder, "sandbox.json"))
@@ -225,15 +225,85 @@ func TestBesideStart(t *testing.T) {
 
 func isThere(path string) bool { _, err := os.Lstat(path); return err == nil }
 
+// Only a program that was built for the real Claude Code can reach Anthropic.
+func TestBesideReachesNobody(t *testing.T) {
+	t.Parallel()
+	claude, job := besideTool(t), besideJob(t, "good")
+	claude.Address = ""
+	if claude.address() != nobody {
+		t.Fatal(claude.address())
+	}
+	if _, end := playBeside(t, claude, job); end.State != tool.Finished || end.Known() { // its request got no answer, so nobody knows the cost
+		t.Errorf("%+v", end)
+	}
+}
+
+// Somebody can delete their Workngn while a run gets ready. Then the key has no relay in front of it.
+func TestNoKeyWithoutTheArea(t *testing.T) {
+	t.Parallel()
+	claude, job := besideTool(t), besideJob(t, "good")
+	claude.home = t.TempDir()
+	if run, err := claude.Start(job); run != nil || err == nil || !strings.Contains(err.Error(), "went away") {
+		t.Errorf("it started: %v", err)
+	}
+}
+
+// If the AI service gives no answer, people read why and what helps, and not what Claude Code makes of it.
+func TestBesideSaysWhatHelps(t *testing.T) {
+	t.Parallel()
+	refuses := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(401) }))
+	t.Cleanup(refuses.Close)
+	for address, want := range map[string]string{nobody: "Check the internet connection", refuses.URL: "Save another one there"} {
+		claude := besideTool(t)
+		claude.Address = address
+		if _, end := playBeside(t, claude, besideJob(t, `result {"is_error":true,"result":"API Error: 401"}`)); end.State != tool.Failed || end.Reason != tool.WithError || !strings.Contains(end.Detail, want) {
+			t.Errorf("%s: %+v", address, end)
+		}
+	}
+}
+
+// Look says before a start whether something is missing for the area.
+func TestBesideLook(t *testing.T) {
+	t.Parallel()
+	whole := besideTool(t)
+	find := whole.Find
+	whole.Find = func(name string) (string, error) {
+		if name == "claude" {
+			return self(t), nil
+		}
+		return find(name)
+	}
+	without := func(missing string) Tool {
+		one := whole
+		one.Find = func(name string) (string, error) {
+			if name == missing {
+				return "", exec.ErrNotFound
+			}
+			return whole.Find(name)
+		}
+		return one
+	}
+	company := whole
+	company.managed = []string{whole.library}
+	for want, one := range map[tool.State][]Tool{tool.Ready: {whole}, tool.NeedsPackages: {without("srt"), without("node")}, tool.OnlyFound: {company}, tool.Missing: {without("claude")}} {
+		for _, claude := range one {
+			if found := claude.Look(t.Context()); found.State != want || (found.Version != "") != (want == tool.Ready) {
+				t.Errorf("%s: %+v", want, found)
+			}
+		}
+	}
+}
+
 func TestBesideRefuses(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func(*Tool, *tool.Job){
-		"no key":             func(_ *Tool, job *tool.Job) { job.APIKey = nil },
-		"an empty key":       func(_ *Tool, job *tool.Job) { job.APIKey = func() string { return "" } },
-		"no Sandbox Runtime": func(c *Tool, _ *tool.Job) { c.Find = func(string) (string, error) { return "", exec.ErrNotFound } },
-		"no library":         func(c *Tool, _ *tool.Job) { c.library += "-2" },
-		"a company's rules":  func(c *Tool, _ *tool.Job) { c.managed = []string{c.library} },
-		"another session":    func(_ *Tool, job *tool.Job) { job.Session = "../x" },
+		"no key":                  func(_ *Tool, job *tool.Job) { job.APIKey = nil },
+		"an empty key":            func(_ *Tool, job *tool.Job) { job.APIKey = func() string { return "" } },
+		"no Sandbox Runtime":      func(c *Tool, _ *tool.Job) { c.Find = func(string) (string, error) { return "", exec.ErrNotFound } },
+		"no library":              func(c *Tool, _ *tool.Job) { c.library += "-2" },
+		"a company's rules":       func(c *Tool, _ *tool.Job) { c.managed = []string{c.library} },
+		"a model without a price": func(_ *Tool, job *tool.Job) { job.Model = "claude-opus-99" },
+		"another session":         func(_ *Tool, job *tool.Job) { job.Session = "../x" },
 		"a library in reach": func(c *Tool, job *tool.Job) {
 			c.library = filepath.Join(job.Copy, "index.js")
 			os.WriteFile(c.library, nil, 0o600)

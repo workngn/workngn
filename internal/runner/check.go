@@ -64,7 +64,10 @@ func (r *Runner) lookForClaude(ctx context.Context) api.ToolOnComputer {
 	found := api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolUnknown, Key: r.hasKey(ctx)}
 	looked := r.claude().Look(ctx)
 	found.State, found.Version = api.ToolState(looked.State), looked.Version // the same words
-	return r.unlessBeside(found)
+	if found.State == api.ToolReady && r.besideOwn() && r.keys == nil && tool.IsReal() {
+		found.State, found.Version = api.ToolFound, "" // it needs a key there, and this version can't keep one
+	}
+	return found
 }
 
 func (r *Runner) lookForCodex(ctx context.Context) api.ToolOnComputer {
@@ -86,10 +89,24 @@ func (r *Runner) unlessBeside(one api.ToolOnComputer) api.ToolOnComputer {
 
 // cantUse is why a tool that is there can't be used.
 func (r *Runner) cantUse(name api.CodingTool) string {
-	if slices.Contains(r.codingTools(), name) && name != api.ToolOpenCode && r.besideOwn() {
+	if name == api.ToolClaude && tool.IsReal() && r.besideOwn() {
+		if r.keys == nil {
+			return "Agents can't use Claude Code yet, because " + errNoPlace.text + "."
+		}
+		return "Agents can't use Claude Code on this computer, because it has a Workngn of its own, and your company has settings for Claude Code that would count more than ours."
+	}
+	if slices.Contains(r.codingTools(), name) && !besideOwnToo(name) && r.besideOwn() {
 		return "Agents can't use " + titleOf(name) + " on this computer yet, because it has a Workngn of its own, and nothing would keep " + titleOf(name) + " away from its messages."
 	}
 	return "This version can't use " + titleOf(name) + " yet."
+}
+
+// morePrograms is what Claude Code needs besides itself.
+func (r *Runner) morePrograms() string {
+	if r.besideOwn() {
+		return claude.MorePrograms
+	}
+	return "Agents need the system packages bubblewrap and socat."
 }
 
 // lookForOpenCode says that it's ready only if there is also somebody who answers it.
@@ -140,7 +157,9 @@ func (r *Runner) codex() tool.Tool {
 
 func (r *Runner) codexFolder() string { return filepath.Join(r.store.folder, "codex") }
 
-func (r *Runner) claude() tool.Tool { return claude.Tool{Helper: r.Helper, Find: r.find} }
+func (r *Runner) claude() tool.Tool {
+	return claude.Tool{Helper: r.Helper, Find: r.find, Home: filepath.Join(r.store.folder, "claude")}
+}
 
 // onlyFind says if a tool is there that we can't work with yet. We don't start it, not even for its version.
 func (r *Runner) onlyFind(name api.CodingTool) api.ToolOnComputer {
@@ -181,7 +200,7 @@ func (r *Runner) whatToDo(found api.RunnerTools) (all []string) {
 	case api.ToolTooOld:
 		all = append(all, "Claude Code "+one.Version+" is too old. Update it to "+claude.OldestVersion+" or newer, then check again.")
 	case api.ToolNeedsPackages:
-		all = append(all, "Agents need the system packages bubblewrap and socat. Install them, then check again.")
+		all = append(all, r.morePrograms()+" Install them, then check again.")
 	case api.ToolFound: // checking again never helps
 		all = append(all, r.cantUse(api.ToolClaude))
 	case api.ToolUnsupported:

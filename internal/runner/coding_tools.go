@@ -166,7 +166,7 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 	case api.ToolTooOld:
 		return title + " " + one.Version + " is too old. Update it."
 	case api.ToolNeedsPackages:
-		return "Agents need the system packages bubblewrap and socat."
+		return r.morePrograms()
 	case api.ToolUnsupported:
 		return "Agents can't work on this system yet, only on macOS and Linux."
 	case api.ToolFound:

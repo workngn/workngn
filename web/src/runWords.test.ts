@@ -201,7 +201,12 @@ test("a run that ended badly says why", () => {
       [],
     ),
   ).toBe("The disk is full");
-  expect(runWords(failed, agent, "PAY-1", "me", [])).toBe("We don't know why.");
+  expect(runWords(failed, agent, "PAY-1", "me", [])).toContain(
+    "The program on its computer says why",
+  );
+  expect(
+    runWords({ ...failed, reason: "no-key" }, agent, "PAY-1", "me", []),
+  ).toContain("no API key for Claude Code");
   expect(
     runWords({ ...failed, reason: "own-workngn" }, agent, "PAY-1", "me", []),
   ).toContain("its computer has a Workngn of its own");

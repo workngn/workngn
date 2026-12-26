@@ -28,9 +28,10 @@ type Tool struct {
 	Helper []string                          // as in tool.Job
 	Find   func(name string) (string, error) // finds a program, and returns exec.ErrNotFound if it isn't there
 	// Home is a folder of ours for the sessions beside a Workngn on this computer, see beside.go. Without it, Claude Code
-	// doesn't start there. Nothing sets it yet.
+	// doesn't start there.
 	Home string
-	// Address is where Anthropic answers. Empty means the real one, and only a test uses another.
+	// Address is where Anthropic answers. Empty means the real one, or nobody if this program may start only a
+	// pretend Claude Code. Only a test uses another.
 	Address string
 
 	home    string   // the person's. Empty means the real one
@@ -71,7 +72,7 @@ func (t Tool) Look(ctx context.Context) tool.Found {
 	version, err := ready(ctx, t.Helper, path)
 	switch {
 	case err == nil:
-		return tool.Found{State: tool.Ready, Version: version}
+		return t.lookBeside(ctx, version)
 	case errors.Is(err, errTooOld):
 		return tool.Found{State: tool.TooOld, Version: version}
 	case errors.Is(err, errNeedsPackages):
@@ -173,6 +174,10 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 		return nil, err
 	} else if local != nil {
 		return t.startBeside(home, *local, asked)
+	}
+	// The runner has a key only for our area, whose relay keeps it. Without the area, commands could read it.
+	if t.Home != "" && asked.APIKey != nil {
+		return nil, errors.New("the Workngn on this computer went away just now. Start the agent again")
 	}
 	job := work{Job: asked}
 	if err := job.check(home); err != nil {

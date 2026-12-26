@@ -1,7 +1,6 @@
 package claude
 
 import (
-	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,8 +11,10 @@ import (
 	"path/filepath"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	"workbench/internal/prices"
 	"workbench/internal/runner/area"
 	"workbench/internal/runner/relay"
 	"workbench/internal/runner/srt"
@@ -27,6 +28,45 @@ import (
 // Its key stays outside. It reaches Anthropic only through our relay, which counts the cost too.
 
 const anthropic = "https://api.anthropic.com"
+
+// nobody answers there, so a program for tests can't reach Anthropic, not even by mistake.
+const nobody = "http://127.0.0.1:1"
+
+// MorePrograms is what people read if something for our area is missing.
+const MorePrograms = "Beside a Workngn on this same computer, Claude Code also needs Node and the program Sandbox Runtime, version " + srt.Version + "."
+
+func (t Tool) address() string {
+	switch {
+	case t.Address != "":
+		return t.Address
+	case tool.IsReal():
+		return anthropic
+	}
+	return nobody
+}
+
+// lookBeside says if a Claude Code that works can also start beside a Workngn on this computer, if there is one.
+func (t Tool) lookBeside(ctx context.Context, version string) tool.Found {
+	home, err := t.person()
+	if err != nil {
+		return tool.Found{State: tool.Unclear}
+	}
+	local, err := t.beside(home)
+	if err != nil {
+		return tool.Found{State: tool.Unclear}
+	}
+	if local != nil {
+		if slices.ContainsFunc(t.theirSettings(home), something) {
+			return tool.Found{State: tool.OnlyFound}
+		}
+		if _, err := t.programs(ctx); errors.Is(err, errNoSandbox) {
+			return tool.Found{State: tool.NeedsPackages}
+		} else if err != nil {
+			return tool.Found{State: tool.Unclear}
+		}
+	}
+	return tool.Found{State: tool.Ready, Version: version}
+}
 
 // folders are ours. all has one folder for each session, and one is that of this session. Both are empty if there is
 // no area of ours around the run.
@@ -85,7 +125,7 @@ func something(path string) bool {
 
 var (
 	errNoSandbox = errors.New("beside a Workngn on this same computer, Claude Code needs the program Sandbox Runtime, version " + srt.Version)
-	errNoKey     = errors.New("beside a Workngn on this same computer, Claude Code needs an API key of yours. It can't use your sign-in there")
+	errNoKey     = errors.New("beside a Workngn on this same computer, Claude Code needs an API key")
 )
 
 // programs are what the area needs. No agent may be able to change them.
@@ -126,7 +166,10 @@ func (t Tool) startBeside(home string, local area.Local, asked tool.Job) (_ tool
 	if slices.ContainsFunc(t.theirSettings(home), something) {
 		return nil, errors.New("this computer has settings of a company for Claude Code, and they would count more than ours")
 	}
-	service, err := relay.ForClaude(cmp.Or(t.Address, anthropic)+"/v1", asked.Model)
+	if _, known := prices.Listed(prices.Anthropic, asked.Model, time.Now()); !known && strings.HasPrefix(asked.Model, "claude-") {
+		return nil, errors.New("nobody knows what the model " + tool.Short(asked.Model) + " costs, so its limit would be empty. Choose another one for the agent")
+	}
+	service, err := relay.ForClaude(t.address()+"/v1", asked.Model)
 	if err != nil {
 		return nil, err
 	}
@@ -311,6 +354,9 @@ func (l language) follow(to *tool.Working) (settle func(seen *tool.Seen, good bo
 			seen.Ended, seen.Why, seen.Result = true, tool.WithError, "The runner's connection between Claude Code and the AI service broke."
 		}
 		l.relay.Close(wait)
+		if problem := l.relay.Problem(); problem != "" && seen.Ended && seen.Wrong == "" && !good && seen.Why != tool.CostLimit {
+			seen.Why, seen.Result = tool.WithError, problem // Claude Code would only name a number, or say that it isn't signed in
+		}
 		cost, known, answered := l.relay.Sum()
 		seen.Cost, seen.Spent, seen.How, seen.Worked = cost, cost, tool.Unknown, seen.Worked || answered
 		if known {
