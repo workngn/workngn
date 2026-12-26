@@ -18,7 +18,7 @@ const edit = (person: Person) => person.button("Edit title and description");
 const lines = (person: Person) =>
   person.page.locator("details", { hasText: "History" }).getByRole("listitem");
 const conflict = (person: Person) =>
-  person.page.getByText("Someone else changed the description");
+  person.page.getByText("The description changed");
 
 /** Ana and Bo both look at the ticket PAY-1. */
 async function openTicket(ana: Person, bo: Person) {

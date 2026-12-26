@@ -74,6 +74,7 @@ export function useNotices(props: Props) {
       wait: () => new Promise((resolve) => setTimeout(resolve, pause)),
     });
     const unsubscribe = live.subscribe((news) => {
+      if (news.kind === "stale") choice = undefined;
       if (news.kind !== "state") return;
       choice = readChoice(news.state) ?? choice;
       const state = readInbox(news.state);

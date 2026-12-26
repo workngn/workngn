@@ -127,8 +127,23 @@ export function createTeller(ways: Ways) {
     if (mine.length === 0) return;
     // Someone may have lost a channel or signed out, or a message changed. So the server is asked
     // once more, and nothing else happens between its answer and the notification.
-    const last = [...mine, ...Array.from(onScreen.values()).flat()].sort()[0];
-    const rows = await listNow(last);
+    let rows: InboxItem[] = [];
+    let failures = 0;
+    while (!stopped && failures < mostAttempts) {
+      const mark = wanted;
+      const shown = Array.from(onScreen.values()).flat();
+      const [last] = [...mine, ...shown].sort();
+      const page = await listDownTo(ways.list, last);
+      // Another device may have cleared the item while this reply was in flight. That isn't a failure:
+      // in a busy hour, the notification would be lost.
+      if (mark !== wanted) continue;
+      if (page.ok) {
+        rows = newsIn(page.rows);
+        break;
+      }
+      failures++;
+      await ways.wait();
+    }
     if (stopped || !ways.isWanted()) return;
     const still = rows
       .filter((item) => mine.includes(item.id) && !ways.isLookedAt(item))
@@ -152,15 +167,6 @@ export function createTeller(ways: Ways) {
     }
     for (const item of still)
       if (!group.includes(item)) show(ways.noticeFor(item), [item.id]);
-  }
-
-  async function listNow(last: string | undefined): Promise<InboxItem[]> {
-    for (let attempt = 0; attempt < mostAttempts && !stopped; attempt++) {
-      const page = await listDownTo(ways.list, last);
-      if (page.ok) return newsIn(page.rows);
-      await ways.wait();
-    }
-    return [];
   }
 
   function show(notice: Notice, ids: string[]) {

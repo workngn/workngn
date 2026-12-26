@@ -151,11 +151,14 @@ export function InboxPage(props: Props & Pick<Tickets, "myRuns">) {
   useEffect(() => {
     if (loaded.current === mark) return;
     loaded.current = mark;
-    reload();
+    if (mark !== undefined) reload();
   }, [mark, reload]);
   useEffect(
     () =>
       live.subscribe((news) => {
+        // Keep the rows in place, but drop the old “Show … new” count.
+        if (news.kind === "stale")
+          change((old) => (old?.ok ? { ...old, latest: undefined } : old));
         // Ticket titles and departure counts can change.
         if (
           ["reload", "tickets", "channels", "agents", "members"].includes(

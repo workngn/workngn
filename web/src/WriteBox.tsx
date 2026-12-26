@@ -59,6 +59,8 @@ type Props = {
 export function WriteBox(props: Props) {
   const { place, label, outbox, alsoLabel, atOnce } = props;
   const draft = outbox.draft(place);
+  // Said when somebody comes back to a draft, and not while they write it.
+  const [found, setFound] = useState(!!draft?.text);
   const also = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: only when it appears
@@ -146,6 +148,7 @@ export function WriteBox(props: Props) {
     box.current.value = "";
     naming.clear();
     keep();
+    setFound(false);
     box.current.focus();
     setProblem("");
   }
@@ -218,6 +221,7 @@ export function WriteBox(props: Props) {
       {naming.line}
       {naming.projectChoice}
       {naming.question(() => send(true))}
+      {found && <p className="told quiet">This draft is only in this tab.</p>}
       {alsoLabel && (
         <label className="also">
           <input

@@ -974,3 +974,39 @@ test("Bo reads in the channel's thread what Claude asks, and what Ana answered",
   await expect(asked).toContainText("Ana answered. “The older one”");
   await fits(bo);
 });
+
+test("a phone answer stays beside the laptop draft when the run ends", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await startTeam(open);
+  const laptop = newRunner();
+  laptop.letAgentAsk();
+  await startClaude(ana, laptop);
+  await expect(card(ana)).toBeVisible(slowStart);
+  await card(ana).getByRole("radio", { name: "Another answer" }).check();
+  await card(ana).getByRole("textbox").fill("Keep both");
+  const phone = await open("Ana", { phone: true });
+  await phone.signIn("a few random words");
+  await phone.page.goto(ana.page.url());
+  let answers = 0;
+  for (const device of [ana, phone]) {
+    device.page.on("request", (request) => {
+      if (/\/runs\/[^/]+\/answer$/.test(request.url())) answers++;
+    });
+  }
+  await card(phone).getByRole("radio", { name: "The older one" }).check();
+  await phone.button("Answer Claude").click();
+  await expect(card(ana)).toHaveCount(0);
+  await expect(main(ana)).toContainText("Ana answered: The older one");
+  await expect(main(ana)).toContainText("“Keep both”");
+  laptop.letAgentFinish();
+  await expect(main(ana)).toContainText(
+    "It says that it has finished.",
+    slowStart,
+  );
+  await expect(main(ana)).toContainText("Ana answered: The older one");
+  await expect(ana.button("Copy the text")).toBeVisible();
+  await expect(ana.button("Answer Claude")).toHaveCount(0);
+  expect(answers).toBe(1);
+});

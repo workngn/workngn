@@ -592,7 +592,7 @@ function EditTexts(props: TextsProps & { onClose: (saved?: boolean) => void }) {
       <h2>Edit title and description</h2>
       {otherTitle && (
         <Meanwhile
-          says="Someone else changed the title while you were writing."
+          says="The title changed while you were writing."
           onMine={() => decideTitle(() => edits.keepMyTitle(ticket))}
           onTheirs={() => decideTitle(() => edits.takeTheirTitle(ticket.id))}
         >
@@ -611,9 +611,9 @@ function EditTexts(props: TextsProps & { onClose: (saved?: boolean) => void }) {
         <Card>
           <div className="meanwhile">
             <Note kind="problem">
-              Someone else changed the description while you were writing.
-              Nothing is lost: this is the new one, and yours is below. To
-              combine them, copy what you need into yours, and keep yours.
+              The description changed while you were writing. Nothing is lost:
+              this is the new one, and yours is below. To combine them, copy
+              what you need into yours, and keep yours.
             </Note>
             <Description ticket={ticket} />
             <Buttons>

@@ -16,6 +16,7 @@ export type News =
   | { kind: "agents" } // load the agents again
   | { kind: "skills" } // load the skills again
   | { kind: "state"; state: unknown } // all of the person's own state. It replaces the one before
+  | { kind: "stale" } // hide old counts until the next personal state
   | { kind: "tools" } // load the connected tools again
   | { kind: "ai" } // load the AI services again
   | { kind: "reload" } // load everything again, because some changes were missed
@@ -59,6 +60,7 @@ export function createLive(
   let retry: ReturnType<typeof setTimeout> | undefined;
   let silence: ReturnType<typeof setTimeout> | undefined;
   let lateTimer: ReturnType<typeof setTimeout> | undefined;
+  const silent = () => Date.now() - heard >= silenceLimit;
 
   function tell(news: News) {
     for (const listener of listeners) listener(news);
@@ -70,6 +72,12 @@ export function createLive(
     tell({ kind: "late", late });
   }
 
+  function forgetState() {
+    if (!state) return;
+    state = undefined;
+    tell({ kind: "stale" });
+  }
+
   function listenFor(limit: number) {
     heard = Date.now();
     clearTimeout(silence);
@@ -77,6 +85,8 @@ export function createLive(
   }
 
   function open() {
+    // A retry timer can be the first thing to run after sleep.
+    if (silent()) forgetState();
     clearTimeout(retry);
     retry = undefined;
     ready = false;
@@ -87,6 +97,11 @@ export function createLive(
     socket = mine;
     listenFor(readyLimit);
     mine.onmessage = (event) => {
+      // A queued heartbeat can arrive before the wake event.
+      if (silent()) {
+        check();
+        return;
+      }
       listenFor(silenceLimit);
       receive(event.data);
     };
@@ -113,6 +128,7 @@ export function createLive(
   }
 
   function lose(code?: number) {
+    if (silent()) forgetState();
     connection.dispatchEvent(new Event("lost"));
     drop();
     lateTimer ??= setTimeout(() => setLate(true), lateAfter);
@@ -156,6 +172,16 @@ export function createLive(
     if (news) tell(news);
   }
 
+  function check() {
+    if (retry !== undefined) {
+      forgetState();
+      open();
+    } else if (socket && silent()) {
+      drop(); // the computer slept, and the timers with it
+      open();
+    }
+  }
+
   return {
     /** Calls the listener with all news from now on, and at once with the person's own state. */
     subscribe(
@@ -176,14 +202,7 @@ export function createLive(
       return stop;
     },
     /** Looks at the connection at once, because the person or the network is back. */
-    check() {
-      if (retry !== undefined) {
-        open();
-      } else if (socket && Date.now() - heard > silenceLimit) {
-        drop(); // the computer slept, and the timers with it
-        open();
-      }
-    },
+    check,
   };
 }
 
