@@ -58,6 +58,26 @@ test("the phone menu keeps focus while workspaces load", {
   await expect(bo.heading("Members")).toBeVisible();
 });
 
+test("Enter still opens the phone menu if the workspaces arrive just before", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { bo } = await startTeam(open);
+  const { page } = bo;
+  await page.setViewportSize({ width: 375, height: 667 });
+  const go = await hold(page, "**/api/v1/workspaces");
+  await page.reload();
+  const button = page.getByRole("button", { name: /^Menu/ });
+  await button.focus();
+  go();
+  await expect(bo.heading("# general")).toBeVisible();
+  await expect(button).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.locator(".sidebar")).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "All direct messages" }),
+  ).toBeVisible();
+});
+
 test("a slow workspace says that it loads", async ({ open }) => {
   const { bo } = await startTeam(open);
   const { page } = bo;

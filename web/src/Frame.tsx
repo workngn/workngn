@@ -46,12 +46,13 @@ export function usePhoneMenu() {
   const [menuOpen, setMenuOpen] = useState(false);
   const lastVisit = useRef(useLocation().key);
   const menuButton = useRef<HTMLButtonElement>(null);
+  const hadFocus = useRef(false); // the button, when the frame was last taken away
   const closeMenu = useCallback(() => {
     setMenuOpen(false);
     menuButton.current?.focus();
   }, []);
   useCloseWithBack(menuOpen, closeMenu);
-  return { menuOpen, setMenuOpen, closeMenu, lastVisit, menuButton };
+  return { menuOpen, setMenuOpen, closeMenu, lastVisit, menuButton, hadFocus };
 }
 
 type Props = {
@@ -137,8 +138,16 @@ export function Frame(props: Props) {
   // On a narrow screen the menu is closed, and opens over the page.
   const menuId = useId();
   const menu = useRef<HTMLElement>(null);
-  const { menuOpen, setMenuOpen, closeMenu, lastVisit, menuButton } =
+  const { menuOpen, setMenuOpen, closeMenu, lastVisit, menuButton, hadFocus } =
     props.phoneMenu;
+  // The frame is made anew when the workspaces arrive. Whoever is about to press "Menu" stays on it.
+  useLayoutEffect(() => {
+    const button = menuButton.current;
+    if (hadFocus.current) button?.focus();
+    return () => {
+      hadFocus.current = !!button && document.activeElement === button;
+    };
+  }, [menuButton, hadFocus]);
   const open = useMatch("/w/:workspaceId/*")?.params.workspaceId;
   const workspace = workspaces.find((one) => one.id === open);
   const workspaceName = workspaces.length > 1 ? workspace?.name : undefined;
