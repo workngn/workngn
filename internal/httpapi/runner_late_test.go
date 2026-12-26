@@ -15,6 +15,7 @@ import (
 	"workbench/internal/accounts"
 	"workbench/internal/api"
 	"workbench/internal/computers"
+	"workbench/internal/events"
 )
 
 // The browser goes away at the worst moment: the database is already saving the change, and goes
@@ -102,12 +103,22 @@ func TestABeatChecksTheKey(t *testing.T) {
 // Its connection may still be open for a moment. The list must not call it online.
 func TestTheListNeverShowsADisconnectedComputerOnline(t *testing.T) {
 	t.Parallel()
-	ana, _, acme, _ := twoInAcmeWith(t, time.Minute)
+	var machines *computers.Service
+	ana, _, acme, _ := twoInAcmeWith(t, time.Minute, func(s *server) {
+		machines = s.computers
+		// GoOnline queues a signal that serveRunner checks after sending Welcome.
+		// Give this runner a separate log so that signal can't close the connection.
+		s.events = events.New(s.db.(*pgxpool.Pool))
+		t.Cleanup(s.events.Stop)
+	})
 	computer := ana.connected(acme)
 	open := computer.online(hello)
 	ana.exec("UPDATE computers SET disconnected_at = now()")
 	if one := ana.computers(acme)[0]; one.Status != api.ComputerStatusDisconnected {
 		t.Errorf("%+v", one)
+	}
+	if !machines.IsOpen(computer.id) {
+		t.Error("the server already removed the connection")
 	}
 	computer.stillOnline(open)
 }
