@@ -93,7 +93,8 @@ type Service struct {
 	db      *pgxpool.Pool
 	log     *events.Log
 	rights  Rights
-	started time.Time
+	started time.Time // or when it woke up, see wake
+	checked time.Time // the last time that Check began, by the clock on the wall
 	// silence is how long a computer can be quiet before its run counts as interrupted. The runner
 	// gives up a minute earlier, so the old agent has ended before anyone can start a new one.
 	silence time.Duration

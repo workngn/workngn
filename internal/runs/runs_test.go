@@ -602,6 +602,33 @@ func TestHearingKeepsItAlive(t *testing.T) {
 	w.expect(run, Interrupted, ConnectionLost)
 }
 
+// Server and runner sleep on the same laptop, and the server looks first when it wakes up.
+func TestAServerThatSlept(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	run := w.working()
+	w.check()
+	sleep := func() {
+		w.quiet(run, 60)
+		w.runs.checked = w.runs.checked.Add(-time.Hour)
+	}
+	sleep()
+	w.check()
+	w.check()
+	w.expect(run, Working, "")
+	if stop, _, err := w.hear(w.laptop, run.ID); err != nil || len(stop) > 0 {
+		t.Errorf("the agent can't go on: %v, %v", stop, err)
+	}
+
+	// This time, the computer doesn't come back.
+	sleep()
+	w.check()
+	w.expect(run, Working, "")
+	w.runs.started = w.runs.started.Add(-7 * time.Minute)
+	w.check()
+	w.expect(run, Interrupted, ConnectionLost)
+}
+
 func TestLostRights(t *testing.T) {
 	t.Parallel()
 	for name, test := range map[string]struct {
