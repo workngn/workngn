@@ -24,6 +24,10 @@ Open the menu, choose your name at the bottom and select "Change name". Enter yo
 
 Old notices like "Ana added Bo.", inbox entries and what agents received in earlier runs keep your old name.
 
+## Change your email address or password
+
+Open the menu, choose your name at the bottom and select "Change email or password". You need your current password for both. A new password signs you out on every other device. [Security and privacy](/docs/security/) says more.
+
 ## Delete your account
 
 Open the menu, choose your name at the bottom and select "Delete account". The page says what is deleted and what stays, and asks for your password. It can't be undone.

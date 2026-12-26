@@ -26,7 +26,7 @@ async function createProject(
   await expect(
     person.page.getByLabel("Home channel"),
   ).toHaveAccessibleDescription(
-    /Each ticket you create on the board starts a conversation in the home channel/,
+    /Each ticket you create in the project starts a conversation in the home channel/,
   );
   await person.page.getByLabel("Home channel").selectOption(home);
   await person.button("Create project").click();

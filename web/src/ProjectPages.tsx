@@ -249,7 +249,7 @@ function CreateProject(
       />
       <ChoiceField
         label="Home channel"
-        hint="Everyone who can see this channel can see the project. Each ticket you create on the board starts a conversation in the home channel. The home channel can't change later."
+        hint="Everyone who can see this channel can see the project. Each ticket you create in the project starts a conversation in the home channel. The home channel can't change later."
         value={home}
         disabled={busy}
         onChange={(event) => {

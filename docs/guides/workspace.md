@@ -1,7 +1,7 @@
 ---
 
 title: Run a workspace
-summary: Leave a workspace. For owners: invite people, choose owners, remove people and rename the workspace.
+summary: Leave a workspace. For owners: invite people, choose owners, remove people and rename, export or delete the workspace.
 group: workspace
 order: 8
 ---
@@ -55,3 +55,9 @@ Like everyone else, owners can see only the private channels they belong to.
 ## Export
 
 In "Workspace settings", under "Export", choose "Download export" for a zip file with the public channels, their tickets and files, and the list of members. [Export a workspace](/docs/export/) says what is in it and what isn't.
+
+## Delete the workspace, or bring it back
+
+In "Workspace settings", under "Delete this workspace", choose "Delete workspace". Type the workspace's name and your password. It closes for everyone at once, and agents stop working.
+
+For 30 days, any owner can bring it back with its people, messages, tickets and files. Choose "All workspaces" in the menu, and then "Bring back" under "Deleted workspaces". Computers have to be connected again, invite links made again, and keys and secrets entered again. After 30 days, the workspace is deleted for good.
