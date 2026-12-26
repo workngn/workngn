@@ -479,6 +479,15 @@ func writeProblem(w http.ResponseWriter, err error) {
 		if out, ok := w.(requestWriter); ok && out.change {
 			message = "The server had a problem. Your change may not be saved. Check it, then try again."
 		}
+		if diskIsFull(err) {
+			message = "The server's disk is full, so nothing can be saved. Ask its administrator to make space, then try again."
+		}
 		reply(http.StatusInternalServerError, api.ServerError, message)
 	}
+}
+
+// diskIsFull also knows how Postgres says it. What is saved can still be read then.
+func diskIsFull(err error) bool {
+	refused, ok := errors.AsType[*pgconn.PgError](err)
+	return errors.Is(err, syscall.ENOSPC) || ok && refused.Code == "53100"
 }

@@ -44,12 +44,15 @@ import (
 )
 
 const (
-	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key\n" +
+	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key|local POSTGRES-FOLDER\n" +
 		"  server backup > backup.tar\n  server restore < backup.tar"
 	newKey      = "new-secrets-key"
 	headerLimit = 10 * time.Second // for a visitor to send the start of a request
 	bodyLimit   = 30 * time.Second // to send all of it. Nobody can hold a request open for ever
 )
+
+// arguments says how many words a command needs after its name. All others need none.
+var arguments = map[string]int{"reset-link": 1, "local": 1}
 
 var stopLimit = 10 * time.Second // to finish everything when stopping. A test shortens it
 
@@ -70,11 +73,18 @@ func main() {
 
 // run does the work and returns the exit code: 0 for success, 1 for a failure, 2 for wrong use.
 func run(ctx context.Context, args []string, lookup func(string) (string, bool), out io.Writer) int {
-	if len(args) == 0 || (args[0] == "reset-link" && len(args) != 2) || (args[0] != "reset-link" && len(args) != 1) {
+	if len(args) == 0 || len(args) != 1+arguments[args[0]] {
 		fmt.Fprintln(out, usage)
 		return 2
 	}
 	var command func(context.Context, config.Config, io.Writer) error
+	fail := func(err error) int {
+		if err == nil {
+			return 0
+		}
+		fmt.Fprintln(out, "error:", err)
+		return 1
+	}
 	switch args[0] {
 	case "migrate":
 		command = migrate
@@ -85,11 +95,9 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	case "restore":
 		command = restore
 	case "check-backup": // it needs no settings
-		if err := checkBackup(out); err != nil {
-			fmt.Fprintln(out, "error:", err)
-			return 1
-		}
-		return 0
+		return fail(checkBackup(out))
+	case "local": // it makes its own settings
+		return fail(onThisComputer(ctx, args[1], out))
 	case newKey:
 		fmt.Fprintln(out, secrets.NewKey().Reveal()) // it needs no settings
 		return 0
@@ -108,11 +116,7 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 	if err == nil {
 		err = command(ctx, settings, out)
 	}
-	if err != nil {
-		fmt.Fprintln(out, "error:", err)
-		return 1
-	}
-	return 0
+	return fail(err)
 }
 
 func migrate(ctx context.Context, settings config.Config, out io.Writer) error {
@@ -226,15 +230,6 @@ func openFolder(settings config.Config) (*files.Folder, error) {
 }
 
 func serve(ctx context.Context, settings config.Config, out io.Writer) error {
-	folder, err := openFolder(settings)
-	if err != nil {
-		return err
-	}
-	if folder != nil {
-		if err := folder.CheckWritable(); err != nil {
-			return err
-		}
-	}
 	listener, err := net.Listen("tcp", settings.ListenAddr)
 	if op, ok := errors.AsType[*net.OpError](err); ok && errors.Is(err, syscall.EADDRINUSE) {
 		return fmt.Errorf("LISTEN_ADDR %s is already in use. Choose another port, like 127.0.0.1:8081", op.Addr)
@@ -246,7 +241,21 @@ func serve(ctx context.Context, settings config.Config, out io.Writer) error {
 		}
 		return fmt.Errorf("can't listen on LISTEN_ADDR: %s. Use an address of this computer, like 127.0.0.1:8080", reason)
 	}
+	return serveOn(ctx, listener, settings, out)
+}
+
+// serveOn also closes the listener.
+func serveOn(ctx context.Context, listener net.Listener, settings config.Config, out io.Writer) error {
 	defer listener.Close()
+	folder, err := openFolder(settings)
+	if err != nil {
+		return err
+	}
+	if folder != nil {
+		if err := folder.CheckWritable(); err != nil {
+			return err
+		}
+	}
 
 	pool, err := database.Open(ctx, settings.DatabaseURL)
 	if err != nil {
