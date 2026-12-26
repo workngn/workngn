@@ -72,7 +72,7 @@ import { useAssignees } from "./TicketMore";
 import { TicketRuns, useAgentList, useComputers } from "./TicketRuns";
 import { TicketSuggestions } from "./TicketSuggestions";
 import type { TicketEdits } from "./ticketEdits";
-import { isFiltered, listRows } from "./ticketFilter";
+import { isFiltered, listRows, matches } from "./ticketFilter";
 import type { TicketLinks } from "./ticketLinks";
 import { step, type TicketOrder } from "./ticketOrder";
 import {
@@ -286,6 +286,8 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
   );
   function leftList(id: string) {
     const ticket = tickets.find((one) => one.id === id);
+    if (ticket && !matches(ticket, { ...filter, status: "" }))
+      return setNotice(`Your filters hide ${nameOf(project, ticket)}.`);
     setNotice(
       ticket
         ? `${nameOf(project, ticket)} is in ${statusWords[ticket.status]} and no longer appears in this list.`
