@@ -52,7 +52,7 @@ test("Bo sees what his agent still needs, step by step, and Ana only that someth
   await expect(next(bo)).toContainText("Bring the computer online");
   await expect(main(ana)).toContainText(waiting);
   await expect(steps(ana)).toHaveCount(0);
-  await expect(next(bo)).toContainText("workbench-runner run");
+  await expect(next(bo)).toContainText("workngn-runner run");
   runner.installClaude("pretend");
   await runner.run();
   await expect(next(bo)).toContainText("Approve a folder", { timeout: 20_000 });

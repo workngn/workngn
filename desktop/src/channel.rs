@@ -25,7 +25,7 @@ pub const APART: &str = of("", "", "", NAME);
 /// The first part of its links. The system opens each kind with its own app.
 pub const LINK: &str = of("workngn", "workngn-beta", "workngn-canary", "workngn-pull");
 /// The program that connects this computer. On Linux, two packages can't bring a file with the same name.
-pub const RUNNER: &str = of("workbench-runner", "workbench-runner-beta", "workbench-runner-canary", "workbench-runner-pull");
+pub const RUNNER: &str = of("workngn-runner", "workngn-runner-beta", "workngn-runner-canary", "workngn-runner-pull");
 /// The server for one person on this computer, see local.rs.
 pub const SERVER: &str = of("workngn-server", "workngn-server-beta", "workngn-server-canary", "workngn-server-pull");
 /// The first part of the files that update it.

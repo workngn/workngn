@@ -61,7 +61,7 @@ test("the same with OpenCode, and a model on the person's own computer", async (
       timeout: 20_000,
     });
     expect(await laptop.command("check")).toContain(
-      "Found OpenCode. Choose an AI service for it: workbench-runner opencode <address> <model>",
+      "Found OpenCode. Choose an AI service for it: workngn-runner opencode <address> <model>",
     );
     expect(
       await laptop.command("opencode", model.address, "coder:7b"),
@@ -142,7 +142,7 @@ async function wholeTicket(
   await ana.button("Start Rex").click();
   const work = ana.page.getByRole("region", { name: "Work by agents" });
   // The computer's owner hasn't allowed this tool, so nothing starts.
-  await expect(work).toContainText("workbench-runner rules PAY --change");
+  await expect(work).toContainText("workngn-runner rules PAY --change");
   await laptop.allowOther("PAY");
   await ana.button("Retry with Rex").click();
   await ana.button("Start Rex").click();

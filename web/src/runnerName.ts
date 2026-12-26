@@ -1,18 +1,18 @@
 import type { Computer } from "./computers";
 
 const names = [
-  { app: "Workngn", channel: undefined, program: "workbench-runner" },
-  { app: "Workngn Beta", channel: "beta", program: "workbench-runner-beta" },
+  { app: "Workngn", channel: undefined, program: "workngn-runner" },
+  { app: "Workngn Beta", channel: "beta", program: "workngn-runner-beta" },
   {
     app: "Workngn Canary",
     channel: "canary",
-    program: "workbench-runner-canary",
+    program: "workngn-runner-canary",
   },
   // The test build of a pull request. Nobody else has it, so no page offers its command.
   {
     app: "Workngn Pull Request",
     channel: "pull",
-    program: "workbench-runner-pull",
+    program: "workngn-runner-pull",
   },
 ] as const;
 

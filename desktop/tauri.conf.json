@@ -15,7 +15,7 @@
     "publisher": "Networkngn, Inc.",
     "copyright": "Copyright © 2026 Networkngn, Inc.",
     "targets": ["app"],
-    "externalBin": ["programs/real/workbench-runner"],
+    "externalBin": ["programs/real/workngn-runner"],
     "resources": { "../LICENSE": "LICENSE.txt", "programs/LICENSES-OF-OTHERS.txt": "LICENSES-OF-OTHERS.txt" },
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "macOS": { "minimumSystemVersion": "14.0", "signingIdentity": "-" }

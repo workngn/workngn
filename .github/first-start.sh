@@ -12,7 +12,7 @@ work=$(mktemp -d)
 mark="0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)"
 if [[ $1 == *.tar.gz ]]; then # the runner without the app. This Mac asks Apple about it, so it needs the internet
   tar -xzf "$1" -C "$work"
-  runner=$(echo "$work"/workngn-runner-*/workbench-runner)
+  runner=$(echo "$work"/workngn-runner-*/workngn-runner)
   xattr -w com.apple.quarantine "$mark" "$runner"
   echo "The runner says: $(perl -e 'alarm 60; exec @ARGV' "$runner" version)"
   exit 0
@@ -24,7 +24,7 @@ ditto "$work"/look/*.app "$app"
 "$(dirname "$0")/../desktop/eject.sh" "$work/look"
 xattr -r -w com.apple.quarantine "$mark" "$app"
 main=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
-runners=("$app"/Contents/MacOS/workbench-runner*)
+runners=("$app"/Contents/MacOS/workngn-runner*)
 xattr -p com.apple.quarantine "$app/Contents/MacOS/$main" >/dev/null
 echo "The runner says: $(perl -e 'alarm 60; exec @ARGV' "${runners[0]}" version)"
 # With Apple's hardened runtime, Postgres loads its own libraries only if the same team has signed them. Without a real

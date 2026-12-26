@@ -28,6 +28,6 @@ test.each([
 
 test("a server without a version keeps the build instructions", () => {
   const html = instructions("");
-  expect(html).toContain("go build -o bin/workbench-runner ./cmd/runner");
+  expect(html).toContain("go build -o bin/workngn-runner ./cmd/runner");
   expect(html).not.toContain("/releases/tag/");
 });

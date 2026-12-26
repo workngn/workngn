@@ -85,13 +85,13 @@ test("a waiting run says what it waits for", () => {
   expect(
     runWords({ ...run, needsFolder: true }, agent, "PAY-1", "me", []),
   ).toBe(
-    "No folder is approved for PAY on Laptop yet, so it waits. To approve one, Bo opens “This Computer…” in the Workngn app there, or runs this: workbench-runner allow PAY <folder>",
+    "No folder is approved for PAY on Laptop yet, so it waits. To approve one, Bo opens “This Computer…” in the Workngn app there, or runs this: workngn-runner allow PAY <folder>",
   );
   const beta = [{ id: agent.computerId, channel: "beta" }] as Computer[];
   expect(
     runWords({ ...run, needsFolder: true }, agent, "PAY-1", "me", beta),
   ).toContain(
-    "in the Workngn Beta app there, or runs this: workbench-runner-beta allow PAY <folder>",
+    "in the Workngn Beta app there, or runs this: workngn-runner-beta allow PAY <folder>",
   );
 });
 
@@ -410,7 +410,7 @@ test("a run whose computer is gone says where the work is", () => {
     /because Laptop was disconnected\. This run ends after about 6 minutes/,
   );
   expect(words({ ...out, state: "interrupted" }, "needs_computer")).toMatch(
-    /because Laptop was disconnected\. .* still there.*workbench-runner copies$/,
+    /because Laptop was disconnected\. .* still there.*workngn-runner copies$/,
   );
 
   const lost = { ...works, state: "interrupted", reason: "connection-lost" };

@@ -75,10 +75,10 @@ test("Ana connects her computer, closes it, comes back and disconnects it", asyn
   await ana.page.getByText("How to get the runner").click();
   const main = ana.page.getByRole("main");
   await expect(main).toHaveText(
-    /How to get the runner[\s\S]*go build[\s\S]*workbench-runner connect/,
+    /How to get the runner[\s\S]*go build[\s\S]*workngn-runner connect/,
   );
   await expect(main).toContainText("There is no download yet.");
-  await expect(main).toContainText("go build -o bin/workbench-runner");
+  await expect(main).toContainText("go build -o bin/workngn-runner");
   await expect(main).not.toContainText("tar.gz");
   await link(ana, "See all computers").click();
 

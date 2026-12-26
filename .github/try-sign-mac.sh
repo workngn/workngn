@@ -46,7 +46,7 @@ mkdir "$work/runners"
 for processor in amd64 arm64; do
   name=workngn-runner-0.0.0-macos-$processor
   mkdir "$work/$name"
-  cp /usr/bin/true "$work/$name/workbench-runner"
+  cp /usr/bin/true "$work/$name/workngn-runner"
   for text in LICENSE LICENSES-OF-OTHERS.txt README.md; do echo "A trial." >"$work/$name/$text"; done
   COPYFILE_DISABLE=1 tar -czf "$work/runners/$name.tar.gz" -C "$work" "$name"
 done

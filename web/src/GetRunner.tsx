@@ -36,11 +36,11 @@ function Where({ version }: { version: string }) {
           Then run this in the folder with these files:
         </p>
         <pre className="computers-command">
-          <code>go build -o bin/workbench-runner ./cmd/runner</code>
+          <code>go build -o bin/workngn-runner ./cmd/runner</code>
         </pre>
         <p>
           In every command, write the full path of that new file instead of{" "}
-          <code>workbench-runner</code>.
+          <code>workngn-runner</code>.
         </p>
       </>
     );

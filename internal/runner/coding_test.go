@@ -100,7 +100,7 @@ func TestCodexNeedsAYes(t *testing.T) {
 	if _, err := w.rules(true, "main", "", "go test *", "", "", "", "", "no", "yes"); err != nil {
 		t.Fatal(err)
 	}
-	refused("workbench-runner rules APP --change", api.ToolCodex)
+	refused("workngn-runner rules APP --change", api.ToolCodex)
 	if _, err := w.rules(true, "", "", "", "", "", "", "", "yes", "yes"); err != nil {
 		t.Fatal(err)
 	}

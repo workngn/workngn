@@ -1,6 +1,6 @@
 # The Workngn runner
 
-This folder holds one program, `workbench-runner`. It connects your own computer to a Workngn workspace, so that agents can work there later. **In this version, agents can't work on tickets yet:** the runner connects the computer and lets you prepare everything, but it doesn't start Claude Code.
+This folder holds one program, `workngn-runner`. It connects your own computer to a Workngn workspace, so that agents can work there later. **In this version, agents can't work on tickets yet:** the runner connects the computer and lets you prepare everything, but it doesn't start Claude Code.
 
 It runs on macOS and Linux, and needs nothing else to connect. Choose the file that fits your computer:
 
@@ -36,24 +36,24 @@ cd workngn-runner-0.1.0-macos-arm64
 **Only on a Mac:** the first start needs the internet, because macOS asks Apple whether it has checked the runner. If the notes of this version say under "What isn't signed" that macOS refuses the runner, and a browser downloaded it, take the browser's mark away after you have checked the file. If it says "No such xattr", there was none:
 
 ```bash
-xattr -d com.apple.quarantine workbench-runner
+xattr -d com.apple.quarantine workngn-runner
 ```
 
 Then put the program where every terminal finds it. This asks for your computer's password:
 
 ```bash
 sudo mkdir -p /usr/local/bin
-sudo install -m 755 workbench-runner /usr/local/bin/workbench-runner
-workbench-runner version
+sudo install -m 755 workngn-runner /usr/local/bin/workngn-runner
+workngn-runner version
 ```
 
 The last line prints the version. Run the runner itself as yourself, never with `sudo`.
 
 ## Connect
 
-In Workngn, open "Computers" and choose "Connect a computer". The page shows the command, such as `workbench-runner connect https://chat.example.com`. The computer is online while that window stays open. After a restart, `workbench-runner run` brings it back.
+In Workngn, open "Computers" and choose "Connect a computer". The page shows the command, such as `workngn-runner connect https://chat.example.com`. The computer is online while that window stays open. After a restart, `workngn-runner run` brings it back.
 
-`workbench-runner` alone lists all commands.
+`workngn-runner` alone lists all commands.
 
 ### Keep a Linux computer online without a window
 
@@ -64,12 +64,12 @@ On a server that you reach over SSH, the runner ends when you close the window. 
 
    ```bash
    mkdir -p ~/.config/systemd/user
-   cat >~/.config/systemd/user/workbench-runner.service <<END
+   cat >~/.config/systemd/user/workngn-runner.service <<END
    [Unit]
    Description=Workngn runner
 
    [Service]
-   ExecStart=/usr/local/bin/workbench-runner run
+   ExecStart=/usr/local/bin/workngn-runner run
    Environment="PATH=$PATH"
    KillMode=mixed
    Restart=on-abnormal
@@ -80,7 +80,7 @@ On a server that you reach over SSH, the runner ends when you close the window. 
    END
    ```
 
-   The line with `PATH` tells the runner where your programs are, in the same way as `echo $PATH` shows it now. Without it, systemd gives it only a short list, and agents get the same one: they wouldn't find Claude Code or other tools in your home folder. If you install a tool in a new place later, do this step again in a new window, and then `systemctl --user daemon-reload` and `systemctl --user restart workbench-runner`.
+   The line with `PATH` tells the runner where your programs are, in the same way as `echo $PATH` shows it now. Without it, systemd gives it only a short list, and agents get the same one: they wouldn't find Claude Code or other tools in your home folder. If you install a tool in a new place later, do this step again in a new window, and then `systemctl --user daemon-reload` and `systemctl --user restart workngn-runner`.
 
 3. Let your programs run while you aren't signed in:
 
@@ -94,51 +94,51 @@ On a server that you reach over SSH, the runner ends when you close the window. 
 
    ```bash
    systemctl --user daemon-reload
-   systemctl --user enable --now workbench-runner
+   systemctl --user enable --now workngn-runner
    ```
 
 The page now shows the computer as online, also after you close the window. These commands help later:
 
 | Command | What it does |
 |---|---|
-| `systemctl --user status workbench-runner` | Say whether it runs, and show its last messages |
-| `systemctl --user restart workbench-runner` | Start it again, for example after an update. **This ends agents that are working** |
-| `systemctl --user stop workbench-runner` | Go offline until the next restart of the computer |
-| `systemctl --user disable --now workbench-runner` | Go offline, and don't start by itself any more |
+| `systemctl --user status workngn-runner` | Say whether it runs, and show its last messages |
+| `systemctl --user restart workngn-runner` | Start it again, for example after an update. **This ends agents that are working** |
+| `systemctl --user stop workngn-runner` | Go offline until the next restart of the computer |
+| `systemctl --user disable --now workngn-runner` | Go offline, and don't start by itself any more |
 
-`workbench-runner allow`, `rules` and `tools` ask you something, so run them in a window as before. The runner can stay online meanwhile. If you set `XDG_CONFIG_HOME`, systemd doesn't know it: add a line such as `Environment=XDG_CONFIG_HOME=/home/ana/settings` below `[Service]`.
+`workngn-runner allow`, `rules` and `tools` ask you something, so run them in a window as before. The runner can stay online meanwhile. If you set `XDG_CONFIG_HOME`, systemd doesn't know it: add a line such as `Environment=XDG_CONFIG_HOME=/home/ana/settings` below `[Service]`.
 
 If the computer is disconnected on the page, or goes online somewhere else with the same connection, the runner ends and stays off. `status` says why.
 
 ## Update
 
-1. In the window where the runner works, press Ctrl+C. If systemd runs it, use `systemctl --user stop workbench-runner`.
+1. In the window where the runner works, press Ctrl+C. If systemd runs it, use `systemctl --user stop workngn-runner`.
 2. Check and install the new version, as above. It takes the place of the old one.
-3. Run `workbench-runner run`, or `systemctl --user start workbench-runner`. The computer stays connected, and needs no new code.
+3. Run `workngn-runner run`, or `systemctl --user start workngn-runner`. The computer stays connected, and needs no new code.
 
 If the runner says that it and the server don't understand each other, update the older one.
 
 ## Remove
 
-1. Press Ctrl+C in the runner's window, and end the connection. If systemd runs it, first run `systemctl --user disable --now workbench-runner`, and delete `~/.config/systemd/user/workbench-runner.service`:
+1. Press Ctrl+C in the runner's window, and end the connection. If systemd runs it, first run `systemctl --user disable --now workngn-runner`, and delete `~/.config/systemd/user/workngn-runner.service`:
 
    ```bash
-   workbench-runner disconnect
+   workngn-runner disconnect
    ```
 
 2. See whether agents left copies of your projects in the folder `workbench-runs` in your home folder. Work that you still need may be in them:
 
    ```bash
-   workbench-runner copies
+   workngn-runner copies
    ```
 
 3. Delete the program:
 
    ```bash
-   sudo rm /usr/local/bin/workbench-runner
+   sudo rm /usr/local/bin/workngn-runner
    ```
 
-4. Its settings are in one folder. If you want them gone too, delete `~/Library/Application Support/workbench-runner` on a Mac, or `~/.config/workbench-runner` on Linux. The desktop app uses the same folder, so keep it if you have the app.
+4. Its settings are in one folder, which has the project's older name. If you want them gone too, delete `~/Library/Application Support/workbench-runner` on a Mac, or `~/.config/workbench-runner` on Linux. The desktop app uses the same folder, so keep it if you have the app.
 
 ## Licenses
 

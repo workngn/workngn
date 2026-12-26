@@ -28,7 +28,7 @@ echo "== Rules for addresses, colors and settings"
 ./build.sh test
 if [[ $(uname) == MINGW* ]]; then
   echo "== The runner says what it can't do here"
-  answer=$(programs/real/workbench-runner-x86_64-pc-windows-msvc.exe status --app </dev/null) || true
+  answer=$(programs/real/workngn-runner-x86_64-pc-windows-msvc.exe status --app </dev/null) || true
   echo "$answer"
   [[ $answer == *'"reason":"unsupported"'* ]] || { echo "The app wouldn't hear that agents can't work here."; exit 1; }
 else # updates are never signed on Windows

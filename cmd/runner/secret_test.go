@@ -60,7 +60,7 @@ func TestTheKeyAndTheCodeStaySecret(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	program := filepath.Join(t.TempDir(), "workbench-runner")
+	program := filepath.Join(t.TempDir(), "workngn-runner")
 	if text, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
 		t.Fatalf("%s", text)
 	}

@@ -23,13 +23,13 @@ You don't need a key yet, and this version can't save one. Never write the key i
 ## Connect a computer
 
 1. In your browser, open "Computers" in the menu and choose "Connect a computer".
-2. On your own computer, run the command that the page shows, in a terminal. It starts the program `workbench-runner` and prints a code. [The runner](/docs/runner/) says where to get it.
+2. On your own computer, run the command that the page shows, in a terminal. It starts the program `workngn-runner` and prints a code. [The runner](/docs/runner/) says where to get it.
 3. Enter the code on the page and choose "Check code". Enter only a code from your own computer, never one that somebody sent you.
 4. The page shows the computer's name and system. If it is yours, choose "Connect computer". Check your email address in the terminal before you type yes.
 
-If the page shows a command that begins with `workbench-runner-beta` or `workbench-runner-canary`, use that name in all commands of these guides.
+If the page shows a command that begins with `workngn-runner-beta` or `workngn-runner-canary`, use that name in all commands of these guides.
 
-Keep the runner's window open to stay online. Ctrl+C takes the computer offline, and `workbench-runner run` brings it back. "Computers" shows which ones are online, and whether the runner found Git and Claude Code. This version can't start Claude Code. You can also disconnect a computer. After that, it needs a new code, and you approve its folders again.
+Keep the runner's window open to stay online. Ctrl+C takes the computer offline, and `workngn-runner run` brings it back. "Computers" shows which ones are online, and whether the runner found Git and Claude Code. This version can't start Claude Code. You can also disconnect a computer. After that, it needs a new code, and you approve its folders again.
 
 ## Prepare an agent
 
@@ -55,7 +55,7 @@ Agents on your computer may work only in copies of folders that you approved. Ch
 
 1. In Workngn, create the project if it doesn't exist yet. The agent's page shows the command only then.
 2. On the computer, open the project's folder in a second terminal window. The runner needs the first one to stay online.
-3. Type the command that the agent's page shows, such as `workbench-runner allow APP .`, where APP is the project's prefix.
+3. Type the command that the agent's page shows, such as `workngn-runner allow APP .`, where APP is the project's prefix.
 4. Read what it asks, and type yes.
 
 For project rules, the runner checks files committed in the project's top folder. It looks for `CLAUDE.md` first, then `AGENTS.md`. Everyone who can see the ticket can read the text the agent gets.
@@ -68,7 +68,7 @@ Keep the computer awake and the runner's window open. The run ends if you close 
 
 ## Choose rules for the project
 
-By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workbench-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. It also asks about:
+By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workngn-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. It also asks about:
 
 - **Commands** it may run without asking, such as `go test *`. Even without any, it can create, move and remove files in its copy, and Codex can run any command in its sandbox. An allowed command can start other programs.
 - **Show changes**, so that people can read the changed lines on the page.
@@ -90,7 +90,7 @@ On the agent's page, "Let it use the workspace" allows it to search and read pub
 
 ## Choose the limits
 
-Without a change, a run may work for 60 minutes and cost an estimated US$10, and all runs on the computer together may cost an estimated US$50 a day. To change this, type `workbench-runner rules --change` on the computer. The highest you can choose is 240 minutes, US$50 for a run and US$200 a day. New limits count from the next run on. Before each start, the page names the limits for one run on that computer.
+Without a change, a run may work for 60 minutes and cost an estimated US$10, and all runs on the computer together may cost an estimated US$50 a day. To change this, type `workngn-runner rules --change` on the computer. The highest you can choose is 240 minutes, US$50 for a run and US$200 a day. New limits count from the next run on. Before each start, the page names the limits for one run on that computer.
 
 If a run is stopped or cut off, the runner may not know what it cost. Then it counts the whole limit of that run. A new run waits until the next day if there isn't room for its whole limit in what's left today. You can raise the limit if you don't want to wait.
 

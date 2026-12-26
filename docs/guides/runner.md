@@ -6,7 +6,7 @@ group: workspace
 order: 7
 ---
 
-The runner, `workbench-runner`, is a small program on your own computer. It connects the computer to a workspace. This version can't start Claude Code yet. It runs on macOS and Linux.
+The runner, `workngn-runner`, is a small program on your own computer. It connects the computer to a workspace. This version can't start Claude Code yet. It runs on macOS and Linux.
 
 ::: without runner
 **There is no download yet.** With Git and [Go](https://go.dev/dl/) 1.27.5 or newer, you can build it from the public code:
@@ -14,10 +14,10 @@ The runner, `workbench-runner`, is a small program on your own computer. It conn
 ```
 git clone https://github.com/workngn/workngn.git
 cd workngn
-go build -o bin/workbench-runner ./cmd/runner
+go build -o bin/workngn-runner ./cmd/runner
 ```
 
-Every command then starts with the full path of that file instead of `workbench-runner`.
+Every command then starts with the full path of that file instead of `workngn-runner`.
 
 Without a download, go on with [Connect a computer](/docs/agents/). To update, get the new code with `git pull` and build it again.
 ::: with runner
@@ -57,15 +57,15 @@ It must say "OK" after the file's name. If it doesn't, don't use the file.
 2. Only on a Mac: the first start needs the internet, because macOS asks Apple whether it has checked the runner. If the notes of the version say that macOS refuses the runner, remove the browser's quarantine mark after you have checked the file. "No such xattr" means that there was none:
 
    ```
-   xattr -d com.apple.quarantine workbench-runner
+   xattr -d com.apple.quarantine workngn-runner
    ```
 
 3. Put it where every terminal finds it. This asks for your computer's password:
 
    ```
    sudo mkdir -p /usr/local/bin
-   sudo install -m 755 workbench-runner /usr/local/bin/workbench-runner
-   workbench-runner version
+   sudo install -m 755 workngn-runner /usr/local/bin/workngn-runner
+   workngn-runner version
    ```
 
 [Connect a computer](/docs/agents/) says how to go on.
@@ -75,7 +75,7 @@ Run the runner itself as yourself, never with `sudo`.
 
 ## Linux
 
-Agents that use Claude Code need the `bubblewrap` and `socat` packages. Run `workbench-runner check` to see what's missing.
+Agents that use Claude Code need the `bubblewrap` and `socat` packages. Run `workngn-runner check` to see what's missing.
 
 The runner needs a home folder it can write to. It also needs to see the list of all running programs in `/proc`. Some servers hide part of that list.
 
@@ -83,32 +83,32 @@ To connect a server without a desktop, log in over SSH in a terminal. In a brows
 
 You need to answer in a terminal for the first connection and each time you approve a folder or a tool.
 
-After a restart, run `workbench-runner run` under the same account. Keep `HOME` and `XDG_CONFIG_HOME` the same, or the runner may not find its saved connection.
+After a restart, run `workngn-runner run` under the same account. Keep `HOME` and `XDG_CONFIG_HOME` the same, or the runner may not find its saved connection.
 
 ## Let your agents use a program
 
 Agents can't work yet, but you can prepare this. [Connect your computer](/docs/agents/) before you add a tool. A program on your computer can be a tool for your own agents, if it speaks MCP and needs no key:
 
 ```
-workbench-runner tools add Notes /path/to/program its arguments
+workngn-runner tools add Notes /path/to/program its arguments
 ```
 
 It shows the full path and every argument, and asks before it starts the program. **The program works with all your rights,** so add only what you trust. If Workngn itself runs on this same Mac, the program can't open its messages and can't use Docker or other programs for containers. It also can't change what your terminal and your sign-in start, such as `.zshrc`. It can still change other files that you start later, such as Git hooks, and those then reach your messages too. For all of these, run Workngn on [a server of your own](/docs/install/), on another computer. Everything it can do needs your approval at first.
 
-Run `workbench-runner tools` to list programs and `workbench-runner tools show <name>` to see one program's actions. To change one action, run `workbench-runner tools set <name> <action> <level>`. Replace `<name>` and `<action>` with the names from the list. For `<level>`, choose `allowed`, `approval` or `blocked`.
+Run `workngn-runner tools` to list programs and `workngn-runner tools show <name>` to see one program's actions. To change one action, run `workngn-runner tools set <name> <action> <level>`. Replace `<name>` and `<action>` with the names from the list. For `<level>`, choose `allowed`, `approval` or `blocked`.
 
-If an action needs approval, run `workbench-runner rules <project> --change` after you approve the project's folder. Replace `<project>` with the project's prefix. Say yes when the runner asks if the agent may ask for a command outside your list. Otherwise the runner refuses the action.
+If an action needs approval, run `workngn-runner rules <project> --change` after you approve the project's folder. Replace `<project>` with the project's prefix. Say yes when the runner asks if the agent may ask for a command outside your list. Otherwise the runner refuses the action.
 
 Then turn the tool on for an agent, on the agent's page. It works only in runs that you start, and not for tickets in private channels. If the program changes, also by an update, it's off until you add it again with the same name.
 
 ## Kimi, in a later version
 
-**Agents can't work with Kimi yet.** No version of the runner can start it, and the commands below don't work today. `workbench-runner check` may say that it found Kimi on your computer, and that is all. Once a version can start it, it goes like this:
+**Agents can't work with Kimi yet.** No version of the runner can start it, and the commands below don't work today. `workngn-runner check` may say that it found Kimi on your computer, and that is all. Once a version can start it, it goes like this:
 
 1. **Decide whether Moonshot AI may have it.** Everything that an agent with Kimi reads goes to that company, such as the ticket and the project's code. What you send may be used to improve and train the services of Moonshot AI. If that isn't all right for a project, don't allow Kimi there.
-2. **Save a key.** It must be one of the [Kimi Open Platform](https://platform.kimi.ai). One of a Kimi subscription doesn't work. Every run costs money on it, also a run that somebody else starts with an agent you share. You enter it with `workbench-runner kimi key`, or in the Mac app under "Programs for agents". Never write it into a command.
-3. **Say yes for this computer,** with `workbench-runner coding-tools connect kimi`. In the app, it's under "Coding tools".
-4. **Say yes for each project,** with `workbench-runner rules APP --change`. In the app, it's under "Rules…" beside the folder.
+2. **Save a key.** It must be one of the [Kimi Open Platform](https://platform.kimi.ai). One of a Kimi subscription doesn't work. Every run costs money on it, also a run that somebody else starts with an agent you share. You enter it with `workngn-runner kimi key`, or in the Mac app under "Programs for agents". Never write it into a command.
+3. **Say yes for this computer,** with `workngn-runner coding-tools connect kimi`. In the app, it's under "Coding tools".
+4. **Say yes for each project,** with `workngn-runner rules APP --change`. In the app, it's under "Rules…" beside the folder.
 
 The first version with Kimi can't do everything that is planned for Claude Code:
 
@@ -124,7 +124,7 @@ On a Mac with [a Workngn of its own](/docs/own-computer/), Kimi and its commands
 
 ## Other commands
 
-Start each command with `workbench-runner`. Replace `APP` with your project's prefix.
+Start each command with `workngn-runner`. Replace `APP` with your project's prefix.
 
 | Command                  | What it does                                                          |
 | ------------------------ | --------------------------------------------------------------------- |
@@ -144,11 +144,11 @@ Start each command with `workbench-runner`. Replace `APP` with your project's pr
 
 1. In the runner's window, press Ctrl+C.
 2. Get the new version as above. It takes the place of the old one.
-3. Run `workbench-runner run`. The computer needs no new code.
+3. Run `workngn-runner run`. The computer needs no new code.
 
 ## Remove
 
-1. Press Ctrl+C in the runner's window, and run `workbench-runner disconnect`. If the server didn't answer, open "Computers" in Workngn. If the computer is still there, disconnect it there too.
-2. Run `workbench-runner copies`. It shows whether agents left copies of your projects, with work that you may still need.
-3. Delete the program. If you installed it as above, that's `sudo rm /usr/local/bin/workbench-runner`.
-4. Its settings are in `~/Library/Application Support/workbench-runner` on a Mac, and in `~/.config/workbench-runner` on Linux. If you set `XDG_CONFIG_HOME` on Linux, look for `workbench-runner` there instead. Delete that folder if you want them gone too. The desktop app uses the same one, so keep it if you have the app.
+1. Press Ctrl+C in the runner's window, and run `workngn-runner disconnect`. If the server didn't answer, open "Computers" in Workngn. If the computer is still there, disconnect it there too.
+2. Run `workngn-runner copies`. It shows whether agents left copies of your projects, with work that you may still need.
+3. Delete the program. If you installed it as above, that's `sudo rm /usr/local/bin/workngn-runner`.
+4. Its settings are in a folder with the project's older name: `~/Library/Application Support/workbench-runner` on a Mac, and `~/.config/workbench-runner` on Linux. If you set `XDG_CONFIG_HOME` on Linux, look for `workbench-runner` there instead. Delete that folder if you want them gone too. The desktop app uses the same one, so keep it if you have the app.

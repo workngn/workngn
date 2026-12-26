@@ -85,7 +85,7 @@ test("a run says that agents can't work on the computer yet", async ({
   const waits = /It waits because agents can't work on .+ yet\./;
   await expect(work(ana)).toContainText(waits);
   // Bringing the computer online wouldn't help, so nobody is sent there.
-  await expect(work(ana)).not.toContainText("workbench-runner run");
+  await expect(work(ana)).not.toContainText("workngn-runner run");
 });
 
 test("Ana gives a ticket to an agent and sees that it waits, works and has finished", async ({
@@ -154,7 +154,7 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
     await expect(work(person)).toContainText("Waiting");
     await expect(work(person)).toContainText("Started by Ana");
   }
-  await expect(work(ana)).toContainText("workbench-runner run");
+  await expect(work(ana)).toContainText("workngn-runner run");
   await expect(
     work(ana).getByRole("link", { name: "See Computers" }),
   ).toBeVisible();
@@ -547,7 +547,7 @@ test("Without an approved folder nothing starts, and the page says what to do", 
   await ana.button("Start Claude").click();
   await expect(work(ana)).toContainText("Waiting");
   await expect(work(ana)).toContainText(words);
-  await expect(work(ana)).toContainText("workbench-runner allow PAY");
+  await expect(work(ana)).toContainText("workngn-runner allow PAY");
   await approve(laptop);
   await expect(work(ana)).not.toContainText(words);
   // At once, and not only when the computer asks again after 30 seconds.

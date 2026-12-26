@@ -372,7 +372,7 @@ export function Parts() {
               <Step name="Install Git and Claude Code" state="next">
                 <p>
                   Claude Code is missing on this computer. Install it, then type
-                  this there: <code>workbench-runner check</code>
+                  this there: <code>workngn-runner check</code>
                 </p>
                 <p>
                   <a href="#computers">See your computers</a>

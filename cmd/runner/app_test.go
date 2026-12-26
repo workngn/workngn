@@ -30,7 +30,7 @@ func TestTheAppCrashes(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	program := filepath.Join(t.TempDir(), "workbench-runner")
+	program := filepath.Join(t.TempDir(), "workngn-runner")
 	if text, err := exec.Command("go", "build", "-o", program, ".").CombinedOutput(); err != nil {
 		t.Fatalf("%s", text)
 	}

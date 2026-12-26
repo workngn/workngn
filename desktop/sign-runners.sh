@@ -16,7 +16,7 @@ folders=()
 for file in "$@"; do
   folder=$(basename "$file" .tar.gz)
   # The program and its three texts, and nothing else that would then have our signature or be left out.
-  [ "$(tar -tzf "$file" | grep -v '/$' | LC_ALL=C sort | xargs)" = "$folder/LICENSE $folder/LICENSES-OF-OTHERS.txt $folder/README.md $folder/workbench-runner" ] ||
+  [ "$(tar -tzf "$file" | grep -v '/$' | LC_ALL=C sort | xargs)" = "$folder/LICENSE $folder/LICENSES-OF-OTHERS.txt $folder/README.md $folder/workngn-runner" ] ||
     { echo "$(basename "$file") doesn't hold what a runner's archive holds."; exit 1; }
   tar -xzf "$file" -C "$work/all"
   "$here/sign-parts.sh" "$work/all/$folder"

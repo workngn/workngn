@@ -16,7 +16,7 @@ function App($setup, $port) {
   @{
     setup = $setup.FullName; name = $name; link = $link; place = $place
     version = ($setup.Name -split "_")[1]
-    program = "$place\$link.exe"; runner = "$place\$("workbench-runner-$end".TrimEnd("-")).exe"
+    program = "$place\$link.exe"; runner = "$place\$("workngn-runner-$end".TrimEnd("-")).exe"
     opens = "HKCU:\Software\Classes\$link"; entry = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\$name"
     settings = "$env:APPDATA\$id\settings.json"; signIns = "$env:LOCALAPPDATA\$id\servers"
     server = "http://127.0.0.1:$port"
