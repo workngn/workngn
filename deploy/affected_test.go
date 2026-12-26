@@ -1,6 +1,8 @@
 package deploy
 
 import (
+	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -83,6 +85,9 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"web/src/design/Button.tsx":           "web browser builds image",
 		"web/e2e/files.spec.ts":               "web browser",
 		"desktop/test/pretend/main.go":        "go app",
+		"desktop/pages/own.js":                "web app",
+		"desktop/src/setup.rs":                "go app",
+		"web/src/readiness.ts":                "go web browser builds image",
 		"cmd/licenses/main.go":                "go generated web builds image app",
 		"cmd/licenses/postgres.txt":           "go app",
 		"scripts/postgres.sh":                 "go app",
@@ -333,6 +338,7 @@ func TestMainChecksWhatNobodyHas(t *testing.T) {
 	}
 	write("bin/gh", `#!/bin/bash
 case "$2" in
+*/pulls/7) [ "$LABEL" != broken ] || exit 1; echo "${LABEL:-false}" ;;
 */workflows/check.yml/runs*) [ "$GREEN" != broken ] || exit 1; echo "$GREEN" ;;
 *name=checked-*) for tree in $CHECKED; do [ "$tree" != "${2##*checked-}" ] || { echo 1; exit; }; done; echo 0 ;;
 esac
@@ -350,7 +356,7 @@ esac
 		return git("rev-parse", "HEAD")
 	}
 	green := "" // the commits of main with a green check, the newest first
-	ref := "refs/heads/main"
+	ref, base, label, output := "refs/heads/main", "main", "", filepath.Join(t.TempDir(), "output")
 	changed := func(event string, checked ...string) string {
 		var trees []string
 		for _, one := range checked {
@@ -358,7 +364,7 @@ esac
 		}
 		return strings.ReplaceAll(run([]string{
 			"PATH=" + filepath.Join(folder, "bin") + ":" + os.Getenv("PATH"), "GITHUB_REPOSITORY=a/b",
-			"GITHUB_EVENT_NAME=" + event, "GITHUB_REF=" + ref, "GREEN=" + green, "GITHUB_STEP_SUMMARY=", "CHECKED=" + strings.Join(trees, " "),
+			"GITHUB_EVENT_NAME=" + event, "GITHUB_REF=" + ref, "GITHUB_BASE_REF=" + base, "GREEN=" + green, "GITHUB_STEP_SUMMARY=", "GITHUB_OUTPUT=" + output, "LABEL=" + label, "CHECKED=" + strings.Join(trees, " "),
 		}, "bash", script), "\n", " ")
 	}
 
@@ -369,7 +375,6 @@ esac
 	green = one
 	commit("two")
 	for _, c := range []struct{ why, got, want string }{
-		{"a pull request checks what it changes", changed("pull_request", "HEAD"), "two"},
 		{"at night, everything", changed("schedule", "HEAD"), "everything"},
 		{"by hand, everything", changed("workflow_dispatch", "HEAD"), "everything"},
 		{"main checks its newest commit", changed("push"), "two"},
@@ -380,6 +385,18 @@ esac
 			t.Errorf("%s: %q, not %q", c.why, c.got, c.want)
 		}
 	}
+	ref = "refs/pull/7/merge"
+	for said, want := range map[string]string{"": "two", "true": "everything two", "broken": "everything two"} {
+		label = said
+		if got := changed("pull_request", "HEAD"); got != want {
+			t.Errorf("a pull request whose label \"full-check\" is %q: %q, not %q", said, got, want)
+		}
+	}
+	label, base = "", "old"
+	if got := changed("pull_request", "HEAD"); got != "everything two" {
+		t.Errorf("a pull request into another branch than main: %q", got)
+	}
+	ref, base = "refs/heads/main", "main"
 	two := git("rev-parse", "HEAD")
 	three := commit("three")
 	for _, c := range []struct{ why, green, want string }{
@@ -397,6 +414,17 @@ esac
 			t.Errorf("%s: %q, not %q", c.why, got, c.want)
 		}
 	}
+	// If main turns red, the run says which merges it covered.
+	if err := os.Remove(output); err != nil {
+		t.Fatal(err)
+	}
+	green = two
+	git("commit", "-q", "--allow-empty", "-m", "Say (#5) more (#12)")
+	changed("push")
+	if got, err := os.ReadFile(output); err != nil || string(got) != "covers=#12 "+git("rev-parse", "--short", three)+"\n" {
+		t.Errorf("the run says %q: %v", got, err)
+	}
+	git("reset", "-q", "--hard", three)
 	green = one
 	if got := changed("push", "HEAD"); got != "three two" {
 		t.Errorf("a pull request has checked these files, but nobody the merge before: %q", got)
@@ -466,29 +494,67 @@ func TestThePartsAreEverything(t *testing.T) {
 	goTests, browser, _ := strings.Cut(goTests, "\n  browser:\n")
 	browser, _, _ = strings.Cut(browser, "\n  mac:\n")
 
-	if parts := regexp.MustCompile(`\n        part: \[(.*)\]\n`).FindStringSubmatch(browser); parts == nil ||
-		parts[1] != "1, 2, 3" || !strings.Contains(browser, "--shard=${{ matrix.part }}/3\n") {
-		t.Errorf("the browser tests have the parts %q", parts)
+	parts := choice(t, "push", "", "Makefile")
+	list := func(name string) (all []string) {
+		if err := json.Unmarshal([]byte(parts[name]), &all); err != nil {
+			t.Fatal(err)
+		}
+		return all
+	}
+	// step runs the lines of a step with a "make" that only repeats its words.
+	step := func(job, name, part, chosen string) string {
+		_, lines, _ := strings.Cut(job, "- name: "+name+"\n        run: |\n")
+		lines, _, _ = strings.Cut(lines, "        env:\n")
+		command := exec.Command("bash", "-e", "-o", "pipefail", "-c", "make() { for word; do echo \"${word#*=}\"; done; }\n"+lines)
+		command.Dir, command.Env = "..", append(os.Environ(), "PART="+part, "CHOSEN="+chosen)
+		out, err := command.Output()
+		if err != nil {
+			return "failed"
+		}
+		return strings.TrimSpace(string(out))
+	}
+	for _, job := range [][2]string{{goTests, "go"}, {browser, "browser"}} {
+		if !strings.Contains(job[0], "\n        part: ${{ fromJSON(needs.affected.outputs."+job[1]+"_parts) }}\n") {
+			t.Errorf("another file than choose.mjs says the parts of %s", job[1])
+		}
+	}
+	for i, part := range list("browser_parts") {
+		if got, want := step(browser, "make check-browser", part, ""), fmt.Sprintf("check-browser\n--shard=%d/%d", i+1, len(list("browser_parts"))); got != want {
+			t.Errorf("the browser tests %q run with %q, not %q", part, got, want)
+		}
+	}
+	if got := step(browser, "make check-browser", "chosen, 2 of 2", "e2e/a.spec.ts e2e/b.spec.ts:3"); got != "check-browser\n--shard=2/2 e2e/a.spec.ts e2e/b.spec.ts:3" {
+		t.Errorf("the chosen browser tests run with %q", got)
+	}
+	if got := step(browser, "make check-browser", "chosen, 1 of 1", ""); got != "failed" {
+		t.Errorf("without a choice, the chosen browser tests run with %q", got)
+	}
+	if got := step(goTests, "make check-go-tests", "what the change can break", "./deploy"); !strings.HasSuffix(got, "\n./deploy") {
+		t.Errorf("the chosen Go tests run with %q", got)
+	}
+	for _, one := range [][2]string{{"what the change can break", ""}, {"a new part", "./deploy"}} {
+		if got := step(goTests, "make check-go-tests", one[0], one[1]); got != "failed" {
+			t.Errorf("the Go tests %q run with %q", one, got)
+		}
 	}
 
 	// The runner's package is in both, and check_test.go there takes one half or the other.
 	halves := "WORKBENCH_RUNNER_TESTS: ${{ matrix.part == 'everything else' && 'second half' || 'first half' }}\n"
-	if !strings.Contains(goTests, "part: [requests and half of the runner, everything else]\n") || !strings.Contains(goTests, halves) {
+	if !slices.Equal(list("go_parts"), []string{"requests and half of the runner", "everything else"}) || !strings.Contains(goTests, halves) {
 		t.Error("the Go tests don't have two parts with one half of the runner each")
 	}
-	_, step, _ := strings.Cut(goTests, "- name: make check-go-tests\n        run: |\n")
-	step, _, _ = strings.Cut(step, "        env:\n")
-	run := func(part, script string) []string {
-		command := exec.Command("bash", "-c", "make() { for word; do case $word in GO_PACKAGES=*) echo \"${word#*=}\" ;; esac; done; }\n"+script)
-		command.Dir, command.Env = "..", append(os.Environ(), "PART="+part)
-		out, err := command.Output()
-		if err != nil {
-			t.Fatal(err)
-		}
-		return strings.Fields(strings.ReplaceAll(string(out), "./", "workbench/"))
+	var got []string
+	for _, part := range list("go_parts") {
+		lines := strings.Split(step(goTests, "make check-go-tests", part, ""), "\n")
+		got = append(got, strings.Fields(strings.ReplaceAll(lines[len(lines)-1], "./", "workbench/"))...)
 	}
-	got := append(run("requests and half of the runner", step), run("everything else", step)...)
-	want := append(run("", "go list ./..."), "workbench/internal/runner")
+	command := exec.Command("go", "list", "./...")
+	command.Dir = ".."
+	out, err := command.Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := append(strings.Fields(string(out)), "workbench/internal/runner")
 	slices.Sort(got)
 	slices.Sort(want)
 	if len(want) < 20 || !slices.Equal(got, want) {
@@ -516,7 +582,8 @@ func TestAllChecksIsOnlyGreenIfAllWentWell(t *testing.T) {
 		command.Env = append(os.Environ(), "RESULTS="+results)
 		return command.Run() == nil
 	}
-	const others = `{"affected": {"result": "success"}, "quick": {"result": "skipped"}, "mac": {"result": `
+	const nothing = `"outputs": {"go": "false", "generated": "false", "web": "false", "builds": "false", "image": "false", "browser": "false", "app": "false", "mac": "false", "windows": "false"}`
+	const others = `{"affected": {"result": "success", ` + nothing + `}, "quick": {"result": "skipped"}, "mac": {"result": `
 	for result, want := range map[string]bool{
 		`"success"`: true, `"skipped"`: true,
 		`"failure"`: false, `"cancelled"`: false, `"abandoned"`: false, `"a word of tomorrow"`: false, `""`: false, `null`: false,
@@ -540,6 +607,24 @@ func TestAllChecksIsOnlyGreenIfAllWentWell(t *testing.T) {
 	}
 	if green(others + `"success"}, "mac-again": {"result": "skipped"}, "linux": {"result": "abandoned"}}`) {
 		t.Error("another job without a computer is green")
+	}
+	// A job that the first one asked for has to run. GitHub skips it without a word if somebody breaks its condition.
+	for output, job := range map[string]string{"go": "go-tests", "web": "quick", "image": "quick", "browser": "browser", "app": "linux", "mac": "mac", "windows": "windows"} {
+		asked := strings.Replace(nothing, `"`+output+`": "false"`, `"`+output+`": "true"`, 1)
+		for _, result := range []string{"skipped", "success"} {
+			all := map[string]string{"quick": "success", "go-tests": "success", "browser": "success", "mac": "success", "linux": "success", "windows": "success"}
+			all[job] = result
+			results := `{"affected": {"result": "success", ` + asked + `}`
+			for name, how := range all {
+				results += `, "` + name + `": {"result": "` + how + `"}`
+			}
+			if got := green(results + "}"); got != (result == "success") {
+				t.Errorf("%s was asked for and %s is %s: green is %v", output, job, result, got)
+			}
+		}
+	}
+	if green(strings.Replace(others, `"go": "false", `, "", 1) + `"skipped"}}`) {
+		t.Error("nobody said whether the Go tests should run, and it's green")
 	}
 	for _, results := range []string{"", "{}", `{"affected": {"result": "skipped"}, "mac": {"result": "skipped"}}`} {
 		if green(results) {

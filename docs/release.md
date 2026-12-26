@@ -4,7 +4,7 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
 
 ## Before
 
-1. Everything for the version is on `main`, and "All checks" is green on exactly the commit that you choose. After several merges in a row, most commits have no check of their own, because a newer one overtook them. This prints the newest one that has:
+1. Everything for the version is on `main`, and "All checks" is green on exactly the commit that you choose. A green pull request isn't enough, because most of them run only the tests that fit their change. `main` runs all of them. After several merges in a row, most commits have no check of their own, because a newer one overtook them. This prints the newest one that has:
 
    ```bash
    gh run list --repo workngn/workngn --workflow check.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha'

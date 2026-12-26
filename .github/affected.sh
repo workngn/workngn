@@ -42,6 +42,8 @@ while read -r file; do
 	desktop/*.go) go=true app=true ;;
 	desktop/src/windows.rs | desktop/tauri.windows.conf.json | desktop/test/*.ps1) app=true windows=true ;; # no other system uses them
 	desktop/test/*.mjs | desktop/test/*.js) later=true ;; # no pull request runs them. The night does
+	desktop/pages/*) web=true app=true ;; # a test of the page reads them
+	desktop/src/setup.rs) go=true app=true ;; # a test of the runner reads it
 	desktop/*) app=true ;;
 	cmd/*_test.go | internal/*_test.go | web/*_test.go) go=true ;; # not part of any program
 	internal/api/*) go=true generated=true browser=true builds=true image=true later=true ;;
@@ -57,6 +59,7 @@ while read -r file; do
 	web/src/design/*.css | web/src/design/fonts/* | web/src/design/scenes/*) # the desktop app's own pages use them too
 		web=true browser=true builds=true image=true later=true ;;
 	web/src/*.test.ts | web/src/*.test.tsx) web=true ;; # not part of the page
+	web/src/readiness.ts) go=true web=true browser=true builds=true image=true ;; # a test of the runner reads it
 	web/src/*) web=true browser=true builds=true image=true ;;
 	.github/actions/*) # they also build the app
 		go=true generated=true web=true browser=true builds=true image=true app=true ;;

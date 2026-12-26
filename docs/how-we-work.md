@@ -23,11 +23,24 @@ Until the agents have accounts of their own, which will be marked as automated, 
 2. **Design,** only if the work is large or hard to undo. It's a [discussion](https://github.com/workngn/workngn/discussions) with the choices, what each costs us and a recommendation. The decision goes into the [decision notes](decisions/).
 3. **Ready.** A maintainer sets the label `ready`. Nobody starts without it.
 4. **Draft pull request.** Opened early, with one topic, and "Closes #" with the number of its issue. Pictures, if people see a change.
-5. **Checks and review.** "Description" and "All checks" must be green. Dangerous work also gets a safety review, and its result is a comment on the pull request.
+5. **Checks and review.** "Description" and "All checks" must be green. [What runs when](#what-github-checks) is below. Dangerous work also gets a safety review, and its result is a comment on the pull request.
 6. **Merge.** The pull request becomes one commit, and the issue closes by itself.
 7. **Release.** The title and text of a pull request say what people notice. When a version is prepared, someone picks its key changes from there, about seven at most, for the [changelog](https://workngn.ai/changelog/). Nothing else goes into it.
 
 **Dangerous work** is who may see what, sign-in, keys, money, database changes, losing people's work, and code that ends programs or deletes files. The label is `core-team-only`, and the owner merges it.
+
+## What GitHub checks
+
+| When | What runs |
+|---|---|
+| **Each pull request** | Style, types, page tests, generated files and builds, if the change can affect them. The Go tests of the changed packages and of all that use them. The browser tests that fit the change, and nine of the most important ways: sign in, write, a ticket, start an agent, the inbox and so on |
+| **A pull request that touches something dangerous, the checks themselves, or a file that every page uses** | Every Go and browser test that the change can affect |
+| **`main`, after merges** | Every test that the merges can affect. One run at a time, and one covers all merges that waited |
+| **Each night** | Everything, on all systems |
+
+- **Which tests fit** stands in [.github/choose.mjs](../.github/choose.mjs), with the list of what is dangerous. A file that nobody has named there gets every test. Whoever adds a Go package says there whether it's dangerous, or a test fails.
+- **Every test on a pull request:** a maintainer sets the label `full-check` and starts its check again with "Re-run all jobs". The desktop app is still built only if it changes.
+- **If `main` turns red,** the job "All checks" names the merges that the run covered. Until it's green again, only the repair is merged. Canaries, betas and versions take only a commit of `main` where "All checks" is green.
 
 What was built before the project became public has no issues or pull requests here. The [features](https://workngn.ai/features/) say what works today.
 
@@ -64,7 +77,7 @@ The words follow ["Voice"](brand.md#voice). No tool and no AI is named as author
 | **Discussions** | Questions, ideas and designs |
 | **Releases** | Each version with its notes, files and checksums. There is none yet |
 
-The labels `team-…` name the area of an issue. `ready`, `in-progress` and `in-review` say where it stands. `needs-owner` is a step that only the owner can do.
+The labels `team-…` name the area of an issue. `ready`, `in-progress` and `in-review` say where it stands. `full-check` on a pull request asks for every test. `needs-owner` is a step that only the owner can do.
 
 ## What isn't public
 

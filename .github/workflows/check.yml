@@ -1,6 +1,9 @@
 # GitHub runs the parts of "make check" side by side, on clean computers: for every pull request, for main after a merge,
 # and everything each night, which nightly.yml starts. The last job, "All checks", is the one to look at. A new check
 # goes into the Makefile, not in here.
+# A pull request runs only the Go and browser tests that fit its change, unless it touches something dangerous or something that
+# everything uses. choose.mjs decides that. main runs them all after the merges. With the label "full-check", or by hand, a pull
+# request gets them all too: set the label, and start its check again.
 name: Check
 
 on:
@@ -39,6 +42,7 @@ jobs:
     permissions:
       contents: read
       actions: read # to see what a pull request has checked, and how the last runs by the clock went
+      pull-requests: read # whether it has the label "full-check"
     outputs:
       files: ${{ steps.affected.outputs.files }}
       go: ${{ steps.affected.outputs.go }}
@@ -51,6 +55,12 @@ jobs:
       mac: ${{ steps.affected.outputs.mac }}
       windows: ${{ steps.affected.outputs.windows }}
       trial: ${{ steps.affected.outputs.trial }}
+      covers: ${{ steps.affected.outputs.covers }} # the merges that a run of main is about
+      everything: ${{ steps.affected.outputs.everything }}
+      go_parts: ${{ steps.affected.outputs.go_parts }}
+      go_packages: ${{ steps.affected.outputs.go_packages }}
+      browser_parts: ${{ steps.affected.outputs.browser_parts }}
+      browser_tests: ${{ steps.affected.outputs.browser_tests }}
     # The long codes are exact copies of each step. A version name could be moved to other code.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -63,7 +73,9 @@ jobs:
           files=$(git rev-parse 'HEAD^{tree}') # one code for the content of all files
           echo "files=$files" >>"$GITHUB_OUTPUT"
           echo "trial=$(jq -er .version desktop/tauri.conf.json)-rc.1" >>"$GITHUB_OUTPUT" # the apps are built as a trial of the next version
-          .github/changed.sh | tee /dev/stderr | .github/affected.sh | tee -a "$GITHUB_OUTPUT"
+          .github/changed.sh | tee /dev/stderr "$RUNNER_TEMP/changed" | .github/affected.sh | tee "$RUNNER_TEMP/jobs"
+          node .github/choose.mjs "$RUNNER_TEMP/changed" "$RUNNER_TEMP/jobs" >"$RUNNER_TEMP/chosen"
+          cat "$RUNNER_TEMP/jobs" "$RUNNER_TEMP/chosen" >>"$GITHUB_OUTPUT"
         env:
           GH_TOKEN: ${{ github.token }}
       # They take a second and need nothing installed, so they need no job of their own.
@@ -125,7 +137,7 @@ jobs:
     strategy:
       fail-fast: false # so that a person sees everything that failed
       matrix:
-        part: [requests and half of the runner, everything else]
+        part: ${{ fromJSON(needs.affected.outputs.go_parts) }}
     # An empty Postgres, deleted after the run. Only this run can reach it, so it needs no password.
     services: &postgres
       postgres:
@@ -145,7 +157,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/tools
         with:
-          go: tests-${{ matrix.part == 'everything else' && 'rest' || 'requests' }}
+          go: tests-${{ matrix.part == 'requests and half of the runner' && 'requests' || 'rest' }}
       # The tests create many databases. Nobody needs them after a power cut, so Postgres doesn't wait for the disk.
       - &fast-postgres
         name: Make Postgres faster
@@ -154,7 +166,7 @@ jobs:
           -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       # The tests of the backup use pg_dump, which must be as new as the database. The computer brings an older one.
       # The tests of "server local" start a Postgres of their own.
-      - if: matrix.part == 'everything else'
+      - if: matrix.part != 'requests and half of the runner'
         name: Install the programs of Postgres 19
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
@@ -165,11 +177,16 @@ jobs:
       # The package of the runner takes longer than all others, so both computers have a half, and begin with it.
       - name: make check-go-tests
         run: |
-          packages="./internal/runner ./internal/httpapi"
-          [ "$PART" != "everything else" ] || packages="./internal/runner $(go list ./... | grep -vE '/internal/(httpapi|runner)$' | tr '\n' ' ')"
+          case "$PART" in
+          "requests and half of the runner") packages="./internal/runner ./internal/httpapi" ;;
+          "everything else") packages="./internal/runner $(go list ./... | grep -vE '/internal/(httpapi|runner)$' | tr '\n' ' ')" ;;
+          "what the change can break") packages=${CHOSEN:?} ;;
+          *) echo "::error::Nobody knows the part \"$PART\"" && exit 1 ;;
+          esac
           make check-go-tests GO_TEST_FLAGS="-count=1 -timeout 12m" GO_PACKAGES="$packages"
         env:
           PART: ${{ matrix.part }}
+          CHOSEN: ${{ needs.affected.outputs.go_packages }}
           WORKBENCH_RUNNER_TESTS: ${{ matrix.part == 'everything else' && 'second half' || 'first half' }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main'
@@ -180,7 +197,7 @@ jobs:
           key: go-tests-${{ matrix.part == 'everything else' && 'rest' || 'requests' }}-${{ github.sha }}
 
   browser:
-    name: Browser tests (${{ matrix.part }} of 3)
+    name: Browser tests (${{ matrix.part }})
     needs: affected
     if: needs.affected.outputs.browser == 'true'
     runs-on: ubuntu-latest
@@ -188,7 +205,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3]
+        part: ${{ fromJSON(needs.affected.outputs.browser_parts) }}
     # Only here: on our own computers, WebKit is tested too, and more tests run at the same time.
     env:
       E2E_PROJECTS: chromium
@@ -204,7 +221,15 @@ jobs:
           web: true
           browser: true
       - *fast-postgres
-      - run: make check-browser E2E_OPTIONS=--shard=${{ matrix.part }}/3
+      # "2 of 3" is "--shard=2/3". Without a choice, Playwright takes every test.
+      - name: make check-browser
+        run: |
+          part=${PART#chosen, }
+          [ "$part" = "$PART" ] || : "${CHOSEN:?}"
+          make check-browser E2E_OPTIONS="--shard=${part/ of //} $CHOSEN"
+        env:
+          PART: ${{ matrix.part }}
+          CHOSEN: ${{ needs.affected.outputs.browser_tests }}
       # A recording of every step of the browser tests that failed. The log says how to open it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
@@ -214,7 +239,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main' && matrix.part == 1
+        if: github.ref == 'refs/heads/main' && matrix.part == '1 of 3'
         with:
           path: |
             ~/.cache/go-build
@@ -274,7 +299,7 @@ jobs:
 
   # Green only if every job went well, or was skipped because the change can't affect it. Every other word is red, also one that
   # GitHub's guide doesn't name: a job that found no free computer is "abandoned". Only for the Mac, the second try then counts.
-  # Without the first job, nobody knows what to check.
+  # Without the first job, nobody knows what to check. A job that it asked for must have run: "skipped" isn't enough then.
   all:
     name: All checks
     needs: [affected, quick, go-tests, browser, mac, mac-again, linux, windows]
@@ -285,15 +310,26 @@ jobs:
       - run: |
           echo "$RESULTS"
           RESULTS=$(jq 'if .mac.result == "abandoned" and .["mac-again"].result == "success" then .mac.result = "success" else . end' <<<"$RESULTS")
-          jq -r 'to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "::error::\(.key) didn\u0027t go well: \(.value.result)"' <<<"$RESULTS"
-          jq -e '.affected.result == "success" and all(.[]; .result == "success" or .result == "skipped")' <<<"$RESULTS"
+          problems=$(jq -r '. as $all | .affected.outputs as $asked
+            | (to_entries[] | select(.value.result != "success" and .value.result != "skipped") | "\(.key) didn\u0027t go well: \(.value.result)"),
+              ({quick: ["go", "generated", "web", "builds", "image"], "go-tests": ["go"], browser: ["browser"],
+                mac: ["app", "mac"], linux: ["app"], windows: ["app", "windows"]} | to_entries[]
+                | select(any(.value[]; $asked[.] != "false") and $all[.key].result != "success") | "\(.key) should have run, or nobody knows")' <<<"$RESULTS")
+          if [ -z "$problems" ] && jq -e '.affected.result == "success"' <<<"$RESULTS"; then exit; fi
+          echo "::error::${problems//$'\n'/$'\n'::error::}"
+          if [ "$MAIN" = true ]; then
+            echo "::error title=main is red::This run covers ${COVERS:-every merge so far}. Merge nothing but the repair until main is green." | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
+          fi
+          exit 1
         env:
           RESULTS: ${{ toJSON(needs) }}
-      # For main after the merge. Only from our own branches: a pull request from outside could change this file, so main
-      # doesn't believe it either.
-      - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+          MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          COVERS: ${{ needs.affected.outputs.covers }}
+      # For main after the merge, and only if nothing was left out: otherwise main would skip what never ran. Only from our own
+      # branches: a pull request from outside could change this file, so main doesn't believe it either.
+      - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.affected.outputs.everything == 'true'
         run: echo "$GITHUB_REF" >checked.txt
-      - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+      - if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && needs.affected.outputs.everything == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: checked-${{ needs.affected.outputs.files }}
