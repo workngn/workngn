@@ -2,19 +2,27 @@
 # Installs a signed app from its .dmg like a person who downloaded it with a browser, and starts it and its runner for the
 # first time. Only for GitHub's computers, because the app starts with its real settings.
 # Apple's question whether to open something from the internet doesn't come, because nobody could answer it there.
-# Usage: .github/first-start.sh FILE.dmg
+# Usage: .github/first-start.sh FILE.dmg | workngn-runner-….tar.gz
 set -euo pipefail
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "Not on this computer, because it would start the real app."; exit 1; }
 [ "$(spctl --status 2>&1)" = "assessments enabled" ] || sudo spctl --global-enable
 [ "$(spctl --status 2>&1)" = "assessments enabled" ] || { echo "The protection of this Mac is off, so a start would prove nothing."; exit 1; }
 work=$(mktemp -d)
+# A browser leaves this mark on a download, and the Mac on everything that comes out of it.
+mark="0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)"
+if [[ $1 == *.tar.gz ]]; then # the runner without the app. This Mac asks Apple about it, so it needs the internet
+  tar -xzf "$1" -C "$work"
+  runner=$(echo "$work"/workngn-runner-*/workbench-runner)
+  xattr -w com.apple.quarantine "$mark" "$runner"
+  echo "The runner says: $(perl -e 'alarm 60; exec @ARGV' "$runner" version)"
+  exit 0
+fi
 mkdir "$work/look"
 hdiutil attach -nobrowse -readonly -mountpoint "$work/look" "$1" >/dev/null
 app=$work/$(basename "$work"/look/*.app)
 ditto "$work"/look/*.app "$app"
 hdiutil detach "$work/look" >/dev/null
-# A browser leaves this mark on a download, and the Mac on everything that comes out of it.
-xattr -r -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$app"
+xattr -r -w com.apple.quarantine "$mark" "$app"
 main=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")
 runners=("$app"/Contents/MacOS/workbench-runner*)
 xattr -p com.apple.quarantine "$app/Contents/MacOS/$main" >/dev/null

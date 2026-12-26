@@ -10,7 +10,7 @@
 #   files TAG FOLDER   looks once more whether these are exactly the files of the version
 #   image TAG          after the owner has published: sends the image of that release to the registry
 # A beta has a tag such as beta-0.1.0-3. .github/beta.sh makes its release, and "image TAG FOLDER" takes its image from the run.
-# SUMS are the checksums that the signing job said. SIGN_MAC=on means that the apps for the Mac must be signed. Otherwise their names must say that they are not.
+# SUMS are the checksums that the signing job said, for everything that has to be signed. SIGN_MAC=on means that the apps and the runners for the Mac must be signed. Otherwise their names must say that they are not.
 set -euo pipefail
 
 fail() {
@@ -36,6 +36,13 @@ wanted_apps() {
 	echo "$app-$version-intel$end.dmg"
 	echo "${app}_${version}_amd64.deb"
 	echo "${app}_${version}_arm64.deb"
+}
+
+# The runners for the Mac that were signed after the build. They take the place of the unsigned ones.
+signed_runners() {
+	[ -z "$end" ] || return 0
+	echo "workngn-runner-$version-macos-amd64.tar.gz"
+	echo "workngn-runner-$version-macos-arm64.tar.gz"
 }
 
 wanted() {
@@ -89,16 +96,23 @@ together() {
 	local name
 	[ -d "$apps" ] || fail "there is no folder \"$apps\""
 	# The apps were started after they were signed. Nobody may have changed them there.
-	if [ "$app" != Workngn ]; then
+	if [ -z "$end" ]; then
 		# shellcheck disable=SC2086
-		[ "$(printf '%s  %s\n' ${SUMS:-} | sed 's/^[0-9a-f]\{64\}  //' | LC_ALL=C sort | xargs)" = "$app-$version-apple.dmg $app-$version-intel.dmg" ] || fail "the signing job has named other files: ${SUMS:-}"
+		[ "$(printf '%s  %s\n' ${SUMS:-} | sed 's/^[0-9a-f]\{64\}  //' | LC_ALL=C sort | xargs)" = "$app-$version-apple.dmg $app-$version-intel.dmg $(signed_runners | xargs)" ] || fail "the signing job has named other files: ${SUMS:-}"
 		# shellcheck disable=SC2086
-		(cd "$apps" && printf '%s  %s\n' $SUMS | shasum -a 256 -c - >/dev/null) || fail "an installer isn't the one that was signed"
+		(cd "$apps" && printf '%s  %s\n' $SUMS | shasum -a 256 -c - >/dev/null) || fail "an installer or a runner isn't the one that was signed"
 	fi
 	for name in $(wanted_apps); do
 		[ -s "$apps/$name" ] || fail "missing or empty: $name"
 		! grep -q "  $name\$" "$folder/SHA256SUMS" || fail "SHA256SUMS names $name already"
 		cp "$apps/$name" "$folder/$name"
+		(cd "$folder" && shasum -a 256 -- "$name" >>SHA256SUMS)
+	done
+	for name in $(signed_runners); do
+		[ -s "$apps/$name" ] || fail "missing or empty: the signed $name"
+		cp "$apps/$name" "$folder/$name"
+		grep -v "  $name\$" "$folder/SHA256SUMS" >"$folder/SHA256SUMS.new"
+		mv "$folder/SHA256SUMS.new" "$folder/SHA256SUMS"
 		(cd "$folder" && shasum -a 256 -- "$name" >>SHA256SUMS)
 	done
 	files
@@ -122,7 +136,7 @@ unsigned() {
 	echo "## What isn't signed"
 	echo
 	[ -z "$end" ] || echo "- **The app for the Mac:** macOS blocks it when you open it the first time. You can allow it in the system settings, under \"Privacy & Security\"."
-	echo "- **The runner for macOS:** macOS warns about it. Its guide says how to open it."
+	[ -z "$end" ] || echo "- **The runner for macOS:** macOS refuses it after a download with a browser. Its guide says how to open it."
 	echo "- **The packages for Debian and Ubuntu** have no signature of their own."
 	echo
 	echo "Every file has a proof on GitHub that it was made from this project's public code. The checksums only show that a download is complete."

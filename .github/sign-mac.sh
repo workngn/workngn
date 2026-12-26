@@ -3,7 +3,8 @@
 # with a real certificate. .github/try-sign-mac.sh tries it with a made-up one.
 # Usage: .github/sign-mac.sh FOLDER-WITH-UNSIGNED FOLDER-FOR-SIGNED
 # SUM_APPLE and SUM_INTEL are the checksums that the build said. It signs exactly these files, and writes the checksum of each
-# file that updates a beta or a canary to the job's outputs.
+# file that updates a beta or a canary to the job's outputs. SUM_RUNNERS has checksum and name of each runner that people
+# download without the app, on one line. A canary has none.
 # Only for GitHub's computers, which are thrown away afterwards: it changes which keychains the system looks at.
 set -euo pipefail
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "Not on this computer. To sign here: docs/desktop.md"; exit 1; }
@@ -18,7 +19,16 @@ for kind in apple intel; do
   echo "${!sum}  $file" | shasum -a 256 -c - >/dev/null || { echo "::error::$file isn't the file that was built"; exit 1; }
   files+=("$file")
 done
-[ "${#files[@]}" -gt 0 ] && [ "$(find "$1" -type f | wc -l)" -eq "${#files[@]}" ] || { echo "::error::$1 has other files than the build has named"; exit 1; }
+runners=()
+read -r -a named <<<"${SUM_RUNNERS:-}"
+for ((at = 0; at < ${#named[@]}; at += 2)); do
+  name=${named[at + 1]:-}
+  [[ $name =~ ^workngn-runner-[0-9a-z.-]+-macos-(amd64|arm64)\.tar\.gz$ ]] || { echo "::error::\"$name\" isn't a runner for the Mac"; exit 1; }
+  echo "${named[at]}  $1/$name" | shasum -a 256 -c - >/dev/null || { echo "::error::$name isn't the file that was built"; exit 1; }
+  runners+=("$1/$name")
+done
+count=$((${#files[@]} + ${#runners[@]}))
+[ "$count" -gt 0 ] && [ "$(find "$1" -type f | wc -l)" -eq "$count" ] || { echo "::error::$1 has other files than the build has named"; exit 1; }
 work=$(mktemp -d)
 export WORKNGN_KEYCHAIN=$work/signing.keychain-db WORKNGN_NOTARY=workngn
 before=()
@@ -54,7 +64,8 @@ xcrun notarytool store-credentials "$WORKNGN_NOTARY" --keychain "$WORKNGN_KEYCHA
   --key "$work/apple.p8" --key-id "$APPLE_KEY_ID" --issuer "$APPLE_ISSUER" >/dev/null
 rm "$work/certificate.p12" "$work/apple.p8"
 unset CERTIFICATE CERTIFICATE_PASSWORD APPLE_KEY APPLE_KEY_ID APPLE_ISSUER
-for file in "${files[@]}"; do desktop/sign.sh "$file" "$2"; done
+for file in ${files[@]+"${files[@]}"}; do desktop/sign.sh "$file" "$2"; done
+[ "${#runners[@]}" = 0 ] || desktop/sign-runners.sh "$2" "${runners[@]}"
 for file in "$2"/*.app.tar.gz; do
   [ ! -f "$file" ] || [[ ! $file =~ -(apple|intel)-macos ]] ||
     echo "${BASH_REMATCH[1]}=$(shasum -a 256 "$file" | cut -d ' ' -f 1)" >>"${GITHUB_OUTPUT:-/dev/stdout}"
