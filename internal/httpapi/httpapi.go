@@ -20,6 +20,7 @@ import (
 	"workbench/internal/compress"
 	"workbench/internal/computers"
 	"workbench/internal/connected"
+	"workbench/internal/database"
 	"workbench/internal/events"
 	"workbench/internal/export"
 	"workbench/internal/files"
@@ -32,7 +33,7 @@ import (
 )
 
 // pingLimit is how long the health check waits for the database.
-const pingLimit = 2 * time.Second
+const pingLimit = database.PingLimit
 
 const liveBeat = 25 * time.Second
 
@@ -119,8 +120,7 @@ func (s server) GetHealth(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 
 	status, database := http.StatusOK, api.Ok
-	if err := s.db.Ping(ctx); err != nil {
-		slog.Error("health check: database unavailable", "error", err) // for us, never for the browser
+	if err := s.db.Ping(ctx); err != nil { // the log says it once, see internal/database/outage.go
 		status, database = http.StatusServiceUnavailable, api.Unavailable
 	}
 	writeJSON(w, status, api.HealthResponse{Version: s.version, Source: s.source, Database: database})

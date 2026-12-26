@@ -62,7 +62,6 @@ func TestHealth(t *testing.T) {
 		ping func(context.Context) error
 		code int
 		body string
-		log  string
 	}{
 		"working": {
 			ping: func(context.Context) error { return nil },
@@ -73,13 +72,11 @@ func TestHealth(t *testing.T) {
 			ping: func(context.Context) error { return errors.New("secret detail") },
 			code: 503,
 			body: `{"database":"unavailable","source":"https://example.com/source","version":"1.2.3"}`, // no detail for the browser
-			log:  "secret detail",                                                                      // but we can find it in the log
 		},
 		"never answers": {
 			ping: func(ctx context.Context) error { <-ctx.Done(); return ctx.Err() },
 			code: 503,
 			body: `{"database":"unavailable","source":"https://example.com/source","version":"1.2.3"}`,
-			log:  "deadline exceeded",
 		},
 	}
 	for name, tt := range tests {
@@ -102,8 +99,9 @@ func TestHealth(t *testing.T) {
 			if got := rec.Header().Get("Content-Type"); got != "application/json" {
 				t.Errorf("content type %q", got)
 			}
-			if (tt.log == "" && log.Len() > 0) || !strings.Contains(log.String(), tt.log) {
-				t.Errorf("log=%q, want %q", log, tt.log)
+			// Docker asks every few seconds. The log has one line for each outage, see internal/database.
+			if log.Len() > 0 {
+				t.Errorf("log=%q, want nothing", log)
 			}
 		}
 		t.Run(name, func(t *testing.T) { synctest.Test(t, check) })

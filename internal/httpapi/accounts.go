@@ -23,6 +23,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/channels"
 	"workbench/internal/computers"
+	"workbench/internal/database"
 	"workbench/internal/files"
 	"workbench/internal/messages"
 	"workbench/internal/secrets"
@@ -243,6 +244,11 @@ func causeOf(err error) string {
 	return fmt.Sprintf("unexpected %T", err)
 }
 
+const (
+	databaseMessage = "The server can't reach its database. Try again in a moment."
+	unsureMessage   = "The server had a problem. Your change may not be saved. Check it, then try again."
+)
+
 // writeProblem turns an error into a reply. Unexpected errors go to the log, never to the browser.
 func writeProblem(w http.ResponseWriter, err error) {
 	reply := func(status int, code api.ProblemCode, message string) {
@@ -255,6 +261,12 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case diskIsFull(err):
 		logRequestFailure(w, err)
 		reply(http.StatusInternalServerError, api.ServerError, "The server's disk is full, so nothing can be saved. Make space on it, or ask its administrator, then try again.")
+	case database.Unavailable(err):
+		if out, ok := w.(requestWriter); ok && out.change && database.Broke(err) {
+			reply(http.StatusInternalServerError, api.ServerError, unsureMessage) // it can be saved all the same
+			return
+		}
+		reply(http.StatusServiceUnavailable, api.ServerError, databaseMessage)
 	case errors.As(err, &invalid):
 		reply(http.StatusBadRequest, api.InvalidRequest, invalid.Message)
 	case errors.As(err, &tooMany):
@@ -536,7 +548,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 		logRequestFailure(w, err)
 		message := "The server had a problem. Try again."
 		if out, ok := w.(requestWriter); ok && out.change {
-			message = "The server had a problem. Your change may not be saved. Check it, then try again."
+			message = unsureMessage
 		}
 		reply(http.StatusInternalServerError, api.ServerError, message)
 	}

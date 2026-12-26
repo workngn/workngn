@@ -12,6 +12,7 @@ import (
 
 	"workbench/internal/api"
 	"workbench/internal/computers"
+	"workbench/internal/database"
 )
 
 // The runner stops after these codes, and connects again after every other one.
@@ -72,6 +73,8 @@ func (s server) ConnectRunner(w http.ResponseWriter, r *http.Request) {
 		conn.Close(websocket.StatusGoingAway, "the server is stopping")
 	case errors.Is(err, errRunnerGone):
 		// Computers come and go. That's no problem of ours.
+	case database.Unavailable(err) || errors.Is(err, context.DeadlineExceeded):
+		conn.Close(websocket.StatusInternalError, databaseMessage)
 	default:
 		slog.Error("runner connection", "error", err)
 		conn.Close(websocket.StatusInternalError, "something went wrong")
@@ -111,7 +114,9 @@ func (s server) serveRunner(ctx context.Context, conn *websocket.Conn, computer 
 	if online != nil {
 		defer func() {
 			if err := s.goOffline(ctx, online); err != nil {
-				slog.Error("runner connection", "error", err)
+				if !database.Unavailable(err) && !errors.Is(err, context.DeadlineExceeded) {
+					slog.Error("runner connection", "error", err)
+				}
 				// Not here, because the runner still waits for a goodbye.
 				signals, done := s.events.Subscribe(computer.WorkspaceID)
 				go func() {

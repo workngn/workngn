@@ -136,3 +136,41 @@ test("a missing picture leaves the welcome page usable without a gap", async ({
   await expect(page.locator("main img.w-scene")).toHaveCount(0);
   await expect(ana.button("Create workspace")).toBeVisible();
 });
+
+test("a message goes out again by itself, and once, when the database restarts after saving", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await controlUpdates(ana.page);
+  const text = "Meet at the station";
+  const notice = "The server can't reach its database. Try again in a moment.";
+  const ids: string[] = [];
+  let back = () => {};
+  const isBack = new Promise<void>((resolve) => {
+    back = resolve;
+  });
+  await ana.page.route(messages, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    ids.push(route.request().postDataJSON().id);
+    if (ids.length > 1) {
+      await isBack;
+      return route.continue();
+    }
+    const saved = await route.fetch();
+    expect(saved.status()).toBe(201);
+    await route.fulfill({
+      status: 503,
+      json: { code: "server_error", message: notice },
+    });
+  });
+  await ana.say(text);
+  await expect.poll(() => ids.length).toBe(2);
+  await expect(bo.message(text)).toHaveCount(1);
+  back();
+  await ana.hasSentAll();
+  expect(ids).toHaveLength(2);
+  expect(ids[1]).toBe(ids[0]);
+  await ana.page.reload();
+  await expect(ana.message(text)).toHaveCount(1);
+  await expect(bo.message(text)).toHaveCount(1);
+});
