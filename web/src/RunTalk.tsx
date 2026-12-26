@@ -2,14 +2,15 @@ import {
   createContext,
   type FormEvent,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
   useEffect,
-  useId,
   useRef,
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { useLocation } from "react-router";
 import { count, type PiecesResult, withMarks } from "./changes";
 import {
   type CommentList,
@@ -37,6 +38,7 @@ import { keepRunTexts, type RunTextKind, type RunTexts } from "./keptRunTexts";
 import type { Live } from "./live";
 import { newId } from "./messages";
 import { ReviewLines } from "./reviewLines";
+import { commentsAnchor } from "./runWords";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import { useTicketNews } from "./TicketPages";
@@ -144,7 +146,6 @@ const hasArrived = ({ sent, comments }: Talk, draft: string) => {
 /** All comments on a run, also those on lines, and a field for one on the whole result. */
 export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
   const { comments, open, problem } = talk;
-  const id = useId();
   const [round, setRound] = useState(0); // an empty field after each comment
   const field = useRef<HTMLDivElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -162,11 +163,13 @@ export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
         talk.sent.delete(key);
       }
   });
-  if (!open && comments.length === 0 && !problem && left.length === 0)
-    return null;
+  const isThere =
+    open || comments.length > 0 || problem !== "" || left.length > 0;
+  useLinkedHere(heading, isThere, comments.length > 0);
+  if (!isThere) return null;
   return (
-    <section className="talk" aria-labelledby={id}>
-      <h2 id={id} ref={heading}>
+    <section className="talk" aria-labelledby={commentsAnchor}>
+      <h2 id={commentsAnchor} ref={heading}>
         Comments
       </h2>
       {problem && <Note kind="problem">{problem}</Note>}
@@ -221,6 +224,26 @@ export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
       ))}
     </section>
   );
+}
+
+/** Goes to the heading when the address names it. The browser can't, because the heading comes later. */
+function useLinkedHere(
+  heading: RefObject<HTMLElement | null>,
+  isThere: boolean,
+  loaded: boolean,
+) {
+  const { hash, key: visit } = useLocation();
+  const arrived = useRef<string>(undefined);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: again when the comments are loaded
+  useEffect(() => {
+    if (!isThere || hash !== `#${commentsAnchor}`) return;
+    // Without the comments, the page can be too short. But whoever is elsewhere by then stays there.
+    if (arrived.current === visit && document.activeElement !== heading.current)
+      return;
+    arrived.current = visit;
+    focusOn(heading.current);
+    heading.current?.scrollIntoView();
+  }, [heading, hash, visit, isThere, loaded]);
 }
 
 /** Writes about one line, or the whole result without a place. */

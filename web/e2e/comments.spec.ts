@@ -1,4 +1,4 @@
-import { type Dialog, expect } from "@playwright/test";
+import { type Dialog, expect, type Page } from "@playwright/test";
 import {
   connectComputer,
   createAgent,
@@ -114,6 +114,90 @@ test("what Bo writes in the thread after the end goes back to Claude as a commen
   await question.getByRole("link", { name: "See the comments" }).click();
   await expect(comments(ana)).toContainText("Bo wrote: Please try only twice.");
   await expect(ana.button("Send back to Claude")).toBeVisible();
+});
+
+/** The lines come late, so the page grows while people are on their way to the comments. */
+async function sixtyFiles({ page }: Person) {
+  const files = Array.from({ length: 60 }, (_, at) => ({
+    number: at + 1,
+    name: `part-${at + 1}.txt`,
+    kind: "added",
+    added: 15,
+    removed: 0,
+    hidden: 0,
+    executable: false,
+  }));
+  const lines = Array.from({ length: 15 }, (_, at) => `+Change ${at + 1}`);
+  await page
+    .context()
+    .route(/\/runs\/[^/]+\/changes(\/\d+)?$/, async (route) => {
+      const number = Number(
+        /\/changes\/(\d+)$/.exec(route.request().url())?.[1],
+      );
+      if (!number) return route.fulfill({ json: { state: "here", files } });
+      await new Promise((done) => setTimeout(done, 200));
+      return route.fulfill({
+        json: {
+          file: files[number - 1],
+          parts: [{ oldStart: 0, newStart: 1, lines, hidden: [] }],
+        },
+      });
+    });
+}
+
+test("“See the comments” leads to the comments below sixty files", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const laptop = newRunner();
+  const { ana } = await workingRun(open, laptop);
+  await sixtyFiles(ana);
+  laptop.letAgentFinish();
+  await expect(ana.page.getByLabel("Status")).toHaveValue("in_review");
+  const { page } = ana;
+  const ticket = page.url();
+  await page.getByLabel("Reply", { exact: true }).fill("Try only twice.");
+  await ana.button("Send").click();
+  const reply = page
+    .getByRole("region", { name: "Thread of PAY-1" })
+    .getByRole("listitem")
+    .filter({ hasText: "Try only twice." });
+
+  // Ana has read this result before, so her place in the files is kept.
+  await main(ana).getByRole("link", { name: "Read the changes" }).click();
+  await page
+    .locator(".changes-index")
+    .getByRole("button", { name: "part-30.txt" })
+    .click();
+  const read = page.locator('[data-file="30"]');
+  await expect(read.getByRole("table")).toBeInViewport();
+  await page.goto(ticket);
+
+  await reply.hover();
+  await reply.getByRole("button", { name: "Add as a comment" }).click();
+  const question = reply.getByRole("group");
+  await question.getByRole("button", { name: "Add as a comment" }).click();
+  const link = question.getByRole("link", { name: "See the comments" });
+  const address = new URL((await link.getAttribute("href")) ?? "", ticket).href;
+  const arrives = async (at: Page) => {
+    const heading = at.getByRole("heading", { name: "Comments", exact: true });
+    await expect(heading).toBeFocused();
+    await expect(
+      at.getByRole("region", { name: "Comments", exact: true }),
+    ).toContainText("Try only twice.");
+    await at.waitForTimeout(1000); // the lines near it are there by then
+    await expect(heading).toBeInViewport({ ratio: 1 });
+    const bar = await at.locator(".changes-progress").boundingBox();
+    const box = await heading.boundingBox();
+    expect(box?.y).toBeGreaterThanOrEqual(
+      (bar?.y ?? 0) + (bar?.height ?? 0) - 1,
+    );
+  };
+  await link.click();
+  await arrives(page);
+
+  const tab = await page.context().newPage();
+  await tab.goto(address);
+  await arrives(tab);
 });
 
 test("Bo comments on a line, and Ana sends the result back with it", async ({

@@ -17,6 +17,7 @@ import { toBox } from "./naming";
 import { answeredWords, isAbout, openQuestion } from "./questions";
 import { canTalk } from "./RunDecision";
 import { Exact, QuestionText } from "./RunQuestion";
+import { placeOfComments } from "./runWords";
 import { showHidden } from "./showHidden";
 import type { Run, RunList, Status, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
@@ -303,7 +304,7 @@ export function CommentQuestion(props: {
       detail={
         added ? (
           hasPage && (
-            <Link to={`${address}/changes/${run.number}`}>
+            <Link to={placeOfComments(address, run.number)}>
               See the comments
             </Link>
           )
