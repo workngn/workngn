@@ -33,6 +33,7 @@ case "$1 $2" in
 "release list") echo "$DRAFTS" ;;
 "release view") echo "${IS_DRAFT:-false}" ;;
 "release create") while [ $# -gt 0 ]; do [ "$1" != --notes-file ] || cat "$2" >>"$ASKED"; shift; done ;;
+"api repos/workngn/workngn/commits/$(git rev-parse v0.1.0^{commit})/check-runs?"*) echo "${CHECK-success}" ;;
 "release download") cp "$RELEASE"/SHA256SUMS "$RELEASE"/workngn-image-* "$5" ;;
 esac
 `)
@@ -131,6 +132,11 @@ func TestReleaseRefusesWrongTags(t *testing.T) {
 	} {
 		if said, _, ok := s.run(nil, "check", tag); ok != (want == "") || !strings.Contains(said, want) {
 			t.Errorf("%q: %v %s", tag, ok, said)
+		}
+	}
+	for result, want := range map[string]string{"failure": "isn't green", "cancelled": "isn't green", "still running": "isn't green", "": "isn't green", "missing": "--ref v0.1.0"} {
+		if said, _, ok := s.run([]string{"CHECK=" + result}, "check", "v0.1.0"); ok || !strings.Contains(said, want) {
+			t.Errorf("a version from a commit whose check is %q: %v %s", result, ok, said)
 		}
 	}
 }
@@ -307,6 +313,8 @@ func TestReleaseRights(t *testing.T) {
 		if !strings.Contains(code, "\non:\n  push:\n    tags: [\"v*\"]\n  release:\n    types: [published]\n\n") || !strings.Contains(code, "\npermissions: {}\n") {
 			t.Error("something else can start a release, or a job has rights that it doesn't name")
 		}
+		// The first job asks how the checks of the commit went. It runs nothing but this script, and can only read.
+		code = strings.Replace(code, "\n      - run: .github/release.sh check \"$TAG\"\n        env:\n          GH_TOKEN: ${{ github.token }}\n", "\n", 1)
 		builds, after, _ := strings.Cut(code, "\n  together:\n")
 		together, _, _ := strings.Cut(after, "\n  draft:\n")
 		if strings.Contains(builds, ": write") || strings.Contains(builds, "github.token") || strings.Count(code, ": write") != 5 ||

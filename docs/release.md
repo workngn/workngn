@@ -4,7 +4,7 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
 
 ## Before
 
-1. Everything for the version is on `main`, and "All checks" is green on its newest commit.
+1. Everything for the version is on `main`, and "All checks" is green on its newest commit. A merge that a newer one overtook has no check of its own, and no version comes from it. The release stops without a green check of exactly its commit, and says how to start one.
 2. `version` in `desktop/tauri.conf.json` and `desktop/Cargo.toml` is the new number, such as `0.1.0`.
 3. [deploy/notes.md](../deploy/notes.md) still says what this version can't do.
 4. The file `0.1.0.md` in [docs/releases](releases/README.md) has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. Without this file, the next step stops. The website doesn't show it before the release is public.

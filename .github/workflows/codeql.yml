@@ -1,4 +1,4 @@
-# CodeQL looks for security holes in our own code: for every pull request, and for main after each merge. Its findings
+# CodeQL looks for security holes in our own code: for every pull request, and for main after a merge. Its findings
 # are under "Security" on GitHub, where only the people who look after the project see them.
 # In a private copy both jobs are skipped, because GitHub offers this for free only to public repositories.
 name: CodeQL
@@ -11,10 +11,11 @@ on:
 
 permissions: {}
 
-# A newer push to a pull request stops its older run.
+# A newer push to a pull request stops its older run. main is checked one at a time, as in check.yml. Each run looks at the
+# whole code, so the newest one also covers the merges before it.
 concurrency:
-  group: codeql-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  group: codeql-${{ github.event.pull_request.number || (github.event_name == 'push' && github.run_attempt == 1 && 'main') || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   codeql:
