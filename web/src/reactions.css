@@ -66,6 +66,10 @@
     var(--w-weight-text) var(--w-size-small) / var(--w-line-small)
     var(--w-font-text);
   list-style: none;
+  scroll-margin-block: calc(
+    3 *
+    var(--w-gap-page)
+  ); /* as for the picker below */
 }
 
 .reaction-picker {

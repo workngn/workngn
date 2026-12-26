@@ -69,18 +69,20 @@ export function reactInHistory<H extends History>(
 
 const list = new Intl.ListFormat("en-GB");
 
-const longest = 20; // names
+export const reactionPreview = 20; // names
 
 /** Such as "You, Bo and Sam", or "You, Bo and 181 others" after many more names. */
-export function whoReacted(people: Reaction["people"], me: string): string {
-  const others = people
-    .filter(({ id }) => id !== me)
-    .map(({ name }) => nameInList(name));
-  const names = others.length < people.length ? ["You", ...others] : others;
-  const left = names.length - longest;
-  return list.format(
-    left > 0
-      ? [...names.slice(0, longest), left === 1 ? "1 other" : `${left} others`]
-      : names,
-  );
+export function whoReacted(
+  people: Reaction["people"],
+  me: string,
+  show: "preview" | "all" = "preview",
+): string {
+  const names = people.some(({ id }) => id === me) ? ["You"] : [];
+  for (const { id, name } of people) {
+    if (show === "preview" && names.length === reactionPreview) break;
+    if (id !== me) names.push(nameInList(name));
+  }
+  const left = people.length - names.length;
+  if (left > 0) names.push(left === 1 ? "1 other" : `${left} others`);
+  return list.format(names);
 }

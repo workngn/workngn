@@ -2,7 +2,12 @@ import { type KeyboardEvent, useContext, useId, useRef, useState } from "react";
 import { Button, Buttons, Field } from "./design";
 import { onFocusLost } from "./focus";
 import { Say } from "./JustArrived";
-import { commonEmoji, type Reaction, whoReacted } from "./reactions";
+import {
+  commonEmoji,
+  type Reaction,
+  reactionPreview,
+  whoReacted,
+} from "./reactions";
 import "./reactions.css";
 
 type Props = {
@@ -17,7 +22,8 @@ type Props = {
 /**
  * The emoji under a message. The names show when the pointer or the keyboard is on one. So
  * the buttons are there for everyone, also for people who can't react. A finger can't point
- * without pressing, so it gets a button for the names.
+ * without pressing, so it gets a button for the names. After many names, everyone gets that
+ * button, because the emoji then shows only the first ones.
  */
 export function Reactions(props: Props) {
   const { reactions, me, canReact, onChoose } = props;
@@ -26,6 +32,7 @@ export function Reactions(props: Props) {
   const [high, setHigh] = useState(false); // then there is more room for the names below
   const [open, setOpen] = useState(false);
   const names = useId();
+  const many = reactions.some(({ people }) => people.length > reactionPreview);
   const look = ({ currentTarget }: { currentTarget: Element }) =>
     setHigh(currentTarget.getBoundingClientRect().top < window.innerHeight / 2);
   return (
@@ -53,20 +60,25 @@ export function Reactions(props: Props) {
         })}
         <Button
           kind="quiet"
-          className="reaction-names-button"
+          className={many ? undefined : "reaction-names-button"}
           ref={follow}
           aria-expanded={open}
           aria-controls={open ? names : undefined}
           onClick={() => setOpen(!open)}
         >
-          {open ? "Hide names" : "Show names"}
+          {open ? "Hide names" : many ? "Show all names" : "Show names"}
         </Button>
       </div>
       {open && (
-        <ul className="reaction-names" id={names} aria-label="Who reacted">
+        <ul
+          className="reaction-names"
+          id={names}
+          aria-label="Who reacted"
+          ref={showNames}
+        >
           {reactions.map(({ emoji, people }) => (
             <li key={emoji}>
-              {emoji} {whoReacted(people, me)}
+              {emoji} {whoReacted(people, me, "all")}
             </li>
           ))}
         </ul>
@@ -74,6 +86,10 @@ export function Reactions(props: Props) {
     </>
   );
 }
+
+// Below the newest message, the box to write in would cover them.
+const showNames = (list: HTMLElement | null) =>
+  list?.scrollIntoView({ block: "nearest" });
 
 type PickerProps = {
   problem: string;

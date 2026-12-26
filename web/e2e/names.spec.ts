@@ -186,3 +186,36 @@ test("the names behind a reaction read in order", {
   );
   expect(positions[0]).toBeLessThan(positions[1] ?? 0);
 });
+
+test("all 300 names are available with the keyboard", async ({ open }) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await ana.say("Good news");
+  await ana.hasSentAll();
+  const people = Array.from({ length: 300 }, (_, i) => ({
+    id: `p${i}`,
+    name: `Member ${i}`,
+  }));
+  await changeMessages(ana.page, (message) => ({
+    ...message,
+    reactions: [{ emoji: "👍", people }],
+  }));
+  await ana.page.reload();
+  const row = ana.message("Good news");
+  const list = row.getByRole("list", { name: "Who reacted" });
+  for (const width of [1000, 360]) {
+    await ana.page.setViewportSize({ width, height: 700 });
+    await expect(
+      row.getByRole("button", { name: /280 others$/ }),
+    ).toBeVisible();
+    await row.getByRole("button", { name: "Show all names" }).press("Enter");
+    await expect(list).toContainText("and Member 299");
+    // The message is the newest, so without scrolling the box to write in would cover the names.
+    const top = (await list.boundingBox())?.y ?? 700;
+    expect(top).toBeLessThan(350);
+    expect(await sticksOut(ana.page)).toBeLessThanOrEqual(0);
+    await row.getByRole("button", { name: "Hide names" }).press("Enter");
+    await expect(list).toHaveCount(0);
+  }
+});
