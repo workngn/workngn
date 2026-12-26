@@ -86,6 +86,20 @@ jobs:
       version: ${{ needs.number.outputs.version }}
       commit: ${{ needs.number.outputs.commit }}
 
+  # Nobody gets it yet: it isn't signed, and no other job takes its file. So it also holds nothing up.
+  windows:
+    name: Windows app
+    needs: number
+    if: needs.number.outputs.version != ''
+    permissions:
+      contents: read
+    uses: ./.github/workflows/desktop-windows.yml
+    with:
+      version: ${{ needs.number.outputs.version }}
+      commit: ${{ needs.number.outputs.commit }}
+      check: false
+      may-fail: true
+
   # It takes files only from this run, and only those whose checksums the build has said. It never starts what was built,
   # and no library of others runs beside the certificate.
   sign:

@@ -94,7 +94,15 @@ mod panel {
 
     #[cfg(target_os = "windows")]
     fn colors(busy: bool) -> Option<(Vec<u8>, u32, u32)> {
-        let image = if busy { tauri::include_image!("./icons/tray-busy.png") } else { tauri::include_image!("./icons/tray.png") };
+        // This macro takes only a written path, so it can't put the app's folder into it.
+        let image = match (channel::of("", "beta", "canary", "canary"), busy) {
+            ("beta", false) => tauri::include_image!("./icons/beta/tray.png"),
+            ("beta", true) => tauri::include_image!("./icons/beta/tray-busy.png"),
+            ("canary", false) => tauri::include_image!("./icons/canary/tray.png"),
+            ("canary", true) => tauri::include_image!("./icons/canary/tray-busy.png"),
+            (_, false) => tauri::include_image!("./icons/tray.png"),
+            (_, true) => tauri::include_image!("./icons/tray-busy.png"),
+        };
         Some((image.rgba().to_vec(), image.width(), image.height()))
     }
 
