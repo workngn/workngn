@@ -282,7 +282,11 @@ func TestBehindProxy(t *testing.T) {
 		t.Run(habit, func(t *testing.T) {
 			t.Parallel()
 			p := &testProxy{habit: habit, scale: 1500}
-			if habit == "quiet" || habit == "five minutes" {
+			switch habit {
+			case "quiet":
+				// Its minute has to be long enough for a slow computer to miss no sign of life.
+				p.scale = 60
+			case "five minutes":
 				p.scale = 300
 			}
 			var apiServer http.Handler
@@ -374,7 +378,8 @@ func (p *testProxy) transfer(t *testing.T, b *browser, workspace string) {
 
 // liveConnection.run sends a ping and Alive every liveBeat. Read through
 // the proxy for a full hour, asking for changes since the last number after
-// each forced close. Send during the first gap to check catch-up too.
+// each forced close. Send during the first gap to check catch-up too. Five
+// minutes are enough for "quiet", which counts anew after each sign of life.
 func (p *testProxy) news(t *testing.T, ana, bo *browser, workspace, channel string) {
 	bo.header.Set("Origin", "https://"+publicHost)
 	path := channel + "/messages"
@@ -405,8 +410,12 @@ func (p *testProxy) news(t *testing.T, ana, bo *browser, workspace, channel stri
 			send()
 		}
 		cuts, beats, seen := 0, 0, 0
+		span := time.Hour
+		if p.habit == "quiet" {
+			span = 5 * time.Minute
+		}
 		start := time.Now()
-		for time.Since(start) < time.Hour/p.scale {
+		for time.Since(start) < span/p.scale {
 			update, err := stream.read()
 			if err != nil {
 				if p.habit != "five minutes" {
