@@ -1,0 +1,271 @@
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
+import {
+  AgentSign,
+  AgentWord,
+  Button,
+  Buttons,
+  Card,
+  Icon,
+  Label,
+  LinesChanged,
+  PersonSign,
+  SendButton,
+} from "./design";
+import type { ExampleDecision, Workspace, Workspaces } from "./workspaces";
+import "./changes.css";
+import "./example.css";
+
+export const exampleName = "Example: small shop";
+
+type State = NonNullable<Workspace["example"]>;
+type Props = {
+  base: string;
+  workspace: Workspace;
+  state: State;
+  api: Workspaces;
+  onSaved: (workspace: Workspace) => void;
+  /** Loads the workspace again, because the example may be gone. */
+  onStale: () => void;
+};
+
+/**
+ * What Workngn is for, shown with made-up work: a talk becomes a ticket, an agent brings a result, and the
+ * person decides. All of it is written here. It's no real project, ticket or run, so it can't get among
+ * them, and no button here starts anything.
+ */
+export function ExamplePage(props: Props) {
+  const { workspace, state, api, onSaved } = props;
+  return (
+    <>
+      <title>{`${exampleName} – Workngn`}</title>
+      <h1>{exampleName}</h1>
+      <div className="example">
+        <Card soft>
+          <div className="example-about">
+            <p>
+              This is an example, and only you see it. We made it up: nobody
+              wrote these messages, and no agent worked. It costs nothing. Until
+              you remove it, you find it again behind your name in the menu.
+            </p>
+            <SendButton
+              send={() => api.removeExample(workspace.id)}
+              onDone={() => {
+                const { example: _, ...rest } = workspace;
+                onSaved(rest);
+              }}
+            >
+              Remove example
+            </SendButton>
+          </div>
+        </Card>
+        <ol className="example-line">
+          <Stop title="Two people find a problem">
+            <Message name="Mia">
+              The total is wrong when somebody uses a voucher. A customer just
+              called.
+            </Message>
+            <Message name="Tom">
+              I see it too. It takes the voucher off twice.
+            </Message>
+          </Stop>
+          <Stop title="Their talk becomes a ticket">
+            <Ticket state={state} />
+          </Stop>
+          <Stop title="An agent brings back a result">
+            <Result />
+          </Stop>
+          <Stop title="You decide" yours={state === "open"}>
+            <Decision {...props} />
+          </Stop>
+        </ol>
+      </div>
+    </>
+  );
+}
+
+/** One stop on the way from the talk to the result. */
+function Stop(props: { title: string; yours?: boolean; children: ReactNode }) {
+  return (
+    <li className={props.yours ? "example-stop example-yours" : "example-stop"}>
+      <h2>{props.title}</h2>
+      {props.children}
+    </li>
+  );
+}
+
+const Mark = () => <Label>Example</Label>;
+
+function Message(props: { name: string; children: ReactNode }) {
+  return (
+    <div className="example-message">
+      <PersonSign name={props.name} />
+      <div>
+        <p className="example-who">
+          <strong>{props.name}</strong> <Mark />
+        </p>
+        <p>{props.children}</p>
+      </div>
+    </div>
+  );
+}
+
+const ticketStates: Record<State, ReactNode> = {
+  open: "In review",
+  accepted: "Done",
+  sent_back: "Todo",
+};
+
+function Ticket({ state }: { state: State }) {
+  return (
+    <div className="example-ticket">
+      <span className="example-number">
+        <Icon name="ticket" /> SHOP-4
+      </span>
+      <strong>Voucher counts twice</strong>
+      <Mark />
+      <span className="example-state" role="status">
+        <span className="w-hidden-text">Status: </span>
+        {ticketStates[state]}
+      </span>
+    </div>
+  );
+}
+
+const lines = [
+  { kind: "same", number: 12, text: "function cartTotal(items, voucher) {" },
+  {
+    kind: "removed",
+    number: 13,
+    text: "  const total = sum(items) - voucher;",
+  },
+  { kind: "added", number: 13, text: "  const total = sum(items);" },
+  { kind: "same", number: 14, text: "  return bill(total, voucher);" },
+  { kind: "same", number: 15, text: "}" },
+] as const;
+const signs = {
+  same: { sign: " ", word: "" },
+  added: { sign: "+", word: "Added: " },
+  removed: { sign: "−", word: "Removed: " },
+} as const;
+
+function Result() {
+  return (
+    <div className="example-message">
+      <AgentSign name="Example agent" />
+      <div>
+        <p className="example-who">
+          <strong>Example agent</strong> <AgentWord /> <Mark />
+        </p>
+        <p>
+          The cart and the bill both took the voucher off. Now only the bill
+          does.
+        </p>
+        <div className="changes-file example-file">
+          <div className="changes-name changes-name-fixed">
+            <span className="changes-path">cart.js</span>
+            <LinesChanged added={1} removed={1} />
+          </div>
+          <table className="changes-lines" aria-label="What changed in cart.js">
+            <colgroup>
+              <col className="changes-numbers" />
+              <col />
+            </colgroup>
+            <tbody>
+              {lines.map(({ kind, number, text }) => (
+                <tr key={kind + number}>
+                  <td className={`changes-number changes-${kind}`}>{number}</td>
+                  <td className={`changes-text changes-${kind}`}>
+                    <span className="changes-plus" aria-hidden="true">
+                      {signs[kind].sign}
+                    </span>
+                    {signs[kind].word && (
+                      <span className="w-hidden-text">{signs[kind].word}</span>
+                    )}
+                    <code>{text}</code>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className="changes-hint">
+          No agent did this. We wrote it as an example.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+const outcomes: Record<ExampleDecision, { title: string; text: string }> = {
+  accepted: {
+    title: "You accepted the example",
+    text: "The ticket is done now. With real work, the changes wait on a branch of their own, and nothing is merged until a person does it.",
+  },
+  sent_back: {
+    title: "You sent the example back",
+    text: "The ticket is back in Todo, but no agent starts here. With real work, you write what is missing, and the agent goes on with what it already did. Before it starts, you see what it gets and what it may cost.",
+  },
+};
+
+function Decision(props: Props) {
+  const { base, workspace, state, api, onSaved, onStale } = props;
+  const [again, setAgain] = useState(false);
+  const outcome = useRef<HTMLHeadingElement>(null);
+  const choice = useRef<HTMLParagraphElement>(null);
+  const moved = useRef(false); // the button that was pressed is gone, so reading goes on here
+  const decided = state !== "open" && !again;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only when the buttons change
+  useEffect(() => {
+    if (moved.current) (outcome.current ?? choice.current)?.focus();
+    moved.current = false;
+  }, [decided]);
+
+  const decide = (decision: ExampleDecision) => ({
+    async send() {
+      const result = await api.decideExample(workspace.id, decision);
+      if (!result.ok) onStale();
+      return result;
+    },
+    onDone() {
+      moved.current = true;
+      setAgain(false);
+      onSaved({ ...workspace, example: decision });
+    },
+  });
+  const onward = <Link to={base}>Go to # general</Link>;
+  if (decided)
+    return (
+      <div className="example-decision">
+        <h3 ref={outcome} tabIndex={-1}>
+          {outcomes[state].title}
+        </h3>
+        <p>{outcomes[state].text}</p>
+        <Buttons>
+          <Button
+            onClick={() => {
+              moved.current = true;
+              setAgain(true);
+            }}
+          >
+            Decide again
+          </Button>
+        </Buttons>
+        <p>Your own work starts in a channel. {onward}</p>
+      </div>
+    );
+  return (
+    <div className="example-decision">
+      <p ref={choice} tabIndex={-1}>
+        Read what changed. Nothing counts as done until a person says so.
+      </p>
+      <Buttons>
+        <SendButton kind="main" {...decide("accepted")}>
+          Accept result
+        </SendButton>
+        <SendButton {...decide("sent_back")}>Send back</SendButton>
+      </Buttons>
+      <p>Or start with your own work. {onward}</p>
+    </div>
+  );
+}

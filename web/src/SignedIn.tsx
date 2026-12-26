@@ -16,7 +16,7 @@ import {
   useNavigate,
   useParams,
 } from "react-router";
-import { startPage } from "./arrival";
+import { firstPage, startPage } from "./arrival";
 import { LoadingLines } from "./design";
 import { Frame } from "./Frame";
 import { focusOn } from "./focus";
@@ -138,7 +138,7 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
 
   function saveAndOpen(workspace: Workspace) {
     save(workspace);
-    navigate(`/w/${workspace.id}`);
+    navigate(firstPage(workspace));
   }
 
   const frame = (links: ReactNode, page: ReactNode, late = false) => (

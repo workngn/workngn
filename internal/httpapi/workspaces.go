@@ -1,6 +1,7 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 
 	"workbench/internal/api"
@@ -57,6 +58,42 @@ func (s server) RenameWorkspace(w http.ResponseWriter, r *http.Request, _ string
 	writeJSON(w, http.StatusOK, s.toAPI(renamed))
 }
 
+// DecideExample works only for the person whose example it is.
+func (s server) DecideExample(w http.ResponseWriter, r *http.Request, _ string) {
+	var body api.ExampleDecision
+	if !readJSON(w, r, &body) {
+		return
+	}
+	if !body.Decision.Valid() {
+		writeJSON(w, http.StatusBadRequest, api.Problem{Code: api.InvalidRequest, Message: "The decision must be accepted or sent_back."})
+		return
+	}
+	err := s.workspaces.DecideExample(r.Context(), workspaceOf(r).ID, accountOf(r).ID, workspaces.Example(body.Decision))
+	if errors.Is(err, workspaces.ErrNoExample) {
+		writeJSON(w, http.StatusNotFound, api.Problem{Code: api.NotFound, Message: "You have no example here. It may have been removed in another window."})
+		return
+	}
+	if err != nil {
+		writeProblem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// RemoveExample takes away only the example of the person who asks.
+func (s server) RemoveExample(w http.ResponseWriter, r *http.Request, _ string) {
+	if err := s.workspaces.RemoveExample(r.Context(), workspaceOf(r).ID, accountOf(r).ID); err != nil {
+		writeProblem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s server) toAPI(workspace workspaces.Workspace) api.Workspace {
-	return api.Workspace{Id: workspace.ID, Name: workspace.Name, Role: api.Role(workspace.Role), Files: s.files.Ready(), AgentSecrets: onlyTrue(s.agents.KeepsSecrets())}
+	shown := api.Workspace{Id: workspace.ID, Name: workspace.Name, Role: api.Role(workspace.Role), Files: s.files.Ready(), AgentSecrets: onlyTrue(s.agents.KeepsSecrets())}
+	if workspace.Example != "" {
+		example := api.ExampleState(workspace.Example)
+		shown.Example = &example
+	}
+	return shown
 }

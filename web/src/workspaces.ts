@@ -3,9 +3,12 @@ import type { components } from "./api/schema.gen";
 import { hasTexts, isProblem, limit, unreachable } from "./replies";
 
 export type Workspace = components["schemas"]["Workspace"];
+export type ExampleDecision =
+  components["schemas"]["ExampleDecision"]["decision"];
 type Failure = { ok: false; message: string };
 export type ListResult = { ok: true; workspaces: Workspace[] } | Failure;
 export type WorkspaceResult = { ok: true; workspace: Workspace } | Failure;
+type Done = { ok: true } | Failure;
 export type Workspaces = ReturnType<typeof createWorkspaces>;
 
 /**
@@ -55,7 +58,43 @@ export function createWorkspaces(
         }),
       );
     },
+
+    /** Accepts the made-up result in the person's own example, or sends it back. */
+    decideExample(
+      workspaceId: string,
+      decision: ExampleDecision,
+    ): Promise<Done> {
+      return doneFrom(
+        client.PUT("/api/v1/workspaces/{workspaceId}/example", {
+          params: { path: { workspaceId } },
+          body: { decision },
+          ...limit(),
+        }),
+      );
+    },
+
+    removeExample(workspaceId: string): Promise<Done> {
+      return doneFrom(
+        client.DELETE("/api/v1/workspaces/{workspaceId}/example", {
+          params: { path: { workspaceId } },
+          ...limit(),
+        }),
+      );
+    },
   };
+}
+
+async function doneFrom(
+  request: Promise<{ response: Response; error?: unknown }>,
+): Promise<Done> {
+  try {
+    const { response, error } = await request;
+    if (response.ok) return { ok: true };
+    if (isProblem(error)) return { ok: false, message: error.message };
+  } catch {
+    // Fall through.
+  }
+  return { ok: false, message: unreachable };
 }
 
 async function workspaceFrom(

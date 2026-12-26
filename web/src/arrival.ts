@@ -6,6 +6,13 @@ export const justSignedIn = { justSignedIn: true };
 type Place = { pathname: string; key: string; state: unknown };
 
 /**
+ * What opens after making a workspace, or joining one. Whoever made it first sees what Workngn is for. To
+ * begin with something else, change only this.
+ */
+export const firstPage = ({ id, example }: Workspace) =>
+  example === "open" ? `/w/${id}/example` : `/w/${id}`;
+
+/**
  * Where someone starts who just arrived: in their only workspace. Nothing if they stay where they are,
  * because they opened another page, chose Home themselves, or have no workspace or several.
  */

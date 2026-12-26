@@ -55,6 +55,8 @@ var changes = map[string]struct {
 	ownersOnly bool
 }{
 	"PATCH /api/v1/workspaces/{workspaceId}":                                                              {`{"name":"New"}`, true},
+	"PUT /api/v1/workspaces/{workspaceId}/example":                                                        {`{"decision":"accepted"}`, false},
+	"DELETE /api/v1/workspaces/{workspaceId}/example":                                                     {"", false},
 	"POST /api/v1/workspaces/{workspaceId}/invitations":                                                   {"", true},
 	"DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId}":                                  {"", true},
 	"PATCH /api/v1/workspaces/{workspaceId}/members/{personId}":                                           {`{"role":"member"}`, true},
@@ -277,6 +279,11 @@ func TestEveryChangeChecksAgain(t *testing.T) {
 					if _, err := bo.pool.Exec(t.Context(), sql); err != nil {
 						t.Fatal(err)
 					}
+				}
+			}
+			if strings.HasSuffix(request, "/example") {
+				if _, err := bo.pool.Exec(t.Context(), "UPDATE examples SET user_id = $1", my); err != nil { // as if he had made the workspace
+					t.Fatal(err)
 				}
 			}
 			late := func() string {
@@ -780,7 +787,7 @@ func (b *browser) pastTheCheck(account accounts.Account, workspace workspaces.Wo
 // everything returns all that the database holds about workspaces, to see whether it changed.
 func (b *browser) everything() (all string) {
 	b.t.Helper()
-	for _, table := range []string{"workspaces", "members", "invitations", "channels", "channel_members", "messages", "files", "thread_followers", "reactions", "read_marks", "inbox_items", "projects", "tickets", "ticket_changes", "ticket_suggestions", "ticket_links", "labels", "ticket_labels", "connected_tools", "connected_tool_actions", "ai_services", "ai_limits", "ai_prices", "ai_requests", "ai_notices", "ai_uses", "ai_channels", "events", "pairings", "computers", "agents", "agent_users", "agent_secrets", "agent_tools", "agent_tool_limits", "computer_programs", "agent_programs", "run_tools", "run_tool_actions", "run_calls", "skills", "skill_versions", "skill_files", "agent_skills", "runs", "run_parts", "run_log"} {
+	for _, table := range []string{"workspaces", "examples", "members", "invitations", "channels", "channel_members", "messages", "files", "thread_followers", "reactions", "read_marks", "inbox_items", "projects", "tickets", "ticket_changes", "ticket_suggestions", "ticket_links", "labels", "ticket_labels", "connected_tools", "connected_tool_actions", "ai_services", "ai_limits", "ai_prices", "ai_requests", "ai_notices", "ai_uses", "ai_channels", "events", "pairings", "computers", "agents", "agent_users", "agent_secrets", "agent_tools", "agent_tool_limits", "computer_programs", "agent_programs", "run_tools", "run_tool_actions", "run_calls", "skills", "skill_versions", "skill_files", "agent_skills", "runs", "run_parts", "run_log"} {
 		var lines string
 		if err := b.pool.QueryRow(b.t.Context(), "SELECT coalesce(string_agg(t::text, E'\\n' ORDER BY t::text), '') FROM "+table+" AS t").Scan(&lines); err != nil {
 			b.t.Fatal(err)

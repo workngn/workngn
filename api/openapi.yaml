@@ -310,6 +310,64 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /api/v1/workspaces/{workspaceId}/example:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    put:
+      operationId: decideExample
+      summary: Accept the made-up result in your example, or send it back. It starts nothing
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExampleDecision"
+      responses:
+        "204":
+          description: The decision is kept
+        "400":
+          description: The decision is unknown
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: You have no example here, the workspace doesn't exist, or you don't belong to it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: removeExample
+      summary: Remove your example for good, and nothing else. It also succeeds if you have none
+      responses:
+        "204":
+          description: You have no example any more
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: The workspace doesn't exist, or you don't belong to it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /api/v1/workspaces/{workspaceId}/invitations:
     parameters:
       - name: workspaceId
@@ -9488,6 +9546,23 @@ components:
         agentSecrets:
           description: Agents can have secrets here. Missing if they can't
           type: boolean
+        example:
+          $ref: "#/components/schemas/ExampleState"
+
+    ExampleState:
+      description: >-
+        What you decided about the example in a workspace that you made. The page draws the example, and none
+        of it is a real project, ticket or run. Missing if you have none, as for everybody else in the workspace
+      type: string
+      enum: [open, accepted, sent_back]
+
+    ExampleDecision:
+      type: object
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [accepted, sent_back]
 
     WorkspaceList:
       type: object

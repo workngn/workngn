@@ -214,3 +214,25 @@ func (b *browser) try(method, path, body string) (string, error) {
 	got, err := io.ReadAll(reply.Body)
 	return reply.Status[:4] + string(got), err
 }
+
+func TestTheExampleOfAWorkspace(t *testing.T) {
+	t.Parallel()
+	ana, bo := twoPeople(t)
+	acme := "/api/v1/workspaces/" + ana.createWorkspace("Acme")
+	bo.expect("POST", "/api/v1/invitations/accept", `{"code":"`+ana.invite(acme).Code+`"}`, 200, "")
+	example := acme + "/example"
+
+	ana.expect("GET", "/api/v1/workspaces", "", 200, `"example":"open"`)
+	ana.expect("PUT", example, `{"decision":"open"}`, 400, `"invalid_request"`)
+	ana.expect("PUT", example, `{"decision":"sent_back"}`, 204, "")
+	if list := bo.read("GET", "/api/v1/workspaces", ""); strings.Contains(list, "example") {
+		t.Errorf("Bo sees that there is one: %s", list)
+	}
+	bo.expect("PUT", example, `{"decision":"accepted"}`, 404, `"not_found"`)
+	bo.expect("DELETE", example, "", 204, "")
+	ana.expect("GET", "/api/v1/workspaces", "", 200, `"example":"sent_back"`)
+	ana.expect("DELETE", example, "", 204, "")
+	if list := ana.read("GET", "/api/v1/workspaces", ""); strings.Contains(list, "example") {
+		t.Errorf("it's still there: %s", list)
+	}
+}

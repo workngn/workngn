@@ -416,6 +416,45 @@ func (e ComputerStatus) Valid() bool {
 	}
 }
 
+// Defines values for ExampleDecisionDecision.
+const (
+	ExampleDecisionDecisionAccepted ExampleDecisionDecision = "accepted"
+	ExampleDecisionDecisionSentBack ExampleDecisionDecision = "sent_back"
+)
+
+// Valid indicates whether the value is a known member of the ExampleDecisionDecision enum.
+func (e ExampleDecisionDecision) Valid() bool {
+	switch e {
+	case ExampleDecisionDecisionAccepted:
+		return true
+	case ExampleDecisionDecisionSentBack:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExampleState.
+const (
+	ExampleStateAccepted ExampleState = "accepted"
+	ExampleStateOpen     ExampleState = "open"
+	ExampleStateSentBack ExampleState = "sent_back"
+)
+
+// Valid indicates whether the value is a known member of the ExampleState enum.
+func (e ExampleState) Valid() bool {
+	switch e {
+	case ExampleStateAccepted:
+		return true
+	case ExampleStateOpen:
+		return true
+	case ExampleStateSentBack:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GitState.
 const (
 	GitMissing GitState = "missing"
@@ -2711,6 +2750,17 @@ type EndedCall struct {
 	State ToolCallState `json:"state"`
 }
 
+// ExampleDecision defines model for ExampleDecision.
+type ExampleDecision struct {
+	Decision ExampleDecisionDecision `json:"decision"`
+}
+
+// ExampleDecisionDecision defines model for ExampleDecision.Decision.
+type ExampleDecisionDecision string
+
+// ExampleState What you decided about the example in a workspace that you made. The page draws the example, and none of it is a real project, ticket or run. Missing if you have none, as for everybody else in the workspace
+type ExampleState string
+
 // File defines model for File.
 type File struct {
 	Height *int   `json:"height,omitempty"`
@@ -4991,6 +5041,9 @@ type Workspace struct {
 	// AgentSecrets Agents can have secrets here. Missing if they can't
 	AgentSecrets *bool `json:"agentSecrets,omitempty"`
 
+	// Example What you decided about the example in a workspace that you made. The page draws the example, and none of it is a real project, ticket or run. Missing if you have none, as for everybody else in the workspace
+	Example *ExampleState `json:"example,omitempty"`
+
 	// Files Whether people can upload files. Without a folder for them, the server can't keep any
 	Files bool   `json:"files"`
 	Id    string `json:"id"`
@@ -5323,6 +5376,9 @@ type SetConnectedToolLevelJSONRequestBody = NewActionLevel
 
 // StartConversationJSONRequestBody defines body for StartConversation for application/json ContentType.
 type StartConversationJSONRequestBody = NewConversation
+
+// DecideExampleJSONRequestBody defines body for DecideExample for application/json ContentType.
+type DecideExampleJSONRequestBody = ExampleDecision
 
 // ClearInboxJSONRequestBody defines body for ClearInbox for application/json ContentType.
 type ClearInboxJSONRequestBody = ClearInbox
@@ -5776,6 +5832,12 @@ type ServerInterface interface {
 	// StartConversation Get the conversation with one or more people
 	// (POST /api/v1/workspaces/{workspaceId}/direct-messages)
 	StartConversation(w http.ResponseWriter, r *http.Request, workspaceId string)
+	// RemoveExample Remove your example for good, and nothing else. It also succeeds if you have none
+	// (DELETE /api/v1/workspaces/{workspaceId}/example)
+	RemoveExample(w http.ResponseWriter, r *http.Request, workspaceId string)
+	// DecideExample Accept the made-up result in your example, or send it back. It starts nothing
+	// (PUT /api/v1/workspaces/{workspaceId}/example)
+	DecideExample(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// ExportWorkspace The public channels with their tickets and files, and the members, for owners
 	// (GET /api/v1/workspaces/{workspaceId}/export)
 	ExportWorkspace(w http.ResponseWriter, r *http.Request, workspaceId string)
@@ -9001,6 +9063,50 @@ func (siw *ServerInterfaceWrapper) StartConversation(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// RemoveExample operation middleware
+func (siw *ServerInterfaceWrapper) RemoveExample(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemoveExample(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideExample operation middleware
+func (siw *ServerInterfaceWrapper) DecideExample(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideExample(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportWorkspace operation middleware
 func (siw *ServerInterfaceWrapper) ExportWorkspace(w http.ResponseWriter, r *http.Request) {
 
@@ -11052,6 +11158,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces", wrapper.ListWorkspaces)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces", wrapper.CreateWorkspace)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}", wrapper.RenameWorkspace)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/example", wrapper.RemoveExample)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/example", wrapper.DecideExample)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/invitations", wrapper.ListInvitations)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/invitations", wrapper.CreateInvitation)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/invitations/{invitationId}", wrapper.CancelInvitation)

@@ -88,6 +88,8 @@ export function createPerson(
     async createWorkspace(workspace: string) {
       await page.getByLabel("Name").fill(workspace);
       await button("Create workspace").click();
+      await expect(heading("Example: small shop")).toBeVisible();
+      await page.getByRole("link", { name: "Go to # general" }).click();
       await expect(heading("# general")).toBeVisible();
     },
     async createInviteLink() {

@@ -121,7 +121,7 @@ func TestOnlyOwnersRename(t *testing.T) {
 	if _, err := service.Rename(t.Context(), asMember, bo, "Bo's"); !errors.Is(err, ErrOwnersOnly) {
 		t.Errorf("err=%v, want ErrOwnersOnly", err)
 	}
-	if got, err := service.Rename(t.Context(), acme, ana, " Acme Ltd "); err != nil || got != (Workspace{ID: acme.ID, Name: "Acme Ltd", Role: Owner}) {
+	if got, err := service.Rename(t.Context(), acme, ana, " Acme Ltd "); err != nil || got != (Workspace{ID: acme.ID, Name: "Acme Ltd", Role: Owner, Example: ExampleOpen}) {
 		t.Errorf("%+v %v", got, err)
 	}
 	list, err := service.List(t.Context(), ana)

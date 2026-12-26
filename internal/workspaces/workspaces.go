@@ -39,6 +39,7 @@ const (
 type Workspace struct {
 	ID, Name string
 	Role     Role
+	Example  Example // this member's own, see DecideExample
 }
 
 // Service does the work. Create it with New.
@@ -58,10 +59,11 @@ func (s *Service) Access(ctx context.Context, workspaceID, userID string) (Works
 	}
 	var found Workspace
 	err := s.db.QueryRow(ctx, `
-		SELECT w.id::text, w.name, m.role
+		SELECT w.id::text, w.name, m.role, coalesce(e.state, '')
 		FROM workspaces AS w JOIN members AS m ON m.workspace_id = w.id
+		LEFT JOIN examples AS e ON e.workspace_id = w.id AND e.user_id = m.user_id
 		WHERE w.id = $1 AND m.user_id = $2 AND m.removed_at IS NULL`, id, userID).
-		Scan(&found.ID, &found.Name, &found.Role)
+		Scan(&found.ID, &found.Name, &found.Role, &found.Example)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Workspace{}, ErrNotFound
 	}
@@ -74,8 +76,9 @@ func (s *Service) Access(ctx context.Context, workspaceID, userID string) (Works
 // List returns the workspaces a person belongs to, sorted by name.
 func (s *Service) List(ctx context.Context, userID string) ([]Workspace, error) {
 	rows, _ := s.db.Query(ctx, `
-		SELECT w.id::text, w.name, m.role
+		SELECT w.id::text, w.name, m.role, coalesce(e.state, '')
 		FROM workspaces AS w JOIN members AS m ON m.workspace_id = w.id
+		LEFT JOIN examples AS e ON e.workspace_id = w.id AND e.user_id = m.user_id
 		WHERE m.user_id = $1 AND m.removed_at IS NULL
 		ORDER BY lower(w.name), w.id`, userID) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Workspace])
@@ -85,18 +88,21 @@ func (s *Service) List(ctx context.Context, userID string) ([]Workspace, error) 
 	return list, nil
 }
 
-// Create makes a workspace with #general and this person as its owner. Everything is saved, or nothing is.
+// Create makes a workspace with #general, and this person as its owner with an example. Everything is saved, or nothing is.
 func (s *Service) Create(ctx context.Context, userID, name string) (Workspace, error) {
 	name, err := cleanName(name)
 	if err != nil {
 		return Workspace{}, err
 	}
-	created := Workspace{Name: name, Role: Owner}
+	created := Workspace{Name: name, Role: Owner, Example: ExampleOpen}
 	err = pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if err := tx.QueryRow(ctx, "INSERT INTO workspaces (name) VALUES ($1) RETURNING id::text", name).Scan(&created.ID); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, "INSERT INTO members (workspace_id, user_id, role) VALUES ($1, $2, $3)", created.ID, userID, Owner); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, "INSERT INTO examples (workspace_id, user_id) VALUES ($1, $2)", created.ID, userID); err != nil {
 			return err
 		}
 		if err := channels.CreateGeneral(ctx, tx, created.ID); err != nil {
