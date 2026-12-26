@@ -387,6 +387,15 @@ export function PictureView(props: {
         >
           Open in a new tab
         </a>
+        <a
+          className="w-button"
+          href={file.href}
+          download={file.name}
+          aria-label={`Download ${file.name}`}
+          title="Download"
+        >
+          <Icon name="download" />
+        </a>
         <button
           ref={close}
           type="button"
@@ -561,7 +570,10 @@ export function WaitingFile(props: {
       <span className="w-file-facts">
         <span className="w-file-name">{name}</span>
         {state === "ready" && (
-          <span className="w-file-size">{fileSize(props.size)}</span>
+          <span className="w-file-size">
+            {fileSize(props.size)}
+            <span className="w-hidden-text"> Ready to send.</span>
+          </span>
         )}
         {state === "uploading" && (
           <span className="w-waiting-progress">
@@ -575,6 +587,7 @@ export function WaitingFile(props: {
         )}
         {state === "failed" && (
           <span className="w-waiting-problem" role="alert">
+            <span className="w-hidden-text">{name}: </span>
             {props.problem || "The upload failed."}
             {props.onRetry && (
               <button

@@ -35,3 +35,22 @@ func TestText(t *testing.T) {
 		}
 	}
 }
+
+func TestFileName(t *testing.T) {
+	t.Parallel()
+	for name, want := range map[string]string{
+		"صورة 📷.jpg":            "صورة 📷.jpg",
+		"📦.txt":                 "📦.txt",
+		"Rechnung 500€ ±2°.pdf": "Rechnung 500€ ±2°.pdf",
+		"👩🏽\u200d💻 ❤\ufe0f\u200d🔥.png":  "👩🏽\u200d💻 ❤\ufe0f\u200d🔥.png", // one emoji out of several
+		"a\u200d\ufe0f\u202egpj.exe":    "agpj.exe",
+		"📷\u202e\u200b\u2066gpj.exe":    "📷gpj.exe", // still nothing that turns the text around
+		"📷\u200d\u200d\u200d\ufe0f":     "📷\u200d",
+		"a\u2800\U0001d159\ufffc\u3164": "a",
+		"  a \t\n b ":                   "a b",
+	} {
+		if got := FileName(name); got != want {
+			t.Errorf("%q: %q, want %q", name, got, want)
+		}
+	}
+}

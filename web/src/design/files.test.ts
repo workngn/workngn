@@ -204,3 +204,28 @@ test("Escape stays in the picture and leaves the browser free to close it", () =
   expect(event.cancelBubble).toBe(true);
   expect(event.defaultPrevented).toBe(false);
 });
+
+test("the large view downloads the original with its sent name", () => {
+  const html = draw(
+    make(PictureView, {
+      file: { ...picture, name: "صورة 📷.png" },
+      large: "/small",
+      onClose: () => {},
+    }),
+  );
+  expect(html).toMatch(/<a[^>]*href="\/files\/1"[^>]*download="صورة 📷.png"/);
+});
+
+test("each waiting file says whether it is ready or failed, even after a reload", () => {
+  const base = { name: "map", size: 0, type: "", onRemove: () => {} };
+  const ready = draw(make(WaitingFile, { ...base, state: "ready" }));
+  expect(ready).toContain("Ready to send");
+  const failed = draw(
+    make(WaitingFile, {
+      ...base,
+      state: "failed",
+      problem: "Upload interrupted.",
+    }),
+  );
+  expect(failed).toMatch(/role="alert">.*map.*Upload interrupted\./);
+});

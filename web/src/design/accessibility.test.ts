@@ -555,7 +555,7 @@ check(
 );
 check(
   make(parts.WaitingFile, { ...upload, state: "failed", onRetry: nothing }),
-  /role="alert">The upload failed.*Try again.* with plan.png/,
+  /role="alert">.*plan.png: .*The upload failed.*Try again.* with plan.png/,
 );
 const add = make(parts.AddFiles, { onFiles: nothing });
 check(add, 'aria-label="Add files"');
