@@ -249,6 +249,10 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusForbidden, api.SignUpClosed, "You need an invitation to create an account.")
 	case errors.Is(err, accounts.ErrEmailTaken):
 		reply(http.StatusConflict, api.EmailTaken, "That email already has an account.")
+	case errors.Is(err, accounts.ErrEmailRefused): // it doesn't say why
+		reply(http.StatusConflict, api.EmailRefused, "You can't use this email address here. Try another one.")
+	case errors.Is(err, accounts.ErrNoPassword):
+		reply(http.StatusConflict, api.NoPassword, "Your account has only a name. Add an email address and a password first.")
 	case errors.Is(err, accounts.ErrWrongCredentials):
 		reply(http.StatusUnauthorized, api.WrongCredentials, "The email or password is wrong.")
 	case errors.Is(err, accounts.ErrWrongPassword): // not 401, because they are still signed in

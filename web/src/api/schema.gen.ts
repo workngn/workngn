@@ -161,12 +161,36 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put?: never;
+        /**
+         * Change your own password
+         * @description Every other browser is signed out, and an open reset link ends. This browser stays signed in, and your computers stay connected.
+         */
+        put: operations["changePassword"];
         /**
          * Add an email address and a password to your account that has only a name
          * @description This works once, and only on a server that the app started on the same computer. Every other browser is signed out.
          */
         post: operations["addPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the email address that you sign in with
+         * @description Everybody stays signed in, and an open reset link ends. The old address gets an email about it, if the server can send any.
+         */
+        put: operations["changeEmail"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3288,7 +3312,7 @@ export interface components {
         /** @description Why a request was refused. Programs use the code, and people read the message */
         Problem: {
             /** @enum {string} */
-            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "opens_in_app" | "has_password" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
+            code: "invalid_request" | "sign_up_closed" | "email_taken" | "wrong_credentials" | "too_many_attempts" | "mail_not_set_up" | "reset_link_ended" | "not_signed_in" | "no_account_yet" | "setup_code_needed" | "wrong_setup_code" | "opens_in_app" | "has_password" | "no_password" | "email_refused" | "not_found" | "owners_only" | "last_owner" | "invitation_ended" | "name_taken" | "channel_archived" | "prefix_taken" | "prefix_fixed" | "label_taken" | "thread_has_ticket" | "thread_not_allowed" | "description_changed" | "link_not_allowed" | "general_channel" | "last_person" | "direct_message" | "conversation_closed" | "not_joined" | "not_yours" | "id_taken" | "changed_meanwhile" | "code_ended" | "unknown_key" | "computer_disconnected" | "computer_offline" | "agent_archived" | "skill_archived" | "too_many_skills" | "too_many_secrets" | "agent_not_allowed" | "agent_cannot_answer" | "start_needs_yes" | "stop_needs_yes" | "agent_busy" | "run_over" | "question_answered" | "reply_changed" | "not_acceptable" | "cannot_continue" | "comment_sent" | "comment_not_possible" | "too_many_messages" | "key_used" | "too_many_reactions" | "file_too_large" | "file_gone" | "files_full" | "too_many_unsent_files" | "files_not_set_up" | "secrets_key_problem" | "ai_service_connected" | "ai_key_changed" | "tool_name_taken" | "tool_changed" | "too_many_tools" | "tool_check_busy" | "ai_busy" | "ai_no_price" | "ai_limit_reached" | "ai_summaries_off" | "ai_drafts_off" | "ai_service_changed" | "ai_private_channel" | "ai_no_summary" | "ai_no_draft" | "ai_message_deleted" | "ai_thread_changed" | "server_stopping" | "server_error";
             message: string;
         };
         PairingCode: {
@@ -3709,6 +3733,17 @@ export interface components {
         NamedWorkspace: {
             id: string;
             name: string;
+        };
+        PasswordChange: {
+            /** @description Your current password */
+            current: string;
+            /** @description The new one. At least 12 characters and at most 1,024 bytes */
+            password: string;
+        };
+        EmailChange: {
+            /** @description Your current password */
+            current: string;
+            email: string;
         };
         AccountDeletion: {
             /** @description Your password. Only an account that has none, because it has only a name, can leave it out */
@@ -6208,6 +6243,73 @@ export interface operations {
             };
         };
     };
+    changePassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordChange"];
+            };
+        };
+        responses: {
+            /** @description You sign in with the new one from now on */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Something in the request isn't allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The current password is wrong */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The account has only a name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many wrong passwords */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     addPassword: {
         parameters: {
             query?: never;
@@ -6259,6 +6361,75 @@ export interface operations {
             };
             /** @description The account has a password already, or the email belongs to another account */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailChange"];
+            };
+        };
+        responses: {
+            /** @description Your account with the new address */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Account"];
+                };
+            };
+            /** @description Something in the request isn't allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The current password is wrong */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You can't use this address, or the account has only a name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Too many wrong passwords or changes */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

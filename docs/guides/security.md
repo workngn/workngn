@@ -72,8 +72,11 @@ Removing someone from a workspace ends their access at once. It also disconnects
 
 - A password has at least 12 characters.
 - Your password is never saved. The database only holds a hash of it, made with Argon2id and a random salt of its own, so whoever steals the database can't read it and guessing is slow.
-- After several wrong passwords, the next tries are slowed down.
-- Only the newest password reset link works. You can use it once, within 1 hour. A new password signs out every device and disconnects the person's computers.
+- After several wrong passwords, the next tries are slowed down. That also counts where you change your password or email address.
+- Only the newest password reset link works. You can use it once, within 1 hour. A new password from such a link signs out every device and disconnects the person's computers.
+- **Changing your password:** open the menu with your name and choose "Change email or password". You need your current password. You stay signed in there and are signed out everywhere else. A reset link that is still open stops working. Your computers stay connected. If somebody else knew your password, look at "Computers" in each workspace and disconnect what you don't know.
+- **Changing your email address:** in the same place, also with your current password. You stay signed in everywhere, and a reset link that is still open stops working. If the server can send email, the old address gets a message about the change. The new address counts at once, without a link to confirm it, so check it for typing mistakes. An address that you can't use is refused without a reason, and after 5 tries you have to wait.
+- Nobody can change these for somebody else, not even an owner of the workspace.
 - With open sign-up (`OPEN_SIGN_UP=true`), anyone can create an account without an invitation or a setup code. Otherwise, the first person needs the link or the setup code from the server's log, and everyone after that needs an invite link from an owner.
 
 ## Uploaded files

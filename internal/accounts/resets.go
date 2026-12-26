@@ -110,12 +110,21 @@ func (s *Service) mailReset(ctx context.Context, email string) error {
 	defer cancel()
 	var account Account
 	var code string
-	err := s.inMailSlot(ctx, func(ctx context.Context) (err error) {
-		if account, code, err = s.CreateReset(ctx, email); err != nil {
-			return err
+	return s.keepTrying(ctx, func(ctx context.Context) (err error) {
+		if code == "" {
+			if account, code, err = s.CreateReset(ctx, email); err != nil {
+				return err
+			}
+		} else if works, err := s.resetWorks(ctx, code); err != nil || !works {
+			return err // someone used or replaced the link during the pause
 		}
 		return s.sendReset(ctx, account, code)
 	})
+}
+
+// keepTrying repeats a try that failed for now, with pauses in between.
+func (s *Service) keepTrying(ctx context.Context, try func(context.Context) error) error {
+	err := s.inMailSlot(ctx, try)
 	for _, pause := range s.mailPauses {
 		if !errors.Is(err, mail.ErrTemporary) {
 			return err
@@ -125,13 +134,7 @@ func (s *Service) mailReset(ctx context.Context, email string) error {
 		case <-ctx.Done():
 			return err
 		}
-		err = s.inMailSlot(ctx, func(ctx context.Context) error {
-			// Someone may have used or replaced the link during the pause.
-			if works, err := s.resetWorks(ctx, code); err != nil || !works {
-				return err
-			}
-			return s.sendReset(ctx, account, code)
-		})
+		err = s.inMailSlot(ctx, try)
 	}
 	return err
 }
@@ -175,15 +178,22 @@ func (s *Service) resetWorks(ctx context.Context, code string) (works bool, err 
 func (s *Service) CreateReset(ctx context.Context, email string) (Account, string, error) {
 	code := rand.Text() // 26 random characters, far too many to guess
 	var account Account
-	err := s.db.QueryRow(ctx, `
-		WITH person AS (SELECT id, name, email FROM users WHERE email = $1),
-		new AS (
-			INSERT INTO password_resets (user_id, code_hash, expires_at)
-			SELECT id, $2, now() + interval '1 hour' FROM person
-			ON CONFLICT (user_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at
-		)
-		SELECT id::text, name, email FROM person`, strings.TrimSpace(email), hashCode(code)).
-		Scan(&account.ID, &account.Name, &account.Email)
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `
+			WITH person AS (SELECT id, name, email FROM users WHERE email = $1),
+			new AS (
+				INSERT INTO password_resets (user_id, code_hash, expires_at)
+				SELECT id, $2, now() + interval '1 hour' FROM person
+				ON CONFLICT (user_id) DO UPDATE SET code_hash = excluded.code_hash, expires_at = excluded.expires_at
+			)
+			SELECT id::text, name, email FROM person`, strings.TrimSpace(email), hashCode(code)).
+			Scan(&account.ID, &account.Name, &account.Email)
+		if err != nil {
+			return err
+		}
+		// Their address may be changing right now. This waits for it, and then the link must not go to the old one.
+		return tx.QueryRow(ctx, "SELECT id::text FROM users WHERE id = $1 AND email = $2 FOR KEY SHARE", account.ID, account.Email).Scan(&account.ID)
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Account{}, "", ErrNoAccount
 	}

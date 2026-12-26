@@ -153,6 +153,29 @@ export function createSession(
       return accountFrom(own.POST("/api/v1/me/password", { body, ...limit() }));
     },
 
+    /** A wrong password ends no session. onSessionEnded hears if nobody is signed in any more. */
+    changeEmail(
+      accountId: string,
+      current: string,
+      email: string,
+      onSessionEnded: () => void,
+    ): Promise<SignInResult> {
+      const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+      const body = { current, email };
+      return accountFrom(own.PUT("/api/v1/me/email", { body, ...limit() }));
+    },
+
+    changePassword(
+      accountId: string,
+      current: string,
+      password: string,
+      onSessionEnded: () => void,
+    ): Promise<{ ok: true } | Failure> {
+      const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+      const body = { current, password };
+      return done(own.PUT("/api/v1/me/password", { body, ...limit() }));
+    },
+
     changeName(
       accountId: string,
       onSignedOut: () => void,

@@ -635,6 +635,8 @@ Search finds messages by words, person, channel and date, newest first. The code
 
 **The database never holds a password,** only a hash of it with a random salt of its own, made with Argon2id and the settings that OWASP recommends: [password.go](../internal/accounts/password.go). That is slow on purpose, so guessing is expensive for someone who steals the database.
 
+**Changing the password or the email address** is in [change.go](../internal/accounts/change.go). The current password is checked before the change, which is slow, so the change itself only counts if the password is still the same one. It locks in the same order as a reset and a deletion: the reset link, the person, their sign-ins. A reset link that is made at the same moment waits for a new address, and then isn't made for the old one.
+
 ## Whose page it is
 
 The tabs of a browser share the same session cookies. So when Bo signs out and Cy signs in in one tab, another tab still shows Bo's page. What it sends must not count as Cy's.

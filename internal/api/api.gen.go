@@ -797,6 +797,7 @@ const (
 	ConversationClosed   ProblemCode = "conversation_closed"
 	DescriptionChanged   ProblemCode = "description_changed"
 	DirectMessage        ProblemCode = "direct_message"
+	EmailRefused         ProblemCode = "email_refused"
 	EmailTaken           ProblemCode = "email_taken"
 	FileGone             ProblemCode = "file_gone"
 	FileTooLarge         ProblemCode = "file_too_large"
@@ -815,6 +816,7 @@ const (
 	MailNotSetUp         ProblemCode = "mail_not_set_up"
 	NameTaken            ProblemCode = "name_taken"
 	NoAccountYet         ProblemCode = "no_account_yet"
+	NoPassword           ProblemCode = "no_password"
 	NotAcceptable        ProblemCode = "not_acceptable"
 	NotFound             ProblemCode = "not_found"
 	NotJoined            ProblemCode = "not_joined"
@@ -912,6 +914,8 @@ func (e ProblemCode) Valid() bool {
 		return true
 	case DirectMessage:
 		return true
+	case EmailRefused:
+		return true
 	case EmailTaken:
 		return true
 	case FileGone:
@@ -947,6 +951,8 @@ func (e ProblemCode) Valid() bool {
 	case NameTaken:
 		return true
 	case NoAccountYet:
+		return true
+	case NoPassword:
 		return true
 	case NotAcceptable:
 		return true
@@ -2827,6 +2833,13 @@ type DeletedWorkspaceList struct {
 	Workspaces []DeletedWorkspace `json:"workspaces"`
 }
 
+// EmailChange defines model for EmailChange.
+type EmailChange struct {
+	// Current Your current password
+	Current string `json:"current"`
+	Email   string `json:"email"`
+}
+
 // EndedCall defines model for EndedCall.
 type EndedCall struct {
 	Number int `json:"number"`
@@ -3760,6 +3773,15 @@ type PairingPerson struct {
 type PairingQuestion struct {
 	// Asked Missing until someone entered the code
 	Asked *PairingPerson `json:"asked,omitempty"`
+}
+
+// PasswordChange defines model for PasswordChange.
+type PasswordChange struct {
+	// Current Your current password
+	Current string `json:"current"`
+
+	// Password The new one. At least 12 characters and at most 1,024 bytes
+	Password string `json:"password"`
 }
 
 // PasswordResetRequest defines model for PasswordResetRequest.
@@ -5352,11 +5374,17 @@ type LookUpInvitationJSONRequestBody = InvitationCode
 // DeleteAccountJSONRequestBody defines body for DeleteAccount for application/json ContentType.
 type DeleteAccountJSONRequestBody = AccountDeletion
 
+// ChangeEmailJSONRequestBody defines body for ChangeEmail for application/json ContentType.
+type ChangeEmailJSONRequestBody = EmailChange
+
 // ChangeNameJSONRequestBody defines body for ChangeName for application/json ContentType.
 type ChangeNameJSONRequestBody = ChangeNameRequest
 
 // AddPasswordJSONRequestBody defines body for AddPassword for application/json ContentType.
 type AddPasswordJSONRequestBody = SignInRequest
+
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = PasswordChange
 
 // UseOneTimeCodeJSONRequestBody defines body for UseOneTimeCode for application/json ContentType.
 type UseOneTimeCodeJSONRequestBody = OneTimeCode
@@ -5642,12 +5670,18 @@ type ServerInterface interface {
 	// DeleteAccount Delete your account for good
 	// (POST /api/v1/me/deletion)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
+	// ChangeEmail Change the email address that you sign in with
+	// (PUT /api/v1/me/email)
+	ChangeEmail(w http.ResponseWriter, r *http.Request)
 	// ChangeName Change your own name in every workspace
 	// (PUT /api/v1/me/name)
 	ChangeName(w http.ResponseWriter, r *http.Request)
 	// AddPassword Add an email address and a password to your account that has only a name
 	// (POST /api/v1/me/password)
 	AddPassword(w http.ResponseWriter, r *http.Request)
+	// ChangePassword Change your own password
+	// (PUT /api/v1/me/password)
+	ChangePassword(w http.ResponseWriter, r *http.Request)
 	// UseOneTimeCode Sign in the app on the server's own computer
 	// (POST /api/v1/one-time-sign-in)
 	UseOneTimeCode(w http.ResponseWriter, r *http.Request)
@@ -6369,6 +6403,20 @@ func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ChangeEmail operation middleware
+func (siw *ServerInterfaceWrapper) ChangeEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangeName operation middleware
 func (siw *ServerInterfaceWrapper) ChangeName(w http.ResponseWriter, r *http.Request) {
 
@@ -6388,6 +6436,20 @@ func (siw *ServerInterfaceWrapper) AddPassword(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AddPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangePassword(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11492,6 +11554,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/one-time-sign-in", wrapper.UseOneTimeCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/password", wrapper.AddPassword)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/password", wrapper.ChangePassword)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/email", wrapper.ChangeEmail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/deletion", wrapper.GetAccountDeletion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/deletion", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces", wrapper.ListWorkspaces)

@@ -36,7 +36,7 @@ func StartDeleting(ctx context.Context, tx pgx.Tx, session, typedName string, co
 	if _, err := tx.Exec(ctx, "DELETE FROM password_resets WHERE user_id = $1", account.ID); err != nil {
 		return Leaver{}, fmt.Errorf("delete reset link: %w", err)
 	}
-	keys := []string{"confirm-password:" + account.ID, codeGuessKey(account.ID), emailKey(account.Email), "reset-" + emailKey(account.Email)}
+	keys := []string{"confirm-password:" + account.ID, changeEmailKey(account.ID), codeGuessKey(account.ID), emailKey(account.Email), "reset-" + emailKey(account.Email)}
 	if _, err := tx.Exec(ctx, "DELETE FROM sign_in_attempts WHERE key IN (SELECT key FROM sign_in_attempts WHERE key = ANY($1) ORDER BY key FOR UPDATE)", keys); err != nil {
 		return Leaver{}, fmt.Errorf("delete sign-in attempts: %w", err)
 	}
