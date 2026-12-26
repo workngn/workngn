@@ -433,7 +433,14 @@ test("a link opens a page of the own server, without loading an open page again"
   mkdirSync(folder, { recursive: true });
   writeFileSync(settings, JSON.stringify({ server: page.address }));
   link(`${page.address}/w/1/c/closed`); // the link starts the app
-  await page.wait("/w/1/c/closed");
+  // On a busy Mac, the system can pass the link on so late that the first page is there already. Then it moves.
+  const late = () => page.visits.some((v) => v.path === "/");
+  for (
+    let i = 0;
+    i < 900 && !page.visits.some((v) => v.path.endsWith("/w/1/c/closed"));
+    i++
+  )
+    await pause(50);
   await pause(1000);
   link(`${page.address}/w/1/c/open?a='"`);
   await page.wait("/moved/w/1/c/open?a=%27%22");
@@ -446,7 +453,9 @@ test("a link opens a page of the own server, without loading an open page again"
     page.visits
       .map((v) => v.path)
       .filter((path) => path !== "/api/v1/health" && path !== "/favicon.ico"),
-    ["/w/1/c/closed", "/moved/w/1/c/open?a=%27%22"],
+    late()
+      ? ["/", "/moved/w/1/c/closed", "/moved/w/1/c/open?a=%27%22"]
+      : ["/w/1/c/closed", "/moved/w/1/c/open?a=%27%22"],
   );
 });
 
@@ -476,6 +485,40 @@ test("a link that comes while the page is still loading isn't lost", async () =>
     const link = `${address}/w/1/c/early`.replace("http:", "workngn:");
     follow(link);
     await until("/shows/w/1/c/early");
+  } finally {
+    slow.closeAllConnections();
+    slow.close();
+  }
+});
+
+test("a page whose scripts come late still hears about a link", async () => {
+  const seen = [];
+  const slow = createServer((request, reply) => {
+    seen.push(request.url);
+    if (request.url === "/api/v1/health")
+      return reply.writeHead(200, health.headers).end(health.body);
+    // The page begins at once, and its script arrives later.
+    reply.writeHead(200, { "Content-Type": "text/html" });
+    reply.write(`<!doctype html><title>Slow</title><p>${" ".repeat(2000)}`);
+    setTimeout(
+      () =>
+        reply.end(
+          "<script>addEventListener('popstate', () => fetch('/moved' + location.pathname))</script>",
+        ),
+      1500,
+    );
+  });
+  await new Promise((done) => slow.listen(0, "127.0.0.1", done));
+  try {
+    const address = `http://127.0.0.1:${slow.address().port}`;
+    await open(address);
+    // On Linux, the app loads the page of the link instead.
+    const wanted = (path) => path.endsWith("/w/1/c/late");
+    for (let i = 0; i < 200 && !seen.includes("/"); i++) await pause(50);
+    await pause(300);
+    follow(`${address}/w/1/c/late`.replace("http:", "workngn:"));
+    for (let i = 0; i < 200 && !seen.some(wanted); i++) await pause(50);
+    assert.ok(seen.some(wanted), `nobody heard about it: ${seen}`);
   } finally {
     slow.closeAllConnections();
     slow.close();

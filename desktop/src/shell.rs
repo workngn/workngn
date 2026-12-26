@@ -160,9 +160,19 @@ pub fn early(link: &Url) {
 
 /// Moves inside the page. One that signs the person in is at /open until it has read its code, also for a moment after it
 /// has loaded. Moved before that, it would never find the code.
+/// On a Mac, this can also run before the page's own scripts. The address moves at once, so a page finds it when it
+/// starts. It hears about the move only once its scripts have run, because before that nobody listens.
 fn move_to(path: &str) -> String {
     let path = serde_json::Value::from(path);
-    format!("(function go() {{ if (location.pathname === '/open') return setTimeout(go, 20); history.pushState(null, '', {path}); dispatchEvent(new PopStateEvent('popstate')); }})()")
+    format!(
+        "(function go() {{
+            if (location.pathname === '/open') return setTimeout(go, 20);
+            history.pushState(null, '', {path});
+            const at = location.href, tell = () => at === location.href && dispatchEvent(new PopStateEvent('popstate'));
+            if (performance.getEntriesByType('navigation')[0]?.domContentLoadedEventStart === 0) addEventListener('DOMContentLoaded', tell);
+            else tell();
+        }})()"
+    )
 }
 
 /// Opens a workngn:// link. It can come from any website, so it only ever shows a page of the person's own server.
