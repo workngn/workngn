@@ -256,6 +256,9 @@ func (s *Service) save(ctx context.Context, workspaceID, channelID, userID, mess
 			if err := followAfterReply(ctx, tx, workspaceID, channel.ID, first, userID, number); err != nil {
 				return err
 			}
+			if err := followIfDirect(ctx, tx, in, number); err != nil {
+				return err
+			}
 		}
 		if err := followIfMentioned(ctx, tx, in, called, number); err != nil {
 			return err

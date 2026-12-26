@@ -106,6 +106,20 @@ func followIfMentioned(ctx context.Context, tx pgx.Tx, in calling, called mentio
 	return addFollowers(ctx, tx, in.workspaceID, in.channelID, threadID, called.people, in.authorID, from)
 }
 
+// followIfDirect makes everyone in a conversation follow the thread of a reply, because what is
+// written there is for all of them. Whoever stopped before doesn't start again. The caller has locked
+// the first message, and from is the reply's own number.
+func followIfDirect(ctx context.Context, tx pgx.Tx, in calling, from int64) error {
+	if !in.direct {
+		return nil
+	}
+	people, err := peopleIn(ctx, tx, in, "true")
+	if err != nil {
+		return err
+	}
+	return addFollowers(ctx, tx, in.workspaceID, in.channelID, in.firstID, people, in.authorID, from)
+}
+
 // FollowTicket starts people at the end of a ticket's thread. The caller holds the channel
 // and the first message. As with a mention, leave an earlier choice alone.
 func FollowTicket(ctx context.Context, tx pgx.Tx, workspaceID, channelID, threadID string, people ...string) error {

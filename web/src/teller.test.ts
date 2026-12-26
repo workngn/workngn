@@ -49,6 +49,7 @@ function tab(taken: Set<string>, start: InboxRow[] = [item("1")]) {
     list,
     isWanted: () => now.wanted,
     isLookedAt: ({ id }) => id === now.lookingAt,
+    isDirect: ({ channelId }) => channelId === "talk",
     noticeFor: ({ id }) => ({ id, title: id, text: "", page: "" }),
     manyNotice: (count) => ({ id: "", title: `${count}`, text: "", page: "" }),
     claim: async (ids) => {
@@ -92,6 +93,14 @@ test("only what is new is told, once, and no replies or other messages", async (
   await one.get(item("5", { kind: "message" })); // "all messages" is for the inbox only
   await one.get(item("6", { kind: "ticket_assigned", message: undefined }));
   expect(one.shown).toEqual(["2", "4", "6"]);
+});
+
+test("a reply in the thread of a conversation is told like a direct message", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  await one.get(item("2", { kind: "reply", channelId: "talk" }), item("1"));
+  await one.get(item("3", { kind: "reply" }), item("1"));
+  expect([one.shown, one.gone]).toEqual([["2"], ["2"]]);
 });
 
 test("an empty inbox at the start also counts", async () => {
@@ -176,6 +185,7 @@ test("the text is the one of that moment", async () => {
     }),
     isWanted: () => true,
     isLookedAt: () => false,
+    isDirect: () => false,
     noticeFor: ({ id, message }) => {
       words.push(message?.text ?? "");
       return { id, title: "", text: "", page: "" };

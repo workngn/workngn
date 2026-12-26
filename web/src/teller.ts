@@ -20,6 +20,8 @@ type Ways = {
   /** Whether the person wants notifications now, and the browser allows them. */
   isWanted: () => boolean;
   isLookedAt: (item: InboxItem) => boolean;
+  /** Whether an item is in a conversation. A reply there is for the person, like a direct message. */
+  isDirect: (item: InboxItem) => boolean;
   noticeFor: (item: InboxItem) => Notice;
   manyNotice: (count: number) => Notice;
   /** Takes these items for this tab, and returns the ones that no other tab had taken. */
@@ -41,19 +43,19 @@ const quiet = [
 ]; // they reach the inbox only
 
 /**
- * What a row tells. The newest reply stands for its thread in the list, and says nothing by itself. But
- * a mention above it still waits, and still has to be told.
+ * What a row tells. The newest reply stands for its thread in the list. In a channel it says nothing by
+ * itself, but a mention above it still waits, and still has to be told.
  */
-function toldBy(row: InboxItem): InboxItem {
+function toldBy(row: InboxItem, isQuiet: (item: InboxItem) => boolean) {
   const { mention } = row.group ?? {};
-  if (!mention || !quiet.includes(row.kind)) return row;
+  if (!mention || !isQuiet(row)) return row;
   const { id, message } = mention;
   return { ...row, id, message, kind: "mention", group: undefined };
 }
 
 /**
- * Decides what deserves a notification: every new item of the inbox, except replies in threads,
- * the other messages of a channel, accepted work, finished tickets and lost channels. The table in
+ * Decides what deserves a notification: every new item of the inbox, except replies in the threads of
+ * channels, the other messages of a channel, accepted work, finished tickets and lost channels. The table in
  * docs/features.md says so.
  * The inbox already follows who can see what, mentions and the choices for each channel. What is
  * there when the page starts isn't new.
@@ -64,6 +66,10 @@ export function createTeller(ways: Ways) {
   let seen: string | undefined; // the mark for which the list was loaded
   let busy = false;
   let stopped = false;
+  const isQuiet = (item: InboxItem) =>
+    quiet.includes(item.kind) &&
+    !(item.kind === "reply" && ways.isDirect(item));
+  const newsIn = (rows: InboxItem[]) => rows.map((row) => toldBy(row, isQuiet));
   const onScreen = new Map<() => void, string[]>(); // the items that each one is about
 
   async function catchUp() {
@@ -79,7 +85,7 @@ export function createTeller(ways: Ways) {
       }
       seen = mark;
       // Items go when they're read or done, and when the person loses the channel.
-      const rows = page.rows.map(toldBy);
+      const rows = newsIn(page.rows);
       const open = new Set(rows.map(({ id }) => id));
       for (const [close, ids] of onScreen)
         if (!ids.some((id) => open.has(id))) takeAway(close);
@@ -89,7 +95,7 @@ export function createTeller(ways: Ways) {
       );
       // The IDs are text. An empty one comes before all others.
       told = [told ?? "", ...page.rows.map(({ id }) => id)].sort().at(-1);
-      tell(fresh.filter(({ kind }) => !quiet.includes(kind)));
+      tell(fresh.filter((item) => !isQuiet(item)));
     }
     busy = false;
   }
@@ -116,7 +122,7 @@ export function createTeller(ways: Ways) {
   async function listNow(last: string | undefined): Promise<InboxItem[]> {
     for (let attempt = 0; attempt < mostAttempts && !stopped; attempt++) {
       const page = await listDownTo(ways.list, last);
-      if (page.ok) return page.rows.map(toldBy);
+      if (page.ok) return newsIn(page.rows);
       await ways.wait();
     }
     return [];

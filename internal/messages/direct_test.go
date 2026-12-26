@@ -295,6 +295,31 @@ func TestAConversationIsLikeAPrivateChannel(t *testing.T) {
 }
 
 // Sam is an owner, and still learns nothing. The answers are those for a conversation that doesn't exist.
+// What is written in a thread there is for everyone in the conversation, until they stop following it.
+func TestRepliesInAConversationReachEveryone(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	sam := s.person(t, "sam")
+	d := s.direct(t, s.ana, s.bo, sam)
+	d.send(t, s.ana, 1, "one")
+	d.clear(t, s.bo)
+	d.clear(t, sam)
+	d.reply(t, s.bo, 1, 2, "two")
+	d.wantInbox(t, s.ana, "reply 2")
+	d.wantInbox(t, sam, "reply 2")
+	d.wantInbox(t, s.bo, "")
+	d.clear(t, sam)
+	must(t, s.Follow(t.Context(), s.acme, d.general, id(1), sam, false))
+	d.reply(t, s.ana, 1, 3, "three")
+	d.wantInbox(t, s.bo, "reply 3")
+	d.wantInbox(t, sam, "")
+
+	// In a channel, it stays with those who follow the thread.
+	s.send(t, s.ana, 4, "four")
+	s.reply(t, s.bo, 4, 5, "five")
+	s.wantInbox(t, sam, "")
+}
+
 func TestOthersDoNotFindAConversation(t *testing.T) {
 	t.Parallel()
 	s := setUp(t)
