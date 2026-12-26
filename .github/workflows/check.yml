@@ -1,4 +1,4 @@
-# GitHub runs the parts of "make check" side by side, on clean computers: for every pull request, for main after each merge,
+# GitHub runs the parts of "make check" side by side, on clean computers: for every pull request, for main after a merge,
 # and everything each night, which nightly.yml starts. The last job, "All checks", is the one to look at. A new check
 # goes into the Makefile, not in here.
 name: Check
@@ -14,10 +14,12 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request stops its older run, because only the newest state matters. Nothing stops any other run,
-# so every commit of main gets a result of its own.
+# A newer push to a pull request stops its older run, because only the newest state matters. Nothing stops a run of main that
+# has begun. But only one runs at a time, and of the merges that wait behind it, GitHub starts only the newest. The others
+# show as cancelled, and .github/changed.sh lets the next run cover them. An old run that somebody starts again, a run by
+# hand and one at night don't wait in that line, so they push nothing out of it.
 concurrency:
-  group: check-${{ github.event.pull_request.number || github.run_id }}
+  group: check-${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && 'main') || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 defaults:
@@ -52,7 +54,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 2 # the commit before is main without the change, in a pull request and after a merge
+          # The commit before is main without the pull request. For main, back to its last green commit.
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - id: affected
         run: |
           files=$(git rev-parse 'HEAD^{tree}') # one code for the content of all files

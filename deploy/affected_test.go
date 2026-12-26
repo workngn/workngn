@@ -185,6 +185,7 @@ func TestMainChecksWhatNobodyHas(t *testing.T) {
 	}
 	write("bin/gh", `#!/bin/bash
 case "$2" in
+*/workflows/check.yml/runs*) [ "$GREEN" != broken ] || exit 1; echo "$GREEN" ;;
 *name=checked-*) for tree in $CHECKED; do [ "$tree" != "${2##*checked-}" ] || { echo 1; exit; }; done; echo 0 ;;
 esac
 `)
@@ -200,6 +201,8 @@ esac
 		git("commit", "-q", "-m", name)
 		return git("rev-parse", "HEAD")
 	}
+	green := "" // the commits of main with a green check, the newest first
+	ref := "refs/heads/main"
 	changed := func(event string, checked ...string) string {
 		var trees []string
 		for _, one := range checked {
@@ -207,7 +210,7 @@ esac
 		}
 		return strings.ReplaceAll(run([]string{
 			"PATH=" + filepath.Join(folder, "bin") + ":" + os.Getenv("PATH"), "GITHUB_REPOSITORY=a/b",
-			"GITHUB_EVENT_NAME=" + event, "GITHUB_STEP_SUMMARY=", "CHECKED=" + strings.Join(trees, " "),
+			"GITHUB_EVENT_NAME=" + event, "GITHUB_REF=" + ref, "GREEN=" + green, "GITHUB_STEP_SUMMARY=", "CHECKED=" + strings.Join(trees, " "),
 		}, "bash", script), "\n", " ")
 	}
 
@@ -215,6 +218,7 @@ esac
 	if got := changed("push"); got != "everything" {
 		t.Errorf("the first commit checks %q", got)
 	}
+	green = one
 	commit("two")
 	for _, c := range []struct{ why, got, want string }{
 		{"a pull request checks what it changes", changed("pull_request", "HEAD"), "two"},
@@ -228,13 +232,60 @@ esac
 			t.Errorf("%s: %q, not %q", c.why, c.got, c.want)
 		}
 	}
+	two := git("rev-parse", "HEAD")
+	three := commit("three")
+	for _, c := range []struct{ why, green, want string }{
+		{"the merge before had no check", one, "three two"},
+		{"it had one that isn't green, and an older one is", "\n" + one, "three two"},
+		{"it was green", two + "\n" + one, "three"},
+		{"an older check became green later", one + "\n" + two, "three"},
+		{"this commit was green already, and somebody starts it again", three + "\n" + one, "three two"},
+		{"a green commit that isn't here", strings.Repeat("a", 40), "everything"},
+		{"nothing was ever green", "", "everything"},
+		{"GitHub doesn't answer", "broken", "everything"},
+	} {
+		green = c.green
+		if got := changed("push"); got != c.want {
+			t.Errorf("%s: %q, not %q", c.why, got, c.want)
+		}
+	}
+	green = one
+	if got := changed("push", "HEAD"); got != "three two" {
+		t.Errorf("a pull request has checked these files, but nobody the merge before: %q", got)
+	}
+	ref = "refs/tags/v0.1.0"
+	if got := changed("push", "HEAD"); got != "everything" {
+		t.Errorf("a tag: %q", got)
+	}
+	ref = "refs/heads/main"
+
+	green = three
 	git("rm", "-q", "one")
 	git("commit", "-q", "-m", "without one")
 	if got := changed("push"); got != "one" {
 		t.Errorf("a file that is gone: %q", got)
 	}
+	green = git("rev-parse", "HEAD")
 	commit(".github/five")
 	if got := changed("push", "HEAD"); got != ".github/five" {
 		t.Errorf("a change to the checks themselves: %q", got)
+	}
+}
+
+// main is checked one at a time, and nothing stops a check of main that has begun. GitHub starts only the newest of those
+// that wait, so the way a run finds its line must not change by chance.
+func TestMainIsCheckedInTurn(t *testing.T) {
+	for name, want := range map[string]string{
+		"check.yml":  "${{ github.event.pull_request.number || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && 'main') || github.run_id }}",
+		"codeql.yml": "${{ github.event.pull_request.number || (github.event_name == 'push' && github.run_attempt == 1 && 'main') || github.run_id }}",
+	} {
+		text, err := os.ReadFile("../.github/workflows/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		line := "\nconcurrency:\n  group: " + strings.TrimSuffix(name, ".yml") + "-" + want + "\n  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n"
+		if strings.Count(string(text), line) != 1 || strings.Count(string(text), "cancel-in-progress") != 1 {
+			t.Errorf("%s waits in another line, or something can stop a check of main", name)
+		}
 	}
 }

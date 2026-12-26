@@ -1,6 +1,6 @@
 #!/bin/bash
 # The steps of .github/workflows/release.yml. deploy/release_test.go tries them with programs that only pretend.
-#   check TAG          the tag is a version, and its commit is on main
+#   check TAG          the tag is a version, its commit is on main, and "All checks" is green on exactly that commit
 #   together TAG FOLDER APPS
 #                      puts the desktop apps to the other files, with their checksums. Then nothing is missing, nothing is
 #                      unknown, and every checksum is right. The run's summary shows all checksums, which nobody can change
@@ -48,6 +48,16 @@ check() {
 	commit=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}") || fail "there is no tag $tag"
 	git rev-parse --verify --quiet refs/remotes/origin/main >/dev/null || fail "main isn't here, so nobody can say whether $tag is on it"
 	git merge-base --is-ancestor "$commit" refs/remotes/origin/main || fail "$tag is commit ${commit:0:8}, and that isn't on main. Only what is on main can become a version"
+	# Some commits of main have no check, because a newer merge overtook them.
+	local result
+	result=$(gh api "repos/${GITHUB_REPOSITORY:?}/commits/$commit/check-runs?check_name=All%20checks&per_page=100" \
+		--jq '[.check_runs[] | select(.app.slug == "github-actions")] | sort_by(.id) | last | if . then .conclusion // "still running" else "missing" end') ||
+		fail "GitHub didn't say how the checks of ${commit:0:8} went"
+	case "$result" in
+	success) ;;
+	missing) fail "${commit:0:8} has no check of its own. Start one: gh workflow run check.yml --ref $tag. When it's green, start this run again" ;;
+	*) fail "\"All checks\" isn't green on ${commit:0:8}: $result" ;;
+	esac
 }
 
 files() {

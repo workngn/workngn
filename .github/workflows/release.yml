@@ -38,12 +38,15 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
+      checks: read # whether exactly this commit is green
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0 # to look whether the tag is on main
       - run: .github/release.sh check "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # It runs the project's code and the libraries of others, so it can only read.
   files:
@@ -197,12 +200,15 @@ jobs:
     permissions:
       contents: write # the draft
       actions: write # deleting the files of this run
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
       - run: .github/release.sh check "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: all
@@ -228,12 +234,15 @@ jobs:
     permissions:
       contents: read
       packages: write
+      checks: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
       - run: .github/release.sh check "$TAG"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - run: .github/release.sh image "$TAG" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           GH_TOKEN: ${{ github.token }}
