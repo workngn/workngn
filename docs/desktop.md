@@ -102,7 +102,7 @@ You need a Mac (or [Linux](#on-linux) or [Windows](#on-windows)), Go, Rust 1.101
 
 | Command | What it does |
 |---|---|
-| `make desktop-check` | The Rust tests, a build under another name, the attacks on it, connecting, allowing folders, choosing rules, saving an API key and choosing an AI service with a pretend runner, and updates. About 6 minutes. Only one at a time on a computer, because every copy uses the same test app |
+| `make desktop-check` | The Rust tests, a build under another name, the attacks on it, connecting, allowing folders, choosing rules, saving an API key and choosing an AI service with a pretend runner, and updates. About 6 minutes. Two copies of the project can do this at the same time, because each has a test app with a name and settings of its own |
 | `desktop/build.sh test` | Only the Rust tests |
 | `desktop/build.sh app` | Builds the app into `desktop/target/release/bundle/macos/`. Without [our small Postgres](postgres.md#in-the-desktop-app), it lacks Workngn on this computer |
 | `desktop/build.sh installer` | The same, always with Postgres, and packs it into one file in `desktop/target/installer/`. It's for the kind of Mac that builds it: `apple` for Apple's own processors, `intel` for the others |

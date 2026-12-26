@@ -61,10 +61,15 @@ async function until(what, check) {
 }
 
 before(async () => {
+  // Every copy of the project has the same port here, so another one that tests comes first.
+  for (let i = 0; i < 600 && (await answers()); i++) {
+    if (!i) console.log(`Something answers at port ${port}. Waiting for it.`);
+    await pause(1000);
+  }
   assert.equal(
     await answers(),
     false,
-    `something answers at port ${port} already, so this can't be tried`,
+    `something still answers at port ${port}, so this can't be tried`,
   );
   await prepare();
 });

@@ -37,14 +37,20 @@ func private(line string) string {
 	return "another key"
 }
 
+// The test app's name, which desktop/build.sh sets. Every copy of the project has another one.
+var name string
+
 func main() {
+	if name == "" {
+		panic("only desktop/build.sh can build this")
+	}
 	// When the app is killed, nobody reads our messages. Without this line, writing one would end us at once.
 	signal.Ignore(syscall.SIGPIPE)
 	folder, err := os.UserConfigDir()
 	if err != nil {
 		panic(err)
 	}
-	folder = filepath.Join(folder, "ai.workngn.desktop-test")
+	folder = filepath.Join(folder, name)
 	files := "runner"
 	if len(os.Args) > 1 && os.Args[1] == "local" {
 		files = "local"

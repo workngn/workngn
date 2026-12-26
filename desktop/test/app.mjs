@@ -13,7 +13,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import { homedir } from "node:os";
+import { homedir, userInfo } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -34,7 +34,11 @@ export function use(copy) {
   app = copy;
   program = join(app, "Contents/MacOS/workngn");
 }
-export const name = "ai.workngn.desktop-test"; // never the real app's name
+if (!existsSync(program))
+  throw new Error("Build the test app first: desktop/build.sh attack");
+/** Never the real app's name. Every copy of the project has one of its own, so that two can test at the same time. */
+export const name = readFileSync(join(built, "test-name"), "utf8").trim();
+assert.match(name, /^ai\.workngn\.desktop-test-\d+$/); // the tests delete the folders of this name
 export const folder = pc
   ? join(process.env.APPDATA, name)
   : join(homedir(), linux ? ".config" : "Library/Application Support", name);
@@ -80,7 +84,14 @@ export function running() {
 export async function stop() {
   quit();
   // The app itself waits up to 3 seconds for the runner, and a busy computer needs longer.
-  for (let i = 0; i < 300 && running().length; i++) await pause(50);
+  let asked = Date.now();
+  for (let i = 0; i < 300 && running().length; i++) {
+    await pause(50);
+    // A busy Mac can lose the request if the app has just started. Then it runs on and never hears of it.
+    if (Date.now() - asked < 5000) continue;
+    quit();
+    asked = Date.now();
+  }
   assert.equal(running().length, 0, "the app is still running");
   // Otherwise, the next test would count the windows of this app.
   for (let i = 0; i < 100 && seen.windows > 0; i++) await pause(50);
@@ -294,11 +305,12 @@ export async function cleanUp() {
   const all = { recursive: true, force: true, maxRetries: 20, retryDelay: 250 };
   rmSync(folder, all);
   if (pc) rmSync(caches, all);
-  if (mac) rmSync(join(homedir(), "Library/WebKit", name), all); // each test's server gets a store of its own
+  // Otherwise every copy of the project would leave its own behind. The web engine doesn't care about another HOME.
+  if (mac)
+    for (const place of ["Caches", "HTTPStorages", "WebKit", "Preferences"])
+      for (const file of [name, `${name}.plist`, `${name}.binarycookies`])
+        rmSync(join(userInfo().homedir, "Library", place, file), all);
   if (linux)
     for (const place of [".local/share", ".cache"])
       rmSync(join(homedir(), place, name), { recursive: true, force: true });
 }
-
-if (!existsSync(program))
-  throw new Error("Build the test app first: desktop/build.sh attack");
