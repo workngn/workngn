@@ -51,7 +51,7 @@ At first only you can use your agent. On the agent's page, "Share with" adds a p
 
 ## Approve a folder
 
-Agents on your computer may work only in copies of folders that you approved. Choose the top folder of the Git project's main copy. It must contain a `.git` directory. A linked worktree has a `.git` file instead, so the runner refuses it.
+Agents on your computer may work only in copies of folders that you approved. Choose the top folder of the Git project's main copy. It must contain a `.git` directory. A linked worktree has a `.git` file instead, so the runner refuses it. Git must know your name and email address there, as for every commit.
 
 1. In Workngn, create the project if it doesn't exist yet. The agent's page shows the command only then.
 2. On the computer, open the project's folder in a second terminal window. The runner needs the first one to stay online.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +109,21 @@ func TestPreparingFails(t *testing.T) {
 		if end.State != tool.Failed || end.Reason != reason || !end.Known() || end.Detail != "" || end.Cost != 0 {
 			t.Errorf("%+v", end)
 		}
+	}
+}
+
+// Every new Mac is like this, and the Mac app doesn't show what a terminal does. So the ticket itself says what to do.
+func TestGitWithoutAName(t *testing.T) {
+	w, project, git := aProject(t)
+	if err := w.allow("APP", project, "yes"); err != nil {
+		t.Fatal(err)
+	}
+	git("config", "--unset", "user.email")
+	a, _ := w.begin(aRun)
+	end, _ := ends(t, a)
+	if end.State != tool.Failed || end.Reason != "no-start" || !end.Known() || end.Cost != 0 || !strings.Contains(end.Detail, "Git on its computer") ||
+		!strings.Contains(end.Detail, "git config --global user.email") || len(end.Detail) > 400 || strings.Contains(end.Detail, project) {
+		t.Errorf("%+v", end)
 	}
 }
 
