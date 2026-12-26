@@ -1,7 +1,6 @@
 // Connects this computer with a pretend runner, see pretend/main.go. The page here behaves like ours,
 // and once like a hostile one. Usage: desktop/check.sh
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import {
   mkdirSync,
   readdirSync,
@@ -13,6 +12,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import {
+  caches,
   close,
   finish,
   folder,
@@ -22,6 +22,7 @@ import {
   name,
   open,
   pause,
+  pc,
   prepare,
   quit,
   running,
@@ -178,7 +179,7 @@ test("a connected computer goes online by itself, and the runner stops even if t
   );
   assert.equal((await page.told("/now")).connected, true);
   await until("run", () => log().includes("[run --app]"));
-  for (const id of running()) execFileSync("kill", ["-9", String(id)]);
+  for (const id of running()) process.kill(id, "SIGKILL");
   await until("the end", () => log().includes("stopped in order"));
   assert.ok(log().includes("closed"));
 });
@@ -209,6 +210,16 @@ const works = (ticket) => ({
   run: [{ kind: "online" }, { kind: "work", tickets: [ticket] }, "stay"],
 });
 
+test("where agents can't work, the page can't connect this computer", async () => {
+  const text = "Agents can't work on this system yet.";
+  const page = await begin(
+    { status: [{ kind: "ended", reason: "unsupported", text }] },
+    `tell("/now", await ask("about"));`,
+  );
+  const { connected, canConnect } = await page.told("/now");
+  assert.deepEqual([connected, canConnect], [false, false]);
+});
+
 test("quitting while an agent works asks first, and a no changes nothing", async () => {
   await begin(works("NO-1"), "");
   await until("run", () => log().includes("[run --app]"));
@@ -217,7 +228,7 @@ test("quitting while an agent works asks first, and a no changes nothing", async
   await pause(3000);
   assert.equal(running().length, 1);
   assert.deepEqual(log(), ["[status --app]", "[run --app]"]);
-  for (const id of running()) execFileSync("kill", ["-9", String(id)]);
+  for (const id of running()) process.kill(id, "SIGKILL");
   await until("the end", () => log().includes("stopped in order")); // or it writes into the next test's log
 });
 
@@ -519,12 +530,14 @@ function searchForTheKey() {
   let files = 0;
   for (const place of [
     folder,
-    ...(linux
-      ? [".local/share", ".cache"]
-      : ["WebKit", "Caches", "Logs", "HTTPStorages"].map(
-          (one) => `Library/${one}`,
-        )
-    ).map((one) => join(homedir(), one, name)),
+    ...(pc
+      ? [caches]
+      : (linux
+          ? [".local/share", ".cache"]
+          : ["WebKit", "Caches", "Logs", "HTTPStorages"].map(
+              (one) => `Library/${one}`,
+            )
+        ).map((one) => join(homedir(), one, name))),
   ]) {
     let found = [];
     try {
@@ -602,7 +615,7 @@ test("a page can't send, ask for or delete a key, and closing the app sends none
   assert.match(tries.at(-1), /^refused: /);
   assert.deepEqual(keySteps(), ["[key --app]"]); // still open
   assert.ok(!log().includes('{"kind":"stop"}'));
-  for (const id of running()) execFileSync("kill", ["-9", String(id)]);
+  for (const id of running()) process.kill(id, "SIGKILL");
   await until(
     "both ends",
     () => log().filter((line) => line === "stopped in order").length === 2,

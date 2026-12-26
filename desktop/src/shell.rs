@@ -16,9 +16,10 @@ use crate::{
     shortcut, updates,
 };
 use serde::Serialize;
+#[cfg(not(target_os = "windows"))]
+use std::process::Command;
 use std::{
     path::PathBuf,
-    process::Command,
     sync::{Arc, Mutex, mpsc},
     thread,
     time::{Duration, Instant},
@@ -34,6 +35,11 @@ const OWN: &str = "own";
 const CHECK: &str = "check";
 /// How long a server may take to answer.
 const PATIENCE: Duration = Duration::from_secs(10);
+/// The first line is what Tauri itself sets. The others keep the page awake while its window is closed, because
+/// messages must arrive then. Every window needs the same words.
+#[cfg(target_os = "windows")]
+const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
+    --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding";
 
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
@@ -304,7 +310,7 @@ pub fn zoom(app: &AppHandle, step: Option<isize>) {
 }
 
 /// Whether the person hasn't been told this yet. It counts as told from now on, also after a restart.
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 pub fn tell_once(app: &AppHandle, what: &str) -> bool {
     let shell = app.state::<Shell>();
     let new = shell.with(|i| {
@@ -326,14 +332,14 @@ pub fn was_told(app: &AppHandle, what: &str) -> bool {
 }
 
 /// Closes the window that the person is using, like its own button does.
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 pub fn close(app: &AppHandle) {
     if let Some(window) = app.webview_windows().values().find(|window| window.is_focused().unwrap_or(false)) {
         let _ = window.close();
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(not(target_os = "macos"))]
 pub fn has_workspace(app: &AppHandle) -> bool {
     workspace(app).is_some()
 }
@@ -417,6 +423,8 @@ fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
     // nothing. In the same folder as the app's own window, that window would stay empty.
     #[cfg(target_os = "linux")]
     let builder = builder.data_directory(app.path().app_local_data_dir().map_err(|_| NOTHING)?.join("check"));
+    #[cfg(target_os = "windows")]
+    let builder = builder.additional_browser_args(ENGINE);
     let window = builder
         .visible(false)
         .focused(false)
@@ -438,8 +446,8 @@ fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
     let begin = Instant::now();
     let result = loop {
         if wait.recv_timeout(Duration::from_millis(50)).is_ok() {
-            // On Linux, a failed load ends with an error page of the web engine, which has no address of its own.
-            let text = answer(&window, "location.protocol === 'about:' ? 'about:' : document.body ? document.body.innerText : ''");
+            // On Linux and Windows, a failed load ends with an error page of the web engine, which has no address of its own.
+            let text = answer(&window, "['about:', 'chrome-error:'].includes(location.protocol) ? 'about:' : document.body ? document.body.innerText : ''");
             if text.as_deref() == Some("about:") {
                 break Err(NOTHING);
             }
@@ -495,7 +503,7 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
     )?;
 
     let (home, links) = (server.clone(), Arc::new(Mutex::new(Links::default())));
-    #[cfg(target_os = "linux")]
+    #[cfg(not(target_os = "macos"))]
     let more = links.clone();
     let (offers, opens, own, label) = (server.clone(), server.clone(), app.clone(), name.clone());
     let builder = WebviewWindowBuilder::new(app, &name, WebviewUrl::External(wanted.unwrap_or_else(|| server.clone())))
@@ -515,7 +523,7 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
         // On a Mac, a link for a new window comes through on_navigation first. The app shows no second window, but
         // such a file of the server, for example a PDF, can be saved.
         .on_new_window(move |to, _| {
-            #[cfg(target_os = "linux")]
+            #[cfg(not(target_os = "macos"))]
             if address::way(&to, &opens) == Way::Browser && more.lock().is_ok_and(|mut links| links.may_open(Instant::now())) {
                 open_browser(&to);
             }
@@ -543,6 +551,8 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
     // Linux knows no profiles, so each server gets a folder of its own. The sign-in lies there.
     #[cfg(target_os = "linux")]
     let builder = builder.data_directory(private_folder(app, server)?);
+    #[cfg(target_os = "windows")]
+    let builder = builder.data_directory(private_folder(app, server)?).additional_browser_args(ENGINE);
     let window = quiet::build(builder, true)?;
     if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
         let _ = window.set_background_color(Some(Color(0x17, 0x1b, 0x24, 255))); // until the page has loaded
@@ -553,14 +563,19 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<()> {
     Ok(())
 }
 
-/// Only this person may look into it.
-#[cfg(target_os = "linux")]
+/// Only this person may look into it. On Windows, that is true for everything in the folder for local data.
+#[cfg(not(target_os = "macos"))]
 fn private_folder(app: &AppHandle, server: &Url) -> tauri::Result<PathBuf> {
-    use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
     let name: String = address::storage(server).iter().map(|byte| format!("{byte:02x}")).collect();
     let folder = app.path().app_local_data_dir()?.join("servers").join(name);
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder)?;
-    std::fs::set_permissions(&folder, PermissionsExt::from_mode(0o700))?;
+    #[cfg(target_os = "linux")]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&folder)?;
+        std::fs::set_permissions(&folder, PermissionsExt::from_mode(0o700))?;
+    }
+    #[cfg(target_os = "windows")]
+    std::fs::create_dir_all(&folder)?;
     Ok(folder)
 }
 
@@ -603,6 +618,8 @@ fn open_browser(to: &Url) {
         Ok(mut open) => drop(thread::spawn(move || open.wait())),
         Err(e) => eprintln!("not opened in the browser: {to} ({e})"),
     }
+    #[cfg(target_os = "windows")]
+    crate::windows::browse(to);
 }
 
 /// Shows the licenses of the software of others, a file inside the app, in the system's own program for texts.
@@ -613,6 +630,8 @@ pub fn open_licenses(app: &AppHandle) {
         Ok(mut open) => drop(thread::spawn(move || open.wait())),
         Err(e) => eprintln!("the licenses didn't open ({e})"),
     }
+    #[cfg(target_os = "windows")]
+    crate::windows::open(folder.join("LICENSES-OF-OTHERS.txt").to_string_lossy().into_owned());
     #[cfg(target_os = "linux")]
     match Command::new("xdg-open").arg(folder.join("LICENSES-OF-OTHERS.txt")).spawn() {
         Ok(mut open) => drop(thread::spawn(move || open.wait())),
@@ -639,6 +658,16 @@ fn show_own(app: &AppHandle, view: View) {
         let _ = quiet::front(&own);
         return;
     }
+    // On Windows, making a window while the app deals with a click would wait for itself for ever.
+    if cfg!(target_os = "windows") {
+        let app = app.clone();
+        thread::spawn(move || open_own(&app, height));
+    } else {
+        open_own(app, height);
+    }
+}
+
+fn open_own(app: &AppHandle, height: f64) {
     let builder = WebviewWindowBuilder::new(app, OWN, WebviewUrl::App("index.html".into()))
         .title("Workngn")
         .inner_size(560.0, height)
@@ -648,24 +677,35 @@ fn show_own(app: &AppHandle, view: View) {
                 let _ = quiet::front(&window);
             }
         })
-        .on_navigation(|to| to.scheme() == "tauri") // nothing else is ever shown here
+        .on_navigation(is_own_page) // nothing else is ever shown here
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .on_permission_request(|_, _| PermissionResponse::Deny);
     #[cfg(target_os = "macos")]
     let builder = builder.title_bar_style(tauri::TitleBarStyle::Transparent).hidden_title(true);
+    #[cfg(target_os = "windows")]
+    let builder = builder.additional_browser_args(ENGINE);
     // It appears when there is something to see.
     match quiet::build(builder, false) {
-        #[cfg(target_os = "linux")]
+        #[cfg(not(target_os = "macos"))]
         Ok(own) => drop(own.hide_menu()), // it is for the workspace
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(target_os = "macos")]
         Ok(_) => {}
         Err(e) => eprintln!("the app's own window didn't open: {e}"),
     }
 }
 
+/// The pages that are packed into the app. On Windows, they have an address that never leaves the app.
+fn is_own_page(url: &Url) -> bool {
+    if cfg!(target_os = "windows") {
+        url.scheme() == "http" && url.host_str() == Some("tauri.localhost") && url.port().is_none()
+    } else {
+        url.scheme() == "tauri"
+    }
+}
+
 /// The second lock: Tauri has already checked who asks, and this checks it again.
 fn is_own(window: &WebviewWindow) -> Result<(), &'static str> {
-    let right = window.label() == OWN && window.url().is_ok_and(|url| url.scheme() == "tauri");
+    let right = window.label() == OWN && window.url().is_ok_and(|url| is_own_page(&url));
     if right { Ok(()) } else { Err("not allowed") }
 }
 
@@ -722,7 +762,9 @@ pub fn notify(window: WebviewWindow, shell: State<Shell>, limit: State<Limit>, t
 fn show_unread(window: &WebviewWindow, count: u32) {
     #[cfg(target_os = "linux")]
     let _ = (window, bar::unread(count.min(999)));
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(target_os = "windows")]
+    let _ = window.set_overlay_icon((count > 0).then(crate::windows::dot));
+    #[cfg(target_os = "macos")]
     let _ = window.set_badge_count((count > 0).then_some(count.min(999).into()));
 }
 

@@ -95,11 +95,13 @@ const held = {
   metaKey: "Super",
 };
 const mac = navigator.platform.startsWith("Mac");
+const pc = navigator.platform.startsWith("Win");
 if (!mac)
   one("keys-hint").textContent =
-    "These keys bring Workngn to the front, whatever program you are in. Hold at least two of Control, Alt, Shift and Super.";
+    `These keys bring Workngn to the front, whatever program you are in. Hold at least two of Control, Alt, Shift and ${pc ? "the Windows key" : "Super"}.`;
 const names = {
   ...(mac && { Alt: "Option", Super: "Command" }),
+  ...(pc && { Super: "Windows" }),
   ArrowUp: "Up",
   ArrowDown: "Down",
   ArrowLeft: "Left",

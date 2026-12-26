@@ -1,5 +1,6 @@
 //! The tests must never disturb whoever works at this computer. Their build has windows that are open but can't
-//! be seen or clicked, no sign in the menu bar, and it never comes to the front. It is decided when the app is
+//! be seen or clicked, no sign in the menu bar, and it never comes to the front. On Windows, they can be seen, so the
+//! tests run there only on a computer that nobody uses. It is decided when the app is
 //! built, so nobody can switch it on in the real one. test/app.mjs watches that it is true.
 use crate::{shell, updates};
 use std::{fs, thread, time::Duration};
@@ -51,7 +52,7 @@ pub fn listen(app: &AppHandle) {
     let app = app.clone();
     thread::spawn(move || loop {
         thread::sleep(Duration::from_millis(100));
-        #[cfg(target_os = "linux")] // the Mac's own way to quit works for the tests, too
+        #[cfg(not(target_os = "macos"))] // the Mac's own way to quit works for the tests, too
         if fs::remove_file(folder.join("quit")).is_ok() {
             let own = app.clone();
             let _ = app.run_on_main_thread(move || crate::bar::leave(&own));

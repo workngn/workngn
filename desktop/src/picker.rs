@@ -5,7 +5,7 @@ use tauri::WebviewWindow;
 const TEST: Option<&str> = option_env!("WORKNGN_TEST_FOLDER");
 
 /// Calls `chosen` with the full path. If the person cancels, nothing happens. The error is a sentence for them.
-pub fn folder(window: &WebviewWindow, message: &str, chosen: impl FnOnce(String) + 'static) -> Result<(), &'static str> {
+pub fn folder(window: &WebviewWindow, message: &str, chosen: impl FnOnce(String) + Send + 'static) -> Result<(), &'static str> {
     if let Some(folder) = TEST {
         chosen(folder.into());
         return Ok(());
@@ -14,11 +14,8 @@ pub fn folder(window: &WebviewWindow, message: &str, chosen: impl FnOnce(String)
     return mac(window, message, chosen).ok_or("The window for choosing a folder didn't open. Quit Workngn, open it again and try once more.");
     #[cfg(target_os = "linux")]
     return linux_choose(window, message, None, chosen).ok_or("The window for choosing a folder didn't open. Quit Workngn, open it again and try once more.");
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    {
-        let _ = (window, message, chosen);
-        Err("This version of the app can't choose a folder yet.")
-    }
+    #[cfg(target_os = "windows")]
+    return windows_choose(window, message, None, chosen).ok_or("The window for choosing a folder didn't open. Quit Workngn, open it again and try once more.");
 }
 
 #[cfg(target_os = "macos")]
@@ -54,7 +51,7 @@ fn mac(window: &WebviewWindow, message: &str, chosen: impl FnOnce(String) + 'sta
 
 /// Asks where to save a file. `chosen` gets the full path, and nobody calls it if the person cancels. It is
 /// dropped as soon as the window is gone. The system itself asks before a file is replaced.
-pub fn save(window: &WebviewWindow, message: &str, name: &str, chosen: impl FnOnce(String) + 'static) -> Option<()> {
+pub fn save(window: &WebviewWindow, message: &str, name: &str, chosen: impl FnOnce(String) + Send + 'static) -> Option<()> {
     if TEST.is_some() {
         return test_save(window, name, chosen);
     }
@@ -62,11 +59,87 @@ pub fn save(window: &WebviewWindow, message: &str, name: &str, chosen: impl FnOn
     return mac_save(window, message, name, chosen);
     #[cfg(target_os = "linux")]
     return linux_choose(window, message, Some(name), chosen);
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    {
-        let _ = message;
-        None
+    #[cfg(target_os = "windows")]
+    return windows_choose(window, message, Some(name), chosen);
+}
+
+/// With a name, it asks where to save a file, and otherwise for a folder. The system's window waits in a thread of
+/// its own, so that the app goes on.
+#[cfg(target_os = "windows")]
+fn windows_choose(window: &WebviewWindow, message: &str, name: Option<&str>, chosen: impl FnOnce(String) + Send + 'static) -> Option<()> {
+    use ::windows::Win32::Foundation::{ERROR_CANCELLED, HWND};
+
+    let parent = window.hwnd().ok()?.0 as usize;
+    let (own, message, name) = (window.clone(), message.to_owned(), name.map(str::to_owned));
+    crate::windows::apart(move || {
+        let answer = unsafe { windows_ask(HWND(parent as *mut _), &message, name.as_deref()) };
+        let app = own.clone();
+        let _ = app.run_on_main_thread(move || match answer {
+            Ok(path) => chosen(path),
+            Err(e) if e.code() == ERROR_CANCELLED.to_hresult() => drop(chosen),
+            Err(e) => {
+                drop(chosen);
+                eprintln!("the system's window failed: {e}");
+                say(&own, "This didn't work", "The system's window for files didn't open, or this place can't be used. Try again.");
+            }
+        });
+    });
+    Some(())
+}
+
+#[cfg(target_os = "windows")]
+unsafe fn windows_ask(parent: ::windows::Win32::Foundation::HWND, message: &str, name: Option<&str>) -> ::windows::core::Result<String> {
+    use ::windows::{
+        Win32::{
+            System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance, CoTaskMemFree},
+            UI::Shell::{
+                Common::COMDLG_FILTERSPEC, FOLDERID_Downloads, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, FileOpenDialog, FileSaveDialog,
+                IFileDialog, IFileDialogCustomize, IShellItem, KF_FLAG_DEFAULT, SHGetKnownFolderItem, SIGDN_FILESYSPATH,
+            },
+        },
+        core::{HSTRING, Interface, w},
+    };
+
+    unsafe {
+        let kind = if name.is_some() { &FileSaveDialog } else { &FileOpenDialog };
+        let panel: IFileDialog = CoCreateInstance(kind, None, CLSCTX_INPROC_SERVER)?;
+        let rules = if name.is_some() { FOS_OVERWRITEPROMPT } else { FOS_PICKFOLDERS };
+        panel.SetOptions(panel.GetOptions()? | rules | FOS_FORCEFILESYSTEM)?;
+        // The title can be cut off, so the whole sentence stands inside.
+        panel.cast::<IFileDialogCustomize>()?.AddText(1, &HSTRING::from(message))?;
+        if let Some(name) = name {
+            panel.SetTitle(w!("Save File"))?;
+            panel.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: w!("All files"), pszSpec: w!("*.*") }])?;
+            panel.SetFileName(&HSTRING::from(name))?;
+            if let Ok(folder) = SHGetKnownFolderItem::<IShellItem>(&FOLDERID_Downloads, KF_FLAG_DEFAULT, None) {
+                let _ = panel.SetDefaultFolder(&folder);
+            }
+        } else {
+            panel.SetTitle(w!("Choose a Folder"))?;
+            panel.SetOkButtonLabel(w!("Choose"))?;
+        }
+        panel.Show(Some(parent))?;
+        let path = panel.GetResult()?.GetDisplayName(SIGDN_FILESYSPATH)?;
+        let text = path.to_string();
+        CoTaskMemFree(Some(path.0.cast()));
+        Ok(text?)
     }
+}
+
+/// Says something, and goes on after the person has read it.
+#[cfg(target_os = "windows")]
+pub fn windows_say(window: &WebviewWindow, title: &str, text: &str, read: impl FnOnce() + Send + 'static) {
+    use ::windows::{
+        Win32::{Foundation::HWND, UI::WindowsAndMessaging::{MB_ICONINFORMATION, MB_OK, MessageBoxW}},
+        core::HSTRING,
+    };
+
+    let Ok(parent) = window.hwnd() else { return };
+    let (parent, title, text) = (parent.0 as usize, HSTRING::from(title), HSTRING::from(text));
+    crate::windows::apart(move || {
+        unsafe { MessageBoxW(Some(HWND(parent as *mut _)), &text, &title, MB_OK | MB_ICONINFORMATION) };
+        read();
+    });
 }
 
 /// With a name, it asks where to save a file, and otherwise for a folder.
@@ -193,6 +266,6 @@ pub fn say(window: &WebviewWindow, title: &str, text: &str) {
     }
     #[cfg(target_os = "linux")]
     ask(window, title, text, ("", "OK"), |_| {});
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
-    let _ = (window, title, text);
+    #[cfg(target_os = "windows")]
+    windows_say(window, title, text, || {});
 }

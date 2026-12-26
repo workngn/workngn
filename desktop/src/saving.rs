@@ -116,7 +116,7 @@ fn empty(c: char) -> bool {
 /// A name that others chose, without hidden signs and folders.
 fn name(suggested: &Path) -> String {
     let name = suggested.file_name().and_then(|name| name.to_str()).unwrap_or_default();
-    let name: String = cut(name, 200).chars().map(|c| if matches!(c, '/' | ':' | '\\' | '\u{fffd}') { '_' } else { c }).collect();
+    let name: String = cut(name, 200).chars().map(|c| if matches!(c, '/' | ':' | '\\' | '\u{fffd}') || cfg!(target_os = "windows") && matches!(c, '<' | '>' | '"' | '|' | '?' | '*') { '_' } else { c }).collect();
     let name = name.split(empty).filter(|part| !part.is_empty()).collect::<Vec<_>>().join(" ");
     let name = name.trim_start_matches(['.', ' ']);
     if name.is_empty() { "file".into() } else { name.into() }
@@ -259,7 +259,7 @@ fn failed(window: &tauri::WebviewWindow) {
     picker::say(window, "The file wasn't saved", "The server didn't send all of it, there is no space or right to write there, or another file has just taken this name. Try again.");
 }
 
-/// Marks the file as one from the internet. The Mac then asks before it opens a program.
+/// Marks the file as one from the internet. The Mac and Windows then ask before they open a program.
 fn warn_later(file: &Path) -> bool {
     #[cfg(target_os = "macos")]
     {
@@ -267,11 +267,18 @@ fn warn_later(file: &Path) -> bool {
         let mark = format!("0081;{now:x};Workngn;");
         std::process::Command::new("/usr/bin/xattr").args(["-w", "com.apple.quarantine", &mark]).arg(file).status().is_ok_and(|end| end.success())
     }
+    // Windows keeps it beside the file, under a second name. A disk that can't hold it loses it there.
+    #[cfg(target_os = "windows")]
+    {
+        let mut mark = file.as_os_str().to_owned();
+        mark.push(":Zone.Identifier");
+        fs::write(mark, "[ZoneTransfer]\r\nZoneId=3\r\n").is_ok()
+    }
     // Linux has no such mark. A saved file is never a program there, until the person makes it one.
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "linux")]
     {
         let _ = file;
-        cfg!(target_os = "linux")
+        true
     }
 }
 

@@ -4,7 +4,9 @@ One app that shows the workspace in its own window, tells people when something 
 
 **What works today, on a Mac:** choosing a server, signing in, staying signed in, links that open in the browser, saving files, `workngn://` links that open a page in the app, notifications, a number on the icon, a shortcut that brings the app to the front, connecting this computer, folders and rules for agents, and an icon in the menu bar. You can build an installer yourself. There is no download yet. The app can update itself, but this is switched off until our update key exists.
 
-**On Linux** the same works, as a `.deb` package for Debian and Ubuntu, for x64 and ARM64. [More below](#on-linux). Windows isn't tried yet.
+**On Linux** the same works, as a `.deb` package for Debian and Ubuntu, for x64 and ARM64. [More below](#on-linux).
+
+**On Windows** there is an installer, but agents can't work there yet. Nobody has tried it on a real computer. [More below](#on-windows).
 
 ## The files
 
@@ -28,6 +30,7 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `update.mjs` | Packs and signs an update for a release |
 | `src/quiet.rs` | Shows every window. In the test build, nobody sees them |
 | `src/linux.rs` | Only on Linux: talks to the desktop over its bus, and keeps a second start from opening a second app |
+| `src/windows.rs` | Only on Windows: keeps a second start from opening a second app, and opens the browser |
 | `src/main.rs` | The menu, and what closing and quitting do |
 
 The runner is a program of its own beside the app. It has the computer's key and starts the agents. [How the desktop app talks to the runner](architecture.md#how-the-desktop-app-talks-to-the-runner) lists their messages.
@@ -83,7 +86,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 
 ## Build and check it
 
-You need a Mac (or Linux, [see below](#on-linux)), Go, Rust 1.101.0 and Tauri's own tool. Together with what a build leaves behind, that takes about 2 GB. Nothing else in the project needs Rust.
+You need a Mac (or [Linux](#on-linux) or [Windows](#on-windows)), Go, Rust 1.101.0 and Tauri's own tool. Together with what a build leaves behind, that takes about 2 GB. Nothing else in the project needs Rust.
 
 1. Install Rust with [rustup](https://rustup.rs), the "minimal" profile. The scripts also find it in `~/.local/toolchains/rust`.
 2. Get Tauri's tool: `cd desktop/tool && pnpm install --frozen-lockfile --ignore-workspace`
@@ -128,7 +131,30 @@ The package is for Debian and Ubuntu: Ubuntu 22.04, Debian 12 or something newer
 - **A hidden page stays awake:** after 8 minutes with the window closed, a notification came within 2 seconds.
 - **For a release,** [the job that makes a version](release.md) builds the packages too. To try only them, start "Desktop app for Linux" under "Actions" on GitHub by hand. The packages then wait beside the run for 14 days.
 
+## On Windows
+
+The installer is for Windows 10 and 11 on x64. It installs the app only for the person who opens it, into `%LOCALAPPDATA%\Workngn`, and needs no administrator. The app draws the page with the system's WebView2. Microsoft's own setup for it is inside the installer, for a computer where it's missing.
+
+**Agents can't work on Windows yet.** The runner is inside, but it refuses to connect the computer and says why, and "This Computer…" shows that sentence. Three things are missing: starting and ending an agent with everything it started, a sandbox around it, and the copies and records of its work.
+
+| What | How it works |
+|---|---|
+| The icon beside the clock | A click opens the app, and the right button opens its menu. Windows may keep it behind the small arrow |
+| Closing the window | Hides it. The first time, the app says so, and how to find it again |
+| Notifications | Windows' own. A click opens the page, also after the app has ended |
+| Unread messages | A dot on the app's icon in the taskbar. Windows has no place for a number |
+| Saving a file | The file gets Windows' mark for files from the internet, so Windows warns before it opens a program |
+
+- **Every server has a folder of its own** for its sign-in, in `%LOCALAPPDATA%\ai.workngn.desktop\servers\`. The settings are in `%APPDATA%\ai.workngn.desktop\`.
+- **The job "Desktop app for Windows"** on GitHub builds the installer, looks into it, installs it, lets the installed app open a server and a link to another website, removes it, and runs the tests. It runs in a pull request that changes the parts for Windows alone, and somebody can start it by hand under "Actions". The installer and a picture of the app then wait beside the run for 14 days. A release doesn't have the Windows app yet.
+- **To build or check it yourself,** you need Git Bash, Go, Node, Rust 1.101.0 and Microsoft's C++ Build Tools. `desktop/check.sh` shows its windows there, so run it on a computer that nobody uses.
+- **It isn't signed.** Windows says "Windows protected your PC", and the person must choose "More info" and "Run anyway". Where Smart App Control is on, or in some companies, they can't open it at all.
+- **Tried so far:** the code was checked against Windows' own interfaces on another system. Only the job on GitHub starts the app on a real Windows. By hand, nobody has tried the windows for files, the notifications, the shortcut, the icon beside the clock, or how it all looks.
+
 ## Sign the installer
+
+This is for the Mac.
+
 
 Without a certificate, the file ends with `-unsigned.dmg`, and the Mac blocks the app until the person allows it in the system settings. To sign it, you need a membership in Apple's Developer Program:
 
@@ -177,4 +203,4 @@ On GitHub, [a job of its own](release.md#sign-the-mac-app) signs the finished in
 - The signing, and the update key
 - A place to keep an API key for Claude Code. The app's window for it is ready and appears once the runner has a place
 - A test on real Linux desktops, such as GNOME and KDE
-- Windows
+- Windows: a try on a real computer, the signing, and agents

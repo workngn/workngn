@@ -23,7 +23,7 @@ import {
   finish,
   folder,
   health,
-  linux,
+  mac,
   open,
   pause,
   prepare,
@@ -46,7 +46,7 @@ const whole = (app = copy) =>
   execFileSync("codesign", ["--verify", "--deep", "--strict", app]);
 const plain = ["-p", ""];
 /** Only the Mac's app replaces itself. */
-const test = (what, how) => everywhere(what, { skip: linux }, how);
+const test = (what, how) => everywhere(what, { skip: !mac }, how);
 const built = app; // use() changes the other one
 
 /** Lays a fresh copy of the test app at this place. */
@@ -309,7 +309,7 @@ test("only what GitHub made and Apple's certificate signed becomes an update", (
 everywhere(
   "a missing list, or something that isn't one, is no news",
   async () => {
-    if (!linux) lay();
+    if (mac) lay();
     const json = { "Content-Type": "application/json" };
     const page = "<!doctype html><h1>Something went wrong</h1>";
     const lists = {
@@ -444,8 +444,8 @@ test("a full disk keeps the app as it was, and it doesn't try again and again", 
 });
 
 everywhere(
-  "on Linux it looks, and downloads nothing",
-  { skip: !linux },
+  "on Linux and Windows it looks, and downloads nothing",
+  { skip: mac },
   async () => {
     const other = { target: "darwin-aarch64", signature: "x", bytes: "" };
     for (const [notes, expected] of [

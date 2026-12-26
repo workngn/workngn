@@ -209,9 +209,13 @@ fn talk(app: &AppHandle, words: &[&str], hear: impl FnMut(Message)) -> End {
 /// Runs the runner once and returns when it has ended. `keep` gets its input, and nothing at the end. A
 /// closed input means stop.
 pub fn run(words: &[&str], keep: impl Fn(Option<ChildStdin>), mut hear: impl FnMut(Message)) -> End {
-    let program = std::env::current_exe().ok().and_then(|own| Some(own.parent()?.join("workbench-runner")));
+    let program = std::env::current_exe().ok().and_then(|own| Some(own.parent()?.join(format!("workbench-runner{}", std::env::consts::EXE_SUFFIX))));
     let started = program.ok_or(std::io::ErrorKind::NotFound.into()).and_then(|program| {
-        Command::new(program).args(words).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()
+        let mut runner = Command::new(program);
+        // Otherwise, Windows would open a black window for it.
+        #[cfg(target_os = "windows")]
+        std::os::windows::process::CommandExt::creation_flags(&mut runner, 0x0800_0000); // CREATE_NO_WINDOW
+        runner.args(words).stdin(Stdio::piped()).stdout(Stdio::piped()).spawn()
     });
     let mut child = match started {
         Ok(child) => child,
@@ -297,6 +301,8 @@ pub fn start(app: &AppHandle) {
             None => set(&app, |s| {
                 let (state, text) = match end {
                     End::Unsupported => ("unsupported", String::new()),
+                    // Agents can't work on this system at all, and the runner says so.
+                    End::Said { reason, text } if reason == "unsupported" => ("unsupported", text),
                     End::Said { text, .. } => ("stopped", text),
                     End::Crash => ("stopped", "The app couldn't find out whether this computer is connected.".into()),
                 };

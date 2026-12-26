@@ -13,10 +13,10 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer } from "node:http";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import {
+  caches,
   close,
   countLooks,
   finish,
@@ -25,9 +25,11 @@ import {
   health,
   linux,
   locked,
+  mac,
   name,
   open,
   pause,
+  pc,
   prepare,
   program,
   running,
@@ -329,8 +331,11 @@ test("other websites open in the browser, only over https and only a few at once
   await stop();
   writeFileSync(settings, JSON.stringify({ server: page.address }));
   // The system may not start its "open" program here. So no browser gets in the way, and the app says what it wanted.
-  const locked = linux
-    ? spawn(program, { env: { ...process.env, PATH: "/nowhere" } })
+  // On Windows, the test app only says it, see src/windows.rs.
+  const locked = !mac
+    ? spawn(program, {
+        env: pc ? process.env : { ...process.env, PATH: "/nowhere" },
+      })
     : spawn("sandbox-exec", [
         "-p",
         '(version 1)(allow default)(deny process-exec (literal "/usr/bin/open"))',
@@ -415,6 +420,7 @@ test("a link that comes while the page is still loading isn't lost", async () =>
 });
 
 test("a page can put a number on the icon, and nothing else", async () => {
+  // Windows shows only a dot there, and nobody can ask for it. So the test looks at the page's requests alone.
   // Linux has no icon that could be asked, so the test listens to what the app tells the desktop.
   let heard = "";
   const ears =
@@ -425,7 +431,7 @@ test("a page can put a number on the icon, and nothing else", async () => {
     ]);
   if (ears) ears.stdout.on("data", (text) => (heard += text));
   const label = () => {
-    if (!linux)
+    if (mac)
       return (
         execFileSync("lsappinfo", ["info", "-long", name], { encoding: "utf8" })
           .split("\n")
@@ -458,17 +464,17 @@ test("a page can put a number on the icon, and nothing else", async () => {
   await open(page.address);
   await page.wait("/seven");
   await pause(300);
-  assert.match(label(), /"7"/);
+  if (!pc) assert.match(label(), /"7"/);
   const tries = JSON.parse((await page.wait("/tries")).text);
   assert.deepEqual(tries, Array(6).fill("refused"));
   await pause(300);
-  assert.match(label(), /"7"/);
+  if (!pc) assert.match(label(), /"7"/);
   await page.wait("/many");
   await pause(300);
-  assert.match(label(), /"999"/);
+  if (!pc) assert.match(label(), /"999"/);
   await page.wait("/?again");
   await pause(500);
-  assert.doesNotMatch(label(), /\d/); // the next page starts without one
+  if (!pc) assert.doesNotMatch(label(), /\d/); // the next page starts without one
   if (ears) ears.kill();
 });
 
@@ -526,8 +532,7 @@ test("a page can only offer a file, and the person decides about each one", asyn
     ],
     "/many": ["attachment; filename=many.txt", "many"],
   };
-  const caches = linux ? ".cache" : "Library/Caches";
-  const half = join(homedir(), caches, name, "downloads");
+  const half = join(caches, "downloads");
   const seen = [];
   let step = 1;
   let refused = "";
@@ -612,9 +617,14 @@ test("a page can only offer a file, and the person decides about each one", asyn
       readFileSync(join(saved, "plan.pdf"), "utf8"),
       "%PDF-1.4 a plan",
     );
-    // The Mac warns before it opens such a file as a program. On Linux, it isn't one.
+    // The Mac and Windows warn before they open such a file as a program. On Linux, it isn't one.
     for (const name of [asked[2], "plan.pdf"])
       if (linux) assert.equal(statSync(join(saved, name)).mode & 0o111, 0);
+      else if (pc)
+        assert.match(
+          readFileSync(`${join(saved, name)}:Zone.Identifier`, "utf8"),
+          /ZoneId=3/,
+        );
       else
         assert.match(
           execFileSync(
@@ -693,9 +703,9 @@ test("a page can't offer a file while its window is hidden", async (t) => {
 });
 
 // The title bar follows the page's colors only while the window is in front. test/front.mjs has the other half.
-// On the test's Linux screen, the only window is always in front.
+// On the test's Linux screen and on Windows, the only window is always in front.
 test("a window that isn't in front leaves its page alone", {
-  skip: linux,
+  skip: !mac,
 }, async () => {
   const page = await serve((path) =>
     path === "/api/v1/health" ? health : { body: countLooks },
@@ -714,6 +724,7 @@ test("a changed settings file can't make the app open something else", async () 
   for (const address of [
     "file:///etc/hosts",
     "tauri://localhost",
+    "http://tauri.localhost", // the app's own pages on Windows
     secret.address.replace("127", "x:y@127"),
   ]) {
     await open(address);

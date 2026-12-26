@@ -10,6 +10,9 @@ import (
 	"os/signal"
 	"strings"
 	"syscall"
+
+	"workbench/internal/runner/claude"
+	"workbench/internal/runner/process"
 )
 
 // The desktop app starts this program too. It gets messages instead of sentences, one JSON object
@@ -32,6 +35,7 @@ var endings = map[string]string{
 	"alreadyOpen":      "The runner is already open on this computer, perhaps in a terminal.",
 	"disconnected":     "This computer was disconnected.",
 	"takenOver":        "This computer went online somewhere else. If you don't know why, disconnect it.",
+	"unsupported":      "Agents can't work on this system yet, only on macOS and Linux. Everything else in this app works.",
 	"wrongVersion":     "This app and the server don't understand each other. Update the older one.",
 }
 
@@ -83,8 +87,12 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 		askingLimits: make(chan struct{}, 1), limits: make(chan typedLimits, 1)}
 	go r.app.listen(r.in, stop)
 
-	var err error
+	err := notHere(command, claude.System())
+	if err != nil {
+		command = ""
+	}
 	switch command {
+	case "":
 	case "status":
 		if err = r.Status(); err == nil {
 			return nil
@@ -146,6 +154,15 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 	}
 	r.tell("ended", fields{"reason": known.reason, "text": text})
 	return err
+}
+
+// notHere refuses what is no use on a system where agents can't work at all, such as Windows. So the app never
+// connects such a computer, and says why. The check has an answer of its own.
+func notHere(command string, system error) error {
+	if errors.Is(system, process.ErrNotHere) && command != "check" {
+		return ending{"unsupported", process.ErrNotHere.Error()}
+	}
+	return nil
 }
 
 // Sentence makes an error's text ready to show.

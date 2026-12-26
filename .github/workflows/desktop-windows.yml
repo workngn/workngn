@@ -1,0 +1,88 @@
+# Builds the desktop app for Windows, installs it and attacks it. A person can start it by hand, under "Actions" on GitHub.
+# A pull request starts it only if it changes what counts for Windows alone, because it takes long. release.yml can call it
+# for a version, but doesn't yet. It publishes nothing: the installer waits beside the run.
+name: Desktop app for Windows
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/desktop-windows.yml
+      - desktop/src/windows.rs
+      - desktop/tauri.windows.conf.json
+      - desktop/test/*.ps1
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+      check:
+        type: boolean
+        default: true
+      cache: # a release takes nothing from other runs
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The number of the release, such as 0.1.0. It must stand in desktop/tauri.conf.json and desktop/Cargo.toml
+        required: true
+      check:
+        description: Also attack the app with the tests. That takes longer
+        type: boolean
+        default: true
+
+# It can read the code and change nothing.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  windows:
+    name: Windows on x64
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      # Otherwise, Git changes the ends of all lines here, and no script would work.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/tools
+        with:
+          go: desktop-windows
+          web: true
+          cache: ${{ inputs.cache || false }}
+      - run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
+      - run: pnpm install --frozen-lockfile --ignore-workspace
+        working-directory: desktop/tool
+      - id: build
+        run: |
+          # A pull request has no number. It makes a trial, because such a number is the harder one for an installer.
+          [ -n "$VERSION" ] || VERSION=$(node -p 'require("./desktop/tauri.conf.json").version')-rc.1
+          WORKNGN_VERSION=${VERSION#v} desktop/build.sh installer
+        env:
+          VERSION: ${{ inputs.version }}
+      # Before the checks, so that somebody can try the installer also when one of them fails.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-windows-x64
+          path: desktop/target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 14
+      - name: Install it without questions, and remove it again
+        shell: pwsh
+        run: desktop/test/install.ps1
+      - name: Keep a picture of the installed app
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: picture-windows-x64
+          path: desktop/target/picture.png
+          if-no-files-found: ignore
+          retention-days: 14
+      # Also when the installer failed, so that one run says everything that is wrong.
+      - if: ${{ !cancelled() && steps.build.outcome == 'success' && (github.event_name == 'pull_request' || inputs.check) }}
+        run: desktop/check.sh
