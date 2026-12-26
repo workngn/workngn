@@ -1,0 +1,120 @@
+# What the steps of canary.yml and beta.yml have in common. canary.sh and beta.sh load it. It does nothing by itself.
+# shellcheck shell=bash
+: "${GITHUB_REPOSITORY:?}" "${GITHUB_SHA:?}" "${GH_TOKEN:?}"
+here="repos/$GITHUB_REPOSITORY"
+
+fail() {
+	echo "error: $*" >&2
+	[ -z "${GITHUB_ACTIONS:-}" ] || echo "::error::$*" >&2
+	exit 1
+}
+
+# Whether people would notice a difference: something in the server, the page, the runner or the app.
+programs() {
+	local changed
+	changed=$(git diff --no-renames --name-only "$1" "$2" | "$(dirname "$0")/affected.sh")
+	[[ "$changed" == *builds=true* || "$changed" == *app=true* ]]
+}
+
+green() {
+	[ "$(gh api "$here/commits/$1/check-runs?check_name=All%20checks&per_page=100" |
+		jq -r '[.check_runs[] | select(.app.id == 15368)] | sort_by(.id) | last | .conclusion // "none"')" = success ]
+}
+
+# What earlier runs on main left under this name, the newest first. Only a job that may write sees a draft, so each run leaves
+# its commit in a file.
+runs_left() { # NAME
+	gh api "$here/actions/artifacts?name=$1&per_page=100" | jq -r '.artifacts[] | select((.expired | not)
+		and .workflow_run.head_branch == "main" and .workflow_run.head_repository_id == .workflow_run.repository_id) | .id' || fail "GitHub didn't say what runs left as $1"
+}
+commit_of() { # ID
+	local file commit
+	file=$(mktemp)
+	gh api "$here/actions/artifacts/$1/zip" >"$file" || fail "GitHub didn't give what an earlier run left"
+	commit=$(unzip -p "$file" commit)
+	rm -f "$file"
+	[[ "$commit" =~ ^[0-9a-f]{40}$ ]] || fail "an earlier run left no commit"
+	echo "$commit"
+}
+# The commit of the one before, if main still has it.
+before() { # NAME
+	local ids commit
+	ids=$(runs_left "$1") || exit 1
+	[ -n "$ids" ] || return 0
+	commit=$(commit_of "$(head -1 <<<"$ids")") || exit 1
+	! git merge-base --is-ancestor "$commit" "$GITHUB_SHA" 2>/dev/null || echo "$commit"
+}
+
+# "on" makes hidden drafts, "public" publishes, and any other word of SIGN_CHANNELS does nothing.
+switched_on() {
+	# shellcheck disable=SC2034
+	case "${WORD:-}" in
+	on) public=false ;;
+	public) public=true ;;
+	*)
+		echo "SIGN_CHANNELS is neither \"on\" nor \"public\" in \"signing-channels\", so nothing is made." >&2
+		return 1
+		;;
+	esac
+}
+
+commits_are_right() {
+	if [[ ! "${COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$COMMIT" "$GITHUB_SHA"; then
+		fail "\"${COMMIT:-}\" isn't a commit of main"
+	fi
+	[ -z "${LAST:-}" ] || [[ "$LAST" =~ ^[0-9a-f]{40}$ ]] || fail "\"$LAST\" isn't a commit"
+}
+
+# The changes that people could notice. Titles come from pull requests, so they stay plain text and call nobody.
+news() {
+	local commit titles="" most=15
+	[ -z "${LAST:-}" ] || most=100
+	# shellcheck disable=SC2153
+	for commit in $(git rev-list --first-parent -n "$most" ${LAST:+"$LAST.."}"$COMMIT"); do
+		git rev-parse --verify --quiet "$commit^" >/dev/null || continue
+		! programs "$commit^" "$commit" || titles+=$(git show -s --format=%s "$commit")$'\n'
+	done
+	jq -Rrn '[inputs | select(. != "") | gsub("(?<c>[\\\\`*_{}\\[\\]<>|~&])"; "\\\(.c)") | gsub("@"; "@\u200b") | "- " + .] | join("\n")' <<<"$titles"
+}
+
+# The releases of a channel, the newest first. Tag, name and kind all have to be exactly its own.
+releases_of() { # TITLE KIND TAG-WITHOUT-NUMBER
+	gh api --paginate "$here/releases?per_page=100" | jq -c --arg title "$1" --arg kind "$2" --arg tag "$3" '.[]
+		| select(.prerelease == true and (.tag_name | test("^" + $tag + "[1-9][0-9]{0,8}$")))
+		| .number = (.tag_name | capture("(?<n>[0-9]+)$").n | tonumber)
+		| .number as $number | select((.name // "") | test("^Workngn \($title) [0-9]+\\.[0-9]+\\.[0-9]+-\($kind)\\.\($number)$"))' | jq -sc 'sort_by(-.number)'
+}
+number_is_new() { # NUMBER RELEASES
+	local newest
+	newest=$(jq -r '.[0].number // 0' <<<"$2")
+	[ "$1" -gt "$newest" ] || fail "number $newest is there already, so there can't be a number $1 any more"
+}
+
+# Makes a pre-release: a hidden draft, or for everybody if PUBLIC is true. It never opens or starts a file.
+make_release() { # NAME TAG TEXT FILE...
+	local name=$1 tag=$2 text=$3 id file sum there
+	shift 3
+	# A tag that somebody made before would lead to other code.
+	there=$(gh api "$here/git/matching-refs/tags/$tag" | jq -r --arg ref "refs/tags/$tag" '.[] | select(.ref == $ref) | .ref') || fail "GitHub didn't say which tags there are"
+	[ -z "$there" ] || fail "the tag $tag is there already"
+	id=$(jq -n --arg name "$name" --arg tag "$tag" --arg commit "$COMMIT" --arg text "$text" \
+		'{name: $name, tag_name: $tag, target_commitish: $commit, body: $text, draft: true, prerelease: true, make_latest: "false"}' |
+		gh api --method POST "$here/releases" --input - | jq -er 'select(.draft == true) | .id') || fail "GitHub made no draft"
+	# If something stops from here on, only this one goes.
+	# shellcheck disable=SC2064
+	trap "gh api --method DELETE '$here/releases/$id' >/dev/null" EXIT
+	for file in "$@"; do
+		sum=$(shasum -a 256 "$file" | cut -d ' ' -f 1)
+		there=$(gh api --method POST -H "Content-Type: application/octet-stream" --input "$file" \
+			"https://uploads.github.com/$here/releases/$id/assets?name=${file##*/}" | jq -r .digest)
+		[ "$there" = "sha256:$sum" ] || fail "GitHub got another file than ${file##*/}: $there"
+	done
+	if [ "${PUBLIC:-}" = true ]; then
+		jq -n '{draft: false, prerelease: true, make_latest: "false"}' | gh api --method PATCH "$here/releases/$id" --input - |
+			jq -e '.draft == false and .prerelease == true' >/dev/null || fail "GitHub didn't publish it as a pre-release"
+	fi
+	trap - EXIT
+	mkdir -p made
+	printf %s "$COMMIT" >made/commit # for "before"
+	echo "$name is $([ "${PUBLIC:-}" = true ] && echo public || echo "a hidden draft"), from ${COMMIT:0:8}."
+}

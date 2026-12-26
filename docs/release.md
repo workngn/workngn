@@ -95,13 +95,35 @@ To try the newest code in the real app, without tools and without a version. "Te
 | `on` | It's built, signed and started once. Then it waits in a hidden draft |
 | `public` | The same, and everybody sees it at once |
 
-**To stop it,** set the word to `off`. A run that has already begun goes on, so also cancel it under [Actions](https://github.com/workngn/workngn/actions/workflows/canary.yml).
+**To stop it,** set the word to `off`. A run that has already begun goes on, so also cancel it under [Actions](https://github.com/workngn/workngn/actions/workflows/canary.yml), and then delete it there. It still knows the old word, and somebody could run its last jobs again.
 
 **To take a bad one back:** `gh release edit canary-812 --draft` hides it. Whoever has it keeps it. Repair the fault on `main`, and the next canary has a higher number.
 
 - **To try again without waiting,** run its last run again under "Actions". Nobody can start a new one by hand, or choose its number. A number that is already there is refused.
 - **The newest ten stay.** The job deletes older ones with their tags, and nothing else.
 - **Before the word `public`:** look at one hidden draft, download its app with a browser, and open it.
+- **After the change from `on` to `public`,** the next run may say that there is nothing new. That's no fault: a hidden draft counts as the one before. The first public canary needs a newer commit with a change that people notice, and the first public beta a newer canary with one.
+
+## Workngn Beta
+
+**This is off, and has never run.** A beta is for teams who help to test. It comes out by itself once a week, without your yes, and has everything that a finished version has: the server, the runner, the Docker image, the apps and `SHA256SUMS`.
+
+**What it makes:** a pre-release such as `Workngn Beta 0.1.0-beta.3` with the tag `beta-0.1.0-3`. GitHub never calls it "latest". The image gets only its own number, and never `latest` or `beta`, because both would change somebody's server without a backup.
+
+**When:** each Monday, a job takes the newest canary that "Nightly" has passed, and builds the same commit again as a beta. It's built again because the number is inside the programs. If there is no such canary, or nothing has changed that people would notice, there is no beta, and the run says why. The number is GitHub's own count of the runs, so some are missing.
+
+**The switch** is the same as for Canary: `off`, `on` for hidden drafts, or `public`. So is [how to stop it](#workngn-canary), but its runs are under [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). `gh release edit beta-0.1.0-3 --draft` hides a bad one.
+
+- **For a repair:** merge it into `main`, wait until a canary with it has passed the night, and press "Run workflow" at [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). You can't choose a commit or a number there.
+- **No beta is ever deleted,** and a number is never used twice.
+- **The first public one:** its image starts private. Make the package public once, as for the first version. This can't be undone.
+- **Its proof** names another job than the one of a finished version:
+
+  ```bash
+  gh attestation verify FILE --repo workngn/workngn --signer-workflow workngn/workngn/.github/workflows/beta.yml --source-ref refs/heads/main
+  ```
+
+- **Never change the name of `beta.yml`** without a higher version. The count would begin at 1 again, and installed betas would take no update any more.
 
 ## Rehearse it
 
