@@ -104,7 +104,7 @@ Upgrade the server first, then the runners. An older server may not understand r
 docker image rm IMAGE_ID
 ```
 
-To go back, get the old files again. For the small file, put the old version into the address: `curl -fLO https://github.com/workngn/workngn/releases/download/v0.1.0/compose.yaml`. Then do everything under "On the same computer" in "Restore" above, with the backup from step 1. A backup that was made after the upgrade doesn't work with the old version. What people wrote since then is lost.
+To go back, get the old files again. For the small file, put the old version into the address: `curl -fLO https://github.com/workngn/workngn/releases/download/v0.1.0/compose.yaml`. Then do everything under "On the same computer" in "Restore" above, with the backup from step 1. A backup made after the upgrade may not work with the old version. What people wrote since then is lost.
 
 If the new version needs another main version of Postgres, it doesn't start, and your data stays as it is. Then follow "To a new Postgres" below.
 

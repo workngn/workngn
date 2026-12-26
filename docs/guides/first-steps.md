@@ -32,9 +32,9 @@ Open the menu, choose your name at the bottom and select "Change email or passwo
 
 ## Delete your account
 
-Open the menu, choose your name at the bottom and select "Delete account". The page says what is deleted and what stays, and asks for your password. It can't be undone.
+Open the menu, choose your name at the bottom and select "Delete account". The page says what is deleted and what stays, and asks for your password, or your name if you have no password. It can't be undone.
 
-Your messages, tickets and files stay, under the name "Deleted person". If you're the only owner of a workspace with other people, make someone else an owner first, or delete the workspace.
+A workspace where you are the only member is deleted with your account. In other workspaces your messages, tickets and files stay under the name "Deleted person". If you're the only owner of a workspace with other people, make someone else an owner first, or delete the workspace.
 
 ## Sign in
 
@@ -46,14 +46,14 @@ If you forgot the password, choose "Forgot your password?", enter your email add
 
 The menu is on the left. On a phone, the "Menu" button at the top opens it.
 
-- **Workspace.** The workspace you are in. If you belong to several, change it here.
+- **Workspace.** The list at the top lets you change workspaces.
 - **Jump to… and Search.** The first takes you to a channel, person, direct message, project, ticket or another workspace. The second finds messages and tickets.
 - **Inbox.** What waits for you: mentions, direct messages, replies in threads you follow and tickets others assign to you. If you choose "All messages" for a channel, every message comes here too. Choose "Mark as done" when you have dealt with one.
-- **My work.** Every open ticket that is assigned to you, from all projects.
+- **My work.** Agent runs that wait for you and open tickets assigned to you. Projects whose home channel is archived are left out.
 - **Channels, Direct messages, Projects.** Channels you've joined, recent or unread conversations and projects you can see. "All channels" and "All projects" show the rest, and "All direct messages" your conversations.
-- **Members, Agents, Skills, Computers, AI help, Workspace settings.** In "Members" or a channel’s "Show people" list, choose "Message" beside a name to write to that person privately. Only owners see "Workspace settings". Members see "AI help" when an owner turns on summaries or ticket drafts. A skill is a text that says how your team does something. You can already [give skills to your own agent](/docs/agents/), but agents can't work yet.
+- **Members, Agents, Skills, Computers, AI help, Workspace settings.** If these are hidden, open "Workspace" below Projects. In "Members" or a channel’s "Show people" list, choose "Message" beside a name to write to that person privately. Only owners see "Workspace settings". Members see "AI help" when an owner turns on summaries or ticket drafts. A skill is a text that says how your team does something. You can already [give skills to your own agent](/docs/agents/), but agents can't work yet.
 
-Choose your name at the bottom to find "Colors" and "Sign out". "Colors" changes between light and dark, or follows your computer.
+Choose your name at the bottom to find "Colors" and, if you have a password, "Sign out". "Colors" changes between light and dark, or follows your computer.
 
 ## Next
 

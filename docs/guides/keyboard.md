@@ -15,11 +15,20 @@ In "All direct messages", press Down from the search field, then Up or Down to m
 | Keys                             | What they do                                                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Cmd+K on a Mac, Ctrl+K elsewhere | Open or close "Jump to…" for channels, people, direct messages, projects, tickets and workspaces              |
+| Up or Down, in "Jump to…"        | Move through the list. Enter opens the place and Escape closes the list                                       |
+| Home or End, on a message button | Go to the first or last button                                                                                |
+| Left or Right, in a large picture | See the previous or next picture                                                                              |
+| Up or Down, in "Write to"        | Open the list or move through it. Enter adds the highlighted person and Escape closes the list                |
+| Backspace, with "Write to" empty | Remove the last person you picked                                                                             |
+| Up or Down, after @              | Move through the names                                                                                        |
 | Enter, in a message              | Send it, or pick the highlighted name if the list is open                                                     |
-| Tab, in the list of names        | Pick the highlighted name                                                                                     |
-| Escape, in the list of names     | Close the list                                                                                                |
-| Shift+Enter, in a message        | Start a new line                                                                                              |
+| Tab, in the list after @         | Pick the highlighted name                                                                                     |
+| Escape, in the list after @      | Close the list                                                                                                |
+| Enter, in an edit                | Save the change. Escape cancels the edit                                                                      |
+| Shift+Enter, in a message or edit | Start a new line                                                                                              |
 | Escape                           | Close a window or the buttons of a message                                                                    |
+| Up or Down, in "Move"            | Move through the choices. Escape closes the menu                                                              |
+| Up or Down, on a line number     | Go to the previous or next line number on that side of a change                                               |
 | Arrow keys, on the board         | Go from card to card                                                                                          |
 | Home or End, on a card           | Go to the first or last card shown in the column, or move a card you picked up there                           |
 | Enter, on a card                 | Open the ticket, or put down a card you picked up                                                             |
@@ -28,5 +37,7 @@ In "All direct messages", press Down from the search field, then Up or Down to m
 When you change columns or press Home or End, a screen reader says the column and your place in it. After Enter opens a ticket, Tab to "Previous ticket" or "Next ticket" to stay in that column. Escape closes the panel and returns to the last card you read.
 
 On a phone or tablet used by touch alone, Return starts a new line in a message, reply or edit. Tap Send to send a message or reply, or Save changes to finish an edit. If the list of names is open, Return picks the highlighted name.
+
+In the Mac app, Cmd+R reloads the page, Cmd+= zooms in, Cmd+- zooms out and Cmd+0 returns to actual size. Choose "Keyboard Shortcut…" in the "Workngn" menu to bring the app to the front with keys of your choice.
 
 There are no single-letter shortcuts.

@@ -46,7 +46,7 @@ Docker keeps the data in four volumes:
 | `workngn_database` | Everything that people write                                              |
 | `workngn_files`    | The files they upload                                                     |
 | `workngn_password` | The database's password. The first start creates it                       |
-| `workngn_secrets`  | The key that encrypts the keys of AI services. The first start creates it |
+| `workngn_secrets`  | The key that encrypts keys for AI services and connected tools            |
 
 The first start creates the database password and keeps it out of the log. Neither program runs as root. The database uses only Docker's internal network, which it shares with the server.
 

@@ -52,7 +52,7 @@ Like everyone else, owners can see only the private channels they belong to.
 
 ## Connect tools
 
-"Workspace settings" leads to "Connected tools". Owners connect other software for agents there.
+"Workspace settings" leads to "Connected tools". Owners choose "Connect a tool" and enter its name, its address for MCP and a key if needed, using "The key goes into another header" if the tool says so. Choose "Connect this tool", then check the tool to see what it can do.
 
 ## Export
 
@@ -60,6 +60,6 @@ In "Workspace settings", under "Export", choose "Download export" for a zip file
 
 ## Delete the workspace, or bring it back
 
-In "Workspace settings", under "Delete this workspace", choose "Delete workspace". Type the workspace's name and your password. It closes for everyone at once, and agents stop working.
+In "Workspace settings", under "Delete this workspace", choose "Delete workspace". Type the workspace's name and your password if you have one, then confirm. It closes for everyone at once, and agents stop working.
 
 For 30 days, any owner can bring it back with its people, messages, tickets and files. Choose "All workspaces" in the menu, and then "Bring back" under "Deleted workspaces". Computers have to be connected again, invite links made again, and keys and secrets entered again. After 30 days, the workspace is deleted for good.

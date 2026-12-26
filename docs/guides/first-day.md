@@ -25,9 +25,9 @@ The link works for one account. After a restart there is a new link, until someo
 
 A workspace is the place for one team. The next page welcomes you by name and has "Create a workspace". Enter a name, such as "Acme", and choose "Create workspace". You are its owner.
 
-The next page offers a link to invite people. Choose "Copy link", or "Not now" to do it later. It's missing if you opened Workngn at an address that only your own computer reaches, such as `localhost`. Then you see a small made-up example of what Workngn is for. "Go to # general" leads on.
+If the next page offers an invite link, choose "Copy link" and then "Go on", or "Not now" to do it later. Workngn skips this page at addresses only your computer can reach, such as `localhost`. Then you see a small made-up example of what Workngn is for. "Go to # general" leads on.
 
-`#general` is the workspace's first channel. Write a first message there, in the field "Message #general". Enter sends it.
+`#general` is the workspace's first channel. Write a first message there, in the field "Message #general". Press Enter to send it, or tap "Send" on a touch screen.
 
 ## 3. Create a channel of your own
 
@@ -41,7 +41,7 @@ The new channel opens, and it's in the menu.
 
 ## 4. Invite the first person
 
-1. Choose "Members" in the menu.
+1. Open Workngn at an address your colleague can reach and choose "Members" in the menu.
 2. Under "Invite people", choose "Create invite link".
 3. Choose "Copy link" at once, because the link is shown only once, and send it to your colleague.
 

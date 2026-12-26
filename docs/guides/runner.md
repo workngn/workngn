@@ -108,7 +108,10 @@ Start each command with `workbench-runner`. Replace `APP` with your project's pr
 | `copies --remove <copy>` | Delete a copy by name. Run `copies` first and keep any work you need. |
 | `rules` or `rules APP`   | Show this computer's limits or the project's rules.                   |
 | `tools remove <name>`    | Remove a tool from the list. The program stays on your computer.      |
-| `check`                  | Check for Git and Claude Code.                                        |
+| `coding-tools`           | See which coding tools the runner found and which are connected.      |
+| `coding-tools connect [name]` | Ask to connect one ready tool, or each in turn if you leave out the name. |
+| `coding-tools disconnect <name>` | Disconnect a coding tool. Its key stays saved.                        |
+| `check`                  | Check Git, Claude Code and other coding tools.                        |
 | `status`                 | Show which workspace and server this computer belongs to.             |
 | `help`                   | List all commands.                                                    |
 

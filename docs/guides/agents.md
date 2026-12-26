@@ -39,13 +39,13 @@ Open "Agents" and choose "Create an agent":
 - **Model and Thinking level.** You can leave both at the tool's defaults.
 - **Instructions.** What it should always keep in mind. Everyone in the workspace can read them, so don't write passwords or anything private. Earlier runs keep the text they got, even after you change it.
 
-The agent's page then lists what is still missing, under "Before this agent can work".
+Choose "Create agent". The agent's page then lists what is still missing, under "Before this agent can work".
 
 ## Who may use it
 
 At first only you can use your agent. On the agent's page, "Share with" adds a person from the workspace, and "Stop sharing" takes that back. Their runs with this agent stop then. Everyone can see who may use an agent.
 
-**Do you use one agent most?** Choose "Make it your default" on its page. On a ticket in Todo that nobody has, you can then give it the ticket with one click. The question before the start also offers "Use another agent this time". Only you see your default. If you may no longer use that agent, nothing is suggested.
+**Do you use one agent most?** Choose "Make it your default" on its page. On a ticket in Todo that nobody has, you can then choose it and confirm the start. The question before the start also offers "Use another agent this time". Only you see your default. If you may no longer use that agent, nothing is suggested.
 
 ## Approve a folder
 
@@ -60,7 +60,9 @@ For project rules, the runner checks files committed in the project's top folder
 
 ## While an agent works
 
-Keep the computer awake and the runner's window open. If you close the window, or the computer sleeps for more than a few minutes, the run ends. What the agent has changed until then stays on the computer, and the ticket offers to continue from there.
+If your browser loses its connection, "Work by agents" shows runs as they were at the last contact. This works for tickets among the last 20 places kept in this tab, until you reload.
+
+Keep the computer awake and the runner's window open. The run ends if you close the window, or if the computer sleeps or can't reach the server for about 4 minutes. What the agent has changed until then stays on the computer, and the ticket offers to continue from there.
 
 ## Choose rules for the project
 
@@ -84,7 +86,7 @@ This browser remembers your marks, the open files and your place for each run un
 
 Without a change, a run may work for 60 minutes and cost an estimated US$10, and all runs on the computer together may cost an estimated US$50 a day. To change this, type `workbench-runner rules --change` on the computer. The highest you can choose is 240 minutes, US$50 for a run and US$200 a day. New limits count from the next run on. Before each start, the page names the limits for one run on that computer.
 
-If a run is stopped or cut off, nobody knows what it really cost. So it counts with the whole limit of a run. After a few of those, the day's limit can be reached, and new runs wait until the next day. You can raise the limit if you don't want to wait.
+If a run is stopped or cut off, the runner may not know what it cost. Then it counts the whole limit of that run. A new run waits until the next day if there isn't room for its whole limit in what's left today. You can raise the limit if you don't want to wait.
 
 ## Give it skills
 
