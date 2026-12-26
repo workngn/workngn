@@ -19,13 +19,19 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
+	"workbench/internal/database"
 	"workbench/internal/local"
 	"workbench/internal/runner/keyplaces"
 )
 
 // The tests kill the whole program, so they start it as a program of its own: this one, with a folder and a port in these
 // settings.
-const localFolder, localPort = "TEST_LOCAL_FOLDER", "TEST_LOCAL_PORT"
+const (
+	localFolder, localPort = "TEST_LOCAL_FOLDER", "TEST_LOCAL_PORT"
+	localBack              = "TEST_LOCAL_BACK" // it only brings back what was there before an update
+)
 
 func TestMain(m *testing.M) {
 	folder := os.Getenv(localFolder)
@@ -35,6 +41,13 @@ func TestMain(m *testing.M) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	port, _ := strconv.Atoi(os.Getenv(localPort))
+	if os.Getenv(localBack) != "" {
+		if err := backLocal(ctx, keyplaces.Place{Folder: folder, Port: port}, os.Getenv("TEST_LOCAL_POSTGRES"), os.Stdout); err != nil {
+			fmt.Println("error:", err)
+			os.Exit(1)
+		}
+		os.Exit(0)
+	}
 	if err := startLocal(ctx, keyplaces.Place{Folder: folder, Port: port}, os.Getenv("TEST_LOCAL_POSTGRES"), noAgents(keyplaces.Runners(filepath.Dir(folder))), os.Stdout); err != nil {
 		fmt.Println("error:", err)
 		os.Exit(1)
@@ -92,7 +105,7 @@ type started struct {
 	ended   chan struct{}
 }
 
-func begin(t *testing.T, folder string) *started {
+func begin(t *testing.T, folder string, more ...string) *started {
 	t.Helper()
 	s := &started{t, folder, exec.Command(os.Args[0]), "", make(chan struct{})}
 	out, err := os.Create(filepath.Join(filepath.Dir(folder), fmt.Sprint("said-", time.Now().UnixNano())))
@@ -109,6 +122,7 @@ func begin(t *testing.T, folder string) *started {
 		port = fmt.Append(nil, free.Addr().(*net.TCPAddr).Port)
 	}
 	s.program.Env = append(os.Environ(), localFolder+"="+folder, localPort+"="+strings.TrimSpace(string(port)), "TEST_LOCAL_POSTGRES="+postgresFolder(t), "PGPORT=1", "PGUSER=nobody")
+	s.program.Env = append(s.program.Env, more...)
 	s.program.Stdout, s.program.Stderr = out, out
 	if err := s.program.Start(); err != nil {
 		t.Fatal(err)
@@ -144,10 +158,10 @@ func (s *started) ready() (address, code string) {
 		said := s.output()
 		if _, rest, found := strings.Cut(said, "Listening on "); found && strings.HasSuffix(said, "\n") {
 			address, _, _ = strings.Cut(rest, "\n")
-			_, code, _ = strings.Cut(said, "Setup code for the first person: ")
 			if reply, err := visitor.Get(address + "/api/v1/health"); err == nil {
 				reply.Body.Close()
 				if reply.StatusCode == 200 {
+					_, code, _ = strings.Cut(s.output(), "Setup code for the first person: ") // it comes after the address
 					return address, strings.TrimSpace(code)
 				}
 			}
@@ -427,6 +441,39 @@ func TestLocalLeavesOtherProgramsAlone(t *testing.T) {
 	case <-ended:
 		t.Error("another program was ended")
 	default:
+	}
+}
+
+// The tests of internal/local go through a whole update. This is what the command says around it.
+func TestLocalNamesTheWayBack(t *testing.T) {
+	t.Parallel()
+	folder := aHome(t)
+	nothing := begin(t, folder, localBack+"=1")
+	if code := nothing.end(); code != 1 || !strings.Contains(nothing.output(), "no Workngn on this computer yet") {
+		t.Errorf("without a Workngn: %d %s", code, nothing.output())
+	}
+	if _, err := os.Stat(folder); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("it made a folder: %v", err)
+	}
+	folder = aFolder(t)
+	first := begin(t, folder)
+	first.ready()
+	conn, err := pgx.Connect(t.Context(), "host='"+strings.ReplaceAll(folder, "'", `\'`)+"/run' port=5432 user=workngn dbname=workngn")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = conn.Exec(t.Context(), "INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)", database.Latest()+1)
+	if err := errors.Join(err, conn.Close(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+	first.end(os.Interrupt)
+	older := begin(t, folder)
+	if code := older.end(); code != 1 || !strings.Contains(older.output(), "a newer version of this program") || !strings.Contains(older.output(), "server local-back \"/") {
+		t.Errorf("an older version: %d %s", code, older.output())
+	}
+	back := begin(t, folder, localBack+"=1")
+	if code := back.end(); code != 1 || !strings.Contains(back.output(), "there is no backup in") {
+		t.Errorf("going back without a backup: %d %s", code, back.output())
 	}
 }
 

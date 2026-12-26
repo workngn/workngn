@@ -183,6 +183,26 @@ func Check(in io.Reader) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
+	return check(from)
+}
+
+// CheckNewerToo says whether a backup is whole, also if only a newer program can restore it.
+func CheckNewerToo(in io.Reader) (Report, error) {
+	from, _, err := begin(in)
+	if err != nil && !errors.Is(err, database.ErrNewer) {
+		return Report{}, err
+	}
+	return check(from)
+}
+
+// Made says when a backup was made, and with which version of the database. The error is database.ErrNewer if only a
+// newer program can restore it.
+func Made(in io.Reader) (made time.Time, version int64, err error) {
+	_, first, err := begin(in)
+	return first.Made, first.Database, err
+}
+
+func check(from *reader) (Report, error) {
 	var report Report
 	pieces := 0
 	for {
@@ -212,7 +232,7 @@ func Check(in io.Reader) (Report, error) {
 	}
 }
 
-// begin reads the header, and refuses what this program can't restore.
+// begin reads the header, and refuses what this program can't restore. With database.ErrNewer, the rest can be read.
 func begin(in io.Reader) (*reader, header, error) {
 	from := &reader{tar: tar.NewReader(in), sum: sha256.New()}
 	var first header
@@ -220,14 +240,24 @@ func begin(in io.Reader) (*reader, header, error) {
 		return nil, header{}, errNotOne
 	}
 	if first.Format > format || first.Database > database.Latest() {
-		return nil, header{}, database.ErrNewer
+		return from, first, database.ErrNewer
 	}
 	return from, first, nil
 }
 
 // Restore brings a backup back into an empty database and an empty folder. If anything is wrong, both
 // are empty again afterwards.
-func Restore(ctx context.Context, address string, folder *files.Folder, in io.Reader) (report Report, err error) {
+func Restore(ctx context.Context, address string, folder *files.Folder, in io.Reader) (Report, error) {
+	return restore(ctx, address, folder, in, false)
+}
+
+// RestoreBeside brings a backup of this very server back into an empty database, while its files are still in the
+// folder. Those stay as they are, and only what is missing or cut off is added. Check the backup first.
+func RestoreBeside(ctx context.Context, address string, folder *files.Folder, in io.Reader) (Report, error) {
+	return restore(ctx, address, folder, in, true)
+}
+
+func restore(ctx context.Context, address string, folder *files.Folder, in io.Reader, beside bool) (report Report, err error) {
 	from, first, err := begin(in)
 	if err != nil {
 		return Report{}, err
@@ -239,12 +269,13 @@ func Restore(ctx context.Context, address string, folder *files.Folder, in io.Re
 		if folder == nil {
 			return Report{}, ErrNoFolder
 		}
-		if empty, err := folder.IsEmpty(); err != nil || !empty {
+		if empty, err := folder.IsEmpty(); !beside && (err != nil || !empty) {
 			return Report{}, errors.Join(err, ErrFolderUsed)
 		}
 	}
 
 	var saved []string
+	there := 0
 	defer func() {
 		if err == nil {
 			return
@@ -275,11 +306,26 @@ func Restore(ctx context.Context, address string, folder *files.Folder, in io.Re
 			if err := from.readJSON(&last); err != nil || last.SHA256 != sum || into.program == nil {
 				return Report{}, errDamaged
 			}
-			return Report{Files: len(saved), Missing: last.Missing}, into.finish()
+			return Report{Files: there + len(saved), Missing: last.Missing}, into.finish()
 		case strings.HasPrefix(name, filePrefix) && into.program == nil && folder != nil:
 			id := strings.TrimPrefix(name, filePrefix)
 			if !files.IsID(id) {
 				return Report{}, errDamaged
+			}
+			if beside {
+				whole, err := folder.Has(id, from.size)
+				if err == nil && !whole {
+					err = folder.Remove(id)
+				} else if err == nil {
+					there++
+					_, err = io.Copy(io.Discard, from)
+				}
+				if err != nil {
+					return Report{}, damaged(err)
+				}
+				if whole {
+					continue
+				}
 			}
 			_, err := folder.Save(id, from)
 			if !errors.Is(err, fs.ErrExist) { // otherwise it belongs to someone who restores here too
@@ -472,8 +518,9 @@ func (w *writer) addJSON(name string, value any) error {
 
 // reader is the other side of writer. Read gives the content of the current entry.
 type reader struct {
-	tar *tar.Reader
-	sum hash.Hash
+	tar  *tar.Reader
+	sum  hash.Hash
+	size int64 // of the current entry
 }
 
 func (r *reader) next() (name string, err error) {
@@ -481,6 +528,7 @@ func (r *reader) next() (name string, err error) {
 	if err != nil {
 		return "", err
 	}
+	r.size = entry.Size
 	if entry.Name != lastName {
 		fmt.Fprintf(r.sum, "%s\n%d\n", entry.Name, entry.Size)
 	}

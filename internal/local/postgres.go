@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -43,8 +44,8 @@ type Database struct {
 // there is none, and first ends a Postgres that an earlier start left running.
 func (p *Place) StartDatabase(ctx context.Context, programs string) (*Database, error) {
 	postgres, initdb := filepath.Join(programs, "bin", "postgres"), filepath.Join(programs, "bin", "initdb")
-	for _, path := range []string{postgres, initdb} {
-		if _, err := os.Stat(path); err != nil {
+	for _, name := range []string{"postgres", "initdb", "pg_dump", "pg_restore"} { // the last two are for backups
+		if _, err := os.Stat(filepath.Join(programs, "bin", name)); err != nil {
 			return nil, fmt.Errorf("there is no Postgres in %s: %w", programs, err)
 		}
 	}
@@ -287,6 +288,15 @@ func (d *Database) prepare(ctx context.Context) (err error) {
 		return d.place.reason("look into the database", err)
 	}
 	if !found {
+		// An update renames both databases in one step, so this can't come from one that was cut off.
+		var left bool
+		err := conn.QueryRow(limit, "SELECT EXISTS (SELECT 1 FROM pg_database WHERE datname IN ($1, $2))", nextName, pastName).Scan(&left)
+		if err != nil {
+			return d.place.reason("look into the database", err)
+		}
+		if left {
+			return fmt.Errorf("the database %s is missing, but another one from an update is there. Nothing was changed. Your backups are in %s", user, d.place.path("backups"))
+		}
 		if _, err := conn.Exec(limit, "CREATE DATABASE "+user); err != nil {
 			return d.place.reason("make the database", err)
 		}
@@ -337,10 +347,10 @@ func (p *Place) openLog() (*os.File, error) {
 	return log, nil
 }
 
-// address quotes the folder, because "Application Support" has a space.
+// address has the form that the programs for backups need too. "Application Support" has a space.
 func address(run, database string) string {
-	quoted := strings.NewReplacer(`\`, `\\`, `'`, `\'`).Replace(run)
-	return fmt.Sprintf("host='%s' port=5432 user=%s dbname=%s sslmode=disable", quoted, user, database)
+	quoted := strings.ReplaceAll(url.QueryEscape(run), "+", "%20")
+	return fmt.Sprintf("postgres:///%s?host=%s&port=5432&user=%s&sslmode=disable", database, quoted, user)
 }
 
 // environment has nothing of the person's own, whose settings for another Postgres would apply to ours too.
