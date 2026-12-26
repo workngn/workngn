@@ -188,6 +188,7 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		return
 	}
 	if q.Method != http.MethodPost || !format.here(q.URL) {
+		r.service.tell("refused the address %s", tool.Short(q.URL.Path))
 		r.refuse(w, http.StatusNotFound, "not_here")
 		return
 	}
@@ -198,6 +199,7 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	}
 	to, body, err := format.request(r.service, body)
 	if err != nil {
+		r.service.tell("refused a request: %s", err)
 		r.refuseAsked(w, err.Error())
 		return
 	}
@@ -218,6 +220,7 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 	}
 	// The text of one request and its answer may pass the limit, because their length has an end. Pictures may not.
 	if to.Pictures > left {
+		r.service.tell("refused a request: its pictures could pass the cost limit")
 		r.refuseAsked(w, fmt.Sprintf("its pictures can cost up to US%s, and only US%s of this run's cost limit is left. Start the agent again with fewer pictures or a higher limit", to.Pictures.Up(), left.Down()))
 		return
 	}
@@ -272,6 +275,7 @@ func (r *Relay) pass(w http.ResponseWriter, came *http.Request, to Service, body
 			r.setProblem("") // the coding tool says it itself
 		}
 		code, message := format.no(answer.StatusCode, answer.Body, key)
+		to.tell("the AI service refused a request to %s with %d %s", tool.Short(to.Model), answer.StatusCode, tool.Short(code))
 		r.answerNo(w, status, code, message)
 		return
 	}
@@ -317,9 +321,11 @@ func (r *Relay) pass(w http.ResponseWriter, came *http.Request, to Service, body
 	}
 	cost, sure := counter.cost(to)
 	if !ended || cost == nil {
+		to.tell("a request to %s ended without its cost", tool.Short(to.Model))
 		r.uncounted(to, len(body), length)
 		return
 	}
+	to.tell("a request to %s cost US$%.4f", tool.Short(to.Model), float64(*cost)/float64(prices.Dollar))
 	r.count(*cost, sure)
 }
 

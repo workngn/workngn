@@ -48,7 +48,7 @@ var (
 	extras = regexp.MustCompile(`^(claude-code|interleaved-thinking|effort|context-1m|context-management|prompt-caching(-scope)?|extended-cache-ttl|fine-grained-tool-streaming|structured-outputs)-\d{4}-?\d{2}-?\d{2}$`)
 )
 
-func (claude) ask(_ Service, came, goes *http.Request, key string) {
+func (claude) ask(to Service, came, goes *http.Request, key string) {
 	goes.URL.Path += "/messages"
 	goes.URL.RawQuery = came.URL.RawQuery
 	goes.Header.Set("X-Api-Key", key)
@@ -62,6 +62,8 @@ func (claude) ask(_ Service, came, goes *http.Request, key string) {
 		for one := range strings.SplitSeq(line, ",") {
 			if one = strings.TrimSpace(one); extras.MatchString(one) {
 				wanted = append(wanted, one)
+			} else if one != "" {
+				to.tell("left out the extra %s", tool.Short(one))
 			}
 		}
 	}
@@ -118,6 +120,17 @@ func (claude) request(to Service, body []byte) (Service, []byte, error) {
 		return to, nil, errors.New("this isn't a number of tokens")
 	}
 	send := map[string]any{"model": model, "stream": true, "max_tokens": min(most, LongestMessage), "service_tier": "standard_only"}
+	if most > LongestMessage {
+		to.tell("made the longest answer shorter: %d tokens instead of %d", LongestMessage, most)
+	}
+	for name := range asked {
+		if _, ours := send[name]; !ours && !slices.Contains(claudeFields, name) {
+			to.tell("left out the field %s", tool.Short(name))
+		}
+	}
+	if files.pictures > 0 {
+		to.tell("pictures in a request: %d, together %d bytes", files.pictures, files.length/4*3)
+	}
 	to.Pictures = price.PicturesAtMost(model, files.pictures)
 	length := -files.length
 	for _, name := range claudeFields {

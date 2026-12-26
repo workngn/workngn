@@ -23,6 +23,15 @@ type Service struct {
 	Free    bool // it runs on this computer
 	// Pictures is what the pictures of one request can cost at most.
 	Pictures prices.Money
+	// Tell hears what the relay changed or refused, and what each request cost. It never hears a text of the
+	// conversation or a key. Only the program for the first real runs uses it, see claude/firstruns.
+	Tell func(string)
+}
+
+func (s Service) tell(format string, values ...any) {
+	if s.Tell != nil {
+		s.Tell(fmt.Sprintf(format, values...))
+	}
 }
 
 // Names such as gpt-6.2-sol, qwen/qwen3-coder and llama3:8b.

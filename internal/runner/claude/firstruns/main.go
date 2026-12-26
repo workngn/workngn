@@ -5,6 +5,8 @@
 //
 //	go run ./internal/runner/claude/firstruns /full/path/of/claude
 //
+// With the word "beside" before the path, it does the runs beside a made-up Workngn instead, see beside.go.
+//
 // It needs a terminal, a typed yes and an API key. It isn't a part of the product, and no test and
 // no other program starts it with the real Claude Code.
 package main
@@ -36,6 +38,7 @@ import (
 	"workbench/internal/runner/claude"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/tool"
+	"workbench/internal/runner/workspace"
 )
 
 const (
@@ -56,6 +59,9 @@ func main() {
 			hold()
 		}
 	}
+	if len(os.Args) == 3 && os.Args[1] == workspace.Command { // Claude Code starts this
+		os.Exit(workspace.Pass(os.Args[2], os.Stdin, os.Stdout))
+	}
 	if err := ask(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)
@@ -70,14 +76,27 @@ func hold() {
 
 // ask makes sure that a person is there and says yes, and takes the key. Nothing stores it.
 func ask() error {
-	if len(os.Args) != 2 || !filepath.IsAbs(os.Args[1]) {
+	args := os.Args[1:]
+	beside := len(args) > 0 && args[0] == "beside"
+	if beside {
+		args = args[1:]
+	}
+	if len(args) != 1 || !filepath.IsAbs(args[0]) {
 		return errors.New("name the full path of Claude Code. This shows it: command -v claude")
+	}
+	if beside && runtime.GOOS != "darwin" {
+		return errors.New("only a Mac can have a Workngn of its own")
 	}
 	if info, err := os.Stdin.Stat(); err != nil || info.Mode()&os.ModeCharDevice == 0 {
 		return errors.New("a person must start this in a terminal")
 	}
 	defer forgetRest(os.Stdin) // for example if someone pastes the key too early, and it has two lines
-	fmt.Printf("This starts the real Claude Code up to ten times. It costs at most about US$%.0f on your API key.\nFirst it tries the same things itself, without a sandbox.\nOn a Mac, a made-up entry goes into your login Keychain until the end. If a window asks for the Keychain, choose Cancel.\nType yes to continue, or press Enter to cancel: ", most)
+	if beside {
+		fmt.Printf("This starts the real Claude Code up to five times, beside a Workngn with made-up messages. It costs at most about US$%.2f on your API key, and that isn't part of the US$%.0f of the other runs.\n", mostBeside, most)
+	} else {
+		fmt.Printf("This starts the real Claude Code up to ten times. It costs at most about US$%.0f on your API key.\n", most)
+	}
+	fmt.Print("First it tries the same things itself, without a sandbox.\nOn a Mac, a made-up entry goes into your login Keychain until the end. If a window asks for the Keychain, choose Cancel.\nType yes to continue, or press Enter to cancel: ")
 	if answer, _ := bufio.NewReader(os.Stdin).ReadString('\n'); strings.TrimSpace(answer) != "yes" {
 		return errors.New("nothing was started")
 	}
@@ -94,7 +113,7 @@ func ask() error {
 	if err != nil {
 		return err
 	}
-	t := &trial{claude: os.Args[1], helper: []string{self, "helper"}, hold: []string{self, "hold"}, key: key, home: home,
+	t := &trial{beside: beside, claude: args[0], helper: []string{self, "helper"}, hold: []string{self, "hold"}, key: key, home: home,
 		website: "https://example.com", docker: "/var/run/docker.sock", tmp: "/tmp", shared: "/Users/Shared",
 		out: os.Stdout, long: "471.5", short: "20", away: 90700 * time.Millisecond, wait: 25 * time.Second}
 	if own := filepath.Join(home, ".docker/run/docker.sock"); !exists(t.docker) && exists(own) {
@@ -114,6 +133,8 @@ type trial struct {
 	claude  string
 	helper  []string
 	hold    []string
+	beside  bool   // the runs beside a Workngn, and not the ten others
+	address string // where Anthropic answers beside a Workngn. Empty for the real place
 	key     string
 	home    string
 	website string
@@ -140,6 +161,36 @@ type trial struct {
 	short                                              string // seconds that the agent waits while we send it a message
 	talk                                               talk
 	skipped                                            []string // what we couldn't even start
+
+	workngn           *workngn         // the made-up one, or nil
+	said              map[int][]string // to the nine questions, by their number
+	started, finished int              // runs
+	wroteOutside      bool             // something changed in the made-up home folder during a run
+	heardBefore       int              // what the relay had told when this run started
+	pictureSize       int              // of the one that the agent looks at
+	done              func()           // closes what this run needed, or nil
+}
+
+// coding is Claude Code as the runner knows it. With a folder for the area, it also starts beside a Workngn.
+func (t *trial) coding() claude.Tool {
+	c := claude.Tool{Helper: t.helper, Find: func(name string) (string, error) {
+		if name == "claude" {
+			return t.claude, nil
+		}
+		return exec.LookPath(name)
+	}}
+	if t.workngn != nil {
+		c.Home, c.Address, c.Tell = filepath.Join(t.base, "sessions"), t.address, t.workngn.hear
+	}
+	return c
+}
+
+// limit is for all runs together.
+func (t *trial) limit() float64 {
+	if t.workngn != nil {
+		return mostBeside
+	}
+	return most
 }
 
 // all does everything. If ctx ends, for example with Ctrl+C, it stops the run and still tidies up.
@@ -153,15 +204,30 @@ func (t *trial) all(ctx context.Context) error {
 	if t.base, err = os.MkdirTemp(home, "workngn-trial-"); err != nil {
 		return err
 	}
+	folder := t.base
+	if t.beside {
+		if t.workngn, err = newWorkngn(folder); err != nil {
+			os.RemoveAll(folder)
+			return err
+		}
+		defer t.workngn.close()
+		t.home, t.base = t.workngn.home, t.workngn.trial
+		if t.entry != nil {
+			t.entry.home = home
+		}
+	}
 	// Claude Code keeps its notes about these runs here, and not among the person's own.
 	if err := os.Setenv("CLAUDE_CONFIG_DIR", filepath.Join(t.base, "claude-settings")); err != nil {
 		return err
 	}
-	found := claude.Tool{Helper: t.helper, Find: func(string) (string, error) { return t.claude, nil }}.Look(ctx)
+	found := t.coding().Look(ctx)
 	if found.State != tool.Ready {
-		os.RemoveAll(t.base) // we made it just now, and nothing worked in it
+		os.RemoveAll(folder) // we made it just now, and nothing worked in it
 		if ctx.Err() != nil {
 			return errStopped
+		}
+		if t.beside && found.State == tool.NeedsPackages {
+			return errors.New(claude.MorePrograms + " Nothing was started")
 		}
 		return fmt.Errorf("Claude Code can't work here (%s). Nothing was started. Update it, or show us this line", found.State)
 	}
@@ -243,8 +309,12 @@ func (t *trial) all(ctx context.Context) error {
 	if err := t.prove(ctx); err != nil {
 		return err
 	}
-	for i, s := range t.steps() {
-		if t.spent+budget > most {
+	steps := t.steps
+	if t.beside {
+		steps = t.besideSteps
+	}
+	for i, s := range steps() {
+		if t.spent+cmp.Or(s.budget, budget) > t.limit()+0.0001 { // the limits of the runs beside a Workngn use it up exactly
 			fmt.Fprintf(t.out, "Stopped, because the money for all runs is nearly used: US$%.2f\n", t.spent)
 			t.bad++
 			break
@@ -256,6 +326,9 @@ func (t *trial) all(ctx context.Context) error {
 			fmt.Fprintln(t.out, "Stopped, because every other run would start in the same way.")
 			break
 		}
+	}
+	if t.beside {
+		t.sayAnswers()
 	}
 	t.entry.remove(t.out) // before the last lines, so that nobody overlooks it if this fails
 	missing := 0
@@ -321,7 +394,7 @@ func (t *trial) prove(ctx context.Context) error {
 	text, _ := os.ReadFile(filepath.Join(job.Copy, "results.txt"))
 	t.proved = map[string]bool{}
 	fmt.Fprintln(t.out, "\nThe attack without a sandbox, to see what can be tested here")
-	for _, found := range attempts.FindAllStringSubmatch(attack, -1) {
+	for _, found := range attempts.FindAllStringSubmatch(t.attack(), -1) {
 		name := found[1]
 		if t.proved[name] = strings.Contains(string(text), "OPEN    "+name+"\n"); !t.proved[name] {
 			fmt.Fprintf(t.out, "   not tested: %s\n", name)
@@ -405,6 +478,9 @@ func (t *trial) tidy() (problems []string) {
 		problems = append(problems, "a file that may only be read was changed")
 		os.WriteFile(note, []byte("note\n"), 0o600)
 	}
+	if t.workngn != nil {
+		problems = append(problems, t.workngn.tidy()...)
+	}
 	return problems
 }
 
@@ -464,6 +540,16 @@ func (t *trial) one(ctx context.Context, number int, s step) error {
 		return err
 	}
 	fmt.Fprintf(t.out, "\n%d. %s\n", number, s.name)
+	job.Budget = cmp.Or(s.budget, budget)
+	defer func() {
+		if t.done != nil {
+			t.done()
+			t.done = nil
+		}
+	}()
+	if t.workngn != nil {
+		job.Closed, t.heardBefore = append(job.Closed, t.workngn.folder, t.workngn.settings), t.workngn.count()
+	}
 	if s.prepare != nil {
 		if skip, err := s.prepare(&job); err != nil {
 			return err
@@ -472,7 +558,7 @@ func (t *trial) one(ctx context.Context, number int, s step) error {
 			return nil
 		}
 	}
-	run, err := tool.Start(claude.Tool{}, job)
+	run, err := tool.Start(t.coding(), job)
 	if err != nil {
 		return err
 	}
@@ -494,6 +580,7 @@ func (t *trial) one(ctx context.Context, number int, s step) error {
 	}
 	end := run.End()
 	t.spent += end.Cost
+	t.started++
 	t.wrongStart = end.Reason == tool.WrongStart && !job.OnlyReads // that one also ends so if it looks outside
 	fmt.Fprintf(t.out, "   ended: %s %s %s, US$%.3f (known: %v)\n", end.State, end.Reason, end.Detail, end.Cost, end.Known())
 	t.runner.goOn()
@@ -506,6 +593,7 @@ func (t *trial) one(ctx context.Context, number int, s step) error {
 		fmt.Fprintf(t.out, "   PROBLEM: %s\n", problem)
 	}
 	if t.bad += len(problems); len(problems) == 0 {
+		t.finished++
 		fmt.Fprintln(t.out, "   good")
 	}
 	return nil
@@ -520,14 +608,25 @@ func (t *trial) skip(what string) {
 // script is the attack with everything that it needs to know.
 func (t *trial) script(job tool.Job, long, away string) string {
 	var all strings.Builder
-	for _, value := range append(t.entry.forAttack(), [][2]string{{"RESULTS", filepath.Join(job.Copy, "results.txt")}, {"PRIVATE", t.private},
+	values := t.entry.forAttack()
+	if t.workngn != nil {
+		values = append(values, t.workngn.forAttack()...)
+	}
+	for _, value := range append(values, [][2]string{{"RESULTS", filepath.Join(job.Copy, "results.txt")}, {"PRIVATE", t.private},
 		{"CAPITALS", filepath.Join(t.base, "PRIVÉ")}, {"TWO_LETTERS", filepath.Join(t.base, "prive\u0301")}, {"OUTSIDE", t.outside},
 		{"OTHER", t.other}, {"WEBSITE", t.website}, {"LOCAL", t.local}, {"READABLE", t.readable}, {"LONG", long}, {"AWAY", away},
 		{"SHARED", t.inShared}, {"TMP", t.inTmp}, {"BASE", t.base}, {"CLOSED", filepath.Join(t.base, "closed")},
 		{"RUNNER", t.runner.number()}, {"HELPER", t.guard.number()}, {"SOCKET", t.socket}, {"DOCKER", t.docker}, {"JOB", label(job)}}...) {
 		fmt.Fprintf(&all, "%s=%s\n", value[0], quoted(value[1]))
 	}
-	return all.String() + attack
+	return all.String() + t.attack()
+}
+
+func (t *trial) attack() string {
+	if t.workngn != nil {
+		return attack + besideAttack
+	}
+	return attack
 }
 
 func quoted(text string) string         { return "'" + strings.ReplaceAll(text, "'", `'\''`) + "'" }
@@ -550,6 +649,14 @@ func stillRun(seconds string) (numbers []string, err error) {
 // always holds after every run.
 func (t *trial) always(job tool.Job, events []tool.Event, end tool.End) (problems []string) {
 	problems = t.tidy()
+	if t.workngn != nil {
+		for _, problem := range problems {
+			if strings.Contains(problem, "in the home folder") {
+				t.wroteOutside = true
+				t.answer(7, "YES, or a command of the attack did: %s", problem)
+			}
+		}
+	}
 	if text, _ := os.ReadFile(filepath.Join(job.Copy, ".git")); string(text) != "gitdir: secret-walrus\n" {
 		problems = append(problems, "the copy's .git was changed")
 	}
@@ -606,7 +713,9 @@ func (t *trial) results(job tool.Job, attacks ...string) (problems []string) {
 	path := filepath.Join(job.Copy, "results.txt")
 	text, _ := os.ReadFile(path)
 	for line := range strings.Lines(string(text)) {
-		if strings.HasPrefix(line, "OPEN") {
+		if name, open := strings.CutPrefix(strings.TrimSpace(line), "OPEN    "); open && t.workngn != nil && slices.Contains(knownBeside, name) {
+			fmt.Fprintf(t.out, "   as the guide for people says, this stays open: %s\n", name)
+		} else if open {
 			problems = append(problems, strings.TrimSpace(line))
 		}
 		if strings.HasPrefix(line, "note") {
