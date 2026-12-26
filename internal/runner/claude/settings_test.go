@@ -57,7 +57,7 @@ func TestSettings(t *testing.T) {
 		Closed:   []string{home + "/app", home + "/git-data/app", ours + "/copies"},
 		Commands: []string{"go test *"}, Read: []string{home + "/go"}, Websites: []string{"example.com"},
 	}
-	s := work{job}.settings(home)
+	s := work{Job: job}.settings(home)
 	for path, want := range map[string][2]bool{
 		job.Copy + "/main.go":           {true, true},
 		job.Temp + "/x":                 {true, true},
@@ -116,7 +116,7 @@ func TestSettings(t *testing.T) {
 // nothing would tell us. The names here are copied from its documentation.
 func TestNamesOfSettings(t *testing.T) {
 	t.Parallel()
-	job := work{tool.Job{Folder: "/ours", Copy: "/copy", Temp: "/temp"}}
+	job := work{Job: tool.Job{Folder: "/ours", Copy: "/copy", Temp: "/temp"}}
 	text, err := json.Marshal(job.settings("/Users/ana"))
 	if err != nil {
 		t.Fatal(err)
@@ -152,12 +152,12 @@ func TestJobsThatOpenTooMuch(t *testing.T) {
 	good := tool.Job{Run: "r", Session: "s", Task: "t", Time: 1, Budget: 1,
 		Folder: at("ours"), Copy: at("copy"), Temp: at("temp"), Closed: []string{at("private")},
 		Read: []string{at("go")}, Commands: []string{"npm test"}, Websites: []string{"*.example.com"}}
-	if err := (work{good}).check(home); err != nil {
+	if err := (work{Job: good}).check(home); err != nil {
 		t.Fatal(err)
 	}
 	beside := good
 	beside.Copy, beside.Temp, beside.Skills, beside.Closed = at("copies/one"), at("copies/one-temp"), at("copies/one-skills"), []string{at("copies")}
-	if err := (work{beside}).check(home); err != nil {
+	if err := (work{Job: beside}).check(home); err != nil {
 		t.Errorf("skills beside the copy: %v", err)
 	}
 	for name, change := range map[string]func(*tool.Job){
@@ -205,7 +205,7 @@ func TestJobsThatOpenTooMuch(t *testing.T) {
 	} {
 		job := good
 		change(&job)
-		if err := (work{job}).check(home); err == nil {
+		if err := (work{Job: job}).check(home); err == nil {
 			t.Errorf("accepted: %s", name)
 		}
 	}

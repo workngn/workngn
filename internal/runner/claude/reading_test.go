@@ -27,7 +27,7 @@ func TestSettingsForOnlyReading(t *testing.T) {
 	const ours = home + "/.config/workbench-runner"
 	job := tool.Job{OnlyReads: true, Folder: ours + "/answers/1/own", Copy: home + "/workbench-runs/.answer-1/files", Temp: home + "/workbench-runs/.answer-1/temp",
 		Closed: []string{home + "/app", home + "/workbench-runs"}}
-	s := work{job}.settings(home)
+	s := work{Job: job}.settings(home)
 	if want := []string{"Read(/" + job.Copy + "/**)"}; !slices.Equal(s.Permissions.Allow, want) {
 		t.Errorf("it may do %v", s.Permissions.Allow)
 	}

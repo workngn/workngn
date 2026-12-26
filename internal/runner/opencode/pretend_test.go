@@ -169,7 +169,7 @@ func besides() int {
 	var rules string
 	var probe []string
 	script, err := os.ReadFile(os.Args[1])
-	if err != nil || !bytes.Equal(script, areaScript) || json.Unmarshal([]byte(os.Args[4]), &rules) != nil || json.Unmarshal([]byte(os.Args[5]), &probe) != nil {
+	if err != nil || !bytes.Equal(script, srt.BesideScript) || json.Unmarshal([]byte(os.Args[4]), &rules) != nil || json.Unmarshal([]byte(os.Args[5]), &probe) != nil {
 		fmt.Fprintln(os.Stderr, "wrong start")
 		return 2
 	}

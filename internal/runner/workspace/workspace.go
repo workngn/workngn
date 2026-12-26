@@ -48,6 +48,8 @@ type Desk struct {
 	fails  func(error)
 	stop   context.CancelFunc
 	open   sync.WaitGroup
+	shut   chan struct{} // closed when nobody else may come in
+	once   sync.Once
 }
 
 // Open begins to take requests. ask is nil for an agent that may only use connected tools. clean hides keys that we know, in everything that the agent writes. fails hears it once if the
@@ -75,7 +77,7 @@ func Open(ask Ask, others *Connected, clean func(string) string, fails func(erro
 
 func (d *Desk) start() {
 	ctx, stop := context.WithCancel(context.Background())
-	d.stop = stop
+	d.stop, d.shut = stop, make(chan struct{})
 	d.open.Go(func() { d.take(ctx) })
 }
 
@@ -92,6 +94,11 @@ func (d *Desk) take(ctx context.Context) {
 			return
 		}
 		if err != nil {
+			select {
+			case <-d.shut:
+				return
+			default:
+			}
 			if !said {
 				said = true
 				d.fails(err)
@@ -115,11 +122,20 @@ func (d *Desk) take(ctx context.Context) {
 
 // Server is what the coding tool needs to know. program is our own.
 func (d *Desk) Server(program string) *tool.Server {
-	server := &tool.Server{Name: Name, Command: []string{program, Command, d.listen.Addr().String()}}
+	socket := d.listen.Addr().String()
+	server := &tool.Server{Name: Name, Command: []string{program, Command, socket}, Socket: socket, Shut: d.Shut}
 	for _, one := range d.list() {
 		server.Tools = append(server.Tools, one["name"].(string))
 	}
 	return server
+}
+
+// Shut lets nobody else in. Whoever is connected stays.
+func (d *Desk) Shut() {
+	d.once.Do(func() {
+		close(d.shut)
+		d.listen.Close()
+	})
 }
 
 // Folder must stay closed for the agent.
@@ -128,7 +144,7 @@ func (d *Desk) Folder() string { return d.folder }
 // Close ends all requests, and waits for that.
 func (d *Desk) Close() {
 	d.stop()
-	d.listen.Close()
+	d.Shut()
 	d.open.Wait()
 	os.RemoveAll(d.folder)
 }

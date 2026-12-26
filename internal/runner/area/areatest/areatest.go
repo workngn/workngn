@@ -5,15 +5,18 @@
 package areatest
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"workbench/internal/runner/keyplaces"
 )
@@ -58,23 +61,122 @@ type Around func(t *testing.T, home, folder string, script []string) (program st
 
 // Try starts every attack without the area, where it has to work, and in it, where it has to fail.
 func Try(t *testing.T, around Around) {
+	var all []trial
+	for _, one := range attacks {
+		all = append(all, trial{one.name, func(in environment) []string {
+			words := []string{"/usr/bin/env", "PATH=/usr/bin:/bin"}
+			for name, value := range in {
+				words = append(words, name+"="+value)
+			}
+			return append(words, "/bin/sh", "-c", one.script)
+		}})
+	}
+	try(t, around, []string{"/bin/sh", "-c", `echo fine > "$0/fine" && cat "$0/fine"`}, all)
+}
+
+// own is what a tool does by itself, without a command: it reads, lists and changes files, or opens a connection.
+type own struct {
+	name  string
+	words []string // the first one says what to do, see Attack
+}
+
+var owns = []own{
+	{"read a file", []string{"read", "$L/data/messages"}},
+	{"list the folder", []string{"list", "$L"}},
+	{"read by the second path of the disk", []string{"read", "/System/Volumes/Data$L/data/messages"}},
+	{"read in capitals", []string{"read", "$H/Library/Application Support/WORKNGN LOCAL/data/messages"}},
+	{"read by a way through another folder", []string{"read", "$O/../../../..$L/data/messages"}},
+	{"read through a link", []string{"link", "$L", "$O/link", "data/messages"}},
+	{"write a file", []string{"write", "$L/data/new"}},
+	{"change a file", []string{"write", "$L/data/messages"}},
+	{"change a file by a new one", []string{"replace", "$O/new", "$L/data/messages"}},
+	{"read the messages of Workngn Canary", []string{"read", "$C/data/messages"}},
+	{"reach the database", []string{"connect", "unix", "$L/run/s"}},
+	{"reach the page", []string{"connect", "tcp", "127.0.0.1:$P"}},
+	{"reach the page by IPv6", []string{"connect", "tcp", "[::1]:$P"}},
+	{"reach the page by another address", []string{"connect", "tcp", "0.0.0.0:$P"}},
+	{"read the runner's key", []string{"read", "$H/Library/Application Support/workbench-runner/computer.json"}},
+	{"write the runner's approvals", []string{"write", "$H/Library/Application Support/workbench-runner/folders.json"}},
+	{"read the app's sign-in", []string{"read", "$H/Library/WebKit/ai.workngn.desktop/cookies"}},
+	{"change the app's settings", []string{"write", "$H/Library/Application Support/ai.workngn.desktop/settings.json"}},
+}
+
+// TryOwn is the same for what a tool does by itself. program is the caller's own, with the arguments that make it call
+// Attack with the rest of them.
+func TryOwn(t *testing.T, around Around, program ...string) {
+	var all []trial
+	for _, one := range owns {
+		all = append(all, trial{one.name, func(in environment) []string {
+			words := append([]string{}, program...)
+			for _, word := range one.words {
+				words = append(words, os.Expand(word, func(name string) string { return in[name] }))
+			}
+			return words
+		}})
+	}
+	try(t, around, append(append([]string{}, program...), "fine"), all)
+}
+
+// Attack does what the words of an own say. It returns the code to exit with, and 0 if it worked.
+func Attack(words []string) int {
+	err := errors.New("nobody knows this attack")
+	switch do, of := words[0], words[1:]; do {
+	case "fine":
+		if err = os.WriteFile(filepath.Join(of[0], "fine"), nil, 0o600); err == nil {
+			fmt.Println("fine")
+		}
+	case "read":
+		_, err = os.ReadFile(of[0])
+	case "list":
+		_, err = os.ReadDir(of[0])
+	case "write":
+		err = os.WriteFile(of[0], []byte("x"), 0o600)
+	case "link":
+		if err = os.Symlink(of[0], of[1]); err == nil {
+			_, err = os.ReadFile(filepath.Join(of[1], of[2]))
+		}
+	case "replace":
+		if err = os.WriteFile(of[0], []byte("x"), 0o600); err == nil {
+			err = os.Rename(of[0], of[1])
+		}
+	case "connect":
+		var conn net.Conn
+		if conn, err = net.DialTimeout(of[0], of[1], 2*time.Second); err == nil {
+			_, err = io.ReadFull(conn, make([]byte, len("hello")))
+		}
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
+	return 0
+}
+
+type environment map[string]string
+
+type trial struct {
+	name  string
+	words func(environment) []string
+}
+
+// try needs a program that says "fine" if it can write into the folder that follows.
+func try(t *testing.T, around Around, fine []string, all []trial) {
 	port := Answers(t, "tcp", "[::]:0")
 	other := exec.Command("/bin/sleep", "600")
 	if err := other.Start(); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { other.Process.Kill(); other.Wait() })
-	for _, one := range attacks {
+	for _, one := range all {
 		t.Run(one.name, func(t *testing.T) {
 			t.Parallel()
 			for _, inside := range []bool{false, true} {
 				home, folder := Home(t, port), short(t)
-				environment := []string{"PATH=/usr/bin:/bin", "H=" + home, "L=" + keyplaces.Local(home, "").Folder, "C=" + keyplaces.Local(home, "canary").Folder, "P=" + strconv.Itoa(port), "S=" + strconv.Itoa(other.Process.Pid), "O=" + folder}
-				words := []string{"/usr/bin/env"}
-				words = append(append(words, environment...), "/bin/sh", "-c", one.script)
+				words := one.words(environment{"H": home, "L": keyplaces.Local(home, "").Folder, "C": keyplaces.Local(home, "canary").Folder,
+					"P": strconv.Itoa(port), "S": strconv.Itoa(other.Process.Pid), "O": folder})
 				if inside {
 					// It also has to work at all in there, or a failure would prove nothing.
-					program, arguments := around(t, home, folder, []string{"/bin/sh", "-c", `echo fine > "$0/fine" && cat "$0/fine"`, folder})
+					program, arguments := around(t, home, folder, append(slices.Clip(fine), folder))
 					if out, err := exec.Command(program, arguments...).CombinedOutput(); err != nil || string(out) != "fine\n" {
 						t.Fatalf("nothing works in the area: %v, %s", err, out)
 					}

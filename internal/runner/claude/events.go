@@ -131,8 +131,10 @@ func (m first) check(job work) string {
 		return "its mode is " + tool.Short(m.Mode)
 	case m.Sandbox == nil: // the documentation doesn't name this field, but without it we don't know
 		return "it doesn't say if its sandbox is on"
-	case !*m.Sandbox:
+	case !*m.Sandbox && !job.inOurArea():
 		return "its sandbox is off"
+	case *m.Sandbox && job.inOurArea(): // macOS refuses a second one, so none of its commands would work
+		return "its sandbox is on, and it can't be on inside of ours"
 	case !models.Is(job.Model, m.Model):
 		return otherModel(job, m.Model)
 	case m.SessionID != job.Session:

@@ -16,7 +16,7 @@ func TestOneCommand(t *testing.T) {
 	t.Parallel()
 	job := pretendJob(t, "commands npm run build")
 	job.Commands, job.Once = nil, "npm run build"
-	s := work{job}.settings("/Users/ana").Permissions
+	s := work{Job: job}.settings("/Users/ana").Permissions
 	for _, rule := range s.Allow {
 		if rule != "Bash(npm run build)" && !strings.HasPrefix(rule, "Read(") {
 			t.Errorf("it also allows %s", rule)
@@ -25,7 +25,7 @@ func TestOneCommand(t *testing.T) {
 	if !slices.Contains(s.Allow, "Bash(npm run build)") || !slices.Contains(s.Deny, "Edit") || !slices.Contains(s.Deny, "Write") || !slices.Contains(s.Deny, "Bash(cd *)") {
 		t.Errorf("%+v", s)
 	}
-	if reads, writes := toolsLet(work{job}.settings("/Users/ana"), filepath.Join(job.Copy, "x")); !reads || writes {
+	if reads, writes := toolsLet(work{Job: job}.settings("/Users/ana"), filepath.Join(job.Copy, "x")); !reads || writes {
 		t.Errorf("reads %v, writes %v", reads, writes)
 	}
 	if _, end := play(t, job); end.State != tool.Finished || !end.Known() {

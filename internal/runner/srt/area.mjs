@@ -1,6 +1,6 @@
 // Starts a program in Sandbox Runtime like its own program "srt" does, with one more rule: the port of the
-// Workngn on this computer stays closed. Its settings can only open all local ports together, and OpenCode
-// needs some. Before the program, the probe has to fail in the same area, see the package area.
+// Workngn on this computer stays closed. Its settings can only open all local ports together, and some tools
+// need that. Before the program, the probe has to fail in the same area, see the package area.
 //
 // node area.mjs LIBRARY SETTINGS RULES PROBE PROGRAM..., where RULES and PROBE are JSON.
 import { spawn, spawnSync } from "node:child_process";
@@ -16,11 +16,16 @@ function refuse(why) {
 
 try {
   const { SandboxManager } = await import(pathToFileURL(library).href);
+  const wanted = JSON.parse(readFileSync(settings, "utf8"));
+  // Our rules come right after the one that opens local ports: all of them, or only the one of our relay.
+  const port = wanted.network.allowLocalBinding
+    ? "*"
+    : wanted.network.allowLocalPorts?.[0];
   const quote = (words) =>
     words.map((word) => `'${word.replaceAll("'", `'\\''`)}'`).join(" ");
   const inArea = async (words) => {
     const command = await SandboxManager.wrapWithSandbox(quote(words));
-    const open = '(allow network-outbound (remote ip "localhost:*"))';
+    const open = `(allow network-outbound (remote ip "localhost:${port}"))`;
     const parts = command.split(open);
     if (parts.length !== 2)
       throw new Error(
@@ -36,7 +41,7 @@ try {
       child?.kill(signal);
     });
   }
-  await SandboxManager.initialize(JSON.parse(readFileSync(settings, "utf8")));
+  await SandboxManager.initialize(wanted);
   const tried = spawnSync("/bin/sh", ["-c", await inArea(JSON.parse(probe))], {
     encoding: "utf8",
     timeout: 20_000,

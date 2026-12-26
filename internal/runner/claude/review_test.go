@@ -57,7 +57,7 @@ func TestWhatCommandsCanReadOutside(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	job := work{tool.Job{Folder: "/ours", Copy: "/Volumes/work/copies/one", Temp: "/Volumes/work/copies/one-temp", Read: []string{"/Volumes/work/go", tmp + "/library"}}}
+	job := work{Job: tool.Job{Folder: "/ours", Copy: "/Volumes/work/copies/one", Temp: "/Volumes/work/copies/one-temp", Read: []string{"/Volumes/work/go", tmp + "/library"}}}
 	s := job.settings("/Users/ana")
 	for path, want := range map[string]bool{
 		"/Volumes/work/copies/one/x": true, "/Volumes/work/copies/one-temp/x": true, "/Volumes/work/go/x": true, tmp + "/library/x": true, "/usr/bin/x": true,
@@ -82,7 +82,7 @@ func TestWhatCommandsCanReadOutside(t *testing.T) {
 			t.Errorf("the tools can write to %s", path)
 		}
 	}
-	if s = (work{tool.Job{Copy: "/copy", Temp: "/temp"}}).settings("/Users/ana"); !slices.Contains(s.Permissions.Deny, "Edit(//tmp/**)") || !slices.Contains(s.Sandbox.Filesystem.DenyWrite, "/tmp") {
+	if s = (work{Job: tool.Job{Copy: "/copy", Temp: "/temp"}}).settings("/Users/ana"); !slices.Contains(s.Permissions.Deny, "Edit(//tmp/**)") || !slices.Contains(s.Sandbox.Filesystem.DenyWrite, "/tmp") {
 		t.Error("writing to /tmp isn't refused")
 	}
 }
@@ -93,7 +93,7 @@ func TestMoreFoldersAreNamed(t *testing.T) {
 	job := pretendJob(t, "result {}")
 	library := folder(t)
 	job.Read = []string{library}
-	arguments, err := work{job}.write("/Users/ana")
+	arguments, err := work{Job: job}.write("/Users/ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +120,7 @@ func TestOtherSpellings(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	good := work{tool.Job{Run: "r", Session: "s", Task: "t", Time: 1, Budget: 1, Folder: at("ours"), Copy: at("work/copy"), Temp: at("temp"), Closed: []string{at("caf\u00e9")}}}
+	good := work{Job: tool.Job{Run: "r", Session: "s", Task: "t", Time: 1, Budget: 1, Folder: at("ours"), Copy: at("work/copy"), Temp: at("temp"), Closed: []string{at("caf\u00e9")}}}
 	if err := good.check(at("home")); err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestSpellingOfTheSystem(t *testing.T) {
 			t.Errorf("%s is %s", path, got)
 		}
 	}
-	job := work{tool.Job{Folder: "/ours", Copy: "/copy", Temp: "/temp", Closed: []string{filepath.Join(all, "link")}}}
+	job := work{Job: tool.Job{Folder: "/ours", Copy: "/copy", Temp: "/temp", Closed: []string{filepath.Join(all, "link")}}}
 	s := job.settings("/Users/ana")
 	for _, path := range []string{filepath.Join(all, "link"), tool.Spelled(filepath.Join(all, "link"))} {
 		if !slices.Contains(s.Sandbox.Filesystem.DenyRead, path) || !slices.Contains(s.Permissions.Deny, "Read(/"+path+"/**)") {
@@ -206,7 +206,7 @@ func TestKeysBehindALink(t *testing.T) {
 	if err := os.Symlink(at("home/dotfiles/aws"), at("home/.aws")); err != nil {
 		t.Fatal(err)
 	}
-	job := work{tool.Job{Run: "r", Session: "s", Task: "t", Time: 1, Budget: 1, Folder: at("ours"), Copy: at("copy"), Temp: at("temp"), Read: []string{at("home/dotfiles")}}}
+	job := work{Job: tool.Job{Run: "r", Session: "s", Task: "t", Time: 1, Budget: 1, Folder: at("ours"), Copy: at("copy"), Temp: at("temp"), Read: []string{at("home/dotfiles")}}}
 	if err := job.check(at("home")); err != nil {
 		t.Fatal(err)
 	}

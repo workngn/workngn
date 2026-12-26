@@ -155,6 +155,10 @@ type Server struct {
 	Name    string   // as the tool shows it to the agent
 	Command []string // our own program and its arguments. No key is in there
 	Tools   []string // exactly these, and no others
+	// Socket is how that program reaches us, and Shut lets nobody else in from then on. Only a tool that works in an
+	// area of ours needs them, because there the program is in the area too, and so are the agent's commands.
+	Socket string
+	Shut   func()
 }
 
 var (

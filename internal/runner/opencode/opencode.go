@@ -11,7 +11,6 @@ package opencode
 import (
 	"cmp"
 	"context"
-	_ "embed"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -281,28 +280,20 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 	return tool.Launch(t, started, area.Ours, home, arguments, env, &language{job: job, relay: between})
 }
 
-//go:embed area.mjs
-var areaScript []byte
-
-// besideLocal returns the arguments for Node that start OpenCode beside a Workngn on this computer. The script
-// is in our own folder, where no agent can change it.
+// besideLocal returns the arguments for Node that start OpenCode beside a Workngn on this computer.
 func (job work) besideLocal(local area.Local, library, settings string) ([]string, error) {
-	if _, err := os.Stat(library); err != nil {
-		return nil, errNoSandbox
+	arguments, err := srt.Beside(local, library, settings, job.Folder, job.Program, "acp")
+	if errors.Is(err, srt.ErrMissing) {
+		err = errNoSandbox
 	}
-	script := filepath.Join(job.Folder, "area.mjs")
-	if err := os.WriteFile(script, areaScript, 0o600); err != nil {
-		return nil, err
-	}
-	return []string{script, library, settings, string(asJSON(local.PortRules())), string(asJSON(local.Probe())), job.Program, "acp"}, nil
+	return arguments, err
 }
 
-// libraryOf returns the part of Sandbox Runtime that other programs can use. It lies beside its program.
 func (t Tool) libraryOf(sandbox string) string {
 	if t.library != "" {
 		return t.library
 	}
-	return filepath.Join(filepath.Dir(tool.Spelled(sandbox)), "index.js")
+	return srt.LibraryOf(sandbox)
 }
 
 // write makes the folders of a session, and the file for the sandbox in our own folder.

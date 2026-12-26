@@ -28,7 +28,13 @@ import (
 // here can start the real Claude Code, and nothing asks an AI service anything.
 func TestMain(m *testing.M) {
 	tool.ShortTimes(500*time.Millisecond, 8*time.Second, 50*time.Millisecond)
+	if other := parts[filepath.Base(os.Args[0])]; other != nil {
+		os.Exit(other(os.Args[1:]))
+	}
 	if len(os.Args) > 1 {
+		if other := parts[os.Args[1]]; other != nil {
+			os.Exit(other(os.Args[2:]))
+		}
 		switch os.Args[1] {
 		case "helper":
 			os.Exit(process.Helper())
@@ -47,6 +53,12 @@ func TestMain(m *testing.M) {
 	}
 	os.Exit(code)
 }
+
+// parts are more parts that the test program plays, by its name or its first argument. See area_darwin_test.go.
+var parts = map[string]func([]string) int{}
+
+// asksAI is what the pretend Claude Code does before it says what it has cost, if it works in an area of ours.
+var asksAI = func(cost any) {}
 
 // pretendPackages puts pretend programs of the two packages that Linux needs for the sandbox first into
 // PATH, for us and all that we start. The product only looks if they are there, and nothing here runs them.
@@ -144,6 +156,7 @@ func ends(more object) {
 			delete(answer, key)
 		}
 	}
+	asksAI(answer["total_cost_usd"])
 	write(answer)
 }
 
