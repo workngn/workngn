@@ -11,6 +11,7 @@ package opencode
 import (
 	"cmp"
 	"context"
+	_ "embed"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -25,6 +26,7 @@ import (
 	"time"
 
 	"workbench/internal/prices"
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/programs"
 	"workbench/internal/runner/tool"
@@ -51,6 +53,7 @@ type Tool struct {
 	// Companies are the addresses that get a key. Nil means the real ones. Only a test uses others.
 	Companies map[string]prices.Company
 
+	library string                                              // the one of Sandbox Runtime. Empty means the real one
 	managed []string                                            // where a company keeps settings for this computer. Nil means the usual places
 	listen  func(network, address string) (net.Listener, error) // nil means net.Listen
 }
@@ -257,8 +260,20 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 	if err != nil {
 		return nil, err
 	}
+	local, err := area.Find(home)
+	if err != nil {
+		return nil, err
+	}
+	var node string
+	protects := []string{sandbox}
+	if local != nil {
+		if node, err = t.Find("node"); err != nil {
+			return nil, errNoSandbox // it needs Node itself
+		}
+		protects = append(protects, node, t.libraryOf(sandbox))
+	}
 	job := work{Job: asked, folders: folders{all: tool.Spelled(t.Home)}, service: service}
-	if err := job.check(home, sandbox); err != nil {
+	if err := job.check(home, protects...); err != nil {
 		return nil, err
 	}
 	job.Job, home = job.Spelled(), tool.Spelled(home)
@@ -291,8 +306,38 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 	env := append(environment(os.Getenv, job.folders, job.Temp), "OPENCODE_CONFIG_CONTENT="+string(asJSON(job.config(relay))),
 		"GIT_CEILING_DIRECTORIES="+filepath.Dir(job.Copy)) // the copy has no .git, and Git would look further up
 	started := job.Job
-	started.Program = sandbox
-	return tool.Launch(t, started, home, []string{"--settings", settings, job.Program, "acp"}, env, &language{job: job, relay: relay})
+	arguments := []string{"--settings", settings, job.Program, "acp"}
+	if started.Program = sandbox; local != nil {
+		started.Program = node
+		if arguments, err = job.besideLocal(*local, t.libraryOf(sandbox), settings); err != nil {
+			return nil, err
+		}
+	}
+	return tool.Launch(t, started, area.Ours, home, arguments, env, &language{job: job, relay: relay})
+}
+
+//go:embed area.mjs
+var areaScript []byte
+
+// besideLocal returns the arguments for Node that start OpenCode beside a Workngn on this computer. The script
+// is in our own folder, where no agent can change it.
+func (job work) besideLocal(local area.Local, library, settings string) ([]string, error) {
+	if _, err := os.Stat(library); err != nil {
+		return nil, errNoSandbox
+	}
+	script := filepath.Join(job.Folder, "area.mjs")
+	if err := os.WriteFile(script, areaScript, 0o600); err != nil {
+		return nil, err
+	}
+	return []string{script, library, settings, string(asJSON(local.PortRules())), string(asJSON(local.Probe())), job.Program, "acp"}, nil
+}
+
+// libraryOf returns the part of Sandbox Runtime that other programs can use. It lies beside its program.
+func (t Tool) libraryOf(sandbox string) string {
+	if t.library != "" {
+		return t.library
+	}
+	return filepath.Join(filepath.Dir(tool.Spelled(sandbox)), "index.js")
 }
 
 // write makes the folders of a session, and the file for the sandbox in our own folder.

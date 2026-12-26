@@ -41,6 +41,13 @@ func Start(c Command) (*Running, error) {
 	if c.Longest <= 0 {
 		return nil, errors.New("process: a run needs a time limit")
 	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	if c.Path, c.Args, err = c.Area.Around(home, c.Path, c.Args); err != nil {
+		return nil, err
+	}
 	order, err := json.Marshal(c)
 	if err != nil {
 		return nil, err

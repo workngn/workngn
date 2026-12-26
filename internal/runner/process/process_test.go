@@ -17,6 +17,8 @@ import (
 	"syscall"
 	"testing"
 	"time"
+
+	"workbench/internal/runner/area"
 )
 
 // The test program also plays the helper, a runner that gets killed, and a program that tries to
@@ -69,7 +71,7 @@ func self() string {
 
 func shell(folder, script string) Command {
 	return Command{
-		Helper: []string{self(), "helper"},
+		Helper: []string{self(), "helper"}, Area: area.None,
 		Run:    "test-" + filepath.Base(filepath.Dir(folder)) + "-" + filepath.Base(folder) + strconv.Itoa(os.Getpid()),
 		Record: filepath.Join(folder, "processes.json"),
 		Path:   "/bin/sh", Args: []string{"-c", script},
@@ -674,5 +676,19 @@ func TestProgramLimitMessages(t *testing.T) {
 	_, err := programLimit(10, 251)
 	if !errors.Is(err, ErrTooMany) {
 		t.Errorf("busy computer: %v", err)
+	}
+}
+
+// Nobody can forget to say what keeps a program away from a Workngn on this computer.
+func TestNoArea(t *testing.T) {
+	t.Parallel()
+	c := shell(t.TempDir(), "true")
+	c.Area = 0
+	if r, err := Start(c); err == nil {
+		r.Wait()
+		t.Error("it started")
+	}
+	if _, err := os.Stat(c.Record); err == nil {
+		t.Error("there is a record of something that never started")
 	}
 }

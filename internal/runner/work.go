@@ -18,6 +18,7 @@ import (
 
 	"workbench/internal/api"
 	"workbench/internal/runner/copies"
+	"workbench/internal/runner/keyplaces"
 	"workbench/internal/runner/localtools"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/tool"
@@ -557,6 +558,12 @@ func (w *worker) tell(ctx context.Context) error {
 
 func (w *worker) home(run string) string { return filepath.Join(w.folder, "runs", run) }
 
+// closedFor adds what belongs to Workngn itself. The folder of one on this computer is on the list in keyplaces
+// too: this is a second lock, in case something is wrong with the first.
+func (r *Runner) closedFor(folders []string) []string {
+	return append(slices.Clone(folders), r.store.folder, keyplaces.Local(r.home))
+}
+
 func cleanUp(home string) error {
 	records, err := filepath.Glob(filepath.Join(home, "own", programRecord+"*"))
 	if err != nil {
@@ -704,7 +711,7 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 				desk.leave(copy, run)
 				return nil, err
 			}
-			closed := append(slices.Clone(copy.Closed), r.store.folder)
+			closed := r.closedFor(copy.Closed)
 			var ours *tool.Server
 			done := func() {}
 			var ask workspace.Ask

@@ -157,7 +157,7 @@ func (r *answerer) answer(ctx context.Context, ask asking) (got chatAnswer, err 
 	}
 	run, err := tool.Start(r.claude(), tool.Job{
 		Program: r.pretend, Helper: []string{self, HelperCommand}, Run: ask.ID, Session: newUUID(), OnlyReads: true,
-		Folder: own, Copy: made.Folder, Temp: made.Temp, Closed: append(made.Closed, r.store.folder),
+		Folder: own, Copy: made.Folder, Temp: made.Temp, Closed: r.closedFor(made.Closed),
 		Instructions: instructions, Task: task, Time: answerTime, Budget: answerCost, Secrets: []string{r.key.reveal()},
 	})
 	if err != nil {

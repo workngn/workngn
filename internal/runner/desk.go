@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"workbench/internal/api"
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/copies"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/tool"
@@ -143,7 +144,7 @@ func (d desk) install(ctx context.Context, made copies.Copy, run, command string
 	env = append(env, "GIT_CEILING_DIRECTORIES="+filepath.Dir(made.Folder), "PWD="+made.Folder)
 	d.say("Preparing the copy %s: %s\n", quoted(made.Name), command)
 	program, err := process.Start(process.Command{
-		Helper: d.helper, Run: run, Record: d.prepareRecord(run), Path: "/bin/sh", Args: []string{"-c", command}, Env: env,
+		Helper: d.helper, Area: area.None, Run: run, Record: d.prepareRecord(run), Path: "/bin/sh", Args: []string{"-c", command}, Env: env,
 		Folder: made.Folder, Folders: []string{made.Folder, made.Temp}, Grace: 3 * time.Second, Longest: prepareLimit + time.Minute,
 	})
 	if err != nil {

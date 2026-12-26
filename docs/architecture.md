@@ -556,6 +556,11 @@ An agent starts other programs, and those must not go on when the run is over. [
 - **Without proof, we only name it.** A newer program that has the run's folders open could be the person's editor. [family.go](../internal/runner/process/family.go) waits up to 2 seconds for it to leave. If it stays, it's in `Left`, and nobody may save the copy until `Left` is empty.
 - **Workngn ends every program that it can find, not every program.** On macOS, one that quickly starts twice and has nothing open in the run's folders isn't found. The system's sandbox still holds it, because every program inherits it. `TestSandboxHoldsWhoGetsAway` shows this with rules of our own. Claude Code's own rules are only tried in the first real runs.
 - **The list of programs must describe ourselves correctly.** Otherwise a new macOS could have changed it, and we end nothing.
+- **Every program names its area.** Workngn shall also run on somebody's own computer, right beside the agents. [area.go](../internal/runner/area/area.go) keeps programs away from it. A program without an area doesn't start at all. As long as the folder `~/Library/Application Support/Workngn Local` isn't there, nothing else changes, and so far nothing makes it. Once it is there:
+  - OpenCode works in our area: Sandbox Runtime with one more rule, which [area.mjs](../internal/runner/opencode/area.mjs) adds. Checks of versions run in a light area, which closes only what belongs to Workngn.
+  - Claude Code, Codex, the prepare command and connected tools don't start there yet, because nothing of ours closes them off.
+  - Before each start, a small probe tries to look into the folder and to reach the page, in the same area. If anything works, or fails for another reason, nothing starts.
+  - [areatest.go](../internal/runner/area/areatest/areatest.go) has one list of attacks for all areas. Each has to work without the area and fail in it.
 - **Change this code only with care.** A mistake can end everything on your computer. First build the tests with a `kill` that only writes down whom it would end (`onlyWrite` in [proof_test.go](../internal/runner/process/proof_test.go)), and read that list. Start your tests' victims in a session of their own, and never invent a small `Birth`.
 
 Later, because nobody will run into it soon:
