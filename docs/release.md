@@ -58,7 +58,13 @@ They say that there is no release or no download. The website and its guides are
   ```
 
 - **The apps:** install each one and sign in. Under "What isn't signed", the notes name everything that people get a warning about.
-- **The image:** The job has started it for both kinds of processor. To try it yourself, download it and run `docker load -i workngn-image-0.1.0.oci.tar`.
+- **The image:** The job has started it for both kinds of processor. To try it yourself, download it together with `compose.yaml`. The file has no name inside, so give it the one that `compose.yaml` looks for:
+
+  ```bash
+  docker tag "$(docker load -i workngn-image-0.1.0.oci.tar | sed -n 's/^Loaded image ID: //p')" ghcr.io/workngn/workngn:0.1.0
+  ```
+
+  Then follow [your own server](own-server.md) with this `compose.yaml`, on a computer without a server of yours.
 
 ### Nobody changed them
 
@@ -136,7 +142,7 @@ A tag such as `v0.1.0-rc.1` makes a trial of 0.1.0 in the same way, with "This i
 - **As a draft,** only people who can change the repository see it. Delete it afterwards, and its tag.
 - **What everyone sees anyway:** the tag, the job with its messages, and the proof of origin, which stays forever.
 - **Published,** GitHub calls it a "pre-release". Never use its number again, as for every version.
-- **On Debian and Ubuntu,** remove the trial's package before you install 0.1.0. The system takes the trial for the newer one.
+- **On Debian and Ubuntu,** 0.1.0 installs over the trial. Inside the package, the trial's number is `0.1.0~rc.1`, which the system takes for the older one.
 
 To try only the apps, without a tag, start "Desktop app for the Mac" or "Desktop app for Linux" by hand under "Actions".
 
