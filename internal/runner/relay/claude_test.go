@@ -90,7 +90,7 @@ func TestClaudePassesAndCounts(t *testing.T) {
 	// The order of the names and long numbers must stay: Anthropic compares what comes back with what it wrote.
 	const messages = `[{"role":"user","content":[{"type":"text","text":"Look","cache_control":{"type":"ephemeral","ttl":"1h"}},{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA"}}]},` +
 		`{"role":"assistant","content":[{"type":"thinking","thinking":"","signature":"s"},{"type":"redacted_thinking","data":"d"},{"type":"tool_use","id":"1","name":"Read","input":{"z":9007199254740993,"a":1},"caller":{"type":"direct"}}]},` +
-		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"1","content":[{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"AA"}}],"is_error":false}]},` +
+		`{"role":"user","content":[{"type":"tool_result","tool_use_id":"1","content":[{"type":"document","source":{"type":"text","media_type":"text/plain","data":"AA"}}],"is_error":false}]},` +
 		`{"role":"system","content":"Remember"}]`
 	const tools = `[{"name":"Read","description":"d","input_schema":{"type":"object","properties":{"z":{},"a":{"format":"uri"}}}}]`
 	body := `{"model":"claude-opus-5-6","max_tokens":128000,"stream":true,"speed":"fast","inference_geo":"us","service_tier":"auto","fallbacks":"default",` +
@@ -136,6 +136,9 @@ func TestClaudeRefuses(t *testing.T) {
 		"a name in other letters": content(`{"type":"image","source":{"type":"base64","data":"","Type":"url"}}`),
 		"a picture on the web":    content(`{"type":"image","source":{"type":"url","url":"https://example.com/?code=1"}}`),
 		"a document on the web":   content(`{"type":"document","source":{"type":"url","url":"https://example.com/?code=1"}}`),
+		"a PDF":                   content(`{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"AA"}}`),
+		"a PDF from a tool":       content(`{"type":"tool_result","tool_use_id":"1","content":[{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"AA"}}]}`),
+		"a PDF as a picture":      content(`{"type":"image","source":{"type":"base64","media_type":"application/pdf","data":"AA"}}`),
 		"a stored file":           content(`{"type":"image","source":{"type":"file","file_id":"x"}}`),
 		"both":                    content(`{"type":"image","source":{"type":"base64","data":"","url":"https://example.com"}}`),
 		"one inside a document":   content(`{"type":"document","source":{"type":"content","content":[{"type":"image","source":{"type":"url","url":"https://example.com"}}]}}`),
@@ -188,6 +191,45 @@ func TestClaudeCountsEachModel(t *testing.T) {
 	}
 	if !r.IsFull() {
 		t.Error("the limit isn't reached")
+	}
+}
+
+// The last request may not pass the limit with its pictures. One can cost US$0.038272 with this model, and the first
+// request costs US$0.086.
+func TestClaudePictures(t *testing.T) {
+	t.Parallel()
+	picture := `{"type":"image","source":{"type":"base64","media_type":"image/png","data":"` + strings.Repeat("A", 2*mostText) + `"}}`
+	inside := `{"type":"tool_result","tool_use_id":"1","content":[` + picture + `]}`
+	with := func(parts string) string { return strings.Replace(claudeAsks, `"Hello"`, "["+parts+"]", 1) }
+	for name, test := range map[string]struct {
+		budget float64
+		body   string
+		want   int
+	}{
+		"one, just enough":    {0.086 + 0.038273, with(picture), 200},
+		"one, just too much":  {0.086 + 0.038271, with(picture), 400},
+		"two, just enough":    {0.086 + 0.076545, with(picture + "," + inside), 200},
+		"two, just too much":  {0.086 + 0.076543, with(picture + "," + inside), 400},
+		"a PDF, much is left": {10, with(`{"type":"document","source":{"type":"base64","media_type":"application/pdf","data":"AA"}}`), 400},
+		"no picture":          {0.086 + 0.001, claudeAsks, 200},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			asked := 0
+			r := claudeRelay(t, "opus", test.budget, func(w http.ResponseWriter, _ *http.Request) { asked++; io.WriteString(w, claudeAnswer) })
+			if status, text, _ := askClaude(t, r, claudePath, claudeAsks); status != 200 {
+				t.Fatalf("%d %s", status, text)
+			}
+			status, text, _ := askClaude(t, r, claudePath, test.body)
+			if status != test.want || status == 400 && (asked != 1 || !strings.Contains(text, "limit") || strings.Contains(text, "%!")) {
+				t.Errorf("%d %s, %d requests", status, text[:min(len(text), 400)], asked)
+			}
+		})
+	}
+	// Haiku 5.5 costs five times as much beside a long text.
+	price, _ := prices.Listed(prices.Anthropic, "claude-haiku-5-5", time.Now())
+	if most := price.PicturesAtMost("claude-haiku-5-5", 10); most != 10*4784*1000 {
+		t.Errorf("%d", most)
 	}
 }
 

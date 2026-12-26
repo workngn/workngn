@@ -22,10 +22,25 @@ var knownShare = map[string]Money{
 	"claude-opus-5-6": 20, "claude-opus-5-5": 20, "claude-sonnet-5-6": 20, "claude-sonnet-5-5": 20,
 }
 
+// mostPicture is how many tokens one picture has at most, for any model. Anthropic makes larger ones smaller. Compared
+// on 2026-12-26 with https://platform.claude.com/docs/en/build-with-claude/vision
+const mostPicture = 4784
+
+// PicturesAtMost is what so many pictures in one request can cost at most: as if Anthropic kept them for an hour.
+func (p Price) PicturesAtMost(model string, pictures int) Money {
+	if model == "claude-haiku-5-5" {
+		p = p.long() // the text beside them may be long
+	}
+	return Money(pictures) * mostPicture * p.Input * 2
+}
+
+// long is the price of Haiku 5.5 above LongestInput.
+func (p Price) long() Price { return Price{Input: 5 * p.Input, Output: 5 * p.Output} }
+
 // CostKept is what one request to Anthropic cost. The price is the listed one of this model.
 func (p Price) CostKept(model string, used Kept) Money {
 	if model == "claude-haiku-5-5" && used.Input() > LongestInput {
-		p = Price{Input: 5 * p.Input, Output: 5 * p.Output} // for the whole request, also for what was kept
+		p = p.long() // for the whole request, also for what was kept
 	}
 	share := cmp.Or(knownShare[model], 10)
 	return Money(used.New)*p.Input + (Money(used.Short)*p.Input*5+3)/4 + Money(used.Long)*p.Input*2 +

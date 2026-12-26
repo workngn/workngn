@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 )
 
@@ -13,9 +14,11 @@ import (
 
 var (
 	errPicture = errors.New("a picture must be part of the request, not an address")
-	errContent = errors.New("a message can only have texts and pictures")
-	errTool    = errors.New("only tools of the type function are allowed, not the AI service's own")
-	errShape   = errors.New("this isn't a request that we know")
+	// Not all companies say what a picture costs at most. Our settings for the coding tools don't offer pictures either.
+	errPaidPicture = errors.New("nobody can say before what a picture will cost with this AI service, so it could pass the cost limit. Describe to the agent what is on it")
+	errContent     = errors.New("a message can only have texts and pictures")
+	errTool        = errors.New("only tools of the type function are allowed, not the AI service's own")
+	errShape       = errors.New("this isn't a request that we know")
 )
 
 // exact reads JSON and keeps long numbers as they are.
@@ -80,6 +83,17 @@ func messages(from json.RawMessage) ([]table, error) {
 		kept = append(kept, message)
 	}
 	return kept, nil
+}
+
+func hasPicture(messages any) bool {
+	all, _ := messages.([]table)
+	for _, message := range all {
+		parts, _ := message["content"].([]table)
+		if slices.ContainsFunc(parts, func(part table) bool { return part["type"] == "image_url" }) {
+			return true
+		}
+	}
+	return false
 }
 
 func part(of any) (table, error) {
