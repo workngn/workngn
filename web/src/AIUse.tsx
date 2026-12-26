@@ -1,5 +1,6 @@
 import {
   type KeyboardEvent,
+  type ReactNode,
   type Ref,
   useCallback,
   useEffect,
@@ -8,7 +9,15 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import type { AI, AIUseLine, NoticeAnswer, UseAnswer } from "./ai";
-import { Button, Buttons, Card, ChoiceField, Field, Note } from "./design";
+import {
+  Button,
+  Buttons,
+  Card,
+  ChoiceField,
+  Disclosure,
+  Field,
+  Note,
+} from "./design";
 import { followFocus } from "./focus";
 import type { Live } from "./live";
 import { about, dollars, tooFine, toUnits } from "./money";
@@ -39,12 +48,13 @@ type MonthFieldProps = {
 
 /** Chooses one of the months that have something to see. The newest is the current one, and counts as empty. */
 export function MonthField({ menu, months, month, onChosen }: MonthFieldProps) {
-  if (months.length < 2) return null;
+  const hint = "A month begins and ends at midnight in UTC.";
+  if (months.length < 2) return <p className="w-quiet w-small">{hint}</p>;
   return (
     <ChoiceField
       ref={menu}
       label="Month"
-      hint="A month begins at midnight in UTC."
+      hint={hint}
       value={month}
       onChange={(event) =>
         onChosen(event.target.value === months[0] ? "" : event.target.value)
@@ -104,6 +114,12 @@ export function UseSection(props: { owner: boolean; api: AI; live: Live }) {
   );
 }
 
+type Used = Extract<UseAnswer, { ok: true }>;
+
+/** Said for both kinds of use. */
+export const sameUse =
+  "Each table shows the same use in another way. Amounts are rounded, so they may not add up exactly.";
+
 type MonthProps = {
   owner: boolean;
   api: AI;
@@ -125,6 +141,7 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
     [live, reload],
   );
   const title = owner ? "Use of AI help" : "Your use of AI help";
+  const leftOut = use?.ok && whyNotExact(use, owner);
   return (
     <section className="ai-group" aria-label={title}>
       <h2>{title}</h2>
@@ -155,23 +172,44 @@ function Month({ owner, api, live, menu, month, onChosen }: MonthProps) {
               </p>
             ) : (
               <>
+                {leftOut && <p className="w-quiet w-small">{leftOut}</p>}
                 {use.people && <Lines title="By person" lines={use.people} />}
                 <Lines title="By service" lines={use.services} />
                 <Lines title="By model" lines={use.models} />
               </>
             )}
             <p className="w-quiet w-small">
-              {unsettledWords(use.total.unsettled)}
-              {use.services.map((line) => overcountedWords(line, owner))}
+              These are estimates in US dollars. The AI company's bill goes to
+              the owner of the key, and only that bill counts
               {owner
-                ? "These are estimates. Only the company knows the real bill, so set a limit there too. Tests count as well."
-                : "These are estimates. Only you and the owners see them."}
+                ? ", so set a limit there too."
+                : ". Only you and the owners see these estimates."}
             </p>
+            <Disclosure name="How AI help is counted">
+              <ul className="ai-notes">
+                <li>A request counts in the month in which it was sent.</li>
+                <li>Tests of a service count as well.</li>
+                <li>Agents aren't part of this, nor of its monthly limit.</li>
+                <li>{sameUse}</li>
+              </ul>
+            </Disclosure>
           </div>
         </Card>
       )}
     </section>
   );
+}
+
+/** Why the sums can be too high, and the tokens too low. Empty if everything is known. */
+function whyNotExact({ total, services }: Used, owner: boolean): string {
+  const missing = missingTokens(total);
+  return [
+    unsettledWords(total.unsettled),
+    ...services.map((line) => overcountedWords(line, owner)),
+    missing > 0 && `The tokens of ${many(missing, "request")} aren't known.`,
+  ]
+    .filter(Boolean)
+    .join("");
 }
 
 function unsettledWords(count: number): string {
@@ -194,29 +232,57 @@ const numbers = new Intl.NumberFormat();
 export const many = (count: number, word: string) =>
   `${numbers.format(count)} ${word}${count === 1 ? "" : "s"}`;
 
-function Lines({ title, lines }: { title: string; lines: AIUseLine[] }) {
+const missingTokens = (line: AIUseLine) => line.unsettled + line.overcounted;
+
+function requestTokens(line: AIUseLine) {
+  const count = line.input + line.output;
+  if (!missingTokens(line)) return many(count, "token");
+  return count ? `at least ${many(count, "token")}` : "tokens not known";
+}
+
+export function UseTable({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <div className="ai-group">
       <h3>{title}</h3>
-      <ul className="ai-lines">
-        {lines.map((line, index) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: two people can have the same name, and a line keeps nothing
-          <li key={index}>
-            <span>
-              {line.name}
-              {line.service && ` at ${line.service}`}
-              {line.removed && " (removed)"}
-              <span className="w-quiet w-small">
-                {" "}
-                {many(line.requests, "request")},{" "}
-                {many(line.input + line.output, "token")}
-              </span>
-            </span>
-            <span>{about(line.cost)}</span>
-          </li>
-        ))}
-      </ul>
+      <table className="ai-lines" aria-label={title}>
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Use</th>
+            <th scope="col">Cost</th>
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
     </div>
+  );
+}
+
+function Lines({ title, lines }: { title: string; lines: AIUseLine[] }) {
+  return (
+    <UseTable title={title}>
+      {lines.map((line, index) => (
+        // biome-ignore lint/suspicious/noArrayIndexKey: two people can have the same name, and a line keeps nothing
+        <tr key={index}>
+          <th scope="row">
+            {line.name}
+            {line.service && ` at ${line.service}`}
+            {line.removed && " (removed)"}
+          </th>
+          <td className="w-quiet w-small">
+            {" "}
+            {many(line.requests, "request")}, {requestTokens(line)}
+          </td>
+          <td>{about(line.cost)}</td>
+        </tr>
+      ))}
+    </UseTable>
   );
 }
 
