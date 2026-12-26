@@ -1,3 +1,11 @@
+/** Clicks on the button that a person sees with these words. One that is hidden, or a second one, never counts. */
+function press(words) {
+  const found = [...document.querySelectorAll("button")].filter(
+    (one) => one.textContent === words && one.getClientRects().length > 0,
+  );
+  if (found.length === 1) found[0].click();
+}
+
 // Only in the test app: answers the question like a person, depending on the email address in it.
 setInterval(() => {
   if (document.getElementById("question").hidden) return;
@@ -23,7 +31,7 @@ setInterval(() => {
     if (person.endsWith(" leave")) ask("own_folders", { open: false });
     return;
   }
-  if (seen("forbid")) return click("r-yes");
+  if (seen("forbid")) return press("Remove folder");
   if (person.endsWith(" limits")) {
     if (seen("limits")) {
       document.getElementById("l-minutes").value = "30";
@@ -295,3 +303,17 @@ setInterval(() => {
   )
     document.getElementById("t-again").click();
 }, 500);
+
+// Somebody saves a backup, and opens the one whose size says so: 1.1 MB. They change their mind once.
+let minds = 0;
+setInterval(() => {
+  const seen = (id) => !document.getElementById(id).hidden;
+  const click = (id) => document.getElementById(id).click();
+  if (seen("restore")) return press(minds++ ? "Open backup" : "Cancel"); // a yes counts only after a second
+  if (!seen("backups")) return;
+  const row = [...document.querySelectorAll("#backups li")].find((one) =>
+    one.textContent.includes("1.1 MB"),
+  );
+  if (row) return row.querySelector("button").click();
+  if (!document.getElementById("b-result").textContent) click("b-save");
+}, 200);

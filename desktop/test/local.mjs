@@ -11,6 +11,7 @@ import {
 import { join } from "node:path";
 import { after, before, test } from "node:test";
 import {
+  act,
   finish,
   folder,
   follow,
@@ -423,4 +424,135 @@ test("an agent that works is never stopped for it", async () => {
   await pause(3000);
   assert.deepEqual(log(), [started]);
   assert.ok(!read("runner.log").includes("stopped in order"));
+});
+
+const backup = (more) => ({
+  name: "saved-1.tar",
+  path: "/nowhere/saved-1.tar",
+  why: "saved",
+  made: Date.UTC(2026, 11, 24, 18),
+  size: 1_100_000,
+  files: 2,
+  opens: true,
+  ...more,
+});
+const list = (...backups) => ({ kind: "backups", kept: 3, backups });
+const alone = (page) => ({
+  server: `${page.address}/`,
+  here: true,
+  told: ["here"],
+});
+
+test("a backup is saved while Workngn runs, and opened after a question, once", async () => {
+  const page = await site();
+  const ready = { kind: "ready", address: page.address, account: "password" };
+  await begin(
+    {
+      "local 1": [
+        ready,
+        "hear",
+        list(),
+        "hear",
+        { kind: "backupSaved", backup: backup() },
+        list(backup()),
+        "stay",
+      ],
+      "local 2": [
+        { kind: "opening" },
+        "until the link",
+        { kind: "ended", reason: "error", text: "AGAIN" },
+      ],
+      "local 3": [ready, "stay"],
+    },
+    alone(page),
+  );
+  await page.wait("/alive");
+  assert.deepEqual(log(), [started]);
+  act("backups");
+  const opening = "[local --app --open-backup saved-1.tar]";
+  await until("the start with the backup", () => log().includes(opening));
+  assert.deepEqual(log(), [
+    started,
+    '{"kind":"backups"}',
+    '{"kind":"saveBackup"}',
+    '{"kind":"stop"}',
+    "stopped in order",
+    opening,
+  ]);
+  await pause(500);
+  const before = page.visits.length;
+  await pause(1500);
+  assert.equal(page.visits.length, before, "the page went on asking");
+  writeFileSync(join(folder, "local.end"), "");
+  await until("a usual start", () => log().at(-1) === started);
+  await page.wait("/alive");
+});
+
+test("if a backup isn't opened, the person reads why before the workspace opens as it was", async () => {
+  const page = await site();
+  const ready = { kind: "ready", address: page.address, account: "name" };
+  await begin(
+    {
+      "local 1": [
+        ready,
+        "hear",
+        { kind: "passwordNeeded" },
+        "hear",
+        list(backup()),
+        "stay",
+      ],
+      "local 2": [
+        { kind: "opening" },
+        { kind: "backupNotOpened", reason: "error", text: "Damaged. AGAIN" },
+        ready,
+        "hear",
+        { kind: "signIn", link: `${page.address}/open#AFTER` },
+        "stay",
+      ],
+    },
+    alone(page),
+  );
+  await page.wait("/alive");
+  act("backups");
+  await page.wait("/seen/open%23AFTER");
+  assert.equal(log().at(-1), '{"kind":"signIn"}');
+});
+
+test("no backup is opened while an agent works here", async () => {
+  const page = await site();
+  const runner = {
+    status: [{ kind: "status", connected: true, server: page.address }],
+    run: [{ kind: "online" }, { kind: "work", tickets: ["YES-1"] }, "stay"],
+  };
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "password" },
+        "hear",
+        list(backup()),
+        "stay",
+      ],
+    },
+    { runner, ...alone(page) },
+  );
+  await page.wait("/alive");
+  await until("the runner", () =>
+    read("runner.log").some((l) => l.startsWith("[run ")),
+  );
+  await pause(500);
+  act("backups");
+  await until("the question for the list", () => log().length > 1);
+  await pause(4000);
+  assert.deepEqual(log(), [started, '{"kind":"backups"}']);
+});
+
+test("a team's server has no page about backups", async () => {
+  const page = await site();
+  await begin({ local: ["stay"] }, { server: `${page.address}/` });
+  await page.wait("/alive");
+  const before = windows();
+  act("backups");
+  await pause(1500);
+  if (!locked()) assert.equal(windows(), before);
+  assert.deepEqual(log(), []);
 });

@@ -684,7 +684,7 @@ None opens, moves or updates the data of another one. If another program has the
 | `data`, `postgres.log` | The database and its log |
 | `run` | The socket file, the only way to the database. It has no port |
 | `files` | Uploaded files |
-| `backups` | What it saved before each update, before going back and before opening a backup. The newest three from before an update stay, the newest three from before going back, and all from before opening a backup. Of tries that failed, one of each kind stays |
+| `backups` | What it saved before each update, before going back and before opening a backup. The newest three from before an update stay, the newest three from before going back, and all from before opening a backup. Of tries that failed, one of each kind stays. Those that a person saved, `saved-…`, are never deleted either |
 
 - **One program and its Postgres:** the server runs inside the command. If either ends, the other one stops too, and the command says why.
 - **A killed command leaves its Postgres running.** The next start ends that one first. It looks at how the program was started, because the number in Postgres's lock file can belong to another program after a restart of the computer. It also asks at the socket in `run`, and never removes the lock while somebody answers there: two Postgres on the same data can destroy it.
@@ -707,6 +707,8 @@ A Workngn in which nobody has an account yet, or a version that changes nothing 
 
 **Opening a backup:** `server local-open-backup POSTGRES-FOLDER BACKUP` puts any backup of the folder `backups` in the place of everything that is there now, for example the one from before the way back. `server local-back` names the command with the right backup, for the newer version. It works like an update: it saves what is there now, loads the chosen backup into a second database, changes that one if it's from an older version, and exchanges the two in one step. If anything fails, nothing has changed. The two are never mixed, and the same command brings back what was there before. What it saves before opening is never deleted by itself, so whoever looks into several backups still finds what was there at first. People can delete those files when they don't need them any more. If the data that it replaces is from an older version, that is an update too: its backup is named `before-update-…`, and `server local-back` finds it. Workngn has to be stopped for both commands.
 
+**Saving a backup at any time:** `server local-save-backup POSTGRES-FOLDER`, or "Backups…" in the desktop app. [backups.go](../internal/local/backups.go) writes it like the one before an update, but Workngn goes on running: the database gives one state of everything, and nobody has to wait. It needs as much space as the database and the uploaded files, and 100 MB. If anything fails, no half file is left. `Backups` lists all that a person can open, also those that only a newer version opens and those that are damaged.
+
 The tests in [local_test.go](../cmd/server/local_test.go) kill the real program at several moments, and those in [update_test.go](../internal/local/update_test.go) cut off an update. They need Postgres in the `PATH`, or its folder in `TEST_LOCAL_POSTGRES`.
 
 ### How the desktop app talks to the server on the same computer
@@ -721,11 +723,16 @@ The app starts `server local --app POSTGRES-FOLDER`. As with [the runner](#how-t
 | `signIn` | `link` signs the person in, once and within a minute |
 | `nameAgain`, `signInFailed` | `text` for people. The app can ask again |
 | `passwordNeeded` | No account belongs to this computer. People sign in on the page |
+| `backups` | The answer to `backups`, and after each saved one. `backups` is the list, the newest first: `name`, `path`, `why` (`saved`, `update`, `back`, `opening`), `made` in milliseconds, `size` in bytes, `files`, `opens` with this version, and `newer` if only a newer one can. `kept` is how many stay from before an update, and as many from before going back |
+| `backupSaved`, `backupNotSaved` | `backup`, as in the list, or `reason` and `text` |
+| `opening` | Only after a start with `--open-backup`. It saves what is there now, and opens the backup |
+| `backupOpened`, `backupNotOpened` | `reason` and `text` if it failed. Then nothing was changed, and `ready` follows all the same |
 | `running`, a last line | Another command serves already, at `address`. The app opens it and never stops it |
 | `stopping` | At once, also if the database crashes. From now on, nobody of ours answers at `address`, so the app closes the page. Saving can take over a minute, so the app must not end the command by force |
 | `ended`, otherwise the last line | `reason`, and `text` for people |
 
-- **To the command:** `{"kind":"signIn","name":"Ana"}`, without a name if there is an account, and `{"kind":"stop"}`. A line longer than 8 KB doesn't count.
+- **To the command:** `{"kind":"signIn","name":"Ana"}`, without a name if there is an account, `{"kind":"backups"}`, `{"kind":"saveBackup"}` and `{"kind":"stop"}`. A line longer than 8 KB doesn't count.
+- **To open a backup,** the app stops the command and starts it once with `local --app --open-backup BACKUP POSTGRES-FOLDER`. The name is that of the list.
 - **If the app is gone**, also after a crash, the pipe closes. That counts as `stop`. No other program holds an end of the pipe, so if the command is killed, the app notices at once too.
 - **Why it ended:** `stopped`, `diskFull`, `noRights`, `portsTaken`, `agentsWork` (only at a first start), `busy`, `tooNew`, `crashed` (the database ended by itself, and the next start repairs it), `broken` (something is wrong with the folder) or `error`. If the output closes without a last line, the command was killed, and the next start repairs what is left.
 - **An update that fails** ends with `diskFull` or `error`, and the text says that nothing was changed. The way back to an older version isn't in these lines yet.

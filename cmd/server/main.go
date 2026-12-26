@@ -44,7 +44,7 @@ import (
 )
 
 const (
-	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key|local [--app] POSTGRES-FOLDER|local-back POSTGRES-FOLDER|local-open-backup POSTGRES-FOLDER BACKUP\n" +
+	usage = "usage: server migrate|serve|reset-link EMAIL|backup|check-backup|restore|version|new-secrets-key|local [--app [--open-backup BACKUP]] POSTGRES-FOLDER|local-back POSTGRES-FOLDER|local-save-backup POSTGRES-FOLDER|local-open-backup POSTGRES-FOLDER BACKUP\n" +
 		"  server backup > backup.tar\n  server restore < backup.tar"
 	newKey      = "new-secrets-key"
 	headerLimit = 10 * time.Second // for a visitor to send the start of a request
@@ -52,7 +52,7 @@ const (
 )
 
 // arguments says how many words a command needs after its name. All others need none.
-var arguments = map[string]int{"reset-link": 1, "local": 1, "local-back": 1, "local-open-backup": 2}
+var arguments = map[string]int{"reset-link": 1, "local": 1, "local-back": 1, "local-save-backup": 1, "local-open-backup": 2}
 
 var stopLimit = 10 * time.Second // to finish everything when stopping. A test shortens it
 
@@ -73,10 +73,13 @@ func main() {
 
 // run does the work and returns the exit code: 0 for success, 1 for a failure, 2 for wrong use.
 func run(ctx context.Context, args []string, lookup func(string) (string, bool), out io.Writer) int {
-	if len(args) == 3 && args[0] == "local" && args[1] == "--app" {
-		lines := os.Stdout
+	if len(args) > 2 && args[0] == "local" && args[1] == "--app" && (len(args) == 3 || len(args) == 5 && args[2] == "--open-backup") {
+		lines, open := os.Stdout, ""
+		if len(args) == 5 {
+			open = args[3]
+		}
 		os.Stdout = os.Stderr // so that nothing else can get into the lines
-		if localForApp(ctx, args[2], os.Stdin, lines) != nil {
+		if localForApp(ctx, args[len(args)-1], open, os.Stdin, lines) != nil {
 			return 1
 		}
 		return 0
@@ -104,7 +107,7 @@ func run(ctx context.Context, args []string, lookup func(string) (string, bool),
 		command = restore
 	case "check-backup": // it needs no settings
 		return fail(checkBackup(out))
-	case "local", "local-back", "local-open-backup": // they make their own settings
+	case "local", "local-back", "local-save-backup", "local-open-backup": // they make their own settings
 		return fail(onThisComputer(ctx, args, nil, out))
 	case newKey:
 		fmt.Fprintln(out, secrets.NewKey().Reveal()) // it needs no settings

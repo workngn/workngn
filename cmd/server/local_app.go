@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -36,7 +37,11 @@ type fields map[string]any
 // localApp is the app at the other end. nil if a person started the command in a terminal.
 type localApp struct {
 	in      io.Reader
+	chosen  string      // the backup that takes the place of what is there now, before the page opens
 	signIns chan string // names. Empty if somebody has an account already
+	wishes  chan string // "backups" or "saveBackup"
+	saving  atomic.Bool // or about to
+	work    sync.WaitGroup
 	stops   sync.Once
 
 	mu    sync.Mutex
@@ -46,15 +51,16 @@ type localApp struct {
 }
 
 // localForApp is onThisComputer for the app. Its last line says why it ended, or where another one runs.
-func localForApp(ctx context.Context, programs string, in io.Reader, out io.Writer) error {
+func localForApp(ctx context.Context, programs, open string, in io.Reader, out io.Writer) error {
 	// Without this, the system would end this program at once if the app is gone and we still write.
 	signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 	a := newLocalApp(in, out)
+	a.chosen = open
 	return a.run(ctx, func(ctx context.Context) error { return onThisComputer(ctx, []string{"local", programs}, a, os.Stderr) })
 }
 
 func newLocalApp(in io.Reader, out io.Writer) *localApp {
-	return &localApp{in: in, out: out, signIns: make(chan string, 8)}
+	return &localApp{in: in, out: out, signIns: make(chan string, 8), wishes: make(chan string, 8)}
 }
 
 func (a *localApp) run(ctx context.Context, work func(context.Context) error) error {
@@ -162,6 +168,17 @@ func (a *localApp) listen(stop func()) {
 			case a.signIns <- message.Name:
 			default: // the app asks again and again without waiting
 			}
+		case "saveBackup", "backups":
+			if message.Kind == "saveBackup" && a.saving.Swap(true) {
+				continue // somebody clicked twice
+			}
+			select {
+			case a.wishes <- message.Kind:
+			default: // enough of them wait, and the answer to each is the same
+				if message.Kind == "saveBackup" {
+					a.saving.Store(false)
+				}
+			}
 		}
 	}
 }
@@ -183,7 +200,7 @@ func (a *localApp) updates(ctx context.Context, address string) {
 }
 
 // serve says that the page answers, and then answers the app until ctx ends. The setup code is told to nobody.
-func (a *localApp) serve(ctx context.Context, people *accounts.Service, place *local.Place) error {
+func (a *localApp) serve(ctx context.Context, people *accounts.Service, place *local.Place, database *local.Database) error {
 	address := place.Address()
 	account, err := people.StartHere(ctx)
 	if err != nil {
@@ -194,6 +211,7 @@ func (a *localApp) serve(ctx context.Context, people *accounts.Service, place *l
 	// It also ends if the database crashes. Then the port is free at once, but a request that hangs holds up the last
 	// line for some seconds. Until the app knows, its page would go on asking whoever takes the port.
 	context.AfterFunc(ctx, a.stopping)
+	a.work.Go(func() { a.lookAfterBackups(ctx, place, database) })
 	go func() {
 		for {
 			select {
@@ -205,6 +223,60 @@ func (a *localApp) serve(ctx context.Context, people *accounts.Service, place *l
 		}
 	}()
 	return nil
+}
+
+// finish waits until nothing of the app uses the database any more.
+func (a *localApp) finish() {
+	if a != nil {
+		a.work.Wait()
+	}
+}
+
+// openBackup puts the backup that the person chose in the place of what is there now. If that fails, nothing was
+// changed, and Workngn starts with what it has.
+func (a *localApp) openBackup(ctx context.Context, database *local.Database) {
+	if a == nil || a.chosen == "" {
+		return
+	}
+	a.tell("opening", nil)
+	if err := database.OpenBackup(ctx, a.chosen, os.Stderr); err != nil && ctx.Err() == nil {
+		slog.Error("the backup wasn't opened", "error", err)
+		a.tell("backupNotOpened", fields{"reason": reasonOf(err), "text": sentence(err)})
+	} else if err == nil {
+		a.tell("backupOpened", nil)
+	}
+}
+
+// lookAfterBackups does one thing after the other, until ctx ends. Then a backup that isn't whole goes away.
+func (a *localApp) lookAfterBackups(ctx context.Context, place *local.Place, database *local.Database) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case wish := <-a.wishes:
+			if wish == "saveBackup" {
+				made, err := database.SaveBackup(ctx, os.Stderr)
+				a.saving.Store(false)
+				if ctx.Err() != nil {
+					return
+				} else if err != nil {
+					slog.Error("no backup was saved", "error", err)
+					a.tell("backupNotSaved", fields{"reason": reasonOf(err), "text": sentence(err)})
+				} else {
+					a.tell("backupSaved", fields{"backup": forApp(made)})
+				}
+			}
+			list := []fields{}
+			for _, one := range place.Backups() {
+				list = append(list, forApp(one))
+			}
+			a.tell("backups", fields{"kept": local.Kept, "backups": list})
+		}
+	}
+}
+
+func forApp(b local.Backup) fields {
+	return fields{"name": b.Name, "path": b.Path, "why": b.Why, "made": b.Made.UnixMilli(), "size": b.Size, "files": b.Files, "opens": b.Opens, "newer": b.Newer}
 }
 
 func (a *localApp) signIn(ctx context.Context, people *accounts.Service, address, name string) {

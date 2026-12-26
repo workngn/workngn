@@ -48,7 +48,7 @@ const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtec
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
 pub struct View {
-    page: &'static str, // "places", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "coding", "updates" or "quit"
+    page: &'static str, // "places", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "coding", "updates", "backups" or "quit"
     address: String,
     problem: Option<String>,
     shortcut: Option<String>,
@@ -60,6 +60,7 @@ pub struct View {
     service: Option<service::Shown>,
     coding: Option<coding::Shown>,
     local: Option<local::Shown>,
+    backups: Option<local::Backups>,
     /// Whether Workngn can also be used on this computer: "yes" or "later".
     here: Option<&'static str>,
 }
@@ -113,7 +114,7 @@ impl Shell {
     }
 
     /// Whether the person uses the server on this computer.
-    fn is_here(&self) -> bool {
+    pub fn is_here(&self) -> bool {
         local::HERE == Some("yes") && self.settings(|s| s.here)
     }
 
@@ -267,6 +268,7 @@ pub fn belongs_here(app: &AppHandle, server: &Url, page: Option<String>) {
         }
     });
     shell.save();
+    crate::show_backups_entry(app);
     if !known {
         computer::cancel(app);
         notices::clear();
@@ -387,6 +389,44 @@ pub fn updates_changed(app: &AppHandle, shown: updates::Shown) {
     });
     if let (Some(view), Some(own)) = (view, app.get_webview_window(OWN)) && let Ok(view) = serde_json::to_string(&view) {
         let _ = own.eval(format!("show({view})"));
+    }
+}
+
+/// The backups of Workngn on this computer. A team's server has its own way.
+pub fn show_backups(app: &AppHandle) {
+    if !app.state::<Shell>().is_here() {
+        return;
+    }
+    local::ask_backups(app);
+    show_own(app, View { page: "backups", backups: Some(app.state::<Local>().backups()), ..Default::default() });
+}
+
+pub fn backups_changed(app: &AppHandle) {
+    let shown = app.state::<Local>().backups();
+    let view = app.state::<Shell>().with(|i| {
+        i.view.backups = Some(shown);
+        (i.view.page == "backups").then(|| i.view.clone())
+    });
+    if let (Some(view), Some(own)) = (view, app.get_webview_window(OWN)) && let Ok(view) = serde_json::to_string(&view) {
+        let _ = own.eval(format!("show({view})"));
+    }
+}
+
+/// Shows a file in the system's own program for files.
+fn show_file(file: &std::path::Path) {
+    if quiet::QUIET {
+        return; // a test must not open anything
+    }
+    #[cfg(target_os = "macos")]
+    let open = Command::new("/usr/bin/open").arg("-R").arg(file).spawn();
+    #[cfg(target_os = "linux")]
+    let open = Command::new("xdg-open").arg(file.parent().unwrap_or(file)).spawn();
+    #[cfg(target_os = "windows")]
+    crate::windows::open(file.parent().unwrap_or(file).to_string_lossy().into_owned());
+    #[cfg(not(target_os = "windows"))]
+    match open {
+        Ok(mut open) => drop(thread::spawn(move || open.wait())),
+        Err(e) => eprintln!("the folder didn't open ({e})"),
     }
 }
 
@@ -529,6 +569,7 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
                         i.wanted = None; // it was a page of the server before
                     });
                     shell.save();
+                    crate::show_backups_entry(&app);
                     computer::cancel(&app);
                     notices::clear();
                 }
@@ -557,7 +598,7 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
                     Err(e) => eprintln!("the workspace's window didn't open: {e}"),
                 }
                 // A question about this computer stays until somebody answers it.
-                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "service" | "coding" | "updates" | "quit")) {
+                if let Some(own) = app.get_webview_window(OWN) && shell.with(|i| !matches!(i.view.page, "computer" | "folders" | "setup" | "key" | "service" | "coding" | "updates" | "backups" | "quit")) {
                     let _ = own.destroy();
                 }
                 // A link came meanwhile.
@@ -1265,6 +1306,32 @@ pub fn own_updates(window: WebviewWindow, what: String) -> Result<(), &'static s
         _ => return Err("not known"),
     }
     Ok(())
+}
+
+/// The buttons of the page about backups.
+#[tauri::command]
+pub fn own_backups(window: WebviewWindow, shell: State<Shell>, what: String) -> Result<(), &'static str> {
+    is_own(&window)?;
+    let app = window.app_handle();
+    if !shell.is_here() {
+        return Err("not possible now");
+    }
+    match what.as_str() {
+        "save" => return local::save_backup(app),
+        "file" => drop(local::backup_file(app).map(|file| show_file(&file))),
+        _ => return Err("not known"),
+    }
+    Ok(())
+}
+
+/// Puts a backup in the place of what is there now. The page has asked before.
+#[tauri::command]
+pub fn own_open_backup(window: WebviewWindow, shell: State<Shell>, name: String) -> Result<(), &'static str> {
+    is_own(&window)?;
+    if !shell.is_here() || shell.with(|i| i.view.page != "backups") {
+        return Err("not possible now");
+    }
+    local::open_backup(window.app_handle(), &name)
 }
 
 /// Shows the window for the AI service of OpenCode, if the check has offered this. Only the person can open it.

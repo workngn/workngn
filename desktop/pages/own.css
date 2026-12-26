@@ -26,6 +26,38 @@ main > .w-wordmark {
   align-items: baseline;
   padding-block: 0.25rem;
 }
+/* The backups, one below the other. */
+.kept:not([hidden]) {
+  display: grid;
+  gap: 0.5rem;
+}
+.kept h2,
+.kept p {
+  margin: 0;
+}
+.kept h2 {
+  font-size: inherit;
+}
+.kept ul {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.kept li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.75rem;
+  align-items: center;
+  padding-block: 0.625rem;
+  border-top: var(--w-border-width) solid var(--w-border);
+}
+#b-result p {
+  margin: 0;
+}
+#b-result:empty {
+  display: none;
+}
 /* The longest question. Its buttons should be in sight without scrolling. */
 #allow:not([hidden]) {
   gap: 0.875rem;

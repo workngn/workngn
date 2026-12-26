@@ -5,9 +5,11 @@ use crate::{
     computer::{self, End, Message, cut},
     shell,
 };
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::{
+    ffi::OsStr,
     io::Write,
+    path::PathBuf,
     process::ChildStdin,
     sync::Mutex,
     thread,
@@ -28,6 +30,8 @@ pub struct Shown {
     pub first: bool,
     /// Whether a new version changes the data first. With much data, that takes minutes.
     pub updating: bool,
+    /// Whether a backup takes the place of what is there now.
+    pub opening: bool,
     /// What is wrong with the name.
     pub problem: String,
     /// Why it doesn't run, and what the server says about that.
@@ -37,9 +41,47 @@ pub struct Shown {
     pub apart: &'static str,
 }
 
+/// A backup as the server describes it.
+#[derive(Serialize, Deserialize, Clone, Default, Debug)]
+#[serde(default)]
+pub struct Backup {
+    pub name: String,
+    pub path: String,
+    /// "saved" by this person, or made by itself before an "update", before going "back" or before an "opening"
+    pub why: String,
+    /// Milliseconds since 1970
+    pub made: i64,
+    pub size: u64,
+    pub files: u64,
+    pub opens: bool,
+    /// Only a newer version can open it.
+    pub newer: bool,
+}
+
+/// The page about backups.
+#[derive(Serialize, Clone, Default, Debug)]
+pub struct Backups {
+    /// Whether our server runs, so that all this is possible.
+    pub runs: bool,
+    /// How many stay from before an update, and as many from before going back.
+    pub kept: u32,
+    /// None until the server has said it.
+    pub list: Option<Vec<Backup>>,
+    pub saving: bool,
+    pub saved: Option<Backup>,
+    /// Why the last one wasn't saved, and what the server says about that.
+    pub reason: String,
+    pub text: String,
+}
+
 #[derive(Default)]
 struct Inside {
     shown: Shown,
+    backups: Backups,
+    /// The backup that the next start opens, once.
+    open: Option<String>,
+    /// Why a backup wasn't opened. The person reads that before the workspace opens as it was.
+    unopened: Option<String>,
     input: Option<ChildStdin>,
     /// Somebody looks after the server right now. There is never a second one.
     busy: bool,
@@ -69,9 +111,18 @@ impl Local {
         change(&mut self.0.lock().unwrap_or_else(|broken| broken.into_inner()))
     }
 
+    pub fn backups(&self) -> Backups {
+        self.with(|i| Backups { runs: runs(i), ..i.backups.clone() })
+    }
+
     pub fn shown(&self) -> Shown {
         self.with(|i| Shown { apart: if channel::NAME == "Workngn" { "" } else { channel::NAME }, ..i.shown.clone() })
     }
+}
+
+/// Whether our own server runs, and nobody has asked it to stop.
+fn runs(inside: &Inside) -> bool {
+    inside.address.is_some() && !inside.elsewhere && !inside.asked
 }
 
 fn say(inside: &mut Inside, message: serde_json::Value) {
@@ -117,7 +168,7 @@ pub fn start(app: &AppHandle) {
     let (begins, open) = local.with(|i| {
         i.wanted = true;
         let open = i.address.clone().filter(|_| !i.asked);
-        if (!i.arrived || open.is_none()) && !(i.busy && i.shown.updating) {
+        if (!i.arrived || open.is_none()) && !(i.busy && (i.shown.updating || i.shown.opening)) {
             let step = if known || i.name.is_some() { "starting" } else { "name" };
             i.shown = Shown { step, first: !known, ..Default::default() };
         }
@@ -169,7 +220,7 @@ pub fn name(app: &AppHandle, name: &str) -> Result<(), &'static str> {
 /// The person went back or chose a team. What is saved here stays.
 pub fn leave(app: &AppHandle) {
     app.state::<Local>().with(|i| {
-        (i.wanted, i.name) = (false, None);
+        (i.wanted, i.name, i.open) = (false, None, None);
         if i.busy {
             i.asked = true;
             say(i, serde_json::json!({"kind": "stop"}));
@@ -187,7 +238,7 @@ pub fn serves(app: &AppHandle, address: &Url) -> bool {
 pub fn quit(app: &AppHandle) -> bool {
     let Some(local) = app.try_state::<Local>() else { return true };
     let address = local.with(|i| {
-        (i.quitting, i.asked) = (true, true);
+        (i.quitting, i.asked, i.open) = (true, true, None);
         i.address.take()
     });
     if let Some(address) = address {
@@ -199,6 +250,58 @@ pub fn quit(app: &AppHandle) -> bool {
         thread::sleep(Duration::from_millis(20));
     }
     local.with(|i| i.input.is_none())
+}
+
+/// Asks the server which backups there are.
+pub fn ask_backups(app: &AppHandle) {
+    app.state::<Local>().with(|i| {
+        i.backups = Backups { saving: i.backups.saving, ..Default::default() };
+        if runs(i) {
+            say(i, serde_json::json!({"kind": "backups"}));
+        }
+    });
+}
+
+pub fn save_backup(app: &AppHandle) -> Result<(), &'static str> {
+    app.state::<Local>().with(|i| {
+        if !runs(i) {
+            return Err("Your workspace isn't open yet. Wait a moment, then try again.");
+        }
+        if !std::mem::replace(&mut i.backups.saving, true) {
+            (i.backups.saved, i.backups.reason, i.backups.text) = Default::default();
+            say(i, serde_json::json!({"kind": "saveBackup"}));
+        }
+        Ok(())
+    })?;
+    shell::backups_changed(app);
+    Ok(())
+}
+
+/// Stops the server, and starts it again with this backup. It saves what is there now first.
+pub fn open_backup(app: &AppHandle, name: &str) -> Result<(), &'static str> {
+    if !app.state::<computer::Computer>().shown().work.is_empty() {
+        return Err("An agent is working on this computer. Wait until it has finished, then try again.");
+    }
+    app.state::<Local>().with(|i| {
+        if !i.backups.list.iter().flatten().any(|one| one.opens && one.name == name) {
+            return Err("This backup isn't there any more.");
+        }
+        if !runs(i) || i.backups.saving {
+            return Err("Workngn is busy. Wait a moment, then try again.");
+        }
+        (i.open, i.asked) = (Some(name.into()), true);
+        i.shown = Shown { step: "starting", opening: true, ..Default::default() };
+        say(i, serde_json::json!({"kind": "stop"}));
+        Ok(())
+    })?;
+    shell::show_local(app);
+    Ok(())
+}
+
+/// The file that this person has just saved, or the newest one.
+pub fn backup_file(app: &AppHandle) -> Option<PathBuf> {
+    let shown = app.state::<Local>().backups();
+    shown.saved.or_else(|| shown.list?.into_iter().next()).map(|one| one.path.into())
 }
 
 /// The server runs, but its page doesn't open.
@@ -217,13 +320,21 @@ fn stay(app: &AppHandle) {
     let local = app.state::<Local>();
     let mut rested = false;
     loop {
-        local.with(|i| (i.asked, i.elsewhere, i.arrived, i.address) = (!i.wanted, false, false, None));
+        let backup = local.with(|i| {
+            (i.asked, i.elsewhere, i.arrived, i.address, i.unopened) = (!i.wanted, false, false, None, None);
+            i.open.take()
+        });
         let ran = Instant::now();
         let mut came = false;
         let folder = app.path().resource_dir().unwrap_or_default().join("postgres");
+        let mut words: Vec<&OsStr> = vec!["local".as_ref(), "--app".as_ref()];
+        if let Some(name) = &backup {
+            words.extend(["--open-backup".as_ref(), name.as_ref()] as [&OsStr; 2]);
+        }
+        words.push(folder.as_os_str());
         let end = computer::run(
             channel::SERVER,
-            &["local".as_ref(), "--app".as_ref(), folder.as_os_str()],
+            &words,
             |input| {
                 local.with(|i| {
                     i.input = input;
@@ -286,10 +397,14 @@ fn hear(app: &AppHandle, message: Message) {
     match message.kind.as_str() {
         "ready" | "running" => {
             let Some(address) = own_address(&message.address) else { return };
-            let waits = local.with(|i| {
+            let (waits, unopened) = local.with(|i| {
                 (i.address, i.elsewhere, i.account) = (Some(address.clone()), message.kind == "running", message.account);
-                !i.wanted || !i.elsewhere && ask(i)
+                let unopened = i.unopened.take().filter(|_| i.wanted);
+                (!i.wanted || unopened.is_none() && !i.elsewhere && ask(i), unopened)
             });
+            if let Some(text) = unopened {
+                return fault(app, "notOpened", text);
+            }
             if !waits {
                 arrive(app, address, None);
             } else if local.with(|i| i.wanted) {
@@ -303,9 +418,22 @@ fn hear(app: &AppHandle, message: Message) {
                 page => arrive(app, address, page),
             }
         }
-        "updating" => {
+        "backups" => {
+            local.with(|i| (i.backups.kept, i.backups.list) = (message.kept, Some(message.backups)));
+            shell::backups_changed(app);
+        }
+        "backupSaved" | "backupNotSaved" => {
+            local.with(|i| {
+                (i.backups.saving, i.backups.saved) = (false, message.backup);
+                (i.backups.reason, i.backups.text) = (message.reason, cut(&message.text, 1000));
+            });
+            shell::backups_changed(app);
+        }
+        "backupNotOpened" => local.with(|i| i.unopened = Some(cut(&message.text, 1000))),
+        "updating" | "opening" => {
+            let opening = message.kind == "opening";
             if local.with(|i| {
-                i.shown = Shown { step: "starting", updating: true, ..Default::default() };
+                i.shown = Shown { step: "starting", updating: !opening, opening, ..Default::default() };
                 i.wanted
             }) {
                 shell::show_local(app);
@@ -315,7 +443,11 @@ fn hear(app: &AppHandle, message: Message) {
         // Another program could take the address now, and the open page would send it this person's sign-in. The output
         // can stay open long after "stopping", and a server that crashes only closes it.
         "stopping" | "closed" => {
-            let address = local.with(|i| i.address.take_if(|_| !i.elsewhere));
+            let address = local.with(|i| {
+                i.backups = Backups::default();
+                i.address.take_if(|_| !i.elsewhere)
+            });
+            shell::backups_changed(app);
             if let Some(address) = address {
                 shell::forget(app, &address);
             }

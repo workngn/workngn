@@ -195,11 +195,18 @@ func CheckNewerToo(in io.Reader) (Report, error) {
 	return check(from)
 }
 
-// Made says when a backup was made, and with which version of the database. The error is database.ErrNewer if only a newer program than one that knows the
+// About is what a backup says about itself at its beginning.
+type About struct {
+	Made     time.Time
+	Database int64 // its version
+	Files    int   // how many it can have
+}
+
+// Look reads only the beginning. The error is database.ErrNewer if only a newer program than one that knows the
 // changes of the database up to latest can restore it.
-func Made(in io.Reader, latest int64) (made time.Time, version int64, err error) {
+func Look(in io.Reader, latest int64) (About, error) {
 	_, first, err := begin(in, latest)
-	return first.Made, first.Database, err
+	return About{first.Made, first.Database, first.Files}, err
 }
 
 func check(from *reader) (Report, error) {

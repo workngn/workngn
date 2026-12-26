@@ -152,6 +152,8 @@ People can use Workngn alone, without a server of a team. The app starts the ser
 | `signIn`: a page that signs this person in once | `link` |
 | `nameAgain`, `signInFailed` | `text` for people |
 | `passwordNeeded`: no account belongs to this computer | |
+| `opening`: a backup takes the place of the data. Then `backupOpened`, or `backupNotOpened` with a `text`, which the app shows before the workspace opens as it was | |
+| `backups`, `backupSaved`, `backupNotSaved`, see [Architecture](architecture.md#how-the-desktop-app-talks-to-the-server-on-the-same-computer) | |
 | `running`: somebody else has started it | `address`. The app opens it, and doesn't stop it. No other line follows |
 | `ended`, otherwise always the last line | `reason`, and `text` for people |
 
@@ -160,6 +162,7 @@ People can use Workngn alone, without a server of a team. The app starts the ser
 - **After `stopping`, or when the server's output closes, the workspace's window is gone at once.** Another program could take the same address, and the open page would send it this person's sign-in. A new window comes only after a new `ready`.
 - **A link can sign somebody in.** The app opens it only if it leads to the address from `ready`, and writes it down nowhere. The address must be `127.0.0.1` with a port. A page that another link asked for comes right after it.
 - **At the very first start, no agent may be able to work here.** After `agentsWork`, the app stops its own runner if no agent works, tries once more, and starts the runner again after `ready`.
+- **"Backups…" in the menu** is there only for whoever uses Workngn on this computer. The page saves a backup, shows where it is and lists all of them. To open one, the app asks first, stops the server and starts it once with that backup. It never does this while an agent works on this computer.
 - **Quitting** waits up to 3 seconds. If the server needs longer to save, it goes on by itself. An update is installed only once it has ended.
 - **What the app has inside for it:** the server with the page, beside the app's own program, and [our small Postgres](postgres.md) in `Contents/Resources/postgres`. They make it about 32 MB larger, 47 MB in all, and the download about 12 MB, 20 MB in all.
 - **Two tests use the real server:** `test/packed.mjs` goes through the test app, from the name to quitting, with a made-up home folder. `test/packed-server.sh` starts only the server inside a finished app. It runs for each build that is checked, and again after a real signing. Both use Workngn's own port, 8470, so quit a Workngn that runs on this computer first.

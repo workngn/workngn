@@ -32,7 +32,9 @@ function show(view) {
                 "coding"
               : view.page === "local"
                 ? view.local.step
-                : view.page;
+                : view.page === "backups" && shown === "restore"
+                  ? "restore" // a question stays until somebody answers it
+                  : view.page;
   const before = shown;
   shown = part;
   const waits = ["key", "service", "trust", "working", "tool"];
@@ -60,6 +62,8 @@ function show(view) {
     "working",
     "unkey",
     "updates",
+    "backups",
+    "restore",
     "service",
     "trust",
     "unservice",
@@ -101,6 +105,7 @@ function show(view) {
   if (part === "tool") tool(view.coding);
   if (part === "quit") quit(view.computer);
   if (part === "updates") updates(view.updates);
+  if (view.page === "backups") backups(view.backups, before);
   if (view.page === "unreachable") {
     one("reason").textContent = view.problem ?? "";
     document.querySelector("#unreachable h1").focus();
@@ -159,6 +164,10 @@ const faults = {
     "Your workspace didn't let you in",
     "It runs on this computer, but opening it for you didn't work. Try again.",
   ],
+  notOpened: [
+    "The backup wasn't opened",
+    "Your workspace is as it was before.",
+  ],
   noAnswer: [
     "Your workspace doesn't answer",
     "It runs on this computer, but the page didn't open. Try again. If that doesn't help, quit Workngn and open it again.",
@@ -169,7 +178,7 @@ const faults = {
   ],
 };
 function local(now, before) {
-  const { step, first, updating, problem, reason, text, apart } = now;
+  const { step, first, updating, opening, problem, reason, text, apart } = now;
   if (step === "name") {
     one("n-apart").hidden = !apart;
     one("n-apart").textContent =
@@ -179,17 +188,22 @@ function local(now, before) {
     if (before !== "name") one("n-name").focus();
   }
   if (step === "starting") {
-    const [title, how] = updating
+    const [title, how] = opening
       ? [
-          "Updating your data…",
-          "This version of Workngn saves some things in a new way. With a lot of data, this can take 10 minutes. Leave Workngn open.",
+          "Opening the backup…",
+          "Workngn saves what is there now first. With a lot of data, this can take 10 minutes. Leave Workngn open.",
         ]
-      : first
+      : updating
         ? [
-            "Getting your workspace ready…",
-            "The first time can take half a minute.",
+            "Updating your data…",
+            "This version of Workngn saves some things in a new way. With a lot of data, this can take 10 minutes. Leave Workngn open.",
           ]
-        : ["Opening your workspace…", ""];
+        : first
+          ? [
+              "Getting your workspace ready…",
+              "The first time can take half a minute.",
+            ]
+          : ["Opening your workspace…", ""];
     one("g-title").textContent = title;
     one("g-text").textContent = how;
     one("g-text").hidden = !how;
@@ -205,6 +219,9 @@ function local(now, before) {
     one("t-more").hidden = !text;
     one("t-update").hidden = reason !== "tooNew";
     one("t-again").hidden = reason === "tooNew";
+    one("t-again").textContent =
+      reason === "notOpened" ? "Open your workspace" : "Try again";
+    one("t-back").hidden = reason === "notOpened";
     one("t-title").focus();
   }
 }
@@ -311,6 +328,7 @@ const careful = [
   "m-yes",
   "e-yes",
   "l-save",
+  "restore-yes",
 ];
 /** The window can appear right under a click that was meant for something else. So a yes waits a second. */
 function wait() {
@@ -629,6 +647,132 @@ one("d-yes").addEventListener("click", () => {
   if (performance.now() - asked.since > 1000) ask("own_delete_key").catch(keep);
 });
 one("d-no").addEventListener("click", () => keep());
+// Backups of Workngn on this computer. The server says which there are and which of them open.
+if (!mac) one("b-file").textContent = "Show folder";
+const reasons = {
+  saved: "Saved by you",
+  update: "Before an update",
+  back: "Before you went back to an older version",
+  opening: "Before you opened another backup",
+};
+const time = (made) =>
+  new Date(made).toLocaleString("en", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+const holds = ({ size, files }) =>
+  `${(size / 1e6).toFixed(1)} MB, ${files === 1 ? "1 uploaded file" : `${files} uploaded files`}`;
+function line(kind, text, name = "p") {
+  const made = document.createElement(name);
+  made.className = kind;
+  made.textContent = text;
+  return made;
+}
+let toOpen = "";
+function backups(now, before) {
+  const { runs, kept, list, saving, saved, reason, text } = now;
+  one("b-save").textContent = saving ? "Saving…" : "Save a backup";
+  one("b-save").setAttribute("aria-disabled", saving || !runs);
+  one("b-file").hidden = !saved && !list?.length;
+  const result = one("b-result");
+  result.replaceChildren();
+  result.className = "";
+  if (saved) {
+    result.className = "w-note w-note-good";
+    const what = document.createElement("div");
+    what.append(
+      line("", `Backup saved: ${holds(saved)}.`),
+      line("path", saved.path),
+    );
+    result.append(what);
+  } else if (reason) {
+    result.className = "w-note w-note-problem";
+    const why =
+      reason === "diskFull"
+        ? "There isn't enough space on this computer. "
+        : "";
+    result.append(line("", `No backup was saved. ${why}${text}`));
+  } else if (!runs) {
+    result.append(
+      line("w-quiet", "Your workspace isn't open yet. Open it first."),
+    );
+  }
+  one("b-loading").hidden = !runs || Boolean(list);
+  one("b-mine").hidden = one("b-others").hidden = !list;
+  one("b-rule").textContent =
+    `Workngn saves one before it changes your data. Only the newest ${kept} from before an update stay, and the newest ${kept} from before going back to an older version.`;
+  const mine = (list ?? []).filter((one) => one.why === "saved");
+  const others = (list ?? []).filter((one) => one.why !== "saved");
+  one("b-stay").textContent =
+    `${mine.length ? "" : "None yet. "}Workngn never deletes these. They stay until you delete the file.`;
+  if (others.length === 0) one("b-others").hidden = true;
+  for (const [place, some] of [
+    ["b-mine", mine],
+    ["b-others", others],
+  ])
+    document.querySelector(`#${place} ul`).replaceChildren(...some.map(row));
+  if (before !== "backups" && shown === "backups")
+    document.querySelector("#backups h1").focus();
+}
+function row(backup) {
+  const item = document.createElement("li");
+  const about = document.createElement("div");
+  about.append(line("", time(backup.made), "strong"));
+  if (backup.why !== "saved")
+    about.append(line("", reasons[backup.why] ?? "Saved by Workngn"));
+  about.append(
+    line(
+      "w-quiet",
+      backup.opens
+        ? holds(backup)
+        : backup.newer
+          ? "Only a newer version of Workngn can open it."
+          : "This file is damaged and can't be opened.",
+    ),
+  );
+  item.append(about);
+  if (backup.opens) {
+    const open = line("w-button", "Open…", "button");
+    open.type = "button";
+    open.setAttribute("aria-label", `Open the backup of ${time(backup.made)}…`);
+    open.addEventListener("click", () => {
+      toOpen = backup.name;
+      one("restore-text").textContent =
+        `Your workspace goes back to ${time(backup.made)}. Everything written since then is gone from it.`;
+      one("restore-problem").textContent = "";
+      one("backups").hidden = true;
+      one("restore").hidden = false;
+      shown = "restore";
+      wait();
+      document.querySelector("#restore h1").focus();
+    });
+    item.append(open);
+  }
+  return item;
+}
+one("b-save").addEventListener("click", () => {
+  if (one("b-save").getAttribute("aria-disabled") === "true") return;
+  ask("own_backups", { what: "save" }).catch((problem) => {
+    one("b-result").className = "w-note w-note-problem";
+    one("b-result").replaceChildren(line("", problem));
+  });
+});
+one("b-file").addEventListener("click", () =>
+  ask("own_backups", { what: "file" }),
+);
+one("restore-yes").addEventListener("click", () => {
+  if (performance.now() - asked.since > 1000)
+    ask("own_open_backup", { name: toOpen }).catch((problem) => {
+      one("restore-problem").textContent = problem;
+    });
+});
+one("restore-no").addEventListener("click", () => {
+  one("restore").hidden = true;
+  one("backups").hidden = false;
+  shown = "backups";
+  document.querySelector("#backups h1").focus();
+});
+
 // The AI service of OpenCode. The runner checks what is typed here, and names the risks.
 let serviceForm = 0;
 function service({ number, service: now, problem }) {

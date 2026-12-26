@@ -50,7 +50,7 @@ pub fn slow(app: &AppHandle) {
 }
 
 /// A test can't click on the red button of a window that nobody sees, or in a menu. It writes a file instead:
-/// "close", "look" for updates, "update" for the entry in the menu, or "show" for the page about updates.
+/// "close", "look" for updates, "update" for the entry in the menu, "show" for the page about updates, or "backups" for that page.
 pub fn listen(app: &AppHandle) {
     let Ok(folder) = app.path().app_config_dir() else { return };
     if !QUIET {
@@ -64,7 +64,7 @@ pub fn listen(app: &AppHandle) {
             let own = app.clone();
             let _ = app.run_on_main_thread(move || crate::bar::leave(&own));
         }
-        for (name, act) in [("look", updates::look_soon as fn(&AppHandle)), ("update", updates::go), ("show", shell::show_updates)] {
+        for (name, act) in [("look", updates::look_soon as fn(&AppHandle)), ("update", updates::go), ("show", shell::show_updates), ("backups", shell::show_backups)] {
             if fs::remove_file(folder.join(name)).is_ok() {
                 act(&app);
             }

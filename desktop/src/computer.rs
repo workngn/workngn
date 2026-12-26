@@ -1,7 +1,7 @@
 //! Looks after the runner, the program that connects this computer. The app starts it with fixed words and
 //! talks to it in short messages, one per line. The page of a server can only ask for a code. Whether this
 //! computer gets connected is decided by a click in the app's own window.
-use crate::{channel, coding::Coding, folders::Folders, key::Key, service::Service, shell, updates};
+use crate::{channel, coding::Coding, folders::Folders, key::Key, local, service::Service, shell, updates};
 use serde::{Deserialize, Serialize};
 use std::{
     ffi::OsStr,
@@ -64,6 +64,9 @@ pub struct Message {
     // From the server on this computer, see local.rs. Its address comes in `address`.
     pub link: String,
     pub account: String,
+    pub kept: u32,
+    pub backup: Option<local::Backup>,
+    pub backups: Vec<local::Backup>,
 }
 
 /// Who answers OpenCode on this computer. Only a runner that can start OpenCode says it.
