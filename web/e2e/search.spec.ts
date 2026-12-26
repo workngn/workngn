@@ -518,6 +518,60 @@ test("edits remove and add matches while the results stay open", async ({
   await expect(threadsOf(bo).panel).toContainText("Second parcel");
 });
 
+test("an open date filter follows the traveler", async ({
+  open,
+  browserName,
+}) => {
+  test.skip(browserName !== "chromium", "Changing zone needs a CDP session.");
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  const session = await page.context().newCDPSession(page);
+  async function move(timezoneId: string) {
+    await session.send("Emulation.setTimezoneOverride", { timezoneId });
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  }
+  await move("Pacific/Honolulu");
+  await ana.say("Pineapple");
+  await ana.hasSentAll();
+  const search = searchOf(bo);
+  await search.find("Pineapple");
+  const time = search.result("Pineapple").locator("time");
+  const day = await time.evaluate((element: HTMLTimeElement) => {
+    const sent = new Date(element.dateTime);
+    return new Date(+sent - sent.getTimezoneOffset() * 60_000)
+      .toISOString()
+      .slice(0, 10);
+  });
+  await search.lastDay.fill(day);
+  const filtered = page.waitForResponse(
+    (response) =>
+      response.url().endsWith("/search/messages") &&
+      Boolean(response.request().postDataJSON().until),
+  );
+  await search.lastDay.blur();
+  await filtered;
+  await expect(bo.button("Clear filters")).toBeVisible();
+  await expect(time).toBeVisible();
+
+  // The same moment is a day later across the date line.
+  await move("Pacific/Kiritimati");
+  await expect(search.nothing).toBeVisible();
+  await expect(search.lastDay).toHaveValue(day);
+  await move("Pacific/Honolulu");
+  await expect(time).toBeVisible();
+
+  // A short trip on the same day moves the end of that day too.
+  const untilAfter = async (timezoneId: string) => {
+    const request = page.waitForRequest(/\/search\/messages$/);
+    await move(timezoneId);
+    return Date.parse((await request).postDataJSON().until);
+  };
+  const inKolkata = await untilAfter("Asia/Kolkata");
+  const inKarachi = await untilAfter("Asia/Karachi");
+  expect(inKarachi - inKolkata).toBe(30 * 60_000);
+  await session.detach();
+});
+
 test("Back restores the third page after Show earlier twice", async ({
   open,
 }) => {

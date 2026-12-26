@@ -43,6 +43,7 @@ import {
 } from "./design";
 import { type AppLinks, appLinks, insideApp } from "./desktopApp";
 import type { Live } from "./live";
+import { localFormat } from "./localTime";
 import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
 import { OnlyOwners } from "./OnlyOwners";
@@ -296,12 +297,6 @@ function Tools(props: {
   );
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-
 const signedIn = ({ signIn }: ConnectedTool) =>
   signIn === "done" || signIn === "ended";
 
@@ -387,9 +382,9 @@ function ToolCard(props: CardProps) {
           : tool.hasKey
             ? "added the key"
             : "added it, no key,"}{" "}
-        on {dayFormat.format(new Date(tool.keyAddedAt))}.
+        on {localFormat("long").format(new Date(tool.keyAddedAt))}.
         {tool.checkedAt &&
-          ` Last checked on ${timeFormat.format(new Date(tool.checkedAt))}.`}
+          ` Last checked on ${localFormat("history").format(new Date(tool.checkedAt))}.`}
       </p>
       {users && <p className="w-small">Used right now by {users}.</p>}
       {usable && !tool.keyReadable && (

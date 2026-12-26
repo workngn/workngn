@@ -35,6 +35,7 @@ import { FormattedText } from "./FormattedText";
 import { focusOn, followMessage, messageNeighbor, onFocusLost } from "./focus";
 import { KeptEdit } from "./KeptText";
 import { addressFor, messagePath } from "./links";
+import { localFormat } from "./localTime";
 import { Meanwhile } from "./Meanwhile";
 import { MessageActions } from "./MessageActions";
 import { EmojiPicker, Reactions, useReacting } from "./MessageReactions";
@@ -104,11 +105,6 @@ type Props = {
 };
 
 const words = new Intl.ListFormat("en");
-const timeFormat = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
-const fullFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "full",
-  timeStyle: "short",
-});
 
 /** Leave Enter to the keyboard when it picks a word or adds a line. */
 export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
@@ -261,7 +257,7 @@ export function MessageRow(props: Props) {
     <time
       className="quiet"
       dateTime={message.sentAt}
-      title={fullFormat.format(sentAt)}
+      title={localFormat("message").format(sentAt)}
     >
       {sentWhen(sentAt)}
     </time>
@@ -283,7 +279,7 @@ export function MessageRow(props: Props) {
           <time
             className="w-message-time"
             dateTime={message.sentAt}
-            title={fullFormat.format(sentAt)}
+            title={localFormat("message").format(sentAt)}
           >
             {shortTime(sentAt)}
           </time>
@@ -495,7 +491,7 @@ export const rowClass = (follows: boolean | undefined) =>
 
 /** The hour and the minute, without "PM", because there is little room in front of a message. */
 const shortTime = (time: Date) =>
-  timeFormat
+  localFormat("time")
     .formatToParts(time)
     .filter(({ type }) => type === "hour" || type === "minute")
     .map(({ value }) => value)

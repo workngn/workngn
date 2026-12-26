@@ -17,6 +17,7 @@ import {
 } from "./design";
 import { InvitePeople } from "./InvitePeople";
 import type { Live } from "./live";
+import { localFormat } from "./localTime";
 import { MessagePerson, type PersonChat } from "./MessagePerson";
 import {
   createMembers,
@@ -97,7 +98,6 @@ function focusMember(row: HTMLElement, fallback: HTMLElement | null) {
 }
 
 const isProblem = (result: MemberList) => !result.ok;
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
 /** Shows who is in the workspace, and lets everyone leave. Owners can invite people, change roles and remove people. */
 export function MembersPage(props: Props) {
@@ -438,7 +438,7 @@ function PersonRow(props: RowProps) {
             {person.role === "member" && "Member"}
             <span className="joined">
               {person.role === "owner" ? "Joined" : ", joined"}{" "}
-              {dayFormat.format(new Date(person.joinedAt))}
+              {localFormat("long").format(new Date(person.joinedAt))}
             </span>
           </p>
         </div>

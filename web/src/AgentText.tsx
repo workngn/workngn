@@ -1,5 +1,6 @@
 import { type CodingTool, toolNames } from "./computers";
 import { SentPart } from "./design";
+import { localFormat } from "./localTime";
 import { linkWords } from "./runWords";
 import { showHidden } from "./showHidden";
 import type { AgentText } from "./tickets";
@@ -102,10 +103,8 @@ export function AgentTextView({ text, tool = "claude", asked }: Props) {
   );
 }
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
-
 const takenOutWords = (by = "The agent's owner", at?: string) =>
-  `${by} deleted these instructions from earlier runs${at ? ` on ${dayFormat.format(new Date(at))}` : ""}.`;
+  `${by} deleted these instructions from earlier runs${at ? ` on ${localFormat("long").format(new Date(at))}` : ""}.`;
 
 /** Which file or which ticket it was. */
 function partDetail({ kind, file, ticket, link }: Part): string {

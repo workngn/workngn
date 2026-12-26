@@ -24,6 +24,7 @@ import {
 import { FormattedText } from "./FormattedText";
 import { onFocusLost } from "./focus";
 import type { Live } from "./live";
+import { localFormat } from "./localTime";
 import { Meanwhile } from "./Meanwhile";
 import type { MemberList, Members } from "./members";
 import { keepsTrying } from "./NotLoaded";
@@ -720,7 +721,7 @@ function HistoryLines({ ticket, api }: HistoryProps) {
           <li key={one.number}>
             {(one.person ?? one.agent)?.name} {describeChange(one)}{" "}
             <time dateTime={one.changedAt}>
-              {timeFormat.format(new Date(one.changedAt))}
+              {localFormat("history").format(new Date(one.changedAt))}
             </time>
           </li>
         ))}
@@ -751,8 +752,3 @@ function addEarlier(old: TicketHistory, more: TicketHistory): TicketHistory {
     earlier: more.earlier,
   };
 }
-
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});

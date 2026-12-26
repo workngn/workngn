@@ -1,10 +1,10 @@
 import { useRef } from "react";
 import { SendButton } from "./design";
+import { localFormat } from "./localTime";
 import { useAnswer } from "./useAnswer";
 import type { DeletedList, Workspace, Workspaces } from "./workspaces";
 
 const isProblem = (result: DeletedList) => !result.ok;
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 
 type Props = { api: Workspaces; onRestored: (workspace: Workspace) => void };
 
@@ -26,7 +26,7 @@ export function DeletedWorkspaces({ api, onRestored }: Props) {
                 {one.mayRestore
                   ? "You can bring it back until "
                   : "An owner can bring it back until "}
-                {dayFormat.format(new Date(one.until))}.
+                {localFormat("long").format(new Date(one.until))}.
                 {one.mayRestore &&
                   " Computers have to be connected again, and keys and secrets entered again."}
               </p>

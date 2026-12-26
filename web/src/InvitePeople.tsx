@@ -10,6 +10,7 @@ import {
   opensOnlyHere,
 } from "./invitations";
 import type { Live } from "./live";
+import { localFormat } from "./localTime";
 import { keepsTrying } from "./NotLoaded";
 import { unreachable } from "./replies";
 import { formSave } from "./SaveFeedback";
@@ -18,12 +19,6 @@ import { useRowFocus } from "./useRowFocus";
 import { useSubmit } from "./useSubmit";
 
 const isProblem = (result: InvitationList) => !result.ok;
-const time = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "long",
-  hour: "numeric",
-  minute: "2-digit",
-});
 
 type Props = {
   workspaceId: string;
@@ -177,7 +172,7 @@ export function InvitePeople(props: Props) {
             {list.map((one) => {
               const cancelState = cancellations[one.id];
               const label = cancelState?.busy ? "Cancelling…" : "Cancel link";
-              const text = `Created by ${one.createdBy}, expires ${time.format(new Date(one.expiresAt))}`;
+              const text = `Created by ${one.createdBy}, expires ${localFormat("invite").format(new Date(one.expiresAt))}`;
               return (
                 <li key={one.id}>
                   <div>

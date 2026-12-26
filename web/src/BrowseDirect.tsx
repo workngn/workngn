@@ -14,6 +14,7 @@ import {
 import { type Conversation, type Direct, freshState, namesOf } from "./direct";
 import { conversationDay, directMatches, rowOrder } from "./directList";
 import { KeepListRow } from "./KeepListRow";
+import { localFormat } from "./localTime";
 import { NotSent, useUnsentPlaces } from "./NotSent";
 import type { Outbox } from "./outbox";
 import type { Somebody } from "./people";
@@ -35,15 +36,10 @@ export type DirectListProps = Owner & {
   ready: boolean;
 };
 
-const fullDate = new Intl.DateTimeFormat(undefined, {
-  dateStyle: "full",
-  timeStyle: "medium",
-});
-
 function LastMessage({ lastAt, now }: { lastAt: string; now: Date }) {
   const at = new Date(lastAt);
   if (Number.isNaN(at.getTime())) return null;
-  const full = fullDate.format(at);
+  const full = localFormat("conversation").format(at);
   return (
     <time dateTime={lastAt} title={full} className="quiet">
       <span aria-hidden="true">{conversationDay(at, now)}</span>

@@ -8,11 +8,13 @@ import { firstOfGroups } from "./groups";
 import { messageStart } from "./inbox";
 import { JustArrived } from "./JustArrived";
 import { LargePicture } from "./LargePicture";
+import { localFormat } from "./localTime";
 import { Byline, focusAtEnd, HiddenName, rowClass } from "./MessageRow";
 import type { History, Message } from "./messages";
 import { Loading } from "./NotLoaded";
 import type { Outbox, Outgoing } from "./outbox";
 import { unreachable } from "./replies";
+import { useLocalDay } from "./useCalendar";
 
 type Props = {
   history: History | undefined;
@@ -39,8 +41,8 @@ type Props = {
   row: (message: Message, follows: boolean) => ReactNode;
 };
 
-const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
-const dayOf = (message: Message) => dayFormat.format(new Date(message.sentAt));
+const dayOf = (message: Message) =>
+  localFormat("full").format(new Date(message.sentAt));
 
 /** The channel and its thread can each have a box open. */
 export function backToWriter(button: HTMLButtonElement | null) {
@@ -57,6 +59,7 @@ export function backToWriter(button: HTMLButtonElement | null) {
 
 /** Messages under the days they were sent, with the ones that are still being sent at the end. */
 export function MessageList(props: Props) {
+  useLocalDay();
   const { history, waiting, outbox, loading, problem } = props;
   const nothing =
     history && !history.earlier && history.messages.length + waiting.length < 1;

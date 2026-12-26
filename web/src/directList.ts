@@ -1,5 +1,6 @@
 import { holdsWords } from "./design";
 import type { Conversation } from "./direct";
+import { localFormat } from "./localTime";
 import type { Somebody } from "./people";
 import { sentWhen } from "./sentWhen";
 
@@ -41,13 +42,6 @@ export function rowOrder<T extends { id: string }>(
   return [...ordered, ...remaining.values()];
 }
 
-const weekday = new Intl.DateTimeFormat(undefined, { weekday: "long" });
-const day = new Intl.DateTimeFormat(undefined, {
-  day: "numeric",
-  month: "short",
-});
-const year = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
-
 // Count local calendar days even when the clocks change.
 const calendar = (date: Date) =>
   Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
@@ -56,6 +50,8 @@ export function conversationDay(at: Date, now: Date) {
   const days = (calendar(now) - calendar(at)) / 86400000;
   if (days === 0) return sentWhen(at, now);
   if (days === 1) return "Yesterday";
-  if (days > 1 && days < 7) return weekday.format(at);
-  return (at.getFullYear() === now.getFullYear() ? day : year).format(at);
+  if (days > 1 && days < 7) return localFormat("weekday").format(at);
+  return localFormat(
+    at.getFullYear() === now.getFullYear() ? "day" : "date",
+  ).format(at);
 }

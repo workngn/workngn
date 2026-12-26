@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Live } from "./live";
+import { MessageList } from "./MessageList";
+import type { Outbox } from "./outbox";
 import { TicketRuns } from "./TicketRuns";
 import type { Tickets } from "./tickets";
 import { useNewMonth } from "./useCalendar";
@@ -123,3 +125,67 @@ test("only current usage and the notice reload at the start of a UTC month", () 
   for (const unsubscribe of stop.splice(0)) unsubscribe();
   expect(vi.getTimerCount()).toBe(0);
 });
+
+function conversation() {
+  return renderToStaticMarkup(
+    createElement(MessageList, {
+      history: {
+        ok: true,
+        earlier: false,
+        messages: ["2024-03-01T07:59:59Z", "2024-03-01T08:00:01Z"].map(
+          (sentAt, number) => ({
+            sentAt,
+            number,
+            id: String(number),
+            author: { id: "1", name: "Ana" },
+            text: "Hi",
+          }),
+        ),
+      },
+      waiting: [],
+      outbox: {} as Outbox,
+      me: "1",
+      myName: "Ana",
+      loading: false,
+      problem: "",
+      earlierLabel: "Earlier",
+      onEarlier: vi.fn(),
+      row: (_, follows) => (follows ? "Grouped" : "First"),
+    }),
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+test.each(["America/Los_Angeles", "Pacific/Kiritimati", "Asia/Kolkata"])(
+  "the conversation itself updates at midnight in %s",
+  (zone) => {
+    vi.stubEnv("TZ", zone);
+    vi.useFakeTimers({ now: new Date(2024, 11, 31, 23, 59, 59) });
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("document", new EventTarget());
+    conversation();
+    vi.advanceTimersByTime(1000);
+    expect(changed).toHaveBeenCalled();
+  },
+);
+
+test.each(["focus", "timer"])(
+  "a move on the same local day regroups the conversation on %s",
+  (event) => {
+    vi.stubEnv("TZ", "America/Los_Angeles");
+    vi.useFakeTimers({ now: new Date("2024-03-01T09:00:00Z") });
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal("document", new EventTarget());
+    expect(conversation().match(/class="day"/g)).toHaveLength(2);
+    vi.stubEnv("TZ", "Asia/Kolkata");
+    if (event === "focus") window.dispatchEvent(new Event("focus"));
+    else vi.advanceTimersByTime(60_000);
+    expect(changed).toHaveBeenCalled();
+    const html = conversation();
+    expect(html.match(/class="day"/g)).toHaveLength(1);
+    expect(html).toContain("Grouped");
+  },
+);
