@@ -1,6 +1,7 @@
 #!/bin/bash
 # Prints the names of the files that .github/workflows/check.yml has to check, one on each line, for .github/affected.sh.
-#   A pull request: what it changes.
+#   A pull request: what it changes. With the label "full-check", if nobody can say, or if it goes
+#   into another branch than main, the first line is "everything".
 #   main, after a merge: what changed since its last commit with a green check. A merge that a newer one has overtaken
 #   gets no check of its own, so the next check covers it too. The first line is "checked" if that is only this one merge,
 #   and a pull request has already checked exactly these files.
@@ -17,6 +18,11 @@ changes() { git -c core.quotePath=false diff --no-renames --name-only "$1" HEAD;
 git rev-parse -q --verify HEAD^1 >/dev/null || everything # the very first commit has none before it
 case "$GITHUB_EVENT_NAME ${GITHUB_REF:-}" in
 pull_request\ *)
+	number=${GITHUB_REF#refs/pull/} number=${number%%/*}
+	# Asked now, so that the label also counts when somebody sets it and starts the check again.
+	full=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq 'any(.labels[]; .name == "full-check")') || full=unknown
+	# From main into another branch, it puts its "All checks" on a commit of main, and a release would believe that.
+	[ "$full" = false ] && [ "${GITHUB_BASE_REF:-}" = main ] || echo everything
 	changes HEAD^1
 	exit
 	;;
@@ -40,6 +46,9 @@ changed=$(changes "$green")
 	echo
 	git log --format='- %h %s' "$green..HEAD"
 } | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}" >&2
+# For the sentence that says which merges are in question if main turns red: "#12 #13", or a commit without a number.
+covers=$(git log --format='%h %s' "$green..HEAD" | sed -E -e 's/^.*\(#([0-9]+)\)$/#\1/' -e 's/^([0-9a-f]+) .*/\1/' | paste -sd ' ' -)
+echo "covers=$covers" >>"${GITHUB_OUTPUT:-/dev/null}"
 
 # A change to the checks themselves always runs on main too. A pull request from outside could change them, so what it
 # has checked doesn't count.
