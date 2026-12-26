@@ -3161,6 +3161,8 @@ export interface components {
         };
         RunnerTools: {
             git: components["schemas"]["GitState"];
+            /** @description Only if Git is too old */
+            gitVersion?: string;
             /** @description Each coding tool at most once */
             tools: components["schemas"]["ToolOnComputer"][];
             /** @description Only from an older runner, which sends this and the next two instead of tools */
@@ -3172,7 +3174,7 @@ export interface components {
          * @description Unknown means that the check didn't work. It is never the same as ready
          * @enum {string}
          */
-        GitState: "ready" | "missing" | "unknown";
+        GitState: "ready" | "missing" | "tooOld" | "unknown";
         /** @enum {string} */
         CodingTool: "claude" | "codex" | "opencode";
         /**
@@ -3203,6 +3205,8 @@ export interface components {
         /** @description What the computer found when it last looked. Missing if it never did, or if it was disconnected */
         ComputerTools: {
             git: components["schemas"]["GitState"];
+            /** @description Only if Git is too old */
+            gitVersion?: string;
             /** @description Without a tool that the computer's runner doesn't know yet */
             tools: components["schemas"]["ToolOnComputer"][];
             /** Format: date-time */

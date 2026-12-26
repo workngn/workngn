@@ -131,15 +131,36 @@ func TestGit(t *testing.T) {
 		return func(string) (string, error) { return path, nil }
 	}
 	missing := func(string) (string, error) { return "", exec.ErrNotFound }
-	if err := Git(t.Context(), helper, at(tool(t, "git"))); err != nil {
-		t.Error(err)
+	if version, tooOld, err := Git(t.Context(), helper, at(tool(t, "git"))); err != nil || tooOld || version != "2.50.1" {
+		t.Error(version, tooOld, err)
 	}
-	if err := Git(t.Context(), helper, missing); !errors.Is(err, exec.ErrNotFound) {
+	if _, _, err := Git(t.Context(), helper, missing); !errors.Is(err, exec.ErrNotFound) {
 		t.Errorf("missing: %v", err)
 	}
 	for _, name := range []string{"stranger", "broken"} {
-		if err := Git(t.Context(), helper, at(tool(t, name))); err == nil || errors.Is(err, exec.ErrNotFound) || strings.Contains(err.Error(), "ana@") {
+		if _, _, err := Git(t.Context(), helper, at(tool(t, name))); err == nil || errors.Is(err, exec.ErrNotFound) || strings.Contains(err.Error(), "ana@") {
 			t.Errorf("%s: %v", name, err)
+		}
+	}
+}
+
+func TestGitVersion(t *testing.T) {
+	t.Parallel()
+	for printed, want := range map[string]struct {
+		version string
+		tooOld  bool
+	}{
+		"git version 2.33.8": {"2.33.8", true}, "git version 1.99.0": {"1.99.0", true}, "git version 2.34.0": {"2.34.0", false},
+		"git version 2.50.1 (Apple Git-155)": {"2.50.1", false}, "git version 3.0": {"3.0", false}, "git version 2.40.0.windows.1": {"2.40.0", false},
+	} {
+		if version, tooOld, err := GitVersion(printed); err != nil || version != want.version || tooOld != want.tooOld {
+			t.Errorf("%s: %s %v %v", printed, version, tooOld, err)
+		}
+	}
+	// The page and the desktop app have their own sentences.
+	for _, file := range []string{"../../../web/src/readiness.ts", "../../../desktop/src/setup.rs"} {
+		if text, err := os.ReadFile(file); err != nil || !strings.Contains(string(text), "Agents need "+OldestGit+" or newer.") {
+			t.Errorf("%s doesn't name %s: %v", file, OldestGit, err)
 		}
 	}
 }

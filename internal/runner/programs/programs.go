@@ -78,29 +78,42 @@ func Ask(ctx context.Context, helper, env []string, path string, words ...string
 // On a Mac, this is only a placeholder until Apple's tools for developers are installed.
 const placeholder = "/usr/bin/git"
 
-var gitVersion = regexp.MustCompile(`^git version \d`)
+// OldestGit is the first one that knows the variables which keep it quiet. Runs refuse an older one.
+const OldestGit = "2.34"
 
-// Git returns nil if Git works here, and exec.ErrNotFound if it isn't installed.
-func Git(ctx context.Context, helper []string, look func(string) (string, error)) error {
+var gitVersion = regexp.MustCompile(`^git version (\d{1,6})\.(\d{1,6})(\.\d{1,6})?`)
+
+// GitVersion reads what "git version" prints, and says whether this Git is too old for agents.
+func GitVersion(printed string) (version string, tooOld bool, err error) {
+	found := gitVersion.FindStringSubmatch(printed)
+	if found == nil {
+		return "", false, errors.New("this program doesn't look like Git")
+	}
+	var major, minor, oldMajor, oldMinor int
+	fmt.Sscan(found[1], &major) // at most six digits, so this can't fail
+	fmt.Sscan(found[2], &minor)
+	fmt.Sscanf(OldestGit, "%d.%d", &oldMajor, &oldMinor)
+	return found[1] + "." + found[2] + found[3], major < oldMajor || major == oldMajor && minor < oldMinor, nil
+}
+
+// Git returns the version of the Git here, or exec.ErrNotFound if it isn't installed.
+func Git(ctx context.Context, helper []string, look func(string) (string, error)) (version string, tooOld bool, err error) {
 	path, err := look("git")
 	if err != nil {
-		return err
+		return "", false, err
 	}
 	env := basics(os.Getenv)
 	if real, _ := filepath.EvalSymlinks(path); runtime.GOOS == "darwin" && real == placeholder {
 		path, err = behindPlaceholder(func(path string, words ...string) (string, error) { return Ask(ctx, helper, env, path, words...) })
 		if err != nil {
-			return err
+			return "", false, err
 		}
 	}
 	out, err := Ask(ctx, helper, env, path, "--version")
 	if err != nil {
-		return fmt.Errorf("ask Git for its version: %w", err)
+		return "", false, fmt.Errorf("ask Git for its version: %w", err)
 	}
-	if !gitVersion.MatchString(out) {
-		return errors.New("this program doesn't look like Git")
-	}
-	return nil
+	return GitVersion(out)
 }
 
 // behindPlaceholder returns Apple's real Git. Starting the placeholder without it would open a window

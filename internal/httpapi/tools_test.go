@@ -80,6 +80,25 @@ func TestWhatAComputerFound(t *testing.T) {
 	}
 }
 
+// A newer runner says which old Git it found. The next answer takes the version away again.
+func TestAnOldGit(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, _ := twoInAcmeWith(t, time.Minute)
+	bos := bo.connected(acme)
+	const rest = `"tools":[{"tool":"claude","state":"ready","version":"2.1.400","key":"there"}]}`
+	bos.expect("PUT", runnerTools, `{"git":"tooOld","gitVersion":"2.30.0",`+rest, 204, "")
+	if found := ana.computers(acme)[0].Tools; found == nil || found.Git != api.GitTooOld || found.GitVersion != "2.30.0" {
+		t.Errorf("%+v", found)
+	}
+	for _, strange := range []string{`{"git":"tooOld",`, `{"git":"tooOld","gitVersion":"/Users/bo",`, `{"git":"ready","gitVersion":"2.30.0",`} {
+		bos.expect("PUT", runnerTools, strange+rest, 400, `"invalid_request"`)
+	}
+	bos.expect("PUT", runnerTools, `{"git":"ready",`+rest, 204, "")
+	if found := ana.computers(acme)[0].Tools; found.Git != api.GitReady || found.GitVersion != "" {
+		t.Errorf("%+v", found)
+	}
+}
+
 // A newer runner names every tool. A new answer replaces all of the old one.
 func TestSeveralCodingTools(t *testing.T) {
 	t.Parallel()

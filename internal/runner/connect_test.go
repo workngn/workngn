@@ -573,6 +573,7 @@ type fakeServer struct {
 	tools         []api.RunnerTools // every answer about programs
 	programs      []api.RunnerProgram
 	refuseTools   bool
+	oldGitWords   bool // a server from before "tooOld" for Git
 }
 
 func newFakeServer(t *testing.T) *fakeServer {
@@ -636,6 +637,10 @@ func (s *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		var found api.RunnerTools
 		json.NewDecoder(r.Body).Decode(&found)
 		s.tools = append(s.tools, found)
+		if s.oldGitWords && found.Git == api.GitTooOld {
+			problem(w, 400, api.InvalidRequest, "The request can't be read.")
+			return
+		}
 		if s.refuseTools {
 			problem(w, 500, api.ServerError, "Something went wrong.")
 			return

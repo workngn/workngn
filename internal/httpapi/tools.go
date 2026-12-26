@@ -27,7 +27,7 @@ func (s server) SaveRunnerTools(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, &body) {
 		return
 	}
-	found := computers.Tools{Git: string(body.Git)}
+	found := computers.Tools{Git: string(body.Git), GitVersion: body.GitVersion}
 	if body.Tools == nil { // an older runner only knows Claude Code
 		body.Tools = []api.ToolOnComputer{{Tool: api.ToolClaude, State: body.Claude, Version: body.ClaudeVersion, Key: cmp.Or(body.Key, api.KeyUnsupported)}}
 	}

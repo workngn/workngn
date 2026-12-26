@@ -459,6 +459,7 @@ func (e ExampleState) Valid() bool {
 const (
 	GitMissing GitState = "missing"
 	GitReady   GitState = "ready"
+	GitTooOld  GitState = "tooOld"
 	GitUnknown GitState = "unknown"
 )
 
@@ -468,6 +469,8 @@ func (e GitState) Valid() bool {
 	case GitMissing:
 		return true
 	case GitReady:
+		return true
+	case GitTooOld:
 		return true
 	case GitUnknown:
 		return true
@@ -2662,6 +2665,9 @@ type ComputerTools struct {
 	// Git Unknown means that the check didn't work. It is never the same as ready
 	Git GitState `json:"git"`
 
+	// GitVersion Only if Git is too old
+	GitVersion string `json:"gitVersion,omitempty"`
+
 	// Tools Without a tool that the computer's runner doesn't know yet
 	Tools []ToolOnComputer `json:"tools"`
 }
@@ -4429,7 +4435,10 @@ type RunnerTools struct {
 
 	// Git Unknown means that the check didn't work. It is never the same as ready
 	Git GitState `json:"git"`
-	Key KeyState `json:"key,omitempty"`
+
+	// GitVersion Only if Git is too old
+	GitVersion string   `json:"gitVersion,omitempty"`
+	Key        KeyState `json:"key,omitempty"`
 
 	// Tools Each coding tool at most once
 	Tools []ToolOnComputer `json:"tools"`

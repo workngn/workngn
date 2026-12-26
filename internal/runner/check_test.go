@@ -35,6 +35,8 @@ func TestMain(m *testing.M) {
 	switch filepath.Base(os.Args[0]) {
 	case "git":
 		fmt.Println("git version 2.50.1")
+	case "old-git":
+		fmt.Println("git version 2.30.0")
 	case "claude":
 		fmt.Println("2.1.400 (Claude Code)")
 	case "old-claude":
@@ -100,13 +102,14 @@ func TestCheck(t *testing.T) {
 		"ready":   {"git", "claude", api.GitReady, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolReady, Version: "2.1.400", Key: api.KeyUnsupported}, "Git and Claude Code 2.1.400 are installed."},
 		"missing": {"", "", api.GitMissing, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolMissing, Key: api.KeyUnsupported}, "https://git-scm.com"},
 		"too old": {"git", "old-claude", api.GitReady, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolTooOld, Version: "2.1.99", Key: api.KeyUnsupported}, "2.1.99 is too old. Update it to " + claude.OldestVersion},
+		"old Git": {"old-git", "claude", api.GitTooOld, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolReady, Version: "2.1.400", Key: api.KeyUnsupported}, "Git 2.30.0 is too old. Update it to 2.34 or newer"},
 		"unknown": {"talking-git", "talking-claude", api.GitUnknown, api.ToolOnComputer{Tool: api.ToolClaude, State: api.ToolUnknown, Key: api.KeyUnsupported}, "don't know whether it works"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			w := connected(t)
 			w.install(t, test.git, test.claude)
-			if found := w.runner.lookForTools(t.Context()); found.Git != test.wantGit || len(found.Tools) != 3 || found.Tools[0] != test.want {
+			if found := w.runner.lookForTools(t.Context()); found.Git != test.wantGit || (found.GitVersion == "2.30.0") != (test.git == "old-git") || len(found.Tools) != 3 || found.Tools[0] != test.want {
 				t.Errorf("%+v", found)
 			}
 			if err := w.runner.Check(t.Context()); err != nil || !strings.Contains(w.text(), test.text) {
@@ -121,6 +124,25 @@ func TestCheck(t *testing.T) {
 				t.Errorf("%s", w.text())
 			}
 		})
+	}
+}
+
+// An older server refuses the new word. It hears that we don't know, and never that Git is ready.
+func TestAnOlderServerAndAnOldGit(t *testing.T) {
+	t.Parallel()
+	w := connected(t)
+	w.install(t, "old-git", "claude")
+	w.server.set(func(s *fakeServer) { s.oldGitWords = true })
+	computer, err := w.runner.store.load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.runner.serverAt(computer.Server, computer.Key).saveTools(t.Context(), w.runner.lookForTools(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+	all := w.server.answers()
+	if len(all) != 2 || all[0].Git != api.GitTooOld || all[0].GitVersion != "2.30.0" || all[1].Git != api.GitUnknown || all[1].GitVersion != "" {
+		t.Errorf("%+v", all)
 	}
 }
 

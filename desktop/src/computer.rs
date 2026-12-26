@@ -37,6 +37,7 @@ pub struct Message {
     pub list: Vec<Message>,
     pub tickets: Vec<String>,
     pub git: String,
+    pub git_version: String,
     pub claude: String,
     pub version: String,
     pub key: String,
