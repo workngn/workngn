@@ -18,6 +18,7 @@ import {
   placeOf,
   preview,
   readInbox,
+  refreshCompletions,
   showNew,
   updateMessage,
 } from "./inbox";
@@ -618,4 +619,32 @@ test("ticket replies name the ticket in grouped and done rows", () => {
       `aria-label="${row.done ? "Take back" : "Mark as done"}, Bo replied in PAY-2: Second: Can you look?"`,
     );
   }
+});
+
+test("a finished or cancelled ticket opens from the inbox", () => {
+  const news = item("1", {
+    kind: "ticket_finished",
+    message: undefined,
+    about: "p1/t1",
+    text: "Bo finished PAY-1: Refunds fail",
+  });
+  expect(placeOf(news)).toBe("p/p1/t/t1");
+  for (const done of [true, false]) {
+    const html = drawList({
+      ok: true,
+      rows: [{ ...news, done }],
+      earlier: false,
+    });
+    expect(html).toContain("Open ticket");
+    expect(html).toContain("Bo finished PAY-1: Refunds fail");
+  }
+});
+
+test("a reopened ticket leaves even the rows kept for Take back", () => {
+  const old = view("-3 -2 -1");
+  const row = old.rows[1];
+  if (!row) throw new Error("Missing row");
+  row.kind = "ticket_finished";
+  expect(ids(refreshCompletions(old, view("-3 -1"), true))).toBe("-3 -1");
+  expect(ids(refreshCompletions(old, view("-3 -2"), true))).toBe("-3 -2 -1");
 });

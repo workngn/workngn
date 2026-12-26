@@ -216,3 +216,16 @@ func TestAcceptingWhileSomeoneMovesTheTicket(t *testing.T) {
 		}
 	}
 }
+
+func TestAcceptingFinishesTheTicketForItsCreator(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.approve(w.laptop)
+	run := w.inReview()
+	if no := w.accept(w.bo, run, "abc"); no != "" {
+		t.Fatal(no)
+	}
+	if got := w.text("SELECT coalesce(string_agg(text, ', '), '') FROM inbox_items WHERE user_id = $1 AND kind = 'ticket_finished'", w.ana); got != "Bo finished APP-1" {
+		t.Errorf("Ana got %q", got)
+	}
+}

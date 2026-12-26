@@ -34,6 +34,7 @@ import {
   messageStart,
   newItems,
   placeOf,
+  refreshCompletions,
   showNew,
   updateMessage,
 } from "./inbox";
@@ -76,6 +77,38 @@ const useInbox = ({ workspaceId, accountId, onSessionEnded }: Who) =>
     [workspaceId, accountId, onSessionEnded],
   );
 
+// The open list already reloads on ticket changes. Rows kept for Undo and the Done
+// page need their own check because the open list can't say whether they still exist.
+function useCompletionUpdates(
+  live: Live,
+  api: Inbox,
+  view: InboxView | undefined,
+  change: ReturnType<typeof useAnswer<InboxView>>[1],
+  done: boolean,
+) {
+  const last = view?.ok
+    ? view.rows.findLast(
+        (row) => row.kind === "ticket_finished" && row.done === done,
+      )?.id
+    : undefined;
+  useEffect(() => {
+    if (!last) return;
+    let round = 0;
+    const unsubscribe = live.subscribe((news) => {
+      if (news.kind !== "tickets" && news.kind !== "reload") return;
+      const current = ++round;
+      void listDownTo((before) => api.list(before, done), last).then((next) => {
+        if (current === round && next.ok)
+          change((old) => old && refreshCompletions(old, next, done));
+      });
+    });
+    return () => {
+      round++;
+      unsubscribe();
+    };
+  }, [api, live, last, change, done]);
+}
+
 /** What waits for the person: mentions, replies, direct messages and tickets. */
 export function InboxPage(props: Props) {
   const { mark, live } = props;
@@ -91,6 +124,7 @@ export function InboxPage(props: Props) {
   useEffect(() => {
     last.current = view?.ok ? view.rows.at(-1)?.id : undefined;
   }, [view]);
+  useCompletionUpdates(live, api, view, change, true);
   const loaded = useRef(mark);
   useEffect(() => {
     if (loaded.current === mark) return;
@@ -127,7 +161,7 @@ export function InboxPage(props: Props) {
 const allDone = (api: Inbox, before?: string) => api.list(before, true);
 
 /** What the person finished in the last 30 days. They can take it back here. */
-export function DoneInboxPage(props: Omit<Props, "mark" | "live">) {
+export function DoneInboxPage(props: Omit<Props, "mark">) {
   const api = useInbox(props);
   const [place, keep] = useListPlace(props);
   const list = useCallback(
@@ -137,6 +171,8 @@ export function DoneInboxPage(props: Omit<Props, "mark" | "live">) {
   );
   // What was taken back stays in its place, so a mistake is one press away.
   const [view, change] = useAnswer(list, isProblem, keepRows);
+  useCompletionUpdates(props.live, api, view, change, true);
+  useCompletionUpdates(props.live, api, view, change, false);
   return (
     <div
       className="inbox"
@@ -389,7 +425,8 @@ function Item({ ref, row, base, where, send, onDone }: ItemProps) {
               state={{ goTo: firstOf(row) }}
             >
               <span>
-                {row.kind === "ticket_assigned"
+                {row.kind === "ticket_assigned" ||
+                row.kind === "ticket_finished"
                   ? "Open ticket"
                   : row.kind === "run_ended" || row.kind === "run_accepted"
                     ? "Open run"

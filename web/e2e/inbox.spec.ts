@@ -589,3 +589,28 @@ test("Ana assigns an urgent ticket to Bo from a thread in another channel", asyn
   await expect(bo.page.getByLabel("Priority")).toHaveValue("urgent");
   await expect(bo.button("Remove the label Bug")).toBeVisible();
 });
+
+test("Ana sees who finished her ticket until Bo reopens it", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await startProject(ana);
+  await title(ana).fill("Refunds fail");
+  await ana.button("Create ticket").click();
+  await ana.page.getByLabel("Assignee").selectOption("Bo");
+  await inbox.open();
+  await inbox.items.getByRole("link", { name: "Open ticket" }).click();
+  const creator = inboxOf(ana);
+  await creator.open();
+  await bo.page.getByLabel("Status").selectOption("Done");
+  await creator.counts(1);
+  const line = creator.item("Bo finished PAY-1: Refunds fail");
+  await line.getByRole("link", { name: "Open ticket" }).click();
+  await expect(ana.heading("Refunds fail")).toBeVisible();
+  await creator.open();
+  await expect(line).toBeVisible();
+  await bo.page.getByLabel("Status").selectOption("Todo");
+  await creator.counts(0);
+  await expect(line).toHaveCount(0);
+  await expect(creator.empty).toBeVisible();
+});

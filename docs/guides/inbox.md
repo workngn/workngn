@@ -12,6 +12,7 @@ order: 3
 - A direct message.
 - A reply in a thread that you follow. If you can see the ticket for that thread, the reply shows its number and current title, even in Done.
 - A ticket someone else assigned to you.
+- A ticket you created that someone else finished or cancelled. The item goes away if the ticket reopens.
 - Questions from a run you started. You also hear how it ended unless you stopped it yourself.
 - Requests to run commands on your computer. You also hear when work someone else accepted is ready to merge there.
 

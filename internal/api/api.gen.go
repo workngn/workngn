@@ -2910,7 +2910,7 @@ type InboxGroup struct {
 
 // InboxItem defines model for InboxItem.
 type InboxItem struct {
-	// About What the page of this kind needs to open it. For "ticket_assigned", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number
+	// About What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number
 	About     *string   `json:"about,omitempty"`
 	ChannelId *string   `json:"channelId,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`

@@ -32,7 +32,7 @@ type Ways = {
 
 const mostAtOnce = 3;
 const mostAttempts = 3;
-const quiet = ["reply", "message", "run_accepted"]; // they reach the inbox only
+const quiet = ["reply", "message", "run_accepted", "ticket_finished"]; // they reach the inbox only
 
 /**
  * Decides what deserves a notification: every new item of the inbox, except replies in threads,

@@ -608,6 +608,7 @@ export function WorkspaceArea(props: Props) {
         path="inbox/done"
         element={
           <DoneInboxPage
+            live={live}
             base={base}
             workspaceId={workspace.id}
             accountId={accountId}

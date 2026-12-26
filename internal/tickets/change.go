@@ -197,6 +197,9 @@ func (s *Service) change(ctx context.Context, tx pgx.Tx, workspaceID, userID str
 		if err := inbox.Settle(ctx, tx, workspaceID, RunEnded, after.ProjectID+"/"+after.ID+"/", userID); err != nil {
 			return Ticket{}, err
 		}
+		if err := tellCreator(ctx, tx, workspaceID, userID, home, before, after); err != nil {
+			return Ticket{}, err
+		}
 	}
 	if err := tellAssignees(ctx, tx, workspaceID, userID, home, before, after); err != nil { // the last step, because of its locks
 		return Ticket{}, err
