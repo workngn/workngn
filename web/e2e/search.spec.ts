@@ -270,3 +270,173 @@ test("Back restores both groups and focuses the result that opened", async ({
   await expect(search.results).toHaveCount(50);
   await expect(search.tickets).toHaveCount(10);
 });
+
+test("each choice uses the words in view and Back skips the filters", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.sayAll(["Refund today", "Old invoice"]);
+  await ana.hasSentAll();
+  const search = searchOf(bo);
+  await search.find("invoice");
+  await expect(search.results).toContainText("Old invoice");
+  await search.words.fill("refund");
+  await search.writer.selectOption("Ana");
+  await expect(search.results).toContainText("Refund today");
+  await search.where.selectOption("#general");
+  await search.writer.selectOption("Bo");
+  await expect(
+    bo.page.getByText("Only messages and tickets by Bo, in #general."),
+  ).toBeVisible();
+  await bo.button("Search without filters").click();
+  await expect(search.results).toContainText("Refund today");
+  await expect(search.words).toHaveValue("refund");
+  await expect(search.where).toHaveValue("");
+  await search.writer.selectOption("Bo");
+  await expect(search.nothing).toBeVisible();
+  await bo.button("Clear filters").click();
+  await expect(search.results).toContainText("Refund today");
+  await bo.page.goBack();
+  await expect(search.words).toHaveValue("invoice");
+  await expect(search.results).toContainText("Old invoice");
+});
+
+test("narrow and clear with the keyboard, then start fresh from the menu", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("Refund today");
+  await ana.hasSentAll();
+  const search = searchOf(bo);
+  await search.find("refund");
+  await expect(search.results).toHaveCount(1);
+  await search.words.press("Tab");
+  await expect(search.writer).toBeFocused();
+  await bo.page.keyboard.press("b");
+  await expect(search.nothing).toBeVisible();
+  await expect(search.writer).toBeFocused();
+  await bo.button("Clear filters").press("Enter");
+  await expect(search.results).toHaveCount(1);
+  await expect(search.writer).toBeFocused();
+  await bo.page.keyboard.press("b");
+  await expect(search.nothing).toBeVisible();
+  await search.find("refund");
+  await expect(search.writer).toHaveValue("");
+  await expect(search.results).toHaveCount(1);
+});
+
+test("days wait for blur or Enter and a backwards range never searches", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("Refund today");
+  await ana.hasSentAll();
+  const search = searchOf(bo);
+  await search.find("refund");
+  await expect(search.results).toHaveCount(1);
+  const requests: string[] = [];
+  bo.page.on("request", (request) => {
+    if (request.url().endsWith("/search/messages"))
+      requests.push(request.url());
+  });
+  await search.lastDay.focus();
+  await search.lastDay.fill("2020-01-01");
+  expect(requests).toHaveLength(0);
+  await search.lastDay.blur();
+  await expect(search.nothing).toBeVisible();
+  const first = bo.page.getByLabel("First day", { exact: true });
+  await first.fill("2020-01-02");
+  await first.press("Enter");
+  await expect(
+    bo.page.getByText("First day must be on or before Last day."),
+  ).toBeVisible();
+  await expect(first).toBeFocused();
+  expect(requests).toHaveLength(1);
+  await first.fill("2020-01-01");
+  await first.press("Enter");
+  await expect(
+    bo.page.getByText("Only messages and tickets on 1 January 2020."),
+  ).toBeVisible();
+  await expect(first).toBeFocused();
+  expect(requests).toHaveLength(2);
+});
+
+test("two days typed right after each other both stay", async ({ open }) => {
+  const { bo } = await startTeam(open);
+  const search = searchOf(bo);
+  await search.find("refund");
+  await expect(search.nothing).toBeVisible();
+  const first = bo.page.getByLabel("First day", { exact: true });
+  // Some computers ask for the day first and others for the month, so both are the same number here.
+  await search.lastDay.focus();
+  await bo.page.keyboard.type("01012020");
+  await first.focus();
+  await bo.page.keyboard.type("05052020");
+  await expect(first).toHaveValue("2020-05-05");
+  await expect(search.lastDay).toHaveValue("2020-01-01");
+  await expect(
+    bo.page.getByText("First day must be on or before Last day."),
+  ).toBeVisible();
+});
+
+test("a late answer cannot replace a newer choice", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("Refund today");
+  await ana.hasSentAll();
+  const search = searchOf(bo);
+  await search.find("refund");
+  await expect(search.results).toHaveCount(1);
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await bo.page.route(
+    "**/search/messages",
+    async (route) => {
+      const response = await route.fetch();
+      await wait;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
+  const slow = bo.page.waitForRequest("**/search/messages");
+  await search.writer.selectOption("Ana");
+  const request = await slow;
+  await expect(search.results).toHaveCount(0);
+  await expect(bo.page.getByText("Searching…")).toBeVisible();
+  await search.writer.selectOption("Bo");
+  await expect(search.nothing).toBeVisible();
+  release();
+  await (await request.response())?.finished();
+  await expect(search.nothing).toBeVisible();
+  await expect(search.results).toHaveCount(0);
+});
+
+test("phone filters stay open and counts take focus to each group", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  await ana.say("Refund today");
+  await ana.hasSentAll();
+  await startProject(ana);
+  await title(ana).fill("Refund tomorrow");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Refund tomorrow")).toBeVisible();
+  const search = searchOf(bo);
+  await search.find("refund");
+  await expect(search.writer).toBeHidden();
+  await expect(search.go).toBeInViewport();
+  await bo.page.getByText("Filters", { exact: true }).click();
+  await search.writer.selectOption("Ana");
+  await expect(bo.page.getByText("Filters, 1 set")).toBeVisible();
+  await expect(search.writer).toBeVisible();
+  await bo.button("1 message").tap();
+  await expect(bo.heading("Messages")).toBeFocused();
+  await expect(bo.heading("Messages")).toBeInViewport();
+  await bo.button("1 ticket").press("Enter");
+  await expect(bo.heading("Tickets")).toBeFocused();
+  await bo.page.getByText("Filters, 1 set").click();
+  await bo.button("Clear filters").press("Enter");
+  await expect(search.writer).toBeFocused();
+  await expect(search.writer).toHaveValue("");
+});

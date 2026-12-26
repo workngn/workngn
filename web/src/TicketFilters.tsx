@@ -1,4 +1,10 @@
-import { useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Button, ChoiceField, Disclosure, TagChoice } from "./design";
 import type { TicketLabel } from "./labels";
@@ -59,9 +65,7 @@ type Props = {
  */
 export function TicketFilters(props: Props) {
   const { filter, onChange, tickets, shown, labels = [], withStatus } = props;
-  const narrow = useNarrow();
   const first = useRef<HTMLSelectElement>(null);
-  const disclosure = useRef<HTMLDetailsElement>(null);
   const people = assigneesOf(tickets);
   const { assignee } = filter;
   const isUnknown =
@@ -135,30 +139,14 @@ export function TicketFilters(props: Props) {
   );
   return (
     <section className="ticket-filters" aria-label="Filters">
-      {narrow ? (
-        <Disclosure
-          ref={disclosure}
-          name={set.length > 0 ? `Filters, ${set.length} set` : "Filters"}
-        >
-          <div className="ticket-filters-fields">{fields}</div>
-        </Disclosure>
-      ) : (
-        fields
-      )}
-      {isFiltered(filter) && (
-        <Button
-          kind="quiet"
-          onClick={(event) => {
-            onChange({ ...noFilter, sort: filter.sort });
-            if (event.detail === 0) {
-              if (disclosure.current) disclosure.current.open = true;
-              first.current?.focus();
-            }
-          }}
-        >
-          Clear filters
-        </Button>
-      )}
+      <FilterControls
+        first={first}
+        count={set.length}
+        className="ticket-filters-fields"
+        onClear={() => onChange({ ...noFilter, sort: filter.sort })}
+      >
+        {fields}
+      </FilterControls>
       <p className="ticket-filters-count" aria-live="polite">
         {isFiltered(filter)
           ? `${shown} of ${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"}`
@@ -174,3 +162,44 @@ const options = (words: Record<string, string>) =>
       {word}
     </option>
   ));
+
+/** On a phone the clear button stays within reach even when the fields are closed. */
+export function FilterControls(props: {
+  first: RefObject<HTMLSelectElement | null>;
+  count: number;
+  className: string;
+  onClear: () => void;
+  children: ReactNode;
+}) {
+  const { first, count, children } = props;
+  const narrow = useNarrow();
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  return (
+    <>
+      {narrow ? (
+        <Disclosure
+          ref={disclosure}
+          name={count > 0 ? `Filters, ${count} set` : "Filters"}
+        >
+          <div className={props.className}>{children}</div>
+        </Disclosure>
+      ) : (
+        children
+      )}
+      {count > 0 && (
+        <Button
+          kind="quiet"
+          onClick={(event) => {
+            props.onClear();
+            if (event.detail === 0) {
+              if (disclosure.current) disclosure.current.open = true;
+              first.current?.focus();
+            }
+          }}
+        >
+          Clear filters
+        </Button>
+      )}
+    </>
+  );
+}

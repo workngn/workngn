@@ -4,8 +4,10 @@ import {
   addTickets,
   aroundMatch,
   createSearch,
+  daysReversed,
   excerpt,
   type Found,
+  filterSentence,
   isEmpty,
   markMatches,
   mergeFound,
@@ -298,4 +300,37 @@ test("Back loads each search group to its own size and keeps partial results", a
     tickets(["4", "3", "2", "1"], true),
   );
   expect(await api.find(nothing)).toEqual(page([6, 5], true));
+});
+
+test("an empty search names only the filters in use", () => {
+  const people = [{ id: "1", name: "Bo" }];
+  const places = [{ id: "2", name: "#shop" }];
+  const words = readSearch({ words: "refund" });
+  const long = (day: number) =>
+    new Date(2026, 3, day).toLocaleDateString(undefined, { dateStyle: "long" });
+  expect(filterSentence(words, people, places)).toBe("");
+  expect(
+    filterSentence({ ...words, person: "1", channel: "2" }, people, places),
+  ).toBe("Only messages and tickets by Bo, in #shop.");
+  expect(
+    filterSentence(
+      { ...words, from: "2026-04-01", until: "2026-04-02" },
+      people,
+      places,
+    ),
+  ).toBe(`Only messages and tickets from ${long(1)} until ${long(2)}.`);
+  expect(
+    filterSentence(
+      { ...words, from: "2026-04-01", until: "2026-04-01" },
+      people,
+      places,
+    ),
+  ).toBe(`Only messages and tickets on ${long(1)}.`);
+});
+
+test("the first day can be the last day but cannot follow it", () => {
+  const first = readSearch({ from: "2026-03-01" });
+  expect(daysReversed(first)).toBe(false);
+  expect(daysReversed({ ...first, until: first.from })).toBe(false);
+  expect(daysReversed({ ...first, until: "2026-02-28" })).toBe(true);
 });

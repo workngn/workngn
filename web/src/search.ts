@@ -53,6 +53,37 @@ export function readSearch(kept: unknown): Search {
 export const isEmpty = (search: Search) =>
   Object.values(search).every((text) => text === "");
 
+export const daysReversed = ({ from, until }: Search) =>
+  !!until && from > until;
+
+type Named = { id: string; name: string };
+
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
+const dayName = (day: string) => {
+  const start = startOf(day);
+  return start ? dayFormat.format(start) : day;
+};
+
+/** Says what narrows the search, because a filter is easy to forget. */
+export function filterSentence(
+  { person, channel, from, until }: Search,
+  people: Named[],
+  places: Named[],
+) {
+  const writer = people.find((one) => one.id === person);
+  const place = places.find((one) => one.id === channel);
+  const parts = [
+    person && `by ${writer?.name ?? "someone no longer listed"}`,
+    channel && `in ${place?.name ?? "a place no longer listed"}`,
+    from && from === until
+      ? `on ${dayName(from)}`
+      : [from && `from ${dayName(from)}`, until && `until ${dayName(until)}`]
+          .filter(Boolean)
+          .join(" "),
+  ].filter(Boolean);
+  return parts.length ? `Only messages and tickets ${parts.join(", ")}.` : "";
+}
+
 /** When a day starts where the person is, or some days later. */
 function startOf(day: string, later = 0): Date | undefined {
   const [, year, month, date] = /^(\d{4})-(\d\d)-(\d\d)$/.exec(day) ?? [];

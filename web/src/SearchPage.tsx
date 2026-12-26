@@ -1,6 +1,6 @@
 import {
-  type FormEvent,
   Fragment,
+  type Ref,
   useCallback,
   useEffect,
   useMemo,
@@ -41,8 +41,10 @@ import {
   addTickets,
   aroundMatch,
   createSearch,
+  daysReversed,
   excerpt,
   type Found,
+  filterSentence,
   isEmpty,
   type MessageSearch,
   markMatches,
@@ -57,6 +59,7 @@ import {
   updateFound,
 } from "./search";
 import { sentWhen } from "./sentWhen";
+import { FilterControls } from "./TicketFilters";
 import { addressOf, nameOf, StatusLabel } from "./TicketPages";
 import type { Ticket } from "./tickets";
 import { titleOf } from "./ticketWords";
@@ -76,7 +79,7 @@ export function SearchField(props: Owner & { base: string }) {
         className="side-search"
         onSubmit={(event) => {
           event.preventDefault();
-          open(readForm(event));
+          open(readForm(event.currentTarget));
         }}
       >
         <Field
@@ -99,7 +102,7 @@ export function SearchField(props: Owner & { base: string }) {
  * its history, where the next person could read them.
  */
 function useSearch({ base, accountId, workspaceId }: Owner & { base: string }) {
-  const { state } = useLocation();
+  const { state, pathname } = useLocation();
   const navigate = useNavigate();
   const id = state?.search;
   const search = useMemo<Search>(
@@ -108,6 +111,7 @@ function useSearch({ base, accountId, workspaceId }: Owner & { base: string }) {
   );
   const open = (next: Search) =>
     navigate(`${base}/search`, {
+      replace: pathname === `${base}/search` && next.words === search.words,
       state: { search: remembered.savePage({ accountId, workspaceId }, next) },
     });
   return [search, open] as const;
@@ -132,8 +136,8 @@ function useFields(search: Search) {
   return form;
 }
 
-function readForm(event: FormEvent<HTMLFormElement>): Search {
-  return readSearch(Object.fromEntries(new FormData(event.currentTarget)));
+function readForm(form: HTMLFormElement): Search {
+  return readSearch(Object.fromEntries(new FormData(form)));
 }
 
 type Props = {
@@ -158,6 +162,26 @@ export function SearchPage(props: Props) {
   const [search, open] = useSearch(props);
   const { key } = useLocation();
   const form = useFields(search);
+  const first = useRef<HTMLSelectElement>(null);
+  // A date may be complete before the person leaves the field.
+  const [draft, setDraft] = useState<{ key: string; fields: Search }>();
+  if (draft && draft.key !== key) setDraft(undefined);
+  const fields = draft?.key === key ? draft.fields : search;
+  const count = [
+    fields.person,
+    fields.channel,
+    fields.from,
+    fields.until,
+  ].filter(Boolean).length;
+  const reversed = daysReversed(fields);
+  function submit(node: HTMLFormElement) {
+    const next = readForm(node);
+    setDraft({ key, fields: next });
+    if (node.checkValidity() && !daysReversed(next)) open(next);
+  }
+  function clear() {
+    if (form.current) open(readSearch({ words: readForm(form.current).words }));
+  }
   const [people, , reloadPeople] = useAnswer<MemberList>(
     props.members.list,
     isMemberProblem,
@@ -193,7 +217,7 @@ export function SearchPage(props: Props) {
         className="search-form"
         onSubmit={(event) => {
           event.preventDefault();
-          open(readForm(event));
+          submit(event.currentTarget);
         }}
       >
         <Field
@@ -207,41 +231,78 @@ export function SearchPage(props: Props) {
           defaultValue={search.words}
         />
         <div className="search-more">
-          <Choice
-            label="Written by"
-            name="person"
-            all="Anyone"
-            chosen={search.person}
-            choices={people?.ok ? people.members : []}
-          />
-          <Choice
-            label="Where"
-            name="channel"
-            all="Everywhere"
-            chosen={search.channel}
-            choices={places}
-          />
-          <Field
-            label="First day"
-            type="date"
-            name="from"
-            defaultValue={search.from}
-          />
-          <Field
-            label="Last day"
-            type="date"
-            name="until"
-            defaultValue={search.until}
-          />
+          <FilterControls
+            first={first}
+            count={count}
+            className="search-more"
+            onClear={clear}
+          >
+            <Choice
+              ref={first}
+              label="Written by"
+              name="person"
+              all="Anyone"
+              chosen={fields.person}
+              choices={people?.ok ? people.members : []}
+            />
+            <Choice
+              label="Where"
+              name="channel"
+              all="Everywhere"
+              chosen={fields.channel}
+              choices={places}
+            />
+            {(["from", "until"] as const).map((name) => (
+              <Field
+                key={name}
+                label={name === "from" ? "First day" : "Last day"}
+                type="date"
+                name={name}
+                defaultValue={fields[name]}
+                problem={
+                  name === "until" && reversed
+                    ? "First day must be on or before Last day."
+                    : undefined
+                }
+                onChange={({ currentTarget }) => {
+                  if (currentTarget.form)
+                    setDraft({ key, fields: readForm(currentTarget.form) });
+                }}
+                onBlur={({ currentTarget }) => {
+                  if (
+                    currentTarget.form &&
+                    currentTarget.value !== search[name]
+                  )
+                    submit(currentTarget.form);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && event.currentTarget.form) {
+                    event.preventDefault();
+                    submit(event.currentTarget.form);
+                  }
+                }}
+              />
+            ))}
+          </FilterControls>
         </div>
         <Button kind="main" type="submit">
           Search
         </Button>
       </form>
-      {!isEmpty(search) && (
+      {!isEmpty(search) && !daysReversed(search) && (
         <Results
           key={key}
           {...props}
+          reversed={reversed}
+          filters={filterSentence(
+            search,
+            people?.ok ? people.members : [],
+            places,
+          )}
+          onClear={() => {
+            clear();
+            form.current?.querySelector("input")?.focus();
+          }}
           api={api}
           search={search}
           people={people && (people.ok ? people.members : [])}
@@ -252,6 +313,7 @@ export function SearchPage(props: Props) {
 }
 
 function Choice(props: {
+  ref?: Ref<HTMLSelectElement>;
   label: string;
   name: string;
   all: string;
@@ -261,17 +323,13 @@ function Choice(props: {
   const { chosen, choices } = props;
   // The list may still be loading, or no longer have what the address says.
   const known = !chosen || choices.some(({ id }) => id === chosen);
-  const field = useRef<HTMLSelectElement>(null);
-  // Once it has arrived, the option is another one, and the browser forgets what was chosen.
-  useEffect(() => {
-    if (known && chosen && field.current) field.current.value = chosen;
-  }, [known, chosen]);
   return (
     <ChoiceField
-      ref={field}
+      ref={props.ref}
       label={props.label}
       name={props.name}
-      defaultValue={chosen}
+      value={chosen}
+      onChange={(event) => event.currentTarget.form?.requestSubmit()}
     >
       <option value="">{props.all}</option>
       {!known && (
@@ -293,7 +351,14 @@ const isProblem = (view: SearchView | TicketsView) => !view.ok;
 type ResultProps = Props & { api: MessageSearch; search: Search };
 
 /** Groups, because places, tickets and messages look different. It waits for all, so nothing moves later. */
-function Results(props: ResultProps & { people: Person[] | undefined }) {
+function Results(
+  props: ResultProps & {
+    people: Person[] | undefined;
+    reversed: boolean;
+    filters: string;
+    onClear: () => void;
+  },
+) {
   const { api, search, live } = props;
   const [place, keep] = useListPlace(props);
   const initial = useRef(place);
@@ -333,16 +398,23 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
   const [last] = useState(() =>
     lastPlaces.of(props.accountId, props.workspaceId),
   );
+  if (props.reversed) return null;
   const places =
     people && Object.values(others).every((text) => text === "")
       ? findPlaces(placesOf({ ...props, people, workspaces: [] }), words, last)
       : [];
-  const counts = [
-    countOf(places, false, "place"),
-    tickets?.ok && countOf(tickets.tickets, tickets.earlier, "ticket"),
-    found?.ok && countOf(found.results, found.earlier, "message"),
-  ].filter(Boolean);
-  const empty = found?.ok && tickets?.ok && counts.length === 0;
+  const placeCount = countOf(places, false, "place");
+  const ticketCount =
+    tickets?.ok && countOf(tickets.tickets, tickets.earlier, "ticket");
+  const messageCount =
+    found?.ok && countOf(found.results, found.earlier, "message");
+  const empty =
+    found?.ok && tickets?.ok && !placeCount && !ticketCount && !messageCount;
+  function jump(id: string) {
+    const heading = document.getElementById(id);
+    focusOn(heading);
+    heading?.scrollIntoView({ block: "start" });
+  }
   return (
     <section
       aria-label="Results"
@@ -353,10 +425,22 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
       })}
     >
       <p role="status" className="quiet">
-        {empty ? (
+        {ready && empty ? (
           <span className="w-hidden-text">Nothing fits</span>
         ) : ready ? (
-          counts.join(", ")
+          ticketCount && messageCount ? (
+            <>
+              {placeCount && `${placeCount}, `}
+              <Button kind="quiet" onClick={() => jump("search-tickets")}>
+                {ticketCount}
+              </Button>{" "}
+              <Button kind="quiet" onClick={() => jump("search-messages")}>
+                {messageCount}
+              </Button>
+            </>
+          ) : (
+            [placeCount, ticketCount, messageCount].filter(Boolean).join(", ")
+          )
         ) : (
           "Searching…"
         )}
@@ -379,9 +463,20 @@ function Results(props: ResultProps & { people: Person[] | undefined }) {
             }
           />
           {empty && (
-            <EmptyState title="Nothing fits" level={2} align="left">
-              Try fewer words, only the beginning of a word, or more days. You
-              only find what you can see.
+            <EmptyState
+              title="Nothing fits"
+              level={2}
+              align="left"
+              action={
+                props.filters && (
+                  <Button onClick={props.onClear}>
+                    Search without filters
+                  </Button>
+                )
+              }
+            >
+              {props.filters ||
+                "Try fewer words, only the beginning of a word, or more days. You only find what you can see."}
             </EmptyState>
           )}
         </>
@@ -486,7 +581,7 @@ function TicketGroup(
   if (view.tickets.length === 0) return null;
   return (
     <div className="search-group">
-      <h2>Tickets</h2>
+      <h2 id="search-tickets">Tickets</h2>
       <Card>
         <ul aria-label="Tickets">
           {view.tickets.map((ticket) => (
@@ -548,7 +643,7 @@ function MessageGroup(
   if (view.results.length === 0) return null;
   return (
     <div className="search-group">
-      <h2>Messages</h2>
+      <h2 id="search-messages">Messages</h2>
       <InboxList name="Messages">
         {view.results.map((one) => (
           <Row key={one.message.id} {...props} found={one} />
