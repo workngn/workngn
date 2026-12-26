@@ -10,7 +10,7 @@ work=$(mktemp -d)
 mkdir "$work/look"
 trap '[ -z "$(ls -A "$work/look")" ] || hdiutil detach -quiet "$work/look"; rm -rf "$work"' EXIT
 mkdir -p "$work/release/bundle/macos" "$to"
-hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/look" "$file"
+hdiutil attach -nobrowse -readonly -mountpoint "$work/look" "$file" >/dev/null
 # Which of the three apps it is. installer.sh refuses one whose identifier doesn't fit its name.
 title=$(basename "$work"/look/*.app .app)
 case $title in
@@ -21,7 +21,7 @@ Workngn) end= ;;
 esac
 app=$work/release/bundle/macos/$title.app
 ditto "$work/look/$title.app" "$app"
-hdiutil detach -quiet "$work/look"
+hdiutil detach "$work/look" >/dev/null
 
 [ "$name" = - ] && moment=--timestamp=none || moment=--timestamp
 # The parts first, then the whole. "runtime" is what Apple asks for: no other code can be loaded into the app.
