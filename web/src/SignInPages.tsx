@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { BrandSide } from "./BrandSide";
 import { Button, Field, Note } from "./design";
@@ -32,14 +32,19 @@ export function SignIn({ session, onDone, notice }: Props) {
         </>
       }
     >
-      <Email />
-      <Field
-        label="Password"
-        name="password"
-        type="password"
-        autoComplete="current-password"
-        required
-      />
+      {(problemId) => (
+        <>
+          <Email problemId={problemId} />
+          <Field
+            problemId={problemId}
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            required
+          />
+        </>
+      )}
     </EntranceForm>
   );
 }
@@ -147,9 +152,10 @@ export function NewPassword({ label }: { label: string }) {
   );
 }
 
-export function Email() {
+export function Email({ problemId }: { problemId?: string }) {
   return (
     <Field
+      problemId={problemId}
       label="Email"
       name="email"
       type="email"
@@ -170,21 +176,28 @@ type FormProps<Success> = {
   ) => Promise<Success | { ok: false; message: string }>;
   onDone: (result: Success) => void;
   other: ReactNode;
-  children: ReactNode;
+  children: ReactNode | ((problemId?: string) => ReactNode);
 };
 
 /** A form for people who aren't signed in, with its messages. */
 export function EntranceForm<Success extends { ok: true }>(
   props: FormProps<Success>,
 ) {
+  const problemId = useId();
   const { busy, problem, submit } = useSubmit(props.send, props.onDone);
 
   return (
     <Entrance title={props.title}>
       {props.notice}
       <form onSubmit={submit}>
-        {props.children}
-        {problem && <Note kind="problem">{problem}</Note>}
+        {typeof props.children === "function"
+          ? props.children(problem ? problemId : undefined)
+          : props.children}
+        {problem && (
+          <Note id={problemId} kind="problem">
+            {problem}
+          </Note>
+        )}
         <Button type="submit" kind={props.kind ?? "main"} aria-disabled={busy}>
           {busy ? props.busyButton : props.button}
         </Button>

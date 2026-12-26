@@ -480,6 +480,7 @@ function Cards(props: CardsProps) {
             const isAdding = adding.has(status) && !readOnly;
             return (
               <BoardColumn
+                level={2}
                 key={status}
                 name={word}
                 count={all[status].length}

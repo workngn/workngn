@@ -37,6 +37,7 @@ export function Board(props: { name: string; children: ReactNode }) {
  * that loads older ones. "target" marks it while a card is held over it.
  */
 export function BoardColumn(props: {
+  level?: 2 | 3;
   name: string;
   count: number;
   /** What an empty column says. */
@@ -49,6 +50,7 @@ export function BoardColumn(props: {
   children?: ReactNode;
 }) {
   const id = useId();
+  const Heading = `h${props.level ?? 3}` as const;
   return (
     <section
       className={join(
@@ -59,9 +61,9 @@ export function BoardColumn(props: {
       aria-labelledby={id}
     >
       <div className="w-column-head">
-        <h3 className="w-column-name" id={id}>
+        <Heading className="w-column-name" id={id}>
           {props.name}
-        </h3>
+        </Heading>
         <span className="w-column-count">
           {props.count}
           <span className="w-hidden-text">
