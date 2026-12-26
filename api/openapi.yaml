@@ -5689,6 +5689,53 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+      - name: agentId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    delete:
+      operationId: takeInstructionsOut
+      summary: Delete your agent's instructions from all its earlier runs, for example because of a password. The agent keeps those of today
+      responses:
+        "204":
+          description: They are deleted, and don't come back. Each run says who did it and when
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: It is someone else's agent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: There is no such agent, or you don't belong to the workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "409":
+          description: A run of this agent waits, works or needs someone (`agent_busy`)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive:
     parameters:
       - name: workspaceId
@@ -10414,9 +10461,18 @@ components:
         text:
           type: string
         gone:
-          description: What happened to the original later, so that the text is empty here. Missing if nothing did
+          description: >
+            Why the text is empty here. The original was changed or deleted later, or the agent's owner took its
+            instructions out of its earlier runs. Missing if nothing happened
           type: string
-          enum: [changed, deleted]
+          enum: [changed, deleted, taken_out]
+        goneBy:
+          description: Who took the instructions out, by their name at that time
+          type: string
+        goneAt:
+          description: When they did
+          type: string
+          format: date-time
         file:
           description: The file of a comment on a line, with the next three. Or the name of the project's file
           type: string

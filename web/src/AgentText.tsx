@@ -40,7 +40,9 @@ export function AgentTextView({ text, tool = "claude", asked }: Props) {
             part.gone &&
             (part.kind === "linked"
               ? "This ticket has changed since, or not everyone here can see it any more, so it isn't shown here."
-              : `${removedNames[part.kind]} was ${part.gone} later, so it isn't shown here.`)
+              : part.gone === "taken_out"
+                ? takenOutWords(part.goneBy, part.goneAt)
+                : `${removedNames[part.kind]} was ${part.gone} later, so it isn't shown here.`)
           }
         >
           {part.quote && `“${showHidden(part.quote)}”\n`}
@@ -93,12 +95,17 @@ export function AgentTextView({ text, tool = "claude", asked }: Props) {
         </p>
       )}
       <p>
-        Workngn adds a few rules, such as working only in the project's folder.
+        Workngn adds a few rules, such as working only in the project's folder.{" "}
         {toolNames[tool]} also adds its own instructions, which we can't show.
       </p>
     </>
   );
 }
+
+const dayFormat = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
+
+const takenOutWords = (by = "The agent's owner", at?: string) =>
+  `${by} took this text out of earlier runs${at ? ` on ${dayFormat.format(new Date(at))}` : ""}. It was deleted.`;
 
 /** Which file or which ticket it was. */
 function partDetail({ kind, file, ticket, link }: Part): string {

@@ -87,6 +87,7 @@ var changes = map[string]struct {
 	"POST /api/v1/workspaces/{workspaceId}/computers/{computerId}/check":                                  {"", false},
 	"POST /api/v1/workspaces/{workspaceId}/agents":                                                        {`{"id":"` + unknownID + `","name":"New","instructions":"","computerId":"{myComputerId}"}`, false},
 	"PATCH /api/v1/workspaces/{workspaceId}/agents/{agentId}":                                             {`{"instructions":{"from":"","to":"late"}}`, false},
+	"DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions":                       {"", false},
 	"PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive":                                       {"", false},
 	"DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive":                                    {"", false},
 	"PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}":                              {"", false},
@@ -255,7 +256,7 @@ func TestEveryChangeChecksAgain(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if strings.Contains(request, "/comments") {
+			if strings.Contains(request, "/comments") || strings.HasSuffix(request, "/earlier-instructions") {
 				if _, err := bo.pool.Exec(t.Context(), "UPDATE runs SET state = 'finished', told = 'finished', ended_at = now()"); err != nil {
 					t.Fatal(err)
 				}

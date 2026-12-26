@@ -533,6 +533,7 @@ function SentText({ run, api, live, home }: SentProps) {
             "deleted",
             "tickets",
             "channels",
+            "agents", // its owner can take the instructions out
             "reload",
           ].includes(news.kind)
         )

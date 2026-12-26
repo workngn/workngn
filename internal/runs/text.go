@@ -25,13 +25,15 @@ type Part struct {
 	Author    string        // of a message
 	SentAt    *time.Time    // of a message
 	Text      string
-	Original  string // the MD5 of the original. It only notices changes, so MD5 is good enough
-	ChosenBy  string // who used someone else's reply as an answer
-	Question  int    // which one it answers, or 0
-	LinkedID  string // of a linked ticket, with the next one
-	Ticket    string // its name, such as APP-12
-	About     string // what the linked ticket is to this one, or the name of the project's file
-	Gone      string // "changed" or "deleted" if that happened to the original since. Then the text isn't here any more
+	Original  string     // the MD5 of the original. It only notices changes, so MD5 is good enough
+	ChosenBy  string     // who used someone else's reply as an answer
+	Question  int        // which one it answers, or 0
+	LinkedID  string     // of a linked ticket, with the next one
+	Ticket    string     // its name, such as APP-12
+	About     string     // what the linked ticket is to this one, or the name of the project's file
+	Gone      string     // "changed" or "deleted" if that happened to the original since, or "taken_out". Then the text isn't here any more
+	GoneBy    string     // who took it out, by their name at that time
+	GoneAt    *time.Time // and when
 }
 
 // Text is everything that an agent gets from us. The rules that the runner adds are the same for all.
@@ -158,7 +160,7 @@ func (t Text) save(ctx context.Context, tx pgx.Tx, workspaceID, runID string) er
 }
 
 // changed is true for a part of a run whose original isn't the same any more. The agent's instructions
-// belong to its owner, and changing them later is no reason to hide or to wait. A linked ticket also counts
+// belong to its owner, and changing them later is no reason to hide or to wait. See TakeInstructionsOut for that. A linked ticket also counts
 // as changed once somebody here can't see it any more.
 const changed = `(p.gone OR ` + originalChanged + `)`
 
@@ -183,7 +185,7 @@ const textChanged = `EXISTS (SELECT 1 FROM run_parts AS p WHERE p.run_id = runs.
 	AND ((runs.state = 'waiting' AND p.gone) OR ` + originalChanged + `))`
 
 // goneHow says what happened to the original of such a part.
-const goneHow = `CASE WHEN NOT ` + changed + ` THEN '' WHEN p.message_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM messages AS m
+const goneHow = `CASE WHEN NOT ` + changed + ` THEN '' WHEN p.taken_out_at IS NOT NULL THEN 'taken_out' WHEN p.message_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM messages AS m
 	WHERE m.workspace_id = runs.workspace_id AND m.id = p.message_id AND m.deleted_at IS NULL)
 	OR p.kind = 'comment' AND NOT EXISTS (SELECT 1 FROM run_comments AS c WHERE c.id = p.comment_id) THEN 'deleted' ELSE 'changed' END`
 
@@ -193,10 +195,10 @@ func readText(ctx context.Context, db querier, runID string) (text Text, err err
 		SELECT p.kind, coalesce(p.message_id::text, ''), p.author, p.sent_at, CASE WHEN `+changed+` THEN '' ELSE p.text END, p.original, `+goneHow+`, p.chosen_by, coalesce(p.question, 0), runs.left_out,
 			coalesce(p.comment_id::text, ''), CASE WHEN NOT `+changed+` THEN p.place END,
 			CASE WHEN `+changed+` THEN '' ELSE p.about END, CASE WHEN p.kind <> 'linked' OR `+changed+` THEN '' ELSE coalesce((SELECT pr.prefix || '-' || o.number
-				FROM tickets AS o JOIN projects AS pr ON pr.id = o.project_id WHERE o.id = p.linked_id), '') END
+				FROM tickets AS o JOIN projects AS pr ON pr.id = o.project_id WHERE o.id = p.linked_id), '') END, p.taken_out_by, p.taken_out_at
 		FROM run_parts AS p JOIN runs ON runs.id = p.run_id WHERE p.run_id = $1 AND (p.kind <> 'sent' OR p.heard_at IS NOT NULL) ORDER BY p.kind <> 'instructions', p.kind <> 'project', p.number`, runID) // CollectRows reports the error
 	text.Parts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (p Part, err error) {
-		err = row.Scan(&p.Kind, &p.MessageID, &p.Author, &p.SentAt, &p.Text, &p.Original, &p.Gone, &p.ChosenBy, &p.Question, &text.LeftOut, &p.CommentID, &p.Place, &p.About, &p.Ticket)
+		err = row.Scan(&p.Kind, &p.MessageID, &p.Author, &p.SentAt, &p.Text, &p.Original, &p.Gone, &p.ChosenBy, &p.Question, &text.LeftOut, &p.CommentID, &p.Place, &p.About, &p.Ticket, &p.GoneBy, &p.GoneAt)
 		return p, err
 	})
 	if err != nil {

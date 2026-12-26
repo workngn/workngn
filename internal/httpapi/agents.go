@@ -1,10 +1,12 @@
 package httpapi
 
 import (
+	"errors"
 	"net/http"
 
 	"workbench/internal/agents"
 	"workbench/internal/api"
+	"workbench/internal/runs"
 )
 
 // Every request here runs after the access check. An agent itself never sends one.
@@ -58,6 +60,23 @@ func (s server) ArchiveAgent(w http.ResponseWriter, r *http.Request, _, agentID 
 func (s server) RestoreAgent(w http.ResponseWriter, r *http.Request, _, agentID string) {
 	restored, err := s.agents.Restore(r.Context(), workspaceOf(r).ID, accountOf(r).ID, agentID)
 	writeAgent(w, http.StatusOK, restored, err)
+}
+
+// TakeInstructionsOut deletes the instructions of the person's agent from its earlier runs.
+func (s server) TakeInstructionsOut(w http.ResponseWriter, r *http.Request, _, agentID string) {
+	err := s.runs.TakeInstructionsOut(r.Context(), workspaceOf(r).ID, accountOf(r).ID, agentID)
+	switch {
+	case errors.Is(err, runs.ErrNotFound):
+		writeProblem(w, agents.ErrNotFound)
+	case errors.Is(err, runs.ErrNotYours):
+		writeProblem(w, agents.ErrNotYours)
+	case errors.Is(err, runs.ErrAgentHasRun):
+		writeJSON(w, http.StatusConflict, api.Problem{Code: api.AgentBusy, Message: "This agent has a run that isn't over and still needs its instructions. Stop the run or let it finish, and then try again."})
+	case err != nil:
+		writeProblem(w, err)
+	default:
+		w.WriteHeader(http.StatusNoContent)
+	}
 }
 
 // ShareAgent lets another member use the person's agent.

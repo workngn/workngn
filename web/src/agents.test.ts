@@ -33,7 +33,9 @@ const details = { id: "7", name: "Claude", instructions: "", computerId: "c" };
 /** Pretends to be the server: always gives the same reply, and remembers the request. */
 function setup(status: number, body?: unknown) {
   const fetchFn = vi.fn(async (_request: Request) =>
-    Response.json(body ?? null, { status }),
+    status === 204
+      ? new Response(null, { status })
+      : Response.json(body ?? null, { status }),
   );
   const onSignedOut = vi.fn();
   const api = createAgents(
@@ -82,6 +84,17 @@ test("every change brings back the agent as it is now", async () => {
   const unshare = setup(200, claude);
   expect(await unshare.api.unshare("7", "bo-1")).toEqual(good);
   expect(await unshare.sent()).toBe(`DELETE ${all}/7/users/bo-1 `);
+});
+
+test("taking the instructions out of earlier runs brings nothing back", async () => {
+  const took = setup(204);
+  expect(await took.api.takeInstructionsOut("7")).toEqual({ ok: true });
+  expect(await took.sent()).toBe(`DELETE ${all}/7/earlier-instructions `);
+  const refusal = { code: "agent_busy", message: "It has a run." };
+  expect(await setup(409, refusal).api.takeInstructionsOut("7")).toEqual({
+    ok: false,
+    message: refusal.message,
+  });
 });
 
 test("a refusal or wrong data never looks like success", async () => {

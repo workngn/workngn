@@ -70,6 +70,20 @@ export function createAgents(
       changed(client.PUT(`${one}/archive`, at(agentId))),
     restore: (agentId: string) =>
       changed(client.DELETE(`${one}/archive`, at(agentId))),
+    /** Deletes the instructions from all earlier runs. The agent keeps those of today. */
+    async takeInstructionsOut(
+      agentId: string,
+    ): Promise<{ ok: true } | Failure> {
+      try {
+        const { error, response } = await client.DELETE(
+          `${one}/earlier-instructions`,
+          at(agentId),
+        );
+        return response.ok ? { ok: true } : failure(error);
+      } catch {
+        return failure();
+      }
+    },
     share: (agentId: string, personId: string) =>
       changed(client.PUT(user, about(agentId, personId))),
     unshare: (agentId: string, personId: string) =>

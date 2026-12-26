@@ -23,6 +23,10 @@ export function archiveAgent(name: string) {
   return `Archive ${name}? Active and queued runs stop, and the agent takes no new work. You can restore it later.`;
 }
 
+export function takeInstructionsOut(name: string) {
+  return `Take the instructions of ${name} out of all its earlier runs? They're deleted there for everyone, and can't come back.`;
+}
+
 export function disconnectComputer(name: string, owner?: string) {
   return `Disconnect ${name}? ${owner ? `It belongs to ${owner}. ` : ""}It can only come back with a new code. Runs on ${name} stop and its folder approvals end.`;
 }

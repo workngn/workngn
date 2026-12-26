@@ -154,6 +154,9 @@ func agentText(text runs.Text) api.AgentText {
 		if part.Gone != "" {
 			gone := api.AgentTextPartGone(part.Gone)
 			one.Gone = &gone
+			if part.GoneAt != nil {
+				one.GoneBy, one.GoneAt = &part.GoneBy, part.GoneAt
+			}
 		}
 		if part.Author != "" {
 			one.Author = &part.Author

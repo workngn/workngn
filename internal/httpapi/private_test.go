@@ -42,6 +42,7 @@ var notAboutAChannel = map[string]bool{
 	"POST /api/v1/workspaces/{workspaceId}/agents":                                     true,
 	"PATCH /api/v1/workspaces/{workspaceId}/agents/{agentId}":                          true,
 	"PUT /api/v1/workspaces/{workspaceId}/notifications":                               true,
+	"DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions":    true,
 	"PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive":                    true,
 	"DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive":                 true,
 	"PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}":           true,
