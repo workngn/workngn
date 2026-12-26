@@ -195,8 +195,8 @@ function words(part: Inline): string {
 /** Whether an item is on the page with this path, so that the person sees it there. */
 export function isAt(path: string, base: string, item: InboxItem): boolean {
   const { channelId, message } = item;
-  if (path === `${base}/inbox` || path === `${base}/${placeOf(item)}`)
-    return true;
+  const [page] = placeOf(item)?.split("#") ?? []; // a run is a part of its ticket's page
+  if (path === `${base}/inbox` || path === `${base}/${page}`) return true;
   if (!channelId || !message) return false;
   const channel = `${base}/c/${channelId}`;
   if (message.threadId && !message.alsoInChannel)
