@@ -236,9 +236,14 @@ function SummaryBox({ help, view, id, what, words, onJump, quiet }: Props) {
       <p role="status" className={waiting ? undefined : "for-readers"}>
         {waiting
           ? `${waiting.service} is reading ${waiting.messages}. This can take up to 2 minutes.`
-          : summary && "The summary is ready."}
+          : summary && !problem && "The summary is ready."}
       </p>
-      {problem && <Note kind="problem">{problem}</Note>}
+      {problem && (
+        <Note kind="problem">
+          {problem}
+          {summary && " You still have the summary from before."}
+        </Note>
+      )}
       {asking && (
         <EscapeStaysHere>
           <Question
