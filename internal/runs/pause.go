@@ -284,9 +284,9 @@ func (s *Service) Answer(ctx context.Context, workspaceID, personID, runID strin
 			return err
 		}
 		_, err = tx.Exec(ctx, `
-			INSERT INTO run_parts (workspace_id, run_id, number, kind, message_id, author, sent_at, text, original, question, chosen_by)
-			SELECT $1, $2, coalesce(max(number), 0) + 1, 'answer', NULLIF($3, '')::uuid, $4, clock_timestamp(), $5, $6, $7, $8 FROM run_parts WHERE run_id = $2`,
-			workspaceID, run.ID, part.MessageID, part.Author, part.Text, part.Original, reply.Question, part.ChosenBy)
+			INSERT INTO run_parts (workspace_id, run_id, number, kind, message_id, author, sent_at, text, original, question, chosen_by, answered_by)
+			SELECT $1, $2, coalesce(max(number), 0) + 1, 'answer', NULLIF($3, '')::uuid, $4, clock_timestamp(), $5, $6, $7, $8, $9 FROM run_parts WHERE run_id = $2`,
+			workspaceID, run.ID, part.MessageID, part.Author, part.Text, part.Original, reply.Question, part.ChosenBy, personID)
 		if err != nil {
 			return err
 		}
@@ -301,15 +301,17 @@ func (s *Service) Answer(ctx context.Context, workspaceID, personID, runID strin
 	return nil
 }
 
-// same says nothing if this is the answer that is there already, for example because the first reply got
-// lost on its way to the page.
+// same says nothing if this is the answer that is there already, from the same person, for example because
+// the first reply got lost on its way to the page. Names don't count: two people can have the same one, and one
+// person can change theirs. An answer from before migration 00077 doesn't say whose it is. Then everybody reads
+// the name that was saved with it, also the person themself, because that is true in any case.
 func (s *Service) same(ctx context.Context, tx pgx.Tx, run Run, personID string, reply Reply) error {
 	sum := md5.Sum([]byte(reply.Text))
 	var by string
 	var again bool
 	err := tx.QueryRow(ctx, `
 		SELECT coalesce(NULLIF(p.chosen_by, ''), p.author), p.original = $3 AND coalesce(p.message_id::text, '') = lower($4)
-			AND coalesce(NULLIF(p.chosen_by, ''), p.author) = (SELECT name FROM users WHERE id = $5)
+			AND p.answered_by IS NOT DISTINCT FROM $5::uuid
 		FROM run_parts AS p WHERE p.run_id = $1 AND p.kind = 'answer' AND p.question = $2`,
 		run.ID, reply.Question, hex.EncodeToString(sum[:]), reply.MessageID, personID).Scan(&by, &again)
 	if err != nil || again {
