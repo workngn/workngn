@@ -133,11 +133,15 @@ func (s *Service) mailOldAddress(old string) {
 	ctx, cancel := context.WithTimeout(s.mailContext, s.mailWait)
 	defer cancel()
 	err := s.keepTrying(ctx, func(ctx context.Context) error {
-		return s.mail.Send(ctx, old, "Your Workngn email address was changed", fmt.Sprintf(`The email address of your Workngn account was changed. This address doesn't open the account any more:
+		return s.mail.Send(ctx, old, "Your Workngn email address was changed", fmt.Sprintf(`Your Workngn email address changed on this server:
 
 %s
 
-If you changed it, there is nothing to do. If you didn't, tell the person who runs this server at once. They can help you to get your account back.
+You can no longer sign in with this address.
+If you made the change, there's nothing to do.
+
+If you didn't, tell the person who runs this server at once.
+They can help you get your account back.
 `, s.publicURL))
 	})
 	if err != nil {

@@ -19,6 +19,8 @@ type Server struct {
 	Certificate *tls.Certificate  // offers encryption with this certificate
 	FromStart   bool              // encrypts from the first byte, as on port 465
 	Password    string            // refuses every other password, if set
+	SilentText  bool              // never answers the text
+	DropInText  bool              // hangs up after the first line of the text
 	SilentQuit  bool              // never answers QUIT
 	Down        int               // hangs up on this many visitors before it works
 	DropAfter   int               // keeps this many emails, but hangs up instead of saying so
@@ -144,13 +146,21 @@ func (s *Server) talk(conn net.Conn) {
 			say("250 ok")
 		case "DATA":
 			say("354 go on")
+			if s.DropInText {
+				lines.ReadLine()
+				return
+			}
 			text, err := lines.ReadDotBytes()
 			if err != nil {
 				return
 			}
 			mail.Text = string(text)
+			if s.SilentText {
+				lines.ReadLine() // returns when the visitor leaves
+				return
+			}
 			if answer := s.Refuse["text"]; answer != "" {
-				say(answer + " " + mail.Text[strings.LastIndex(mail.Text, "https"):])
+				say(answer + " " + mail.Text[max(0, strings.LastIndex(mail.Text, "https")):])
 				continue
 			}
 			s.mails <- mail
