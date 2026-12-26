@@ -30,7 +30,7 @@ If the page says that a `SECRETS_KEY` is missing, the person who runs the server
 
 ## Summarize a thread or new messages
 
-- **A thread:** open it in a channel and choose "Summarize". The thread needs at least one reply.
+- **A thread:** open it in a channel and choose the button that begins with "Summarize with". The thread needs at least one reply.
 - **A channel:** when at least five messages are new, choose "Summarize new messages".
 
 The page asks first, and names the company. Your yes also counts for other threads, until you reload the page or an owner chooses another service. For new messages in channels, the page asks once more, and that yes counts in the same way. The summary says what it's about, what was decided and what is still open. Each point leads to its messages. Only you can see the summary, and it can be wrong, so check what matters. If the text is too long, the summary covers the newest messages and says how many. In a thread it also includes the first message unless it was deleted or was a notice.

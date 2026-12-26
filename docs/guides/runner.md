@@ -18,9 +18,10 @@ go build -o bin/workbench-runner ./cmd/runner
 ```
 
 Every command then starts with the full path of that file instead of `workbench-runner`.
+
+Without a download, go on with [Connect a computer](/docs/agents/). To update, get the new code with `git pull` and build it again.
 ::: with runner
 **[Download it](/download/)** in the version of your server. The newest is VERSION.
-:::
 
 ## Choose the file
 
@@ -67,7 +68,10 @@ It must say "OK" after the file's name. If it doesn't, don't use the file.
    workbench-runner version
    ```
 
-Run the runner itself as yourself, never with `sudo`. [Connect a computer](/docs/agents/) says how to go on.
+[Connect a computer](/docs/agents/) says how to go on.
+:::
+
+Run the runner itself as yourself, never with `sudo`.
 
 ## Linux
 
@@ -134,12 +138,12 @@ Start each command with `workbench-runner`. Replace `APP` with your project's pr
 ## Update
 
 1. In the runner's window, press Ctrl+C.
-2. Check and install the new version, as above. It takes the place of the old one.
+2. Get the new version as above. It takes the place of the old one.
 3. Run `workbench-runner run`. The computer needs no new code.
 
 ## Remove
 
 1. Press Ctrl+C in the runner's window, and run `workbench-runner disconnect`. If the server didn't answer, open "Computers" in Workngn. If the computer is still there, disconnect it there too.
 2. Run `workbench-runner copies`. It shows whether agents left copies of your projects, with work that you may still need.
-3. Delete the program with `sudo rm /usr/local/bin/workbench-runner`.
+3. Delete the program. If you installed it as above, that's `sudo rm /usr/local/bin/workbench-runner`.
 4. Its settings are in `~/Library/Application Support/workbench-runner` on a Mac, and in `~/.config/workbench-runner` on Linux. If you set `XDG_CONFIG_HOME` on Linux, look for `workbench-runner` there instead. Delete that folder if you want them gone too. The desktop app uses the same one, so keep it if you have the app.

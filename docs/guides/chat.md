@@ -25,7 +25,7 @@ Owners can make a public channel private if they have joined it, except for #gen
 
 ## Direct messages
 
-Choose the plus sign next to "Direct messages", pick up to seven people under "Write to" and choose "Start conversation". Only the people in a conversation can see it.
+Choose the plus sign next to "Direct messages", pick up to seven people under "Write to" and choose "Start conversation". Then write your first message. Only the people in a conversation can see it.
 
 In "All direct messages", type parts of names in any order to find a conversation, or choose someone under "Other people" to write to them. Choose "New" for unread messages and replies, or "Groups" for conversations with several people. Each row shows when someone last wrote and whether a message wasn't sent or the conversation is closed.
 

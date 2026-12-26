@@ -24,6 +24,15 @@ The app shows your workspace in a window of its own. It adds:
 - **An icon in the menu bar** that shows whether this computer is online.
 - **The program for agents.** You connect this computer and choose folders without a terminal.
 
+::: with mac
+
+## Install it
+
+1. Choose the file for your Mac: one is for Apple chips (M1 or later), the other for Intel. "About This Mac" in the Apple menu says which you have.
+2. Open the file, and move Workngn to the Applications folder. Opened from the downloaded file, the app can't update itself.
+3. Open Workngn from Applications.
+:::
+
 ## Set it up
 
 For yourself alone, choose "Use it on this computer" and follow [Workngn on your own computer](/docs/own-computer/). If the app asks for an address right away and has no "Back" button, it can only join a team.
@@ -36,7 +45,7 @@ For yourself alone, choose "Use it on this computer" and follow [Workngn on your
 
 ## Connect this computer
 
-You need this only if you want to prepare your own agents.
+You need this only to prepare your own agents. "What is missing in this version" below says what they can't do yet.
 
 1. In the app, open "Computers" in the workspace, choose "Connect a computer" and then "Connect this computer".
 2. The app asks in its own window. Choose "Connect computer" only if it shows your own email address, or your own name if your account has only a name.
@@ -64,7 +73,7 @@ If somebody changes these in a terminal while the window is open, "Save" doesn't
 
 "Remove folder…" takes your yes back. The folder itself stays as it is. You can also remove it on the agent's page. To allow a folder or change rules or limits, use the app's own windows or [the runner](/docs/runner/) in a terminal. A page from the server can't do it.
 
-The app can't save an API key for Claude Code or Kimi yet. [Agents](/docs/agents/) says more about keys and costs, and [the runner](/docs/runner/) says what to know about Kimi before a later version can use it.
+[Agents](/docs/agents/) says more about keys and costs, and [the runner](/docs/runner/) says what to know about Kimi before a later version can use it.
 
 ## When you close it
 
@@ -76,6 +85,15 @@ The app can't save an API key for Claude Code or Kimi yet. [Agents](/docs/agents
 | Restart the Mac   | Open the app again. It doesn't start by itself                                                                                       |
 
 If an agent is working when you quit, the app asks first. Quitting then stops the agent and keeps what it has done so far. If you shut down or restart the Mac, the app doesn't ask.
+
+## What is missing in this version
+
+- **Work by agents.** You can connect the computer and choose folders, rules and limits. A run that you start waits. Nobody has done a real one with this app yet, so this guide doesn't say how it looks.
+- **An API key.** The app can't save one for Claude Code or Kimi yet. Never paste a key anywhere else in Workngn for this.
+::: without mac
+- **A download.** It comes once Apple has checked the app. Until then, an app that you build yourself isn't signed, and on another Mac you have to allow it in System Settings.
+- **Updates.** The app that you build doesn't update itself. "Updates…" in the "Workngn" menu says so.
+:::
 
 ## When something goes wrong
 

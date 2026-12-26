@@ -18,7 +18,7 @@ The agent's name, state and owner are at the top, along with "Edit agent" for th
 
 **A waiting run doesn't use Claude Code.** Running Claude Code through Workngn requires an API key. Being signed in to Claude Code on your computer, for example with a subscription, isn't enough. The key belongs to the owner of the computer, who pays for its use even when somebody else starts a shared agent.
 
-You don't need a key yet. The command `workbench-runner key` can't save an API key in this version. Never write the key into a command, a message or an agent's instructions.
+You don't need a key yet, and this version can't save one. Never write the key into a command, a message or an agent's instructions.
 
 ## Connect a computer
 
@@ -27,7 +27,9 @@ You don't need a key yet. The command `workbench-runner key` can't save an API k
 3. Enter the code on the page and choose "Check code". Enter only a code from your own computer, never one that somebody sent you.
 4. The page shows the computer's name and system. If it is yours, choose "Connect computer". Check your email address in the terminal before you type yes.
 
-Keep the runner's window open to stay online. Ctrl+C takes the computer offline, and `workbench-runner run` brings it back. "Computers" shows which ones are online, and whether the runner found Git and Claude Code. This version can't start Claude Code. You can also disconnect a computer. After that, it needs a new code.
+If the page shows a command that begins with `workbench-runner-beta` or `workbench-runner-canary`, use that name in all commands of these guides.
+
+Keep the runner's window open to stay online. Ctrl+C takes the computer offline, and `workbench-runner run` brings it back. "Computers" shows which ones are online, and whether the runner found Git and Claude Code. This version can't start Claude Code. You can also disconnect a computer. After that, it needs a new code, and you approve its folders again.
 
 ## Prepare an agent
 
@@ -35,11 +37,11 @@ Open "Agents" and choose "Create an agent":
 
 - **Name.** How the team will call it.
 - **Computer.** One of your own computers. If you move an agent to another one later, a run that waits for an answer stops, because only the old computer has its copy.
-- **Coding tool.** Claude Code is the only choice so far.
+- **Coding tool.** You can choose only Claude Code so far. The others say "not available yet".
 - **Model and Thinking level.** You can leave both at the tool's defaults.
 - **Instructions.** What it should always keep in mind. Everyone in the workspace can read them, so don't write passwords or anything private. Earlier runs keep the text they got, even after you change it.
 
-Choose "Create agent". The agent's page then lists what is still missing, under "Before this agent can work".
+Choose "Create agent". The agent's page then lists what is done and what is missing, under "Before this agent can work". Without Claude Code on the computer, you can still do everything below.
 
 ## Who may use it
 
@@ -52,7 +54,7 @@ At first only you can use your agent. On the agent's page, "Share with" adds a p
 Agents on your computer may work only in copies of folders that you approved. Choose the top folder of the Git project's main copy. It must contain a `.git` directory. A linked worktree has a `.git` file instead, so the runner refuses it.
 
 1. In Workngn, create the project if it doesn't exist yet. The agent's page shows the command only then.
-2. On the computer, open the project's folder in a terminal.
+2. On the computer, open the project's folder in a second terminal window. The runner needs the first one to stay online.
 3. Type the command that the agent's page shows, such as `workbench-runner allow APP .`, where APP is the project's prefix.
 4. Read what it asks, and type yes.
 
@@ -66,7 +68,7 @@ Keep the computer awake and the runner's window open. The run ends if you close 
 
 ## Choose rules for the project
 
-By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workbench-runner rules APP --change` on the computer and answer the questions, for example:
+By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workbench-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. It also asks about:
 
 - **Commands** it may run without asking, such as `go test *`. Even without any, it can create, move and remove files in its copy, and Codex can run any command in its sandbox. An allowed command can start other programs.
 - **Show changes**, so that people can read the changed lines on the page.
@@ -76,11 +78,15 @@ Before you type yes, it says what these rules mean. New rules count when a run s
 
 ## Read the changes
 
-On the ticket, choose **Read the changes**. From five files on, **Files by folder** lets you jump to a file. From 15 on, you can also search by name.
+On the ticket, choose **Read the changes**. From five files on, **Files by folder** lets you jump to a file. From 10 on, you can also search by name.
 
 **Mark as read** closes the file. **Mark as unread** opens it again. **Next unread file** goes through the files and starts again at the top if you missed one. You can accept a result without marking any files.
 
 This browser remembers your marks, the open files and your place for each run until you sign out. Nobody else on the team sees your marks.
+
+## Let it use more
+
+On the agent's page, "Let it use the workspace" allows it to search and read public channels and their tickets, comment on its ticket and create others. If its ticket is in a private channel, it can read that one too. "Programs on your computer" lists [the programs that you added](/docs/runner/). What it reads goes to its AI company.
 
 ## Choose the limits
 
@@ -90,7 +96,7 @@ If a run is stopped or cut off, the runner may not know what it cost. Then it co
 
 ## Give it skills
 
-A skill is a text that says how your team does something, such as "how we write database changes". You find them under "Skills" in the menu. On the agent's page, choose one under "Give a skill". You read all of it before the agent gets it. If somebody changes the skill later, the agent keeps the old version until you have read the new one and said yes. Everyone in the workspace can read a skill, so don't write passwords or anything private. Earlier runs keep the text they got, even after a change.
+A skill is a text that says how your team does something, such as "how we write database changes". You find them under "Skills" in the menu. On the agent's page, choose one under "Give a skill" and then "Read it". You read all of it before the agent gets it. If somebody changes the skill later, the agent keeps the old version until you have read the new one and said yes. Everyone in the workspace can read a skill, so don't write passwords or anything private.
 
 With ten or more skills, type part of a name or of the sentence about when to use it in "Find a skill". You can sort by name or by what changed last. Choose "Show archived skills" to see matches there too. Go back to return to the same row.
 
