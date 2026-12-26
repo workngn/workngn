@@ -23,7 +23,7 @@ use serde::Serialize;
 use std::process::Command;
 use std::{
     path::PathBuf,
-    sync::{Arc, Mutex, mpsc},
+    sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}, mpsc},
     thread,
     time::{Duration, Instant},
 };
@@ -31,7 +31,7 @@ use tauri::{
     AppHandle, LogicalSize, Manager, State, Theme, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder,
     ipc::CapabilityBuilder,
     utils::config::{BackgroundThrottlingPolicy, Color},
-    webview::{NewWindowResponse, PageLoadEvent, PermissionResponse},
+    webview::{NewWindowResponse, PageLoadEvent, PermissionKind, PermissionResponse},
 };
 
 const OWN: &str = "own";
@@ -485,7 +485,10 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
             // Most servers answer at once. Only a slow one makes the app say what it is doing.
             thread::spawn(move || {
                 if wait.recv_timeout(Duration::from_secs(2)) == Err(mpsc::RecvTimeoutError::Timeout) {
-                    show_own(&app, looking);
+                    // Waits for the window. Otherwise, it could come after the answer, and nobody would close it.
+                    if let Some(height) = tell_own(&app, looking) {
+                        open_own(&app, height);
+                    }
                 }
             })
         };
@@ -570,6 +573,17 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
     });
 }
 
+const EMPTY: &str = "about:blank";
+
+/// What a window for a server begins with, and whether a step is this beginning. On Windows, it's empty until
+/// src/windows.rs guards it and ends the beginning. Afterwards, no page may go there.
+fn beginning(page: &Url, begins: &Arc<AtomicBool>) -> (WebviewUrl, impl Fn(&Url) -> bool + Send + 'static) {
+    let empty = Url::parse(EMPTY).ok().filter(|_| cfg!(target_os = "windows"));
+    begins.store(empty.is_some(), Ordering::Relaxed);
+    let begins = begins.clone();
+    (WebviewUrl::External(empty.unwrap_or_else(|| page.clone())), move |to| to.as_str() == EMPTY && begins.load(Ordering::Relaxed))
+}
+
 /// Asks the server for its health in a window that nobody sees. This way the system's own rules about
 /// certificates and proxies apply, and the app needs no library for web requests.
 fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
@@ -578,7 +592,9 @@ fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
     let health = server.join("/api/v1/health").map_err(|_| OTHER)?;
     let (loaded, wait) = mpsc::channel();
     let home = server.clone();
-    let builder = WebviewWindowBuilder::new(app, CHECK, WebviewUrl::External(health.clone()));
+    let new = Arc::new(AtomicBool::new(false));
+    let (first, begins) = beginning(&health, &new);
+    let builder = WebviewWindowBuilder::new(app, CHECK, first);
     // On Linux, Tauri offers the app's own pages once for each folder, and counts this window although it keeps
     // nothing. In the same folder as the app's own window, that window would stay empty.
     #[cfg(target_os = "linux")]
@@ -589,12 +605,12 @@ fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
         .visible(false)
         .focused(false)
         .incognito(true)
-        .on_navigation(move |to| address::way(to, &home) == Way::Stay)
+        .on_navigation(move |to| begins(to) || address::way(to, &home) == Way::Stay)
         .on_new_window(|_, _| NewWindowResponse::Deny)
         .on_download(|_, _| false)
         .on_permission_request(|_, _| PermissionResponse::Deny)
         .on_page_load(move |_, page| {
-            if page.event() == PageLoadEvent::Finished {
+            if page.event() == PageLoadEvent::Finished && !(cfg!(target_os = "windows") && page.url().as_str() == EMPTY) {
                 let _ = loaded.send(());
             }
         })
@@ -603,6 +619,8 @@ fn check(app: &AppHandle, server: &Url) -> Result<(), &'static str> {
             eprintln!("the check didn't start: {e}");
             NOTHING
         })?;
+    #[cfg(target_os = "windows")]
+    crate::windows::load(&window, server, &health, new).map_err(|_| NOTHING)?;
     let begin = Instant::now();
     let result = loop {
         if wait.recv_timeout(Duration::from_millis(50)).is_ok() {
@@ -680,7 +698,10 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
     #[cfg(not(target_os = "macos"))]
     let more = links.clone();
     let (offers, opens, own, label) = (server.clone(), server.clone(), app.clone(), name.clone());
-    let builder = WebviewWindowBuilder::new(app, &name, WebviewUrl::External(wanted.unwrap_or_else(|| server.clone())))
+    let page = wanted.unwrap_or_else(|| server.clone());
+    let new = Arc::new(AtomicBool::new(false));
+    let (first, begins) = beginning(&page, &new);
+    let builder = WebviewWindowBuilder::new(app, &name, first)
         .title(channel::NAME)
         .inner_size(1200.0, 800.0)
         .min_inner_size(360.0, 480.0)
@@ -688,6 +709,9 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
         .background_throttling(BackgroundThrottlingPolicy::Disabled)
         .profile_identifier(address::storage(server))
         .on_navigation(move |to| {
+            if begins(to) {
+                return true;
+            }
             let way = address::way(to, &home);
             if way == Way::Browser && links.lock().is_ok_and(|mut links| links.may_open(Instant::now())) {
                 open_browser(to);
@@ -707,14 +731,22 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
             NewWindowResponse::Deny
         })
         .on_download(move |page, event| saving::happens(page.app_handle(), page.label(), &offers, event))
-        // Without this line, the camera and the microphone would be allowed.
-        .on_permission_request(|_, _| PermissionResponse::Deny)
+        // Without this line, the camera and the microphone would be allowed. Windows also asks here about every file
+        // after the first that nobody clicked on, such as one that we fetch after the person's yes. src/saving.rs decides.
+        .on_permission_request(|_, what| {
+            if cfg!(target_os = "windows") && matches!(what, PermissionKind::AutomaticDownloads) {
+                return PermissionResponse::Allow;
+            }
+            eprintln!("a page may not have this: {what:?}");
+            PermissionResponse::Deny
+        })
         .on_page_load(|window, page| {
             #[cfg(target_os = "linux")]
             window.state::<Shell>().with(|i| i.loaded = page.event() == PageLoadEvent::Finished);
             match page.event() {
                 // The number belongs to the page before, perhaps of another person or server.
                 PageLoadEvent::Started => show_unread(&window, 0),
+                PageLoadEvent::Finished if page.url().as_str() == EMPTY => {} // the beginning on Windows, and the real page comes next
                 PageLoadEvent::Finished => {
                     paint(&window);
                     if let Some((_, Some(path))) = window.state::<Shell>().with(|i| i.after.take_if(|(name, _)| name == window.label())) {
@@ -733,6 +765,8 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
     #[cfg(target_os = "windows")]
     let builder = builder.data_directory(private_folder(app, server)?).additional_browser_args(ENGINE);
     let window = quiet::build(builder, true)?;
+    #[cfg(target_os = "windows")]
+    crate::windows::load(&window, server, &page, new)?;
     if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
         let _ = window.set_background_color(Some(Color(0x17, 0x1b, 0x24, 255))); // until the page has loaded
     }
@@ -818,7 +852,19 @@ pub fn open_licenses(app: &AppHandle) {
     }
 }
 
-fn show_own(app: &AppHandle, mut view: View) {
+fn show_own(app: &AppHandle, view: View) {
+    let Some(height) = tell_own(app, view) else { return };
+    // On Windows, making a window while the app deals with a click would wait for itself for ever.
+    if cfg!(target_os = "windows") {
+        let app = app.clone();
+        thread::spawn(move || open_own(&app, height));
+    } else {
+        open_own(app, height);
+    }
+}
+
+/// Shows this in the app's own window. If there is none, it says how high a new one must be.
+fn tell_own(app: &AppHandle, mut view: View) -> Option<f64> {
     view.here = local::HERE;
     let before = app.state::<Shell>().with(|i| std::mem::replace(&mut i.view, view.clone()).page);
     if before == "folders" && view.page != "folders" {
@@ -839,15 +885,9 @@ fn show_own(app: &AppHandle, mut view: View) {
             let _ = own.set_size(LogicalSize::new(560.0, height));
         }
         let _ = quiet::front(&own);
-        return;
+        return None;
     }
-    // On Windows, making a window while the app deals with a click would wait for itself for ever.
-    if cfg!(target_os = "windows") {
-        let app = app.clone();
-        thread::spawn(move || open_own(&app, height));
-    } else {
-        open_own(app, height);
-    }
+    Some(height)
 }
 
 fn open_own(app: &AppHandle, height: f64) {

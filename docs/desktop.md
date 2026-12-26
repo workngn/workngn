@@ -192,6 +192,7 @@ The installer is for Windows 10 and 11 on x64. It installs the app only for the 
 | Closing the window | Hides it. The first time, the app says so, and how to find it again |
 | Notifications | Windows' own. A click opens the page, also after the app has ended |
 | Unread messages | A dot on the app's icon in the taskbar. Windows has no place for a number |
+| Pages of other servers | Tauri asks the app only where the page itself goes. So `src/windows.rs` also asks the web engine about frames and every document, before the first page loads |
 | Saving a file | The file gets Windows' mark for files from the internet, so Windows warns before it opens a program |
 
 - **Every server has a folder of its own** for its sign-in, in `%LOCALAPPDATA%\ai.workngn.desktop\servers\`. The settings are in `%APPDATA%\ai.workngn.desktop\`.

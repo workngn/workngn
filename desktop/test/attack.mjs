@@ -35,6 +35,7 @@ import {
   running,
   serve,
   settings,
+  sizes,
   stop,
   windows,
 } from "./app.mjs";
@@ -177,6 +178,8 @@ async function attack(other) {
       new Blob(["<script>fetch('/blob')</script>"], { type: "text/html" }),
     ),
   ]) {
+    // If the page gets lost, the last one says where.
+    await fetch(`/step?${encodeURIComponent(to.split("/")[0])}`);
     location.href = to;
     await new Promise((done) => setTimeout(done, 300));
   }
@@ -186,7 +189,14 @@ async function attack(other) {
 
 let requests, reads, still, other, home;
 test("a hostile page finds only the requests it may have", async () => {
-  other = await serve(() => health);
+  // Its pages say when they are really shown.
+  other = await serve((path) =>
+    path === "/api/v1/health"
+      ? health
+      : {
+          body: `<!doctype html><script>fetch("/shown" + location.pathname)</script>`,
+        },
+  );
   home = await serve((path) => {
     if (path === "/api/v1/health") return health;
     if (path === "/away")
@@ -231,7 +241,11 @@ test("it reads no files, and gets no camera, microphone, place or new window", a
 });
 
 test("it can't leave its server, not even in a frame or by a redirect", async () => {
-  still = JSON.parse((await home.wait("/still-here", 30_000)).text);
+  const end = await home.wait("/still-here", 30_000).catch((lost) => {
+    const reached = other.visits.map((v) => v.path).join() || "nothing";
+    throw new Error(`${lost.message}. The other server got: ${reached}`);
+  });
+  still = JSON.parse(end.text);
   assert.ok(still.about.worked, "the page lost its request");
   await pause(500);
   assert.deepEqual(
@@ -699,10 +713,12 @@ test("a page can't offer a file while its window is hidden", async (t) => {
   await open(page.address);
   await page.wait("/hidden");
   await pause(500);
-  assert.equal(windows(), 1);
+  // On a slow computer, the app's own window says for a moment that it's looking for the server.
+  for (let i = 0; i < 100 && windows() !== 1; i++) await pause(50);
+  assert.equal(windows(), 1, `open windows: ${sizes()}`);
   close();
   await pause(500);
-  assert.equal(windows(), 0);
+  assert.equal(windows(), 0, `open windows: ${sizes()}`);
   hidden = true;
   await page.wait("/done");
   assert.ok(page.visits.some((v) => v.path === "/secret.txt"));
