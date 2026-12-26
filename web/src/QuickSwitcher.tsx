@@ -465,7 +465,7 @@ function JumpWindow(props: {
   if (active) said = count;
   else if (!looking && !props.problem)
     said = typed.trim()
-      ? "Nothing fits. You only find what you can see."
+      ? "Nothing found. You only find what you can see."
       : (props.empty ?? "");
   return (
     <dialog

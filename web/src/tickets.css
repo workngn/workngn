@@ -315,9 +315,6 @@
   flex-basis: 100%;
 }
 
-.my-work > .w-button {
-  justify-self: start;
-}
 .my-work .work-notice:empty {
   position: absolute;
 }

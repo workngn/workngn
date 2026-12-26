@@ -860,7 +860,7 @@ test("Back goes to the heading when no ticket fits anymore", {
   await status.selectOption("Done");
   await expect(status).toHaveAttribute("aria-busy", "false");
   await ana.page.goBack();
-  await expect(main(ana)).toContainText("No ticket fits these filters.");
+  await expect(main(ana)).toContainText("No tickets found.");
   await expect(ana.heading("Checkout")).toBeFocused();
 });
 

@@ -147,9 +147,6 @@
   width: 100%;
 }
 /* The number comes a moment after the last letter. The list doesn't move meanwhile. */
-.skills-count {
-  min-height: var(--w-line-text);
-}
 .skill-page {
   grid-template-columns: minmax(0, 1fr);
   overflow-wrap: anywhere;

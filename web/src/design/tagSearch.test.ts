@@ -31,7 +31,7 @@ test("offers the typed spelling for partial and missing names but not an exact m
   expect(tagSearch(tags, "  ").offer).toBe("");
 });
 
-test("the ninth label adds search and puts the ticked label first", () => {
+test("the tenth label adds search and puts the ticked label first", () => {
   const draw = (count: number) =>
     renderToStaticMarkup(
       createElement(TagChoice, {
@@ -46,10 +46,10 @@ test("the ninth label adds search and puts the ticked label first", () => {
         onChange: () => {},
       }),
     );
-  const short = draw(8);
+  const short = draw(9);
   expect(short).not.toContain("Find a label");
   expect(short.indexOf("Group 0")).toBeLessThan(short.indexOf("Group 7"));
-  const long = draw(9);
+  const long = draw(10);
   expect(long).toContain("Find a label");
   expect(long.indexOf("Group 7")).toBeLessThan(long.indexOf("Group 0"));
   expect(long).toContain('checked=""');

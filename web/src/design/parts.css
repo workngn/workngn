@@ -2741,3 +2741,33 @@ a.w-file-row:hover {
     white-space: normal;
   }
 }
+
+/* The search field of a list, its choices, and the line that says how many rows there are. */
+.w-find {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--w-gap-small);
+}
+.w-find-fields,
+.w-find-result {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap);
+}
+.w-find-fields {
+  align-items: start;
+}
+.w-find-fields > .w-field {
+  flex: 1 1 8rem;
+  min-width: 0;
+}
+.w-find-fields > .w-field:first-child {
+  flex: 2 1 15rem; /* on a phone the choices stand below it */
+}
+.w-find-result {
+  align-items: center;
+  min-height: var(
+    --w-control
+  ); /* as high as its button, which comes and goes */
+  color: var(--w-quiet);
+}

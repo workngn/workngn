@@ -17,10 +17,12 @@ import {
   Button,
   EmptyState,
   ErrorState,
-  Field,
+  FindRows,
+  holdsWords,
   LinesChanged,
   Note,
   Question,
+  rowsToSearch,
   SendButton,
 } from "./design";
 import type { Live } from "./live";
@@ -278,11 +280,8 @@ function FileList({
 }) {
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState(!narrow);
-  const groups = byFolder(
-    files.filter((file) =>
-      file.name.toLowerCase().includes(query.trim().toLowerCase()),
-    ),
-  );
+  const found = files.filter((file) => holdsWords(file.name, query.trim()));
+  const groups = byFolder(found);
   return (
     <details
       className="changes-left changes-index"
@@ -290,16 +289,17 @@ function FileList({
       onToggle={(event) => setExpanded(event.currentTarget.open)}
     >
       <summary>Files by folder</summary>
-      {files.length >= 15 && (
-        <Field
+      {files.length >= rowsToSearch && (
+        <FindRows
           label="Find a file"
-          type="search"
-          autoComplete="off"
           value={query}
-          onChange={(event) => setQuery(event.target.value)}
+          onType={setQuery}
+          count={found.length}
+          all={files.length}
+          words={["file", "files"]}
+          onClear={query ? () => setQuery("") : undefined}
         />
       )}
-      {!groups.length && <p>No matching files.</p>}
       {groups.map(([folder, group]) => (
         <div key={folder}>
           <h3 className="changes-path">

@@ -1,4 +1,4 @@
-import { forSearch } from "./design";
+import { holdsWords } from "./design";
 import type { Conversation } from "./direct";
 import type { Somebody } from "./people";
 import { sentWhen } from "./sentWhen";
@@ -10,11 +10,7 @@ export function directMatches(
 ) {
   const typed = search.trim();
   if (!typed) return { conversations: list, people: [] };
-  const words = forSearch(typed).split(/\s+/);
-  function fits(name: string) {
-    const plain = forSearch(name);
-    return words.every((word) => plain.includes(word));
-  }
+  const fits = (name: string) => holdsWords(name, typed);
   const pairs = new Set(
     list.flatMap(({ people }) =>
       people.length === 1 ? people.map((person) => person.id) : [],

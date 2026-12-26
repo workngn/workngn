@@ -1,14 +1,14 @@
 // Colored labels for tickets. People call them "labels"; in the code they are "tags",
 // because Label is already the short word about a state.
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { holdsWords, rowsToSearch } from "./find";
 import { Icon } from "./icons";
-import { Button, Field, forSearch } from "./parts";
+import { Button, Field } from "./parts";
 
 export function tagSearch(all: TagOne[], typed: string) {
   const name = typed.trim();
   if (!name) return { matches: all, offer: "" };
-  const part = forSearch(name);
-  const matches = all.filter((one) => forSearch(one.name).includes(part));
+  const matches = all.filter((one) => holdsWords(one.name, name));
   const exact = matches.some(
     (one) => one.name.toLowerCase() === name.toLowerCase(),
   );
@@ -33,7 +33,7 @@ export function tagOrder(
     .map((one) => one.id);
 }
 
-export function TagSearch(props: {
+function TagSearch(props: {
   value: string;
   onChange: (value: string) => void;
   count: number;
@@ -135,7 +135,8 @@ export function TagChoice(props: {
   const [open, setOpen] = useState(props.startOpen ?? false);
   const [search, setSearch] = useState("");
   const [order, setOrder] = useState<string[]>([]);
-  const searchable = all.length > 8 || (open && (!!search || order.length > 0));
+  const searchable =
+    all.length >= rowsToSearch || (open && (!!search || order.length > 0));
   const ordered = open && searchable ? tagOrder(all, chosen, order) : [];
   if (
     ordered.length !== order.length ||

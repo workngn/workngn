@@ -333,7 +333,7 @@ test("a live join leaves the question in place and a departure closes it", async
   await expect(page.locator(".members li")).toHaveCount(40);
   await page.getByLabel("Show", { exact: true }).selectOption("owners");
   await expect(
-    page.getByText("Nobody matches these filters.", { exact: true }).first(),
+    page.getByText("No people found.", { exact: true }).first(),
   ).toBeVisible();
   await ana.button("Clear filters").click();
   await expect(find).toHaveValue("");

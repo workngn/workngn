@@ -274,7 +274,9 @@ test("Ana reviews 35 files by keyboard and resumes after a reload and a ticket v
     "Not shown",
   );
   await index.getByLabel("Find a file").pressSequentially("part-18");
-  await expect(index.getByRole("button")).toHaveCount(1);
+  await expect(index).toContainText("1 of 35 files");
+  await expect(index.getByRole("button", { name: /part-/ })).toHaveCount(1);
+  await page.keyboard.press(tabKey(page)); // "Clear filters"
   await page.keyboard.press(tabKey(page));
   await page.keyboard.press("Enter");
   await expect(name).toBeFocused();
@@ -285,7 +287,9 @@ test("Ana reviews 35 files by keyboard and resumes after a reload and a ticket v
   const undo = row.getByRole("button", { name: "Mark as unread" });
   await expect(undo).toBeFocused();
   await expect(name).toHaveAttribute("aria-expanded", "false");
-  await expect(index.getByRole("button")).toContainText("Read");
+  await expect(index.getByRole("button", { name: /part-/ })).toContainText(
+    "Read",
+  );
   await expect(main(ana)).toContainText("34 files aren't marked as read.");
   await page.keyboard.press("Enter");
   await expect(mark).toBeFocused();
@@ -299,7 +303,9 @@ test("Ana reviews 35 files by keyboard and resumes after a reload and a ticket v
   await expect(draft).toBeFocused();
   await page.keyboard.type("Keep this");
   await mark.press("Enter");
-  await expect(index.getByRole("button")).toContainText("Unsent comment");
+  await expect(index.getByRole("button", { name: /part-/ })).toContainText(
+    "Unsent comment",
+  );
   await name.press("Enter");
   await expect(draft).toHaveValue("Keep this");
   await name.press("Enter");

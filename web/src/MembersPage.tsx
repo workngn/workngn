@@ -6,11 +6,13 @@ import {
   Button,
   Card,
   ChoiceField,
+  FindRows,
   Icon,
   Label,
   Note,
   PersonSign,
   Question,
+  rowsToSearch,
   SendButton,
 } from "./design";
 import { InvitePeople } from "./InvitePeople";
@@ -26,7 +28,12 @@ import {
   type Role,
 } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
-import { FindPerson, type Order, orderedMembers } from "./personList";
+import {
+  matchingPeople,
+  type Order,
+  orderedMembers,
+  personWords,
+} from "./personList";
 import { goneWords } from "./secrets";
 import { useAnswer } from "./useAnswer";
 import { useRowFocus } from "./useRowFocus";
@@ -173,6 +180,7 @@ export function MembersPage(props: Props) {
     setNotice({ ...place, text: `You removed ${person.name}.` });
   }
 
+  const named = matchingPeople(members, typed);
   return (
     <div className="stack">
       <title>Members – Workngn</title>
@@ -198,15 +206,21 @@ export function MembersPage(props: Props) {
           {workspace.role === "member" && (
             <p className="quiet">{inviteHint(members)}</p>
           )}
-          {(members.length >= 10 || typed || owners || order === "latest") && (
-            <FindPerson
-              typed={typed}
+          {(members.length >= rowsToSearch ||
+            typed ||
+            owners ||
+            order === "latest") && (
+            <FindRows
+              label="Find a person"
+              value={typed}
               onType={(value) => {
                 reset();
                 setTyped(value);
               }}
               count={visible.length}
-              clear={
+              all={members.length}
+              words={personWords}
+              onClear={
                 typed || owners
                   ? () => {
                       reset();
@@ -224,10 +238,9 @@ export function MembersPage(props: Props) {
                   setOwners(e.target.value === "owners");
                 }}
               >
-                <option value="all">Everyone ({members.length})</option>
+                <option value="all">Everyone ({named.length})</option>
                 <option value="owners">
-                  Owners ({members.filter((one) => one.role === "owner").length}
-                  )
+                  Owners ({named.filter((one) => one.role === "owner").length})
                 </option>
               </ChoiceField>
               <ChoiceField
@@ -241,7 +254,7 @@ export function MembersPage(props: Props) {
                 <option value="name">Name</option>
                 <option value="latest">Joined last</option>
               </ChoiceField>
-            </FindPerson>
+            </FindRows>
           )}
           <ul className="rows members workspace-members">
             {visible.map((person, index) => {

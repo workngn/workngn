@@ -6,7 +6,13 @@ import {
   useState,
 } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { Button, ChoiceField, Disclosure, TagChoice } from "./design";
+import {
+  Button,
+  ChoiceField,
+  Disclosure,
+  foundWords,
+  TagChoice,
+} from "./design";
 import type { TicketLabel } from "./labels";
 import {
   assigneesOf,
@@ -156,7 +162,7 @@ export function TicketFilters(props: Props) {
       </FilterControls>
       <p className="ticket-filters-count" aria-live="polite">
         {isFiltered(filter)
-          ? `${shown} of ${tickets.length} ${tickets.length === 1 ? "ticket" : "tickets"}`
+          ? foundWords(shown, ["ticket", "tickets"], true, tickets.length)
           : withStatus && shown > ticketsAtOnce && `${shown} tickets`}
       </p>
     </section>

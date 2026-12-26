@@ -20,9 +20,6 @@
 .direct-list {
   overflow-wrap: anywhere;
 }
-.direct-list > .channel-count {
-  min-height: var(--w-line-text);
-}
 .direct-list .direct-title,
 .direct-list form {
   width: 100%;
@@ -45,6 +42,7 @@
   .direct-page .w-field-input,
   .direct-page .w-people-input,
   .direct-page .w-people-option,
+  .direct-page .w-find-result,
   .direct-page button {
     min-height: var(--w-target);
     min-width: 0;

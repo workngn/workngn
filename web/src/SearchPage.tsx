@@ -441,7 +441,7 @@ function Results(
     >
       <p role="status" className="quiet">
         {ready && empty ? (
-          <span className="w-hidden-text">Nothing fits</span>
+          <span className="w-hidden-text">Nothing found</span>
         ) : ready ? (
           ticketCount && messageCount ? (
             <>
@@ -479,7 +479,7 @@ function Results(
           />
           {empty && (
             <EmptyState
-              title="Nothing fits"
+              title="Nothing found"
               level={2}
               align="left"
               action={

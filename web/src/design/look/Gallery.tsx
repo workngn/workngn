@@ -26,8 +26,10 @@ import {
   ErrorState,
   Fact,
   Field,
+  FindRows,
   GroupSign,
   HiddenBlocker,
+  holdsWords,
   Icon,
   InboxList,
   InboxRow,
@@ -492,6 +494,9 @@ export function Parts() {
         </div>
       </Part>
 
+      <Part name="Search in a list">
+        <FindExample />
+      </Part>
       <Part name="Labels of tickets">
         <div className="look-column look-wide">
           <Tags>
@@ -1262,6 +1267,40 @@ const sampleTags: TagOne[] = [
   { id: "9", name: "accessibility", color: "purple" },
   { id: "10", name: "translations", color: "pink" },
 ];
+
+/** The field above a long list. Type something to see the line below it change. */
+function FindExample() {
+  const [typed, setTyped] = useState("");
+  const [archived, setArchived] = useState(false);
+  const all = ["release-notes", "error-texts", "database-changes"];
+  return (
+    <FindRows
+      label="Find a skill"
+      value={typed}
+      onType={setTyped}
+      count={all.filter((name) => holdsWords(name, typed.trim())).length}
+      all={all.length}
+      words={["skill", "skills"]}
+      onClear={
+        typed || archived
+          ? () => {
+              setTyped("");
+              setArchived(false);
+            }
+          : undefined
+      }
+    >
+      <ChoiceField
+        label="Show"
+        value={archived ? "archived" : "all"}
+        onChange={(event) => setArchived(event.target.value === "archived")}
+      >
+        <option value="all">All</option>
+        <option value="archived">Archived</option>
+      </ChoiceField>
+    </FindRows>
+  );
+}
 
 /** The labels of a ticket, the filter above a board, and the colors of a new label. */
 function TagsExample() {

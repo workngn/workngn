@@ -818,17 +818,12 @@ textarea {
     align-items: center;
   }
 }
-.channel-list > .channel-count {
-  min-height: var(--w-line-text);
+.channel-list {
+  grid-template-columns: minmax(0, 1fr); /* a long name wraps, also in Safari */
 }
-.channel-filters {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
-  gap: var(--w-gap);
-}
-.channel-filters .w-field,
 .channel-list .rows a,
-.channel-list .w-button {
+.channel-list .w-button,
+.channel-wanted {
   min-width: 0;
   overflow-wrap: anywhere;
 }
@@ -1103,18 +1098,6 @@ textarea {
   }
 }
 
-.person-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--w-gap);
-  align-items: end;
-}
-.person-filters .w-field {
-  min-width: 0;
-}
-.person-filters > :first-child {
-  flex: 1 1 12rem;
-}
 .member-feedback {
   flex-basis: 100%;
 }

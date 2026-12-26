@@ -95,7 +95,7 @@ test("a slow start only asks once, times out in the row and can be tried again",
   const { page } = ana;
   const { main, field } = await browse(ana);
   await field.fill("Not here");
-  await expect(main.getByText(/No results for .*Not here/)).toBeVisible();
+  await expect(main.getByText("No results found.").first()).toBeVisible();
   await expect(
     main.getByText(/open Members and choose Invite people/),
   ).toBeVisible();

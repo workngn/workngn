@@ -13,13 +13,14 @@ import {
   Buttons,
   Fact,
   Field,
+  FindRows,
   Note,
   Question,
+  rowsToSearch,
   SendButton,
   Tag,
   TagChoice,
   TagColorChoice,
-  TagSearch,
   Tags,
   tagSearch,
 } from "./design";
@@ -448,15 +449,19 @@ export function ProjectLabels(props: OfProjectProps) {
       <h2 id={headingId} ref={heading}>
         Labels
       </h2>
-      {(labels.length > 8 || !!search) && (
-        <TagSearch value={search} onChange={setSearch} count={matches.length} />
+      {(labels.length >= rowsToSearch || !!search) && (
+        <FindRows
+          label="Find a label"
+          value={search}
+          onType={setSearch}
+          count={matches.length}
+          all={labels.length}
+          words={["label", "labels"]}
+          onClear={search ? () => setSearch("") : undefined}
+        />
       )}
-      {search && !matches.length ? (
-        <p>No labels found.</p>
-      ) : (
-        labels.length === 0 && (
-          <p>Labels mark tickets that belong together, such as “Bug”.</p>
-        )
+      {labels.length === 0 && !search && (
+        <p>Labels mark tickets that belong together, such as “Bug”.</p>
       )}
       {rows.length > 0 && (
         <ul>

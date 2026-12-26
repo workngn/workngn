@@ -80,7 +80,7 @@ test("a new sub-ticket is made on the page of its parent", async ({ open }) => {
   await startProject(ana);
   await create(ana, "Paying fails");
   await find(ana, "has the sub-ticket", "Ask the bank");
-  await expect(main(ana)).toContainText("No ticket fits that you can link.");
+  await expect(main(ana)).toContainText("No tickets found that you can link.");
   await ana.button("Create “Ask the bank” as a new sub-ticket").click();
   await list(ana, "Sub-tickets").getByRole("link").click();
   await expect(ana.heading("Ask the bank")).toBeVisible();

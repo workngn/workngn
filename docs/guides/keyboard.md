@@ -12,7 +12,7 @@ Tab to a menu heading and press Enter or Space to fold or open the group. In "Al
 
 In "All direct messages", press Down from the search field, then Up or Down to move through conversations and people. Enter opens a conversation. Escape returns to the field and Escape again clears it. When you go back, the keyboard returns to your row.
 
-When choosing from more than eight labels, type in "Find a label". Use Up, Down or Tab to reach a label. Space or Enter ticks or unticks it and keeps the list open. Escape clears the search. With the field empty, Escape closes the list and returns to the button.
+When choosing from ten or more labels, type in "Find a label". Use Up, Down or Tab to reach a label. Space or Enter ticks or unticks it and keeps the list open. Escape clears the search. With the field empty, Escape closes the list and returns to the button.
 
 | Keys                             | What they do                                                                                                  |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
