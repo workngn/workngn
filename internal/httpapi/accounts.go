@@ -326,7 +326,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, channels.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This channel doesn't exist.")
 	case errors.Is(err, channels.ErrArchived):
-		reply(http.StatusConflict, api.ChannelArchived, "This channel is archived. Restore it first.")
+		reply(http.StatusConflict, api.ChannelArchived, "This channel is archived. Anyone who can see it can restore it.")
 	case errors.Is(err, channels.ErrGeneral):
 		reply(http.StatusConflict, api.GeneralChannel, "#general can't be renamed, left, archived or made private.")
 	case errors.Is(err, channels.ErrDirect):
@@ -446,7 +446,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, agents.ErrNotYourComputer):
 		reply(http.StatusForbidden, api.NotYours, "An agent can only be on one of your own computers.")
 	case errors.Is(err, agents.ErrArchived):
-		reply(http.StatusConflict, api.AgentArchived, "This agent is archived. Restore it first.")
+		reply(http.StatusConflict, api.AgentArchived, "This agent is archived. Its owner can restore it.")
 	case errors.Is(err, agents.ErrNoSecrets):
 		reply(http.StatusNotFound, api.NotFound, "This address doesn't exist.")
 	case errors.Is(err, agents.ErrInvalidSecretName):
@@ -498,7 +498,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, skills.ErrChangedMeanwhile):
 		reply(http.StatusConflict, api.ChangedMeanwhile, "Somebody saved a newer version meanwhile. Nothing of yours was saved.")
 	case errors.Is(err, skills.ErrArchived):
-		reply(http.StatusConflict, api.SkillArchived, "This skill is archived. Restore it first.")
+		reply(http.StatusConflict, api.SkillArchived, "This skill is archived. Any workspace member can restore it.")
 	case errors.Is(err, skills.ErrGitHubAddress):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Use the address of a folder on GitHub, such as https://github.com/owner/project/tree/main/skills/name.")
 	case errors.Is(err, skills.ErrNoSkillThere):
