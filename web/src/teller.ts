@@ -40,6 +40,7 @@ const quiet = [
   "run_accepted",
   "ticket_finished",
   "channel_removed",
+  "agent_sharing",
 ]; // they reach the inbox only
 
 /**
@@ -55,8 +56,8 @@ function toldBy(row: InboxItem, isQuiet: (item: InboxItem) => boolean) {
 
 /**
  * Decides what deserves a notification: every new item of the inbox, except replies in the threads of
- * channels, the other messages of a channel, accepted work, finished tickets and lost channels. The table in
- * docs/features.md says so.
+ * channels, the other messages of a channel, accepted work, finished tickets, lost channels, and agents that
+ * somebody shared or took back. The table in docs/features.md says so.
  * The inbox already follows who can see what, mentions and the choices for each channel. What is
  * there when the page starts isn't new.
  */

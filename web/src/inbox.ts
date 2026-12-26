@@ -307,6 +307,8 @@ export function placeOf(item: InboxItem) {
   }
   if (kind === "ai_needs_owner") return "ai";
   if (kind === "tool_needs_owner") return "tools";
+  if (kind === "agent_sharing")
+    return item.about ? `agents/${item.about}` : undefined;
   if (["run_ended", "run_accepted", "run_asks"].includes(kind)) {
     const [projectId, ticketId, number] = item.about?.split("/") ?? [];
     return projectId && ticketId && number

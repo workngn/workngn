@@ -394,3 +394,33 @@ func (w *world) mayUse(t *testing.T, personID, agentID string) bool {
 	}
 	return may
 }
+
+func TestSharingOnlyTellsThePersonWhoseAccessChanged(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	ctx := t.Context()
+	cleo := w.person(t, "Cleo")
+	computer := w.computer(t, w.acme, w.bo)
+	claude := w.create(t, w.bo, "Claude", computer)
+	other := w.create(t, w.bo, "Second", computer)
+	check := func(want string) {
+		t.Helper()
+		var got string
+		err := w.pool.QueryRow(ctx, `
+			SELECT string_agg(u.name || ': ' || i.text, ', ' ORDER BY u.name, i.text)
+			FROM inbox_items AS i JOIN users AS u ON u.id = i.user_id WHERE i.done_at IS NULL`).Scan(&got)
+		if err != nil || got != want {
+			t.Fatalf("open items: %q, %v, want %q", got, err, want)
+		}
+	}
+	for _, pair := range [][2]string{{claude.ID, w.ana}, {other.ID, w.ana}, {claude.ID, cleo}} {
+		if _, err := w.agents.Share(ctx, w.acme, w.bo, pair[0], pair[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check("Ana: Bo shared Claude with you, Ana: Bo shared Second with you, Cleo: Bo shared Claude with you")
+	if _, err := w.agents.Unshare(ctx, w.acme, w.bo, claude.ID, w.ana); err != nil {
+		t.Fatal(err)
+	}
+	check("Ana: Bo shared Second with you, Ana: Bo stopped sharing Claude with you, Cleo: Bo shared Claude with you")
+}

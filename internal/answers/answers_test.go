@@ -238,7 +238,8 @@ func TestAnAnswer(t *testing.T) {
 
 	// Ana finds it in her inbox and as unread, although every message needs a person as its author.
 	inbox, err := w.messages.Inbox(t.Context(), w.acme, w.ana, false, "")
-	if err != nil || len(inbox.Items) != 1 || inbox.Items[0].MessageID != got.ID || inbox.Items[0].Kind != "reply" {
+	if err != nil || len(inbox.Items) != 2 || inbox.Items[0].MessageID != got.ID || inbox.Items[0].Kind != "reply" ||
+		inbox.Items[1].Kind != "agent_sharing" { // from before: Bo shared Claude with her
 		t.Errorf("%+v %v", inbox, err)
 	}
 	if n := w.unread(w.ana); n != 1 {

@@ -466,14 +466,16 @@ function Item({ ref, row, base, where, send, onDone }: ItemProps) {
                           ? "Open AI help"
                           : row.kind === "tool_needs_owner"
                             ? "Open Connected tools"
-                            : message?.threadId &&
-                                !(row.kind === "direct" && group)
-                              ? "Open thread"
-                              : row.kind === "direct"
-                                ? "Open conversation"
-                                : row.kind === "message"
-                                  ? "Open channel"
-                                  : "Open message"}
+                            : row.kind === "agent_sharing"
+                              ? "Open agent"
+                              : message?.threadId &&
+                                  !(row.kind === "direct" && group)
+                                ? "Open thread"
+                                : row.kind === "direct"
+                                  ? "Open conversation"
+                                  : row.kind === "message"
+                                    ? "Open channel"
+                                    : "Open message"}
                 {who && <span className="w-hidden-text"> from {who}</span>}
               </span>
             </Link>

@@ -92,6 +92,16 @@ func (s *Service) say(ctx context.Context, tx pgx.Tx, held tickets.Held, run Run
 	if run.State == Working {
 		return nil
 	}
+	// NoRight can also mean that someone lost sight of the ticket.
+	if run.State == Stopped && run.Reason == NoRight {
+		may, err := s.rights.MayUse(ctx, tx, run.WorkspaceID, run.StarterID, run.AgentID)
+		if err != nil {
+			return err
+		}
+		if !may {
+			line = agent + " isn't shared with you any more, so it was stopped on " + held.Name // the title comes behind it
+		}
+	}
 	kind, people := tickets.RunEnded, []string{run.StarterID}
 	if run.State == Paused {
 		kind = tickets.RunAsks
