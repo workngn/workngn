@@ -100,3 +100,32 @@ test("a picture without a size is a row, like other files", () => {
   });
   expect(shown(saved, "/files").picture).toBeUndefined();
 });
+
+test("a proxy upload limit needs a change, not another upload", async () => {
+  const { request, answer } = start();
+  request.answer(413, "<html>Too large</html>");
+  expect(await answer).toEqual({
+    ok: false,
+    message:
+      "The proxy refused this file. Ask whoever runs the server to allow uploads of up to 25 MB.",
+  });
+  const large = start();
+  large.request.answer(413, { code: "file_too_large", message: "Too big." });
+  expect(await large.answer).toEqual({ ok: false, message: "Too big." });
+});
+
+test("a proxy page while the server starts leaves the upload waiting", async () => {
+  const { request, answer } = start();
+  request.answer(503, "<html>Starting</html>");
+  expect(await answer).toMatchObject({ ok: false, unreachable: true });
+});
+
+test("a file that a proxy refuses doesn't go up again", async () => {
+  const { request, answer } = start();
+  request.answer(403, "<html>Blocked</html>");
+  expect(await answer).toEqual({
+    ok: false,
+    message:
+      "Something in front of the server refused this. Ask whoever runs the server to check its proxy.",
+  });
+});

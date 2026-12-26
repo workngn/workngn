@@ -6,6 +6,18 @@ import type { paths } from "./schema.gen";
 export const connection = new EventTarget();
 export class NoReply extends Error {}
 
+const proxyPage = {
+  code: "server_error",
+  message:
+    "The proxy sent a page instead of an answer. The server may still be starting. Try again in a moment.",
+};
+const proxyRefusal = {
+  code: "refused_by_proxy",
+  message:
+    "Something in front of the server refused this. Ask whoever runs the server to check its proxy.",
+};
+const isRefusal = (status: number) => status >= 400 && status < 500;
+
 /**
  * Sends the described requests. Every request to the server goes through here, so nobody can
  * forget to say whose page it comes from: the ID of the account that the page shows, or null
@@ -35,6 +47,13 @@ export function connect(
       connection.dispatchEvent(new Event("answered"));
       if (response.headers.get("Workbench-Reload") === "1") requestReload();
       if (response.status === 401) onSignedOut();
+      if (/^text\/html\b/i.test(response.headers.get("Content-Type") ?? "")) {
+        // A refusal stays one. Otherwise its message would go out again and again.
+        if (isRefusal(response.status))
+          return Response.json(proxyRefusal, { status: response.status });
+        // Even a maintenance page with status 200 isn't a successful request.
+        return Response.json(proxyPage, { status: 503 });
+      }
     },
   });
   return client;
@@ -77,7 +96,17 @@ export function sendFile(
         )
           requestReload();
         if (request.status === 401) onSignedOut();
-        resolve({ status: request.status, body: parsed(request.responseText) });
+        const { status, responseText } = request;
+        let body = parsed(responseText);
+        if (status === 413 && !body)
+          body = {
+            code: "file_too_large",
+            message:
+              "The proxy refused this file. Ask whoever runs the server to allow uploads of up to 25 MB.",
+          };
+        else if (isRefusal(status) && responseText.trimStart().startsWith("<"))
+          body = proxyRefusal;
+        resolve({ status, body });
       };
       request.onerror = lost;
       request.onabort = lost;

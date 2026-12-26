@@ -283,7 +283,9 @@ export function Frame(props: Props) {
             <p className="problem">{keepsTrying(unreachable)}</p>
           ) : props.late ? (
             <p className="problem">
-              New messages may be late. Connecting again…
+              New messages may be late. Connecting again… If this stays, ask
+              whoever runs the server to let WebSocket connections through its
+              proxy.
             </p>
           ) : null}
           {/* Without a connection, a reload would only show the browser's own error. */}
