@@ -174,7 +174,7 @@ test("each kind of start replaces the previous explanation", () => {
 
 const faults = [
   ["diskFull", "Not enough space on this computer", "Free some space"],
-  ["noRights", "Workngn can't open its folder", "may not read"],
+  ["noRights", "Workngn can't open its folder", "Allow both in Finder"],
   ["portsTaken", "Another program is in the way", "Quit programs"],
   ["agentsWork", "A runner is connected on this computer", "Ctrl+C"],
   ["tooNew", "This app is too old for your data", "Update this app"],

@@ -178,7 +178,7 @@ const faults = {
   ],
   noRights: [
     "Workngn can't open its folder",
-    "Your account on this computer may not read or change the folder where Workngn keeps your data.",
+    "Your account on this computer may not read or change something in the folder where Workngn keeps your data. Allow both in Finder, with Get Info under Sharing & Permissions, then try again.",
   ],
   portsTaken: [
     "Another program is in the way",
