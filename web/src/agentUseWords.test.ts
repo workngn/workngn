@@ -23,14 +23,18 @@ test("an unknown cost is never shown as nothing", () => {
   // A known cost below a cent isn't "at least $0.00".
   expect(sumWords({ ...partly, cost: 1000 })).toBe("cost unknown");
   expect(unknownWords(line)).toBe("");
-  expect(unknownWords(partly)).toContain("The cost of 1 run isn't");
-  expect(unknownWords({ ...line, unknownCost: 2 })).toContain("2 runs isn't");
+  expect(unknownWords(partly)).toContain(
+    `The cost of ${(1).toLocaleString()} run isn't`,
+  );
+  expect(unknownWords({ ...line, unknownCost: 2 })).toContain(
+    `${(2).toLocaleString()} runs isn't`,
+  );
 });
 
 test("runs and their time", () => {
-  expect(workWords(line)).toBe("3 runs, 41 min");
+  expect(workWords(line)).toBe(`${(3).toLocaleString()} runs, 41 min`);
   expect(workWords({ ...line, runs: 1, seconds: 20 })).toBe(
-    "1 run, less than 1 min",
+    `${(1).toLocaleString()} run, less than 1 min`,
   );
 });
 
@@ -51,6 +55,6 @@ test("unknown tokens are never shown as nothing", () => {
     "at least 1.2M tokens in, 40.1K out",
   );
   expect(unknownWords({ ...line, unknownTokens: 1 })).toContain(
-    "The tokens of 1 run aren't",
+    `The tokens of ${(1).toLocaleString()} run aren't`,
   );
 });

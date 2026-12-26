@@ -146,13 +146,18 @@ const lines = (newFrom: number | undefined, earlier = false) => {
   );
   // The line has its name in a label, and the others are plain text.
   const items = /<li[^>]*>(?:<div[^>]*aria-label="([^"]*)")?([^<]*)/g;
-  return [...html.matchAll(items)].map(([, line, text]) =>
-    text?.includes("2027") ? "day" : (line ?? text),
-  );
+  return [...html.matchAll(items)].map(([, line, text]) => line ?? text);
 };
 
 test("a line shows where the new messages start", () => {
-  const all = ["day", "message 4", "day", "message 6", "message 7"];
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "full" });
+  const all = [
+    day.format(new Date("2027-01-02T09:12:00Z")),
+    "message 4",
+    day.format(new Date("2027-01-05T09:12:00Z")),
+    "message 6",
+    "message 7",
+  ];
   expect(lines(undefined)).toEqual(all);
   expect(lines(6)).toEqual(all.toSpliced(3, 0, "New messages"));
   expect(lines(5)).toEqual(all.toSpliced(3, 0, "New messages")); // 5 was deleted

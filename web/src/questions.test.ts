@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import type { Agent } from "./agents";
 import type { RunQuestion } from "./asking";
 import type { Message } from "./messages";
@@ -140,7 +140,14 @@ test("an answer is the choice, the text, or both", () => {
 });
 
 test("a question from another year shows the year", () => {
-  expect(
-    pausedWords(run({ askedAt: "2001-06-01T12:00:00Z" }), undefined, "me"),
-  ).toContain("2001");
+  vi.useFakeTimers({ now: new Date(2026, 5, 1) });
+  try {
+    const askedAt = "2001-06-01T12:00:00Z";
+    const year = new Intl.DateTimeFormat(undefined, { year: "numeric" });
+    expect(pausedWords(run({ askedAt }), undefined, "me")).toContain(
+      year.format(new Date(askedAt)),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });

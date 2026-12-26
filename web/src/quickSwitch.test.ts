@@ -67,10 +67,11 @@ test("what is set aside says so, and equal names can be told apart", () => {
       person("b2", "bo", "2027-03-04T12:00:00Z"),
     ],
   });
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
   expect(places.map(({ note }) => note)).toEqual([
     "Archived channel",
-    expect.stringMatching(/^joined .*2027/),
-    expect.stringMatching(/^joined .*2027/),
+    `joined ${day.format(new Date("2027-01-02T12:00:00Z"))}`,
+    `joined ${day.format(new Date("2027-03-04T12:00:00Z"))}`,
     "Direct message",
     "Archived project",
     "Workspace",

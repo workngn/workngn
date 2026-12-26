@@ -265,9 +265,14 @@ test("a later message of a group has no name to see, but readers hear it", () =>
   expect(later).toContain("w-message-row-follows");
   expect(later).not.toContain("byline");
   expect(later).not.toContain("w-sign");
-  expect(later).toMatch(
-    /^<li[^>]*><time class="w-message-time"[^>]*>\d\d?:12</,
-  );
+  const parts = new Intl.DateTimeFormat(undefined, {
+    timeStyle: "short",
+  }).formatToParts(new Date(message.sentAt));
+  const hour = parts.find((part) => part.type === "hour")?.value;
+  const minute = parts.find((part) => part.type === "minute")?.value;
+  expect(
+    later.match(/^<li[^>]*><time class="w-message-time"[^>]*>([^<]*)</)?.[1],
+  ).toBe(`${hour}:${minute}`);
   expect(later).toContain('<span class="w-hidden-text">Ana </span>');
   expect(later).toContain('<span class="w-message-edited">(edited)</span>');
   expect(later).toContain(">Edit</button>");

@@ -2,7 +2,15 @@
 // does the keyboard reach everything, and does movement stop when a person asks for less.
 import { createElement as make } from "react";
 import { renderToStaticMarkup as draw } from "react-dom/server";
-import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  test,
+} from "vitest";
 import { PictureView } from "./files";
 import { Gallery } from "./look/Gallery";
 import { file } from "./reading";
@@ -24,6 +32,7 @@ type Page = {
     reducedMotion: "reduce" | "no-preference";
   }): Promise<void>;
   setViewportSize(size: { width: number; height: number }): Promise<void>;
+  close(): Promise<void>;
 };
 type Browser = {
   newPage(settings: {
@@ -41,9 +50,18 @@ beforeAll(async () => {
     chromium: { launch(): Promise<Browser> };
   };
   browser = await chromium.launch();
+}, 30_000);
+
+// A page for each test, so that none sees what another one changed.
+beforeEach(async () => {
+  if (!browser) throw new Error("Missing browser");
   page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   await page.setContent(html);
-}, 30_000);
+});
+
+afterEach(async () => {
+  await page.close();
+});
 
 afterAll(async () => {
   await browser?.close();
