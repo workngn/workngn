@@ -94,7 +94,8 @@ type Open struct {
 	// Shut stays closed whatever is open around it, and Fixed can't be changed.
 	Shut, Fixed []string
 	Websites    []string
-	Relay       string // our own address, see the package relay
+	Relay       string   // our own address, see the package relay
+	Sockets     []string // of our own programs. Commands reach them too
 	// AllPorts is for a tool that talks to a second part of itself over a port that the system chooses. On a Mac, that
 	// can only be allowed for all ports together, see docs/architecture.md. Without it, only the relay's port is open.
 	AllPorts bool
@@ -108,7 +109,7 @@ func Settings(home string, open Open) map[string]any {
 		websites = append(websites, open.Relay)
 	}
 	network := table{
-		"allowedDomains": websites, "deniedDomains": []string{}, "strictAllowlist": true, "allowUnixSockets": []string{}, "allowAllUnixSockets": false,
+		"allowedDomains": websites, "deniedDomains": []string{}, "strictAllowlist": true, "allowUnixSockets": append([]string{}, open.Sockets...), "allowAllUnixSockets": false,
 		"allowLocalBinding": open.AllPorts && runtime.GOOS == "darwin",
 	}
 	if _, port, err := net.SplitHostPort(open.Relay); err == nil && !open.AllPorts && runtime.GOOS == "darwin" {

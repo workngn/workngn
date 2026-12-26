@@ -282,6 +282,23 @@ func TestTheDeskGoesOnAfterAFailure(t *testing.T) {
 	}
 }
 
+// Beside a Workngn on this computer, the door closes before the agent's first command.
+func TestNobodyComesInAfterShut(t *testing.T) {
+	d := open(t, &asked{})
+	a := connect(t, d)
+	a.uses("read_messages", object{}) // it's in
+	server := d.Server("/our/program")
+	server.Shut()
+	server.Shut()
+	if conn, err := net.Dial("unix", server.Socket); err == nil {
+		conn.Close()
+		t.Error("somebody else came in")
+	}
+	if text, failed := a.uses("read_messages", object{}); text == "" {
+		t.Errorf("whoever was in is out: %v", failed)
+	}
+}
+
 func TestOversizedRequest(t *testing.T) {
 	long := strings.Repeat("x", 20<<20)
 	for _, test := range []struct {

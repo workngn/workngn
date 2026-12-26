@@ -17,7 +17,10 @@ import (
 )
 
 // work is a job for Claude Code.
-type work struct{ tool.Job }
+type work struct {
+	tool.Job
+	folders
+}
 
 // tools are the only ones that an agent gets.
 func (job work) tools() []string {
@@ -79,6 +82,9 @@ func (job work) closed(home string) []string {
 	all := append([]string{job.Folder}, keyplaces.In(home)...)
 	if other := os.Getenv("CLAUDE_CONFIG_DIR"); filepath.IsAbs(other) && tool.Plain(filepath.Clean(other)) == nil {
 		all = append(all, filepath.Clean(other))
+	}
+	if job.inOurArea() {
+		all = append(all, job.all)
 	}
 	return append(all, job.Closed...)
 }
@@ -192,12 +198,17 @@ func (job work) settings(home string) settings {
 // write puts settings and instructions into our folder, and returns the arguments for Claude Code.
 // Everyone on the computer can read arguments, so texts go into files.
 func (job work) write(home string) (arguments []string, err error) {
-	text, err := json.MarshalIndent(job.settings(home), "", "  ")
+	var all any = job.settings(home)
+	folder := job.Folder
+	if job.inOurArea() { // Claude Code itself can't open our folder there
+		all, folder = map[string]any{"disableAllHooks": true, "permissions": job.settings(home).Permissions, "sandbox": map[string]any{"enabled": false}}, job.fixed()
+	}
+	text, err := json.MarshalIndent(all, "", "  ")
 	if err != nil {
 		return nil, err
 	}
-	settingsPath := filepath.Join(job.Folder, "settings.json")
-	instructionsPath := filepath.Join(job.Folder, "instructions.txt")
+	settingsPath := filepath.Join(folder, "settings.json")
+	instructionsPath := filepath.Join(folder, "instructions.txt")
 	if err := errors.Join(os.WriteFile(settingsPath, text, 0o600),
 		os.WriteFile(instructionsPath, []byte(job.Instructions), 0o600)); err != nil {
 		return nil, err
@@ -225,7 +236,7 @@ func (job work) write(home string) (arguments []string, err error) {
 		text, err := json.Marshal(map[string]any{"mcpServers": map[string]any{
 			job.Workspace.Name: map[string]any{"type": "stdio", "command": job.Workspace.Command[0], "args": job.Workspace.Command[1:]},
 		}})
-		path := filepath.Join(job.Folder, "servers.json")
+		path := filepath.Join(folder, "servers.json")
 		if err = errors.Join(err, os.WriteFile(path, text, 0o600)); err != nil {
 			return nil, err
 		}

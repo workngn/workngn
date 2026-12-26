@@ -24,8 +24,8 @@ type claude struct{}
 
 const claudePath = "/v1/messages"
 
-// longestMessage is in tokens. Claude Code asks for so much by itself, and what the model thinks counts too.
-const longestMessage = 32_000
+// LongestMessage is in tokens. Claude Code asks for so much by itself, and what the model thinks counts too.
+const LongestMessage = 32_000
 
 // ForClaude is the service for Claude Code. model is what was asked for, also one of the short names, or empty for
 // Claude Code's own choice. Each request has the price of its own model.
@@ -117,7 +117,7 @@ func (claude) request(to Service, body []byte) (Service, []byte, error) {
 	if json.Unmarshal(asked["max_tokens"], &most) != nil || most < 1 {
 		return to, nil, errors.New("this isn't a number of tokens")
 	}
-	send := map[string]any{"model": model, "stream": true, "max_tokens": min(most, longestMessage), "service_tier": "standard_only"}
+	send := map[string]any{"model": model, "stream": true, "max_tokens": min(most, LongestMessage), "service_tier": "standard_only"}
 	length := -files
 	for _, name := range claudeFields {
 		if value, ok := asked[name]; ok {

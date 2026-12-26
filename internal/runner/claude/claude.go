@@ -23,10 +23,19 @@ import (
 // OldestVersion is the version whose messages we know. Older ones are refused.
 const OldestVersion = "2.1.358"
 
-// Tool is Claude Code on this computer. Only Look needs the fields.
+// Tool is Claude Code on this computer. Look needs the first two fields, and an area of ours needs the others too.
 type Tool struct {
 	Helper []string                          // as in tool.Job
 	Find   func(name string) (string, error) // finds a program, and returns exec.ErrNotFound if it isn't there
+	// Home is a folder of ours for the sessions beside a Workngn on this computer, see beside.go. Without it, Claude Code
+	// doesn't start there. Nothing sets it yet.
+	Home string
+	// Address is where Anthropic answers. Empty means the real one, and only a test uses another.
+	Address string
+
+	home    string   // the person's. Empty means the real one
+	library string   // the one of Sandbox Runtime. Empty means the real one
+	managed []string // where a company keeps settings for this computer. Nil means the usual places
 }
 
 func (Tool) Name() tool.Name { return tool.Claude }
@@ -38,7 +47,14 @@ func (Tool) Can() tool.Can {
 	return tool.Can{Messages: true, CommandList: true, OneCommand: true, OnlyReads: true, Workspace: true, Skills: true, Cost: tool.Reported}
 }
 
-func (Tool) Remembers(session string) bool { return remembers(session) }
+func (t Tool) Remembers(session string) bool {
+	if home, err := t.person(); err == nil {
+		if local, err := t.beside(home); local != nil || err != nil {
+			return t.remembersBeside(session)
+		}
+	}
+	return remembers(session)
+}
 
 // Look asks only for the version, so it can't know if the person is signed in.
 func (t Tool) Look(ctx context.Context) tool.Found {
@@ -113,6 +129,11 @@ func remembers(session string) bool {
 		}
 		folder = filepath.Join(home, ".claude")
 	}
+	return hasSession(folder, session)
+}
+
+// hasSession looks into a folder with Claude Code's settings.
+func hasSession(folder, session string) bool {
 	projects, _ := os.ReadDir(filepath.Join(folder, "projects"))
 	return slices.ContainsFunc(projects, func(project os.DirEntry) bool {
 		info, err := os.Stat(filepath.Join(folder, "projects", project.Name(), session+".jsonl"))
@@ -144,18 +165,20 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 	if err := System(); err != nil {
 		return nil, err
 	}
-	home, err := os.UserHomeDir()
+	home, err := t.person()
 	if err != nil {
 		return nil, err
 	}
-	if home, err = filepath.EvalSymlinks(home); err != nil {
+	if local, err := t.beside(home); err != nil {
 		return nil, err
+	} else if local != nil {
+		return t.startBeside(home, *local, asked)
 	}
-	job := work{asked}
+	job := work{Job: asked}
 	if err := job.check(home); err != nil {
 		return nil, err
 	}
-	job, home = work{job.Spelled()}, tool.Spelled(home)
+	job, home = work{Job: job.Spelled()}, tool.Spelled(home)
 	arguments, err := job.write(home)
 	if err != nil {
 		return nil, err
@@ -168,5 +191,5 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 	if job.APIKey != nil {
 		env = append(env, "ANTHROPIC_API_KEY="+job.APIKey())
 	}
-	return tool.Launch(t, job.Job, area.Its, home, arguments, env, language{job})
+	return tool.Launch(t, job.Job, area.Its, home, arguments, env, language{job: job})
 }

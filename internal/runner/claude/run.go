@@ -6,11 +6,15 @@ import (
 	"io"
 
 	"workbench/internal/models"
+	"workbench/internal/runner/relay"
 	"workbench/internal/runner/tool"
 )
 
 // language is how we talk to Claude Code.
-type language struct{ job work }
+type language struct {
+	job   work
+	relay *relay.Relay // nil without an area of ours, because then Claude Code asks Anthropic itself
+}
 
 func (language) Task(text string) []byte { return line(ticket(text)) }
 
@@ -51,6 +55,11 @@ func (l language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		held     []string // messages that it repeated after a result. They count once it works again
 		skipped  int
 	)
+	good := false
+	var settle func(*tool.Seen, bool)
+	if l.relay != nil {
+		settle = l.follow(to)
+	}
 	defer func() {
 		if start != nil {
 			seen.Version, seen.Model = start.Version, start.Model
@@ -63,6 +72,9 @@ func (l language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		// again, so that a day never costs more than we think.
 		if seen.Cost, seen.Spent = cost, cost; l.job.GoesOn && l.job.Spent >= 0 && cost >= l.job.Spent {
 			seen.Cost -= l.job.Spent
+		}
+		if settle != nil {
+			settle(&seen, good)
 		}
 	}()
 	wrong := func(why string) {
@@ -90,6 +102,9 @@ func (l language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		}
 		switch {
 		case m.Type == "system" && m.Subtype == "init":
+			if ours := l.job.Workspace; l.job.inOurArea() && ours != nil && ours.Shut != nil {
+				ours.Shut() // before the first command, because it could reach them as well as Claude Code
+			}
 			if why := m.first.check(l.job); why != "" {
 				wrong(why)
 				continue
@@ -163,7 +178,8 @@ func (l language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 				}
 				_, seen.Asked = tool.TakeQuestion(m.Result, l.job.Word)
 			}
-			to.Result(m.good())
+			good = m.good()
+			to.Result(good)
 			if len(t.left) > 0 { // nobody said that it was refused
 				wrong(lookedOutside)
 			}
