@@ -9,6 +9,32 @@ const script = read("own.js");
 type Listener = (event: { preventDefault(): void }) => void;
 
 class Part {
+  children: Part[] = [];
+
+  append(...items: (Part | string)[]) {
+    for (const item of items) {
+      if (typeof item === "string") this.textContent += item;
+      else {
+        item.parent = this;
+        this.children.push(item);
+      }
+    }
+  }
+
+  replaceChildren(...items: (Part | string)[]) {
+    this.children = [];
+    this.textContent = "";
+    this.append(...items);
+  }
+
+  get text(): string {
+    return this.textContent + this.children.map((p) => p.text).join("");
+  }
+
+  find(tag: string): Part[] {
+    return this.children.flatMap((p) => (p.tag === tag ? [p] : p.find(tag)));
+  }
+
   hidden: boolean;
   checked = false;
   value = "";
@@ -69,16 +95,18 @@ class Part {
 
   select() {} // marks the text of a field, which nothing here checks
 
-  fire(event: string) {
+  fire(event: string, fields = {}) {
     let prevented = false;
     for (const run of this.listeners.get(event) ?? [])
       run({
+        ...fields,
         preventDefault: () => {
           prevented = true;
         },
       });
     if (event === "submit" && !prevented)
       throw Error("The form would reload the page");
+    return prevented;
   }
 }
 
@@ -99,6 +127,7 @@ export function pretendDesktop() {
           active = part;
       });
       parts.push(part);
+      part.parent?.children.push(part);
       if (
         !source.endsWith("/>") &&
         !["meta", "link", "img", "input"].includes(tag)
@@ -113,9 +142,16 @@ export function pretendDesktop() {
     return found;
   }
   const document = {
+    createElement(tag: string) {
+      const part: Part = new Part(tag, "", undefined, () => {
+        if (part.visible) active = part;
+      });
+      return part;
+    },
     getElementById: one,
     querySelector: (selector: string) =>
-      parts.find((p) => selector === `#${p.page} ${p.tag}`),
+      parts.find((p) => selector === `#${p.page} ${p.tag}`) ??
+      parts.find((p) => selector === `#${p.parent?.id} ${p.tag}`),
     querySelectorAll: (selector: string) =>
       parts.filter((p) => p.classes.has(selector.slice(1))),
     get activeElement() {
@@ -136,6 +172,7 @@ export function pretendDesktop() {
     );
   }
   const context = {
+    scrollTo: () => {},
     document,
     window: { __TAURI_INTERNALS__: { invoke } },
     navigator: { platform: "MacIntel" },

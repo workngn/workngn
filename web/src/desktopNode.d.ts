@@ -9,4 +9,6 @@ declare module "node:assert" {
     expected: unknown,
     message?: string,
   ): void;
+  export function match(actual: string, expected: RegExp): void;
+  export function ok(value: unknown): asserts value;
 }

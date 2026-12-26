@@ -28,7 +28,23 @@ function once(request, content, problem) {
 }
 
 let shown = "";
+function enter(part) {
+  one("menu-problem").hidden = true;
+  revision++;
+  if (shown !== part) pending = new Set();
+  shown = part;
+}
+
 function show(view) {
+  // Refresh the list behind a local question without changing its target.
+  if (shown === "restore" && view.page === "backups")
+    return backups(view.backups, shown);
+  if (
+    shown === "untool" &&
+    view.page === "coding" &&
+    !["working", "question"].includes(view.coding?.state)
+  )
+    return coding(view.coding, shown);
   // Asking is a part of its own, so that its buttons never appear where others were.
   const asks = view.page === "computer" && view.computer.state === "question";
   const allows = view.page === "folders" && view.folders.state === "question";
@@ -51,13 +67,11 @@ function show(view) {
                 "coding"
               : view.page === "local"
                 ? view.local.step
-                : view.page === "backups" && shown === "restore"
-                  ? "restore" // a question stays until somebody answers it
-                  : view.page;
+                : view.page;
   const before = shown;
-  revision++;
-  if (before !== part) pending = new Set();
-  shown = part;
+  enter(part);
+  if (part === "tool" && asked.number !== view.coding.number)
+    pending = new Set();
   const waits = ["key", "service", "trust", "working", "tool"];
   const wasBusy = waits.some((page) => !one(page).hidden);
   for (const page of [
@@ -379,11 +393,16 @@ one("keys").addEventListener("keydown", (event) => {
 });
 one("shortcut").addEventListener("submit", (event) => {
   event.preventDefault();
-  if (keys)
-    ask("own_shortcut", { keys }).catch((problem) => write(keys, problem));
+  if (keys) saveShortcut(keys);
   else write(null, "Press the keys that you want to use.");
 });
-one("off").addEventListener("click", () => ask("own_shortcut", { keys: null }));
+function saveShortcut(chosen) {
+  const sent = keys;
+  once("own_shortcut", { keys: chosen }, (problem) => {
+    if (keys === sent) write(keys, problem);
+  });
+}
+one("off").addEventListener("click", () => saveShortcut(null));
 
 // This computer. Names come from other people, so they are only ever set as text.
 const states = {
@@ -531,15 +550,26 @@ for (const [id, what] of [
 ])
   one(id).addEventListener("click", () => {
     if (one(id).getAttribute("aria-disabled") !== "true")
-      once("own_updates", { what });
+      once("own_updates", { what }, menuProblem);
   });
+function menuProblem(problem) {
+  // The app's own short words, such as "not possible now", aren't made for people.
+  one("menu-problem").textContent = String(problem).startsWith("not ")
+    ? "One moment. Then try it again."
+    : problem;
+  one("menu-problem").hidden = false;
+}
 one("v-self").addEventListener("change", () => {
   const box = one("v-self");
   if (pending.has("on") || pending.has("off")) {
     box.checked = !box.checked;
     return;
   }
-  once("own_updates", { what: box.checked ? "on" : "off" });
+  const checked = box.checked;
+  once("own_updates", { what: checked ? "on" : "off" }, (problem) => {
+    box.checked = !checked;
+    menuProblem(problem);
+  });
 });
 
 // The folders for agents. The app chooses the folder and asks. This page only shows it.
@@ -672,7 +702,7 @@ function setup(now) {
         );
       if (!line.help) return row;
       const open = button("Open instructions", "", () =>
-        ask("own_help", { what: line.help }),
+        once("own_help", { what: line.help }, menuProblem),
       );
       open.setAttribute("aria-label", `Open instructions for ${line.name}`);
       return make("div", "problem", row, open);
@@ -788,13 +818,19 @@ const reasons = {
   back: "Before you went back to an older version",
   opening: "Before you opened another backup",
 };
-const time = (made) =>
+const time = (made, exact = false) =>
   new Date(made).toLocaleString("en", {
     dateStyle: "medium",
-    timeStyle: "short",
+    timeStyle: exact ? "medium" : "short",
   });
+const bytes = (size) =>
+  size < 1e6
+    ? `${Math.ceil(size / 1000)} kB`
+    : size < 1e9
+      ? `${(size / 1e6).toFixed(1)} MB`
+      : `${(size / 1e9).toFixed(1)} GB`;
 const holds = ({ size, files }) =>
-  `${(size / 1e6).toFixed(1)} MB, ${files === 1 ? "1 uploaded file" : `${files} uploaded files`}`;
+  `${bytes(size)}, ${files === 1 ? "1 uploaded file" : `${files} uploaded files`}`;
 function line(kind, text, name = "p") {
   const made = document.createElement(name);
   made.className = kind;
@@ -853,14 +889,17 @@ function backups(now, before) {
     ["b-mine", mine],
     ["b-others", others],
   ])
-    document.querySelector(`#${place} ul`).replaceChildren(...some.map(row));
+    document.querySelector(`#${place} ul`).replaceChildren(...some.map((one) => row(one, list)));
   if (before !== "backups" && shown === "backups")
     document.querySelector("#backups h1").focus();
 }
-function row(backup) {
+function row(backup, list) {
+  // Two of the same minute need their seconds, or nobody knows which one is which.
+  const same = list.filter((b) => time(b.made) === time(backup.made));
+  const which = time(backup.made, same.length > 1);
   const item = document.createElement("li");
   const about = document.createElement("div");
-  about.append(line("", time(backup.made), "strong"));
+  about.append(line("", which, "strong"));
   if (backup.why !== "saved")
     about.append(line("", reasons[backup.why] ?? "Saved by Workngn"));
   about.append(
@@ -878,17 +917,17 @@ function row(backup) {
   if (backup.opens) {
     const open = line("w-button", "Open…", "button");
     open.type = "button";
-    open.setAttribute("aria-label", `Open the backup of ${time(backup.made)}…`);
+    open.setAttribute("aria-label", `Open the backup of ${which}…`);
     open.addEventListener("click", () => {
       toOpen = backup.name;
       one("restore-text").textContent =
-        `Your workspace goes back to ${time(backup.made)}. Everything written since then is gone from it.`;
+        `Your workspace goes back to ${which}. Everything written since then is gone from it.`;
       one("restore-problem").textContent = "";
       one("backups").hidden = true;
       one("restore").hidden = false;
-      shown = "restore";
+      enter("restore");
       wait();
-      document.querySelector("#restore h1").focus();
+      one("restore-no").focus();
     });
     item.append(open);
   }
@@ -896,24 +935,25 @@ function row(backup) {
 }
 one("b-save").addEventListener("click", () => {
   if (one("b-save").getAttribute("aria-disabled") === "true") return;
-  ask("own_backups", { what: "save" }).catch((problem) => {
-    one("b-result").className = "w-note w-note-problem";
-    one("b-result").replaceChildren(line("", problem));
-  });
+  once("own_backups", { what: "save" }, backupProblem);
 });
+function backupProblem(problem) {
+  one("b-result").className = "w-note w-note-problem";
+  one("b-result").replaceChildren(line("", problem));
+}
 one("b-file").addEventListener("click", () =>
-  ask("own_backups", { what: "file" }),
+  once("own_backups", { what: "file" }, menuProblem),
 );
 one("restore-yes").addEventListener("click", () => {
   if (performance.now() - asked.since > 1000)
-    ask("own_open_backup", { name: toOpen }).catch((problem) => {
+    once("own_open_backup", { name: toOpen }, (problem) => {
       one("restore-problem").textContent = problem;
     });
 });
 one("restore-no").addEventListener("click", () => {
   one("restore").hidden = true;
   one("backups").hidden = false;
-  shown = "backups";
+  enter("backups");
   document.querySelector("#backups h1").focus();
 });
 
@@ -1018,7 +1058,8 @@ function coding(now, before) {
   one("o-all").hidden = !more;
   one("o-again").setAttribute("aria-disabled", String(state === "looking"));
   one("o-back").classList.toggle("w-button-main", !more);
-  if (before !== "coding") document.querySelector("#coding h1").focus();
+  if (shown === "coding" && before !== "coding")
+    document.querySelector("#coding h1").focus();
 }
 function toolRow(now) {
   const { name, version, problem, connected, ready } = now;
@@ -1054,17 +1095,21 @@ function toolRow(now) {
   return row;
 }
 const connectTool = (tool) =>
-  ask("own_connect_tool", { tool }).catch(keepTools);
+  once("own_connect_tool", { tool }, keepTools);
 /** Back to the list, perhaps with the reason why something didn't work. */
 function keepTools(problem = "") {
+  enter("coding");
   one("untool").hidden = true;
   one("coding").hidden = false;
-  one("o-text").textContent = problem;
-  one("o-text").hidden = !problem;
+  if (problem) {
+    one("o-text").textContent = problem;
+    one("o-text").hidden = false;
+  }
   document.querySelector("#coding h1").focus();
 }
 let leaving = "";
 function untool({ tool, name }) {
+  enter("untool");
   leaving = tool;
   one("e-title").textContent = `Disconnect ${name}?`;
   one("coding").hidden = true;
@@ -1074,15 +1119,18 @@ function untool({ tool, name }) {
 }
 one("e-yes").addEventListener("click", () => {
   if (performance.now() - asked.since > 1000)
-    ask("own_disconnect_tool", { tool: leaving }).catch(keepTools);
+    once("own_disconnect_tool", { tool: leaving }, keepTools);
 });
 one("e-no").addEventListener("click", () => keepTools());
 one("o-all").addEventListener("click", () => connectTool(null));
 for (const id of ["s-coding", "o-again"])
   one(id).addEventListener("click", () => {
-    if (one(id).getAttribute("aria-disabled") !== "true") ask("own_coding");
+    if (one(id).getAttribute("aria-disabled") !== "true")
+      once("own_coding", undefined, menuProblem);
   });
-one("o-back").addEventListener("click", () => ask("own_setup"));
+one("o-back").addEventListener("click", () =>
+  once("own_setup", undefined, menuProblem),
+);
 function tool({ number, question: now, risks }) {
   one("m-title").textContent = `May agents on this computer use ${now.name}?`;
   one("m-version").textContent = `Version ${now.version}`;
@@ -1098,10 +1146,10 @@ function tool({ number, question: now, risks }) {
 }
 one("m-yes").addEventListener("click", () => {
   if (performance.now() - asked.since > 1000)
-    ask("own_answer_tool", { number: asked.number, yes: true });
+    once("own_answer_tool", { number: asked.number, yes: true }, menuProblem);
 });
 one("m-no").addEventListener("click", () =>
-  ask("own_answer_tool", { number: asked.number, yes: false }),
+  once("own_answer_tool", { number: asked.number, yes: false }, menuProblem),
 );
 function allow({ number, question: now }) {
   for (const name of ["project", "prefix", "workspace", "server", "name"])
@@ -1281,10 +1329,11 @@ one("c-folders").addEventListener("click", () =>
 );
 for (const id of ["c-setup", "s-again"])
   one(id).addEventListener("click", () => {
-    if (one(id).getAttribute("aria-disabled") !== "true") ask("own_setup");
+    if (one(id).getAttribute("aria-disabled") !== "true")
+      once("own_setup", undefined, menuProblem);
   });
 one("s-back").addEventListener("click", () =>
-  ask("own_folders", { open: false }),
+  once("own_folders", { open: false }, menuProblem),
 );
 one("f-again").addEventListener("click", () =>
   ask("own_folders", { open: true }),
