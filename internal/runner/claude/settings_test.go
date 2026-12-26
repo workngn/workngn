@@ -122,7 +122,7 @@ func TestNamesOfSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		`"disableAllHooks":true`, `"permissions":{"defaultMode":"dontAsk","disableBypassPermissionsMode":"disable","blockReadsOutsideWorkingDirectories":true,"allow":["Read(//copy/**)"`,
+		`"disableAllHooks":true`, `"permissions":{"defaultMode":"dontAsk","disableBypassPermissionsMode":"disable","denyInsteadOfPrompting":true,"blockReadsOutsideWorkingDirectories":true,"allow":["Read(//copy/**)"`,
 		`"deny":["Read(//ours)"`, `"sandbox":{"enabled":true,"failIfUnavailable":true,"allowUnsandboxedCommands":false,"autoAllowBashIfSandboxed":false,"excludedCommands":[]`,
 		`"filesystem":{"allowRead":["/copy","/temp"],"denyRead":["/Users/ana"`, `"allowWrite":["/copy","/temp"],"denyWrite":["/ours"`,
 		`"network":{"allowedDomains":[],"strictAllowlist":true,"allowLocalBinding":false,"allowUnixSockets":[],"allowAllUnixSockets":false}`,
