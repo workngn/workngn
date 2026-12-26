@@ -90,7 +90,8 @@ func TestTheKeyOfAnotherCompany(t *testing.T) {
 	for _, one := range []struct {
 		of  prices.Company
 		key string
-	}{{prices.OpenAI, openAIKey}, {prices.OpenAI, "sk-" + strings.Repeat("a", 48)}, {prices.OpenAI, "sk-svcacct-" + strings.Repeat("a", 150)}, {prices.Google, googleKey}, {prices.Google, "AQ.made-up_KEY-0123456789"}} {
+	}{{prices.OpenAI, openAIKey}, {prices.OpenAI, "sk-" + strings.Repeat("a", 48)}, {prices.OpenAI, "sk-svcacct-" + strings.Repeat("a", 150)}, {prices.Google, googleKey},
+		{prices.Moonshot, "sk-ms-made-up_KEY-0123456789"}, {prices.Moonshot, "sk-" + strings.Repeat("a", 48)}, {prices.Google, "AQ.made-up_KEY-0123456789"}} {
 		if err := apikey.SaveFor(t.Context(), place, one.of, one.key); err != nil {
 			t.Fatal(one.of, err)
 		}
@@ -103,6 +104,7 @@ func TestTheKeyOfAnotherCompany(t *testing.T) {
 	}{
 		{prices.OpenAI, googleKey}, {prices.Google, openAIKey}, {prices.OpenAI, key}, {prices.Anthropic, key}, {"openai ", openAIKey}, {"", openAIKey}, {prices.OpenAI, ""},
 		{prices.OpenAI, "sk-admin-" + strings.Repeat("a", 60)}, {prices.OpenAI, openAIKey + "\nX: y"}, {prices.OpenAI, openAIKey + " "}, {prices.Google, googleKey + "\r"}, {prices.Google, googleKey + "é"},
+		{prices.Moonshot, "sk-kimi-" + strings.Repeat("a", 48)}, {prices.Moonshot, openAIKey}, {prices.Moonshot, key}, {prices.OpenAI, "sk-ms-made-up_KEY-0123456789"},
 	} {
 		if err := apikey.SaveFor(t.Context(), place, strange.of, strange.key); !errors.Is(err, apikey.ErrOtherKey) || strange.key != "" && strings.Contains(err.Error(), strange.key) {
 			t.Errorf("%q %q: %v", strange.of, strange.key, err)

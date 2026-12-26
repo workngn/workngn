@@ -1,6 +1,6 @@
 //go:build darwin || linux
 
-package opencode
+package relay
 
 import (
 	"encoding/json"
@@ -25,31 +25,34 @@ const (
 	question   = `{"model":"gpt-6.2-sol","stream":true,"messages":[{"role":"user","content":"Hello"}]}`
 )
 
+// A reader that never reads must not hold up a test.
+func init() { patience = time.Second }
+
 // counted is an answer with its number of tokens, as services in OpenAI's format write it.
 func counted(in, out int) string {
 	return fmt.Sprintf("data: {\"choices\":[{\"delta\":{\"content\":\"Hi\"}}],\"usage\":null}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":%d,\"completion_tokens\":%d,\"total_tokens\":%d}}\n\ndata: [DONE]\n\n", in, out, in+out)
 }
 
-func aRelay(t *testing.T, budget float64, answer http.HandlerFunc) (*relay, *httptest.Server) {
+func aRelay(t *testing.T, budget float64, answer http.HandlerFunc) (*Relay, *httptest.Server) {
 	t.Helper()
 	pretend := httptest.NewServer(answer)
 	t.Cleanup(pretend.Close)
-	to, err := serviceFor(pretend.URL, priceModel, map[string]prices.Company{pretend.URL: prices.OpenAI}, time.Now())
+	to, err := ServiceFor(pretend.URL, priceModel, map[string]prices.Company{pretend.URL: prices.OpenAI}, time.Now())
 	if err != nil {
 		t.Fatal(err)
 	}
-	listener, err := net.Listen("tcp", net.JoinHostPort(host(), "0"))
+	listener, err := net.Listen("tcp", net.JoinHostPort(Host(), "0"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := startRelay(listener, to, func() string { return key }, budget)
+	r := Start(listener, to, func() string { return key }, budget)
 	t.Cleanup(sync.OnceFunc(func() { r.stop(); r.server.Close() }))
 	return r, pretend
 }
 
-func ask(t *testing.T, r *relay, method, path, word, body string) (int, string) {
+func ask(t *testing.T, r *Relay, method, path, word, body string) (int, string) {
 	t.Helper()
-	q, err := http.NewRequest(method, "http://"+r.place()+path, strings.NewReader(body))
+	q, err := http.NewRequest(method, "http://"+r.Place()+path, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +76,7 @@ func TestRelayPassesAndCounts(t *testing.T) {
 		json.NewDecoder(q.Body).Decode(&got)
 		io.WriteString(w, counted(10_000, 2_000))
 	})
-	status, text := ask(t, r, "POST", chatPath, r.word, strings.Replace(question, `"stream":true`, `"stream":true,"service_tier":"priority","web_search_options":{},"max_tokens":5`, 1))
+	status, text := ask(t, r, "POST", chatPath, r.Word, strings.Replace(question, `"stream":true`, `"stream":true,"service_tier":"priority","web_search_options":{},"max_tokens":5`, 1))
 	if status != 200 || !strings.Contains(text, `"Hi"`) || !strings.Contains(text, "[DONE]") {
 		t.Errorf("%d %s", status, text)
 	}
@@ -83,8 +86,8 @@ func TestRelayPassesAndCounts(t *testing.T) {
 	if got["service_tier"] != "default" || got["web_search_options"] != nil || got["max_completion_tokens"] != 5.0 || got["max_tokens"] != nil || got["stream_options"].(map[string]any)["include_usage"] != true {
 		t.Errorf("%v", got)
 	}
-	r.close(0)
-	if cost, known, answered := r.sum(); cost != 0.04 || !known || !answered {
+	r.Close(0)
+	if cost, known, answered := r.Sum(); cost != 0.04 || !known || !answered {
 		t.Errorf("%v %v %v", cost, known, answered)
 	}
 }
@@ -98,21 +101,21 @@ func TestRelayRefuses(t *testing.T) {
 	}{
 		"no word":       {"POST", chatPath, "", question, 401},
 		"the key":       {"POST", chatPath, key, question, 401},
-		"another path":  {"POST", "/v1/responses", r.word, question, 404},
-		"around":        {"POST", "/v1/files/../chat/completions/", r.word, question, 404},
-		"a query":       {"POST", chatPath + "?x=1", r.word, question, 404},
-		"only looking":  {"GET", chatPath, r.word, "", 404},
-		"another model": {"POST", chatPath, r.word, strings.Replace(question, priceModel, "gpt-5.5-pro", 1), 400},
-		"in one piece":  {"POST", chatPath, r.word, strings.Replace(question, "true", "false", 1), 400},
-		"far too much":  {"POST", chatPath, r.word, strings.Replace(question, "Hello", strings.Repeat("x", mostText), 1), 400},
-		"no JSON":       {"POST", chatPath, r.word, "x", 400},
-		"far too long":  {"POST", chatPath, r.word, strings.Repeat("x", mostAsked+1), 413},
+		"another path":  {"POST", "/v1/responses", r.Word, question, 404},
+		"around":        {"POST", "/v1/files/../chat/completions/", r.Word, question, 404},
+		"a query":       {"POST", chatPath + "?x=1", r.Word, question, 404},
+		"only looking":  {"GET", chatPath, r.Word, "", 404},
+		"another model": {"POST", chatPath, r.Word, strings.Replace(question, priceModel, "gpt-5.5-pro", 1), 400},
+		"in one piece":  {"POST", chatPath, r.Word, strings.Replace(question, "true", "false", 1), 400},
+		"far too much":  {"POST", chatPath, r.Word, strings.Replace(question, "Hello", strings.Repeat("x", mostText), 1), 400},
+		"no JSON":       {"POST", chatPath, r.Word, "x", 400},
+		"far too long":  {"POST", chatPath, r.Word, strings.Repeat("x", mostAsked+1), 413},
 	} {
 		if status, text := ask(t, r, try.method, try.path, try.word, try.body); status != try.want {
 			t.Errorf("%s: %d %s", name, status, text)
 		}
 	}
-	if cost, known, answered := r.sum(); cost != 0 || !known || answered {
+	if cost, known, answered := r.Sum(); cost != 0 || !known || answered {
 		t.Errorf("%v %v %v", cost, known, answered)
 	}
 }
@@ -129,13 +132,13 @@ func TestRelayLimit(t *testing.T) {
 	var refused atomic.Int32
 	for range 20 {
 		all.Go(func() {
-			if status, _ := ask(t, r, "POST", chatPath, r.word, question); status == 402 {
+			if status, _ := ask(t, r, "POST", chatPath, r.Word, question); status == 402 {
 				refused.Add(1)
 			}
 		})
 	}
 	all.Wait()
-	if cost, known, _ := r.sum(); asked.Load() != 3 || refused.Load() != 17 || cost != 0.12 || !known || !r.isFull() {
+	if cost, known, _ := r.Sum(); asked.Load() != 3 || refused.Load() != 17 || cost != 0.12 || !known || !r.IsFull() {
 		t.Errorf("%d went out, %d didn't, US$%v", asked.Load(), refused.Load(), cost)
 	}
 }
@@ -143,8 +146,8 @@ func TestRelayLimit(t *testing.T) {
 // An address in a request would leave the computer with whatever a command writes into it.
 func TestRelayLetsNoAddressOut(t *testing.T) {
 	t.Parallel()
-	local := service{model: priceModel, free: true}
-	company := service{model: priceModel, company: prices.OpenAI}
+	local := Service{Model: priceModel, Free: true}
+	company := Service{Model: priceModel, Company: prices.OpenAI}
 	ask := func(message, more string) string {
 		return `{"model":"` + priceModel + `","stream":true,"messages":[` + message + `]` + more + `}`
 	}
@@ -163,7 +166,7 @@ func TestRelayLetsNoAddressOut(t *testing.T) {
 		"a choice of them":     {ask(hello, `,"tool_choice":{"type":"mcp","server_label":"x"}`), errTool},
 		"an earlier call":      {ask(`{"role":"assistant","tool_calls":[{"type":"mcp","function":{"name":"x"}}]}`, ""), errTool},
 	} {
-		for _, s := range []service{local, company} {
+		for _, s := range []Service{local, company} {
 			if sent, err := s.request([]byte(try.body)); !errors.Is(err, try.want) {
 				t.Errorf("%s: %v %s", name, err, sent)
 			}
@@ -188,8 +191,8 @@ func TestRelayLetsNoAddressOut(t *testing.T) {
 	}
 }
 
-func askRelay(t *testing.T, r *relay, body string) (int, string) {
-	return ask(t, r, "POST", chatPath, r.word, body)
+func askRelay(t *testing.T, r *Relay, body string) (int, string) {
+	return ask(t, r, "POST", chatPath, r.Word, body)
 }
 
 // One request can pass the limit, so its answer has an end, whatever a command asks for.
@@ -198,17 +201,17 @@ func TestRelayLimitsOneAnswer(t *testing.T) {
 	for asked, want := range map[string]string{"": "20000", `,"max_tokens":900000`: "20000", `,"max_completion_tokens":7,"max_tokens":9`: "7"} {
 		body := strings.Replace(question, `"stream":true`, `"stream":true`+asked, 1)
 		for company, name := range map[prices.Company]string{prices.OpenAI: "max_completion_tokens", prices.Google: "max_tokens"} {
-			sent, err := service{model: priceModel, company: company}.request([]byte(body))
+			sent, err := Service{Model: priceModel, Company: company}.request([]byte(body))
 			if err != nil || !strings.Contains(string(sent), `"`+name+`":`+want+",") || strings.Count(string(sent), "max_") != 1 {
 				t.Errorf("%s: %s %v", asked, sent, err)
 			}
 		}
 	}
-	if _, err := (service{model: priceModel}).request([]byte(strings.Replace(question, `"stream":true`, `"stream":true,"max_tokens":"x"`, 1))); err == nil {
+	if _, err := (Service{Model: priceModel}).request([]byte(strings.Replace(question, `"stream":true`, `"stream":true,"max_tokens":"x"`, 1))); err == nil {
 		t.Error("it takes a limit that isn't one")
 	}
 	picture := strings.Replace(question, `"Hello"`, `[{"type":"image_url","image_url":{"url":"data:image/png;base64,`+strings.Repeat("x", mostText)+`"}}]`, 1)
-	if _, err := (service{model: priceModel}).request([]byte(picture)); err != nil {
+	if _, err := (Service{Model: priceModel}).request([]byte(picture)); err != nil {
 		t.Errorf("a picture: %v", err)
 	}
 }
@@ -225,19 +228,19 @@ func TestRelayGoesOnWithoutAReader(t *testing.T) {
 		}
 		io.WriteString(w, counted(10_000, 2_000))
 	})
-	silent, err := net.Dial("tcp", r.place())
+	silent, err := net.Dial("tcp", r.Place())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer silent.Close()
-	fmt.Fprintf(silent, "POST %s HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer %s\r\nContent-Length: %d\r\n\r\n%s", chatPath, r.word, len(question), question)
+	fmt.Fprintf(silent, "POST %s HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer %s\r\nContent-Length: %d\r\n\r\n%s", chatPath, r.Word, len(question), question)
 	for asked.Load() == 0 {
 		time.Sleep(time.Millisecond)
 	}
-	if status, _ := ask(t, r, "POST", chatPath, r.word, question); status != 200 {
+	if status, _ := ask(t, r, "POST", chatPath, r.Word, question); status != 200 {
 		t.Errorf("%d", status)
 	}
-	if cost, known, _ := r.sum(); cost != 0.08 || !known {
+	if cost, known, _ := r.Sum(); cost != 0.08 || !known {
 		t.Errorf("US$%v %v", cost, known)
 	}
 }
@@ -274,9 +277,9 @@ func TestRelayUnclear(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			r, _ := aRelay(t, 10, func(w http.ResponseWriter, _ *http.Request) { test.answer(w) })
-			status, text := ask(t, r, "POST", chatPath, r.word, question)
-			r.close(0)
-			if cost, known, _ := r.sum(); status != test.status || known != test.known || strings.Contains(text, key) {
+			status, text := ask(t, r, "POST", chatPath, r.Word, question)
+			r.Close(0)
+			if cost, known, _ := r.Sum(); status != test.status || known != test.known || strings.Contains(text, key) {
 				t.Errorf("%d %s, US$%v, %v", status, text, cost, known)
 			} else if name == "thoughts in total" && cost != 0.010018 {
 				t.Errorf("US$%v", cost)
@@ -292,13 +295,13 @@ func TestRelayWithoutCounts(t *testing.T) {
 		io.WriteString(w, "data: "+strings.Repeat("x", 9_000)+"\n\ndata: [DONE]\n\n") // about US$0.03
 	})
 	for i, want := range []int{200, 200, 402} {
-		if status, _ := ask(t, r, "POST", chatPath, r.word, question); status != want {
+		if status, _ := ask(t, r, "POST", chatPath, r.Word, question); status != want {
 			t.Errorf("%d: %d", i, status)
 		}
 	}
 }
 
-// OpenCode ends first, and the cost still comes. After that, nobody can use the relay.
+// The tool ends first, and the cost still comes. After that, nobody can use the relay.
 func TestRelayWaitsForTheCost(t *testing.T) {
 	t.Parallel()
 	begun, rest := make(chan struct{}), make(chan struct{})
@@ -309,8 +312,8 @@ func TestRelayWaitsForTheCost(t *testing.T) {
 		<-rest
 		io.WriteString(w, counted(10_000, 2_000))
 	})
-	q, _ := http.NewRequest("POST", "http://"+r.place()+chatPath, strings.NewReader(question))
-	q.Header.Set("Authorization", "Bearer "+r.word)
+	q, _ := http.NewRequest("POST", "http://"+r.Place()+chatPath, strings.NewReader(question))
+	q.Header.Set("Authorization", "Bearer "+r.Word)
 	answer, err := http.DefaultClient.Do(q)
 	if err != nil {
 		t.Fatal(err)
@@ -318,17 +321,55 @@ func TestRelayWaitsForTheCost(t *testing.T) {
 	<-begun
 	answer.Body.Close()
 	time.AfterFunc(100*time.Millisecond, func() { close(rest) })
-	r.close(5 * time.Second)
-	if cost, known, _ := r.sum(); cost != 0.04 || !known {
+	r.Close(5 * time.Second)
+	if cost, known, _ := r.Sum(); cost != 0.04 || !known {
 		t.Errorf("US$%v, %v", cost, known)
 	}
-	if _, err := http.Get("http://" + r.place()); err == nil {
+	if _, err := http.Get("http://" + r.Place()); err == nil {
 		t.Error("it still listens")
+	}
+}
+
+// Moonshot keeps text for five minutes at the price of reading it. A longer time costs more, so no request can ask for it.
+func TestRelayCountsForMoonshot(t *testing.T) {
+	t.Parallel()
+	var got map[string]any
+	pretend := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, q *http.Request) {
+		json.NewDecoder(q.Body).Decode(&got)
+		io.WriteString(w, "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":10000,\"completion_tokens\":2000,\"total_tokens\":12000,\"prompt_tokens_details\":{\"cache_write_tokens\":8000}}}\n\ndata: [DONE]\n\n")
+	}))
+	t.Cleanup(pretend.Close)
+	to, err := ServiceFor(pretend.URL, "kimi-k3.1-pro", map[string]prices.Company{pretend.URL: prices.Moonshot}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	listener, err := net.Listen("tcp", net.JoinHostPort(Host(), "0"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := Start(listener, to, func() string { return key }, 10)
+	defer r.Close(0)
+	const asks = `{"model":"kimi-k3.1-pro","stream":true,"max_completion_tokens":131072,"prompt_cache_options":{"mode":"implicit","ttl":"1h"},"thinking":{"type":"enabled"},
+		"messages":[{"role":"assistant","content":"Hi","reasoning_content":"I greet"},{"role":"user","content":"Hello"}]`
+	if status, text := ask(t, r, "POST", chatPath, r.Word, asks+`}`); status != 200 {
+		t.Fatalf("%d %s", status, text)
+	}
+	if got["prompt_cache_options"] != nil || got["thinking"] != nil || got["max_completion_tokens"] != float64(LongestAnswer) || got["max_tokens"] != nil ||
+		got["messages"].([]any)[0].(map[string]any)["reasoning_content"] != "I greet" {
+		t.Errorf("%v", got)
+	}
+	if cost, known, _ := r.Sum(); cost != 0.04 || !known {
+		t.Errorf("%v %v", cost, known)
+	}
+	// Its own search costs extra, and the runner never sees which addresses it opens.
+	if status, _ := ask(t, r, "POST", chatPath, r.Word, asks+`,"tools":[{"type":"builtin_function","function":{"name":"$web_search"}}]}`); status != 400 {
+		t.Errorf("a search on the web: %d", status)
 	}
 }
 
 func TestServices(t *testing.T) {
 	t.Parallel()
+	companies := map[string]prices.Company{"https://api.openai.com/v1": prices.OpenAI}
 	for address, want := range map[string]string{
 		"https://api.openai.com/v1/":      "https://api.openai.com/v1",
 		"http://localhost:11434/v1":       "http://127.0.0.1:11434/v1",
@@ -345,13 +386,13 @@ func TestServices(t *testing.T) {
 		"http://127.0.0.1/v1?key=x":       "",
 		"":                                "",
 	} {
-		got, err := serviceFor(address, priceModel, companies, time.Now())
-		if got.address != want || (err == nil) != (want != "") || err == nil && got.free == (got.company != "") {
+		got, err := ServiceFor(address, priceModel, companies, time.Now())
+		if got.Address != want || (err == nil) != (want != "") || err == nil && got.Free == (got.Company != "") {
 			t.Errorf("%q: %+v, %v", address, got, err)
 		}
 	}
 	for _, model := range []string{"", "gpt-unknown", "a b", "../x\n"} {
-		if _, err := serviceFor("https://api.openai.com/v1", model, companies, time.Now()); err == nil {
+		if _, err := ServiceFor("https://api.openai.com/v1", model, companies, time.Now()); err == nil {
 			t.Errorf("%q has a price", model)
 		}
 	}

@@ -43,6 +43,7 @@ type Runner struct {
 	wake      chan struct{} // the server has something to do for us
 	keys      apikey.Place  // where the person's API key lies. Nil until there is a real place
 	otherKeys apikey.Place  // where their key of OpenAI or Google lies, for OpenCode. Nil too
+	kimiKeys  apikey.Place  // where their key of Moonshot AI lies, for Kimi. Nil too
 	usedKeys  *usedKeys
 	codexOn   bool // see tool.CodexIsOn
 

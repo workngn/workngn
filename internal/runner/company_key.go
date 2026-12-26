@@ -4,15 +4,45 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"workbench/internal/prices"
 	"workbench/internal/runner/apikey"
+	"workbench/internal/runner/kimi"
 )
 
-// The person's own API key of OpenAI or Google, for OpenCode. It lies apart from the one for Claude Code, and goes only
+// The person's own API key of OpenAI or Google, for OpenCode, and one of Moonshot AI, for Kimi. Each lies apart from the one for Claude Code, and goes only
 // to the company that it belongs to. It's only in the memory of this program, whose relay adds it to each request.
-// OpenCode and its commands never get it, because every program of this person could read it in their start settings.
+// The coding tool and its commands never get it, because every program of this person could read it in their start settings.
+
+// keyUser is a coding tool with a key of another company, and where that key lies.
+type keyUser struct {
+	tool    string
+	place   apikey.Place // nil if there is none yet
+	command string
+	may     []prices.Company
+}
+
+func (r *Runner) forOpenCode() keyUser {
+	return keyUser{"OpenCode", r.otherKeys, ProgramName() + " opencode key", []prices.Company{prices.OpenAI, prices.Google}}
+}
+
+func (r *Runner) forKimi() keyUser {
+	return keyUser{"Kimi", r.kimiKeys, ProgramName() + " kimi key", []prices.Company{prices.Moonshot}}
+}
+
+// kimiKey returns the key for Kimi. Call it once, right before a run. The errors are those of APIKey.
+func (r *Runner) kimiKey(ctx context.Context) (string, error) {
+	of, key, err := apikey.ReadOther(ctx, r.kimiKeys)
+	if err == nil && of != prices.Moonshot {
+		return "", apikey.ErrUnread // someone else changed it
+	}
+	if err == nil {
+		r.usedKeys.add(key)
+	}
+	return key, err
+}
 
 // companyKey returns the key and whose it is. Call it once, right before a run. The errors are those of APIKey.
 func (r *Runner) companyKey(ctx context.Context) (prices.Company, string, error) {
@@ -47,16 +77,37 @@ func (r *Runner) hasKeyFor(ctx context.Context, service aiService) bool {
 
 // EnterCompanyKey asks for the key in the terminal and keeps it, in the place of an older one.
 func (r *Runner) EnterCompanyKey(ctx context.Context, of prices.Company) error {
-	name, page, ok := apikey.NameOf(of)
-	if !ok {
+	if !slices.Contains(r.forOpenCode().may, of) {
 		return errors.New("OpenCode can use a key of openai or google")
 	}
-	if r.otherKeys == nil {
+	if err := r.enterFor(ctx, r.forOpenCode(), of); err != nil {
+		return err
+	}
+	if now, err := r.openCodeAI(); err != nil || r.openCode(now).Company() != of {
+		name, _, _ := apikey.NameOf(of)
+		r.say("OpenCode doesn't ask %s yet. To choose that, run: %s opencode <address> <model>\n", name, ProgramName())
+	}
+	r.tellTools(ctx)
+	return nil
+}
+
+// EnterKimiKey asks for the key in the terminal and keeps it, in the place of an older one.
+func (r *Runner) EnterKimiKey(ctx context.Context) error {
+	if r.kimiKeys == nil {
 		return errNoPlace
 	}
-	r.say("Agents with OpenCode on this computer will use your API key of %s. Every run costs money on it, also a run that someone else starts with an agent you share. "+
-		"We recommend a key only for this, with a spending limit, from %s. The key never leaves this computer, except to %s. %s\n", name, page, name, r.otherKeys.Where())
-	if before, _, err := r.companyKey(ctx); err == nil {
+	r.say("%s Only a key of the Kimi Open Platform works here, not one of a Kimi subscription.\n", kimi.Training)
+	return r.enterFor(ctx, r.forKimi(), prices.Moonshot)
+}
+
+func (r *Runner) enterFor(ctx context.Context, user keyUser, of prices.Company) error {
+	if user.place == nil {
+		return errNoPlace
+	}
+	name, page, _ := apikey.NameOf(of)
+	r.say("Agents with %s on this computer will use your API key of %s. Every run costs money on it, also a run that someone else starts with an agent you share. "+
+		"We recommend a key only for this, with a spending limit, from %s. The key never leaves this computer, except to %s. %s\n", user.tool, name, page, name, user.place.Where())
+	if before, _, err := apikey.ReadOther(ctx, user.place); err == nil {
 		old, _, _ := apikey.NameOf(before)
 		r.say("There is a key of %s already. A new one takes its place.\n", old)
 	}
@@ -67,29 +118,36 @@ func (r *Runner) EnterCompanyKey(ctx context.Context, of prices.Company) error {
 	if key = strings.TrimSpace(key); key == "" {
 		return ending{"refused", "nothing was changed"}
 	}
-	err = apikey.SaveFor(ctx, r.otherKeys, of, key)
+	err = apikey.SaveFor(ctx, user.place, of, key)
 	if errors.Is(err, apikey.ErrOtherKey) {
 		return ending{"badKey", "this isn't an API key of " + name + ". Nothing was changed"}
 	}
 	if err != nil {
 		return err
 	}
-	r.say("The key is saved. %s To delete it, run: %s opencode key --delete\n", r.otherKeys.Where(), ProgramName())
-	if now, err := r.openCodeAI(); err != nil || r.openCode(now).Company() != of {
-		r.say("OpenCode doesn't ask %s yet. To choose that, run: %s opencode <address> <model>\n", name, ProgramName())
-	}
-	r.tellTools(ctx)
+	r.say("The key is saved. %s To delete it, run: %s --delete\n", user.place.Where(), user.command)
 	return nil
 }
 
-// DeleteCompanyKey removes the key from this computer. It also works if nobody can say whose it is.
+// DeleteCompanyKey removes OpenCode's key from this computer.
 func (r *Runner) DeleteCompanyKey(ctx context.Context) error {
-	if r.otherKeys == nil {
+	return r.deleteFor(ctx, r.forOpenCode())
+}
+
+// DeleteKimiKey removes Kimi's key from this computer.
+func (r *Runner) DeleteKimiKey(ctx context.Context) error { return r.deleteFor(ctx, r.forKimi()) }
+
+// deleteFor also works if nobody can say whose key it is.
+func (r *Runner) deleteFor(ctx context.Context, user keyUser) error {
+	if user.place == nil {
 		return errNoPlace
 	}
-	of, _, unread := r.companyKey(ctx)
-	if err := apikey.Delete(ctx, r.otherKeys); errors.Is(err, apikey.ErrNoKey) {
-		return errors.New("there is no API key for OpenCode on this computer")
+	of, key, unread := apikey.ReadOther(ctx, user.place)
+	if unread == nil {
+		r.usedKeys.add(key)
+	}
+	if err := apikey.Delete(ctx, user.place); errors.Is(err, apikey.ErrNoKey) {
+		return fmt.Errorf("there is no API key for %s on this computer", user.tool)
 	} else if err != nil {
 		return err
 	}

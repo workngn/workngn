@@ -72,14 +72,23 @@ Use https unless the server runs on this computer. For localhost and loopback
 addresses such as 127.0.0.1 and [::1], http works too.
 For other http addresses, use connect --insecure only on a network you trust.`
 
+// kimiUsage is only shown by a runner that may start Kimi.
+const kimiUsage = `  kimi key           save your API key of Moonshot AI for Kimi, or replace it
+  kimi key --delete  delete it from this computer
+`
+
 // help is the list of commands that this runner has.
 func help() string {
 	usage := fmt.Sprintf(usageFormat, runner.ProgramName())
-	if !tool.OpenCodeIsOn() {
-		return usage
+	more := ""
+	if tool.OpenCodeIsOn() {
+		more += openCodeUsage
+	}
+	if tool.KimiIsOn() {
+		more += kimiUsage
 	}
 	const next = "  status  "
-	return strings.Replace(usage, next, openCodeUsage+next, 1)
+	return strings.Replace(usage, next, more+next, 1)
 }
 
 func main() {
@@ -147,6 +156,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at its company.\nRun only: " + runner.ProgramName() + " opencode key openai, or google, or --delete\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && (!goodOpenCode(args) || forApp && len(args) == 2) {
 		return wrongUse("after opencode comes nothing, --delete, an address and a model, or key and a company\n")
+	} else if command == "kimi" && tool.KimiIsOn() && !slices.Equal(args, []string{"key"}) && !slices.Equal(args, []string{"key", "--delete"}) {
+		return wrongUse("Never write a key into a command, because the terminal remembers it. If you did, delete that key at https://platform.kimi.ai.\nRun only: " + runner.ProgramName() + " kimi key, or kimi key --delete\n")
 	} else if command == "forbid" && len(args) != 1 {
 		return wrongUse("forbid needs a project, such as APP\n")
 	} else if command == "rules" && (forApp && slices.Contains(args, "--change") || len(args) > 2 || len(args) == 2 && (args[0] == "--change" || args[1] != "--change")) {
@@ -174,6 +185,14 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 			do = func(r *runner.Runner) error { return r.ForgetOpenCodeAI(ctx) }
 		default:
 			do = func(r *runner.Runner) error { return r.ChooseOpenCodeAI(ctx, args[0], args[1]) }
+		}
+	case "kimi":
+		if !tool.KimiIsOn() || forApp {
+			return wrongUse("unknown command\n")
+		}
+		do = func(r *runner.Runner) error { return r.EnterKimiKey(ctx) }
+		if len(args) == 2 {
+			do = func(r *runner.Runner) error { return r.DeleteKimiKey(ctx) }
 		}
 	case "version":
 		fmt.Fprintln(stdout, runner.ProgramName(), buildinfo.Version)

@@ -29,6 +29,7 @@ import (
 	"workbench/internal/runner/area"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/programs"
+	"workbench/internal/runner/relay"
 	"workbench/internal/runner/tool"
 )
 
@@ -47,7 +48,7 @@ type Tool struct {
 	// was said.
 	Home string
 	// Address is the AI service, and Model the one for agents without a model of their own. The person sets both
-	// on this computer, and no server knows them. See serviceFor for what can be here.
+	// on this computer, and no server knows them. See relay.ServiceFor for what can be here.
 	Address string
 	Model   string
 	// Companies are the addresses that get a key. Nil means the real ones. Only a test uses others.
@@ -223,12 +224,12 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 	if asked.Level != "" {
 		return nil, fmt.Errorf("%w yet: a thinking level", tool.ErrCannot)
 	}
-	service, err := serviceFor(t.Address, cmp.Or(asked.Model, t.Model), t.known(), time.Now())
+	service, err := relay.ServiceFor(t.Address, cmp.Or(asked.Model, t.Model), t.known(), time.Now())
 	if err != nil {
 		return nil, err
 	}
 	var key func() string
-	if !service.free { // a program on this computer never gets the key
+	if !service.Free { // a program on this computer never gets the key
 		if key = asked.APIKey; key == nil || key() == "" {
 			return nil, errors.New("OpenCode needs a key for this AI service")
 		}
@@ -288,22 +289,22 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 	if listen == nil {
 		listen = net.Listen
 	}
-	listener, err := listen("tcp", net.JoinHostPort(host(), "0"))
+	listener, err := listen("tcp", net.JoinHostPort(relay.Host(), "0"))
 	if err != nil {
 		return nil, err
 	}
-	relay := startRelay(listener, service, key, job.Budget)
+	between := relay.Start(listener, service, key, job.Budget)
 	defer func() {
 		if err != nil {
-			relay.close(0)
+			between.Close(0)
 		}
 	}()
-	job.Secrets = append(job.Secrets[:len(job.Secrets):len(job.Secrets)], relay.word)
-	settings, err := job.write(home, relay)
+	job.Secrets = append(job.Secrets[:len(job.Secrets):len(job.Secrets)], between.Word)
+	settings, err := job.write(home, between)
 	if err != nil {
 		return nil, err
 	}
-	env := append(environment(os.Getenv, job.folders, job.Temp), "OPENCODE_CONFIG_CONTENT="+string(asJSON(job.config(relay))),
+	env := append(environment(os.Getenv, job.folders, job.Temp), "OPENCODE_CONFIG_CONTENT="+string(asJSON(job.config(between))),
 		"GIT_CEILING_DIRECTORIES="+filepath.Dir(job.Copy)) // the copy has no .git, and Git would look further up
 	started := job.Job
 	arguments := []string{"--settings", settings, job.Program, "acp"}
@@ -313,7 +314,7 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 			return nil, err
 		}
 	}
-	return tool.Launch(t, started, area.Ours, home, arguments, env, &language{job: job, relay: relay})
+	return tool.Launch(t, started, area.Ours, home, arguments, env, &language{job: job, relay: between})
 }
 
 //go:embed area.mjs
@@ -341,7 +342,7 @@ func (t Tool) libraryOf(sandbox string) string {
 }
 
 // write makes the folders of a session, and the file for the sandbox in our own folder.
-func (job work) write(home string, relay *relay) (settings string, err error) {
+func (job work) write(home string, between *relay.Relay) (settings string, err error) {
 	// Anew before each run, so nothing that an earlier one may have left there counts.
 	if err := errors.Join(os.RemoveAll(job.settings()), os.MkdirAll(job.settings(), 0o700), os.MkdirAll(job.memory(), 0o700)); err != nil {
 		return "", err
@@ -350,7 +351,7 @@ func (job work) write(home string, relay *relay) (settings string, err error) {
 		return "", err
 	}
 	settings = filepath.Join(job.Folder, "sandbox.json")
-	return settings, os.WriteFile(settings, asJSON(job.sandbox(home, relay.place())), 0o600)
+	return settings, os.WriteFile(settings, asJSON(job.sandbox(home, between.Place())), 0o600)
 }
 
 // remember notes which session lies in this folder, so that a later run can go on with it.

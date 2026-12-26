@@ -33,6 +33,14 @@ var openCode string
 // OpenCodeIsOn says whether this program may work with OpenCode.
 func OpenCodeIsOn() bool { return openCode == "on" }
 
+// kimi is the same switch for Kimi, and no release has it either. So far, it opens only the key.
+//
+//	go build -ldflags "-X workbench/internal/runner/tool.kimi=on" ./cmd/runner
+var kimi string
+
+// KimiIsOn says whether this program may work with Kimi.
+func KimiIsOn() bool { return kimi == "on" }
+
 // Pretend returns the pretend tool that this program was built for, or nothing.
 func Pretend() string {
 	if may == anything {

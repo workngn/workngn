@@ -23,10 +23,12 @@ type company struct {
 }
 
 // Keys for managing an organization (sk-admin) and those of Anthropic (sk-ant) look similar, and the forms refuse them.
-// Google has two kinds, and gives out the second one since 2026.
+// Google has two kinds, and gives out the second one since 2026. So does Moonshot (sk-ms). The keys of its subscription have
+// no price for a request, and the form refuses the ones that name it.
 var others = map[prices.Company]company{
-	prices.OpenAI: {"OpenAI", "https://platform.openai.com/api-keys", regexp.MustCompile(`^sk-((proj|svcacct)-[A-Za-z0-9_-]{20,300}|[A-Za-z0-9]{20,100})$`)},
-	prices.Google: {"Google", "https://aistudio.google.com/apikey", regexp.MustCompile(`^(AIza[A-Za-z0-9_-]{35}|AQ\.[A-Za-z0-9_.-]{20,300})$`)},
+	prices.OpenAI:   {"OpenAI", "https://platform.openai.com/api-keys", regexp.MustCompile(`^sk-((proj|svcacct)-[A-Za-z0-9_-]{20,300}|[A-Za-z0-9]{20,100})$`)},
+	prices.Google:   {"Google", "https://aistudio.google.com/apikey", regexp.MustCompile(`^(AIza[A-Za-z0-9_-]{35}|AQ\.[A-Za-z0-9_.-]{20,300})$`)},
+	prices.Moonshot: {"Moonshot AI", "https://platform.kimi.ai/console/api-keys", regexp.MustCompile(`^sk-(ms-[A-Za-z0-9_-]{20,300}|[A-Za-z0-9]{20,100})$`)},
 }
 
 // NameOf returns a company's name for people and its page for keys. ok is false if we keep no key for it here.

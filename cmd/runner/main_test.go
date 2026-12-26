@@ -82,13 +82,13 @@ func TestABadAddress(t *testing.T) {
 	}
 }
 
-// No released runner can start OpenCode, so none may talk of it.
-func TestNothingAboutOpenCode(t *testing.T) {
+// No released runner can start OpenCode or Kimi, so none may talk of them.
+func TestNothingAboutWhatIsOff(t *testing.T) {
 	var out, errOut bytes.Buffer
-	if run(t.Context(), []string{"help"}, nil, &out, io.Discard); strings.Contains(strings.ToLower(out.String()), "opencode") {
+	if run(t.Context(), []string{"help"}, nil, &out, io.Discard); strings.Contains(strings.ToLower(out.String()), "opencode") || strings.Contains(strings.ToLower(out.String()), "kimi") {
 		t.Error("the help names it")
 	}
-	for _, words := range [][]string{{"opencode"}, {"opencode", "--app"}, {"opencode", "--app", "--delete"}} {
+	for _, words := range [][]string{{"opencode"}, {"opencode", "--app"}, {"opencode", "--app", "--delete"}, {"kimi"}, {"kimi", "key"}, {"kimi", "key", "--app"}, {"kimi", "key", "--delete"}} {
 		errOut.Reset()
 		if code := run(t.Context(), words, nil, io.Discard, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") {
 			t.Errorf("%v: code=%d err=%q", words, code, errOut.String())

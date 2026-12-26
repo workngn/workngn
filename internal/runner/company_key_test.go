@@ -14,6 +14,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/prices"
 	"workbench/internal/runner/apikey/pretend"
+	"workbench/internal/runner/kimi"
 )
 
 const (
@@ -149,4 +150,81 @@ func TestTheCompanysKeyIsLookedForEverywhere(t *testing.T) {
 	if found := w.runner.lookForOpenCode(t.Context()); found.Key != api.KeyUnsupported {
 		t.Errorf("%+v", found)
 	}
+}
+
+// Kimi's key lies apart. The person reads what happens with what they send, and no other tool gets the key.
+func TestTheKeyForKimi(t *testing.T) {
+	t.Parallel()
+	if runtime.GOOS != "darwin" {
+		t.Skip("only a Mac hides what is typed so far")
+	}
+	const kimiKey = "sk-ms-made-up_KEY-0123456789"
+	theirs, kimis := &pretend.Place{}, &pretend.Place{}
+	w := withPlace(t, &pretend.Place{})
+	w.runner.otherKeys = theirs
+	if err := w.runner.EnterKimiKey(t.Context()); !errors.Is(err, errNoPlace) {
+		t.Errorf("without a place: %v", err)
+	}
+	w.runner.kimiKeys = kimis
+	if err := theirs.Save(t.Context(), "openai "+openAIKey); err != nil {
+		t.Fatal(err)
+	}
+	types := func(typed string) error {
+		t.Helper()
+		keyboard, terminal := openTerminal(t)
+		w.runner.in = terminal
+		done := make(chan error, 1)
+		asked := strings.Count(w.text(), "invisible")
+		go func() { done <- w.runner.EnterKimiKey(t.Context()) }()
+		for start := time.Now(); strings.Count(w.text(), "invisible") == asked; time.Sleep(5 * time.Millisecond) {
+			if time.Since(start) > patient {
+				t.Fatal(w.text())
+			}
+		}
+		io.WriteString(keyboard, typed+"\n")
+		return <-done
+	}
+	for _, wrong := range []string{"", openAIKey, "sk-kimi-made-up-0123456789"} {
+		if err := types(wrong); err == nil || strings.Contains(err.Error(), "0123456789") {
+			t.Errorf("%q: %v", wrong, err)
+		}
+	}
+	if err := types(kimiKey); err != nil {
+		t.Fatal(err)
+	}
+	for _, part := range []string{kimi.Training, "not one of a Kimi subscription", "Agents with Kimi on this computer", "except to Moonshot AI", "kimi key --delete"} {
+		if !strings.Contains(w.text(), part) {
+			t.Errorf("%q is missing: %s", part, w.text())
+		}
+	}
+	if err := w.runner.EnterCompanyKey(t.Context(), prices.Moonshot); err == nil {
+		t.Error("OpenCode took it")
+	}
+	if got, err := w.runner.kimiKey(t.Context()); got != kimiKey || err != nil {
+		t.Errorf("Kimi's key: %v", err)
+	}
+	if got, err := w.runner.keyOf(t.Context(), prices.OpenAI); got != openAIKey || err != nil {
+		t.Errorf("OpenCode's key: %v", err)
+	}
+	if known, err := w.runner.values(newKey())(t.Context(), nil); err != nil || !slices.Contains(known, kimiKey) {
+		t.Errorf("nobody looks for it: %v", err)
+	}
+	kimis.Broken = errors.New("locked")
+	if _, err := w.runner.values(newKey())(t.Context(), nil); err == nil {
+		t.Error("nobody knows the key, and it goes on")
+	}
+	kimis.Broken = nil
+	if err := w.runner.DeleteKimiKey(t.Context()); err != nil || !strings.Contains(w.text(), "still works at Moonshot AI") {
+		t.Errorf("%v %s", err, w.text())
+	}
+	if err := kimis.Save(t.Context(), "openai "+openAIKey); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := w.runner.kimiKey(t.Context()); got != "" || err == nil {
+		t.Errorf("it took a key of OpenAI: %v", err)
+	}
+	if got, err := w.runner.keyOf(t.Context(), prices.OpenAI); got != openAIKey || err != nil {
+		t.Errorf("OpenCode's key went too: %v", err)
+	}
+	w.checkPrivate(t)
 }

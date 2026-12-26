@@ -12,6 +12,7 @@ import (
 
 	"workbench/internal/prices"
 	"workbench/internal/runner/keyplaces"
+	"workbench/internal/runner/relay"
 	"workbench/internal/runner/tool"
 )
 
@@ -19,7 +20,7 @@ import (
 type work struct {
 	tool.Job
 	folders
-	service service
+	service relay.Service
 }
 
 // folders are ours. all has one folder for each session, and one is that of this session.
@@ -113,7 +114,6 @@ const (
 	model     = provider + "/" + modelID
 	agent     = "workbench"
 	longest   = prices.LongestInput * 4 / 5 // when OpenCode shortens its memory
-	longAsk   = 20_000                      // tokens of one answer. The relay holds commands to it too
 	fromHere  = "allow"
 	fromThere = "deny"
 )
@@ -153,7 +153,7 @@ func (job work) rules() []rule {
 }
 
 // config are OpenCode's own settings. Everything that isn't ours is switched off, in more than one way.
-func (job work) config(relay *relay) table {
+func (job work) config(between *relay.Relay) table {
 	rules := job.rules()
 	policies := []rule{{"provider.use", "*", fromThere}, {"provider.use", provider, fromHere}}
 	for _, action := range []string{"mcp.use", "skill.use", "plugin.use", "websearch.use", "integration.use", "integration.connect", "experimental.server.pair"} {
@@ -165,9 +165,9 @@ func (job work) config(relay *relay) table {
 		"agents": table{agent: table{"mode": "primary", "description": "Works on a ticket", "permissions": rules}},
 		"providers": table{provider: table{
 			"name": "Workbench", "package": "@opencode/ai/providers/openai-compatible",
-			"settings": table{"baseURL": relay.address(), "apiKey": relay.word},
-			"models": table{modelID: table{"modelID": job.service.model, "name": job.service.model,
-				"limit": table{"context": prices.LongestInput, "output": longAsk}}},
+			"settings": table{"baseURL": between.Address(), "apiKey": between.Word},
+			"models": table{modelID: table{"modelID": job.service.Model, "name": job.service.Model,
+				"limit": table{"context": prices.LongestInput, "output": relay.LongestAnswer}}},
 		}},
 		"compaction": table{"auto": true, "background": false, "buffer": prices.LongestInput - longest},
 		"update":     "disable", "share": "disabled", "snapshots": false, "formatter": false, "lsp": false, "warming": false, "automations": false,

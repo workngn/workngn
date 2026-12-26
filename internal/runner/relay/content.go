@@ -1,4 +1,4 @@
-package opencode
+package relay
 
 import (
 	"bytes"
@@ -9,7 +9,7 @@ import (
 
 // An AI service can load addresses that stand in a request, and run tools of its own. Both would be a way out
 // past the websites that are closed, with whatever the agent can read in the address. So messages and tools are
-// written anew: only texts, embedded pictures, and tools that OpenCode runs itself.
+// written anew: only texts, embedded pictures, and tools that the coding tool runs itself.
 
 var (
 	errPicture = errors.New("a picture must be part of the request, not an address")
