@@ -12,11 +12,11 @@ order: 10
 **[Download the app](/download/) of version VERSION.** Agents can't work with the real Claude Code yet.
 :::
 
-This guide shows what the app does today. It works on Macs with macOS 14 or newer. On any computer, you can also open your workspace in a browser.
+The app works on Macs with macOS 14 or newer. On any computer, you can also open a team's workspace in a browser.
 
 ## What it does
 
-The app shows the same workspace as your browser, in a window of its own. It adds:
+The app shows your workspace in a window of its own. It adds:
 
 - **Notifications** from the Mac itself. A click opens the right page.
 - **A number on its icon** that says how much waits in your inbox.
@@ -26,7 +26,9 @@ The app shows the same workspace as your browser, in a window of its own. It add
 
 ## Set it up
 
-1. The app asks "Where is your workspace?". Paste the invite link that somebody sent you, or enter the address that you open in your browser. It must start with `https`, unless the server runs on this Mac, for example at `localhost`.
+For yourself alone, choose "Use it on this computer" and follow [Workngn on your own computer](/docs/own-computer/). If the app asks for an address right away and has no "Back" button, it can only join a team.
+
+1. For a team, choose "Join a team" and then "Continue". At "Where is your workspace?" paste the invite link that somebody sent you, or enter the address that you open in your browser. It must start with `https`, unless the server runs on this Mac, for example at `localhost`.
 2. Sign in as you do in the browser. The app remembers the address and keeps you signed in.
 3. At the first notification, the Mac asks whether Workngn may show them. Allow it if you want them.
 
@@ -37,7 +39,7 @@ The app shows the same workspace as your browser, in a window of its own. It add
 You need this only if you want to prepare your own agents.
 
 1. In the app, open "Computers" in the workspace, choose "Connect a computer" and then "Connect this computer".
-2. The app asks in its own window. Choose "Connect computer" only if it shows your own email address.
+2. The app asks in its own window. Choose "Connect computer" only if it shows your own email address, or your own name if your account has only a name.
 
 "This Computer…" in the "Workngn" menu shows the connection. "Check programs" there tells you whether the app found Git and Claude Code. Claude Code stays "Not ready", because this version can't use it yet.
 

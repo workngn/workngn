@@ -6,7 +6,9 @@ group: start
 order: 2
 ---
 
-Workngn runs on a server that your team owns. Someone from your team gives you its address or an invite link. There is no account with us.
+On a Mac you can [use Workngn on your own computer](/docs/own-computer/) with just your name.
+
+To join a team, ask someone for the address of the team's server or an invite link. The steps below are for a team account. There is no account with us.
 
 ## Join with an invite link
 

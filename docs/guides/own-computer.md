@@ -1,0 +1,107 @@
+---
+title: Workngn on your own computer
+summary: Start with just your name on a Mac, make your first ticket and keep a backup.
+group: start
+order: 3
+---
+
+On a Mac with macOS 14 or newer, you can work alone with just your name. The Mac app has its own server and database inside, so you don't set up either one. On Windows and Linux this doesn't work yet.
+
+| Who will use it? | What to choose |
+| --- | --- |
+| Just you, on one Mac | In [the Mac app](/docs/mac-app/), choose "Use it on this computer" |
+| People on different computers | Choose "Join a team" with an [invite link](/docs/first-steps/), or [set up a server for your team](/docs/first-day/) |
+
+## Start on your Mac
+
+::: without mac
+**There isn't a public Mac download yet.** You need a [Mac app built with the database included](https://github.com/workngn/workngn/blob/main/docs/desktop.md).
+::: with mac
+[Download the Mac app](/download/) of version VERSION and put Workngn in Applications.
+:::
+
+1. Open Workngn. At "Where do you want to use Workngn?" choose "Use it on this computer" and then "Continue". The first start can take half a minute.
+2. At "What should we call you?" enter your name and choose "Start". You don't need an email address or a password. If you see "Getting your workspace ready…", leave the app open.
+3. Under "Create a workspace", give your workspace a name and choose "Create workspace".
+4. In the example, choose "Go to # general". You're in your own workspace.
+
+## Make your first ticket
+
+1. Choose "All projects" and then "Create project".
+2. Name the project App, keep the prefix APP and choose `# general` under "Home channel". Choose "Create project".
+3. Choose "Create ticket", give it a title and choose "Create ticket" again. Your first ticket is APP-1.
+
+## Where your work stays
+
+Workngn keeps your messages, tickets, uploaded files and backups in `~/Library/Application Support/Workngn Local`. In Finder, press Shift-Command-G and paste that path to see the folder.
+
+- **Close the window** and Workngn keeps running. Click its icon in the Dock to come back.
+- **Quit Workngn** and its server and database stop. Saving can take a little longer. Open the app again to carry on.
+- **Let the Mac sleep** and work pauses until it wakes up.
+
+Only this Mac can reach the workspace. Nobody can join over the network, even with an invite link.
+
+## Add an email address and a password
+
+With only a name, the app signs you in each time it starts. Anyone who can open the app under your Mac account can open your work. Lock your Mac when you leave it.
+
+To sign in yourself, for example in a browser on this Mac, choose your name at the bottom of the menu and then "Add an email and a password". Enter your email address and a password of at least 12 characters. Choose "Add email and password". Your work stays on this Mac.
+
+From then on, the app no longer signs you in by itself. You stay signed in until you sign out. **Keep the password in a safe place:** the app on your Mac can't email you a link for a new one.
+
+## Save a backup
+
+In the Workngn menu, choose "Backups…" and then "Save a backup". You can keep working. You'll find the backup under "Saved by you". It stays until you delete it.
+
+It holds all messages and tickets, and the uploaded files that are still in Workngn's folder. If a file had gone missing there before, this backup doesn't have it either. Perhaps an older one does, so don't delete that one too soon.
+
+Workngn doesn't save backups on a schedule. By itself it saves one only before it changes all your data: before some updates, before it opens another backup, and before it goes back to an older version.
+
+**A backup on the same Mac won't help if you lose the Mac.** Choose "Show in Finder" and copy the file to a separate drive. Keep it somewhere safe and repeat this regularly. The backup includes private messages and isn't encrypted. On another computer you need to enter the keys of connected tools and AI services again.
+
+## Open a backup
+
+If your copy is on another drive, copy it back into `~/Library/Application Support/Workngn Local/backups`. Keep its original name.
+
+Wait for any working agent to finish. In "Backups…", find the date you want and choose "Open…". At "Open this backup?" choose "Open backup". Leave Workngn open.
+
+Workngn saves today's work first. It closes the workspace and opens it as it was on that date. **Later changes are only in the copy it just saved.** To return to them, open that copy under "Saved by Workngn", marked "Before you opened another backup". Workngn keeps these copies until you delete them.
+
+## When an update changes your data
+
+At "Updating your data…" leave Workngn open. With a lot of data, this can take ten minutes. Workngn saves and checks a backup first. It changes a copy and uses it only if the update succeeds. If a new version doesn't have to change your data, it makes no backup.
+
+Workngn keeps the last three backups from before updates and the last three from before going back to an older version.
+
+### Go back to an older version
+
+You need this only if a new version doesn't work for you. Quit Workngn and install the older version in Applications. If it opens your workspace, you're done. If it says "This app is too old for your data", quit it again. There's no button for the next step. Run this in Terminal with the older version installed:
+
+```bash
+/Applications/Workngn.app/Contents/MacOS/workngn-server local-back /Applications/Workngn.app/Contents/Resources/postgres
+```
+
+Workngn saves your current work first, then brings back the newest backup from before an update that the older version can open. **What you wrote after that update isn't there any more.** It's only in the backup that was just saved. If Workngn finds no backup that fits, nothing changes. After it finishes, open the app. To get the later changes back, install the newer version again and open the backup marked "Before you went back to an older version".
+
+## When others want to join
+
+Nobody has tried this whole way yet, so keep your work on the Mac until you've seen all of it on the server.
+
+Changing the address in the app doesn't move your work. Add your email address and password **before** you save a new backup, so you can sign in on the team server. Ask the person who runs it to [restore that backup on an empty server](/docs/backup/). The server needs the same version of Workngn as your Mac, or a newer one. This copies all your work, including private messages. Later changes on your Mac won't appear on the server.
+
+In the app, choose "Change Address…" in the Workngn menu, then "Join a team", and enter the server's address. Sign in, connect your computer again if you use agents, and [invite people](/docs/workspace/).
+
+## When something goes wrong
+
+| What you see | What to do |
+| --- | --- |
+| "Not enough space on this computer" | Free space on your Mac, then choose "Try again" |
+| "This computer has no shared memory left for another database." | Restart the Mac, then open Workngn again |
+| "An agent works on this computer" | This happens only at the first start. Wait until the agent has finished, quit other Workngn apps, then choose "Try again" |
+| "Another program is in the way" | Quit programs you don't need, then choose "Try again" |
+| "Workngn is still saving" | Another copy is starting or finishing. Wait a moment and choose "Try again" |
+| "Workngn already runs on this computer." | This message in Terminal gives the address to open. The app opens the running workspace itself |
+| "Your workspace has stopped" | The database may have ended by itself. Choose "Try again" to restart it |
+| "The backup wasn't opened" | Your workspace is as it was before. Read the reason, then choose "Open your workspace" |
+| "Workngn can't open your data" | Something in Workngn's folder is damaged. Don't change or delete anything in it. Copy its folder `backups` to another drive |
+| "This app is too old for your data" | Choose "Look for an update" or follow the steps above to go back |

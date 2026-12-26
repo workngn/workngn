@@ -6,7 +6,9 @@ group: start
 order: 1
 ---
 
-This is for the first person on a new server. It takes about ten minutes. If someone else set the server up and sent you a link, read [First steps](/docs/first-steps/) instead.
+Working alone on a Mac? [Start on your own computer](/docs/own-computer/) with just your name.
+
+This guide is for the first person on a new team server. It takes about ten minutes. If someone else set the server up and sent you a link, read [First steps](/docs/first-steps/) instead.
 
 You need a running server and its address. [Install the server](/docs/install/) says how to start one.
 
