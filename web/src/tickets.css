@@ -314,3 +314,38 @@
 .ticket-top > .w-card {
   flex-basis: 100%;
 }
+
+.my-work > .w-button {
+  justify-self: start;
+}
+.my-work .work-notice:empty {
+  position: absolute;
+}
+.my-work :is(section, .w-field, .w-field-input, .ticket-labels-choice) {
+  min-width: 0;
+  max-width: 100%;
+}
+.my-work .w-row {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 48rem) {
+  .my-work .w-tag-menu {
+    width: 100%;
+  }
+  .my-work .w-tag-list {
+    position: static;
+    min-width: 0;
+    max-width: 100%;
+  }
+  .my-work :is(a, .w-button, .w-field-input, .w-tag-option, .w-tag-remove) {
+    min-height: var(--w-target);
+  }
+  .my-work a:not(.w-row),
+  .ticket-top p:has(.work-return) a {
+    min-height: var(--w-target);
+    display: inline-flex;
+    align-items: center;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+  }
+}

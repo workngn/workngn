@@ -87,6 +87,7 @@ export function LabelTags({ ticket, labels = none, short }: TagsProps) {
 }
 
 type OfTicketProps = {
+  inRow?: boolean;
   ticket: Ticket;
   send: (changes: TicketChanges) => Promise<TicketResult>;
   api: Tickets;
@@ -99,7 +100,11 @@ export function TicketLabels(props: OfTicketProps) {
   const { ticket, send, api, live, readOnly } = props;
   const { projectId } = ticket;
   const { labels, reload } = useLabels(api, live, projectId);
-  const { chosen, choose, problem, retry, save } = useChoice(ticket, send);
+  const { chosen, choose, problem, retry, save } = useChoice(
+    ticket,
+    send,
+    props.inRow,
+  );
   const [adding, setAdding] = useState<string>();
   const opener = useRef<HTMLButtonElement>(null);
   function close() {
@@ -125,16 +130,18 @@ export function TicketLabels(props: OfTicketProps) {
           all={labels}
           chosen={chosen}
           onChange={choose}
-          onCreate={adding === undefined ? setAdding : undefined}
+          onCreate={
+            !props.inRow && adding === undefined ? setAdding : undefined
+          }
           empty="This project has no labels yet."
         />
-        {adding === undefined && (
+        {!props.inRow && adding === undefined && (
           <Button kind="quiet" ref={opener} onClick={() => setAdding("")}>
             New label
           </Button>
         )}
       </div>
-      {problem && <Note kind="problem">{problem}</Note>}
+      {problem && !retry && <Note kind="problem">{problem}</Note>}
       {retry && (
         <>
           <Note kind="problem">
@@ -143,7 +150,7 @@ export function TicketLabels(props: OfTicketProps) {
                 labels.find((one) => one.id === id)?.name ?? "the label";
               return `${on ? "Adding" : "Removing"} ${name} wasn't saved. `;
             })}
-            The server can't be reached.
+            {problem || "The server can't be reached."}
           </Note>
           <Button onClick={() => save(retry)}>Try again</Button>
         </>
@@ -169,7 +176,11 @@ export function TicketLabels(props: OfTicketProps) {
  * Saves the labels as soon as they are ticked. It sends only what is different, so two people at
  * once don't undo each other. Whatever is ticked during a save goes with the next one.
  */
-function useChoice(ticket: Ticket, send: OfTicketProps["send"]) {
+function useChoice(
+  ticket: Ticket,
+  send: OfTicketProps["send"],
+  retryRefused = false,
+) {
   // Whether the ticket should have a label, until the server has confirmed it.
   const [open, setOpen] = useState<ReadonlyMap<string, boolean>>(new Map());
   const waiting = useRef(new Map<string, boolean>());
@@ -218,7 +229,10 @@ function useChoice(ticket: Ticket, send: OfTicketProps["send"]) {
       });
       if (!result.ok && !waiting.current.size && known.current === before) {
         if (result.unreachable) setRetry(now);
-        else setProblem(result.message);
+        else {
+          setProblem(result.message);
+          if (retryRefused) setRetry(now);
+        }
       }
       const sent = now.filter(([id]) => !waiting.current.has(id));
       setOpen((old) => {

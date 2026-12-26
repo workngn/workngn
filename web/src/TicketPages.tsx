@@ -25,7 +25,6 @@ import {
   EmptyState,
   Fact,
   Field,
-  Icon,
   type IconName,
   Label,
   type LabelKind,
@@ -99,6 +98,7 @@ import { useNarrow } from "./useNarrow";
 import { WriteBox } from "./WriteBox";
 import "./projects.css";
 import { More } from "./TicketMore";
+import { TicketRowEditor } from "./TicketRowEditor";
 import "./tickets.css";
 
 export type InProject = Owner & {
@@ -294,26 +294,6 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
     setResult((old) =>
       old?.ok ? { ...old, tickets: putTicket(old.tickets, ticket) } : old,
     );
-  async function save(
-    { id }: Ticket,
-    changes: TicketChanges,
-  ): Promise<TicketResult> {
-    // Nobody is asked here before an agent stops, and one that still waits would stop without a word.
-    // So if somebody has just given the ticket to an agent, only its page can change this.
-    if (changes.status !== undefined || changes.assigneeId !== undefined) {
-      const now = await api.get(id);
-      if (!now.ok) return now;
-      if (now.ticket.assignee?.kind === "agent") {
-        show(now.ticket);
-        return { ok: false, message: "An agent has this ticket now." };
-      }
-    }
-    const result = await api.change(id, changes);
-    if (result.ok) show(result.ticket);
-    else reload();
-    return result;
-  }
-
   const older: Partial<Record<Status, number>> =
     (result?.ok && result.older) || {};
   const more = filter.status
@@ -379,7 +359,26 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
           >
             {shown.slice(0, limit).map((ticket, index) => (
               <li key={ticket.id}>
-                <div className="ticket-row">
+                <TicketRowEditor
+                  ticket={ticket}
+                  name={nameOf(project, ticket)}
+                  api={api}
+                  live={live}
+                  show={show}
+                  reload={reload}
+                  assignees={create?.assignees}
+                  open={ticket.id === open?.id}
+                  toggle={() => toggle(ticket, index)}
+                  agentLink={
+                    <ProjectTicketLink
+                      className=""
+                      href={addressOf(base, ticket)}
+                    >
+                      Open {nameOf(project, ticket)} to change the status or
+                      assignee
+                    </ProjectTicketLink>
+                  }
+                >
                   <ListRow
                     href={addressOf(base, ticket)}
                     link={ProjectTicketLink}
@@ -423,51 +422,7 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
                       <LabelTags ticket={ticket} labels={labels} short />
                     </span>
                   </ListRow>
-                  {create && (
-                    <Button
-                      kind="quiet"
-                      aria-label={`Change ${nameOf(project, ticket)}`}
-                      aria-expanded={ticket.id === open?.id}
-                      onClick={() => toggle(ticket, index)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Escape" && ticket.id === open?.id)
-                          toggle(ticket, index);
-                      }}
-                    >
-                      <Icon name="more" />
-                    </Button>
-                  )}
-                </div>
-                {create && ticket.id === open?.id && (
-                  <fieldset
-                    className="ticket-row-fields"
-                    aria-label={nameOf(project, ticket)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Escape") {
-                        event.stopPropagation();
-                        toggle(ticket, index);
-                      }
-                    }}
-                  >
-                    <TicketChoices
-                      inList
-                      ticket={ticket}
-                      send={(changes) => save(ticket, changes)}
-                      latest={{ get: () => api.get(ticket.id), show }}
-                      assignees={create.assignees}
-                      live={live}
-                      agentLink={
-                        <ProjectTicketLink
-                          className=""
-                          href={addressOf(base, ticket)}
-                        >
-                          Open {nameOf(project, ticket)} to change the status or
-                          assignee
-                        </ProjectTicketLink>
-                      }
-                    />
-                  </fieldset>
-                )}
+                </TicketRowEditor>
               </li>
             ))}
           </ul>
@@ -687,6 +642,18 @@ type OpenProps = Omit<TicketPageProps, "projects"> & {
   inPanel?: boolean;
 };
 
+function orderAddress(
+  next: TicketOrder,
+  base: string,
+  path: string,
+  suffix: string,
+) {
+  const projectId = next.projects?.[next.row];
+  return projectId
+    ? `${base}/${ticketPath(projectId, next.row)}`
+    : path + next.row + suffix;
+}
+
 /** Both history entries point at the same place. Only the ticket entry changes as we go. */
 function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
   const { accountId, workspaceId, id, project, base } = props;
@@ -700,10 +667,23 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
       key,
     ) as TicketOrder | null;
     if (!Array.isArray(saved?.ids)) return;
-    const index = saved.ids.indexOf(id);
-    if (index >= 0) return { ...saved, index, row: id };
-  }, [accountId, workspaceId, key, id]);
-  const loaded = result?.ok;
+    const visible = new Set(props.projects.map((one) => one.id));
+    const ids = saved.projects
+      ? saved.ids.filter(
+          (row) => row === id || visible.has(saved.projects?.[row] ?? ""),
+        )
+      : saved.ids;
+    const index = ids.indexOf(id);
+    if (index >= 0) return { ...saved, ids, index, row: id };
+  }, [accountId, workspaceId, key, id, props.projects]);
+  const outside =
+    order?.projects &&
+    order.read !== id &&
+    result?.ok &&
+    (result.ticket.status === "done" ||
+      result.ticket.status === "cancelled" ||
+      result.ticket.assignee?.id !== accountId);
+  const loaded = result?.ok && !outside;
   const missing = result && !result.ok && result.missing;
   // A ticket that goes away while somebody reads or writes in it stays put. Otherwise their next words would land in another one.
   const [seen, setSeen] = useState(false);
@@ -713,21 +693,23 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
   const suffix = props.inPanel ? search : "";
   const fromBoard = state?.fromBoard;
   const direction = state?.direction === -1 ? -1 : 1;
-  const skip = order && missing && !seen && order.ids.length > 1;
+  const skip = order && (missing || outside) && !seen && order.ids.length > 1;
   useEffect(() => {
     if (!order) return;
     if (skip) {
       const next = step(order, direction, true);
       if (!next) return;
       remembered.savePage({ accountId, workspaceId }, next, key);
-      navigate(ticketPath + next.row + suffix, {
+      navigate(orderAddress(next, base, ticketPath, suffix), {
         replace: true,
         state: { ticketList: key, direction, fromBoard },
       });
     } else if (loaded) {
-      remembered.savePage({ accountId, workspaceId }, order, key);
+      const now = order.projects ? { ...order, read: id } : order;
+      remembered.savePage({ accountId, workspaceId }, now, key);
     }
   }, [
+    id,
     order,
     loaded,
     skip,
@@ -737,6 +719,7 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
     direction,
     navigate,
     ticketPath,
+    base,
     suffix,
     fromBoard,
   ]);
@@ -746,7 +729,7 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
       next && (
         <Link
           replace
-          to={ticketPath + next.row + suffix}
+          to={orderAddress(next, base, ticketPath, suffix)}
           state={{ ticketList: key, direction, fromBoard }}
         >
           {direction === 1 ? "Next ticket" : "Previous ticket"}
@@ -756,7 +739,19 @@ function useTicketOrder(props: OpenProps, result: TicketResult | undefined) {
   }
   return {
     skip,
-    projectLink: (
+    projectLink: order?.projects ? (
+      <>
+        <Link
+          className="work-return"
+          to={`${base}/my-work${order.search ?? ""}`}
+          state={{ listPlace: key }}
+        >
+          My work
+        </Link>
+        <span aria-hidden="true"> / </span>
+        <Link to={path}>{project.name}</Link>
+      </>
+    ) : (
       <Link
         to={path + (order?.search ?? "")}
         state={order ? { listPlace: key } : undefined}

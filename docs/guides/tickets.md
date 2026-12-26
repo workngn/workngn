@@ -37,6 +37,8 @@ If the project's home channel is archived, its tickets are read-only. Otherwise,
 - **Title and description.** The description understands the same formatting as messages.
 - **Labels.** Colored words that the project defines in its settings.
 
+In "My work", choose "Change" beside a ticket to change its status, priority, assignee or labels. Open a ticket and use "Previous ticket" and "Next ticket" to go through the filtered list across projects, or choose "My work" to return to your place.
+
 Open "History" to see who changed what, including which labels they added or removed. The ticket also shows its conversation.
 
 ## Board and list
