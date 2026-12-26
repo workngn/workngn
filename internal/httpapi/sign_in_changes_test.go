@@ -1,8 +1,11 @@
 package httpapi
 
 import (
+	"strings"
 	"testing"
 	"time"
+
+	"workbench/internal/mailtest"
 )
 
 const (
@@ -47,4 +50,40 @@ func TestBoChangesHowHeSignsIn(t *testing.T) {
 	// His computer goes on, and Ana notices nothing.
 	computer.expect("GET", "/api/v1/runner/projects", "", 200, "")
 	ana.expect("GET", "/api/v1/me", "", 200, "ana@example.com")
+}
+
+func TestBoConfirmsHisNewAddress(t *testing.T) {
+	t.Parallel()
+	ana, bo, _, _ := twoInAcme(t)
+	mails := ana.setUpMail(&mailtest.Server{})
+	const again, confirm = myEmail + "/waiting", myEmail + "/confirm"
+	bo.expect("GET", myEmail, "", 200, `{"email":"bo@example.com"}`)
+	bo.expect("POST", again, "", 404, `"not_found"`)
+
+	// The answer is the same for Ana's address and for one that nobody has.
+	for _, email := range []string{"ana@example.com", "bo@example.org"} {
+		bo.expect("PUT", myEmail, `{"current":"correct horse battery","email":"`+email+`"}`, 202, `{"email":"`+email+`","expiresAt":"`)
+		<-mails.Mails()
+	}
+	bo.expect("GET", myEmail, "", 200, `{"email":"bo@example.com","waiting":{"email":"bo@example.org"`)
+	ana.expect("GET", myEmail, "", 200, `{"email":"ana@example.com"}`)
+	bo.expect("POST", again, "", 202, `"email":"bo@example.org"`)
+	_, code, _ := strings.Cut((<-mails.Mails()).Text, "https://chat.example.com/confirm-email#")
+	code, _, _ = strings.Cut(strings.ReplaceAll(code, "\r", ""), "\n")
+	use := `{"code":"` + code + `"}`
+
+	bo.another().expect("POST", confirm, use, 401, `"not_signed_in"`)
+	bo.another().expect("GET", myEmail, "", 401, `"not_signed_in"`)
+	bo.another().expect("POST", again, "", 401, `"not_signed_in"`)
+	bo.another().expect("DELETE", again, "", 401, `"not_signed_in"`)
+	ana.expect("POST", confirm, use, 404, `"email_link_ended"`)
+	bo.expect("POST", confirm, use, 200, `"email":"bo@example.org"`)
+	bo.expect("POST", confirm, use, 404, `"email_link_ended"`)
+	if last := <-mails.Mails(); last.To != "bo@example.com" {
+		t.Errorf("the last email went to %s", last.To)
+	}
+
+	bo.expect("PUT", myEmail, `{"current":"correct horse battery","email":"bobby@example.org"}`, 202, "")
+	bo.expect("DELETE", again, "", 204, "")
+	bo.expect("GET", myEmail, "", 200, `{"email":"bo@example.org"}`)
 }

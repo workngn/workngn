@@ -36,7 +36,8 @@ func StartDeleting(ctx context.Context, tx pgx.Tx, session, typedName string, co
 	if _, err := tx.Exec(ctx, "DELETE FROM password_resets WHERE user_id = $1", account.ID); err != nil {
 		return Leaver{}, fmt.Errorf("delete reset link: %w", err)
 	}
-	keys := []string{"confirm-password:" + account.ID, changeEmailKey(account.ID), codeGuessKey(account.ID), emailKey(account.Email), "reset-" + emailKey(account.Email)}
+	// How many emails went to an address stays, see mailKey. CleanUp forgets it.
+	keys := []string{"confirm-password:" + account.ID, changeEmailKey(account.ID), codeGuessKey(account.ID), emailKey(account.Email)}
 	if _, err := tx.Exec(ctx, "DELETE FROM sign_in_attempts WHERE key IN (SELECT key FROM sign_in_attempts WHERE key = ANY($1) ORDER BY key FOR UPDATE)", keys); err != nil {
 		return Leaver{}, fmt.Errorf("delete sign-in attempts: %w", err)
 	}
@@ -64,6 +65,9 @@ func StartDeleting(ctx context.Context, tx pgx.Tx, session, typedName string, co
 	slices.SortFunc(names, func(a, b string) int { return len(b) - len(a) })
 	if _, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", account.ID); err != nil {
 		return Leaver{}, fmt.Errorf("end sign-ins: %w", err)
+	}
+	if err := endEmailChange(ctx, tx, account.ID); err != nil {
+		return Leaver{}, fmt.Errorf("forget new email address: %w", err)
 	}
 	return Leaver{ID: account.ID, Names: names}, nil
 }

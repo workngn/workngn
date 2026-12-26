@@ -800,6 +800,7 @@ const (
 	ConversationClosed   ProblemCode = "conversation_closed"
 	DescriptionChanged   ProblemCode = "description_changed"
 	DirectMessage        ProblemCode = "direct_message"
+	EmailLinkEnded       ProblemCode = "email_link_ended"
 	EmailRefused         ProblemCode = "email_refused"
 	EmailTaken           ProblemCode = "email_taken"
 	FileGone             ProblemCode = "file_gone"
@@ -916,6 +917,8 @@ func (e ProblemCode) Valid() bool {
 	case DescriptionChanged:
 		return true
 	case DirectMessage:
+		return true
+	case EmailLinkEnded:
 		return true
 	case EmailRefused:
 		return true
@@ -2849,6 +2852,12 @@ type EmailChange struct {
 	Email   string `json:"email"`
 }
 
+// EmailCode defines model for EmailCode.
+type EmailCode struct {
+	// Code The part of the link after the "#"
+	Code string `json:"code"`
+}
+
 // EndedCall defines model for EndedCall.
 type EndedCall struct {
 	Number int `json:"number"`
@@ -3263,6 +3272,13 @@ type MessageSearchPage struct {
 	// Earlier Whether there are results before these
 	Earlier bool           `json:"earlier"`
 	Results []FoundMessage `json:"results"`
+}
+
+// MyEmail defines model for MyEmail.
+type MyEmail struct {
+	// Email The address that you sign in with. Empty if your account has only a name
+	Email   string        `json:"email"`
+	Waiting *WaitingEmail `json:"waiting,omitempty"`
 }
 
 // MyRun defines model for MyRun.
@@ -5227,6 +5243,15 @@ type UnreadPlace struct {
 	ThreadId *string `json:"threadId,omitempty"`
 }
 
+// WaitingEmail defines model for WaitingEmail.
+type WaitingEmail struct {
+	// Email The new address, which doesn't count yet
+	Email string `json:"email"`
+
+	// ExpiresAt Until then its link works
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
 // Workspace defines model for Workspace.
 type Workspace struct {
 	// AgentSecrets Agents can have secrets here. Missing if they can't
@@ -5420,6 +5445,9 @@ type DeleteAccountJSONRequestBody = AccountDeletion
 
 // ChangeEmailJSONRequestBody defines body for ChangeEmail for application/json ContentType.
 type ChangeEmailJSONRequestBody = EmailChange
+
+// ConfirmEmailJSONRequestBody defines body for ConfirmEmail for application/json ContentType.
+type ConfirmEmailJSONRequestBody = EmailCode
 
 // ChangeNameJSONRequestBody defines body for ChangeName for application/json ContentType.
 type ChangeNameJSONRequestBody = ChangeNameRequest
@@ -5717,9 +5745,21 @@ type ServerInterface interface {
 	// DeleteAccount Delete your account for good
 	// (POST /api/v1/me/deletion)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
+	// GetMyEmail Your email address, and a new one that waits for its link
+	// (GET /api/v1/me/email)
+	GetMyEmail(w http.ResponseWriter, r *http.Request)
 	// ChangeEmail Change the email address that you sign in with
 	// (PUT /api/v1/me/email)
 	ChangeEmail(w http.ResponseWriter, r *http.Request)
+	// ConfirmEmail Use the link that was sent to your new email address
+	// (POST /api/v1/me/email/confirm)
+	ConfirmEmail(w http.ResponseWriter, r *http.Request)
+	// GiveUpEmail Keep your email address, and end the link to the new one
+	// (DELETE /api/v1/me/email/waiting)
+	GiveUpEmail(w http.ResponseWriter, r *http.Request)
+	// SendEmailLinkAgain Send another link to your new email address
+	// (POST /api/v1/me/email/waiting)
+	SendEmailLinkAgain(w http.ResponseWriter, r *http.Request)
 	// ChangeName Change your own name in every workspace
 	// (PUT /api/v1/me/name)
 	ChangeName(w http.ResponseWriter, r *http.Request)
@@ -6459,11 +6499,67 @@ func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetMyEmail operation middleware
+func (siw *ServerInterfaceWrapper) GetMyEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMyEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ChangeEmail operation middleware
 func (siw *ServerInterfaceWrapper) ChangeEmail(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmEmail operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GiveUpEmail operation middleware
+func (siw *ServerInterfaceWrapper) GiveUpEmail(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GiveUpEmail(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SendEmailLinkAgain operation middleware
+func (siw *ServerInterfaceWrapper) SendEmailLinkAgain(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SendEmailLinkAgain(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11687,7 +11783,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/one-time-sign-in", wrapper.UseOneTimeCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/password", wrapper.AddPassword)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/password", wrapper.ChangePassword)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/email", wrapper.GetMyEmail)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/me/email", wrapper.ChangeEmail)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/me/email/waiting", wrapper.GiveUpEmail)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/email/waiting", wrapper.SendEmailLinkAgain)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/email/confirm", wrapper.ConfirmEmail)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/me/deletion", wrapper.GetAccountDeletion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/me/deletion", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces", wrapper.ListWorkspaces)

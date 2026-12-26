@@ -48,7 +48,7 @@ func (s *Service) RequestReset(ctx context.Context, email, address string) error
 		return errInvalidEmail
 	}
 	// Counted apart from sign-in, so asking for links keeps nobody from signing in.
-	if err := s.startAttempt(ctx, "reset-"+emailKey(email), "reset-"+addressKey(address)); err != nil {
+	if err := s.startAttempt(ctx, mailKey("reset", email), "reset-"+addressKey(address)); err != nil {
 		return err
 	}
 	s.mailing.Go(s.newestReset(email))
@@ -255,6 +255,9 @@ func (s *Service) ResetPassword(ctx context.Context, code, password string) erro
 			return err
 		}
 		if _, err := tx.Exec(ctx, "DELETE FROM sessions WHERE user_id = $1", userID); err != nil {
+			return err
+		}
+		if err := endEmailChange(ctx, tx, userID); err != nil {
 			return err
 		}
 		for _, step := range s.onReset {

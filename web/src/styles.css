@@ -208,6 +208,10 @@ h3 {
   gap: var(--w-gap-large);
   justify-items: start;
 }
+/* It's always there, so that screen readers notice what comes in. Empty, it takes no room. */
+.news:not(:empty) {
+  margin-top: var(--w-gap-large);
+}
 /* Texts that come back after signing in again. They stay in view, because a channel opens at its end. */
 .kept-text {
   position: sticky;
@@ -296,7 +300,8 @@ h3 {
   flex-wrap: wrap;
   gap: 0.75rem;
 }
-.name-form .actions {
+.name-form .actions,
+.stack > form > .actions {
   align-items: center;
 }
 .rows {

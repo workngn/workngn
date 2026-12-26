@@ -53,6 +53,11 @@ export type DeletionPlan =
 
 /** The answer to signing in or up: the account, or a message to show. */
 export type SignInResult = { ok: true; account: Account } | Failure;
+export type WaitingEmail = components["schemas"]["WaitingEmail"];
+export type MyEmail =
+  { ok: true; email: string; waiting?: WaitingEmail } | Failure;
+export type EmailChangeResult =
+  SignInResult | { ok: true; waiting: WaitingEmail };
 type SignUpResult = SignInResult | (Failure & { wrongSetupCode: true });
 
 export type Session = ReturnType<typeof createSession>;
@@ -159,10 +164,59 @@ export function createSession(
       current: string,
       email: string,
       onSessionEnded: () => void,
-    ): Promise<SignInResult> {
+    ): Promise<EmailChangeResult> {
       const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
       const body = { current, email };
-      return accountFrom(own.PUT("/api/v1/me/email", { body, ...limit() }));
+      return waitingOr(own.PUT("/api/v1/me/email", { body, ...limit() }));
+    },
+
+    /** The present address, and a new one that waits until the link sent to it is used. */
+    async myEmail(
+      accountId: string,
+      onSessionEnded: () => void,
+    ): Promise<MyEmail> {
+      try {
+        const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+        const { data, error } = await own.GET("/api/v1/me/email", limit());
+        if (hasTexts(data, ["email"]) && data) {
+          const { email, waiting } = data;
+          return isWaiting(waiting)
+            ? { ok: true, email, waiting }
+            : { ok: true, email };
+        }
+        return failure(error);
+      } catch {
+        return failure();
+      }
+    },
+
+    sendEmailLinkAgain(
+      accountId: string,
+      onSessionEnded: () => void,
+    ): Promise<{ ok: true } | Failure> {
+      const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+      return done(own.POST("/api/v1/me/email/waiting", limit()));
+    },
+
+    giveUpEmail(
+      accountId: string,
+      onSessionEnded: () => void,
+    ): Promise<{ ok: true } | Failure> {
+      const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+      return done(own.DELETE("/api/v1/me/email/waiting", limit()));
+    },
+
+    /** The code goes in the body, because addresses end up in server logs. */
+    confirmEmail(
+      accountId: string,
+      code: string,
+      onSessionEnded: () => void,
+    ): Promise<SignInResult> {
+      const own = connect(baseUrl, accountId, onSessionEnded, fetchFn);
+      const body = { code };
+      return accountFrom(
+        own.POST("/api/v1/me/email/confirm", { body, ...limit() }),
+      );
     },
 
     changePassword(
@@ -257,6 +311,18 @@ async function done(request: Reply): Promise<{ ok: true } | Failure> {
   }
   return { ok: false, message: unreachable };
 }
+
+/** A new address counts at once, or it waits until its link is used. */
+async function waitingOr(request: Reply): Promise<EmailChangeResult> {
+  const reply = await request.catch(() => undefined);
+  if (reply?.response.status === 202 && isWaiting(reply.data)) {
+    return { ok: true, waiting: reply.data };
+  }
+  return accountFrom(reply ? Promise.resolve(reply) : request);
+}
+
+const isWaiting = (value: unknown): value is WaitingEmail =>
+  hasTexts(value, ["email", "expiresAt"]);
 
 async function accountFrom(request: Reply): Promise<SignUpResult> {
   try {
