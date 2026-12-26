@@ -334,6 +334,8 @@ const reasons: Record<string, string> = {
     "It didn't start, because its computer couldn't get the agent's skills. The program there says why.",
   "no-secrets":
     "It didn't start, because its computer couldn't get the agent's secrets. The program there says why.",
+  "own-workngn":
+    "It didn't start, because its computer has a Workngn of its own, and nothing would keep the agent's coding tool away from its messages. Agents can't work there yet.",
   "copy-changed":
     "It didn't start, because the earlier copy has changes that aren't in a commit, or another branch is open there. The program on its computer says what to do.",
   "branch-gone":

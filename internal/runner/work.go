@@ -99,7 +99,7 @@ type worker struct {
 	requests requests                  // for commands
 	approves func(project string) bool // whether its owner can allow commands on the page
 	busy     func(tickets ...string)   // tells the desktop app on which tickets agents work now
-	tools    []api.CodingTool          // the coding tools that we can start. Empty for only Claude Code
+	tools    func() []api.CodingTool   // the coding tools that can start now. nil for only Claude Code
 
 	memory memory
 	count  int64
@@ -133,7 +133,7 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 	}
 	w := &worker{server: server, folder: r.store.folder, wake: r.wake, say: r.say, busy: r.tellWork, projects: r.Projects, alone: alone,
 		spent:    r.spending(),
-		requests: requests{filepath.Join(r.store.folder, "requests")}, approves: r.approves, tools: r.codingTools(),
+		requests: requests{filepath.Join(r.store.folder, "requests")}, approves: r.approves, tools: r.startsHere,
 		clean: cleanUp, pause: func() <-chan time.Time { return time.After(askEvery) },
 	}
 	desk, err := r.desk(w.home, server.key)
@@ -352,8 +352,12 @@ func (w *worker) take(ctx context.Context) error {
 		return err
 	}
 	ask := api.RunnerClaim{Question: w.question(), Claim: w.memory.Claim, Projects: append([]string{}, projects...), Places: 1, GoesOn: new(true)}
-	if len(w.tools) > 0 {
-		ask.Tools = &w.tools
+	if w.tools != nil {
+		tools := w.tools()
+		if len(tools) == 0 {
+			return nil // the run waits, and the page says why. An empty list would mean Claude Code
+		}
+		ask.Tools = &tools
 	}
 	var taken api.ClaimedRun
 	err = w.server.ask(ctx, "POST", "/api/v1/runner/claims", ask, http.StatusOK, &taken)

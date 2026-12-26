@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"workbench/internal/api"
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/codex"
 	"workbench/internal/runner/kimi"
 	"workbench/internal/runner/opencode"
@@ -32,6 +33,22 @@ func (r *Runner) codingTools() []api.CodingTool {
 	}
 	if r.kimiOn {
 		all = append(all, api.ToolKimi)
+	}
+	return all
+}
+
+// besideOwn says whether there is a Workngn on this same computer, or whether we can't tell. Beside one, a coding tool
+// that closes itself off doesn't start, see area.Its.
+func (r *Runner) besideOwn() bool {
+	local, err := area.Find(r.home)
+	return local != nil || err != nil
+}
+
+// startsHere are the coding tools that can start on this computer now. A Workngn can come and go meanwhile.
+func (r *Runner) startsHere() []api.CodingTool {
+	all := r.codingTools()
+	if r.besideOwn() {
+		all = slices.DeleteFunc(all, func(one api.CodingTool) bool { return one != api.ToolOpenCode })
 	}
 	return all
 }

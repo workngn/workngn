@@ -5,6 +5,7 @@ import (
 	"errors"
 	"sync"
 
+	"workbench/internal/runner/area"
 	"workbench/internal/runner/tool"
 )
 
@@ -74,6 +75,8 @@ func notStarted(err error, stopped bool) tool.End {
 		return tool.End{State: tool.Failed, Reason: "no-skills", How: how}
 	case errors.As(err, new(noSecrets)):
 		return tool.End{State: tool.Failed, Reason: "no-secrets", How: how}
+	case errors.Is(err, area.ErrOpen):
+		return tool.End{State: tool.Failed, Reason: "own-workngn", How: how}
 	}
 	return tool.End{State: tool.Failed, Reason: "no-start", How: how}
 }

@@ -173,10 +173,10 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 		if one.Tool == api.ToolOpenCode {
 			return Sentence(r.openCodeMissing(ctx))
 		}
-		if one.Tool == api.ToolKimi {
+		if one.Tool == api.ToolKimi && !r.besideOwn() { // beside one, a key wouldn't help
 			return Sentence(noKimiKey())
 		}
-		return "This version can't use " + title + " yet."
+		return r.cantUse(one.Tool)
 	}
 	return title + " couldn't be checked, so we don't know whether it works."
 }
