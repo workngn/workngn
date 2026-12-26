@@ -3,6 +3,7 @@
   display: grid;
   gap: var(--w-gap);
   justify-items: start;
+  grid-template-columns: minmax(0, 1fr);
   width: 100%;
 }
 p.thread-ticket {
@@ -36,11 +37,11 @@ p.thread-ticket {
   border-bottom: var(--w-border-width) solid var(--w-border);
 }
 
-/* A draft is worth reading in full, so it may take most of the thread's height. "Create ticket" stays in view. */
-.w-panel-top:has(.thread-drafted) {
+/* Keep Create ticket in view while the form scrolls. */
+.w-panel-top:has(form.thread-ticket) {
   max-height: 80%;
 }
-.thread-drafted > .w-buttons {
+form.thread-ticket > .w-buttons {
   position: sticky;
   bottom: calc(-1 * var(--w-gap)); /* the space below the form */
   z-index: 1; /* below the open list of labels */
@@ -50,7 +51,7 @@ p.thread-ticket {
   background: var(--w-page);
 }
 /* The labels stand last, so their list opens upwards. Below, the edge of the form would hide it. */
-.thread-drafted .w-tag-list {
+form.thread-ticket .w-tag-list {
   top: auto;
   bottom: 100%;
   margin: 0 0 var(--w-gap-tight);

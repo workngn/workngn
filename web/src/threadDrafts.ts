@@ -3,10 +3,10 @@ import type { KeptTickets } from "./keptTickets";
 import type { News } from "./live";
 import type { Message } from "./messages";
 import { changeFrom, nothingYet, type Since } from "./sinceAsked";
-import type { ThreadPlace } from "./tickets";
+import type { Choices, ThreadPlace } from "./tickets";
 
 /** A ticket that isn't created yet. Trying again with the same ID never creates a second one. */
-export type Unfinished = {
+export type Unfinished = Choices & {
   id: string;
   title: string;
   projectId: string;
@@ -17,6 +17,15 @@ export type Unfinished = {
     from: Pick<AIDraft, "service" | "model" | "messages" | "sentMessages">;
   };
 };
+/** Labels belong to one project, even when the project changes just before asking for a draft. */
+export function inProject(ticket: Unfinished, projectId: string): Unfinished {
+  if (ticket.projectId === projectId) return ticket;
+  const { drafted } = ticket;
+  return drafted
+    ? { ...ticket, projectId, drafted: { ...drafted, labelIds: [] } }
+    : { ...ticket, projectId, labelIds: [] };
+}
+
 /** What one thread shows. Without a field, there is nothing to say about it. */
 export type DraftView = {
   waiting?: { service: string; messages: string };
@@ -147,7 +156,9 @@ export function createThreadDrafts(ask: Ask, kept?: KeptTickets) {
       read.outdated = outdated;
       const { title, description, priority, labelIds, ...from } = draft;
       keep(messageId, {
-        ...start,
+        id: start.id,
+        projectId: start.projectId,
+        ownTitle: start.ownTitle,
         title: start.ownTitle ? start.title : title,
         drafted: { description, priority, labelIds, from },
       });

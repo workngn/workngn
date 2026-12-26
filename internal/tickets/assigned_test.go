@@ -215,3 +215,46 @@ func TestNewTicketNeedsAnAssigneeWhoCanSeeIt(t *testing.T) {
 		t.Fatalf("hidden ticket: %v", err)
 	}
 }
+
+func TestAssignFromPrivateThread(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	s.makePrivate(t, s.app)
+	thread := s.say(t, s.app, s.ana, "Cards")
+	wanted := tickets.NewTicket{ID: newID(), Title: "Cards", Thread: &thread, AssigneeID: s.bo}
+	create := func() (tickets.Ticket, error) {
+		return s.CreateNew(t.Context(), s.acme, s.ana, s.web, wanted)
+	}
+	if _, err := create(); !errors.Is(err, tickets.ErrInvalidAssignee) || s.inbox(t, s.bo) != "" {
+		t.Fatalf("outside the private channel: %v", err)
+	}
+	wanted.AssigneeID = s.ana
+	if got, err := create(); err != nil || got.AssigneeID != s.ana {
+		t.Fatalf("inside the private channel: %+v %v", got, err)
+	}
+}
+
+func TestAssignFromAnotherPublicChannelOnce(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	project, _ := s.open(t)
+	thread := s.say(t, s.app, s.ana, "Cards")
+	wanted := tickets.NewTicket{ID: newID(), Title: "Cards", Thread: &thread, AssigneeID: s.bo, Priority: tickets.Urgent}
+	create := func() (tickets.Ticket, error) {
+		return s.CreateNew(t.Context(), s.acme, s.ana, project, wanted)
+	}
+	for range 2 {
+		got, err := create()
+		if err != nil || got.ID != wanted.ID || got.AssigneeID != s.bo || got.Priority != tickets.Urgent || got.ChannelID != s.app {
+			t.Fatalf("%+v %v", got, err)
+		}
+	}
+	wanted.ID = newID()
+	if _, err := create(); !errors.Is(err, tickets.ErrHasTicket) {
+		t.Fatalf("another ticket: %v", err)
+	}
+	list, err := s.List(t.Context(), s.acme, project, s.bo)
+	if err != nil || len(list) != 1 || s.inbox(t, s.bo) != "ana assigned OPEN-1 to you" {
+		t.Fatalf("expected one ticket and one assignment: %+v %v", list, err)
+	}
+}

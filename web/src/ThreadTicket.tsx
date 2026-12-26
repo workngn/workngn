@@ -21,16 +21,23 @@ import {
   LongField,
   Note,
   Question,
-  TagChoice,
 } from "./design";
 import type { Live } from "./live";
+import type { Members } from "./members";
 import { newId, type Thread } from "./messages";
 import { tooLong } from "./newTickets";
+import type { ChannelPeopleApi } from "./people";
 import type { Project, ProjectList } from "./projects";
 import { countOf, messagesWord } from "./summaries";
 import { EscapeStaysHere } from "./ThreadSummary";
 import { useLabels } from "./TicketLabels";
-import { nameOf, type ThreadDrafts, type Unfinished } from "./threadDrafts";
+import { More, useAssignees } from "./TicketMore";
+import {
+  inProject,
+  nameOf,
+  type ThreadDrafts,
+  type Unfinished,
+} from "./threadDrafts";
 import {
   fittingProjects,
   likelyProject,
@@ -38,17 +45,12 @@ import {
   titleFrom,
 } from "./threadTickets";
 import type {
-  Priority,
+  Choices,
   ThreadPlace,
   ThreadTicketResult,
   Tickets,
 } from "./tickets";
-import {
-  priorityWords,
-  ticketNumber,
-  ticketPath,
-  titleOf,
-} from "./ticketWords";
+import { ticketNumber, ticketPath, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import "./threadTicket.css";
 
@@ -58,6 +60,8 @@ type Props = {
   loaded: Thread | undefined; // nothing until the thread is loaded
   projects: ProjectList | undefined; // the same
   channels: Channel[];
+  members: Members;
+  inside: ChannelPeopleApi["list"];
   api: Tickets;
   live: Live;
   /** What was started for each thread, also while another page is open. */
@@ -70,7 +74,14 @@ type Props = {
 /** What a page needs to offer tickets for its threads. */
 export type TicketHelp = Pick<
   Props,
-  "projects" | "channels" | "api" | "drafts" | "service" | "onStale"
+  | "projects"
+  | "channels"
+  | "members"
+  | "inside"
+  | "api"
+  | "drafts"
+  | "service"
+  | "onStale"
 >;
 
 const isProblem = (result: ThreadTicketResult) => !result.ok;
@@ -91,6 +102,14 @@ export function useThreadTicket(props: Props): {
   const first = loaded?.first;
   const projects = props.projects?.ok ? props.projects.projects : undefined;
   const { channelId, messageId } = props.thread;
+  const from = props.channels.find((channel) => channel.id === channelId);
+  // fittingProjects allows only two public channels or the very same private one.
+  const assignees = useAssignees(
+    props.members,
+    props.inside,
+    channelId,
+    from?.private,
+  );
   const ask = useCallback(
     () => api.ofThread({ channelId, messageId }),
     [api, channelId, messageId],
@@ -168,7 +187,6 @@ export function useThreadTicket(props: Props): {
 
   if (!first || first.deleted || !projects) return {};
   const fitting = fittingProjects(projects, props.channels, channelId);
-  const from = props.channels.find((channel) => channel.id === channelId);
   if (!from || !takesTickets(props.channels, channelId)) return {};
   const kept = drafts.ticket(messageId);
   const typed = kept ?? {
@@ -188,10 +206,13 @@ export function useThreadTicket(props: Props): {
     const send = (projectId: string, to: ChosenService) => {
       flushSync(() => {
         setWanted(undefined);
-        drafts.ask(props.thread, { ...typed, projectId }, to, countOf(loaded), [
-          first,
-          ...loaded.messages,
-        ]);
+        drafts.ask(
+          props.thread,
+          inProject(typed, projectId),
+          to,
+          countOf(loaded),
+          [first, ...loaded.messages],
+        );
       });
       draftButton.current?.focus();
     };
@@ -282,6 +303,8 @@ export function useThreadTicket(props: Props): {
   return {
     ticket: (
       <TicketForm
+        key={String(from.private)}
+        assignees={assignees}
         projects={fitting}
         typed={typed}
         warning={warning}
@@ -293,17 +316,24 @@ export function useThreadTicket(props: Props): {
           close();
         }}
         onCancel={close}
-        onSave={async ({ id, title, projectId, drafted }) => {
+        onSave={async ({
+          id,
+          title,
+          projectId,
+          drafted,
+          assigneeId,
+          priority,
+          labelIds,
+        }) => {
           const saved = await api.createFromThread(
             projectId,
             {
               id,
               title,
-              ...(drafted && {
-                description: drafted.description,
-                priority: drafted.priority,
-                labelIds: drafted.labelIds,
-              }),
+              assigneeId: assigneeId || undefined,
+              priority: drafted?.priority ?? priority,
+              labelIds: drafted?.labelIds ?? labelIds,
+              description: drafted?.description,
             },
             props.thread,
           );
@@ -400,6 +430,7 @@ function ProjectChoice(props: {
 }
 
 type FormProps = {
+  assignees: Members["list"];
   projects: Project[];
   typed: Unfinished;
   /** Why the person should look at the thread again. */
@@ -413,12 +444,13 @@ type FormProps = {
   onSave: (typed: Unfinished) => Promise<string | undefined>;
 };
 
-function TicketForm(props: FormProps) {
+export function TicketForm(props: FormProps) {
   const { projects, onType, onCancel, onSave } = props;
   // The ID stays the same from the first moment, also if nobody types anything.
   const [typed, setTyped] = useState(props.typed);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string>();
+  const [removed, setRemoved] = useState(false);
   const long = tooLong(typed.title, typed.drafted?.description ?? "");
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -448,14 +480,27 @@ function TicketForm(props: FormProps) {
     event.preventDefault(); // so that it doesn't close the thread too
     onCancel();
   }
-  const { drafted } = typed;
+  const { drafted, assigneeId } = typed;
+  const { priority, labelIds } = drafted ?? typed;
+  function choose(part: Choices) {
+    if (busy) return;
+    if (part.labelIds) setRemoved(false);
+    if (!drafted || part.assigneeId !== undefined) return change(part);
+    change({ drafted: { ...drafted, ...part } });
+  }
+  const more = {
+    draft: { assigneeId, priority, labelIds },
+    choose,
+    assignees: props.assignees,
+    live: props.live,
+  };
   // A project may stop fitting while the form is open.
   const chosen = projects.some((one) => one.id === typed.projectId)
     ? typed.projectId
     : "";
   return (
     <form
-      className={drafted ? "thread-ticket thread-drafted" : "thread-ticket"}
+      className="thread-ticket"
       aria-label="Create a ticket"
       ref={form}
       onSubmit={submit}
@@ -477,26 +522,36 @@ function TicketForm(props: FormProps) {
       <ProjectChoice
         projects={projects}
         value={chosen}
-        onChange={(projectId) =>
-          change({
-            projectId,
-            // Every project has labels of its own.
-            ...(drafted && { drafted: { ...drafted, labelIds: [] } }),
-          })
-        }
+        onChange={(projectId) => {
+          setRemoved(!!labelIds?.length);
+          change(inProject(typed, projectId));
+        }}
         disabled={busy}
       />
+      {removed && <Note>Labels from the previous project were removed.</Note>}
       {drafted && (
-        <DraftedFields
+        <LongField
+          label="Description"
+          hint="The same formatting works as in messages."
+          rows={8}
+          value={drafted.description}
+          onChange={(event) =>
+            change({ drafted: { ...drafted, description: event.target.value } })
+          }
+          problem={long?.description}
+          readOnly={busy}
+        />
+      )}
+      {chosen ? (
+        <ProjectMore
           key={chosen}
-          drafted={drafted}
+          {...more}
+          suggested={drafted !== undefined}
           projectId={chosen}
           api={props.api}
-          live={props.live}
-          busy={busy}
-          problem={long?.description}
-          onChange={(part) => change({ drafted: { ...drafted, ...part } })}
         />
+      ) : (
+        <More {...more} labels={null} />
       )}
       {problem && <Note kind="problem">{problem}</Note>}
       <Buttons>
@@ -533,74 +588,26 @@ function WhoWrote({ from }: { from: Drafted["from"] }) {
   );
 }
 
-/** What only a draft fills in. Without one, people add it on the ticket's page. */
-function DraftedFields(props: {
-  drafted: Drafted;
+function ProjectMore(props: {
+  suggested: boolean;
+  draft: Choices;
+  choose: (part: Choices) => void;
+  assignees: Members["list"];
   projectId: string;
   api: Tickets;
   live: Live;
-  busy: boolean;
-  problem: string | undefined;
-  onChange: (part: Partial<Drafted>) => void;
 }) {
-  const { drafted, projectId, onChange } = props;
-  return (
-    <>
-      <LongField
-        label="Description"
-        hint="The same formatting works as in messages."
-        rows={8}
-        value={drafted.description}
-        onChange={(event) => onChange({ description: event.target.value })}
-        problem={props.problem}
-        readOnly={props.busy}
-      />
-      <ChoiceField
-        label="Priority"
-        value={drafted.priority}
-        onChange={(event) =>
-          onChange({ priority: event.target.value as Priority })
-        }
-        disabled={props.busy}
-      >
-        {Object.entries(priorityWords).map(([value, word]) => (
-          <option key={value} value={value}>
-            {word}
-          </option>
-        ))}
-      </ChoiceField>
-      {projectId && <LabelChoice {...props} />}
-    </>
-  );
-}
-
-function LabelChoice(props: {
-  drafted: Drafted;
-  projectId: string;
-  api: Tickets;
-  live: Live;
-  onChange: (part: Partial<Drafted>) => void;
-}) {
-  const { labelIds } = props.drafted;
   const { labels } = useLabels(props.api, props.live, props.projectId);
-  const { onChange } = props;
-  // Somebody may delete a label while the form is open. The server would refuse it.
-  const gone = labels && labelIds.some((id) => !holds(labels, id));
+  // A label may have been deleted while the draft was being written.
+  const {
+    suggested,
+    choose,
+    draft: { labelIds },
+  } = props;
   useEffect(() => {
-    if (gone)
-      onChange({ labelIds: labelIds.filter((id) => holds(labels, id)) });
-  });
-  if (!labels) return null;
-  return (
-    <TagChoice
-      name="Labels"
-      all={labels}
-      chosen={labelIds}
-      onChange={(chosen) => onChange({ labelIds: chosen })}
-      empty="This project has no labels yet."
-    />
-  );
+    if (!suggested || !labels || !labelIds?.length) return;
+    const kept = labelIds.filter((id) => labels.some((one) => one.id === id));
+    if (kept.length !== labelIds.length) choose({ labelIds: kept });
+  }, [suggested, labels, labelIds, choose]);
+  return <More {...props} labels={labels} />;
 }
-
-const holds = (labels: { id: string }[], id: string) =>
-  labels.some((one) => one.id === id);

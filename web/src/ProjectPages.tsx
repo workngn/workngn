@@ -40,6 +40,7 @@ import type { ProjectChanges, Typed } from "./projectChanges";
 import type { Project, ProjectList, Projects } from "./projects";
 import { RowLink } from "./RowLink";
 import { ProjectLabels } from "./TicketLabels";
+import { useAssignees } from "./TicketMore";
 import { ProjectTickets } from "./TicketPages";
 import type { Tickets } from "./tickets";
 import { useSubmit } from "./useSubmit";
@@ -269,18 +270,12 @@ function OpenProject(props: OpenProps) {
   const [settings, setSettings] = useState(() =>
     hasTyped(changes.read(project.id)),
   );
-  const { members, inside } = props;
-  const assignees = useCallback(async () => {
-    const all = await members.list();
-    if (!all.ok || home?.private === false) return all;
-    const here = await inside(project.homeChannelId);
-    if (!here.ok) return here;
-    const ids = new Set(here.people.map((one) => one.id));
-    return {
-      ok: true as const,
-      members: all.members.filter((one) => ids.has(one.id)),
-    };
-  }, [members, inside, home?.private, project.homeChannelId]);
+  const assignees = useAssignees(
+    props.members,
+    props.inside,
+    project.homeChannelId,
+    home?.private,
+  );
   const address = `${base}/p/${project.id}`;
   const heading = useRef<HTMLHeadingElement>(null);
   const board = useOutlet(heading);

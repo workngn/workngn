@@ -60,6 +60,10 @@ test("Bo changes a draft and creates the ticket", async ({ open, fake }) => {
   await expect(box).toBeFocused(); // it takes the focus from nobody
   await expect(panel).toContainText("It can be wrong, so check it first.");
   await expect(panel.getByLabel("Description")).toHaveValue(/- Only old cards/);
+  const more = panel.locator("form summary").filter({ hasText: /^More/ });
+  await expect(more).toContainText("High, Bug");
+  await more.press("Enter");
+  await expect(panel.getByLabel("Assignee")).toHaveValue("");
   await expect(panel.getByLabel("Priority")).toHaveValue("high");
   await expect(button("Remove the label Bug")).toBeVisible();
   await expect(button("Create ticket")).toBeInViewport(); // without scrolling
