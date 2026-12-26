@@ -2,12 +2,14 @@ import { useCallback, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { AgentWord, Button, Buttons, Card, Note } from "./design";
-import { focusOn } from "./focus";
+import { focusOn, onFocusLost } from "./focus";
 import type { Live } from "./live";
 import { placeOfRun } from "./runWords";
 import { showHidden } from "./showHidden";
 import {
   changeWords,
+  decisionWords,
+  nextSuggestion,
   outdatedWords,
   type SuggestedChange,
   type Suggestion,
@@ -54,14 +56,30 @@ export function TicketSuggestions(props: Props) {
   const [problem, setProblem] = useState(""); // it stays when the suggestion goes away
   const [news, setNews] = useState("");
   const place = useRef<HTMLParagraphElement>(null);
-  const heading = useRef<HTMLHeadingElement>(null);
+  const rows = useRef<HTMLOListElement>(null);
   const id = useId();
+
+  const list = result?.ok ? result.suggestions : [];
+
+  function continueAfter(one: Suggestion) {
+    const next = nextSuggestion(list, one.id);
+    const remaining = rows.current?.querySelectorAll<HTMLElement>(
+      "li[data-suggestion]",
+    );
+    const target =
+      [...(remaining ?? [])].find((row) => row.dataset.suggestion === next) ??
+      remaining?.[0] ??
+      place.current?.closest(".projects")?.querySelector("h1");
+    focusOn(target);
+    target?.scrollIntoView({ block: "nearest" });
+  }
 
   async function decide(one: Suggestion, decision: SuggestionDecision) {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
     setProblem("");
+    setNews("");
     const save = (stop?: string) =>
       api.suggestions.decide(ticketId, one.id, decision, stop);
     const status = one.changes.find((change) => change.field === "status")?.to;
@@ -80,9 +98,7 @@ export function TicketSuggestions(props: Props) {
     }
     flushSync(() => {
       onTicket(saved.ticket);
-      setNews(
-        `The change was ${decision === "accept" ? "accepted" : "declined"}.`,
-      );
+      setNews(decisionWords(one, decision));
       setResult((old) =>
         old?.ok
           ? {
@@ -93,11 +109,9 @@ export function TicketSuggestions(props: Props) {
       );
     });
     // The buttons are gone, so the keyboard needs a new place.
-    const page = place.current?.closest(".projects");
-    focusOn(heading.current ?? page?.querySelector("h1"));
+    continueAfter(one);
   }
 
-  const list = result?.ok ? result.suggestions : [];
   return (
     <>
       {/* It must be there before the first decision. Otherwise a screen reader doesn't say it. */}
@@ -106,14 +120,16 @@ export function TicketSuggestions(props: Props) {
       </p>
       {(list.length > 0 || problem) && (
         <section aria-labelledby={id}>
-          <h2 id={id} ref={heading}>
-            Suggested by agents
-          </h2>
+          <h2 id={id}>Suggested by agents</h2>
           {problem && <Note kind="problem">{problem}</Note>}
           {list.length > 0 && (
-            <ol className="suggestions">
+            <ol className="suggestions" ref={rows}>
               {list.map((one) => (
-                <li key={one.id}>
+                <li
+                  key={one.id}
+                  data-suggestion={one.id}
+                  ref={(row) => onFocusLost(row, () => continueAfter(one))}
+                >
                   <OneSuggestion
                     one={one}
                     stops={stopsAgent(one, props.status, props.runs)}
@@ -159,7 +175,12 @@ export function OneSuggestion(props: {
         // biome-ignore lint/suspicious/noArrayIndexKey: the parts of a suggestion never move
         <Change key={at} change={change} />
       ))}
-      {outdated && <Note>{outdated}</Note>}
+      {outdated && (
+        <Note>
+          {outdated} You can still decline this suggestion or edit the ticket
+          yourself.
+        </Note>
+      )}
       {props.stops && (
         <Note>This also stops the agent that works on this ticket.</Note>
       )}
@@ -185,16 +206,23 @@ export function OneSuggestion(props: {
 function Change({ change }: { change: SuggestedChange }) {
   const { name, now, suggested } = changeWords(change);
   const long = change.field === "title" || change.field === "description";
+  const scrollArea = (label: string) =>
+    long ? { role: "region", "aria-label": label, tabIndex: 0 } : undefined;
   return (
     <fieldset className={`suggestion ${long ? "suggestion-long" : ""}`}>
       <legend>{name}</legend>
       <div>
         <span className="suggestion-when">Now</span>
-        <div className="suggestion-text">{showHidden(now)}</div>
+        <div className="suggestion-text" {...scrollArea(`${name} now`)}>
+          {showHidden(now)}
+        </div>
       </div>
       <div>
         <span className="suggestion-when">Suggested</span>
-        <div className="suggestion-text suggestion-new">
+        <div
+          className="suggestion-text suggestion-new"
+          {...scrollArea(`Suggested ${change.field}`)}
+        >
           {showHidden(suggested)}
         </div>
       </div>

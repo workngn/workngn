@@ -131,3 +131,77 @@ test("the card says when accepting also stops the agent that works on the ticket
   expect(card(true)).toContain(words);
   expect(card(false)).not.toContain(words);
 });
+
+function cardFor(one: Suggestion) {
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(OneSuggestion, {
+        one,
+        stops: false,
+        base: "/w/1",
+        busy: false,
+        decide: () => {},
+      }),
+    ),
+  );
+}
+
+test("both long descriptions have named keyboard scroll areas and keep the last letter", () => {
+  const start = "a".repeat(9999);
+  const html = cardFor(
+    suggestion(
+      change({
+        field: "description",
+        from: `${start}b`,
+        to: `${start}c`,
+      }),
+    ),
+  );
+  expect(html).toContain('aria-label="Description now"');
+  expect(html).toContain('aria-label="Suggested description"');
+  expect(html.match(/tabindex="0"/gi)).toHaveLength(2);
+  expect(html.includes(`${start}b`) && html.includes(`${start}c`)).toBe(true);
+});
+
+test("a stale part blocks the whole suggestion and explains what remains possible", () => {
+  const html = cardFor(
+    suggestion(change({ field: "description", outdated: true }), change()),
+  );
+  expect(html).toContain("The description changed");
+  expect(html).toContain(
+    "You can still decline this suggestion or edit the ticket yourself.",
+  );
+  expect(html).not.toContain("Accept change");
+  expect(html).toContain("Decline change");
+});
+
+test("after a decision continue at the following suggestion, then the previous one or the ticket", async () => {
+  const { nextSuggestion } = await import("./suggestions");
+  const rows = ["a", "b", "c", "d", "e"].map((id) => ({
+    ...suggestion(change()),
+    id,
+  }));
+  expect(nextSuggestion(rows, "c")).toBe("d");
+  expect(nextSuggestion(rows, "e")).toBe("d");
+  expect(nextSuggestion(rows.slice(0, 1), "a")).toBeUndefined();
+});
+
+test("the decision names the fields and short values without reading a whole description", async () => {
+  const { decisionWords } = await import("./suggestions");
+  expect(
+    decisionWords(
+      suggestion(
+        change({ field: "title", to: "New\u3164" }),
+        change({ field: "description", to: "a".repeat(10000) }),
+      ),
+      "accept",
+    ),
+  ).toBe(
+    "Accepted Claude’s suggestion for title “New[U+3164]” and description.",
+  );
+  expect(decisionWords(suggestion(change()), "decline")).toBe(
+    "Declined Claude’s suggestion for status “Done”.",
+  );
+});
