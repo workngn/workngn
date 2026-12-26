@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createAnswer } from "./answer";
 import { useReturn } from "./useReturn";
+import { markStale } from "./versionNotice";
 
 const takeNext = <T>(_old: T, next: T) => next;
 const pause = 3000; // milliseconds before asking again after a problem
@@ -17,6 +18,7 @@ export function useAnswer<T>(
   ask: () => Promise<T>,
   isProblem: (answer: T) => boolean,
   merge: (old: T, next: T) => T = takeNext,
+  part: "messages" | "list" = "list",
 ) {
   const [answer] = useState(() => createAnswer(isProblem, merge));
   const [shown, setShown] = useState<T>();
@@ -63,6 +65,11 @@ export function useAnswer<T>(
     },
     [answer],
   );
+  const stale =
+    failed?.ask === ask &&
+    shown !== undefined &&
+    (part === "messages" || !isProblem(shown));
+  useEffect(() => (stale ? markStale(part) : undefined), [stale, part]);
   return [
     shown,
     change,

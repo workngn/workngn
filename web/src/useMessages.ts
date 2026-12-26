@@ -59,6 +59,7 @@ export function useMessages<H extends History>(
     ask,
     isProblem,
     merge,
+    "messages",
   );
   const history = result?.ok ? result : undefined;
   const update = useCallback(
@@ -70,14 +71,28 @@ export function useMessages<H extends History>(
   useEffect(() => {
     shown.current = history;
   }, [history]);
+  const reloadChannel = useCallback(
+    (channelId: string) => {
+      if (channelId !== place.channelId) return;
+      missed.current.times++;
+      reload();
+    },
+    [place, reload],
+  );
+  useEffect(
+    () =>
+      outbox.onSent((check) => {
+        if (check) reloadChannel(check.channelId);
+      }),
+    [outbox, reloadChannel],
+  );
   const newsAbout = useRef(new Map<string, number>()); // how often a message was in the news
   const heard = useRef<MessageNews[]>(undefined); // only while earlier messages are loading
   useEffect(
     () =>
       live.subscribe((news) => {
         if (news.kind === "reload") {
-          missed.current.times++;
-          reload();
+          reloadChannel(place.channelId);
         } else if ("channelId" in news && news.channelId === place.channelId) {
           heard.current?.push(news);
           const id = news.kind === "deleted" ? news.messageId : news.message.id;
@@ -94,8 +109,8 @@ export function useMessages<H extends History>(
           update((now) => applyNews(now, news));
           if (old && needsReload?.(old, news)) reload();
         }
-      }),
-    [live, place, reload, update, applyNews, needsReload],
+      }, reloadChannel),
+    [live, place, reload, update, applyNews, needsReload, reloadChannel],
   );
 
   const entries = useSyncExternalStore(outbox.subscribe, outbox.entries);

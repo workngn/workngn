@@ -314,3 +314,18 @@ test("closing the workspace ends everything", () => {
   expect(FakeSocket.all).toHaveLength(1);
   expect(fresh()).toEqual([]);
 });
+
+test("an unreadable message asks the open channel to load again", () => {
+  const { live, stop } = setup();
+  const missed = vi.fn();
+  live.subscribe(() => {}, missed);
+  newest().say({ kind: "ready", number: 7 });
+  newest().say({
+    kind: "message_sent",
+    number: 8,
+    channelId: "c",
+    message: { ...message, sentAt: undefined },
+  });
+  expect(missed).toHaveBeenCalledWith("c");
+  stop();
+});

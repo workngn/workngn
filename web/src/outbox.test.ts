@@ -595,3 +595,23 @@ test("trying one waiting message again doesn't send another old one", async () =
     vi.useRealTimers();
   }
 });
+
+test("a confirmed send without a readable copy leaves the queue and asks for history", async () => {
+  const send = vi.fn(
+    async (): Promise<SendResult> => ({
+      ok: false,
+      message: "Unexpected second send",
+    }),
+  );
+  send.mockResolvedValueOnce({ ok: true, message: undefined });
+  const outbox = createOutbox(send, () => true);
+  const sent = vi.fn();
+  outbox.onSent(sent);
+  outbox.add({ channelId: "general" }, "one");
+  await vi.waitFor(() => expect(sent).toHaveBeenCalledOnce());
+  expect(send).toHaveBeenCalledOnce();
+  expect(sent).toHaveBeenCalledWith(
+    expect.objectContaining({ channelId: "general" }),
+  );
+  expect(outbox.entries()).toEqual([]);
+});

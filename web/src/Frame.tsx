@@ -1,4 +1,11 @@
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useLocation, useMatch, useNavigate } from "react-router";
 import { AccountMenu } from "./AccountMenu";
 import {
@@ -16,7 +23,7 @@ import { unreachable } from "./replies";
 import { SideLink } from "./SideLink";
 import type { Account, Session } from "./session";
 import { useHealth } from "./useHealth";
-import { createVersionNotice } from "./versionNotice";
+import { createVersionNotice, staleText, watchStale } from "./versionNotice";
 import type { Workspace } from "./workspaces";
 
 // Moving between workspaces can mount a new frame without reloading the page.
@@ -39,10 +46,11 @@ export function Frame(props: Props) {
   const [problem, setProblem] = useState("");
   const [signingOut, setSigningOut] = useState(false);
   const health = useHealth();
+  const stale = useSyncExternalStore(watchStale, staleText, staleText);
   const [update, setUpdate] = useState<string>();
   useEffect(() => {
-    if (health) setUpdate(notice.check(health));
-  }, [health]);
+    if (health) setUpdate(notice.check(health, !!stale));
+  }, [health, stale]);
 
   // The channel heading and fixed panels need the height even after the page scrolls.
   const status = useRef<HTMLDivElement>(null);
@@ -218,13 +226,18 @@ export function Frame(props: Props) {
             <p className="problem">
               New messages may be late. Connecting again…
             </p>
-          ) : (
-            update && (
-              <div className="version-notice">
-                <span key={update}>Workngn was updated.</span>
-                <Button kind="quiet" onClick={() => window.location.reload()}>
-                  Reload page
-                </Button>
+          ) : null}
+          {/* Without a connection, a reload would only show the browser's own error. */}
+          {(stale || update) && !props.late && health?.kind !== "problem" && (
+            <div className="version-notice">
+              <span key={update}>
+                {update && "Workngn was updated. "}
+                {stale && `${stale} Reload the page to see the latest changes.`}
+              </span>
+              <Button kind="quiet" onClick={() => window.location.reload()}>
+                Reload page
+              </Button>
+              {update && !stale && (
                 <Button
                   kind="quiet"
                   onClick={() => {
@@ -234,8 +247,8 @@ export function Frame(props: Props) {
                 >
                   Dismiss
                 </Button>
-              </div>
-            )
+              )}
+            </div>
           )}
         </div>
         {props.children}
