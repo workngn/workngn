@@ -138,6 +138,14 @@ func TestAPrivateChannelDoesNotExistForOthers(t *testing.T) {
 			bo.expect("GET", acme+"/tickets/"+ticket.Id+"/suggestions", "", 200, "a hidden suggestion")
 			bo.expect("POST", acme+"/linked", linked([]string{messageID(1)}, ticket.Id), 200, ticket.Id)
 			ana.expect("DELETE", secret+"/members/"+people["Bo"].Id, "", 204, "")
+			// Only the removal notice may name the channel. Check it before clearing it.
+			items := bo.inbox(acme).Items
+			if len(items) != 1 || items[0].Kind != "channel_removed" || items[0].Text == nil ||
+				*items[0].Text != "You were removed from #secret-plans. Anyone in the channel can add you again." ||
+				items[0].ChannelId != nil || items[0].Message != nil || items[0].About != nil || items[0].Group != nil {
+				t.Fatalf("unexpected inbox after removal: %+v", items)
+			}
+			bo.expect("PUT", acme+"/inbox/"+items[0].Id+"/done", "", 204, "")
 			before, tried := bo.everything(), 0
 
 			for _, request := range everyRequest() {

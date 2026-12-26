@@ -412,6 +412,9 @@ func TestLosingAChannelEndsItsItems(t *testing.T) {
 			if got := s.whoHears(t, during); !strings.Contains(got, "bo") {
 				t.Errorf("%q hear it, want Bo too", got)
 			}
+			if name == "removed" {
+				s.readRemoval(t, "app")
+			}
 			s.wantInbox(t, s.bo, "mention 4")
 			if err := s.SetDone(t.Context(), s.acme, s.bo, items.Items[1].ID, false); !errors.Is(err, messages.ErrNoItem) {
 				t.Errorf("a done item came back: %v", err)
@@ -660,6 +663,7 @@ func TestItemsAreLockedInOneOrder(t *testing.T) {
 				s.waiting(t, i+1)
 			}
 			must(t, errors.Join(held.Commit(t.Context()), <-results, <-results))
+			s.readRemoval(t, "app")
 			s.wantInbox(t, s.bo, "")
 		})
 	}

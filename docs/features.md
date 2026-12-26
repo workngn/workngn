@@ -174,7 +174,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - The direct messages of a conversation are one row, with the newest line and their number. "Mark as done" covers the messages up to that line, so one that arrives in the meantime stays. Taking it back brings back the same messages. The number beside "Inbox" counts these rows.
 - The mentions and replies of one thread are one row too. It says how many messages there are and how many of them mention the person, and opens the first one they haven't read. Opening it counts nothing as read that wasn't in view.
 - "Mark all as done" asks nothing first. "Undo" stands beside it until the person leaves the inbox, so nobody has to be quick. It brings back exactly what was cleared.
-- Whoever loses sight of a channel loses its items too. Whoever leaves a channel that they still can see finds its messages and replies under the done items. Mentions stay, because somebody may wait for an answer.
+- Whoever loses sight of a channel loses its items too. If someone else took them out of a private channel, one line says so, with the name that the channel had then and nothing else from it. Whoever leaves a channel that they still can see finds its messages and replies under the done items. Mentions stay, because somebody may wait for an answer.
 
 | Event | Inbox | System notification |
 |---|---|---|
@@ -188,6 +188,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | An agent you started finishes, fails or is interrupted | Yes | Yes |
 | A limit or someone else stops an agent you started, while it works | Yes | Yes |
 | Someone accepts the work of an agent on your computer | Yes | No |
+| Someone else takes you out of a private channel | Yes | No |
 | Other messages in a channel | Only with "all messages" | No |
 
 **Choices (F2.11)**

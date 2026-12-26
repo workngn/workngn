@@ -285,9 +285,12 @@ test("new mentions on earlier pages count in the same notification", async () =>
   expect(one.shown).toEqual(["51"]);
 });
 
-test("finished tickets stay in the inbox without a system notification", async () => {
-  const one = tab(new Set());
-  await one.get(item("1"));
-  await one.get(item("2", { kind: "ticket_finished", message: undefined }));
-  expect(one.shown).toEqual([]);
-});
+test.each(["ticket_finished", "channel_removed"])(
+  "%s stays in the inbox without a system notification",
+  async (kind) => {
+    const one = tab(new Set());
+    await one.get(item("1"));
+    await one.get(item("2", { kind, message: undefined }));
+    expect(one.shown).toEqual([]);
+  },
+);

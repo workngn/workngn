@@ -96,16 +96,35 @@ func (s *Service) RemovePerson(ctx context.Context, workspaceID, channelID, user
 		if !channel.Joined {
 			return ErrNotJoined
 		}
-		gone, err := leave(ctx, tx, workspaceID, channel, cleanID(personID))
+		personID = cleanID(personID)
+		gone, err := leave(ctx, tx, workspaceID, channel, personID)
 		if err != nil || !gone {
 			return err
 		}
-		return record(ctx, tx, workspaceID, channel.ID)
+		if err := record(ctx, tx, workspaceID, channel.ID); err != nil {
+			return err
+		}
+		if note := removalNotice(channel, cleanID(userID), personID); note != nil {
+			return inbox.Add(ctx, tx, workspaceID, *note)
+		}
+		return nil
 	})
 	if err != nil {
 		return fmt.Errorf("remove person from a channel: %w", err)
 	}
 	return nil
+}
+
+func removalNotice(channel Channel, userID, personID string) *inbox.News {
+	if !channel.Private || userID == personID {
+		return nil
+	}
+	// Keep only the name at removal. The person can no longer open the channel.
+	return &inbox.News{
+		Kind:   "channel_removed",
+		People: []string{personID},
+		Text:   "You were removed from #" + channel.Name + ". Anyone in the channel can add you again.",
+	}
 }
 
 // MakePrivate hides a channel from everyone who isn't in it. This can't be undone, and it takes the

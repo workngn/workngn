@@ -32,11 +32,18 @@ type Ways = {
 
 const mostAtOnce = 3;
 const mostAttempts = 3;
-const quiet = ["reply", "message", "run_accepted", "ticket_finished"]; // they reach the inbox only
+const quiet = [
+  "reply",
+  "message",
+  "run_accepted",
+  "ticket_finished",
+  "channel_removed",
+]; // they reach the inbox only
 
 /**
  * Decides what deserves a notification: every new item of the inbox, except replies in threads,
- * the other messages of a channel, and accepted work. The table in docs/features.md says so.
+ * the other messages of a channel, accepted work, finished tickets and lost channels. The table in
+ * docs/features.md says so.
  * The inbox already follows who can see what, mentions and the choices for each channel. What is
  * there when the page starts isn't new.
  */

@@ -126,8 +126,16 @@ test("inside the app, Bo gets notifications and the icon's number from the page"
   await ana.button("Remove Bo").click();
   await ana.button("Remove Bo").click(); // the question
   await expect(link(/^# plans/)).toHaveCount(0);
-  // The 0 waits while another number is on its way, so the 1 can also come before it.
+  // The 0 can come after the count of the general mention and the removal.
   await expect.poll(async () => (await app.numbers()).slice(4)).toContain(0);
+  await expect.poll(async () => (await app.numbers()).at(-1)).toBe(2);
+  expect(await app.told()).toHaveLength(3); // the removal is only in the inbox
+  await link(/^Inbox/).click();
+  await bo
+    .button(
+      "Mark as done: You were removed from #plans. Anyone in the channel can add you again.",
+    )
+    .click();
   await expect.poll(async () => (await app.numbers()).at(-1)).toBe(1);
 
   await link(/^Inbox/).click();

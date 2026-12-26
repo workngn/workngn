@@ -15,6 +15,7 @@ order: 3
 - A ticket you created that someone else finished or cancelled. The item goes away if the ticket reopens.
 - Questions from a run you started. You also hear how it ended unless you stopped it yourself.
 - Requests to run commands on your computer. You also hear when work someone else accepted is ready to merge there.
+- Someone else took you out of a private channel. Anyone in it can add you again.
 
 The number beside "Inbox" in the menu says how many wait.
 
