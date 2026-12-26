@@ -33,6 +33,7 @@ echo "gh $*" >>"$ASKED"
 case "$1 $2" in
 "release list") echo "$DRAFTS" ;;
 "release view") echo "${IS_DRAFT:-false}" ;;
+"api repos/workngn/workngn/releases/tags/"*) echo "${RELEASED:-gh: Not Found (HTTP 404)}"; [ "$RELEASED" = false ] ;;
 "release create") while [ $# -gt 0 ]; do [ "$1" != --notes-file ] || cat "$2" >>"$ASKED"; shift; done ;;
 "api repos/workngn/workngn/commits/$(git rev-parse v0.1.0^{commit})/check-runs?"*) echo "${CHECK-success}" ;;
 "api repos/workngn/workngn/actions/workflows/nightly.yml/runs?head_sha=$(git rev-parse v0.1.0^{commit})&"*)
@@ -197,6 +198,16 @@ func TestReleaseNeedsANight(t *testing.T) {
 			if !strings.Contains(said, want) {
 				t.Errorf("%s doesn't say %q: %s", name, want, said)
 			}
+		}
+	}
+}
+
+// Whoever publishes a draft without a tag makes the tag with that, and GitHub starts release.yml for it too.
+func TestReleaseIsBuiltOnlyOnce(t *testing.T) {
+	s := newReleaseSteps(t)
+	for released, want := range map[string]string{"": "new=true\n", "false": "new=false\n", "gh: HTTP 502": "didn't say whether"} {
+		if said, _, ok := s.run([]string{"RELEASED=" + released}, "new", "v0.1.0"); ok != strings.HasPrefix(want, "new=") || !strings.Contains(said, want) {
+			t.Errorf("%q: %v %s", released, ok, said)
 		}
 	}
 }
@@ -480,7 +491,7 @@ func TestPostgresOfAVersionIsBuiltFresh(t *testing.T) {
 	if conditions != 6 || !strings.Contains(app, "\n    if: ${{ !inputs.cache }}\n    uses: ./.github/workflows/postgres.yml\n") {
 		t.Errorf("%d steps with Postgres, or another condition for the job", conditions)
 	}
-	for _, name := range []string{"release", "canary", "beta"} {
+	for _, name := range []string{"release", "canary", "beta", "stable"} {
 		_, call, found := strings.Cut(read(name), "uses: ./.github/workflows/desktop-mac.yml\n")
 		call, _, _ = strings.Cut(call, "\n\n")
 		if !found || strings.Contains(call, "cache:") {
@@ -489,11 +500,46 @@ func TestPostgresOfAVersionIsBuiltFresh(t *testing.T) {
 	}
 }
 
-// betaRights looks at each job of beta.yml that can write or sees the certificate, and gives back the file without what they may do.
+// betaRights says what each job of beta.yml may do.
 func betaRights(t *testing.T, code string) string {
 	t.Helper()
-	if !strings.Contains(code, "\non:\n  schedule:\n    - cron: \"23 13 * * 1\"\n  workflow_dispatch:\n\npermissions: {}\n") {
-		t.Error("something else can start a beta, or can choose what it's made from")
+	return jobRights(t, code, "beta", "23 13 * * 1", map[string][]string{
+		"locks":    {"    if: github.repository == 'workngn/workngn' && github.ref == 'refs/heads/main'"},
+		"number":   {"    if: needs.locks.outputs.there == 'true'", "    environment: signing-channels", "        run: .github/beta.sh look | tee -a \"$GITHUB_OUTPUT\""},
+		"files":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"mac":      {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"linux":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"windows":  {"    needs: number", "    if: needs.number.outputs.version != ''", "      may-fail: true"},
+		"sign":     {"    needs: [files, mac]", "    environment: signing-channels"},
+		"open":     {"    needs: sign"},
+		"together": {"    needs: [number, files, mac, linux, sign, open]", "      id-token: write", "      attestations: write"},
+		"release":  {"    needs: [number, together]", "      contents: write"},
+		"image":    {"    needs: [number, release]", "    if: needs.number.outputs.public == 'true'", "      packages: write"},
+	})
+}
+
+// stableRights is the same for stable.yml. One job makes the draft and one the issue. No job may send an image.
+func stableRights(t *testing.T, code string) string {
+	t.Helper()
+	return jobRights(t, code, "stable", "11 9 * * *", map[string][]string{
+		"locks":    {"    if: github.repository == 'workngn/workngn' && github.ref == 'refs/heads/main'"},
+		"number":   {"    if: needs.locks.outputs.there == 'true'", "    environment: signing-channels", "        run: .github/stable.sh look | tee -a \"$GITHUB_OUTPUT\""},
+		"files":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"mac":      {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"linux":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"sign":     {"    needs: [files, mac]", "    environment: signing-channels"},
+		"open":     {"    needs: sign"},
+		"together": {"    needs: [number, files, mac, linux, sign, open]", "          SIGN_MAC: \"on\"", "      id-token: write", "      attestations: write"},
+		"draft":    {"    needs: [number, together]", "      contents: write", "      - run: .github/stable.sh draft \"files/$VERSION\""},
+		"issue":    {"    needs: [number, draft]", "      issues: write", "      - run: .github/stable.sh issue"},
+	})
+}
+
+// jobRights looks at each job of beta.yml or stable.yml that can write or sees the certificate, and gives back the file without what they may do.
+func jobRights(t *testing.T, code, name, clock string, want map[string][]string) string {
+	t.Helper()
+	if !strings.Contains(code, "\non:\n  schedule:\n    - cron: \""+clock+"\"\n  workflow_dispatch:\n\npermissions: {}\n") {
+		t.Errorf("something else can start %s, or can choose what it's made from", name)
 	}
 	jobs := map[string]string{}
 	_, all, _ := strings.Cut(code, "\njobs:\n")
@@ -505,37 +551,29 @@ func betaRights(t *testing.T, code string) string {
 		}
 		jobs[all[start[2]:start[3]]] = all[start[1]:end]
 	}
-	for job, lines := range map[string][]string{
-		"locks":    {"    if: github.repository == 'workngn/workngn' && github.ref == 'refs/heads/main'"},
-		"number":   {"    if: needs.locks.outputs.there == 'true'", "    environment: signing-channels", "        run: .github/beta.sh look | tee -a \"$GITHUB_OUTPUT\""},
-		"files":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
-		"mac":      {"    needs: number", "    if: needs.number.outputs.version != ''"},
-		"linux":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
-		"sign":     {"    needs: [files, mac]", "    environment: signing-channels"},
-		"open":     {"    needs: sign"},
-		"together": {"    needs: [number, files, mac, linux, sign, open]", "      id-token: write", "      attestations: write"},
-		"release":  {"    needs: [number, together]", "      contents: write"},
-		"image":    {"    needs: [number, release]", "    if: needs.number.outputs.public == 'true'", "      packages: write"},
-	} {
+	if len(jobs) != len(want) {
+		t.Errorf("%s has %d jobs, and %d are known", name, len(jobs), len(want))
+	}
+	for job, lines := range want {
 		text := jobs[job]
 		for _, line := range lines {
 			if !strings.Contains("\n"+text, "\n"+line+"\n") {
-				t.Errorf("the job %q of a beta has no line %q", job, line)
+				t.Errorf("the job %q of %s has no line %q", job, name, line)
 			}
 			if strings.HasSuffix(line, ": write") || strings.HasPrefix(line, "    environment:") {
 				text = strings.Replace(text, line+"\n", "", 1)
 			}
 		}
 		// These never touch what was built, except to compare and to send it. Without a condition, they wait until all went well.
-		if slices.Contains([]string{"together", "release", "image", "number"}, job) {
+		if slices.Contains([]string{"together", "release", "draft", "issue", "image", "number"}, job) {
 			for _, run := range regexp.MustCompile(`(?m)^\s*-?\s*run:\s*(.*)$`).FindAllStringSubmatch(text, -1) {
-				if !strings.HasPrefix(run[1], ".github/beta.sh ") && !strings.HasPrefix(run[1], ".github/release.sh ") {
-					t.Errorf("%q runs in the job %q of a beta", run[1], job)
+				if !strings.HasPrefix(run[1], ".github/"+name+".sh ") && !strings.HasPrefix(run[1], ".github/release.sh ") {
+					t.Errorf("%q runs in the job %q of %s", run[1], job, name)
 				}
 			}
 			if strings.Contains(text, "uses: ./") || strings.Contains(text, "run-id:") || regexp.MustCompile(`(?m)^\s+ref:`).MatchString(text) ||
-				(strings.Contains(text, "    if:") && (job == "together" || job == "release")) {
-				t.Errorf("other code could reach the job %q of a beta", job)
+				(strings.Contains(text, "    if:") && job != "image" && job != "number") {
+				t.Errorf("other code could reach the job %q of %s", job, name)
 			}
 		}
 		if job == "sign" {
@@ -630,6 +668,9 @@ func TestReleaseRights(t *testing.T) {
 			if filepath.Base(name) == "beta.yml" {
 				code = betaRights(t, code)
 			}
+			if filepath.Base(name) == "stable.yml" {
+				code = stableRights(t, code)
+			}
 			if strings.Contains(code, "secrets.") || strings.Contains(code, "secrets: inherit") || strings.Contains(code, "environment:") {
 				t.Errorf("%s can see a secret", name)
 			}
@@ -643,6 +684,11 @@ func TestReleaseRights(t *testing.T) {
 		}
 		// The first job asks how the checks of the commit went. It runs nothing but this script, and can only read.
 		code = strings.Replace(code, "\n      - run: .github/release.sh check \"$TAG\"\n        env:\n          GH_TOKEN: ${{ github.token }}\n", "\n", 1)
+		// It also asks whether a person has just published this version. Then nothing is built.
+		code = strings.Replace(code, "\n      - id: new\n        run: .github/release.sh new \"$TAG\" | tee -a \"$GITHUB_OUTPUT\"\n        env:\n          GH_TOKEN: ${{ github.token }}\n", "\n", 1)
+		if strings.Count(code, "\n    needs: tag\n    if: needs.tag.outputs.new == 'true'\n") != 4 || strings.Count(code, "\n    needs: tag\n") != 4 {
+			t.Error("a version that is public already would be built again")
+		}
 		builds, after, _ := strings.Cut(code, "\n  together:\n")
 		together, _, _ := strings.Cut(after, "\n  draft:\n")
 		if strings.Contains(builds, ": write") || strings.Contains(strings.Replace(builds, "run: .github/locks.sh signing tag \"v*\"\n        env:\n          GH_TOKEN: ${{ github.token }}", "", 1), "github.token") || strings.Count(code, ": write") != 5 ||

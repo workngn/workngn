@@ -49,6 +49,16 @@ esac
 	return c
 }
 
+// left is what a run on main has left on GitHub.
+func (c *canary) left(id int) string {
+	return fmt.Sprintf(`{"id":%d,"expired":false,"workflow_run":{"head_branch":"main","head_sha":%q,"repository_id":1,"head_repository_id":1}}`, id, c.first)
+}
+
+// ofATag is what a run of a tag called main has left. GitHub names it like the branch, but its code isn't on main.
+func ofATag(id int) string {
+	return fmt.Sprintf(`{"id":%d,"expired":false,"workflow_run":{"head_branch":"main","head_sha":%q,"repository_id":1,"head_repository_id":1}}`, id, strings.Repeat("f", 40))
+}
+
 func (c *canary) before(commit string) []string {
 	c.write("last/commit", commit)
 	file := filepath.Join(c.folder, "last.zip")
@@ -56,9 +66,8 @@ func (c *canary) before(commit string) []string {
 	if out, err := exec.Command("zip", "-qj", file, filepath.Join(c.folder, "last/commit")).CombinedOutput(); err != nil {
 		c.t.Skipf("zip: %s", out)
 	}
-	return []string{"LAST_ZIP=" + file, `ARTIFACTS={"id":8,"expired":false,"workflow_run":{"head_branch":"main","repository_id":1,"head_repository_id":2}},
-		{"id":7,"expired":false,"workflow_run":{"head_branch":"other","repository_id":1,"head_repository_id":1}},
-		{"id":5,"expired":false,"workflow_run":{"head_branch":"main","repository_id":1,"head_repository_id":1}}`}
+	return []string{"LAST_ZIP=" + file, "ARTIFACTS=" + ofATag(9) + `,{"id":8,"expired":false,"workflow_run":{"head_branch":"main","repository_id":1,"head_repository_id":2}},
+		{"id":7,"expired":false,"workflow_run":{"head_branch":"other","repository_id":1,"head_repository_id":1}},` + c.left(5)}
 }
 
 func TestWhichCanary(t *testing.T) {
@@ -111,7 +120,7 @@ func TestOnlyAnAdminStartsAChannel(t *testing.T) {
 	if err := os.Rename(filepath.Join(c.folder, "last.zip"), filepath.Join(c.folder, "zips/1.zip")); err != nil {
 		t.Fatal(err)
 	}
-	one := `{"id":1,"expired":false,"workflow_run":{"head_branch":"main","repository_id":1,"head_repository_id":1}}`
+	one := c.left(1)
 	for script, more := range map[string][]string{"canary.sh": nil, "beta.sh": {"ZIPS=" + filepath.Join(c.folder, "zips"), "ARTIFACTS=" + one}} {
 		c.script = script
 		base := append([]string{"WORD=on", "GITHUB_RUN_NUMBER=3", "GREEN=" + c.second, "NIGHT=" + c.second}, more...)

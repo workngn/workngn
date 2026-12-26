@@ -2,6 +2,7 @@
 #   1. A tag such as v0.1.0 makes a draft with all files. Only people who can change the repository see a draft. A tag
 #      such as v0.1.0-rc.1 makes a trial version in the same way.
 #   2. The owner publishes the draft by hand. Only that sends the Docker image to the registry, from the draft's own file.
+# .github/workflows/stable.yml can also make the draft, from a beta that was out for a week. Then the second half here is the same.
 # The registry has no drafts: once its page is public, every image there is public at once. So the image waits as a file.
 #
 # No pull request starts this: there is no "pull_request" here, and never may be, nor "workflow_dispatch". Nothing comes
@@ -39,6 +40,8 @@ jobs:
       contents: read
       checks: read # whether exactly this commit is green
       actions: read # whether a night has checked it
+    outputs:
+      new: ${{ steps.new.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,11 +50,17 @@ jobs:
       - run: .github/release.sh check "$TAG"
         env:
           GH_TOKEN: ${{ github.token }}
+      # A draft of stable.yml has no tag. It comes when a person publishes that draft, and then everything is built already.
+      - id: new
+        run: .github/release.sh new "$TAG" | tee -a "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   # It runs the project's code and the libraries of others, so it can only read.
   files:
     name: Make the files
     needs: tag
+    if: needs.tag.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -111,6 +120,7 @@ jobs:
   mac:
     name: Mac app
     needs: tag
+    if: needs.tag.outputs.new == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/desktop-mac.yml
@@ -119,6 +129,7 @@ jobs:
   linux:
     name: Linux app
     needs: tag
+    if: needs.tag.outputs.new == 'true'
     permissions:
       contents: read
     uses: ./.github/workflows/desktop-linux.yml
@@ -129,6 +140,7 @@ jobs:
   locks:
     name: The locks
     needs: tag
+    if: needs.tag.outputs.new == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

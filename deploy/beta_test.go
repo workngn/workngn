@@ -30,7 +30,7 @@ func TestWhichBeta(t *testing.T) {
 	left := func(ids ...int) string {
 		var all []string
 		for _, id := range ids {
-			all = append(all, fmt.Sprintf(`{"id":%d,"expired":false,"workflow_run":{"head_branch":"main","repository_id":1,"head_repository_id":1}}`, id))
+			all = append(all, c.left(id))
 		}
 		return strings.Join(all, ",")
 	}
