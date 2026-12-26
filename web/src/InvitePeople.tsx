@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCopy } from "./CopyLink";
 import { Button, Card, Field, Note } from "./design";
+import { limitInput } from "./excess";
 import {
   createInvitations,
   type InvitationList,
@@ -226,7 +227,7 @@ export const Welcome = ({
     hint={hint}
     readOnly={readOnly}
     name="welcome"
-    maxLength={200}
+    onChange={({ currentTarget }) => limitInput(currentTarget, 200)}
     autoComplete="off"
   />
 );

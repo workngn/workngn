@@ -19,6 +19,7 @@ import {
   PersonSign,
   SendButton,
 } from "./design";
+import { limitInput } from "./excess";
 import type { Live } from "./live";
 import { newId } from "./messages";
 import type { Project } from "./projects";
@@ -272,9 +273,10 @@ function AddLink(props: AddProps) {
           type="search"
           enterKeyHint="search"
           autoComplete="off"
-          maxLength={mostSigns}
           value={words}
-          onChange={(event) => setWords(event.target.value)}
+          onChange={({ currentTarget }) =>
+            setWords(limitInput(currentTarget, mostSigns))
+          }
           problem={problem}
         />
         <Buttons>

@@ -446,3 +446,17 @@ test("phone filters stay open and counts take focus to each group", async ({
   await expect(search.writer).toBeFocused();
   await expect(search.writer).toHaveValue("");
 });
+
+test("all three search fields count the last emoji once", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const search = searchOf(ana);
+  const full = `${"a".repeat(199)}🙂`;
+  await search.find(`${full}x`);
+  await expect(search.words).toHaveValue(full);
+  await search.words.fill(`🙂${full}`);
+  await expect(search.words).toHaveValue(`🙂${"a".repeat(199)}`);
+  await ana.page.keyboard.press("ControlOrMeta+k");
+  const jump = ana.page.getByRole("dialog", { name: "Jump to" });
+  await jump.getByRole("combobox").fill(`${full}x`);
+  await expect(jump.getByRole("combobox")).toHaveValue(full);
+});

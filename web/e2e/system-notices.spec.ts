@@ -240,3 +240,21 @@ test("Bo finds where to get notifications and how to start a project on a phone"
   ).toBeVisible();
   await expect(bo.button("Create project")).toBeEnabled();
 });
+
+test("a notification can end with an emoji in place 200", async ({ open }) => {
+  const { ana, bo } = await startTeam(open);
+  const { page } = bo;
+  await pretend(page.context(), "granted");
+  await page.reload();
+  await page.getByRole("link", { name: /^Inbox/ }).click();
+  await page.getByRole("link", { name: "Notification settings" }).click();
+  await bo.button("Allow notifications").click();
+  await expect(
+    page.getByText("This browser may show notifications."),
+  ).toBeVisible();
+  const words = `${"a".repeat(190)}🙂`;
+  await ana.say(`<@channel> ${words}`);
+  await expect
+    .poll(() => shownIn(page))
+    .toEqual([`Ana mentioned you in #general: @channel ${words}`]);
+});

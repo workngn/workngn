@@ -164,8 +164,12 @@ export function noticeFor(
     ? plain(readMessage(preview(message)))
     : fileNames(message);
   const text = words.replace(/\s+/g, " ").trim();
-  if (text.length <= longest) return { id, title, text, page };
-  const start = text.slice(0, longest - 1).replace(/\s+\S*$/, "");
+  const signs = [...text];
+  if (signs.length <= longest) return { id, title, text, page };
+  const start = signs
+    .slice(0, longest - 1)
+    .join("")
+    .replace(/\s+\S*$/, "");
   return { id, title, text: `${start}…`, page };
 }
 
