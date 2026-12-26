@@ -213,7 +213,7 @@ func (r *Runner) tellTools(ctx context.Context) {
 	if err != nil {
 		return
 	}
-	if r.serverAt(computer.Server, computer.Key).saveTools(ctx, r.lookForTools(ctx)) == nil {
+	if r.serverAt(computer.Server, computer.Key).saveTools(ctx, r.toolsForServer(ctx)) == nil {
 		return
 	}
 	const old = "The page shows the change after the next check."

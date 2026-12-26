@@ -25,6 +25,7 @@ import type { Live } from "./live";
 import { Meanwhile } from "./Meanwhile";
 import type { MemberList, Members } from "./members";
 import { showHidden } from "./showHidden";
+import { canStart } from "./starts";
 import {
   hasOtherTitle,
   inConflict,
@@ -68,6 +69,8 @@ function Choice(props: {
   /** The field's value in a ticket. */
   read: (ticket: Ticket) => string;
   latest: Latest;
+  /** A choice that one click makes, beside the list. word is what a person reads for its value. */
+  suggested?: { value: string; word: string; words: string };
   children: ReactNode;
 }) {
   type Picked = { value: string; word: string; again?: true };
@@ -135,6 +138,14 @@ function Choice(props: {
     setChosen(undefined);
   }
 
+  async function takeSuggested(pick: Picked) {
+    if (busy.current) return;
+    await choose(pick);
+    // Once it's chosen, the button is gone. After a no, the question gives it the focus back.
+    if (document.activeElement === document.body) field.current?.focus();
+  }
+
+  const { suggested } = props;
   return (
     <div>
       <ChoiceField
@@ -170,6 +181,18 @@ function Choice(props: {
       <p className="w-hidden-text" role="status">
         {news}
       </p>
+      {suggested && !retry && (
+        <Buttons>
+          <Button
+            aria-disabled={chosen !== undefined}
+            onClick={() =>
+              takeSuggested({ value: suggested.value, word: suggested.word })
+            }
+          >
+            {suggested.words}
+          </Button>
+        </Buttons>
+      )}
     </div>
   );
 }
@@ -193,6 +216,8 @@ type ChoicesProps = {
       inList?: false;
       /** Those that this person may use. */
       agents: Agent[];
+      /** The one of them that this person wants suggested first. */
+      defaultId: string | undefined;
       /** Whether the workspace has others too. */
       hasOtherAgents: boolean;
       /** What the page asks before it saves one of them. */
@@ -228,6 +253,17 @@ export function TicketChoices(props: ChoicesProps) {
     if (priorityOnly && document.activeElement === document.body)
       fields.current?.querySelector("select")?.focus();
   }, [priorityOnly]);
+  // Only where it would start, and never in place of somebody.
+  const defaultId = props.inList ? undefined : props.defaultId;
+  const first = agents.find((one) => one.id === defaultId);
+  const suggested =
+    first && !assignee && canStart(ticket, { agentId: first.id })
+      ? {
+          value: choiceOf({ kind: "agent", id: first.id }),
+          word: first.name,
+          words: `Give to ${first.name}`,
+        }
+      : undefined;
   return (
     <>
       <div className="ticket-choices" ref={fields}>
@@ -275,6 +311,7 @@ export function TicketChoices(props: ChoicesProps) {
             }
             value={assignee ? choiceOf(assignee) : ""}
             word={assignee?.name ?? "Nobody"}
+            suggested={suggested}
             save={(value) => {
               const [kind, id = ""] = value.split(":");
               return send(
@@ -306,6 +343,7 @@ export function TicketChoices(props: ChoicesProps) {
                     value={choiceOf({ kind: "agent", id: one.id })}
                   >
                     {[one.name, agentNote(one)].filter(Boolean).join(", ")}
+                    {one.id === defaultId && " (your default)"}
                   </option>
                 ))}
               </optgroup>

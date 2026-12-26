@@ -421,6 +421,10 @@ func writeProblem(w http.ResponseWriter, err error) {
 		reply(http.StatusBadRequest, api.InvalidRequest, "This coding tool has no such thinking level.")
 	case errors.Is(err, agents.ErrToolNotYet):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Agents can't use this coding tool on this computer. Choose Claude Code.")
+	case errors.Is(err, agents.ErrNotConnected):
+		reply(http.StatusBadRequest, api.InvalidRequest, "This coding tool isn't connected on this computer. Its owner can connect it there.")
+	case errors.Is(err, agents.ErrCantUse):
+		reply(http.StatusForbidden, api.NotYours, "You can't use this agent. Ask its owner to share it with you.")
 	case errors.Is(err, agents.ErrNotFound):
 		reply(http.StatusNotFound, api.NotFound, "This agent doesn't exist.")
 	case errors.Is(err, agents.ErrNotYours):

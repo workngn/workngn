@@ -73,7 +73,7 @@ func (s server) ListComputers(w http.ResponseWriter, r *http.Request, _ string) 
 		if found := computer.Tools; found != nil {
 			shown.Tools = &api.ComputerTools{Git: api.GitState(found.Git), GitVersion: found.GitVersion, Tools: []api.ToolOnComputer{}, CheckedAt: found.CheckedAt}
 			for _, one := range found.Coding {
-				shown.Tools.Tools = append(shown.Tools.Tools, api.ToolOnComputer{Tool: api.CodingTool(one.Tool), State: api.ToolState(one.State), Version: one.Version, Key: api.KeyState(one.Key)})
+				shown.Tools.Tools = append(shown.Tools.Tools, api.ToolOnComputer{Tool: api.CodingTool(one.Tool), State: api.ToolState(one.State), Version: one.Version, Key: api.KeyState(one.Key), Connected: one.Connected})
 			}
 		}
 		reply.Computers = append(reply.Computers, shown)

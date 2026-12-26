@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +43,16 @@ func (r *Runner) lookForTools(ctx context.Context) api.RunnerTools {
 		found.Git = api.GitMissing
 	}
 	found.Tools = []api.ToolOnComputer{r.lookForClaude(ctx), r.lookForCodex(ctx), r.lookForOpenCode(ctx)}
+	return found
+}
+
+// toolsForServer also says what the owner has connected.
+func (r *Runner) toolsForServer(ctx context.Context) api.RunnerTools {
+	found := r.lookForTools(ctx)
+	chosen, _ := r.connectedTools() // if it can't be read, no agent starts, so none is connected
+	for i := range found.Tools {
+		found.Tools[i].Connected = new(chosen.has(found.Tools[i].Tool))
+	}
 	return found
 }
 
@@ -188,7 +199,7 @@ func (r *Runner) keepTools(ctx context.Context, computer saved, ask <-chan struc
 				return
 			case <-time.After(time.Until(r.checked.Add(checkPause))):
 			}
-			found = r.lookForTools(ctx)
+			found = r.toolsForServer(ctx)
 			r.checked = time.Now()
 			if ctx.Err() != nil {
 				return // it was cut off, so it says nothing
@@ -204,7 +215,15 @@ func (r *Runner) keepTools(ctx context.Context, computer saved, ask <-chan struc
 
 func (s server) saveTools(ctx context.Context, found api.RunnerTools) error {
 	err := s.ask(ctx, "PUT", "/api/v1/runner/tools", found, 204, nil)
-	if found.Git == api.GitTooOld && refusedWith(err, api.InvalidRequest) { // an older server doesn't know this word
+	says := func(one api.ToolOnComputer) bool { return one.Connected != nil }
+	if slices.ContainsFunc(found.Tools, says) && refusedWith(err, api.InvalidRequest) { // an older server doesn't know what is connected
+		found.Tools = slices.Clone(found.Tools)
+		for i := range found.Tools {
+			found.Tools[i].Connected = nil
+		}
+		err = s.ask(ctx, "PUT", "/api/v1/runner/tools", found, 204, nil)
+	}
+	if found.Git == api.GitTooOld && refusedWith(err, api.InvalidRequest) { // an even older one doesn't know this word
 		found.Git, found.GitVersion = api.GitUnknown, ""
 		err = s.ask(ctx, "PUT", "/api/v1/runner/tools", found, 204, nil)
 	}

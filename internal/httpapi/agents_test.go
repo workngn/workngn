@@ -92,6 +92,28 @@ func TestSharingJourney(t *testing.T) {
 	bo.expect("PUT", users+people["Ana"].Id, "", 409, `"agent_archived"`)
 }
 
+// Each person sees only their own default, in the list of agents.
+func TestTheDefaultAgentIsYourOwn(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, _ := twoInAcmeWith(t, time.Minute)
+	bos := bo.newAgent(acme, "Claude", bo.connected(acme).id)
+	first := acme + "/agents/" + bos.Id + "/default"
+	ana.expect("PUT", first, "", 403, "You can't use this agent")
+	bo.expect("PUT", first, "", 204, "")
+	if got := bo.defaultAgent(acme); got != bos.Id {
+		t.Errorf("Bo sees %q", got)
+	}
+	if got := ana.defaultAgent(acme); got != "" {
+		t.Errorf("Ana sees %s", got)
+	}
+	bo.expect("PUT", acme+"/agents/"+unknownID+"/default", "", 404, "This agent doesn't exist")
+	bo.expect("DELETE", first, "", 204, "")
+	bo.expect("DELETE", first, "", 204, "") // once more changes nothing
+	if got := bo.defaultAgent(acme); got != "" {
+		t.Errorf("Bo still sees %s", got)
+	}
+}
+
 // Nobody asks for the state of an agent: open pages hear that its computer came or went, and that
 // its owner was removed. The list then says what is true now.
 func TestAnAgentsStateIsLive(t *testing.T) {
@@ -232,11 +254,14 @@ func (b *browser) newAgent(workspace, name, computerID string) (made api.Agent) 
 	return made
 }
 
-func (b *browser) agents(workspace string) []api.Agent {
+func (b *browser) agents(workspace string) []api.Agent { return b.agentList(workspace).Agents }
+
+func (b *browser) defaultAgent(workspace string) string { return b.agentList(workspace).DefaultAgentId }
+
+func (b *browser) agentList(workspace string) (list api.AgentList) {
 	b.t.Helper()
-	var list api.AgentList
 	if err := json.Unmarshal([]byte(strings.TrimPrefix(b.read("GET", workspace+"/agents", ""), "200 ")), &list); err != nil {
 		b.t.Fatal(err)
 	}
-	return list.Agents
+	return list
 }

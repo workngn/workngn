@@ -57,7 +57,7 @@ export function useAgents({ api, live }: AgentProps) {
   );
   function put(agent: Agent) {
     setResult((old) =>
-      old?.ok ? { ok: true, agents: putAgent(old.agents, agent) } : old,
+      old?.ok ? { ...old, agents: putAgent(old.agents, agent) } : old,
     );
     reload();
   }
@@ -125,7 +125,11 @@ export function AgentsPage(props: AgentProps) {
             agent={agent}
             address={`${base}/agents/${agent.id}`}
             mine={agent.ownerId === accountId}
-            use={sharedWords(agent, accountId)}
+            use={
+              result?.ok && result.defaultId === agent.id
+                ? "Your default agent"
+                : sharedWords(agent, accountId)
+            }
           />
         ))}
       </ul>

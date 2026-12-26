@@ -40,7 +40,7 @@ import {
 } from "./models";
 import { CantShow, Loading } from "./NotLoaded";
 import { NotYet } from "./NotYet";
-import { toolOn } from "./readiness";
+import { notConnected, toolOn } from "./readiness";
 import { goneWords } from "./secrets";
 import { useOpen } from "./useOpen";
 
@@ -131,6 +131,8 @@ export function EditAgent(props: AgentProps) {
   );
 }
 
+const allTools = ["claude", "codex", "opencode"] as const;
+
 /** What stands in the field for a full name at first. It is no name yet, so the server refuses it. */
 const fullName = "claude-";
 
@@ -174,7 +176,16 @@ function AgentForm(props: FormProps) {
   const computer = computers.find((one) => one.id === chosen);
   // Only a computer that can work with another tool says that it's ready there.
   const canHave = (name: CodingTool) =>
-    saved.tool === name || toolOn(computer?.tools, name)?.state === "ready";
+    agent?.tool === name ||
+    (toolOn(computer?.tools, name)?.state === "ready" && !unconnected(name));
+  const unconnected = (name: CodingTool) =>
+    notConnected(computer?.tools, name) &&
+    !(agent?.tool === name && agent.computerId === chosen);
+  const toConnect = allTools.filter(
+    (name) =>
+      unconnected(name) &&
+      (name === "claude" || toolOn(computer?.tools, name)?.state === "ready"),
+  );
 
   function chooseTool(next: CodingTool) {
     forms.edit(key, "tool", next, saved.tool);
@@ -297,14 +308,28 @@ function AgentForm(props: FormProps) {
           onChange={(event) => chooseTool(event.target.value as CodingTool)}
           required
         >
-          <option value="claude">{toolNames.claude}</option>
+          <option value="claude" disabled={unconnected("claude")}>
+            {toolNames.claude}
+            {unconnected("claude") && " (not connected)"}
+          </option>
           {(["codex", "opencode"] as const).map((name) => (
             <option key={name} value={name} disabled={!canHave(name)}>
               {toolNames[name]}
-              {!canHave(name) && " (not available yet)"}
+              {!canHave(name) &&
+                (toConnect.includes(name)
+                  ? " (not connected)"
+                  : " (not available yet)")}
             </option>
           ))}
         </ChoiceField>
+        {toConnect.length > 0 && (
+          <Note>
+            {toConnect.map((name) => toolNames[name]).join(" and ")}{" "}
+            {toConnect.length > 1 ? "aren't" : "isn't"} connected on{" "}
+            {computer?.name}. You can connect coding tools there, on the
+            computer itself.
+          </Note>
+        )}
         {conflict("tool", "coding tool", toolNames[saved.tool])}
         <ChoiceField
           label="Model"

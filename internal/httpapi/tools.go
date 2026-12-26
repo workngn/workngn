@@ -32,7 +32,7 @@ func (s server) SaveRunnerTools(w http.ResponseWriter, r *http.Request) {
 		body.Tools = []api.ToolOnComputer{{Tool: api.ToolClaude, State: body.Claude, Version: body.ClaudeVersion, Key: cmp.Or(body.Key, api.KeyUnsupported)}}
 	}
 	for _, one := range body.Tools {
-		found.Coding = append(found.Coding, computers.Tool{Tool: string(one.Tool), State: string(one.State), Version: one.Version, Key: string(one.Key)})
+		found.Coding = append(found.Coding, computers.Tool{Tool: string(one.Tool), State: string(one.State), Version: one.Version, Key: string(one.Key), Connected: one.Connected})
 	}
 	if err := s.computers.SaveTools(r.Context(), computer, found); err != nil {
 		writeProblem(w, err)

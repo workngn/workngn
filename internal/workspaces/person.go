@@ -225,6 +225,7 @@ func forget(ctx context.Context, tx pgx.Tx, workspaceID string, person accounts.
 		"DELETE FROM thread_followers WHERE workspace_id = $1 AND user_id = $2",
 		"DELETE FROM notification_choices WHERE workspace_id = $1 AND user_id = $2",
 		"DELETE FROM ai_notices WHERE workspace_id = $1 AND user_id = $2",
+		"DELETE FROM default_agents WHERE workspace_id = $1 AND user_id = $2",
 		"DELETE FROM examples WHERE workspace_id = $1 AND user_id = $2",
 		"DELETE FROM pairings WHERE workspace_id = $1 AND user_id = $2", // with their email address
 		"DELETE FROM approved_folders WHERE computer_id IN (SELECT id FROM computers WHERE workspace_id = $1 AND user_id = $2)",

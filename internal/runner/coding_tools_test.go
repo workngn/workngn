@@ -276,3 +276,46 @@ func TestConnectingNamesTheRightRunner(t *testing.T) {
 		}
 	}
 }
+
+// While the computer is online, the server hears of each new choice without a click.
+func TestTheServerHearsWhatIsConnected(t *testing.T) {
+	w := allTools(t)
+	w.run(t)
+	hears := func(want string) {
+		t.Helper()
+		for start := time.Now(); ; time.Sleep(10 * time.Millisecond) {
+			now := "nothing"
+			if all := w.server.answers(); len(all) > 0 {
+				now = ""
+				for _, one := range all[len(all)-1].Tools {
+					if one.Connected == nil {
+						now += string(one.Tool) + "? "
+					} else if *one.Connected {
+						now += string(one.Tool) + " "
+					}
+				}
+			}
+			if now == want {
+				return
+			}
+			if time.Since(start) > patient {
+				t.Fatalf("it hears %q, want %q", now, want)
+			}
+		}
+	}
+	change := func(tools ...api.CodingTool) {
+		t.Helper()
+		if err := w.runner.changeConnected(t.Context(), func(now *connectedTools) error { now.Tools = tools; return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hears("claude ")
+	change(api.ToolCodex, api.ToolOpenCode)
+	hears("codex opencode ")
+	write(t, w.runner.connectedPath(), "{") // nobody can read it, so no agent starts
+	hears("")
+	w.server.set(func(s *fakeServer) { s.olderTools = true })
+	write(t, w.runner.connectedPath(), `{"tools":["claude"]}`)
+	hears("claude? codex? opencode? ")
+	w.goOffline()
+}

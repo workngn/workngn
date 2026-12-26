@@ -91,6 +91,8 @@ var changes = map[string]struct {
 	"DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions":                       {"", false},
 	"PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive":                                       {"", false},
 	"DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive":                                    {"", false},
+	"PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/default":                                       {"", false},
+	"DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/default":                                    {"", false},
 	"PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}":                              {"", false},
 	"DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}":                           {"", false},
 	"PUT /api/v1/workspaces/{workspaceId}/channels/{channelId}/messages/{messageId}/reactions/{emoji}":    {"", false},

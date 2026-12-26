@@ -17,14 +17,23 @@ test("a ticket goes from start to accepted result with Codex, with one round of 
   const { ana } = await startTeam(open);
   await connectComputer(ana, laptop);
   await link(ana, "See all computers").click();
-  await expect(main(ana)).toContainText("Codex 0.180.0 is installed.", {
-    timeout: 20_000,
-  });
+  await expect(main(ana)).toContainText(
+    "Codex 0.180.0 is installed, but not connected.",
+    { timeout: 20_000 },
+  );
 
-  // Now she can choose it. A model of Claude Code doesn't come along.
+  // The form says where it's connected, and hears of it while it's open. A model of Claude Code doesn't come along.
   await openAgents(ana);
   await link(ana, "Create an agent").click();
   await ana.page.getByLabel("Name").fill("Rex");
+  await expect(main(ana)).toContainText("Codex isn't connected on");
+  await expect(
+    ana.page.getByRole("option", { name: "Codex (not connected)" }),
+  ).toBeDisabled();
+  await connectTool(laptop);
+  await expect(main(ana)).not.toContainText("isn't connected", {
+    timeout: 20_000,
+  });
   const model = ana.page.getByLabel("Model", { exact: true });
   await model.selectOption("Opus");
   await ana.page.getByLabel("Coding tool").selectOption("Codex");
@@ -58,6 +67,7 @@ test("the same with OpenCode, and a model on the person's own computer", async (
       await laptop.command("opencode", model.address, "coder:7b"),
     ).toContain("Saved.");
     await ana.page.getByRole("button", { name: /^Check again/ }).click();
+    await connectTool(laptop);
     await expect(main(ana)).toContainText("OpenCode 2.6.7 is installed.", {
       timeout: 20_000,
     });
@@ -78,15 +88,19 @@ test("the same with OpenCode, and a model on the person's own computer", async (
   }
 });
 
-/** A ticket of the agent Rex from its start to the accepted result, with one round of feedback. */
-async function wholeTicket(ana: Person, laptop: Runner, words: string) {
-  await startProject(ana);
-  const allowed = laptop.newProject("checkout");
-  expect(await laptop.command("allow", "PAY", allowed)).toContain("Allowed.");
-  // Claude Code is connected from the start, so this asks only about the other tool.
+/** Claude Code is connected from the start, so this asks only about the other tool. */
+async function connectTool(laptop: Runner) {
   expect(await laptop.command("coding-tools", "connect")).toContain(
     "Connected: ",
   );
+}
+
+/** A ticket of the agent Rex from its start to the accepted result, with one round of feedback. */
+async function wholeTicket(ana: Person, laptop: Runner, words: string) {
+  test.slow();
+  await startProject(ana);
+  const allowed = laptop.newProject("checkout");
+  expect(await laptop.command("allow", "PAY", allowed)).toContain("Allowed.");
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
   await ana.page.getByLabel("Assignee").selectOption("Rex");
@@ -98,7 +112,9 @@ async function wholeTicket(ana: Person, laptop: Runner, words: string) {
   await laptop.allowOther("PAY");
   await ana.button("Retry with Rex").click();
   await ana.button("Start Rex").click();
-  await expect(ana.page.getByLabel("Status")).toHaveValue("in_review");
+  await expect(ana.page.getByLabel("Status")).toHaveValue("in_review", {
+    timeout: 30_000, // on a busy computer, a whole run takes longer than a click
+  });
 
   await main(ana).getByRole("link", { name: "Read the changes" }).click();
   await ana.page
@@ -109,7 +125,9 @@ async function wholeTicket(ana: Person, laptop: Runner, words: string) {
   await ana.button("Send back").click();
   await main(ana).getByRole("link", { name: "See run 3" }).click();
   await expect(work).toContainText("It goes on from run 2");
-  await expect(ana.page.getByLabel("Status")).toHaveValue("in_review");
+  await expect(ana.page.getByLabel("Status")).toHaveValue("in_review", {
+    timeout: 30_000, // on a busy computer, a whole run takes longer than a click
+  });
   await main(ana)
     .getByRole("link", { name: "Read the changes" })
     .first()

@@ -44,6 +44,7 @@ var (
 	ErrNotYourComputer     = errors.New("an agent only runs on its owner's computer")
 	ErrArchived            = errors.New("this agent is archived")
 	ErrToolNotYet          = errors.New("agents can't use this coding tool on this computer")
+	ErrNotConnected        = errors.New("the owner of this computer hasn't connected this coding tool")
 	ErrInvalidModel        = errors.New("this isn't the name of a model for this coding tool")
 	ErrInvalidLevel        = errors.New("there is no such thinking level")
 )
@@ -406,19 +407,24 @@ func lockComputer(ctx context.Context, tx pgx.Tx, workspaceID, userID, computerI
 // tools are the coding tools that an agent can have, where the computer can work with them.
 var tools = []string{"claude", "codex", "opencode"}
 
-// canUse returns an error if an agent on this computer can't have the coding tool. Claude Code always can, also
-// before it's installed. The others need a computer that says they work there, and so far no released runner
-// says that: for it, they are only "found".
+// canUse returns an error if an agent on this computer can't have the coding tool. Claude Code can before it's
+// installed. The others need a computer that says they work there, and so far no released runner says that: for it,
+// they are only "found". None can be chosen where the computer says that its owner hasn't connected it. The runner
+// decides again before each start.
 func canUse(ctx context.Context, tx pgx.Tx, computerID, tool string) error {
-	if tool == "claude" {
-		return nil
-	}
-	var ready bool
-	err := tx.QueryRow(ctx, "SELECT EXISTS (SELECT 1 FROM computer_coding_tools WHERE computer_id = $1 AND tool = $2 AND state = 'ready')", computerID, tool).Scan(&ready)
-	if err == nil && !ready {
+	var ready, refused bool
+	err := tx.QueryRow(ctx, `
+		SELECT coalesce(bool_or(state = 'ready'), false), coalesce(bool_or(NOT connected), false)
+		FROM computer_coding_tools WHERE computer_id = $1 AND tool = $2`, computerID, tool).Scan(&ready, &refused)
+	switch {
+	case err != nil:
+		return err
+	case tool != "claude" && !ready:
 		return ErrToolNotYet
+	case refused:
+		return ErrNotConnected
 	}
-	return err
+	return nil
 }
 
 func checkModel(tool, model, level string) error {

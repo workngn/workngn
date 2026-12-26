@@ -91,7 +91,7 @@ func TestUndoingAgentsLeavesNothing(t *testing.T) {
 			}
 		}
 	}
-	if found != 2 {
+	if found != 3 {
 		t.Errorf("found %d changes about agents", found)
 	}
 }

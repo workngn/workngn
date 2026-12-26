@@ -2224,6 +2224,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/agents/{agentId}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Have this agent suggested to you first. Nobody else sees it */
+        put: operations["setDefaultAgent"];
+        post?: never;
+        /** No longer have this agent suggested to you first */
+        delete: operations["forgetDefaultAgent"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}": {
         parameters: {
             query?: never;
@@ -3366,6 +3387,8 @@ export interface components {
             /** @description Such as 2.1.400, if the state is ready or tooOld. Otherwise empty */
             version: string;
             key: components["schemas"]["KeyState"];
+            /** @description Whether the computer's owner lets agents use it there. Missing from an older runner */
+            connected?: boolean;
         };
         RunnerProgramList: {
             programs: components["schemas"]["RunnerProgram"][];
@@ -3501,6 +3524,8 @@ export interface components {
         };
         AgentList: {
             agents: components["schemas"]["Agent"][];
+            /** @description The one that you want suggested first. Missing without one, or if you may not use it now */
+            defaultAgentId?: string;
         };
         /** @description An agent isn't a person. It has no account and can't do anything here by itself */
         Agent: {
@@ -13092,6 +13117,93 @@ export interface operations {
             };
             /** @description It is someone else's agent */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such agent, or you don't belong to the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    setDefaultAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It's your default agent now */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You may not use this agent, or it is archived */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such agent, or you don't belong to the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    forgetDefaultAgent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It isn't your default agent, and maybe it wasn't before */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

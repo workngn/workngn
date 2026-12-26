@@ -9,7 +9,7 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
-import { type Agents, usableAgents } from "./agents";
+import { type Agents, defaultFirst, usableAgents } from "./agents";
 import { putTicket } from "./board";
 import { CannotReply } from "./CannotReply";
 import type { Channel, ChannelResult, Channels } from "./channels";
@@ -60,7 +60,7 @@ import {
 } from "./TicketFields";
 import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
 import { LabelTags, TicketLabels, useLabels } from "./TicketLabels";
-import { TicketRuns, useAgents, useComputers } from "./TicketRuns";
+import { TicketRuns, useAgentList, useComputers } from "./TicketRuns";
 import { TicketSuggestions } from "./TicketSuggestions";
 import type { TicketEdits } from "./ticketEdits";
 import { listRows } from "./ticketFilter";
@@ -756,7 +756,7 @@ export function OpenTicket(props: OpenProps) {
   );
   useTicketNews(live, project.homeChannelId, reload);
   const { base, channels, edits, members, agentApi, computerApi } = rest;
-  const agents = useAgents(agentApi, live);
+  const { agents, defaultId } = useAgentList(agentApi, live);
   const computers = useComputers(computerApi, live);
   const [work, setWork] = useState({ runs: none, reload: () => {} });
   const onRuns = useCallback(
@@ -774,6 +774,7 @@ export function OpenTicket(props: OpenProps) {
     show,
   );
   const { skip, projectLink, navigation } = useTicketOrder(props, result);
+  const usable = defaultFirst(usableAgents(agents, rest.accountId), defaultId);
   if (!result || skip) return <Loading />;
   if (!result.ok && !result.missing)
     return <LoadProblem message={result.message} />;
@@ -820,14 +821,21 @@ export function OpenTicket(props: OpenProps) {
                 ) : (
                   <TicketChoices
                     question={
-                      asked && <TicketQuestion asked={asked} name={name} />
+                      asked && (
+                        <TicketQuestion
+                          asked={asked}
+                          name={name}
+                          agents={usable}
+                        />
+                      )
                     }
                     ticket={ticket}
                     send={send}
                     latest={{ get: ask, show }}
-                    agents={usableAgents(agents, rest.accountId)}
+                    agents={usable}
+                    defaultId={defaultId}
                     hasOtherAgents={
-                      usableAgents(agents, rest.accountId).length <
+                      usable.length <
                       agents.filter((one) => !one.archived).length
                     }
                     assignees={members.list}

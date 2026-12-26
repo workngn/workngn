@@ -12,6 +12,7 @@ import {
 } from "./agentPages";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
+import { startProject, title } from "./ticketing";
 
 test("Bo prepares an agent, and Ana sees its state change", async ({
   open,
@@ -210,7 +211,9 @@ test("Bo shares his agent with Ana, and takes it back", async ({
   await link(ana, "Claude").click();
   await expect(main(ana)).not.toContainText(unshare);
   await expect(users(ana)).toHaveText([/Bo, owner/, /Ana \(you\)/]);
-  await expect(main(ana).getByRole("button")).toHaveCount(0);
+  await expect(main(ana).getByRole("button")).toHaveText([
+    "Make it your default", // only for herself
+  ]);
 
   await fits(bo);
   await bo.page.setViewportSize({ width: 320, height: 640 }); // the narrowest phone
@@ -242,4 +245,50 @@ test("Bo shares his agent with Ana, and takes it back", async ({
   await others.getByRole("button", { name: "Leave workspace" }).click();
   await expect(main(bo)).toContainText("Nobody else is in this workspace yet");
   await expect(choice).toHaveCount(0);
+});
+
+test("Ana's default agent is suggested on a ticket, and another one helps this time", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana } = await startTeam(open);
+  await connectComputer(ana, laptop);
+  await createAgent(ana, "Max");
+  await createAgent(ana, "Rex");
+  await ana.button("Make it your default").click();
+  await expect(main(ana)).toContainText("Rex is your default agent.");
+  await openAgents(ana);
+  await expect(lines(ana).filter({ hasText: "Rex" })).toContainText(
+    "Your default agent",
+  );
+
+  await startProject(ana);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  const assignee = ana.page.getByLabel("Assignee");
+  await expect(assignee.locator("optgroup option")).toHaveText([
+    "Rex (your default)",
+    "Max",
+  ]);
+  await ana.button("Give to Rex").click();
+  await expect(ana.heading("Start Rex on PAY-1?")).toBeVisible();
+  await ana.button("Don't start agent").click();
+  await expect(ana.button("Give to Rex")).toBeFocused();
+  await ana.button("Give to Rex").click();
+  await ana.page.getByText("Use another agent this time").click();
+  await ana.button("Max").click();
+  await expect(ana.heading("Start Max on PAY-1?")).toBeVisible();
+  await ana.button("Start Max").click();
+  await expect(assignee.locator("option:checked")).toHaveText("Max");
+  await expect(ana.button("Give to Rex")).toBeHidden();
+
+  // It was only for this ticket. An archived agent is never suggested, and none takes its place.
+  await openAgents(ana);
+  await link(ana, "Rex").click();
+  await expect(main(ana)).toContainText("Rex is your default agent.");
+  await ana.button("Archive agent").click();
+  await ana.button("Archive agent").click();
+  await openAgents(ana);
+  await expect(main(ana)).not.toContainText("Your default agent");
 });

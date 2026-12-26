@@ -140,7 +140,8 @@ func (r *Runner) once(ctx context.Context, server server, computer saved, welcom
 	look := make(chan struct{}, 1)
 	look <- struct{}{} // the server may have an old list of the folders
 	check := make(chan struct{}, 1)
-	check <- struct{}{}        // something may have been installed since
+	check <- struct{}{} // something may have been installed since
+	connected := watchFile(reading, r.connectedPath(), min(r.Timing.Beat, 2*time.Second))
 	var chosen <-chan struct{} // never, if this runner can't start OpenCode
 	if r.openCodeOn {
 		chosen = watchFile(reading, r.openCodeAIPath(), min(r.Timing.Beat, 2*time.Second))
@@ -179,10 +180,11 @@ func (r *Runner) once(ctx context.Context, server server, computer saved, welcom
 			case <-reading.Done():
 				return
 			case <-chosen: // another AI service for OpenCode, so the page should know it
-				select {
-				case check <- struct{}{}:
-				default: // it is about to check anyway
-				}
+			case <-connected: // agents may use other coding tools now
+			}
+			select {
+			case check <- struct{}{}:
+			default: // it is about to check anyway
 			}
 		}
 	})

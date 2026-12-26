@@ -78,6 +78,10 @@ const isKnown = (tools: Computer["tools"]): tools is Tools =>
 export const toolOn = (tools: Computer["tools"], name: CodingTool) =>
   isKnown(tools) ? tools.tools.find((one) => one.tool === name) : undefined;
 
+/** Its owner lets no agent use the tool there. An older runner doesn't say it, and then nobody knows. */
+export const notConnected = (tools: Computer["tools"], name: CodingTool) =>
+  toolOn(tools, name)?.connected === false;
+
 /** Agents can't use the tool there yet, in this version or on this system. Nobody can do anything about it. */
 export const mustWait = (tools: Computer["tools"], name: CodingTool) =>
   ["found", "unsupported"].includes(toolOn(tools, name)?.state ?? "");
@@ -90,7 +94,9 @@ export function otherTools(tools: Computer["tools"]): string | undefined {
     const one = toolOn(tools, name);
     if (!one) return [];
     if (one.state === "ready")
-      return [`${toolNames[name]} ${one.version} is installed.`];
+      return [
+        `${toolNames[name]} ${one.version} is installed${one.connected === false ? ", but not connected" : ""}.`,
+      ];
     if (one.state === "found") return [`We found ${toolNames[name]}.`];
     if (one.state === "missing") return [`We didn't find ${toolNames[name]}.`];
     if (one.state === "needsPackages")
@@ -98,13 +104,17 @@ export function otherTools(tools: Computer["tools"]): string | undefined {
     return [`We couldn't look for ${toolNames[name]}.`];
   });
   if (words.length === 0) return undefined;
-  const ready = (["codex", "opencode"] as const).filter(
-    (name) => toolOn(tools, name)?.state === "ready",
+  const usable = (["claude", "codex", "opencode"] as const).filter(
+    (name) =>
+      !notConnected(tools, name) &&
+      (name === "claude" || toolOn(tools, name)?.state === "ready"),
   );
+  if (usable.length === 0)
+    return `${words.join(" ")} No coding tool is connected, so agents can't start.`;
   const uses =
-    ready.length === 2
+    usable.length === 3
       ? "use Claude Code, Codex and OpenCode"
-      : `only use ${["claude" as const, ...ready].map((name) => toolNames[name]).join(" and ")} so far`;
+      : `only use ${usable.map((name) => toolNames[name]).join(" and ")} so far`;
   return `${words.join(" ")} Agents can ${uses}.`;
 }
 
@@ -127,7 +137,12 @@ export function programLines(
   const lines =
     claude?.state === "unsupported"
       ? [claudeLine(claude)] // then nothing else matters
-      : [gitLine(tools), onlyGit ? undefined : claudeLine(claude)];
+      : [
+          gitLine(tools),
+          onlyGit
+            ? undefined
+            : (claudeLine(claude) ?? connectLine(tools, "claude")),
+        ];
   return lines.filter((line) => line !== undefined);
 }
 
@@ -135,7 +150,7 @@ function otherLine(tools: Tools, tool: CodingTool): ReadinessLine | undefined {
   const name = toolNames[tool];
   switch (toolOn(tools, tool)?.state) {
     case "ready":
-      return undefined;
+      return connectLine(tools, tool);
     case "missing":
       return { text: `We didn't find ${name}.` };
     case "tooOld":
@@ -145,6 +160,17 @@ function otherLine(tools: Tools, tool: CodingTool): ReadinessLine | undefined {
     default:
       return { text: `Agents can't use ${name} on this computer yet.` };
   }
+}
+
+/** Only what works there is worth connecting. */
+function connectLine(
+  tools: Tools,
+  tool: CodingTool,
+): ReadinessLine | undefined {
+  if (!notConnected(tools, tool)) return undefined;
+  return {
+    text: `${toolNames[tool]} isn't connected. The computer's owner connects it there, on the computer itself.`,
+  };
 }
 
 function gitLine({ git, gitVersion }: Tools): ReadinessLine | undefined {
