@@ -39,7 +39,11 @@ for await (const line of createInterface({ input: process.stdin })) {
  * The real runner in its own window, as if on someone's own computer. It keeps its file in an
  * empty folder, so it never touches the files of the person who runs the tests.
  */
-export function createRunner({ other }: { other?: "codex" | "opencode" } = {}) {
+export function createRunner({
+  other,
+}: {
+  other?: "codex" | "opencode" | "kimi";
+} = {}) {
   const home = mkdtempSync(`${E2E_FILES}/home-`);
   const programs = `${home}/programs`; // the runner looks here first
   // Agents can work with another tool only with a runner that has it switched on.
@@ -81,6 +85,12 @@ export function createRunner({ other }: { other?: "codex" | "opencode" } = {}) {
     // Trying again after a lost connection can take up to 10 seconds.
     const patience = { timeout: 20_000, message: `the runner shows ${text}` };
     await expect.poll(() => shown, patience).toMatch(text);
+  }
+
+  function installWithSandbox(tool: "opencode" | "kimi") {
+    for (const name of [tool, "srt"])
+      symlinkSync(`${E2E_FILES}/pretend-claude`, `${programs}/${name}`);
+    writeFileSync(`${programs}/rg`, "#!/bin/sh\nexit 1\n", { mode: 0o700 }); // Linux needs it to be there
   }
 
   /** Answers the questions about the rules of a project one by one. An empty answer keeps a rule. */
@@ -149,11 +159,8 @@ export function createRunner({ other }: { other?: "codex" | "opencode" } = {}) {
     installPretendCodex: () =>
       symlinkSync(`${E2E_FILES}/pretend-claude`, `${programs}/codex`),
     /** The same for OpenCode. It also plays Sandbox Runtime, without any protection. */
-    installPretendOpenCode() {
-      for (const name of ["opencode", "srt"])
-        symlinkSync(`${E2E_FILES}/pretend-claude`, `${programs}/${name}`);
-      writeFileSync(`${programs}/rg`, "#!/bin/sh\nexit 1\n", { mode: 0o700 }); // Linux needs it to be there
-    },
+    installPretendOpenCode: () => installWithSandbox("opencode"),
+    installPretendKimi: () => installWithSandbox("kimi"),
     /** Lets agents work with the runner's other tool in a project, and people read what they changed. */
     allowOther: (prefix: string) =>
       changeRules(prefix, ["", "", "", "", "", "yes", "", "yes"]),

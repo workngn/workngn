@@ -40,8 +40,7 @@ type Tool struct {
 	Helper []string                          // as in tool.Job
 	Find   func(name string) (string, error) // finds a program, and returns exec.ErrNotFound if it isn't there
 	// Home is a folder of ours for Kimi. Each session has its own folder in it, with its settings and what was said.
-	Home  string
-	Model string // for agents without a model of their own
+	Home string
 	// Address is empty for the real AI service. Only a test uses another one.
 	Address string
 
@@ -176,7 +175,7 @@ func (t Tool) Start(asked tool.Job) (_ tool.Run, err error) {
 	if asked.Level != "" {
 		return nil, fmt.Errorf("%w yet: a thinking level", tool.ErrCannot)
 	}
-	service, err := serviceAt(cmp.Or(t.Address, address), cmp.Or(asked.Model, t.Model), time.Now())
+	service, err := serviceAt(cmp.Or(t.Address, address), cmp.Or(asked.Model, Model), time.Now())
 	if err != nil {
 		return nil, err
 	}

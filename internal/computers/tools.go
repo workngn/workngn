@@ -40,7 +40,7 @@ type Tool struct {
 
 var (
 	gitStates  = []string{"ready", "missing", "tooOld", "unknown"}
-	toolNames  = []string{"claude", "codex", "opencode"}
+	toolNames  = []string{"claude", "codex", "opencode", "kimi"}
 	toolStates = []string{"ready", "missing", "tooOld", "needsPackages", "unsupported", "unknown", "found"}
 	keyStates  = []string{"there", "missing", "unknown", "unsupported"}
 	gitVersion = regexp.MustCompile(`^\d{1,6}\.\d{1,6}(\.\d{1,6})?$`)

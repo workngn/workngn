@@ -15,6 +15,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/prices"
 	"workbench/internal/runner/apikey"
+	"workbench/internal/runner/kimi"
 	"workbench/internal/runner/tool"
 )
 
@@ -30,7 +31,7 @@ func titleOf(name api.CodingTool) string { return tool.Name(name).Title() }
 
 // toolNamed knows a coding tool by its short name or its title.
 func toolNamed(word string) (api.CodingTool, error) {
-	for _, name := range []api.CodingTool{api.ToolClaude, api.ToolCodex, api.ToolOpenCode} {
+	for _, name := range []api.CodingTool{api.ToolClaude, api.ToolCodex, api.ToolOpenCode, api.ToolKimi} {
 		if strings.EqualFold(word, string(name)) || strings.EqualFold(word, titleOf(name)) {
 			return name, nil
 		}
@@ -172,6 +173,9 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 		if one.Tool == api.ToolOpenCode {
 			return Sentence(r.openCodeMissing(ctx))
 		}
+		if one.Tool == api.ToolKimi {
+			return Sentence(noKimiKey())
+		}
 		return "This version can't use " + title + " yet."
 	}
 	return title + " couldn't be checked, so we don't know whether it works."
@@ -220,6 +224,9 @@ func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]strin
 		if name == api.ToolCodex {
 			company, who = prices.OpenAI, "OpenAI"
 		}
+		if name == api.ToolKimi {
+			company, who = prices.Moonshot, "Moonshot AI"
+		}
 		least, most := prices.Span(company, time.Now())
 		const million = 1_000_000 // tokens
 		risks = []string{
@@ -229,6 +236,8 @@ func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]strin
 		}
 		if name == api.ToolCodex {
 			risks = append(risks, codexCostRisk)
+		} else if name == api.ToolKimi {
+			risks = append(slices.Insert(risks, 1, kimi.Training), openCodeCostRisk)
 		} else {
 			risks = append(risks, "What a run costs is an estimate. Your bill can differ.")
 		}

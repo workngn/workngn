@@ -12,6 +12,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/runner/claude"
 	"workbench/internal/runner/codex"
+	"workbench/internal/runner/kimi"
 	"workbench/internal/runner/opencode"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/programs"
@@ -43,6 +44,9 @@ func (r *Runner) lookForTools(ctx context.Context) api.RunnerTools {
 		found.Git = api.GitMissing
 	}
 	found.Tools = []api.ToolOnComputer{r.lookForClaude(ctx), r.lookForCodex(ctx), r.lookForOpenCode(ctx)}
+	if r.kimiOn { // otherwise only the person hears of it, see otherPrograms. An older server also knows no Kimi
+		found.Tools = append(found.Tools, r.lookForKimi(ctx))
+	}
 	return found
 }
 
@@ -84,6 +88,26 @@ func (r *Runner) lookForOpenCode(ctx context.Context) api.ToolOnComputer {
 	}
 	return found
 }
+
+// lookForKimi says that it's ready only if there is also a key for it.
+func (r *Runner) lookForKimi(ctx context.Context) api.ToolOnComputer {
+	if !r.hasKimiKey(ctx) {
+		return r.onlyFind(api.ToolKimi)
+	}
+	looked := r.kimi().Look(ctx)
+	found := api.ToolOnComputer{Tool: api.ToolKimi, State: api.ToolState(looked.State), Key: api.KeyUnsupported}
+	if looked.State == tool.Ready || looked.State == tool.TooOld {
+		found.Version = looked.Version
+	}
+	return found
+}
+
+// kimi keeps its sessions in our own folder too.
+func (r *Runner) kimi() kimi.Tool {
+	return kimi.Tool{Helper: r.Helper, Find: r.find, Home: r.kimiFolder(), Address: r.kimiAddress}
+}
+
+func (r *Runner) kimiFolder() string { return filepath.Join(r.store.folder, "kimi") }
 
 // openCode keeps its sessions in our own folder too.
 func (r *Runner) openCode(service aiService) opencode.Tool {

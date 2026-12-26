@@ -105,9 +105,10 @@ func TestSeveralCodingTools(t *testing.T) {
 	ana, bo, acme, _ := twoInAcmeWith(t, time.Minute)
 	bos := bo.connected(acme)
 	const claude = `{"tool":"claude","state":"ready","version":"2.1.400","key":"there"}`
-	bos.expect("PUT", runnerTools, coding(`{"tool":"opencode","state":"missing","version":"","key":"unsupported"},{"tool":"codex","state":"found","version":"","key":"unsupported"},`+claude), 204, "")
+	bos.expect("PUT", runnerTools, coding(`{"tool":"opencode","state":"missing","version":"","key":"unsupported"},{"tool":"kimi","state":"found","version":"","key":"unsupported"},{"tool":"codex","state":"found","version":"","key":"unsupported"},`+claude), 204, "")
 	want := []api.ToolOnComputer{
 		{Tool: api.ToolClaude, State: api.ToolReady, Version: "2.1.400", Key: api.KeyThere}, {Tool: api.ToolCodex, State: api.ToolFound, Key: api.KeyUnsupported},
+		{Tool: api.ToolKimi, State: api.ToolFound, Key: api.KeyUnsupported},
 		{Tool: api.ToolOpenCode, State: api.ToolMissing, Key: api.KeyUnsupported},
 	}
 	if found := ana.computers(acme)[0].Tools; found == nil || !slices.Equal(found.Tools, want) {
@@ -136,7 +137,7 @@ func TestTheToolOfAnAgent(t *testing.T) {
 	bo.expect("POST", acme+"/agents", agent(one, "Rex", ""), 201, `"tool":"claude"`) // an older page doesn't say it
 	bo.expect("POST", acme+"/agents", agent(two, "Max", `,"tool":"claude"`), 201, `"tool":"claude"`)
 	const only = "this coding tool on this computer"
-	for _, tool := range []string{"codex", "opencode", "cursor"} {
+	for _, tool := range []string{"codex", "opencode", "kimi", "cursor"} {
 		bo.expect("POST", acme+"/agents", agent(unknownID, "Zoe", `,"tool":"`+tool+`"`), 400, only)
 		bo.expect("PATCH", acme+"/agents/"+one, `{"tool":{"from":"claude","to":"`+tool+`"}}`, 400, only)
 	}

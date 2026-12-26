@@ -23,12 +23,22 @@ const forCodex = [
   "gpt-6-luna",
 ];
 
+/** The same for Kimi. */
+const forKimi = ["kimi-k3.1-pro", "kimi-k3.1-pro-highspeed", "kimi-k3"];
+
 /** For OpenCode, the owner of the computer chooses the model there. */
 const offered: Record<CodingTool, string[]> = {
   claude: Object.keys(short),
   codex: forCodex,
   opencode: [],
+  kimi: forKimi,
 };
+
+/** What people read before they choose the tool or start a run with it. Undefined if there's nothing to say. */
+export const toolWarning = (tool: CodingTool) =>
+  tool === "kimi"
+    ? "Kimi sends what the agent reads to Moonshot AI. What you send may be used to improve and train the services of Moonshot AI."
+    : undefined;
 
 const levels: Record<Level, string> = {
   "": toolsDefault,

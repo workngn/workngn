@@ -44,7 +44,7 @@ struct Form {
     project: String,
     suggested: bool,
     left: Vec<String>,
-    /// The coding tools that need a yes of their own and that the runner can start, "openCode" or "codex".
+    /// The coding tools that need a yes of their own and that the runner can start, "openCode", "codex" or "kimi".
     offers: Vec<String>,
     typed: Rules,
     /// The same as for the limits, and below it the rules that are different now.

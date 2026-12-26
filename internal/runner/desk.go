@@ -42,14 +42,14 @@ type desk struct {
 	// The error can be about these runs alone, see Runner.values.
 	values func(ctx context.Context, runs []string) ([]string, error)
 	notes  *secretNotes // which runs got secrets
-	// The folders with what Codex and OpenCode remember, see tidyMemory.
-	codex, openCode string
+	// The folders with what Codex, OpenCode and Kimi remember, see tidyMemory.
+	codex, openCode, kimi string
 }
 
 func (r *Runner) desk(home func(string) string, own Key) (desk, error) {
 	c, err := copies.New(filepath.Join(r.home, "workbench-runs"), r.store.folder)
 	self, err2 := os.Executable()
-	return desk{copies: c, home: home, helper: []string{self, HelperCommand}, allowed: r.allowsPath, rights: r.rightsOf, say: r.say, values: r.values(own), notes: r.secretNotes(), codex: r.codexFolder(), openCode: r.openCodeFolder()}, errors.Join(err, err2)
+	return desk{copies: c, home: home, helper: []string{self, HelperCommand}, allowed: r.allowsPath, rights: r.rightsOf, say: r.say, values: r.values(own), notes: r.secretNotes(), codex: r.codexFolder(), openCode: r.openCodeFolder(), kimi: r.kimiFolder()}, errors.Join(err, err2)
 }
 
 // allowsPath says if a project's folder is still approved, and still the same.

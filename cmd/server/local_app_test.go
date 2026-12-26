@@ -176,7 +176,7 @@ func TestLocalForTheApp(t *testing.T) {
 	before := beginApp(t, folder)
 	before.next("starting")
 	before.next("ready")
-	inDatabase(t, folder, "DELETE FROM goose_db_version WHERE version_id = $1", database.Latest())
+	inDatabase(t, folder, "DELETE FROM goose_db_version WHERE version_id >= $1", 80) // it adds columns, which fails a second time
 	before.send(`{"kind":"stop"}`)
 	before.next("stopping")
 	before.next("ended")

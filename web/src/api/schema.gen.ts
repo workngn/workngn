@@ -3416,7 +3416,7 @@ export interface components {
          */
         GitState: "ready" | "missing" | "tooOld" | "unknown";
         /** @enum {string} */
-        CodingTool: "claude" | "codex" | "opencode";
+        CodingTool: "claude" | "codex" | "opencode" | "kimi";
         /**
          * @description NeedsPackages is about two packages on Linux, and unsupported means that agents can't work on this system yet. Found means that the program is there, but the runner can't work with it yet and didn't start it
          * @enum {string}
@@ -3644,7 +3644,7 @@ export interface components {
             computerId: string;
             /** @description Without it, Claude Code. Another one only if the computer can work with it */
             tool?: components["schemas"]["CodingTool"];
-            /** @description For Claude Code fable, opus, sonnet, haiku or a full name that begins with claude-. For Codex one from our list. Without it, the tool's own choice */
+            /** @description For Claude Code fable, opus, sonnet, haiku or a full name that begins with claude-. For Codex and Kimi one from our list. Without it, the tool's own choice */
             model?: string;
             /** @description Without it, the tool's own choice */
             level?: components["schemas"]["ThinkingLevel"];

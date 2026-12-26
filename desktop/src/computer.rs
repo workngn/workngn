@@ -101,6 +101,7 @@ pub struct Rules {
     #[serde(rename = "openCode")]
     open_code: bool,
     codex: bool,
+    kimi: bool,
 }
 
 /// What the app's own window shows about this computer. The texts can come from other people.

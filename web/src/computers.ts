@@ -25,6 +25,7 @@ export const toolNames: Record<CodingTool, string> = {
   claude: "Claude Code",
   codex: "Codex",
   opencode: "OpenCode",
+  kimi: "Kimi",
 };
 
 const workspace = "/api/v1/workspaces/{workspaceId}";

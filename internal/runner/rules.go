@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 
+	"workbench/internal/runner/kimi"
 	"workbench/internal/visible"
 )
 
@@ -38,6 +39,8 @@ type rules struct {
 	// Codex is the same for agents that work with Codex. The terminal and the app ask for it once this program may
 	// start it, see tool.CodexIsOn.
 	Codex bool `json:"codex,omitempty"`
+	// Kimi is the same for agents that work with Kimi, see tool.KimiIsOn.
+	Kimi bool `json:"kimi,omitempty"`
 
 	asks string // the company that answers OpenCode, or nothing. Only for the question, and never saved
 }
@@ -174,6 +177,9 @@ func (now rules) lines(most string) []ruleLine {
 	if now.Codex {
 		all = append(all, ruleLine{"Codex", "yes", ""})
 	}
+	if now.Kimi {
+		all = append(all, ruleLine{"Kimi", "yes", ""})
+	}
 	for i := range all {
 		all[i].Risk = now.risk(all[i].Label)
 	}
@@ -255,6 +261,10 @@ func (now rules) risk(name string) string {
 		return "Codex sends what an agent reads to OpenAI. It holds less tightly than Claude Code, in two ways. " +
 			"An agent can run every command, not only those in your list, and nobody is asked. The sandbox still limits what a command can do. " + macRisk + " " +
 			codexCostRisk
+	case name == "Kimi" && now.Kimi:
+		return "Kimi sends what an agent reads to Moonshot AI, and every run costs money on your key there. " + kimi.Training + " " + openCodeCostRisk +
+			" Kimi has no protection of its own, so it runs inside another program, Sandbox Runtime. That holds less tightly than Claude Code: " +
+			"an agent's commands can change what Kimi remembers of the session, and use the AI service themselves, up to the cost limit. " + macRisk
 	case name == "Approve on the page" && now.Approve:
 		return "Agents can ask you for a command, and you allow or refuse it in Workngn. Whoever gets into your account there could allow commands in your name. " +
 			"They would run with the same protections, and open no other folder and no other website."
@@ -324,6 +334,9 @@ func (r *Runner) chooseRules(ctx context.Context, w *window, project string, now
 	}
 	if r.openCodeOn {
 		choices = append(choices, choice{"May agents work here with OpenCode? It holds less tightly than Claude Code. Before you save, you see how. Type yes or no.", &now.OpenCode})
+	}
+	if r.kimiOn {
+		choices = append(choices, choice{"May agents work here with Kimi? It sends what they read to Moonshot AI, and it holds less tightly than Claude Code. " + kimi.Training + " Before you save, you see more. Type yes or no.", &now.Kimi})
 	}
 	for _, one := range choices {
 		if err := r.chooseYes(ctx, w, one.question, one.is); err != nil {

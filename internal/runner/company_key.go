@@ -44,6 +44,32 @@ func (r *Runner) kimiKey(ctx context.Context) (string, error) {
 	return key, err
 }
 
+func noKimiKey() error {
+	return errors.New("there is no API key of Moonshot AI for Kimi on this computer. Its owner can enter one there: " + ProgramName() + " kimi key")
+}
+
+// keyForKimi returns the key for a run. A program for tests, which can't reach the company, takes one that opens nothing.
+func (r *Runner) keyForKimi(ctx context.Context) (string, error) {
+	if r.kimiKeys == nil && kimi.Pretend() {
+		r.usedKeys.add(madeUpKey)
+		return madeUpKey, nil
+	}
+	key, err := r.kimiKey(ctx)
+	if errors.Is(err, apikey.ErrNoKey) {
+		err = noKimiKey()
+	}
+	return key, err
+}
+
+// hasKimiKey looks without reading the key.
+func (r *Runner) hasKimiKey(ctx context.Context) bool {
+	if r.kimiKeys == nil {
+		return kimi.Pretend()
+	}
+	there, err := r.kimiKeys.Has(ctx)
+	return err == nil && there
+}
+
 // companyKey returns the key and whose it is. Call it once, right before a run. The errors are those of APIKey.
 func (r *Runner) companyKey(ctx context.Context) (prices.Company, string, error) {
 	of, key, err := apikey.ReadOther(ctx, r.otherKeys)

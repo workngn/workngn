@@ -86,11 +86,12 @@ export const notConnected = (tools: Computer["tools"], name: CodingTool) =>
 export const mustWait = (tools: Computer["tools"], name: CodingTool) =>
   ["found", "unsupported"].includes(toolOn(tools, name)?.state ?? "");
 
+const otherNames = ["codex", "opencode", "kimi"] as const;
 const needsAnother = "needs another program on the computer";
 
 /** Which coding tools are there that agents can't use yet. Undefined if we don't know. */
 export function otherTools(tools: Computer["tools"]): string | undefined {
-  const words = (["codex", "opencode"] as const).flatMap((name) => {
+  const words = otherNames.flatMap((name) => {
     const one = toolOn(tools, name);
     if (!one) return [];
     if (one.state === "ready")
@@ -104,18 +105,25 @@ export function otherTools(tools: Computer["tools"]): string | undefined {
     return [`We couldn't look for ${toolNames[name]}.`];
   });
   if (words.length === 0) return undefined;
-  const usable = (["claude", "codex", "opencode"] as const).filter(
-    (name) =>
-      !notConnected(tools, name) &&
-      (name === "claude" || toolOn(tools, name)?.state === "ready"),
-  );
+  const isReady = (name: CodingTool) => toolOn(tools, name)?.state === "ready";
+  const usable = (["claude", ...otherNames] as const)
+    .filter(
+      (name) =>
+        !notConnected(tools, name) && (name === "claude" || isReady(name)),
+    )
+    .map((name) => toolNames[name]);
   if (usable.length === 0)
     return `${words.join(" ")} No coding tool is connected, so agents can't start.`;
-  const uses =
-    usable.length === 3
-      ? "use Claude Code, Codex and OpenCode"
-      : `only use ${usable.map((name) => toolNames[name]).join(" and ")} so far`;
-  return `${words.join(" ")} Agents can ${uses}.`;
+  // Only a computer that can start Kimi names it at all.
+  const all = (["claude", ...otherNames] as const).every(
+    (name) =>
+      usable.includes(toolNames[name]) ||
+      (name === "kimi" && !toolOn(tools, name)),
+  );
+  const names = [usable.slice(0, -1).join(", "), usable.at(-1)]
+    .filter(Boolean)
+    .join(" and ");
+  return `${words.join(" ")} Agents can ${all ? `use ${names}` : `only use ${names} so far`}.`;
 }
 
 /** What to do about Git and Claude Code. Empty only if both are there, or if we asked for Git alone. */

@@ -94,7 +94,7 @@ func TestConnectingCodingTools(t *testing.T) {
 	if err := w.runner.ConnectCodingTools(t.Context(), "codex"); err == nil || !strings.Contains(err.Error(), "wasn't found") {
 		t.Error(err)
 	}
-	for word, why := range map[string]string{"opencode": "connected already", "kimi": "don't know"} {
+	for word, why := range map[string]string{"opencode": "connected already", "kimi": "no other coding tool", "cursor": "don't know"} {
 		if err := w.runner.ConnectCodingTools(t.Context(), word); err == nil || !strings.Contains(err.Error(), why) {
 			t.Errorf("%s: %v", word, err)
 		}
@@ -133,7 +133,7 @@ func TestTheListOfCodingTools(t *testing.T) {
 // The owner must read which company gets everything, also for Claude Code.
 func TestTheQuestionNamesTheCompany(t *testing.T) {
 	w := allTools(t)
-	for name, who := range map[api.CodingTool]string{api.ToolClaude: "Anthropic", api.ToolCodex: "OpenAI"} {
+	for name, who := range map[api.CodingTool]string{api.ToolClaude: "Anthropic", api.ToolCodex: "OpenAI", api.ToolKimi: "Moonshot AI"} {
 		risks, err := w.runner.connectRisks(t.Context(), name)
 		if shown := strings.Join(risks, " "); err != nil || !strings.Contains(shown, "reads goes to "+who+".") || !strings.Contains(shown, "your own API key of "+who+".") {
 			t.Errorf("%s: %v %s", name, err, shown)

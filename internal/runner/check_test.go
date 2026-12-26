@@ -18,6 +18,7 @@ import (
 	"workbench/internal/api"
 	"workbench/internal/runner/claude"
 	"workbench/internal/runner/codex/codextest"
+	"workbench/internal/runner/kimi/kimitest"
 	"workbench/internal/runner/opencode/opencodetest"
 )
 
@@ -29,6 +30,9 @@ func TestMain(m *testing.M) {
 	if codextest.Is(os.Args) {
 		codextest.Main(pretendCodex)
 		os.Exit(0)
+	}
+	if kimitest.Is(os.Args) {
+		os.Exit(kimitest.Main(pretendKimi))
 	}
 	if opencodetest.Is(os.Args) {
 		os.Exit(opencodetest.Main(pretendOpenCode))

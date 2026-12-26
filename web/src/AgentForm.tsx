@@ -37,6 +37,7 @@ import {
   levelName,
   modelChoices,
   modelName,
+  toolWarning,
 } from "./models";
 import { CantShow, Loading } from "./NotLoaded";
 import { NotYet } from "./NotYet";
@@ -131,7 +132,7 @@ export function EditAgent(props: AgentProps) {
   );
 }
 
-const allTools = ["claude", "codex", "opencode"] as const;
+const allTools = ["claude", "codex", "opencode", "kimi"] as const;
 
 /** What stands in the field for a full name at first. It is no name yet, so the server refuses it. */
 const fullName = "claude-";
@@ -186,6 +187,12 @@ function AgentForm(props: FormProps) {
       unconnected(name) &&
       (name === "claude" || toolOn(computer?.tools, name)?.state === "ready"),
   );
+
+  // No release can start Kimi yet, so it's only here where a computer can.
+  const others = (["codex", "opencode", "kimi"] as const).filter(
+    (name) => name !== "kimi" || canHave(name) || toConnect.includes(name),
+  );
+  const warning = toolWarning(tool);
 
   function chooseTool(next: CodingTool) {
     forms.edit(key, "tool", next, saved.tool);
@@ -312,7 +319,7 @@ function AgentForm(props: FormProps) {
             {toolNames.claude}
             {unconnected("claude") && " (not connected)"}
           </option>
-          {(["codex", "opencode"] as const).map((name) => (
+          {others.map((name) => (
             <option key={name} value={name} disabled={!canHave(name)}>
               {toolNames[name]}
               {!canHave(name) &&
@@ -331,6 +338,7 @@ function AgentForm(props: FormProps) {
           </Note>
         )}
         {conflict("tool", "coding tool", toolNames[saved.tool])}
+        {warning && <Note kind="warning">{warning}</Note>}
         <ChoiceField
           label="Model"
           hint={
