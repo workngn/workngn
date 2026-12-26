@@ -3,6 +3,7 @@
 package runner
 
 import (
+	"flag"
 	"fmt"
 	"os"
 	"os/exec"
@@ -46,9 +47,34 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "sk-ant-secret")
 		os.Exit(1)
 	default:
+		chooseHalf()
 		os.Exit(m.Run())
 	}
 	os.Exit(0)
+}
+
+// Many of these tests share a home folder and the numbers of their runs, so they can't run side by side in one program. GitHub
+// runs two programs instead, on two computers. One takes the tests with these names and the other all that remain, so a
+// new test is always in exactly one of them. Without the variable, one program runs them all.
+func chooseHalf() {
+	const first = "^Test(An|T[a-h])"
+	flag.Parse()
+	how, half := "", os.Getenv("WORKBENCH_RUNNER_TESTS")
+	switch half {
+	case "":
+		return
+	case "first half":
+		how = "test.run"
+	case "second half":
+		how = "test.skip"
+	default:
+		fmt.Fprintf(os.Stderr, "WORKBENCH_RUNNER_TESTS is %q\n", half)
+		os.Exit(1)
+	}
+	if err := flag.Set(how, first); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
 }
 
 // install gives this runner pretend programs, by the names above. An empty name means that it's missing.

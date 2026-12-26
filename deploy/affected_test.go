@@ -359,6 +359,46 @@ func TestAllChecksWaitsForEveryJob(t *testing.T) {
 	}
 }
 
+// Some jobs have several computers, and each does a part. Together the parts must be everything.
+func TestThePartsAreEverything(t *testing.T) {
+	text, err := os.ReadFile("../.github/workflows/check.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, goTests, _ := strings.Cut(string(text), "\n  go-tests:\n")
+	goTests, browser, _ := strings.Cut(goTests, "\n  browser:\n")
+	browser, _, _ = strings.Cut(browser, "\n  mac:\n")
+
+	if parts := regexp.MustCompile(`\n        part: \[(.*)\]\n`).FindStringSubmatch(browser); parts == nil ||
+		parts[1] != "1, 2, 3" || !strings.Contains(browser, "--shard=${{ matrix.part }}/3\n") {
+		t.Errorf("the browser tests have the parts %q", parts)
+	}
+
+	// The runner's package is in both, and check_test.go there takes one half or the other.
+	halves := "WORKBENCH_RUNNER_TESTS: ${{ matrix.part == 'everything else' && 'second half' || 'first half' }}\n"
+	if !strings.Contains(goTests, "part: [requests and half of the runner, everything else]\n") || !strings.Contains(goTests, halves) {
+		t.Error("the Go tests don't have two parts with one half of the runner each")
+	}
+	_, step, _ := strings.Cut(goTests, "- name: make check-go-tests\n        run: |\n")
+	step, _, _ = strings.Cut(step, "        env:\n")
+	run := func(part, script string) []string {
+		command := exec.Command("bash", "-c", "make() { for word; do case $word in GO_PACKAGES=*) echo \"${word#*=}\" ;; esac; done; }\n"+script)
+		command.Dir, command.Env = "..", append(os.Environ(), "PART="+part)
+		out, err := command.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		return strings.Fields(strings.ReplaceAll(string(out), "./", "workbench/"))
+	}
+	got := append(run("requests and half of the runner", step), run("everything else", step)...)
+	want := append(run("", "go list ./..."), "workbench/internal/runner")
+	slices.Sort(got)
+	slices.Sort(want)
+	if len(want) < 20 || !slices.Equal(got, want) {
+		t.Errorf("GitHub tests\n%v, want\n%v", got, want)
+	}
+}
+
 // It runs the step's own lines. Only "success" and "skipped" are good, whatever other words GitHub may use.
 func TestAllChecksIsOnlyGreenIfAllWentWell(t *testing.T) {
 	if _, err := exec.LookPath("jq"); err != nil {
