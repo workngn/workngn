@@ -338,7 +338,7 @@ function DraftQuestion(props: {
     <EscapeStaysHere>
       <Question
         text={`Send this thread to ${service}? It gets the text of ${props.messages}, the names of their writers and of attached files, and the names of the project's labels. It only suggests a ticket: you change it and create it. Your yes also counts for drafts from other threads in this workspace, until you reload the page.`}
-        detail={
+        afterDetail={
           projects.length > 1 && (
             <ProjectChoice
               ref={menu}

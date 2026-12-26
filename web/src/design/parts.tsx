@@ -134,12 +134,19 @@ export function Question(props: {
   text: string;
   /** What the person should know before answering, between the question and the buttons. */
   detail?: ReactNode;
+  /** Controls and long text stay out of the spoken description. */
+  beforeDetail?: ReactNode;
+  afterDetail?: ReactNode;
   /** The words on the safe button, like "Keep Bo". */
   keep: string;
   onKeep: () => void;
   children: ReactNode;
 }) {
   const id = useId();
+  const textId = props.title ? `${id}-text` : id;
+  const detailId = props.detail ? `${id}-detail` : undefined;
+  const separate = props.beforeDetail || props.afterDetail;
+  const hasDetail = separate || props.detail;
   const safe = useRef<HTMLButtonElement>(null);
   useEffect(() => safe.current?.focus(), []);
   const question = (
@@ -147,6 +154,7 @@ export function Question(props: {
       className="w-question"
       ref={props.ref}
       aria-labelledby={id}
+      aria-describedby={join(props.title && textId, detailId) || undefined}
       onKeyDown={(event: KeyboardEvent) => {
         if (event.key !== "Escape") return;
         event.preventDefault(); // so that it doesn't close a panel around it too
@@ -159,12 +167,24 @@ export function Question(props: {
         </h3>
       )}
       <p
-        id={props.title ? undefined : id}
-        className={props.detail && !props.title ? "w-question-text" : undefined}
+        id={textId}
+        className={hasDetail && !props.title ? "w-question-text" : undefined}
       >
         {props.text}
       </p>
-      {props.detail && <div className="w-question-detail">{props.detail}</div>}
+      {hasDetail && (
+        <div className="w-question-detail" id={separate ? undefined : detailId}>
+          {props.beforeDetail}
+          {separate && props.detail ? (
+            <div id={detailId} className="w-question-detail">
+              {props.detail}
+            </div>
+          ) : (
+            props.detail
+          )}
+          {props.afterDetail}
+        </div>
+      )}
       <Buttons>
         {props.children}
         <Button ref={safe} onClick={props.onKeep}>
@@ -260,26 +280,38 @@ export function LongField(
 export function OneOf(props: {
   /** For screen readers, because the text above says it already. */
   name: string;
+  problem?: string;
   value: string; // empty while nothing is chosen
   onChange: (value: string) => void;
   options: { value: string; words: string }[];
 }) {
   const id = useId();
   return (
-    <fieldset className="w-one-of">
-      <legend className="w-hidden-text">{props.name}</legend>
-      {props.options.map((one) => (
-        <label key={one.value} className="w-one-of-choice">
-          <input
-            type="radio"
-            name={id}
-            checked={props.value === one.value}
-            onChange={() => props.onChange(one.value)}
-          />
-          <span>{one.words}</span>
-        </label>
-      ))}
-    </fieldset>
+    <>
+      <fieldset
+        className="w-one-of"
+        aria-describedby={props.problem ? `${id}-problem` : undefined}
+        aria-invalid={props.problem ? true : undefined}
+      >
+        <legend className="w-hidden-text">{props.name}</legend>
+        {props.options.map((one) => (
+          <label key={one.value} className="w-one-of-choice">
+            <input
+              type="radio"
+              name={id}
+              checked={props.value === one.value}
+              onChange={() => props.onChange(one.value)}
+            />
+            <span>{one.words}</span>
+          </label>
+        ))}
+      </fieldset>
+      {props.problem && (
+        <Note id={`${id}-problem`} kind="problem">
+          {props.problem}
+        </Note>
+      )}
+    </>
   );
 }
 
@@ -1067,12 +1099,14 @@ const noteIcons = {
  * people must read before they go on: it has a frame, and it is not for things that went wrong.
  */
 export function Note(props: {
+  id?: string;
   kind?: "plain" | "good" | "problem" | "warning";
   children: ReactNode;
 }) {
   const kind = props.kind ?? "plain";
   return (
     <p
+      id={props.id}
       className={join("w-note", kind !== "plain" && `w-note-${kind}`)}
       role={kind === "problem" ? "alert" : undefined}
     >

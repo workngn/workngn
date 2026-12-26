@@ -95,6 +95,12 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   );
   await question.getByText("See the text").click();
   await expect(question.getByText("It started on Monday")).toBeVisible();
+  await expect(question).toHaveAccessibleDescription(
+    /up to 60 minutes or about US\$10\..*Agents can't work yet\..*It gets the ticket and 1 message by Ana\./,
+  );
+  await expect(question).not.toHaveAccessibleDescription(
+    /See the text|It started on Monday/,
+  );
   await ana.button("Don't start agent").click();
   await expect(question).toBeHidden();
   await expect(status).toHaveValue("backlog");
@@ -678,6 +684,9 @@ test("a late yes stops nobody, and the question comes again with what changed", 
   const question = second.getByRole("group", { name: /^Start Betty on PAY-1/ });
   await expect(question).toContainText(
     "Someone changed this ticket while you decided. Its status is now In review, and it's assigned to Betty.",
+  );
+  await expect(question).toHaveAccessibleDescription(
+    /Someone changed this ticket while you decided\..*In review.*Betty/,
   );
   await expect(work(ana).getByRole("listitem")).toHaveCount(1);
   await question.getByRole("button", { name: "Start Betty" }).click();

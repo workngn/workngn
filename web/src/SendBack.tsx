@@ -114,46 +114,51 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
       message: "Something has changed. Read it again before you send it.",
     } as const;
   }
-  const words = goOnWords(preview ?? first, name);
+  const current = preview ?? first;
+  const words = goOnWords(current, name);
   return (
     <Question
       title={back ? `Send this back to ${agent}?` : `Continue with ${agent}?`}
       text={words}
-      detail={
-        <>
-          {offered.length > 0 && (
-            <fieldset className="talk-choice">
-              <legend>{agent} gets these comments</legend>
-              {offered.map(({ id, part }) => (
-                <label key={id}>
-                  <input
-                    type="checkbox"
-                    checked={!left.includes(id)}
-                    onChange={(event) => choose(id, event.target.checked)}
-                  />
-                  <span>
-                    <span className="talk-quiet">
-                      {[part.author, showHidden(placeWords(part))]
-                        .filter(Boolean)
-                        .join(", ")}
-                    </span>
-                    <span className="talk-short">{showHidden(part.text)}</span>
+      beforeDetail={
+        offered.length > 0 && (
+          <fieldset className="talk-choice">
+            <legend>{agent} gets these comments</legend>
+            {offered.map(({ id, part }) => (
+              <label key={id}>
+                <input
+                  type="checkbox"
+                  checked={!left.includes(id)}
+                  onChange={(event) => choose(id, event.target.checked)}
+                />
+                <span>
+                  <span className="talk-quiet">
+                    {[part.author, showHidden(placeWords(part))]
+                      .filter(Boolean)
+                      .join(", ")}
                   </span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {(preview ?? first).start.workspace && (
-            <p>{workspaceWords(preview ?? first)}</p>
-          )}
-          {(preview ?? first).text.tools && (
-            <p>{toolWords((preview ?? first).text)}</p>
-          )}
-          {problem && <Note kind="problem">{problem}</Note>}
+                  <span className="talk-short">{showHidden(part.text)}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )
+      }
+      detail={
+        (current.start.workspace || current.text.tools || problem) && (
+          <>
+            {current.start.workspace && <p>{workspaceWords(current)}</p>}
+            {current.text.tools && <p>{toolWords(current.text)}</p>}
+            {problem && <Note kind="problem">{problem}</Note>}
+          </>
+        )
+      }
+      afterDetail={
+        <>
           <RunModel
-            tool={(preview ?? first).start.tool}
-            own={(preview ?? first).start.model}
-            choice={choice ?? (preview ?? first).start}
+            tool={current.start.tool}
+            own={current.start.model}
+            choice={choice ?? current.start}
             onChange={({ model, level }) => setChoice({ model, level })}
           />
           {preview && (
