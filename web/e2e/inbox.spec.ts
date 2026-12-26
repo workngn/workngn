@@ -712,3 +712,32 @@ test("giving a ticket back leaves one assignment", async ({ open }) => {
   await inbox.press("Check receipts", "Mark as done");
   await inbox.counts(0);
 });
+
+test("taking back a thread restores one inbox row and its unread mention", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await bo.say("Which day?");
+  await bo.hasSentAll();
+  await ana.sees("Which day?");
+  await threadsOf(ana).open("Which day?");
+  await ana.saveAll(["Monday?", "<@channel> Tuesday works too"]);
+  const replies = bo.page.getByRole("link", {
+    name: /^New replies in a thread/,
+  });
+  await expect(replies).toHaveAccessibleName(/Mentions you$/);
+  await inbox.counts(1);
+  await inbox.open();
+  await expect(inbox.items).toHaveCount(1);
+  await expect(inbox.items).toContainText("2 messages, 1 mentions you");
+
+  await inbox.press("Tuesday works too", "Mark as done");
+  await inbox.counts(0);
+  await expect(replies).toBeVisible();
+  await expect(replies).not.toHaveAccessibleName(/Mentions you/);
+  await inbox.press("Tuesday works too", "Take back");
+  await inbox.counts(1);
+  await expect(replies).toHaveAccessibleName(/Mentions you$/);
+  await expect(inbox.items).toHaveCount(1);
+  await expect(inbox.items).toContainText("2 messages, 1 mentions you");
+});
