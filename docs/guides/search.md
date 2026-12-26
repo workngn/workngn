@@ -8,12 +8,12 @@ order: 4
 
 ## Search
 
-"Search" in the menu finds messages, tickets, and the names of channels, projects and people. You only find what you may see. Accents don't matter: "ubersicht" also finds "Übersicht".
+"Search" in the menu finds messages, what agents answered in channels, tickets, and the names of channels, projects and people. You only find what you may see. Accents don't matter: "ubersicht" also finds "Übersicht".
 
 Narrow it with the fields:
 
 - **Words.** Use whole words or their beginnings. All must appear in the message, in the name of one of its files, or in the ticket's title or description. What is inside a file isn't searched.
-- **Written by.** One person.
+- **Written by.** One person. What agents answered is left out.
 - **Where.** One channel or conversation.
 - **First day** and **Last day.** Choose a date range. Both days count.
 

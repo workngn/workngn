@@ -576,19 +576,22 @@ function Marked({ pieces }: { pieces: Piece[] }) {
 function Row(props: Props & { found: Found; search: Search }) {
   useLocalDay();
   const { message, channelId } = props.found;
-  const { author, sentAt } = message;
+  const { answer, author, sentAt } = message;
+  // An answer is kept under the name of the person who asked, but the agent wrote it.
+  const name = answer?.agent.name ?? author.name;
+  const isMine = !answer && author.id === props.accountId;
   const thread = message.threadId ?? message.id;
   const pieces = excerpt(message, props.search.words);
   return (
     <InboxRow
       sign={
-        message.byAgent ? (
-          <AgentSign name={author.name} />
+        answer || message.byAgent ? (
+          <AgentSign name={name} />
         ) : (
-          <PersonSign name={author.name} />
+          <PersonSign name={name} />
         )
       }
-      who={author.id === props.accountId ? "You" : author.name}
+      who={isMine ? "You" : name}
       what={message.threadId ? "replied in a thread" : "wrote"}
       where={whereIs(channelId, props.channels, props.conversations)}
       when={<time dateTime={sentAt}>{sentWhen(new Date(sentAt))}</time>}
@@ -602,7 +605,7 @@ function Row(props: Props & { found: Found; search: Search }) {
         >
           <span>
             Open message
-            <span className="w-hidden-text"> from {author.name}</span>
+            <span className="w-hidden-text"> from {name}</span>
           </span>
         </Link>
       }

@@ -19,7 +19,7 @@ var ErrLongSearch = errors.New("a search has at most 200 characters")
 // Search is what somebody looks for. Whatever is empty doesn't matter, but all of the rest must fit.
 type Search struct {
 	Words       string    // each one is a word of the text, or its beginning. Or all are in one file's name
-	PersonID    string    // who wrote it
+	PersonID    string    // who wrote it. No agent's answer fits
 	ChannelID   string    // or a conversation
 	From, Until time.Time // Until itself is too late
 	Before      int64     // only messages with a lower number
@@ -90,7 +90,10 @@ type SearchPage struct {
 // leaves the database, and a hidden channel gives the same answer as one that doesn't exist.
 //
 // The names of files are a search of their own, because one with "OR" couldn't use the indexes.
-// An agent, which always has a scope, finds only texts.
+// An agent, which always has a scope, finds only texts, and no answers of agents.
+//
+// An agent's answer is a notice with the person who asked as its author. So people find it, but not as
+// something that this person wrote. No other notice is ever found.
 //
 // The channels come as a list. With a join, Postgres may look up every message once for each channel.
 const findWords = `
@@ -105,9 +108,9 @@ const findWords = `
 
 const fitting = `
 	SELECT m.id, m.channel_id, m.number FROM messages AS m
-	WHERE m.workspace_id = $1 AND m.deleted_at IS NULL AND NOT m.notice
+	WHERE m.workspace_id = $1 AND m.deleted_at IS NULL AND (NOT m.notice OR m.answer_id IS NOT NULL) AND ($10 OR NOT m.notice)
 		AND m.channel_id = ANY(ARRAY(SELECT channel_id FROM visible_channels($1, $2)))
-		AND ($4::uuid IS NULL OR m.author_id = $4 AND m.agent_id IS NULL)
+		AND ($4::uuid IS NULL OR m.author_id = $4 AND m.agent_id IS NULL AND m.answer_id IS NULL)
 		AND ($5::uuid IS NULL OR m.channel_id = $5)
 		AND ($6::timestamptz IS NULL OR m.sent_at >= $6)
 		AND ($7::timestamptz IS NULL OR m.sent_at < $7)
