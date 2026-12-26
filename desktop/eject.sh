@@ -6,17 +6,19 @@
 set -euo pipefail
 folder=$(cd "$1" && pwd -P)
 end=$((SECONDS + ${WORKNGN_EJECT_SECONDS:-30}))
+# Whoever reads this reads all of it. Otherwise hdiutil can't write the rest, and that would end this script.
 info() { hdiutil info 2>/dev/null; }
 # The file of the image that is open in this folder. The Mac can take the image off the folder and still refuse to eject it.
 # From then on, only the file says which one it is. The number of a disk alone doesn't, because the next image can get it.
-image=$(info | awk -F '\t' -v folder="$folder" '/^image-path/ { sub(/^[^:]*: /, ""); image = $0 } $NF == folder { print image; exit }')
+image=$(info | awk -F '\t' -v folder="$folder" '/^image-path/ { sub(/^[^:]*: /, ""); image = $0 } $NF == folder && !found { print image; found = 1 }')
 [ -n "$image" ] || { echo "No disk image is open in $folder." >&2; exit 1; }
 # What the Mac says about it: "disk", or "writeable".
 now() {
   info | IMAGE=$image awk -v what="$1" '
     /^image-path/ { sub(/^[^:]*: /, ""); ours = $0 == ENVIRON["IMAGE"] }
-    ours && what == "writeable" && /^writeable/ { print tolower($NF); exit }
-    ours && what == "disk" && /^\/dev\/disk[0-9]+[ \t]/ { print $1; exit }'
+    found { next }
+    ours && what == "writeable" && /^writeable/ { print tolower($NF); found = 1 }
+    ours && what == "disk" && /^\/dev\/disk[0-9]+[ \t]/ { print $1; found = 1 }'
 }
 # Nothing, or a sentence with the programs that still use it.
 used() {
