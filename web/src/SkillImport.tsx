@@ -18,6 +18,7 @@ import {
   type SkillFolder,
 } from "./skillFolder";
 import { skillLimits, skillProblems } from "./skillForms";
+import { useAlone } from "./useAlone";
 import { useOpen } from "./useOpen";
 
 type Picked = {
@@ -127,6 +128,7 @@ export function SkillImport(props: SkillProps) {
 
 /** Shows everything that was read. The person can save it once they opened each script. */
 function Review(props: SkillProps & Picked) {
+  const alone = useAlone();
   const { api, base, id, found, source, from } = props;
   const { content, leftOut, unused } = found;
   const { result } = useSkills(props);
@@ -230,7 +232,7 @@ function Review(props: SkillProps & Picked) {
         </Note>
       )}
       {limits.all && <SkillTotal problem={limits.all} />}
-      <Note>{agentTextWarning}</Note>
+      <Note>{agentTextWarning(alone)}</Note>
       {known && !known.archived && (
         <Note>
           {known.name} is already here. Saving adds version {known.version + 1}.

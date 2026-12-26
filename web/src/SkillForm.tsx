@@ -31,6 +31,7 @@ import {
   skillProblems,
 } from "./skillForms";
 import type { Skill, SkillFile, SkillVersion } from "./skills";
+import { useAlone } from "./useAlone";
 
 export const nameHint =
   "Small letters, digits and hyphens, such as database-changes. It can't be changed later.";
@@ -92,6 +93,7 @@ type FormProps = SkillProps & {
 
 /** What is typed here is kept in "forms", so it's still there after a look at another page. */
 function SkillForm(props: FormProps) {
+  const alone = useAlone();
   const { base, forms, skill, newest } = props;
   const navigate = useNavigate();
   const key = skill?.id ?? newSkill;
@@ -149,7 +151,7 @@ function SkillForm(props: FormProps) {
       <FocusHeading>
         {skill ? `Edit ${skill.name}` : "Write a skill"}
       </FocusHeading>
-      <Note>{agentTextWarning}</Note>
+      <Note>{agentTextWarning(alone)}</Note>
       <p>{skillLimits}</p>
       <form className="skills-form" onSubmit={submit}>
         {!skill && (

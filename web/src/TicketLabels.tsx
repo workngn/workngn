@@ -34,6 +34,7 @@ import type { Owner } from "./remembered";
 import { formSave, useSaveFeedback } from "./SaveFeedback";
 import { hint } from "./shortcuts";
 import type { Ticket, TicketChanges, TicketResult, Tickets } from "./tickets";
+import { useAlone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import "./labels.css";
@@ -286,6 +287,7 @@ function LabelForm({
   onSaved,
   onClose,
 }: FormProps) {
+  const alone = useAlone();
   // The same ID when somebody tries again, so a lost answer never makes two.
   const [id] = useState(() => original?.id ?? newId());
   const [draft, update] = useState<LabelDraft>(initial ?? {});
@@ -330,7 +332,8 @@ function LabelForm({
     <form ref={form} className="label-form" onSubmit={submit}>
       {original && !deleted && (
         <p className="quiet">
-          The change shows on every ticket with this label, for everyone.
+          The change shows on every ticket with this label
+          {!alone && ", for everyone"}.
         </p>
       )}
       <div aria-live="polite">

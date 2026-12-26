@@ -43,6 +43,7 @@ import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
 import { useTicketNews } from "./TicketPages";
 import type { Run } from "./tickets";
+import { useAlone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
 import { useLocalDay } from "./useCalendar";
 import { useOpen } from "./useOpen";
@@ -145,6 +146,7 @@ const hasArrived = ({ sent, comments }: Talk, draft: string) => {
 
 /** All comments on a run, also those on lines, and a field for one on the whole result. */
 export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
+  const alone = useAlone();
   const { comments, open, problem } = talk;
   const [round, setRound] = useState(0); // an empty field after each comment
   const field = useRef<HTMLDivElement>(null);
@@ -185,7 +187,11 @@ export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
           <CommentForm
             key={round}
             label="Comment on the whole result"
-            hint={`Everyone who can see this ticket can read it. ${agent} gets it only when someone sends the result back.`}
+            hint={
+              alone
+                ? `${agent} gets it only when you send the result back.`
+                : `Everyone who can see this ticket can read it. ${agent} gets it only when someone sends the result back.`
+            }
             draft="whole"
             talk={talk}
             onDone={() => {

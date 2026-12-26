@@ -101,10 +101,15 @@ test("an empty server starts with an account, and Bo's arrival shows", async ({
   // Alone, Ana finds the way to the invitation from her empty direct messages. Bo can't invite.
   await ana.page.getByRole("link", { name: "All direct messages" }).click();
   await ana.page.getByRole("link", { name: "Invite people" }).click();
+  await expect(ana.heading("Members")).toBeVisible();
+  const advice = ana.page.getByText(/make someone else an owner first/);
+  await expect(ana.page.locator(".members > li")).toHaveCount(1);
+  await expect(advice).toHaveCount(0);
   await ana.button("Create invite link").click();
   const link = await ana.page.getByLabel("New invite link").inputValue();
   const bo = await open("Bo");
   await bo.joinWith(link, "Acme");
+  await expect(advice).toBeVisible();
   await expect(
     ana.page.getByRole("listitem").filter({ hasText: "Member, joined" }),
   ).toContainText("Bo");

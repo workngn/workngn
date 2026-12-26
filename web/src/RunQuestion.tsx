@@ -39,6 +39,7 @@ import {
 import { RunTextsContext } from "./RunTalk";
 import { showHidden, unusualSigns } from "./showHidden";
 import type { Run, Tickets } from "./tickets";
+import { useAlone } from "./useAlone";
 import { useOpen } from "./useOpen";
 import "./questions.css";
 
@@ -264,6 +265,7 @@ function AnswerForm(
   },
 ) {
   const { run, question, api, text, onType, onDone, onRefuse } = props;
+  const alone = useAlone();
   const { chosen, onChoose } = props;
   const { choices } = question;
   const [problem, setProblem] = useState("");
@@ -335,7 +337,7 @@ function AnswerForm(
           <div className={choice ? "run-question-short" : undefined}>
             <LongField
               label={choice ? "Add something, if you like" : "Your answer"}
-              hint="Everyone who sees this ticket can read it, so don't write passwords. An answer doesn't permit any command."
+              hint={`${alone ? "Don't" : "Everyone who sees this ticket can read it, so don't"} write passwords. An answer doesn't permit any command.`}
               value={text}
               readOnly={busy}
               onChange={(event) => onType(event.target.value)}

@@ -50,6 +50,7 @@ import { NotYet } from "./NotYet";
 import { notConnected, toolOn } from "./readiness";
 import { formSave } from "./SaveFeedback";
 import { goneWords } from "./secrets";
+import { useAlone } from "./useAlone";
 import { useOpen } from "./useOpen";
 
 export function CreateAgent(props: AgentProps) {
@@ -154,6 +155,7 @@ type FormProps = AgentProps & {
 
 /** What is typed here is kept in "forms", so it's still there after a look at another page. */
 function AgentForm(props: FormProps) {
+  const alone = useAlone();
   const { agent, base, computers, forms, workspace } = props;
   const { state } = useLocation();
   const fromRun = state?.fromRun;
@@ -403,7 +405,7 @@ function AgentForm(props: FormProps) {
         {conflict("level", "thinking level", levelName(saved.level))}
         <LongField
           label="Instructions"
-          hint={agentTextWarning}
+          hint={agentTextWarning(alone)}
           value={text("instructions")}
           onChange={(event) =>
             forms.edit(

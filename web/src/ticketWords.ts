@@ -66,9 +66,14 @@ export const assigneeWords = (ticket: Pick<Ticket, "assignee" | "status">) =>
       : ticket.assignee.name;
 
 /** What a ticket's thread says about itself while nobody has replied. */
-export const whoReads = (channel: Pick<Channel, "name" | "private">) =>
-  `Talk about this ticket here. ${
-    channel.private
-      ? `Only the people in #${channel.name} can read it.`
-      : `Everyone who can see #${channel.name} can read it.`
-  }`;
+export const whoReads = (
+  channel: Pick<Channel, "name" | "private">,
+  alone = false,
+) =>
+  alone
+    ? "Keep notes about this ticket here."
+    : `Talk about this ticket here. ${
+        channel.private
+          ? `Only the people in #${channel.name} can read it.`
+          : `Everyone who can see #${channel.name} can read it.`
+      }`;
