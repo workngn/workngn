@@ -20,6 +20,7 @@ import { checkMessage } from "./excess";
 import { sendOnEnter } from "./MessageRow";
 import { toldBy, toStored } from "./naming";
 import type { Outbox, Place } from "./outbox";
+import { hint } from "./shortcuts";
 import type { Upload } from "./uploads";
 import { useNaming } from "./useNaming";
 
@@ -203,7 +204,7 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
         />
       </div>
       {below && clip}
-      <Button type="submit" kind="main">
+      <Button type="submit" kind="main" {...hint("send", "Send")}>
         Send
       </Button>
       {naming.line}

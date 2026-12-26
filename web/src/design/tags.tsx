@@ -118,6 +118,10 @@ export function Tags(props: { children: ReactNode }) {
 export function TagChoice(props: {
   /** What the button says, like "Labels" or "Filter by label". */
   name: string;
+  buttonProps?: Pick<
+    React.ComponentProps<"summary">,
+    "title" | "aria-keyshortcuts"
+  >;
   all: TagOne[];
   /** The ids of the chosen ones. */
   chosen: string[];
@@ -210,7 +214,7 @@ export function TagChoice(props: {
           menu.current?.querySelector("summary")?.focus();
         }}
       >
-        <summary className="w-button w-tag-menu-name">
+        <summary {...props.buttonProps} className="w-button w-tag-menu-name">
           {props.name}
           {shown.length > 0 && (
             <span className="w-tag-count">

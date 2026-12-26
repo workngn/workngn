@@ -214,21 +214,3 @@ export function createLastPlaces(store = remembered) {
 }
 
 export const lastPlaces = createLastPlaces();
-
-type Keys = Pick<
-  KeyboardEvent,
-  "key" | "code" | "metaKey" | "ctrlKey" | "altKey" | "shiftKey"
-> &
-  Partial<Pick<KeyboardEvent, "isComposing" | "keyCode" | "getModifierState">>;
-
-/** Cmd+K on a Mac, and Ctrl+K elsewhere. On a Mac, Ctrl+K deletes the rest of a line. */
-export function isShortcut(keys: Keys, mac: boolean): boolean {
-  if (keys.isComposing || keys.keyCode === 229) return false;
-  if (keys.altKey || keys.shiftKey || keys.getModifierState?.("AltGraph"))
-    return false;
-  if (mac ? !keys.metaKey || keys.ctrlKey : !keys.ctrlKey || keys.metaKey)
-    return false;
-  // A Russian or Greek keyboard has another letter on that key.
-  const latin = /^[a-z]$/i.test(keys.key);
-  return latin ? keys.key.toLowerCase() === "k" : keys.code === "KeyK";
-}

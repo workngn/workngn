@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -9,6 +10,7 @@ import {
 import { Button, Buttons } from "./design";
 import { focusOn } from "./focus";
 import type { History, Place } from "./messages";
+import { hint } from "./shortcuts";
 import {
   findPlace,
   firstNew,
@@ -182,13 +184,31 @@ export function useReading(options: Options) {
     focusOn(area?.querySelector<HTMLElement>("h1, h2"));
   }
 
+  const readFromKeyboard = useEffectEvent((event: Event) => {
+    const now = findPlace(places, place);
+    if (!now) return;
+    event.preventDefault();
+    // The keyboard stays in the box to write in. Only from these buttons it has to go on.
+    if (document.activeElement?.closest(".new-bar")) markAllRead();
+    else unread.read(place, now.newest);
+  });
+  useEffect(() => {
+    if (place.threadId) return;
+    window.addEventListener("mark-conversation-read", readFromKeyboard);
+    return () =>
+      window.removeEventListener("mark-conversation-read", readFromKeyboard);
+  }, [place.threadId]);
+
   const bar = away && (
     <div className="new-bar">
       <Buttons>
         <Button aria-disabled={seeking} onClick={goToFirst}>
           Go to new messages
         </Button>
-        <Button onClick={markAllRead}>
+        <Button
+          {...(!place.threadId && hint("read", "Mark channel as read"))}
+          onClick={markAllRead}
+        >
           Mark {place.threadId ? "thread" : "channel"} as read
         </Button>
       </Buttons>

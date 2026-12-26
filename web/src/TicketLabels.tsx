@@ -32,6 +32,7 @@ import { newId } from "./messages";
 import type { ProjectChanges, Typed } from "./projectChanges";
 import type { Owner } from "./remembered";
 import { formSave, useSaveFeedback } from "./SaveFeedback";
+import { hint } from "./shortcuts";
 import type { Ticket, TicketChanges, TicketResult, Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
 import { useReturnToRow, useSavedList } from "./useListPlace";
@@ -129,6 +130,7 @@ export function TicketLabels(props: OfTicketProps) {
       <div className="ticket-labels-choice">
         <TagChoice
           name="Labels"
+          buttonProps={hint("labels")}
           all={labels}
           chosen={chosen}
           onChange={choose}

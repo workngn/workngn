@@ -1,10 +1,19 @@
 import type { ReactNode } from "react";
 import { NavLink, useMatch } from "react-router";
 import { ListRow, type RowLinkProps } from "./design";
+import { hint } from "./shortcuts";
 
 // NavLink marks the open page itself, so the row's own mark is left out.
 const link = ({ href, "aria-current": _, ...rest }: RowLinkProps) => (
-  <NavLink to={href} {...rest} />
+  <NavLink
+    to={href}
+    {...rest}
+    {...(href.endsWith("/inbox")
+      ? hint("inbox")
+      : href.endsWith("/my-work")
+        ? hint("mine")
+        : {})}
+  />
 );
 const exactLink = ({ href, "aria-current": _, ...rest }: RowLinkProps) => (
   <NavLink to={href} end {...rest} />

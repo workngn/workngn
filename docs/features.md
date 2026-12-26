@@ -467,8 +467,13 @@ The two never share keys. Everything outside these two uses works with no AI con
 - **Notifications (F7.6):** follow section 5. Clicking one opens the exact message, ticket or question. The app shows them itself, so the browser is never asked. The number on its icon is the one of the inbox. Whoever loses a channel or signs out loses all notifications on the screen at once.
 - **Background (F7.7):** closing the window keeps runs going, and an icon shows their status. Quitting during a run asks first.
   - Some Linux desktops have no place for such an icon. There, the first closing asks whether Workngn should keep running, and says that opening it again brings the window back. Where even that can't work, closing the window quits the app.
-- **Shortcuts (F7.8):** Cmd/Ctrl+K jumps to any channel, person, project or ticket. Links to the workspace can open in the app.
-  - It works on every page, in the browser and in the app. "Jump to…" at the top of the menu opens the same window, also on a phone. On a Mac it is only Cmd+K, because Ctrl+K deletes the rest of a line there.
+- **Shortcuts (F7.8):** ? opens a window with the shortcuts, and so does "Keyboard shortcuts" in the menu of one's own account. The [guide](guides/keyboard.md) has every key. Links to the workspace can open in the app.
+  - G then I leads to the inbox, G then M to "My work", and / to the search. Alt+Shift+Down and Alt+Shift+Up go to the next and the previous conversation with something unread, and into its box to write in. Escape marks the open one as read, if nothing is written and no window, panel or list was open.
+  - C makes a ticket in the open project. In an open ticket, A, S and P lead to the assignee, the status and the priority, L opens the labels, and I takes the ticket. They do what the buttons do, with the same rights and questions.
+  - Letters follow the character that was typed, so they also work on a French or German keyboard. They do nothing while somebody writes or picks a word, while a window or a list is open, or with Cmd, Ctrl or Alt.
+  - The window can switch off single keys on this device, Escape for reading too. The hints on buttons then don't name them any more.
+  - Cmd+K on a Mac and Ctrl+K elsewhere jump to any channel, person, project or ticket.
+  - "Jump to…" works on every page, in the browser and in the app. The button at the top of the menu opens the same window, also on a phone. On a Mac it is only Cmd+K, because Ctrl+K deletes the rest of a line there.
   - Before anyone types, it shows up to 8 places used last, without the open one. The browser keeps only their IDs, and signing out forgets them.
   - It finds names by any part of a word, without accents, and tickets like the search does. A ticket's number, such as APP-12, comes first. It only finds what the person can see.
   - Choosing a person opens the conversation with them. The others see it after its first message, as always.

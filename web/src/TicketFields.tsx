@@ -21,10 +21,12 @@ import {
   SendButton,
 } from "./design";
 import { FormattedText } from "./FormattedText";
+import { onFocusLost } from "./focus";
 import type { Live } from "./live";
 import { Meanwhile } from "./Meanwhile";
 import type { MemberList, Members } from "./members";
 import { useSaveFeedback } from "./SaveFeedback";
+import { hint } from "./shortcuts";
 import { showHidden } from "./showHidden";
 import { canStart } from "./starts";
 import {
@@ -67,6 +69,8 @@ type Latest = {
  */
 function Choice(props: {
   label: string;
+  shortcut: "assignee" | "status" | "priority";
+  self?: { value: string; word: string };
   hint?: string;
   inList?: boolean;
   value: string;
@@ -159,11 +163,19 @@ function Choice(props: {
     if (document.activeElement === document.body) field.current?.focus();
   }
 
-  const { suggested } = props;
+  // The button goes once the ticket has this person.
+  const toField = useCallback(
+    (button: HTMLButtonElement | null) =>
+      onFocusLost(button, () => field.current?.focus()),
+    [],
+  );
+
+  const { suggested, self } = props;
   return (
     <div>
       <ChoiceField
         ref={field}
+        {...(!props.inList && hint(props.shortcut))}
         label={props.label}
         hint={props.hint}
         value={chosen ?? props.value}
@@ -196,6 +208,18 @@ function Choice(props: {
       <p className="w-hidden-text" role="status">
         {news}
       </p>
+      {self && !retry && (
+        <Buttons>
+          <Button
+            {...hint("take")}
+            ref={toField}
+            aria-disabled={chosen !== undefined}
+            onClick={() => takeSuggested(self)}
+          >
+            Assign to me
+          </Button>
+        </Buttons>
+      )}
       {suggested && !retry && (
         <Buttons>
           <Button
@@ -229,6 +253,7 @@ type ChoicesProps = {
   | { inList: true; agentLink: ReactNode }
   | {
       inList?: false;
+      accountId: string;
       /** Those that this person may use. */
       agents: Agent[];
       /** The one of them that this person wants suggested first. */
@@ -258,6 +283,9 @@ export function TicketChoices(props: ChoicesProps) {
     [live, reload],
   );
   const people = result?.ok ? result.members : [];
+  const self = props.inList
+    ? undefined
+    : people.find((one) => one.id === props.accountId);
   const personNote = personNotes(people);
   const agentNote = agentNotes(agents);
   const { assignee } = ticket;
@@ -286,6 +314,7 @@ export function TicketChoices(props: ChoicesProps) {
           <Choice
             inList={props.inList}
             label="Status"
+            shortcut="status"
             read={(one) => one.status}
             latest={latest}
             value={ticket.status}
@@ -298,6 +327,7 @@ export function TicketChoices(props: ChoicesProps) {
         <Choice
           inList={props.inList}
           label="Priority"
+          shortcut="priority"
           read={(one) => one.priority}
           latest={latest}
           value={ticket.priority}
@@ -310,6 +340,15 @@ export function TicketChoices(props: ChoicesProps) {
           <Choice
             inList={props.inList}
             label="Assignee"
+            shortcut="assignee"
+            self={
+              self && self.id !== assignee?.id
+                ? {
+                    value: choiceOf({ kind: "person", id: self.id }),
+                    word: self.name,
+                  }
+                : undefined
+            }
             read={(one) => (one.assignee ? choiceOf(one.assignee) : "")}
             latest={latest}
             hint={

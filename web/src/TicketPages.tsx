@@ -53,6 +53,7 @@ import type { Project, ProjectList } from "./projects";
 import { type Owner, remembered } from "./remembered";
 import { placeOfRun } from "./runWords";
 import { TicketQuestion, useTicketQuestion } from "./StartQuestion";
+import { hint } from "./shortcuts";
 import { ThreadMessages } from "./Thread";
 import { ThreadAnswersContext } from "./ThreadAnswers";
 import {
@@ -505,7 +506,12 @@ function NewTicket(props: CreateProps) {
       {open ? (
         <CreateTicket {...props} onClose={() => show(false)} />
       ) : (
-        <Button kind="main" aria-expanded={false} onClick={() => show(true)}>
+        <Button
+          kind="main"
+          {...hint("create")}
+          aria-expanded={false}
+          onClick={() => show(true)}
+        >
           Create ticket
         </Button>
       )}
@@ -543,6 +549,7 @@ function CreateTicket(props: CreateProps & { onClose: () => void }) {
     <form onSubmit={submit}>
       <h3>Create a ticket</h3>
       <Field
+        data-shortcut="create" // the button is gone while this is open
         label="Title"
         value={draft.title}
         onChange={(event) => forms.edit(id, "title", event.target.value)}
@@ -862,6 +869,7 @@ export function OpenTicket(props: OpenProps) {
                   </>
                 ) : (
                   <TicketChoices
+                    accountId={rest.accountId}
                     question={
                       asked && (
                         <TicketQuestion
