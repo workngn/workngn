@@ -1,6 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import { failure, hasTexts, limit } from "./replies";
+import { failure, hasTexts, isProblem, limit } from "./replies";
 
 export type Project = components["schemas"]["Project"];
 type NewProject = components["schemas"]["NewProject"];
@@ -25,13 +25,18 @@ export function createProjects(
   const tries = new Map<string, NewProject[]>(); // to create a project, by its ID
 
   /** Changes only the fields that are given. */
-  const change = (projectId: string, changes: ProjectChanges) =>
+  const change = (
+    projectId: string,
+    changes: ProjectChanges,
+    onPrefixTaken?: () => void,
+  ) =>
     projectFrom(
       client.PATCH(`${all}/{projectId}`, {
         params: { path: { workspaceId, projectId } },
         body: changes,
         ...limit(),
       }),
+      onPrefixTaken,
     );
 
   return {
@@ -51,13 +56,17 @@ export function createProjects(
       }
     },
     /** Creates a project. Trying again with the same ID never creates a second one. */
-    async create(project: NewProject): Promise<ProjectResult> {
+    async create(
+      project: NewProject,
+      onPrefixTaken?: () => void,
+    ): Promise<ProjectResult> {
       const result = await projectFrom(
         client.POST(all, {
           params: { path: { workspaceId } },
           body: project,
           ...limit(),
         }),
+        onPrefixTaken,
       );
       const earlier = tries.get(project.id) ?? [];
       tries.set(project.id, [...earlier, project]);
@@ -71,7 +80,7 @@ export function createProjects(
       if (isSaved(project) || !earlier.some(isSaved)) return result;
       const { name, prefix } = project;
       const from = { nameFrom: saved.name, prefixFrom: saved.prefix };
-      return change(saved.id, { name, prefix, ...from });
+      return change(saved.id, { name, prefix, ...from }, onPrefixTaken);
     },
     change,
   };
@@ -92,9 +101,11 @@ function sorted(list: Project[]): Project[] {
 
 async function projectFrom(
   request: Promise<{ data?: unknown; error?: unknown }>,
+  onPrefixTaken?: () => void,
 ): Promise<ProjectResult> {
   try {
     const { data, error } = await request;
+    if (isProblem(error) && error.code === "prefix_taken") onPrefixTaken?.();
     return isProject(data) ? { ok: true, project: data } : failure(error);
   } catch {
     return failure();

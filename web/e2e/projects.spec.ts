@@ -3,6 +3,7 @@ import { startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { signIn, signOut } from "./signing";
+import { openForm, title } from "./ticketing";
 
 const sidebar = (person: Person) =>
   person.page.getByRole("navigation", { name: "Projects" });
@@ -126,6 +127,8 @@ test("Ana creates a project with only the keyboard", async ({ open }) => {
   await expect(ana.page.getByLabel("Name")).toBeFocused();
   await keyboard.type("Web app");
   await keyboard.press("Tab");
+  await expect(ana.page.getByLabel("Prefix")).toHaveValue("WA");
+  await keyboard.press("ControlOrMeta+a");
   await keyboard.type("app");
   await keyboard.press("Tab");
   await expect(ana.page.getByLabel("Home channel")).toBeFocused();
@@ -134,6 +137,9 @@ test("Ana creates a project with only the keyboard", async ({ open }) => {
   await expect(ana.button("Create project")).toBeFocused();
   await keyboard.press("Enter");
   await expect(ana.heading("Web app")).toBeVisible();
+  await expect(
+    sidebar(ana).getByRole("link", { name: "APP Web app" }),
+  ).toBeVisible();
 });
 
 test("the projects fit on a phone, also with long names", async ({ open }) => {
@@ -460,4 +466,102 @@ test("a changed name that isn't saved waits for Bo while Ana uses the browser", 
   await look();
   await expect(bo.button("Continue as Ana")).toBeVisible();
   await expect(unsent).toHaveCount(0);
+});
+
+test("Ana starts a workspace, project, channel and first ticket", async ({
+  open,
+}) => {
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  const { page } = ana;
+  await sidebar(ana).getByRole("link", { name: "All projects" }).click();
+  await expect(ana.heading("No projects yet")).toBeVisible();
+  await ana.button("Create project").click();
+  await expect(ana.heading("No projects yet")).toHaveCount(0);
+  const name = page.getByLabel("Name", { exact: true });
+  const prefix = page.getByLabel("Prefix");
+  await name.fill("Checkout");
+  await expect(prefix).toHaveValue("CHE");
+  await name.fill("Online shop");
+  await expect(prefix).toHaveValue("OS");
+  const home = page.getByLabel("Home channel");
+  await expect(home).toHaveAccessibleDescription(
+    /home channel can't change later/,
+  );
+  await expect(home.locator("option").last()).toHaveText("New channel");
+  await home.selectOption("New channel");
+  const channel = page.getByLabel("Channel name");
+  await expect(channel).toHaveValue("online-shop");
+  await expect(page.getByLabel("Who can see it")).toHaveValue("public");
+  await channel.fill("general");
+  await ana.button("Create project").click();
+  await expect(channel).toHaveAccessibleDescription(
+    /Another channel has that name/,
+  );
+  await expect(sidebar(ana).getByRole("link")).toHaveText(["All projects"]);
+  await channel.fill("shop");
+  await ana.button("Create project").click();
+  await expect(ana.heading("Online shop")).toBeVisible();
+  await expect(
+    page.getByRole("navigation").getByRole("link", { name: /^# shop\b/ }),
+  ).toBeVisible();
+  await openForm(ana);
+  await title(ana).fill("Add a cart");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Add a cart")).toBeVisible();
+  await expect(main(ana)).toContainText("OS-1");
+});
+
+test("a refused prefix keeps the new private channel, even after lost answers", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await createProject(ana, "Web app", "APP");
+  await expect(ana.heading("Web app")).toBeVisible();
+  const { page } = ana;
+  await sidebar(ana).getByRole("link", { name: "All projects" }).click();
+  await ana.button("Create project").click();
+  const name = page.getByLabel("Name", { exact: true });
+  const prefix = page.getByLabel("Prefix");
+  await name.fill("Apple");
+  await expect(prefix).toHaveValue("");
+  await name.fill("Shop");
+  await expect(prefix).toHaveValue("SHO");
+  await prefix.clear();
+  await name.fill("Online shop");
+  await expect(prefix).toHaveValue("");
+  await prefix.fill("APP");
+  await name.fill("Shop");
+  await expect(prefix).toHaveValue("APP");
+  const home = page.getByLabel("Home channel");
+  await home.selectOption("New channel");
+  await page.getByLabel("Who can see it").selectOption("private");
+  const loseFirst = async (route: Route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+    await route.abort();
+  };
+  await page.route("**/channels", loseFirst);
+  await ana.button("Create project").click();
+  await expect(page.getByRole("alert")).toContainText("can't be reached");
+  await page.unroute("**/channels", loseFirst);
+  await ana.button("Create project").click();
+  await expect(prefix).toHaveAccessibleDescription(/This prefix can't be used/);
+  await expect(name).toHaveValue("Shop");
+  await expect(prefix).toHaveValue("APP");
+  await expect(home.locator("option:checked")).toHaveText("# shop (private)");
+  await prefix.fill("SHP");
+  await page.route("**/projects", loseFirst);
+  await ana.button("Create project").click();
+  await expect(page.getByRole("alert")).toContainText("can't be reached");
+  await page.unroute("**/projects", loseFirst);
+  await ana.button("Create project").click();
+  await expect(ana.heading("Shop")).toBeVisible();
+  await expect(
+    page.getByRole("navigation").getByRole("link", { name: /^# shop\b/ }),
+  ).toHaveCount(1);
+  await expect(
+    sidebar(ana).getByRole("link", { name: "SHP Shop" }),
+  ).toHaveCount(1);
 });

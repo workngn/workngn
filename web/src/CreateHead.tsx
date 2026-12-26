@@ -4,6 +4,7 @@ import { Button } from "./design";
 
 type Props = {
   title: string;
+  closed?: ReactNode;
   /** Such as "Create channel". */
   button: string;
   /** Changes when something else on the page asks for the form, such as "New message" in the menu. */
@@ -13,7 +14,7 @@ type Props = {
 };
 
 /** The top of a page: its title, and one button that opens the form to create something. */
-export function CreateHead({ title, button, wanted, children }: Props) {
+export function CreateHead({ title, button, wanted, closed, children }: Props) {
   const [open, setOpen] = useState(wanted !== undefined);
   // Once it was open, the form only hides. What somebody typed is still there the next time.
   const [used, setUsed] = useState(open);
@@ -46,6 +47,7 @@ export function CreateHead({ title, button, wanted, children }: Props) {
           </Button>
         )}
       </div>
+      {!open && closed}
       {children && used && (
         <div hidden={!open}>{children(() => show(false))}</div>
       )}

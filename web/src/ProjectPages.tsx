@@ -32,16 +32,24 @@ import type { Live } from "./live";
 import { Meanwhile } from "./Meanwhile";
 import type { Members } from "./members";
 import { newId } from "./messages";
+import {
+  type CreateChannel,
+  channelNameHint,
+  useChannelRequest,
+  useChannelVisibility,
+} from "./NewChannel";
 import { CantShow, Loading } from "./NotLoaded";
-import { nameProblem } from "./nameProblem";
+import { channelNameProblem, nameProblem } from "./nameProblem";
 import type { NewTickets } from "./newTickets";
 import type { ChannelPeopleApi } from "./people";
 import type { ProjectChanges, Typed } from "./projectChanges";
+import { projectPrefix } from "./projectPrefix";
 import type { Project, ProjectList, Projects } from "./projects";
 import { RowLink } from "./RowLink";
 import { ProjectLabels } from "./TicketLabels";
 import { ProjectTickets } from "./TicketPages";
 import type { Tickets } from "./tickets";
+import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
 import { ViewSwitch } from "./ViewSwitch";
 import "./projects.css";
@@ -66,7 +74,12 @@ function projectProblems({ name = "", prefix = "" }: Typed) {
   return { nameError, prefixError, invalid: !!(nameError || prefixError) };
 }
 
-export function AllProjects(props: Props) {
+type ListProps = Props & {
+  createChannel: CreateChannel;
+  onChannelSaved: (channel: Channel) => void;
+};
+
+export function AllProjects(props: ListProps) {
   const { base, channels, result } = props;
   const projects = result?.ok ? result.projects : [];
   const archived = projects.filter((one) => homeOf(one, channels)?.archived);
@@ -74,22 +87,30 @@ export function AllProjects(props: Props) {
   return (
     <div className="projects stack">
       <title>All projects – Workngn</title>
-      <CreateHead title="All projects" button="Create project">
+      <CreateHead
+        title="All projects"
+        button="Create project"
+        closed={
+          result?.ok &&
+          projects.length === 0 && (
+            <EmptyState
+              title="No projects yet"
+              align="left"
+              picture={<Scene name="empty-board" size="small" />}
+            >
+              A project holds your team’s tickets. Everyone can create one, but
+              you need a channel where your team talks about the tickets.
+            </EmptyState>
+          )
+        }
+      >
         {result?.ok
-          ? (close) => <CreateProject {...props} onCancel={close} />
+          ? (close) => (
+              <CreateProject {...props} projects={projects} onCancel={close} />
+            )
           : undefined}
       </CreateHead>
       <LoadProblem result={result} />
-      {result?.ok && projects.length === 0 && (
-        <EmptyState
-          title="No projects yet"
-          align="left"
-          picture={<Scene name="empty-board" size="small" />}
-        >
-          A project holds your team’s tickets. Everyone can create one, but you
-          need a channel where your team talks about the tickets.
-        </EmptyState>
-      )}
       {active.length > 0 && (
         <ProjectRows base={base} channels={channels} projects={active} />
       )}
@@ -130,35 +151,77 @@ function ProjectRows({ base, channels, projects }: RowsProps) {
   );
 }
 
-function CreateProject(props: Props & { onCancel: () => void }) {
-  const { base, channels, api, onSaved, onCancel } = props;
+function CreateProject(
+  props: ListProps & { projects: Project[]; onCancel: () => void },
+) {
+  const { base, channels, api, onSaved, onCancel, projects } = props;
   const navigate = useNavigate();
+  const here = useOpen();
   const active = channels.filter((channel) => !channel.archived);
   const [typed, setTyped] = useState<Typed>({});
-  const { nameError, prefixError, invalid } = projectProblems(typed);
   const [picked, setPicked] = useState("");
-  // The home can't change later. So if the channel is archived in the meantime, ask again.
-  const home = active.some((channel) => channel.id === picked) ? picked : "";
-  // Trying again after a lost answer uses the same ID. Another home makes it another project.
-  const last = useRef({ id: "", home: "" });
-  const { busy, problem, submit } = useSubmit(
-    (text) => {
-      if (last.current.home !== home) last.current = { id: newId(), home };
-      return api.create({
-        id: last.current.id,
-        name: text("name"),
-        prefix: text("prefix"),
-        homeChannelId: home,
-      });
+  const creating = picked === "new";
+  // The home can't change later. If the channel is archived in the meantime, ask again.
+  const home =
+    creating || active.some((channel) => channel.id === picked) ? picked : "";
+  const [channelName, setChannelName] = useState<string>();
+  const name = typed.name ?? "";
+  const suggested = name
+    .trim()
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "-");
+  const channel = channelName ?? suggested;
+  const channelError = creating ? channelNameProblem(channel) : undefined;
+  const createChannel = useChannelRequest(props.createChannel);
+  // A live update can show our own project before its answer arrives.
+  const [last, setLast] = useState({ id: "", home: "" });
+  const prefix =
+    typed.prefix ??
+    projectPrefix(
+      name,
+      projects.filter((one) => one.id !== last.id),
+    );
+  const { nameError, prefixError, invalid } = projectProblems({ name, prefix });
+  const [field, setField] = useState<"channel" | "prefix" | undefined>();
+  const { busy, problem, submit, forget } = useSubmit(
+    async (text) => {
+      setField(undefined);
+      let homeChannelId = home;
+      if (creating) {
+        const result = await createChannel(text("channel"), text("who"));
+        if (!result.ok) {
+          setField("channel");
+          return result;
+        }
+        if (!here.current) return { ok: false as const, message: "" };
+        homeChannelId = result.channel.id;
+        props.onChannelSaved(result.channel);
+        setPicked(homeChannelId);
+      }
+      // Trying again after a lost answer uses the same ID for the same home.
+      const id = last.home === homeChannelId ? last.id : newId();
+      setLast({ id, home: homeChannelId });
+      return api.create(
+        {
+          id,
+          name: text("name"),
+          prefix: text("prefix"),
+          homeChannelId,
+        },
+        () => setField("prefix"),
+      );
     },
     ({ project }) => {
       onSaved(project);
       navigate(`${base}/p/${project.id}`);
     },
   );
+  const visibility = useChannelVisibility(busy);
   return (
     <form
-      onSubmit={(event) => (invalid ? event.preventDefault() : submit(event))}
+      onSubmit={(event) =>
+        invalid || channelError ? event.preventDefault() : submit(event)
+      }
     >
       <h2>Create a project</h2>
       <Field
@@ -173,8 +236,12 @@ function CreateProject(props: Props & { onCancel: () => void }) {
         label="Prefix"
         name="prefix"
         hint={prefixHint}
-        problem={prefixError}
-        onChange={(event) => setTyped({ ...typed, prefix: event.target.value })}
+        value={prefix}
+        problem={prefixError ?? (field === "prefix" ? problem : undefined)}
+        onChange={(event) => {
+          if (field === "prefix") forget();
+          setTyped({ ...typed, prefix: event.target.value });
+        }}
         autoComplete="off"
         required
       />
@@ -182,7 +249,11 @@ function CreateProject(props: Props & { onCancel: () => void }) {
         label="Home channel"
         hint="Everyone who can see this channel can see the project. Each ticket you create on the board starts a conversation in the home channel. The home channel can't change later."
         value={home}
-        onChange={(event) => setPicked(event.target.value)}
+        disabled={busy}
+        onChange={(event) => {
+          if (field === "channel") forget();
+          setPicked(event.target.value);
+        }}
         required
       >
         <option value="" disabled>
@@ -194,10 +265,36 @@ function CreateProject(props: Props & { onCancel: () => void }) {
             {channel.private && " (private)"}
           </option>
         ))}
+        <option value="new">New channel</option>
       </ChoiceField>
-      {problem && <Note kind="problem">{problem}</Note>}
+      {creating && (
+        <>
+          <Field
+            label="Channel name"
+            name="channel"
+            hint={channelNameHint}
+            value={channel}
+            readOnly={busy}
+            problem={
+              channelError ?? (field === "channel" ? problem : undefined)
+            }
+            onChange={(event) => {
+              forget();
+              setChannelName(event.target.value);
+            }}
+            autoComplete="off"
+            required
+          />
+          {visibility}
+        </>
+      )}
+      {!field && problem && <Note kind="problem">{problem}</Note>}
       <Buttons>
-        <Button type="submit" kind="main" aria-disabled={busy || invalid}>
+        <Button
+          type="submit"
+          kind="main"
+          aria-disabled={busy || invalid || !!channelError}
+        >
           Create project
         </Button>
         <Button onClick={onCancel}>Cancel</Button>
