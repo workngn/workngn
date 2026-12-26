@@ -107,10 +107,9 @@ func startLocal(ctx context.Context, at keyplaces.Place, programs string, may fu
 		}
 		return serveOn(ctx, place.Listener, settings, func(people *accounts.Service) (err error) {
 			if app != nil {
-				err = app.serve(ctx, people, place.Address())
-			} else {
-				err = announce(ctx, people, place.Listener, settings, out)
+				return app.serve(ctx, people, place)
 			}
+			err = announce(ctx, people, place.Listener, settings, out)
 			if err == nil {
 				place.Serves(true)
 				context.AfterFunc(ctx, func() { place.Serves(false) })

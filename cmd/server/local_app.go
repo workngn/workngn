@@ -39,8 +39,10 @@ type localApp struct {
 	signIns chan string // names. Empty if somebody has an account already
 	stops   sync.Once
 
-	mu  sync.Mutex
-	out io.Writer // nil after the last line
+	mu    sync.Mutex
+	out   io.Writer    // nil after the last line
+	place *local.Place // whose page answers. nil before that
+	gone  bool         // the page goes away, so no other start may be sent to it
 }
 
 // localForApp is onThisComputer for the app. Its last line says why it ended, or where another one runs.
@@ -66,6 +68,10 @@ func (a *localApp) run(ctx context.Context, work func(context.Context) error) er
 		a.last("running", fields{"address": runs.Address})
 		return nil
 	}
+	// The page may still be open. The other calls of stopping run beside this, and would often come too late.
+	if ctx.Err() != nil || a.opened() {
+		a.stopping()
+	}
 	reason, text := "stopped", "Workngn was stopped. Everything is saved."
 	if err != nil {
 		reason, text = reasonOf(err), sentence(err)
@@ -74,9 +80,34 @@ func (a *localApp) run(ctx context.Context, work func(context.Context) error) er
 	return err
 }
 
-// stopping says once that the page is going away. After the last line, it does nothing.
+// stopping says once that the page is going away. Before that, it makes sure that a new start waits, and isn't sent to
+// this page. Whoever calls it later waits until that is done. After the last line, it says nothing.
 func (a *localApp) stopping() {
-	a.stops.Do(func() { a.tell("stopping", nil) })
+	a.stops.Do(func() {
+		a.mu.Lock()
+		a.gone = true
+		if a.place != nil {
+			a.place.Serves(false)
+		}
+		a.mu.Unlock()
+		a.tell("stopping", nil)
+	})
+}
+
+// opens notes that the page of this place answers, if it isn't going away already.
+func (a *localApp) opens(place *local.Place) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.place = place
+	if !a.gone {
+		place.Serves(true)
+	}
+}
+
+func (a *localApp) opened() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.place != nil
 }
 
 func (a *localApp) tell(kind string, message fields) {
@@ -152,11 +183,13 @@ func (a *localApp) updates(ctx context.Context, address string) {
 }
 
 // serve says that the page answers, and then answers the app until ctx ends. The setup code is told to nobody.
-func (a *localApp) serve(ctx context.Context, people *accounts.Service, address string) error {
+func (a *localApp) serve(ctx context.Context, people *accounts.Service, place *local.Place) error {
+	address := place.Address()
 	account, err := people.StartHere(ctx)
 	if err != nil {
 		return err
 	}
+	a.opens(place) // first, because the app can start another one as soon as it hears this
 	a.tell("ready", fields{"address": address, "account": account})
 	// It also ends if the database crashes. Then the port is free at once, but a request that hangs holds up the last
 	// line for some seconds. Until the app knows, its page would go on asking whoever takes the port.
