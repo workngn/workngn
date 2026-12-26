@@ -14,11 +14,13 @@ How to run Workngn for your team on a computer of your own. Everything is in one
 **The newest version is [VERSION](/download/).** It's early, so [keep a backup](/docs/backup/) of important data.
 :::
 
-**Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop: installing, `https` with Caddy, email, a backup, restoring it, an upgrade and the way back. The Linux servers ran inside Docker. All of it but `https` and email also worked on 2026-12-26 with only the small file `compose.yaml` of a trial build, on a Mac. **Not tried yet:** a real address with a public certificate, and Linux on x86-64.
+**Tried on 2026-12-25,** on Linux (Debian 13 and Ubuntu 24.04, on ARM) and on a Mac with Docker Desktop: installing, `https` with Caddy, email, a backup, restoring it, an upgrade and the way back. The Linux servers ran inside Docker. All of it but `https` and email also worked on 2026-12-26 with only the small file `compose.yaml` of a trial build, on a Mac. On 2026-12-26, all of it also worked on Ubuntu 24.04 on x86-64, at GitHub. **Not tried yet:** a real address with a public certificate.
 
 ## What you need
 
 A computer with [Docker](https://docs.docker.com/engine/install/) and its Compose plugin, in a current version. On Linux, put `sudo` in front of each `docker` command if your account needs it.
+
+**On a server that you rent,** 2 GB of memory are enough, also to build Workngn from the code. Before step 4, let your address lead to the server, with an A record at the company where you have the domain. In the server's firewall, open the ports 22 (for you), 80 and 443. Leave 8080 closed: Workngn answers there only on the server itself.
 
 ## Install
 
