@@ -76,6 +76,22 @@ test("a field without a problem is not marked as wrong", () => {
   expect(html).not.toContain("aria-describedby");
 });
 
+test("nothing corrects what somebody types to find something", () => {
+  const off = [
+    'autoCorrect="off"',
+    'autoCapitalize="off"',
+    'spellCheck="false"',
+  ];
+  const people = { people: [], chosen: [], onChange: () => {} };
+  for (const html of [
+    draw(make(Field, { label: "Search", type: "search" })),
+    draw(make(PeopleChoice, { label: "Write to", ...people })),
+  ])
+    for (const one of off) expect(html).toContain(one);
+  // Elsewhere the correction stays as the computer has it.
+  expect(draw(make(Field, { label: "Title" }))).not.toMatch(/correct|spell/i);
+});
+
 test("each state of a run has its own word and its own shape", () => {
   const states = Object.keys(runStates) as RunStateName[];
   const shapes = states.map((state) => {
