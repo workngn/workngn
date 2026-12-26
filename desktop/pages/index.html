@@ -261,6 +261,46 @@
           <p class="w-field-hint" id="v-hint">The app asks workngn.ai, not your team's server, and gets a new version from GitHub. Like every website that you open, both then see this computer's internet address.</p>
         </div>
       </section>
+      <form id="service" novalidate hidden>
+        <h1 tabindex="-1">Choose the AI service for OpenCode</h1>
+        <p>Agents with OpenCode ask it for each step of their work. It can be a program on this computer that runs an AI model.</p>
+        <div class="w-field">
+          <label class="w-field-label" for="v-address">Address</label>
+          <input class="w-field-input" id="v-address" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="v-address-hint v-problem" />
+          <p class="w-field-hint" id="v-address-hint">For example http://127.0.0.1:11434/v1. The address stays on this computer.</p>
+        </div>
+        <div class="w-field">
+          <label class="w-field-label" for="v-model">Model</label>
+          <input class="w-field-input" id="v-model" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="v-model-hint v-problem" />
+          <p class="w-field-hint" id="v-model-hint">The name that this program uses for the model.</p>
+        </div>
+        <p class="w-field-problem" id="v-problem" role="alert"></p>
+        <div class="w-buttons">
+          <button class="w-button" id="v-back" type="button">Cancel</button>
+          <button class="w-button w-button-main" type="submit">Continue</button>
+        </div>
+      </form>
+      <section id="trust" hidden>
+        <h1 tabindex="-1">Use this AI service for OpenCode?</h1>
+        <div class="w-card facts">
+          <p class="w-fact"><span class="w-fact-name">Address</span><span class="path" id="t-address" dir="ltr"></span></p>
+          <p class="w-fact"><span class="w-fact-name">Model</span><span class="path" id="t-model" dir="ltr"></span></p>
+        </div>
+        <p id="t-silent"><strong>Nothing answers at this address right now.</strong> You can still save it, and start the program later.</p>
+        <ul id="t-risks"></ul>
+        <div class="w-buttons">
+          <button class="w-button" id="t-no" type="button">Back</button>
+          <button class="w-button w-button-main" id="t-yes" type="button">Save AI service</button>
+        </div>
+      </section>
+      <section id="unservice" hidden>
+        <h1 tabindex="-1">Remove the AI service?</h1>
+        <p>Agents can't start with OpenCode on this computer until you choose one again. A run that already works goes on.</p>
+        <div class="w-buttons">
+          <button class="w-button" id="n-yes" type="button">Remove AI service</button>
+          <button class="w-button w-button-main" id="n-no" type="button">Keep AI service</button>
+        </div>
+      </section>
       <section id="quit" hidden>
         <h1 tabindex="-1" id="x-title"></h1>
         <p id="x-text" role="status"></p>

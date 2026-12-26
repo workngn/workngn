@@ -622,3 +622,114 @@ test("a page can't send, ask for or delete a key, and closing the app sends none
   );
   assert.deepEqual(keySteps(), ["[key --app]"]);
 });
+
+/** The same for the AI service of OpenCode. */
+const service = (person, openCode, script = "", question = {}) =>
+  begin(
+    {
+      connected: true,
+      workspace: `Service ${person}`,
+      run: [{ kind: "online" }, "stay"],
+      check: [
+        {
+          kind: "tools",
+          git: "ready",
+          claude: "ready",
+          version: "2.1.358",
+          key: "unsupported",
+          openCode,
+        },
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      opencode: [
+        { kind: "service", address: "", model: "" },
+        "hear",
+        { kind: "serviceAgain", text: "Not here." },
+        "hear",
+        {
+          kind: "serviceQuestion",
+          address: "http://127.0.0.1:11434/v1",
+          model: "coder",
+          answers: false,
+          risks: ["It reads everything."],
+          ...question,
+        },
+        "answer",
+        { kind: "ended", reason: "done", text: "Done." },
+      ],
+      "opencode --delete": [{ kind: "ended", reason: "done", text: "Done." }],
+    },
+    `await pause(500); await ask("connect"); ${script}`,
+  );
+const notChosen = { state: "none", address: "", model: "" };
+const chosenService = {
+  state: "chosen",
+  address: "http://127.0.0.1:11434/v1",
+  model: "coder",
+};
+const typed = (address) =>
+  JSON.stringify({ kind: "service", service: { address, model: "coder" } });
+const both = [typed("http://example.com"), typed("http://localhost:11434/v1")];
+const serviceSteps = () =>
+  log().filter((line) => /opencode|service|answer/.test(line));
+
+test("an AI service for OpenCode is saved after a wrong address and a yes", async () => {
+  for (const now of [notChosen, chosenService]) {
+    await service("save", now);
+    await until("the third check", () => checks() === 3);
+    assert.deepEqual(serviceSteps(), [
+      "[opencode --app]",
+      ...both,
+      '{"kind":"answer","yes":true}',
+    ]);
+  }
+});
+
+test("removing the AI service asks first", async () => {
+  await service("remove", chosenService);
+  await until("the third check", () => checks() === 3);
+  assert.deepEqual(serviceSteps(), ["[opencode --app --delete]"]);
+});
+
+test("going back from the AI service saves nothing", async () => {
+  await service("cancel", notChosen);
+  await until("the second check", () => checks() === 2);
+  assert.deepEqual(serviceSteps(), ["[opencode --app]"]);
+  await service("no", notChosen);
+  await until("the no", () => log().includes('{"kind":"answer","yes":false}'));
+  await service("leave", notChosen);
+  await until("the end", () => log().includes("stopped in order"));
+  assert.deepEqual(serviceSteps(), ["[opencode --app]", ...both]);
+});
+
+test("an AI service that can't be shown in full can't be chosen", async () => {
+  await service("save", notChosen, "", { risks: ["x".repeat(1001)] });
+  await until("the end", () => log().includes("stopped in order"));
+  assert.deepEqual(serviceSteps(), ["[opencode --app]", ...both]);
+});
+
+test("without OpenCode in the runner, the app offers no AI service", async () => {
+  await service("save");
+  await until("the check", () => checks() === 1);
+  await pause(2000);
+  assert.deepEqual(serviceSteps(), []);
+});
+
+test("a page can't choose or remove an AI service", async () => {
+  const page = await service(
+    "nobody",
+    chosenService,
+    `await pause(4000); const tries = [await ask("own_service"), await ask("own_remove_service")];
+     for (let number = 0; number < 4; number++) {
+       tries.push(await ask("own_typed_service", { number, service: { address: "http://127.0.0.1:1", model: "x" } }));
+       tries.push(await ask("own_save_service", { number, yes: true }));
+     }
+     tries.push(await ask("connect")); tell("/tries", tries);`,
+  );
+  const tries = await page.told("/tries");
+  for (const result of tries.slice(0, -1))
+    assert.match(result, /^refused: .*not allowed/);
+  assert.match(tries.at(-1), /^refused: /);
+  assert.deepEqual(serviceSteps(), ["[opencode --app]"]); // still open
+  assert.ok(!log().includes('{"kind":"stop"}'));
+});

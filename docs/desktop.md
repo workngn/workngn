@@ -21,6 +21,7 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/folders.rs` | The folders for agents, the rules for each of them, and the limits for all. The runner checks and saves them |
 | `src/setup.rs` | Whether Git and Claude Code are there |
 | `src/key.rs` | Takes the person's API key from the field to the runner, and has it deleted |
+| `src/service.rs` | Which AI service answers OpenCode, and with which model. The runner checks and saves it |
 | `src/saving.rs`, `src/picker.rs` | Ask where to save a file, and which folder to use |
 | `src/notices.rs` | Notifications: short, plain and at most five in a minute |
 | `src/bar.rs` | The icon in the menu bar, and the question before quitting |
@@ -79,6 +80,7 @@ The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 - **The question about a folder shows everything:** project, workspace, server, the whole path, the folder until now, who else can use an agent on this computer, and that the project's own scripts can run with the person's rights. Never cut a path. Let it wrap, and refuse one that is too long to show. Put each part of a path in its own `<bdi>`, because otherwise Hebrew or Arabic names swap places. A yes counts only for the question on the screen, and only after a second.
 - **The question about rules shows every choice in full, and below it what a yes exposes.** The words of the risks come from the runner. The button to save comes after all of them. What can't be shown exactly can't be saved.
 - **The API key goes from its field to the runner and nowhere else.** The field is emptied when the key is sent and when the window shows something else. The key is never in `View`, in an error or in a log, and no button shows it. It counts only for the question on the screen, and only from the app's own window. What the runner says about costs and where the key lies is shown in full, or there is no form. Deleting asks first.
+- **The AI service for OpenCode appears only if the runner can start OpenCode.** The question shows the address as the runner would save it, and all risks in full, or nothing can be saved.
 - **No product logic in Rust.** It belongs in the page, the server or the runner. Everything also works in a browser, except what needs the app by nature.
 - **For a new window,** use `quiet::build` and `quiet::front`, never `show` or `set_focus`. Otherwise tests disturb whoever works at the computer.
 - **No Tauri plugin where a small library is enough.** A plugin can add requests that a page could try. So the shortcut, the notifications and the icon in the menu bar use the system's own parts. The library for updates is Tauri's, but never registered as a plugin.
@@ -94,7 +96,7 @@ You need a Mac (or [Linux](#on-linux) or [Windows](#on-windows)), Go, Rust 1.101
 
 | Command | What it does |
 |---|---|
-| `make desktop-check` | The Rust tests, a build under another name, the attacks on it, connecting, allowing folders, choosing rules and saving an API key with a pretend runner, and updates. About 6 minutes. Only one at a time on a computer, because every copy uses the same test app |
+| `make desktop-check` | The Rust tests, a build under another name, the attacks on it, connecting, allowing folders, choosing rules, saving an API key and choosing an AI service with a pretend runner, and updates. About 6 minutes. Only one at a time on a computer, because every copy uses the same test app |
 | `desktop/build.sh test` | Only the Rust tests |
 | `desktop/build.sh app` | Builds the app into `desktop/target/release/bundle/macos/` |
 | `desktop/build.sh installer` | The same, and packs it into one file in `desktop/target/installer/`. It's for the kind of Mac that builds it: `apple` for Apple's own processors, `intel` for the others |

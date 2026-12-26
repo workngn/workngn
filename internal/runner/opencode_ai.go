@@ -6,9 +6,14 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
+	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
+	"time"
 
+	"workbench/internal/prices"
 	"workbench/internal/runner/apikey"
 	"workbench/internal/runner/opencode"
 )
@@ -65,31 +70,72 @@ func (r *Runner) ShowOpenCodeAI(ctx context.Context) error {
 	return nil
 }
 
-// ChooseOpenCodeAI saves who answers OpenCode, after a yes.
-func (r *Runner) ChooseOpenCodeAI(ctx context.Context, address, model string) error {
-	choice, err := r.openCode(aiService{address, model}).Check()
+// checkOpenCodeAI says how an AI service would be saved, and what a yes to it means. The terminal and the app both use
+// it. A company counts only if its key is on this computer.
+func (r *Runner) checkOpenCodeAI(ctx context.Context, wish aiService) (chosen aiService, company prices.Company, risks []string, err error) {
+	choice, err := r.openCode(wish).Check()
 	if err != nil {
-		return err
+		return aiService{}, "", nil, err
 	}
-	address = choice.Address
-	about := "- Everything that an agent with OpenCode reads goes to this program. It can pass it on, so choose only one that you trust.\n" +
-		"- It gets no key from us, and we count its answers as free.\n"
+	risks = []string{
+		"Everything that an agent with OpenCode reads goes to this program. It can pass it on, so choose only one that you trust.",
+		"It gets no key from us, and we count its answers as free.",
+	}
 	if choice.Company != "" {
 		if _, err := r.keyOf(ctx, choice.Company); err != nil {
-			return err
+			return aiService{}, "", nil, err
 		}
 		name, _, _ := apikey.NameOf(choice.Company)
 		const million = 1_000_000 // tokens
-		about = fmt.Sprintf("- Everything that an agent with OpenCode reads goes to %s.\n"+
-			"- Every run costs money on your key of %s. By our list, a million tokens cost US%s to read and US%s to write.\n- %s\n",
-			name, name, (choice.Price.Input * million).Down(), (choice.Price.Output * million).Down(), openCodeCostRisk)
+		risks = []string{
+			fmt.Sprintf("Everything that an agent with OpenCode reads goes to %s.", name),
+			fmt.Sprintf("Every run costs money on your key of %s. By our list, a million tokens cost US%s to read and US%s to write.",
+				name, (choice.Price.Input * million).Down(), (choice.Price.Output * million).Down()),
+			openCodeCostRisk,
+		}
 	}
-	r.say("Address  %s\nModel    %s\n\n%s- It counts for all projects where you allow OpenCode, from the next run on.\n\n", address, model, about)
+	risks = append(risks, "It counts for all projects where you allow OpenCode, from the next run on.")
+	return aiService{choice.Address, wish.Model}, choice.Company, risks, nil
+}
+
+// answers says if a program listens at the address. Nothing is sent to it. Only for a program on this
+// computer, whose checked address always has a port. A company is never tried.
+func (service aiService) answers(ctx context.Context) bool {
+	at, err := url.Parse(service.Address)
+	if err != nil {
+		return false
+	}
+	conn, err := (&net.Dialer{Timeout: 2 * time.Second}).DialContext(ctx, "tcp", at.Host)
+	if err != nil {
+		return false
+	}
+	conn.Close()
+	return true
+}
+
+// ChooseOpenCodeAI saves who answers OpenCode, after a yes.
+func (r *Runner) ChooseOpenCodeAI(ctx context.Context, address, model string) error {
+	chosen, company, risks, err := r.checkOpenCodeAI(ctx, aiService{address, model})
+	if err != nil {
+		return err
+	}
+	r.say("Address  %s\nModel    %s\n\n- %s\n\n", chosen.Address, chosen.Model, strings.Join(risks, "\n- "))
+	if company == "" && !chosen.answers(ctx) {
+		r.say("Nothing answers at this address right now. You can still save it, and start the program later.\n\n")
+	}
 	if !openWindow(r.in, r.out).isYes(ctx, "Use this AI service for OpenCode?") {
 		r.say("\n")
 		return errors.New("nothing was changed")
 	}
-	text, err := json.Marshal(aiService{address, model})
+	if err := r.saveOpenCodeAI(ctx, chosen); err != nil {
+		return err
+	}
+	r.say("\nSaved. For each project, allow OpenCode with: workbench-runner rules <project> --change\n")
+	return nil
+}
+
+func (r *Runner) saveOpenCodeAI(ctx context.Context, chosen aiService) error {
+	text, err := json.Marshal(chosen)
 	if err != nil {
 		return err
 	}
@@ -98,12 +144,58 @@ func (r *Runner) ChooseOpenCodeAI(ctx context.Context, address, model string) er
 		return err
 	}
 	defer unlock()
-	if err := replaceFile(r.openCodeAIPath(), text); err != nil {
-		return err
+	return replaceFile(r.openCodeAIPath(), text)
+}
+
+// openCodeAIForApp lets the person choose in the app. It checks what they typed as the terminal does, and saves it
+// only after a yes to the question, which shows the checked address and the risks.
+func (r *Runner) openCodeAIForApp(ctx context.Context) error {
+	now, _ := r.openCodeAI() // one that can't be read is chosen anew
+	kind, message := "service", fields{"address": now.Address, "model": now.Model}
+	for {
+		r.app.askingService <- struct{}{}
+		r.tell(kind, message)
+		var wish aiService
+		select {
+		case <-ctx.Done():
+			return ending{"refused", "nothing was changed"}
+		case wish = <-r.app.service:
+		}
+		chosen, company, risks, err := r.checkOpenCodeAI(ctx, aiService{strings.TrimSpace(wish.Address), strings.TrimSpace(wish.Model)})
+		if err != nil {
+			kind, message = "serviceAgain", fields{"text": Sentence(err)}
+			continue
+		}
+		question := fields{"address": chosen.Address, "model": chosen.Model, "risks": risks}
+		if company == "" {
+			question["answers"] = chosen.answers(ctx)
+		}
+		if r.askApp(ctx, "serviceQuestion", question) {
+			if err := r.saveOpenCodeAI(ctx, chosen); err != nil {
+				return err
+			}
+			r.app.but = "Allow OpenCode in the rules of each project where agents may use it."
+			return nil
+		}
+		if ctx.Err() != nil {
+			return ending{"refused", "nothing was changed"}
+		}
+		kind, message = "serviceAgain", fields{"text": ""}
 	}
-	r.say("\nSaved. For each project, allow OpenCode with: workbench-runner rules <project> --change\n" +
-		"If this computer is online, click Check again on the Computers page, so that your workspace knows it.\n")
-	return nil
+}
+
+// openCodeForApp is what the app shows about the choice.
+func (r *Runner) openCodeForApp(ctx context.Context) fields {
+	now, err := r.openCodeAI()
+	state := "chosen"
+	if err != nil {
+		state = "unreadable"
+	} else if now == (aiService{}) {
+		state = "none"
+	} else if !r.hasKeyFor(ctx, now) {
+		state = "noKey"
+	}
+	return fields{"state": state, "address": now.Address, "model": now.Model}
 }
 
 // openCodeAsks is the company that gets what an agent with OpenCode reads, or nothing.
@@ -126,6 +218,10 @@ func (r *Runner) ForgetOpenCodeAI(ctx context.Context) error {
 	if err := os.Remove(r.openCodeAIPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	r.say("Agents can't start with OpenCode on this computer any more. A run that already works goes on.\n")
+	const after = "Agents can't start with OpenCode on this computer any more. A run that already works goes on."
+	r.say("%s\n", after)
+	if r.app != nil {
+		r.app.but = after
+	}
 	return nil
 }

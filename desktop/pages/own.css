@@ -118,6 +118,7 @@ bdi {
   font-weight: var(--w-weight-strong);
 }
 #k-all,
+#t-risks,
 #l-risks {
   margin: 0;
   display: grid;

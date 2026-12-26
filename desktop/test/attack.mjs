@@ -93,6 +93,13 @@ async function attack(other) {
     ask("own_save_key", { number: 1, key: "made-up" }),
     ask("own_delete_key"),
     ask("own_updates", { what: "restart" }),
+    ask("own_service"),
+    ask("own_typed_service", {
+      number: 1,
+      service: { address: "http://127.0.0.1:1/v1", model: "x" },
+    }),
+    ask("own_save_service", { number: 1, yes: true }),
+    ask("own_remove_service"),
     // Everything interesting that Tauri itself brings along
     ask("plugin:app|version"),
     ask("plugin:event|emit", { event: "x", payload: 1 }),
