@@ -9,6 +9,8 @@ export async function startFakeAI() {
   let waiting: Promise<void> | undefined;
   let tokens = 1;
   let text = "OK";
+  let finish: "length" | undefined;
+  let silent = false;
   let refusal = 0;
   let breaks = false;
   const asked: string[] = [];
@@ -29,13 +31,14 @@ export async function startFakeAI() {
         answer(401, { error: { message: `Wrong key: ${key}` } });
       else if (request.url?.endsWith("/v1/models"))
         answer(200, { data: [{ id: "small" }, { id: "only-pictures" }] });
+      else if (silent) response.destroy();
       else if (breaks) {
         response.writeHead(200, { "Content-Length": "1000" });
         response.write('{"choices":[{"mess', () => response.destroy());
       } else if (refusal) answer(refusal, { error: { message: "No" } });
       else if (JSON.parse(body).model === "small")
         answer(200, {
-          choices: [{ message: { content: text } }],
+          choices: [{ message: { content: text }, finish_reason: finish }],
           usage: { prompt_tokens: 9, completion_tokens: tokens },
         });
       else answer(400, { error: { message: "This isn't a chat model" } });
@@ -50,8 +53,13 @@ export async function startFakeAI() {
       tokens = answered;
     },
     /** The next answers say this. */
-    say(answered: string) {
+    say(answered: string, reason?: "length") {
       text = answered;
+      finish = reason;
+    },
+    /** Whether the next questions get no answer at all. */
+    hangUp(now: boolean) {
+      silent = now;
     },
     /** The next questions fail with this status. 0 ends that. */
     refuse(status: number) {

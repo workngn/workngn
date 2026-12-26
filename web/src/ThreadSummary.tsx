@@ -50,20 +50,27 @@ export function useThreadSummary(place: Place): ReactNode {
   const view = useSyncExternalStore(summaries.subscribe, () =>
     summaries.of(threadId),
   );
-  if (!thread || !hasReplies(thread)) return undefined;
-  if (!service && !view.summary && !view.waiting) return undefined;
+  if (!thread) return undefined;
+  const canSend = hasReplies(thread);
+  const isThere = view.summary ?? view.waiting ?? service;
+  // Why there is no summary stays, also if that took away what somebody could ask about.
+  if (!view.problem && !(canSend && isThere)) return undefined;
   const count = countOf(thread);
   return (
     <SummaryBox
       help={help}
       view={view}
       id={threadId}
-      what={{
-        id: threadId,
-        channelId: channel.id,
-        messages: [thread.first, ...thread.messages],
-        count,
-      }}
+      what={
+        canSend
+          ? {
+              id: threadId,
+              channelId: channel.id,
+              messages: [thread.first, ...thread.messages],
+              count,
+            }
+          : undefined
+      }
       words={{
         offer: "Summarize",
         question: (to) =>
@@ -168,6 +175,7 @@ function SummaryBox({ help, view, id, what, words, onJump, quiet }: Props) {
     lostFocus.current = asking;
   }, [asking]);
   const open = summary !== undefined && !view.hidden;
+  const canAsk = service !== undefined && what !== undefined;
 
   // The company may have changed, and this page not have heard of it.
   useEffect(() => {
@@ -219,6 +227,7 @@ function SummaryBox({ help, view, id, what, words, onJump, quiet }: Props) {
           onClick={() => {
             if (waiting || asking) return;
             if (summary) summaries.hide(id, open);
+            else if (problem && !canAsk) summaries.closeProblem(id);
             else start();
           }}
         >
@@ -229,7 +238,9 @@ function SummaryBox({ help, view, id, what, words, onJump, quiet }: Props) {
                 ? "Hide summary"
                 : "Show summary"
               : problem
-                ? "Try again"
+                ? canAsk
+                  ? "Try again"
+                  : "Hide problem"
                 : `${words.offer} with ${service?.service}`}
         </Button>
       </Buttons>

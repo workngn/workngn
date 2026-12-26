@@ -186,6 +186,28 @@ export function useThreadTicket(props: Props): {
     setOpen(false);
   };
 
+  /** What somebody wrote or paid for, once it can't become a ticket any more. */
+  const onlyToCopy = (kept: Unfinished, why: string) => (
+    <div className="thread-ticket">
+      <Note kind="problem">{why}</Note>
+      <Field label="Title" readOnly value={kept.title} />
+      {kept.drafted && (
+        <LongField
+          label="Description"
+          readOnly
+          rows={8}
+          value={kept.drafted.description}
+        />
+      )}
+      <Discard
+        label="Discard draft"
+        question="Discard your ticket draft?"
+        keep="Keep draft"
+        onDiscard={() => drafts.forget(messageId)}
+      />
+    </div>
+  );
+
   // Without an answer there's nothing to offer. The thread itself says if the server is away.
   if (!result?.ok) return {};
   if (result.taken) {
@@ -218,32 +240,31 @@ export function useThreadTicket(props: Props): {
       ticket: (
         <>
           {line}
-          <div className="thread-ticket">
-            <Note kind="problem">
-              This thread can only have one ticket. Copy any text you still need
-              from your draft.
-            </Note>
-            <Field label="Title" readOnly value={kept.title} />
-            {kept.drafted && (
-              <LongField
-                label="Description"
-                readOnly
-                rows={8}
-                value={kept.drafted.description}
-              />
-            )}
-            <Discard
-              label="Discard draft"
-              question="Discard your ticket draft?"
-              keep="Keep draft"
-              onDiscard={() => drafts.forget(messageId)}
-            />
-          </div>
+          {onlyToCopy(
+            kept,
+            "This thread can only have one ticket. Copy any text you still need from your draft.",
+          )}
         </>
       ),
     };
   }
 
+  if (first?.deleted && (kept?.drafted || kept?.ownTitle))
+    return {
+      ticket: onlyToCopy(
+        kept,
+        `${view.problem ? `${view.problem} ` : ""}The first message is gone, so this thread can't become a ticket. Copy any text you still need from your draft.`,
+      ),
+    };
+  if (first?.deleted && view.problem)
+    return {
+      ticket: (
+        <div className="thread-ticket">
+          <Note kind="problem">{view.problem}</Note>
+          <Button onClick={() => drafts.forget(messageId)}>Hide problem</Button>
+        </div>
+      ),
+    };
   if (!first || first.deleted || !projects) return {};
   const fitting = fittingProjects(projects, props.channels, channelId);
   if (!from || !takesTickets(props.channels, channelId)) return {};
