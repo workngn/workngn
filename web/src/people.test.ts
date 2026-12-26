@@ -122,6 +122,7 @@ function panel(change: Partial<PanelProps>) {
     owner: true,
     people: [ana, bo],
     addable: [cy],
+    whomToAsk: "Ask Ana.",
     message: "",
     api: setup(204).api,
     onAdded: () => {},

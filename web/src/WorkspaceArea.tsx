@@ -58,6 +58,7 @@ import { createMessages } from "./messages";
 import { NoticesPage } from "./NoticesPage";
 import { NotLoaded } from "./NotLoaded";
 import { createNoticeChoice, type NoticeChoice, readChoice } from "./notices";
+import { OnlyOwners } from "./OnlyOwners";
 import { openOutbox } from "./openOutbox";
 import { LinksContext } from "./PlaceLink";
 import { AllProjects, homeOf, ProjectPage } from "./ProjectPages";
@@ -860,6 +861,7 @@ export function WorkspaceArea(props: Props) {
         element={
           <AIHelpPage
             workspace={workspace}
+            members={members}
             accountId={accountId}
             live={live}
             onSessionEnded={onSessionEnded}
@@ -872,6 +874,7 @@ export function WorkspaceArea(props: Props) {
         element={
           <ConnectedToolsPage
             workspace={workspace}
+            members={members}
             accountId={accountId}
             live={live}
             onSessionEnded={onSessionEnded}
@@ -917,8 +920,17 @@ export function WorkspaceArea(props: Props) {
               onStale={onStale}
             />
           ) : (
-            // An owner who becomes a member while this is open sees their new role instead.
-            <Navigate to={`${base}/members`} replace />
+            // Also for an owner who becomes a member while this is open.
+            <div className="stack">
+              <title>Workspace settings – Workngn</title>
+              <h1>Workspace settings</h1>
+              <OnlyOwners
+                workspace={workspace}
+                members={members}
+                live={live}
+                can="rename, export or delete it, and connect tools"
+              />
+            </div>
           )
         }
       />
@@ -935,7 +947,7 @@ export function WorkspaceArea(props: Props) {
               onSessionEnded={onSessionEnded}
             />
           ) : (
-            <Navigate to={base} replace />
+            <Navigate to={`${base}/members`} replace /> // it says who can invite
           )
         }
       />

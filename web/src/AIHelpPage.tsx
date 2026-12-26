@@ -6,7 +6,9 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
+import { OnlyOwners } from "./OnlyOwners";
 import "./AIHelpPage.css";
 import { AgentUseSection } from "./AgentUse";
 import { KindSection, WhatIsSent } from "./AIKinds";
@@ -49,6 +51,7 @@ import type { Workspace } from "./workspaces";
 
 type Props = {
   workspace: Workspace;
+  members: Members;
   accountId: string;
   live: Live;
   onSessionEnded: () => void;
@@ -71,7 +74,12 @@ export function AIHelpPage(props: Props) {
       ) : (
         <>
           <h1>AI help</h1>
-          <p>Owners of {workspace.name} can connect an AI service.</p>
+          <OnlyOwners
+            workspace={workspace}
+            members={props.members}
+            live={live}
+            can="connect an AI service"
+          />
           <WhatIsSent api={api} live={live} />
           <PrivateForMembers api={api} live={live} />
         </>

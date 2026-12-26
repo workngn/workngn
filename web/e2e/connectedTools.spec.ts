@@ -99,7 +99,9 @@ test("an owner connects a tool, tries its key, sets levels and removes it", asyn
   await expect(link(bo, "Members")).toBeVisible();
   await expect(link(bo, "Workspace settings")).toHaveCount(0);
   await bo.page.goto(new URL(page.url()).pathname);
-  await expect(bo.page.getByText("Owners of Acme can connect")).toBeVisible();
+  await expect(
+    bo.page.getByText("Only owners of Acme can connect tools. Ask Ana."),
+  ).toBeVisible();
   await expect(bo.page.getByText("Sentry")).toHaveCount(0);
 
   await button("Remove Sentry").click();

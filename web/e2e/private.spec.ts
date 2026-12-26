@@ -194,6 +194,9 @@ test("Ana makes a channel private", async ({ open }) => {
   await expect(bo.button("Add person")).toBeVisible();
   await expect(make).toHaveCount(0);
   await expect(bo.button("Make channel private")).toHaveCount(0);
+  await expect(peopleOf(bo, "lunch").panel).toContainText(
+    "Only an owner of the workspace who is in this channel can make it private. Ask Ana.",
+  );
 });
 
 test("leaving a private channel asks first, and the last person stays", async ({
