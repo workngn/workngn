@@ -1,5 +1,5 @@
 # Follows the guide "Your own server" on a clean x86-64 Linux computer: installing, https, email, a backup, restoring it
-# and an upgrade. scripts/rehearse-server.sh has the steps. It starts by hand, and once a week, because Docker, Alpine
+# and an upgrade, with the code and with only the small file of a version. scripts/rehearse-server.sh has the steps. It starts by hand, and once a week, because Docker, Alpine
 # and Postgres change without us. It takes too long for every pull request.
 name: Rehearsal of the server
 
