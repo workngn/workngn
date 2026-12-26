@@ -85,6 +85,10 @@ test("messages and replies stay readable in a low window with large text", async
   const message = ana.message("Third");
   await moreOf(message).click();
   await message.getByRole("link", { name: "Reply" }).click();
+  // A thread goes to its place once its messages are there, also away from the box.
+  await expect(
+    page.locator(".thread").getByText("Third", { exact: true }),
+  ).toBeInViewport();
   const reply = page.getByRole("textbox", { name: "Reply" });
   await reply.fill("Answer");
   await expect(reply).toBeInViewport({ ratio: 1 });
