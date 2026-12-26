@@ -738,3 +738,16 @@ test("deleting the newest direct message keeps the rest of the row", () => {
   row.group = { count: 2, oldest: "1", first: "m1", mentions: 0 };
   expect(refreshCompletions(old, next, true, "messages")).toEqual(next);
 });
+
+test("a change in sharing opens the agent", () => {
+  const news = item("1", {
+    kind: "agent_sharing",
+    message: undefined,
+    channelId: undefined,
+    about: "a1",
+    text: "Bo shared Claude with you",
+  });
+  expect(placeOf(news)).toBe("agents/a1");
+  const rows = [{ ...news, done: false }];
+  expect(drawList({ ok: true, rows, earlier: false })).toContain("Open agent");
+});

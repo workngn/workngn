@@ -274,6 +274,11 @@ test("Bo reads why Claude stopped after Ana took it back, and who can go on", as
   await main(ana).getByRole("link", { name: "PAY-1 Refund twice" }).click();
   await expect(work(ana)).toContainText("because Bo may no longer use Claude.");
   await expect(ana.button("Retry with Claude")).toBeVisible();
+  await link(bo, "Inbox 2 waiting for you").click();
+  await expect(lines(bo)).toHaveText([
+    /Claude isn't shared with you any more, so it was stopped on PAY-1: Refund twice/,
+    /Ana stopped sharing Claude with you/,
+  ]);
 });
 
 test("Ana's default agent is suggested on a ticket, and another one helps this time", async ({
@@ -350,4 +355,26 @@ test("a ticket says that its agent is archived, once its owner has left", async 
   );
   await ana.page.getByRole("link", { name: "PAY Checkout" }).first().click();
   await expect(main(ana)).toContainText("Rex (archived)");
+});
+
+test("sharing and taking back both open the agent from the inbox", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await connectComputer(bo, newRunner());
+  await createAgent(bo, "Claude");
+  await bo.page.getByLabel("Share with").selectOption("Ana");
+  await bo.button("Share agent").click();
+  const inbox = link(ana, "Inbox 1 waiting for you");
+  await inbox.click();
+  await expect(lines(ana)).toHaveText([/Bo shared Claude with you/]);
+  await link(ana, "Open agent").press("Enter");
+  await expect(ana.heading("Claude Agent")).toBeVisible();
+  await bo.button("Stop sharing with Ana").click();
+  await expect(users(ana)).toHaveCount(1);
+  await inbox.click();
+  await expect(lines(ana)).toHaveText([/Bo stopped sharing Claude with you/]);
+  await link(ana, "Open agent").click();
+  await expect(ana.heading("Claude Agent")).toBeVisible();
 });

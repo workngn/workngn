@@ -13455,7 +13455,8 @@ components:
             project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits
             for an answer), also a slash and the run's number. For "member_left", which only owners get, the
             person's ID. For "ai_needs_owner" and "tool_needs_owner", which only owners get too, the ID of the AI
-            service or of the connected tool
+            service or of the connected tool.
+            For "agent_sharing", the agent's ID
           type: string
         group:
           $ref: "#/components/schemas/InboxGroup"

@@ -7,6 +7,8 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
+
+	"workbench/internal/inbox"
 )
 
 // ErrNoSuchPerson also covers someone who was removed a moment ago.
@@ -66,7 +68,10 @@ func (s *Service) Share(ctx context.Context, workspaceID, userID, agentID, perso
 			return agent.ID, false, nil // they may use it anyway
 		}
 		result, err := tx.Exec(ctx, "INSERT INTO agent_users (workspace_id, agent_id, user_id) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", workspaceID, agent.ID, person)
-		return agent.ID, result.RowsAffected() > 0, err
+		if err != nil || result.RowsAffected() == 0 {
+			return agent.ID, false, err
+		}
+		return agent.ID, true, tellSharing(ctx, tx, workspaceID, agent, person.String(), "shared")
 	}, personID)
 	if err != nil {
 		return Agent{}, fmt.Errorf("share agent: %w", err)
@@ -87,10 +92,26 @@ func (s *Service) Unshare(ctx context.Context, workspaceID, userID, agentID, per
 			return agent.ID, false, nil
 		}
 		result, err := tx.Exec(ctx, "DELETE FROM agent_users WHERE agent_id = $1 AND user_id = $2", agent.ID, person)
-		return agent.ID, result.RowsAffected() > 0, err
+		if err != nil || result.RowsAffected() == 0 {
+			return agent.ID, false, err
+		}
+		return agent.ID, true, tellSharing(ctx, tx, workspaceID, agent, person.String(), "stopped sharing")
 	}, personID)
 	if err != nil {
 		return Agent{}, fmt.Errorf("take agent back: %w", err)
 	}
 	return taken, nil
+}
+
+// tellSharing tells only the person whose right changed. What they were told before about this agent goes, also
+// under the done items, because it isn't true any more.
+func tellSharing(ctx context.Context, tx pgx.Tx, workspaceID string, agent Agent, personID, verb string) error {
+	const kind = "agent_sharing"
+	if err := inbox.EndAbout(ctx, tx, workspaceID, kind, agent.ID, personID); err != nil {
+		return err
+	}
+	return inbox.Add(ctx, tx, workspaceID, inbox.News{
+		Kind: kind, People: []string{personID}, By: agent.OwnerID, About: agent.ID,
+		Text: agent.OwnerName + " " + verb + " " + agent.Name + " with you",
+	})
 }

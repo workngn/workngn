@@ -202,6 +202,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | A limit or someone else stops an agent you started, while it works | Yes | Yes |
 | Someone else accepts changes to files by an agent on your computer | Yes | No |
 | Someone else takes you out of a private channel | Yes | No |
+| Someone shares an agent with you, or stops sharing it | Yes, only the newest of the two | No |
 | Someone leaves the workspace, and you're an owner who can open one of their open tickets | Yes | Yes |
 | Other messages in a channel | Only with "all messages" | No |
 
