@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fails if two places name different versions of Node or of Postgres. Node's own place is .nvmrc.
+# Fails if two places name different versions of Node, of Postgres or of the oldest macOS. Node's own place is .nvmrc.
 # Dependabot suggests new images in the Dockerfile and in compose.yaml. This says what has to follow.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -27,4 +27,8 @@ same Postgres "$postgres" CONTRIBUTING.md '^\| \[Postgres\]\([^)]*\) \| ([0-9]+)
 same Postgres "$postgres" .github/workflows/check.yml 'image: postgres:([0-9]+)'
 same Postgres "$postgres" .github/workflows/check.yml 'postgresql-client-([0-9]+)$'
 same Postgres "$postgres" .github/workflows/release.yml 'postgresql-([0-9]+)$'
+same Postgres "$postgres" scripts/postgres.sh '^version=([0-9]+)\.'
+
+mac=$(sed -nE 's/.*"minimumSystemVersion": "([0-9.]+)".*/\1/p' desktop/tauri.conf.json)
+same macOS "$mac" scripts/postgres.sh '^oldest=([0-9.]+)$'
 exit "$code"

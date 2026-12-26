@@ -78,6 +78,8 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"web/e2e/files.spec.ts":               "web browser",
 		"desktop/test/pretend/main.go":        "go app",
 		"cmd/licenses/main.go":                "go generated web builds image app",
+		"cmd/licenses/postgres.txt":           "go",
+		"scripts/postgres.sh":                 "go",
 		"SECURITY.md\nweb/pictures/readme.ts": "web",
 	} {
 		if got := affected(t, file); got != jobs {

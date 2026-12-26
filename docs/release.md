@@ -115,6 +115,10 @@ Do this with the draft, after "Nobody changed them" and before "Publish release"
 
 To take an update back, let the website show the `updates.json` of the version before, or none. An app that finds none takes that as no news, and no app ever goes back to an older version. Whoever has installed the bad version needs a newer one.
 
+## When Postgres has a repair
+
+People with Workngn on one computer get repairs of the database only with a new version of ours. [Our own small Postgres](postgres.md#when-postgres-has-a-repair) says step by step how one becomes a release.
+
 ## Take a bad version back
 
 **Still a draft:** delete the draft, then the tag with `git push origin :v0.1.0` and `git tag -d v0.1.0`. Correct the problem on `main`, and use the same number again.

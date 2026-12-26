@@ -1,0 +1,70 @@
+# Builds our own small Postgres for both kinds of Mac, and tries it: scripts/postgres.sh. It publishes nothing. GitHub has
+# few Macs, so the finished files are kept and only built again when something about them changed. docs/postgres.md says more.
+name: Postgres for the Mac
+
+on:
+  pull_request:
+    paths: &paths [scripts/postgres.sh, .github/workflows/postgres.yml, cmd/licenses/postgres.txt]
+  push:
+    branches: [main]
+    paths: *paths
+  workflow_dispatch: # by hand
+  workflow_call: # so that the desktop app can take the files
+
+# It can read the code and change nothing. It has no secrets.
+permissions:
+  contents: read
+
+# A newer push to a pull request stops its older run. Nothing stops any other run.
+concurrency:
+  group: postgres-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  mac:
+    name: Postgres for a Mac with ${{ matrix.kind }}
+    if: github.repository == 'workngn/workngn' # never in a private copy, where minutes cost
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [apple, intel]
+    runs-on: ${{ matrix.kind == 'intel' && 'macos-15-intel' || 'macos-15' }}
+    timeout-minutes: 45
+    # The long codes are exact copies of each step. A version name could be moved to other code.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Only main saves it, below, so a pull request can't put another file there. A release takes nothing from other runs,
+      # and whoever starts this by hand wants to see it built.
+      - id: kept
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !startsWith(github.ref, 'refs/tags/') && github.event_name != 'workflow_dispatch' }}
+        with:
+          path: bin/postgres
+          key: &key postgres-mac-${{ matrix.kind }}-${{ hashFiles('scripts/postgres.sh', '.github/workflows/postgres.yml', 'cmd/licenses/postgres.txt') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: scripts/postgres.sh build
+      - uses: ./.github/actions/tools
+        if: steps.kept.outputs.cache-hit != 'true'
+        with:
+          go: postgres-${{ matrix.kind }}
+          cache: false
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: scripts/postgres.sh try
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: postgres-mac-${{ matrix.kind }}
+          path: bin/postgres/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.kept.outputs.cache-hit != 'true' && github.ref == 'refs/heads/main'
+        with:
+          path: bin/postgres
+          key: *key
