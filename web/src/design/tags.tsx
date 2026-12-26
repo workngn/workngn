@@ -2,6 +2,75 @@
 // because Label is already the short word about a state.
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { Button, Field, forSearch } from "./parts";
+
+export function tagSearch(all: TagOne[], typed: string) {
+  const name = typed.trim();
+  if (!name) return { matches: all, offer: "" };
+  const part = forSearch(name);
+  const matches = all.filter((one) => forSearch(one.name).includes(part));
+  const exact = matches.some(
+    (one) => one.name.toLowerCase() === name.toLowerCase(),
+  );
+  return { matches, offer: exact ? "" : name };
+}
+
+/** Keep the places already shown. New arrivals go at the end. */
+export function tagOrder(
+  all: TagOne[],
+  chosen: string[],
+  previous: string[] = [],
+) {
+  const positions = new Map(previous.map((id, index) => [id, index]));
+  const place = (id: string) => positions.get(id) ?? previous.length;
+  return all
+    .toSorted(
+      (a, b) =>
+        place(a.id) - place(b.id) ||
+        Number(chosen.includes(b.id)) - Number(chosen.includes(a.id)) ||
+        a.name.localeCompare(b.name),
+    )
+    .map((one) => one.id);
+}
+
+export function TagSearch(props: {
+  value: string;
+  onChange: (value: string) => void;
+  count: number;
+  focus?: boolean;
+}) {
+  const { value, count, focus } = props;
+  const input = useRef<HTMLInputElement>(null);
+  const [said, setSaid] = useState("");
+  useEffect(() => {
+    if (focus && !window.matchMedia("(pointer: coarse)").matches)
+      input.current?.focus();
+  }, [focus]);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: restart the pause even for the same count
+  useEffect(() => {
+    setSaid("");
+    const timer = window.setTimeout(
+      () => setSaid(count === 1 ? "1 label" : `${count} labels`),
+      350,
+    );
+    return () => window.clearTimeout(timer);
+  }, [value, count]);
+  return (
+    <>
+      <Field
+        label="Find a label"
+        type="search"
+        ref={input}
+        value={value}
+        autoComplete="off"
+        onChange={(event) => props.onChange(event.target.value)}
+      />
+      <span role="status" className="w-hidden-text">
+        {said}
+      </span>
+    </>
+  );
+}
 
 /**
  * The colors a label can have. Each has a word, so that a choice of colors never depends on
@@ -53,6 +122,7 @@ export function TagChoice(props: {
   /** The ids of the chosen ones. */
   chosen: string[];
   onChange: (chosen: string[]) => void;
+  onCreate?: (name: string) => void;
   onClear?: () => void;
   /** Said when there are no labels at all. */
   empty?: ReactNode;
@@ -63,6 +133,21 @@ export function TagChoice(props: {
   const id = useId();
   const { all, chosen, onChange } = props;
   const [open, setOpen] = useState(props.startOpen ?? false);
+  const [search, setSearch] = useState("");
+  const [order, setOrder] = useState<string[]>([]);
+  const searchable = all.length > 8 || (open && (!!search || order.length > 0));
+  const ordered = open && searchable ? tagOrder(all, chosen, order) : [];
+  if (
+    ordered.length !== order.length ||
+    ordered.some((id, i) => id !== order[i])
+  )
+    setOrder(ordered);
+  if (!open && search) setSearch("");
+  const byId = new Map(all.map((one) => [one.id, one]));
+  const { matches, offer } = tagSearch(
+    ordered.length ? ordered.flatMap((id) => byId.get(id) ?? []) : all,
+    search,
+  );
   const menu = useRef<HTMLDetailsElement>(null);
   // A tap or a click outside closes the list.
   useEffect(() => {
@@ -84,7 +169,40 @@ export function TagChoice(props: {
         open={open}
         onToggle={(event) => setOpen(event.currentTarget.open)}
         onKeyDown={(event) => {
-          if (event.key !== "Escape" || !open) return;
+          if (!open || event.nativeEvent.isComposing) return;
+          if (
+            searchable &&
+            (event.key === "ArrowDown" ||
+              event.key === "ArrowUp" ||
+              event.key === "Enter")
+          ) {
+            const items = [
+              ...event.currentTarget.querySelectorAll<HTMLElement>(
+                "input, button",
+              ),
+            ];
+            const index = items.indexOf(event.target as HTMLElement);
+            if (index < 0) return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (event.key === "Enter") {
+              // Enter in the search field chooses the first result, but nothing before a search.
+              if (index > 0) items[index]?.click();
+              else if (search.trim()) items[1]?.click();
+            } else {
+              const step = event.key === "ArrowDown" ? 1 : -1;
+              items[(index + step + items.length) % items.length]?.focus();
+            }
+            return;
+          }
+          if (event.key !== "Escape") return;
+          event.preventDefault();
+          if (search) {
+            event.stopPropagation();
+            setSearch("");
+            menu.current?.querySelector("input")?.focus();
+            return;
+          }
           // Only the list closes, not what the choice is in.
           event.stopPropagation();
           setOpen(false);
@@ -106,10 +224,21 @@ export function TagChoice(props: {
         {/* The list exists only while it is open, so the Tab key never meets a hidden box. */}
         {open && (
           <div className="w-tag-list">
-            {all.length === 0 && (
+            {searchable && (
+              <TagSearch
+                value={search}
+                count={matches.length}
+                onChange={setSearch}
+                focus={!props.startOpen}
+              />
+            )}
+            {!matches.length && search && (
+              <p className="w-tag-empty">No labels found.</p>
+            )}
+            {all.length === 0 && !search && (
               <p className="w-tag-empty">{props.empty ?? "No labels yet."}</p>
             )}
-            {all.map((one) => (
+            {matches.map((one) => (
               <label key={one.id} className="w-tag-option">
                 <input
                   type="checkbox"
@@ -127,6 +256,17 @@ export function TagChoice(props: {
               </label>
             ))}
             {props.children}
+            {offer && props.onCreate && (
+              <Button
+                kind="quiet"
+                onClick={() => {
+                  setOpen(false);
+                  props.onCreate?.(offer);
+                }}
+              >
+                Create “{offer}”
+              </Button>
+            )}
           </div>
         )}
       </details>

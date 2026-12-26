@@ -208,7 +208,7 @@ test("two people change a project, and a late answer brings nothing back", async
   await startProject(ana);
   await openProject(bo);
   const form = (person: Person) =>
-    person.page.locator("form", { hasText: "Change this project" });
+    person.page.locator("form", { hasText: "Name and prefix" });
   for (const { page } of [ana, bo])
     await page.getByText("Project settings").click();
   const name = (person: Person) =>

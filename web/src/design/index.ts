@@ -86,6 +86,8 @@ export {
   type TagColor,
   TagColorChoice,
   type TagOne,
+  TagSearch,
   Tags,
   tagColors,
+  tagSearch,
 } from "./tags";

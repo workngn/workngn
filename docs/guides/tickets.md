@@ -16,6 +16,10 @@ Go to "All projects" and choose "Create project". The name suggests a prefix unt
 - **Prefix.** 2 to 6 letters from A to Z, such as PAY. The project's tickets are named PAY-1, PAY-2 and so on.
 - **Home channel.** Everyone who can see this channel can see the project. The home channel can't change later. If a ticket's thread is in another channel, you need access to both channels to see the ticket.
 
+Open "Project settings" beside "Board" and "List" to change the name and prefix or manage labels. Choose "See tickets" beside a label to check where it's used before deleting it. Go back to return to that label.
+
+With more than eight labels, type part of a name in "Find a label" in settings or wherever you choose labels. On a ticket, you can also create a label with the name you typed and add it to the ticket.
+
 ## Create a ticket
 
 - **In a project,** choose "Create ticket" and give it a title. Open "More" to choose a person, a priority and labels. If you choose someone else, the ticket goes straight to their inbox.

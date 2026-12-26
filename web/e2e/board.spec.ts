@@ -532,9 +532,11 @@ test("the project head stays in place and keeps unfinished settings", {
       await expect(
         main(ana).getByRole("link", { name: "# shop" }),
       ).toBeVisible();
+      expect(await positions()).toEqual(before);
+      await main(ana).getByRole("link", { name: "Return to settings" }).click();
       await expect(name).toHaveValue("Payment");
       await expect(label).toHaveValue("Urgent");
-      expect(await positions()).toEqual(before);
+      await board.focus();
     }
   }
 });

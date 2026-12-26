@@ -1258,6 +1258,9 @@ const sampleTags: TagOne[] = [
   { id: "5", name: "later", color: "gray" },
   { id: "6", name: "server", color: "blue" },
   { id: "7", name: "hardware", color: "brown" },
+  { id: "8", name: "security", color: "teal" },
+  { id: "9", name: "accessibility", color: "purple" },
+  { id: "10", name: "translations", color: "pink" },
 ];
 
 /** The labels of a ticket, the filter above a board, and the colors of a new label. */

@@ -14,6 +14,7 @@ type Depth = {
   agentChoice?: string;
   agentOrder?: string[];
   showArchived?: boolean;
+  labelSearch?: string;
   channelSearch?: string;
   membership?: string;
   entries?: InboxOrder["entries"];
