@@ -227,6 +227,14 @@ test("an unsaved description waits for Bo, also while Ana uses the browser", asy
   await back();
   await expect(description(bo)).toHaveValue("Bo's text");
   await bo.button("Discard changes").click();
+  await expect(bo.button("Keep editing")).toBeFocused();
+  await bo.button("Keep editing").press("Escape");
+  await expect(bo.button("Discard changes")).toBeFocused();
+  await expect(description(bo)).toHaveValue("Bo's text");
+  await bo.button("Discard changes").press("Enter");
+  await expect(bo.button("Keep editing")).toBeFocused();
+  await bo.button("Discard changes").press("Enter");
+  await expect(edit(bo)).toBeFocused();
   await expect(main(bo)).toContainText("Only with old cards");
 });
 

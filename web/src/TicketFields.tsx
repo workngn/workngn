@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import type { Agent } from "./agents";
+import { Discard } from "./Discard";
 import {
   Button,
   Buttons,
@@ -649,16 +650,20 @@ function EditTexts(props: TextsProps & { onClose: (saved?: boolean) => void }) {
         >
           {busy ? "Saving…" : "Save changes"}
         </Button>
-        <Button
-          aria-disabled={busy}
-          onClick={() => {
-            if (busy) return;
-            edits.discard(ticket.id);
-            onClose();
-          }}
-        >
-          {isTyped(edit) ? "Discard changes" : "Cancel"}
-        </Button>
+        {busy ? (
+          <Button aria-disabled>Discard changes</Button>
+        ) : (
+          <Discard
+            label={isTyped(edit) ? "Discard changes" : "Cancel"}
+            when={isTyped(edit)}
+            question="Discard your changes to this ticket?"
+            keep="Keep editing"
+            onDiscard={() => {
+              edits.discard(ticket.id);
+              onClose();
+            }}
+          />
+        )}
       </Buttons>
     </form>
   );

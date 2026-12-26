@@ -670,7 +670,12 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
       ...naming.written(),
     });
   }
+  const [discarding, setDiscarding] = useState(false);
   function cancel() {
+    if (hasChanges()) return setDiscarding(true);
+    discard();
+  }
+  function discard() {
     clear();
     onCancel();
   }
@@ -752,6 +757,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
           rows={2}
           enterKeyHint="enter"
           onChange={() => {
+            setDiscarding(false);
             naming.changed();
             remember(from);
             forget();
@@ -798,9 +804,24 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
             >
               Save changes
             </Button>
-            <Button ref={backToEdit} onClick={cancel}>
-              Cancel
-            </Button>
+            {discarding ? (
+              <Question
+                text="Discard your changes to this message?"
+                keep="Keep editing"
+                onKeep={() => {
+                  setDiscarding(false);
+                  box.current?.focus();
+                }}
+              >
+                <Button kind="danger" onClick={discard}>
+                  Discard changes
+                </Button>
+              </Question>
+            ) : (
+              <Button ref={backToEdit} onClick={cancel}>
+                Cancel
+              </Button>
+            )}
           </Buttons>
         </>
       )}
