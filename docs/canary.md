@@ -50,7 +50,7 @@ If it doesn't start, [Your own server](own-server.md#if-it-doesnt-start) helps.
 
 1. On the page of the same canary, download the file for your Mac: `apple` for an Apple chip, `intel` for an Intel processor.
 2. Open it, and drag "Workngn Canary" into "Applications".
-3. Start the app. When it asks for your workspace, enter `http://localhost:8090`, and sign in.
+3. Start the app, and choose "Connect to another server". At "Where is your workspace?" enter `http://localhost:8090`, and sign in.
 
 ## Take a newer one
 
