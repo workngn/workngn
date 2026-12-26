@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { DeletedWorkspaces } from "./DeletedWorkspaces";
 import { Scene } from "./design";
+import { isLocal } from "./InvitePeople";
 import { NameForm } from "./NameForm";
 import { unreachable } from "./replies";
 import type { Account } from "./session";
@@ -45,10 +46,12 @@ export function Home(props: HomeProps) {
             can write code for those tickets on a computer you connect. They
             can't work yet, but you can prepare them.
           </p>
-          <p>
-            Does your team already have a workspace here? Ask one of its owners
-            for an invite link.
-          </p>
+          {!isLocal() && (
+            <p>
+              Does your team already have a workspace here? Ask one of its
+              owners for an invite link.
+            </p>
+          )}
         </>
       )}
       <DeletedWorkspaces api={api} onRestored={onRestored} />

@@ -96,6 +96,7 @@ import {
   whoReads,
 } from "./ticketWords";
 import type { Unread } from "./unread";
+import { useAlone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
 import { useKept } from "./useKept";
 import { useReturnToRow, useSavedList } from "./useListPlace";
@@ -1074,6 +1075,7 @@ type ThreadProps = Omit<
  * no sense here, and it doesn't say which part scrolls.
  */
 export function TicketThread(props: ThreadProps) {
+  const alone = useAlone();
   const { ticket, channel, channelApi, onChannelSaved, outbox } = props;
   const [box, setBox] = useState<HTMLElement | null>(null);
   const [followPlace, setFollowPlace] = useState<HTMLElement | null>(null);
@@ -1114,7 +1116,7 @@ export function TicketThread(props: ThreadProps) {
             unread={props.unread}
             box={box}
             followPlace={followPlace}
-            empty={channel.archived ? undefined : whoReads(channel)}
+            empty={channel.archived ? undefined : whoReads(channel, alone)}
           >
             {channel.archived ? (
               <CannotReply place={place} outbox={outbox}>

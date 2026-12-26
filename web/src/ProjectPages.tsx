@@ -57,6 +57,7 @@ import { ProjectLabels } from "./TicketLabels";
 import { useAssignees } from "./TicketMore";
 import { ProjectTickets } from "./TicketPages";
 import type { Tickets } from "./tickets";
+import { useAlone } from "./useAlone";
 import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
 import { ViewSwitch } from "./ViewSwitch";
@@ -90,6 +91,7 @@ type ListProps = Props & {
 };
 
 export function AllProjects(props: ListProps) {
+  const alone = useAlone();
   const { base, channels, result } = props;
   const projects = result?.ok ? result.projects : [];
   const archived = projects.filter((one) => homeOf(one, channels)?.archived);
@@ -109,8 +111,9 @@ export function AllProjects(props: ListProps) {
               align="left"
               picture={<Scene name="empty-board" size="small" />}
             >
-              A project holds your tickets. Everyone can create one. Choose a
-              home channel for conversations about the tickets.
+              A project holds your tickets.{" "}
+              {!alone && "Everyone can create one. "}
+              Choose a home channel for conversations about the tickets.
             </EmptyState>
           )
         }
@@ -547,6 +550,7 @@ type ChangeProps = Pick<PageProps, "api" | "onSaved" | "changes"> & {
 };
 
 function ChangeProject(props: ChangeProps) {
+  const alone = useAlone();
   const { project, api, onSaved, changes, typed } = props;
   const { nameError, prefixError, invalid } = projectProblems(typed);
   const [saved, setSaved] = useState<Project>();
@@ -620,9 +624,11 @@ function ChangeProject(props: ChangeProps) {
       }
     >
       <h2>Name and prefix</h2>
-      <p className="quiet">
-        Everyone who can see the home channel sees a new name or prefix.
-      </p>
+      {!alone && (
+        <p className="quiet">
+          Everyone who can see the home channel sees a new name or prefix.
+        </p>
+      )}
       {meanwhile("name")}
       <Field
         label={conflict("name") ? "Your name for it" : "Name"}

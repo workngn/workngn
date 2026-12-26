@@ -18,6 +18,16 @@ type Props = {
  */
 export function ConfirmEmail(props: Props) {
   const code = useCodeFromAddress();
+  if (!props.account.email) {
+    return (
+      <div className="stack">
+        <title>Email address – Workngn</title>
+        <h1>Email address</h1>
+        <p>This account has no email address.</p>
+        <Link to="/password">Add an email and a password</Link>
+      </div>
+    );
+  }
   return (
     <div className="stack">
       <title>Confirm your new email address – Workngn</title>

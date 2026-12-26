@@ -45,6 +45,7 @@ import { FilesContext, filesAt } from "./files";
 import { DoneInboxPage, InboxLink, InboxPage } from "./InboxPage";
 import { InboxStrip } from "./InboxStrip";
 import { InvitePage } from "./InvitePage";
+import { isLocal } from "./InvitePeople";
 import { type InboxState, readInbox } from "./inbox";
 import { Confirmations } from "./JustArrived";
 import { createLinked, createLinks } from "./links";
@@ -53,7 +54,7 @@ import { MembersPage } from "./MembersPage";
 import { MenuHeading, useMenuGroups } from "./MenuHeading";
 import { personChat } from "./MessagePerson";
 import { MyWorkRoute } from "./MyWorkPage";
-import { createMembers } from "./members";
+import { createMembers, type MemberList } from "./members";
 import { createMessages } from "./messages";
 import { NoticesPage } from "./NoticesPage";
 import { NotLoaded } from "./NotLoaded";
@@ -84,6 +85,7 @@ import { createTicketLinks } from "./ticketLinks";
 import { createTickets, type Ticket } from "./tickets";
 import { createMarks, createUnread } from "./unread";
 import type { Own } from "./unsaved";
+import { Alone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
 import { LastSeenContext } from "./useKept";
 import { useMissedDrops } from "./useMissedDrops";
@@ -114,7 +116,7 @@ type Props = {
   frame: (links: ReactNode, page: ReactNode, late?: boolean) => ReactNode;
 };
 
-const isProblem = (result: ChannelList | ConversationList) => !result.ok;
+const isProblem = (result: { ok: boolean }) => !result.ok;
 
 /** Everything inside one workspace. It keeps the list of channels. */
 export function WorkspaceArea(props: Props) {
@@ -395,6 +397,11 @@ export function WorkspaceArea(props: Props) {
       ),
     [workspace.id, accountId, onSessionEnded],
   );
+  const [roster, , reloadMembers] = useAnswer<MemberList>(
+    members.list,
+    isProblem,
+  );
+  const alone = roster?.ok && roster.members.length === 1;
   const people = useMemo(
     () =>
       createChannelPeople(
@@ -448,7 +455,10 @@ export function WorkspaceArea(props: Props) {
         );
       }
       // Someone who is removed closes a conversation, and opens it again when they come back.
-      if (news.kind === "members" || news.kind === "reload") reloadDirect();
+      if (news.kind === "members" || news.kind === "reload") {
+        reloadMembers();
+        reloadDirect();
+      }
       // The list of workspaces also holds the person's own role.
       if (["workspace", "members", "reload", "refused"].includes(news.kind))
         onStale();
@@ -464,7 +474,16 @@ export function WorkspaceArea(props: Props) {
       window.removeEventListener("online", outbox.wake);
       window.removeEventListener("pagehide", unread.sendWaiting);
     };
-  }, [live, reload, reloadDirect, changeDirect, onStale, unread, outbox]);
+  }, [
+    live,
+    reload,
+    reloadMembers,
+    reloadDirect,
+    changeDirect,
+    onStale,
+    unread,
+    outbox,
+  ]);
   useReturn(live.check);
   useReturn(outbox.wake);
   useMissedDrops();
@@ -856,6 +875,7 @@ export function WorkspaceArea(props: Props) {
         path="members"
         element={
           <MembersPage
+            hasPassword={props.hasPassword}
             chatWithPerson={chatWithPerson}
             workspace={workspace}
             accountId={accountId}
@@ -1043,7 +1063,7 @@ export function WorkspaceArea(props: Props) {
                           live={live}
                           onSessionEnded={onSessionEnded}
                         >
-                          {pages}
+                          <Alone value={!!alone}>{pages}</Alone>
                         </InboxStrip>
                       </WorkspaceName>
                     </Confirmations>
@@ -1078,8 +1098,9 @@ export function WorkspaceNotFound({ was }: { was?: string }) {
       <title>Workspace not found – Workngn</title>
       <h1>You can't open this workspace</h1>
       <p>
-        It doesn't exist, or you don't belong to it. If it's your team's, ask
-        one of its owners for an invite link.{" "}
+        It doesn't exist, or you don't belong to it.{" "}
+        {!isLocal() &&
+          "If it's your team's, ask one of its owners for an invite link. "}
         <Link to="/">See your workspaces</Link>
       </p>
     </>

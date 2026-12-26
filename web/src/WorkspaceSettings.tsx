@@ -2,6 +2,7 @@ import { Link, useNavigate } from "react-router";
 import { DeleteWorkspace } from "./DeleteWorkspace";
 import { Card } from "./design";
 import { ExportWorkspace } from "./ExportWorkspace";
+import { OnlyHere } from "./InvitePeople";
 import { NameForm } from "./NameForm";
 import { useHealth } from "./useHealth";
 import { WorkspaceTitle } from "./WorkspaceTitle";
@@ -29,10 +30,14 @@ export function WorkspaceSettings(props: Props) {
       <Card>
         <section className="invite">
           <h2>Invite people</h2>
-          <p>
-            Create and cancel invite links on the page{" "}
-            <Link to={`/w/${workspace.id}/members`}>Members</Link>.
-          </p>
+          {!props.hasPassword ? (
+            <OnlyHere />
+          ) : (
+            <p>
+              Create and cancel invite links on the page{" "}
+              <Link to={`/w/${workspace.id}/members`}>Members</Link>.
+            </p>
+          )}
         </section>
       </Card>
       <Card>

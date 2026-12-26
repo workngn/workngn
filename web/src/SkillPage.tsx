@@ -18,6 +18,7 @@ import { SkillChanges } from "./SkillChanges";
 import { type SkillProps, SkillsProblem, useSkills } from "./SkillsPage";
 import { SkillTexts, useVersion } from "./SkillTexts";
 import type { Skill, SkillHistory, SkillStep } from "./skills";
+import { useAlone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
 
 const historyProblem = (result: SkillHistory) => !result.ok;
@@ -178,6 +179,7 @@ type ViewProps = SkillProps & {
 };
 
 function SkillView(props: ViewProps) {
+  const alone = useAlone();
   const { api, base, forms, live, skill, number, onChanged } = props;
   const page = `${base}/skills/${skill.id}`;
   const old = number < skill.version;
@@ -252,7 +254,7 @@ function SkillView(props: ViewProps) {
       {version && (
         <Card>
           <SkillTexts content={version.content} />
-          <p className="skills-small quiet">{agentTextWarning}</p>
+          <p className="skills-small quiet">{agentTextWarning(alone)}</p>
         </Card>
       )}
       {old && !skill.archived && version && (

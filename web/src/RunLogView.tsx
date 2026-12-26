@@ -3,6 +3,7 @@ import { Button, LinesChanged, RunLine, RunLog } from "./design";
 import { joinOutputs, type LogStep } from "./runLog";
 import { runTime } from "./runTime";
 import type { LogLine, Run, Tickets } from "./tickets";
+import { useAlone } from "./useAlone";
 
 const askEvery = 2000; // milliseconds, while the agent works
 
@@ -14,6 +15,7 @@ export function RunLogView({ run, api }: { run: Run; api: Tickets }) {
 }
 
 function Log({ run, api }: { run: Run; api: Tickets }) {
+  const alone = useAlone();
   // Keep the history out of the render loop. Only copy the visible steps.
   const history = useRef<LogStep[]>([]);
   const last = useRef<number | undefined>(undefined);
@@ -104,8 +106,9 @@ function Log({ run, api }: { run: Run; api: Tickets }) {
       </RunLog>
       {!empty && (
         <p>
-          Everyone who can see this ticket can read this log. Known kinds of
-          keys and passwords are hidden, but that can't catch everything.
+          {!alone && "Everyone who can see this ticket can read this log. "}
+          Known kinds of keys and passwords are hidden, but that can't catch
+          everything.
         </p>
       )}
     </>

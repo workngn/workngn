@@ -24,6 +24,7 @@ import {
   whoCanBeAdded,
 } from "./people";
 import { matchingPeople, personWords } from "./personList";
+import { useAlone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
 import { personChoices } from "./whoToName";
 import "./ChannelPeople.css";
@@ -248,6 +249,8 @@ function removeQuestion(person: Somebody, channel: Channel): string {
 type AddProps = PanelProps & { onFocusLost: () => void };
 
 function AddPerson(props: AddProps) {
+  const alone = useAlone();
+  if (alone) return null;
   const { channel, addable } = props;
   if (channel.general)
     return (

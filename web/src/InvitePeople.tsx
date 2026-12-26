@@ -201,13 +201,25 @@ export function InvitePeople(props: Props) {
 
 /** Says that nobody else can open a link, if that is so. */
 export const OnlyHere = () =>
-  opensOnlyHere(window.location.hostname) && (
+  isLocal() && (
     <Note kind="warning">
       Only this computer can open a link made here, because Workngn is open at{" "}
       {window.location.host}. To invite others, open Workngn at an address that
-      they can reach, and make the link there.
+      they can reach, or{" "}
+      <a
+        href="https://workngn.ai/docs/own-computer/#when-others-want-to-join"
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        move your work to a server
+      </a>{" "}
+      first.
     </Note>
   );
+
+/** Whether nobody on another computer can open this address. */
+export const isLocal = () =>
+  typeof window !== "undefined" && opensOnlyHere(window.location.hostname);
 
 /** Where whoever invites writes to the people who will open the link. */
 export const Welcome = ({

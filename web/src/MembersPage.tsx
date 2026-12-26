@@ -15,7 +15,7 @@ import {
   rowsToSearch,
   SendButton,
 } from "./design";
-import { InvitePeople } from "./InvitePeople";
+import { InvitePeople, OnlyHere } from "./InvitePeople";
 import type { Live } from "./live";
 import { localFormat } from "./localTime";
 import { MessagePerson, type PersonChat } from "./MessagePerson";
@@ -44,6 +44,8 @@ import { WorkspaceTitle } from "./WorkspaceTitle";
 import type { Workspace } from "./workspaces";
 
 type Props = {
+  /** Without one, the server is only for the app on this computer. */
+  hasPassword?: boolean;
   chatWithPerson: PersonChat;
   workspace: Workspace;
   accountId: string;
@@ -242,12 +244,19 @@ export function MembersPage(props: Props) {
       </h1>
       {workspace.role === "owner" && (
         <Card>
-          <InvitePeople
-            workspaceId={workspace.id}
-            accountId={accountId}
-            live={live}
-            onSessionEnded={onSessionEnded}
-          />
+          {props.hasPassword === false ? (
+            <section className="invite">
+              <h2>Invite people</h2>
+              <OnlyHere />
+            </section>
+          ) : (
+            <InvitePeople
+              workspaceId={workspace.id}
+              accountId={accountId}
+              live={live}
+              onSessionEnded={onSessionEnded}
+            />
+          )}
         </Card>
       )}
       {!result && <Loading />}
@@ -347,6 +356,7 @@ export function MembersPage(props: Props) {
                   chatWithPerson={props.chatWithPerson}
                   me={person.id === accountId}
                   canChange={workspace.role === "owner"}
+                  alone={members.length === 1}
                   mustStay={onlyOwner(members, person)}
                   workspaceName={workspace.name}
                   secretsGone={goneWords(
@@ -397,6 +407,7 @@ type RowProps = {
   person: Person;
   me: boolean;
   canChange: boolean; // whether the person looking at the page is an owner
+  alone: boolean;
   mustStay: boolean;
   workspaceName: string;
   secretsGone: string; // what to say about their agents before removing them
@@ -444,16 +455,18 @@ function PersonRow(props: RowProps) {
           </p>
         </div>
       </div>
-      <Button
-        ref={more}
-        className="member-more"
-        aria-label={`${props.canChange || me ? "Change" : "Actions for"} ${person.name}`}
-        aria-expanded={props.open}
-        onClick={props.toggle}
-      >
-        <Icon name="more" />
-      </Button>
-      {props.canChange && props.mustStay && (
+      {!props.alone && (
+        <Button
+          ref={more}
+          className="member-more"
+          aria-label={`${props.canChange || me ? "Change" : "Actions for"} ${person.name}`}
+          aria-expanded={props.open}
+          onClick={props.toggle}
+        >
+          <Icon name="more" />
+        </Button>
+      )}
+      {props.canChange && props.mustStay && !props.alone && (
         <p className="quiet only-owner">
           The only owner. To step down or leave, make someone else an owner
           first.

@@ -32,6 +32,7 @@ import type { Talk } from "./RunTalk";
 import type { Owner } from "./remembered";
 import { type Destination, ReviewLines } from "./reviewLines";
 import { useTicketNews } from "./TicketPages";
+import { useAlone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
 import { useFileReading } from "./useFileReading";
 import { useNarrow } from "./useNarrow";
@@ -124,6 +125,7 @@ type FilesProps = Props & {
 };
 
 function Files(props: FilesProps) {
+  const alone = useAlone();
   const { changes, api, branch } = props;
   const { files, more = 0, state } = changes;
   const [chosen, setChosen] = useState(readView);
@@ -300,8 +302,9 @@ function Files(props: FilesProps) {
       )}
       {readable && (
         <p className="changes-hint">
-          Everyone who can see this ticket can read these changes. Known kinds
-          of keys are hidden, but that can't catch everything.
+          {!alone &&
+            "Everyone who can see this ticket can read these changes. "}
+          Known kinds of keys are hidden, but that can't catch everything.
         </p>
       )}
       {state !== "coming" && state !== "unsaved" && props.foot && (

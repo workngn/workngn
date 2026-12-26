@@ -46,10 +46,12 @@ import { NotYet } from "./NotYet";
 import { runnerName } from "./runnerName";
 import { goneWords } from "./secrets";
 import { useComputers } from "./TicketRuns";
+import { useAlone } from "./useAlone";
 import { useNarrow } from "./useNarrow";
 
 /** Everything about one agent. Only its owner gets buttons. */
 export function AgentPage(props: AgentProps) {
+  const alone = useAlone();
   const { api, base, forms, workspace, accountId, onSessionEnded } = props;
   const computerApi = useMemo(
     () =>
@@ -178,7 +180,9 @@ export function AgentPage(props: AgentProps) {
               <h2>Instructions</h2>
               <Card>
                 <Instructions text={agent.instructions} />
-                <p className="agents-warning quiet">{agentTextWarning}</p>
+                <p className="agents-warning quiet">
+                  {agentTextWarning(alone)}
+                </p>
               </Card>
             </section>
             <AgentUsers
