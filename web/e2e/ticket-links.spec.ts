@@ -82,11 +82,37 @@ test("a new sub-ticket is made on the page of its parent", async ({ open }) => {
   await find(ana, "has the sub-ticket", "Ask the bank");
   await expect(main(ana)).toContainText("No tickets found that you can link.");
   await ana.button("Create “Ask the bank” as a new sub-ticket").click();
+  await expect(list(ana, "Sub-tickets")).toContainText("Todo");
+  await ana.page.getByLabel("Status").selectOption("Done");
+  await expect(ana.page.getByLabel("Status")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
   await list(ana, "Sub-tickets").getByRole("link").click();
   await expect(ana.heading("Ask the bank")).toBeVisible();
+  await expect(ana.page.getByLabel("Status")).toHaveValue("todo");
+  await expect(list(ana, "Parent")).toContainText("Done");
   await expect(
     list(ana, "Parent").getByRole("link", { name: "PAY-1 Paying fails" }),
   ).toBeVisible();
+});
+
+test("a third ticket cannot close a blocking loop", async ({ open }) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  await create(ana, "First");
+  await create(ana, "Second");
+  await find(ana, "is blocked by", "PAY-1");
+  await ana.button("Link First").click();
+  await expect(list(ana, "Blocked by")).toContainText("First");
+  await create(ana, "Third");
+  await find(ana, "is blocked by", "PAY-2");
+  await ana.button("Link Second").click();
+  await expect(list(ana, "Blocked by")).toContainText("Second");
+  await find(ana, "blocks", "PAY-1");
+  await ana.button("Link First").click();
+  await expect(main(ana)).toContainText("would wait for each other");
+  await expect(list(ana, "Blocks")).toHaveCount(0);
 });
 
 test("Bo learns nothing about a hidden ticket but that it blocks", async ({

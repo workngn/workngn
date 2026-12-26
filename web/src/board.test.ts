@@ -200,3 +200,15 @@ test("the panel goes past Show more while End stops at the last shown card", () 
   expect(next?.ids).toHaveLength(52);
   expect(returnCard(all, "51", next)).toBe("51");
 });
+
+test("a filtered move uses visible neighbours even after another move", () => {
+  const filtered = inColumns(
+    tickets.filter((one) => one.id !== "b"),
+    [],
+  );
+  const spot = step(filtered, "c", "Home");
+  expect(spot).toEqual({ status: "todo", place: { above: "a" } });
+  if (!spot) throw new Error("Missing move");
+  const changed = withMove(columns, "c", { status: "done", place: {} });
+  expect(read(withMove(changed, "c", spot))).toBe("todo c,a,b | done x");
+});

@@ -117,3 +117,13 @@ test("My work saves only the filtered tickets, in group order across projects", 
   expect(first.projects?.[first.row]).toBe("CAT");
   expect(first.ids).toEqual(["7", "0"]);
 });
+
+test("a selected project stays named after its last ticket leaves My work", () => {
+  const html = page("?project=EMPTY");
+  expect(html).toContain("EMPTY (0)");
+  expect(html).not.toContain("Change PAY-1");
+  expect(html).toContain("Clear filters");
+  const missing = page("?project=gone");
+  expect(missing).toContain("Unavailable project");
+  expect(missing).not.toContain("Change PAY-1");
+});

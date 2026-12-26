@@ -354,11 +354,14 @@ export function MyWorkPage({
             onChange={(event) => change(q, event.target.value, priority)}
           >
             <option value="">All projects</option>
+            {project && !byProject.has(project) && (
+              <option value={project}>Unavailable project</option>
+            )}
             {[...byProject.values()]
-              .filter((one) => counts.has(one.id))
+              .filter((one) => counts.has(one.id) || one.id === project)
               .map((one) => (
                 <option key={one.id} value={one.id}>
-                  {one.name} ({counts.get(one.id)})
+                  {one.name} ({counts.get(one.id) ?? 0})
                 </option>
               ))}
           </ChoiceField>
