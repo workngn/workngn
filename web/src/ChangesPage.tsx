@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router";
 import { mayAccept, newestOf, nextOf, resultOf } from "./accept";
 import type { Agent, Agents } from "./agents";
 import { ChangesView } from "./ChangesView";
+import type { Channel } from "./channels";
 import type { Computer, Computers } from "./computers";
 import { ErrorState, Note, RunState } from "./design";
 import { focusOn } from "./focus";
@@ -32,6 +33,7 @@ import "./changes.css";
 
 type Props = {
   workspaceId: string;
+  channels: Channel[];
   base: string;
   projects: ProjectList | undefined; // nothing until the first answer
   api: Tickets;
@@ -148,13 +150,19 @@ function ReadRun(
   const { state } = useLocation();
   const newest = run === newestOf(runs);
   const latest = run === resultOf(runs);
+  const readOnly = props.channels.some(
+    (one) => one.id === props.project.homeChannelId && one.archived,
+  );
+  const decide =
+    !readOnly && mayAccept(run, latest, ticket.status, agents, accountId);
   const talk = useTalk({
     runId: run.id,
     api: api.comments,
     live,
     home: props.project.homeChannelId,
     accountId,
-    open: canTalk(run, newest),
+    readOnly,
+    open: !readOnly && canTalk(run, newest),
   });
   const { work } = run;
   const careful = work ? workWords(work).careful : [];
@@ -178,7 +186,7 @@ function ReadRun(
             These are all changes since run {first}, not only the newest ones.
           </p>
         )}
-        {mayAccept(run, latest, ticket.status, agents, accountId) && (
+        {decide && (
           <p>
             Read the changes, then{" "}
             {state?.inboxOrder ? (
@@ -237,6 +245,7 @@ function ReadRun(
           <>
             <RunTalk talk={talk} agent={run.agent.name} />
             <RunDecision
+              readOnly={readOnly}
               run={run}
               newest={newest}
               latest={latest}

@@ -802,6 +802,7 @@ export function WorkspaceArea(props: Props) {
         path="p/:projectId/t/:ticketId/changes/:number"
         element={
           <ChangesPage
+            channels={channels}
             workspaceId={workspace.id}
             base={base}
             projects={projects.result}

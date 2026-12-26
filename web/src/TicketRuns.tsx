@@ -8,7 +8,7 @@ import {
 import { flushSync } from "react-dom";
 import { Link, useLocation } from "react-router";
 import { AgentTextView } from "./AgentText";
-import { newestOf, nextOf, resultOf, turnWords } from "./accept";
+import { mayDoWords, newestOf, nextOf, resultOf, turnWords } from "./accept";
 import {
   type Agent,
   type AgentList,
@@ -111,6 +111,7 @@ type Props = {
   channelId: string; // the ticket's. Together with "home" and the project, it decides who sees the runs
   address: string; // of the ticket's page
   status: Ticket["status"];
+  readOnly?: boolean;
   name: string; // such as APP-12
   base: string; // the workspace's address, such as "/w/123"
   home: string; // the project's home channel, which the news about its runs belong to
@@ -129,7 +130,7 @@ type Props = {
 export function TicketRuns(props: Props) {
   useLocalDay();
   const { ticketId, name, base, home, agents, accountId, api, live } = props;
-  const { retry, computers } = props;
+  const { retry, computers, readOnly } = props;
   const ask = useCallback(() => api.runs(ticketId), [api, ticketId]);
   const { projectId, channelId } = props;
   const needs = useCallback(
@@ -230,6 +231,13 @@ export function TicketRuns(props: Props) {
         <ol className="ticket-runs" ref={list}>
           {result.runs.map((run, index) => {
             const agent = agents.find((one) => one.id === run.agent.id);
+            const allowed = mayUse(run, agents, accountId);
+            // Also in an archived project, because its runs still cost money.
+            const canStop = isActive(run) && !run.stopping;
+            const restart =
+              run.state === "waiting" &&
+              (run.computerChanged || run.textChanged || run.commentsGone);
+            const wake = !readOnly && canWake(run, agent, accountId, computers);
             const unknown = lastContact !== undefined && isActive(run);
             const isLinked = hash === `#${runAnchor(run.number)}`;
             return (
@@ -240,7 +248,13 @@ export function TicketRuns(props: Props) {
               >
                 <OneRun
                   run={run}
-                  look={unknown ? "unknown" : lookOf(run, agents, accountId)}
+                  look={
+                    unknown
+                      ? "unknown"
+                      : readOnly && run.state === "paused"
+                        ? "waiting"
+                        : lookOf(run, agents, accountId)
+                  }
                   now={now}
                   open={
                     index === 0 ||
@@ -254,13 +268,26 @@ export function TicketRuns(props: Props) {
                       oldRunWords(run)
                     ) : (
                       <>
-                        {runWords(run, agent, name, accountId, computers)}
-                        {index === 0 &&
+                        {runWords(
+                          run,
+                          agent,
+                          name,
+                          accountId,
+                          computers,
+                          allowed,
+                        )}
+                        {canStop &&
+                          !allowed &&
+                          !restart &&
+                          ` ${mayDoWords(agent, "stop this run")}`}
+                        {!readOnly &&
+                          index === 0 &&
                           leftBehind(run, agent, props.status, accountId)}
                         {!old &&
+                          !readOnly &&
                           index === 0 &&
                           turnWords(run, props.status, agents, accountId)}
-                        {canWake(run, agent, accountId, computers) && (
+                        {wake && (
                           <>
                             {" "}
                             <code>{`${runnerName(computers.find((one) => one.id === agent?.computerId))} run`}</code>{" "}
@@ -271,7 +298,7 @@ export function TicketRuns(props: Props) {
                     )
                   }
                   action={
-                    old ? undefined : canStop(run, agents, accountId) ? (
+                    old || !allowed ? undefined : canStop ? (
                       <SendButton
                         send={() => api.stop(run.id)}
                         onDone={() => {
@@ -291,8 +318,7 @@ export function TicketRuns(props: Props) {
                     ) : (
                       retry &&
                       index === 0 &&
-                      !isActive(run) &&
-                      mayUse(run, agents, accountId) && (
+                      !isActive(run) && (
                         <SendButton send={retry} onDone={reload}>
                           Retry
                           <span className="w-hidden-text">
@@ -316,7 +342,11 @@ export function TicketRuns(props: Props) {
                       sent={run.messages}
                       api={api}
                       address={props.address}
-                      open={!old && canTalk(run, run === newestOf(result.runs))}
+                      open={
+                        !old &&
+                        !readOnly &&
+                        canTalk(run, run === newestOf(result.runs))
+                      }
                     />
                   )}
                   <ReadChanges run={run} address={props.address} />
@@ -326,6 +356,7 @@ export function TicketRuns(props: Props) {
                   )}
                   {run.work && <Result work={run.work} on={run.computerName} />}
                   <DecisionOnTicket
+                    readOnly={readOnly}
                     run={run}
                     old={old}
                     newest={run === newestOf(result.runs)}
@@ -616,8 +647,5 @@ function SentText({ run, api, live, home }: SentProps) {
 }
 
 /** The server checks it too. */
-const canStop = (run: Run, agents: Agent[], accountId: string) =>
-  isActive(run) && !run.stopping && mayUse(run, agents, accountId);
-
 const mayUse = (run: Run, agents: Agent[], accountId: string) =>
   usableAgents(agents, accountId).some((one) => one.id === run.agent.id);

@@ -1,4 +1,4 @@
-import { mayDoWords } from "./accept";
+import { mayDoWords, moved, movedWords } from "./accept";
 import { type Agent, usableAgents } from "./agents";
 import { type Computer, toolNames } from "./computers";
 import type { Message } from "./messages";
@@ -134,9 +134,6 @@ function folderWords(
   return `No folder is approved for ${prefix} on ${computer} yet, so it waits. To approve one, ${owner} opens “This Computer…” in the ${appName(on)} app there, or runs this: ${runnerName(on)} allow ${prefix} <folder>`;
 }
 
-const restart =
-  "Stop this run. The ticket goes back to Backlog. Move it to Todo to start again.";
-
 /** Says what a run waits for, does, or why it ended. */
 export function runWords(
   run: Run,
@@ -144,10 +141,17 @@ export function runWords(
   ticket: string,
   accountId: string,
   computers: Computer[],
+  canAct = true,
 ): string {
+  const restart = canAct
+    ? "Stop this run. The ticket goes back to Backlog. Move it to Todo to start again."
+    : mayDoWords(agent, "stop this run and start again");
+  const tell = canAct
+    ? `To tell it, write in the thread and choose “Send to ${run.agent.name}” there.`
+    : mayDoWords(agent, "tell it in the thread");
   const notice =
     run.textChanged && !run.stopping
-      ? ` The ticket changed since ${run.agent.name} started, and ${run.agent.name} doesn't know that. To tell it, write in the thread and choose “Send to ${run.agent.name}” there.`
+      ? ` The ticket changed since ${run.agent.name} started, and ${run.agent.name} doesn't know that. ${tell}`
       : "";
   switch (run.state) {
     case "waiting":
@@ -183,10 +187,12 @@ export function runWords(
         // Nobody knows whether it had begun.
         const kept = `If ${who.name} had changed anything for ${ticket}, it's still there`;
         if (run.reason === "computer-gone")
-          return `It was stopped, because ${on} was disconnected. ${kept}, in its own copy of the project. To find it, run this on ${on}: ${runnerName(computers.find((one) => one.name === on))} copies`;
+          return `It was interrupted, because ${on} was disconnected. ${kept}, in its own copy of the project. To find it, run this on ${on}: ${runnerName(computers.find((one) => one.name === on))} copies`;
         if (run.reason === "connection-lost" && isAway(run, agent))
           return `The connection to ${on} was gone for too long. ${kept}. It shows here when ${on} is back, and ${who.name} can continue from it.`;
       }
+      if (run.state === "interrupted" && run.reason === "computer-gone")
+        return "It was interrupted, because its computer was disconnected.";
       if (run.reason === "person" && run.stoppedBy)
         return `${run.stoppedBy} stopped it.`;
       // Archived, nobody may use it. That would be another reason.
@@ -262,6 +268,10 @@ export function leftBehind(
     return "";
   if (agent.archived)
     return `${run.reason === "agent-archived" ? "" : ` ${run.agent.name} is archived.`} To go on with another agent, choose it as the assignee and move the ticket to Todo.`;
+  if (run.reason === "branch-gone")
+    return mayUse(agent, me) ? "" : ` ${mayDoWords(agent, "start again")}`;
+  if (moved(run, agent))
+    return ` ${movedWords(run)} ${mayUse(agent, me) ? "Retry starts from the beginning." : mayDoWords(agent, "start again")}`;
   return mayUse(agent, me)
     ? ""
     : ` ${mayDoWords(agent, "let it continue or start again")} To go on without it, choose somebody else as the assignee.`;

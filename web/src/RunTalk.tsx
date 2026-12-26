@@ -52,6 +52,7 @@ export type Talk = {
   accountId: string;
   /** Whether people can still say something about this result. */
   open: boolean;
+  readOnly?: boolean;
   comments: RunComment[];
   problem: string;
   reload: () => void;
@@ -81,6 +82,7 @@ export function useTalk(props: {
   home: string;
   accountId: string;
   open: boolean;
+  readOnly?: boolean;
 }): Talk {
   const { runId, api, live, home, accountId, open } = props;
   const [result, , reload] = useAnswer<CommentList>(
@@ -116,6 +118,7 @@ export function useTalk(props: {
     api,
     accountId,
     open,
+    readOnly: props.readOnly,
     comments: result?.ok ? result.comments : [],
     problem: result && !result.ok ? result.message : "",
     reload,
@@ -188,7 +191,11 @@ export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
         <div key={key} className="talk-form">
           <LongField
             label="Your comment that wasn't added"
-            hint="Someone has decided about this result or let the agent go on meanwhile, so nobody can comment on it any more. Copy your text if you still need it, for example into the ticket's thread."
+            hint={
+              talk.readOnly
+                ? "The project's channel is archived. You can still copy your text."
+                : "Someone has decided about this result or let the agent go on meanwhile, so nobody can comment on it any more. Copy your text if you still need it, for example into the ticket's thread."
+            }
             rows={3}
             value={text}
             readOnly
@@ -364,7 +371,7 @@ export function OneComment(props: {
     unsaved === undefined ? undefined : "edit",
   );
   const top = useRef<HTMLLIElement>(null);
-  const mine = author.id === talk.accountId;
+  const mine = !talk.readOnly && author.id === talk.accountId;
   function close() {
     flushSync(() => setDoing(undefined));
     top.current?.focus(); // the button that was pressed is gone meanwhile
@@ -396,7 +403,7 @@ export function OneComment(props: {
         more={sentWith !== undefined && `, sent back with run ${sentWith}`}
       />
       {withPlace && <About comment={comment} />}
-      {doing === "edit" ? (
+      {!talk.readOnly && doing === "edit" ? (
         <TextForm
           label="Your comment"
           first={unsaved ?? text}
@@ -422,7 +429,7 @@ export function OneComment(props: {
       ) : (
         <p className="talk-text">{showHidden(text)}</p>
       )}
-      {doing === "delete" && (
+      {!talk.readOnly && doing === "delete" && (
         <Question
           text={
             sentWith === undefined
