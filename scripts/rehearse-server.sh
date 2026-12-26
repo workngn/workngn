@@ -1,6 +1,7 @@
 #!/bin/bash
 # Follows docs/own-server.md on a computer that nobody uses, as a person would, with https and email. It takes the
 # commands out of the guide itself, so a mistake in the guide stops it too. .github/workflows/rehearsal.yml runs it.
+# At the end, it follows the guides on the website once more with only the small file, as most people do.
 # scripts/rehearse-server.mjs plays the people.
 # It ends by deleting the server and its data. So it refuses to start where there is one already.
 set -euo pipefail
@@ -10,6 +11,9 @@ project=$(cd "$(dirname "$0")/.." && pwd)
 caddy=caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0         # Apache-2.0
 mailpit=axllent/mailpit:v1.32.0@sha256:0790692be935ea4420d085694f7985b1f692ca6a8771ab0e0bd8ba75ac180498 # MIT, it catches the emails
 node=node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+
+registry=registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586 # Apache-2.0
+finished=localhost:5000/workngn # stands in for ghcr.io/workngn/workngn
 
 # The upgrade starts from the newest release before this commit, and never from a trial version. Until there is one, from the first version with Postgres 19.
 old=$(git -C "$project" tag --list 'v[0-9]*' --merged HEAD^ --sort=-v:refname | sed '/-rc\./d' | head -1)
@@ -41,9 +45,10 @@ clean_up() {
 		docker logs --tail 20 rehearsal-caddy || true
 		docker logs --tail 20 rehearsal-mail || true
 	fi
-	docker rm -f -v rehearsal-caddy rehearsal-mail >/dev/null 2>&1 || true
+	docker rm -f -v rehearsal-caddy rehearsal-mail rehearsal-registry >/dev/null 2>&1 || true
 	[ ! -d "$work/workngn" ] || (cd "$work/workngn" && docker compose down -v >/dev/null 2>&1) || true
 	docker volume rm -f workngn_database_18 workngn_files_18 >/dev/null 2>&1 || true
+	docker image rm "$finished:0.0.1" "$finished:0.0.2" >/dev/null 2>&1 || true
 	rm -rf "$work"
 }
 trap clean_up EXIT
@@ -73,6 +78,8 @@ every_block() {
 		/^ *```/ { inside = !inside; if (inside) { file = folder "/" ++n; indent = index($0, "`") - 1 } else close(file); next }
 		inside { print substr($0, indent + 1) > file }' "$1"
 }
+# with_release GUIDE prints a guide as the website shows it once there is a version.
+with_release() { awk '/^ *:::/ { hidden = $2 == "without"; next } !hidden' "$1"; }
 # follow TEXT [NAME=VALUE] runs that piece. NAME=VALUE stands for what the guide asks people to fill in. The next piece
 # still knows BACKUP, as in one terminal, until new_terminal.
 follow() {
@@ -196,8 +203,10 @@ after="$cut_off" follow "docker volume rm -f workngn_database &&"
 healthy
 
 say "https, with a certificate that Caddy makes itself"
-(printf '{\n\tlocal_certs\n\tskip_install_trust\n}\n' && block "reverse_proxy") >"$work/Caddyfile"
-docker run -d --name rehearsal-caddy --network host -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" "$caddy" >/dev/null
+(printf '{\n\tlocal_certs\n\tskip_install_trust\n}\n' && block "reverse_proxy" &&
+	printf 'github.com {\n\troot * /downloads\n\tfile_server\n}\n') >"$work/Caddyfile" # for the small file, at the end
+mkdir "$work/downloads"
+docker run -d --name rehearsal-caddy --network host -v "$work/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$work/downloads:/downloads:ro" "$caddy" >/dev/null
 for _ in $(seq 30); do
 	docker cp rehearsal-caddy:/data/caddy/pki/authorities/local/root.crt "$work/people/https.pem" >/dev/null 2>&1 && break
 	sleep 1
@@ -266,6 +275,7 @@ git switch -q --detach "$old"
 block "PUBLIC_URL=" >.env
 follow "docker compose up -d --build"
 healthy
+docker tag workngn:latest "$finished:0.0.1"
 here begin "$(setup_code)"
 back_up
 git switch -q --detach "$new"
@@ -274,6 +284,7 @@ after="## Upgrade" follow "docker compose build"
 healthy
 here look
 [ "$image" != "$(docker image ls -q --no-trunc workngn:latest)" ] || fail "the old program still runs"
+docker tag workngn:latest "$finished:0.0.2"
 
 say "Back to ${old:0:8}"
 git switch -q --detach "$old"
@@ -306,6 +317,72 @@ say "Back to Postgres 18, with the copies"
 new_terminal
 follow "docker volume inspect workngn_database_18"
 healthy
+here look
+
+# Most people never have the code. The commands stay as the guides on the website have them, but github.com leads curl to
+# Caddy, and the finished server comes from a registry on this computer.
+say "With only the small file: install"
+docker compose down -v
+docker run -d --name rehearsal-registry -p 127.0.0.1:5000:5000 "$registry" >/dev/null
+for _ in $(seq 30); do
+	curl -fs http://localhost:5000/v2/ >/dev/null && break
+	sleep 1
+done
+releases="$work/downloads/workngn/workngn/releases"
+for version in 0.0.1 0.0.2; do
+	mkdir -p "$releases/download/v$version"
+	"$project/scripts/compose-file.sh" "$version" | sed "s|ghcr.io/workngn/workngn:|$finished:|" >"$releases/download/v$version/compose.yaml"
+	docker push -q "$finished:$version"
+	docker image rm "$finished:$version" >/dev/null
+done
+latest() { ln -sfn "../download/v$1" "$releases/latest/download"; }
+mkdir "$releases/latest"
+latest 0.0.1
+printf 'resolve = "github.com:443:127.0.0.1"\ncacert = "%s"\n' "$work/people/https.pem" >"$work/.curlrc"
+export CURL_HOME="$work"
+runs() { [ "$(docker compose ps server --format '{{.Image}}')" = "$finished:$1" ] || fail "version $1 doesn't run"; }
+for page in install settings commands backup; do with_release "$project/docs/guides/$page.md"; done >"$work/small.md"
+guide="$work/small.md"
+new_terminal
+mkdir "$work/small"
+cd "$work/small"
+follow "curl -fLO"
+block "PUBLIC_URL=" >.env
+follow "docker compose up -d --wait"
+healthy
+runs 0.0.1
+trust_caddy
+here begin "$(setup_code)"
+
+say "With only the small file: a link for a new password"
+follow "workngn reset-link" 2>&1 | sed 's/#.*/#…/' | tee "$work/said"
+grep -q "https://chat.example.com/reset-password#" "$work/said" || fail "there is no link"
+
+say "With only the small file: a backup, and restoring it on the same computer and on a new one"
+back_up
+after="**On the same computer,**" check_and_replace
+trust_caddy
+here look
+docker compose down -v
+new_terminal
+follow "server restore <" "BACKUP=$backup"
+healthy
+trust_caddy
+here look
+
+say "With only the small file: an upgrade, and back"
+latest 0.0.2
+after="## Upgrade" follow "docker compose pull"
+healthy
+runs 0.0.2
+here look
+# This command stands in a sentence, with the number of a real version.
+back=$(grep -oE 'curl -fLO https://[^` ]*/download/v[0-9.]+/compose.yaml' "$guide" | head -1 | sed -E 's|/v[0-9.]+/|/v0.0.1/|')
+[ -n "$back" ] || fail "the guide has no command any more that gets an older small file"
+bash -c "$back"
+after="**On the same computer,**" check_and_replace
+runs 0.0.1
+trust_caddy
 here look
 
 say "Everything worked"
