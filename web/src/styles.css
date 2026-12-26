@@ -431,6 +431,9 @@ h3 {
   gap: var(--w-gap-small);
   font-size: var(--w-size-small);
 }
+.from-product > span {
+  min-width: 0;
+}
 
 /* On a phone, a long line would break the time or the link in two. */
 .from-product :is(time, a) {
