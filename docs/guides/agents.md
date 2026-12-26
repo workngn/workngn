@@ -66,6 +66,14 @@ By default, the rules allow changes in the copy but no test commands. To choose 
 
 Before you type yes, it says what these rules mean. New rules count when a run starts, or goes on after a question. “Show changes” counts at once, also for a run that works now.
 
+## Read the changes
+
+On the ticket, choose **Read the changes**. From five files on, **Files by folder** lets you jump to a file. From 15 on, you can also search by name.
+
+**Mark as read** closes the file. **Mark as unread** opens it again. **Next unread file** goes through the files and starts again at the top if you missed one. You can accept a result without marking any files.
+
+This browser remembers your marks, the open files and your place for each run until you sign out. Nobody else on the team sees your marks.
+
 ## Choose the limits
 
 Without a change, a run may work for 60 minutes and cost an estimated US$10, and all runs on the computer together may cost an estimated US$50 a day. To change this, type `workbench-runner rules --change` on the computer. The highest you can choose is 240 minutes, US$50 for a run and US$200 a day. New limits count from the next run on. Before each start, the page names the limits for one run on that computer.

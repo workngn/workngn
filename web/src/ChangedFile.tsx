@@ -1,6 +1,7 @@
 import {
   Fragment,
   type KeyboardEvent,
+  memo,
   type ReactNode,
   useEffect,
   useId,
@@ -42,29 +43,46 @@ type Props = {
   api: Changes;
   view: View;
   branch: string; // where to look for what isn't shown
-  open: boolean; // at first
+  open: boolean;
+  read: boolean;
+  toggle: () => void;
+  mark: () => void;
   /** Without it, only the name and the numbers are here. */
   readable: boolean;
   talk?: Talk;
 };
 
-/** One file: its name, and its lines once it's opened. */
-export function FileOfRun(props: Props) {
-  const { file, branch, readable } = props;
-  const [open, setOpen] = useState(props.open);
-  const said = props.talk ? commentsIn(props.talk.comments, file).length : 0;
-  const name = (sign?: ReactNode) => (
+export function FileName({
+  file,
+  talk,
+  read,
+  sign,
+  listed,
+  id,
+}: Pick<Props, "file" | "talk" | "read"> & {
+  sign?: ReactNode;
+  listed?: boolean;
+  id?: string; // of the name alone
+}) {
+  const said = talk ? commentsIn(talk.comments, file).length : 0;
+  return (
     <>
       <span className="changes-who">
         {sign}
-        <span className="changes-path">
+        <span className="changes-path" id={id}>
           {file.oldName !== undefined && file.oldName !== file.name && (
             <>
               <Marked text={file.oldName} /> <span aria-hidden="true">→</span>
               <span className="w-hidden-text">is now</span>{" "}
             </>
           )}
-          <Marked text={file.name} />
+          <Marked
+            text={
+              listed
+                ? file.name.slice(file.name.lastIndexOf("/") + 1)
+                : file.name
+            }
+          />
         </span>
       </span>
       {kindWords[file.kind] && <Label>{kindWords[file.kind]}</Label>}
@@ -72,68 +90,151 @@ export function FileOfRun(props: Props) {
         <Label icon="private">Hidden in {count(file.hidden, "line")}</Label>
       )}
       {file.executable && <Label icon="about">Can run as a program now</Label>}
-      {file.missing && file.missing !== "off" && (
+      {file.missing && (listed || file.missing !== "off") && (
         <Label icon="about">Not shown</Label>
       )}
+      {read && <Label>Read</Label>}
+      {listed &&
+        talk &&
+        [...talk.writing].some((key) => key.startsWith(`${file.number} `)) && (
+          <Label>Unsent comment</Label>
+        )}
       {said > 0 && <Label icon="reply">{count(said, "comment")}</Label>}
-      {file.added + file.removed > 0 && (
+      {(listed || file.added + file.removed > 0) && (
         <LinesChanged added={file.added} removed={file.removed} />
       )}
     </>
   );
-  if (file.missing || !readable)
-    return (
-      <div className="changes-file">
-        <div className="changes-name changes-name-fixed">{name()}</div>
-        {file.missing && file.missing !== "off" && (
-          <p className="changes-why">{missingWords(file.missing, branch)}</p>
-        )}
-      </div>
-    );
+}
+
+/** Keep the name and mark mounted even when the lines go away. */
+export function FileOfRun(props: Props) {
+  const { file, branch, readable, open, read, toggle, mark } = props;
+  const canOpen = readable && !file.missing;
+  const name = useId();
   return (
-    <details
-      className="changes-file"
-      open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
-    >
-      <summary className="changes-name">
-        {name(
-          <span className="changes-sign">
-            <Icon name="opens" size={12} />
-          </span>,
+    <div className="changes-file" data-file={file.number}>
+      <div className="changes-name">
+        {canOpen ? (
+          <button
+            type="button"
+            className="changes-toggle"
+            aria-expanded={open}
+            onClick={toggle}
+          >
+            <FileName
+              {...props}
+              id={name}
+              sign={
+                <span className="changes-sign">
+                  <Icon name="opens" size={12} />
+                </span>
+              }
+            />
+          </button>
+        ) : (
+          <div className="changes-name-fixed">
+            <FileName {...props} id={name} />
+          </div>
         )}
-      </summary>
-      {open && <Lines {...props} />}
-    </details>
+        <Button kind="quiet" aria-describedby={name} onClick={mark}>
+          {read ? "Mark as unread" : "Mark as read"}
+        </Button>
+      </div>
+      {file.missing && file.missing !== "off" && (
+        <p className="changes-why">{missingWords(file.missing, branch)}</p>
+      )}
+      {canOpen && open && (
+        <NearLines
+          file={file}
+          runId={props.runId}
+          api={props.api}
+          view={props.view}
+          talk={props.talk}
+        />
+      )}
+    </div>
   );
 }
 
-const step = 1000; // lines that are drawn at once, because very many make a page slow
+type LineProps = Pick<Props, "file" | "runId" | "api" | "view" | "talk">;
+const step = 1000; // lines drawn at once
 
-function Lines({ file, runId, api, view, talk }: Props) {
+/** Leave room for unloaded files so opening all doesn't request all their lines. */
+const NearLines = memo(function NearLines(props: LineProps) {
+  const { file, runId, api } = props;
+  const box = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<PiecesResult>();
-  const [round, setRound] = useState(0);
-  const [most, setMost] = useState(step);
-  const table = useRef<HTMLTableElement>(null);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new round asks again
   useEffect(() => {
+    const node = box.current;
+    if (!node || result) return;
     let current = true;
-    setResult(undefined);
-    api.file(runId, file.number).then((next) => {
-      if (current) setResult(next);
-    });
+    const watch = new IntersectionObserver(
+      (entries) => {
+        if (!current || !entries.some((entry) => entry.isIntersecting)) return;
+        watch.disconnect();
+        api.file(runId, file.number).then((next) => {
+          if (!current) return;
+          // Keep the next file in place even in browsers without scroll anchoring. A place
+          // from before a reload counts from the top of its file instead.
+          const bottom = node.getBoundingClientRect().bottom;
+          const row = node.closest<HTMLElement>(".changes-file");
+          const resumed = row?.style.getPropertyValue("--saved-offset");
+          const edge =
+            node
+              .closest(".changes")
+              ?.querySelector(".changes-progress")
+              ?.getBoundingClientRect().bottom ?? 0;
+          const cut = (row?.getBoundingClientRect().top ?? edge) < edge;
+          if (
+            bottom <= edge ||
+            (cut && bottom <= window.innerHeight && !resumed)
+          ) {
+            flushSync(() => setResult(next));
+            window.scrollBy(0, node.getBoundingClientRect().bottom - bottom);
+          } else setResult(next);
+        });
+      },
+      { rootMargin: "400px" },
+    );
+    watch.observe(node);
     return () => {
       current = false;
+      watch.disconnect();
     };
-  }, [api, runId, file.number, round]);
-  if (!result) return <p className="changes-why">Loading the lines…</p>;
-  if (!result.ok)
-    return (
-      <div className="changes-why">
-        <Note kind="problem">{result.message}</Note>
-        <Button onClick={() => setRound((n) => n + 1)}>Try again</Button>
-      </div>
-    );
+  }, [api, runId, file.number, result]);
+  const lines = Math.min(step, file.added + file.removed);
+  return (
+    <div ref={box}>
+      {!result ? (
+        <p
+          className="changes-why changes-loading"
+          style={{
+            minHeight: `max(var(--saved-offset, 0px), ${lines * 1.25}rem)`,
+          }}
+        >
+          Loading the lines…
+        </p>
+      ) : result.ok ? (
+        <Lines {...props} result={result} />
+      ) : (
+        <div className="changes-why">
+          <Note kind="problem">{result.message}</Note>
+          <Button onClick={() => setResult(undefined)}>Try again</Button>
+        </div>
+      )}
+    </div>
+  );
+});
+
+function Lines({
+  file,
+  view,
+  talk,
+  result,
+}: LineProps & { result: Extract<PiecesResult, { ok: true }> }) {
+  const [most, setMost] = useState(step);
+  const table = useRef<HTMLTableElement>(null);
   if (result.pieces.every((piece) => piece.lines.length === 0))
     return (
       <p className="changes-why">
@@ -313,9 +414,16 @@ function Half(props: {
             aria-label={`Comment on line ${number}${side === "old" ? " before the change" : ""}`}
             // One stop for the Tab key in each file. The arrows go to the other lines.
             tabIndex={props.first ? 0 : -1}
-            onClick={() =>
-              talk.write(keyOf({ file: file.number, side, line: number }), true)
-            }
+            onClick={(event) => {
+              const key = keyOf({ file: file.number, side, line: number });
+              flushSync(() => talk.write(key, true));
+              event.currentTarget
+                .closest("table")
+                ?.querySelector<HTMLTextAreaElement>(
+                  `[data-form="${key}"] textarea`,
+                )
+                ?.focus();
+            }}
           >
             {number}
             <span hidden id={description}>
@@ -408,7 +516,6 @@ function Said(props: {
 function LineForm({ place, talk }: { place: Place; talk: Talk }) {
   const key = keyOf(place);
   const form = useRef<HTMLDivElement>(null);
-  useEffect(() => form.current?.querySelector("textarea")?.focus(), []);
   function close() {
     // Reading goes on at the line.
     const table = form.current?.closest("table");
@@ -418,7 +525,7 @@ function LineForm({ place, talk }: { place: Place; talk: Talk }) {
     talk.write(key, false);
   }
   return (
-    <div ref={form}>
+    <div ref={form} data-form={key}>
       <CommentForm
         label={`Comment on line ${place.line}${place.side === "old" ? " before the change" : ""}`}
         draft={key}
@@ -451,7 +558,7 @@ function LineNotes({ line }: { line: ChangedLine }) {
 }
 
 /** Plain text, in which characters that nobody would see are marked. */
-function Marked({ text }: { text: string }) {
+export function Marked({ text }: { text: string }) {
   return withMarks(text).map((part, at) =>
     part.mark ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: the text of a line never changes

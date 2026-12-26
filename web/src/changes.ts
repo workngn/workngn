@@ -333,3 +333,28 @@ export function saveView(view: View, store?: Store): void {
     // The choice still works until the page is closed.
   }
 }
+
+/** The index is alphabetical. Reading follows the files as they stand on the page. */
+export function byFolder(files: ChangedFile[]) {
+  const groups = new Map<string, ChangedFile[]>();
+  for (const file of files) {
+    const folder = file.name.substring(0, file.name.lastIndexOf("/"));
+    const group = groups.get(folder) ?? [];
+    group.push(file);
+    groups.set(folder, group);
+  }
+  for (const group of groups.values())
+    group.sort((a, b) => a.name.localeCompare(b.name, "en"));
+  return [...groups].sort(([a], [b]) => a.localeCompare(b, "en"));
+}
+
+export function nextUnread(
+  files: ChangedFile[],
+  read: Set<number>,
+  current?: number,
+) {
+  const start = files.findIndex((file) => file.number === current) + 1;
+  return [...files.slice(start), ...files.slice(0, start)].find(
+    (file) => !read.has(file.number),
+  )?.number;
+}

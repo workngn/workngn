@@ -51,7 +51,7 @@
 /* The name stays in view while its lines are read. */
 .changes-name {
   position: sticky;
-  top: 0;
+  top: var(--progress-height);
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
@@ -61,8 +61,6 @@
   padding: var(--w-gap-tight) var(--w-gap);
   border-radius: var(--w-corner);
   background: var(--w-soft);
-  cursor: pointer;
-  list-style: none;
 }
 /* In a low window or with large text, a long name would cover half of the lines. */
 @media (max-height: 25rem) {
@@ -70,19 +68,57 @@
     position: static;
   }
 }
-.changes-name::-webkit-details-marker {
-  display: none;
+.changes-progress {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight) var(--w-gap-small);
+  align-items: center;
+  justify-content: space-between;
+  padding-block: var(--w-gap-tight);
+  background: var(--w-page);
+  font-size: var(--w-size-small);
 }
-.changes-name:focus-visible {
-  outline: var(--w-focus-width) solid var(--w-focus);
-  outline-offset: calc(
-    -1 *
-    var(--w-focus-width)
-  ); /* the lines below would cover it */
+.changes-index .w-field {
+  margin-block: var(--w-gap-small);
 }
+.changes-index h3 {
+  margin: var(--w-gap) 0 var(--w-gap-tight);
+}
+/* It goes away when the lines come. A browser that holds on to it would jump. */
+.changes-loading {
+  overflow-anchor: none;
+}
+.changes-toggle,
 .changes-name-fixed {
-  position: static;
-  cursor: auto;
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--w-gap-tight) var(--w-gap-small);
+  min-width: 0;
+  min-height: var(--w-control);
+}
+.changes-toggle {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.changes-index .changes-toggle {
+  width: 100%;
+  border-bottom: var(--w-border-width) solid var(--w-border);
+}
+.changes :is(.changes-file, .changes-decide, button, summary, input, textarea) {
+  scroll-margin-top: var(--progress-height);
+}
+.changes .changes-lines :is(button, textarea) {
+  scroll-margin-top: calc(var(--progress-height) + 6rem);
 }
 .changes-who {
   display: inline-flex;
@@ -94,7 +130,7 @@
   display: inline-flex;
   color: var(--w-quiet);
 }
-.changes-file[open] > .changes-name .changes-sign {
+.changes-toggle[aria-expanded="true"] .changes-sign {
   transform: rotate(90deg);
 }
 .changes-path {
@@ -106,7 +142,11 @@
   font-size: var(--w-size-small);
   font-weight: var(--w-weight-strong);
 }
-.changes-name .w-lines {
+.changes-toggle:hover .changes-path {
+  text-decoration: underline;
+}
+.changes-toggle .w-lines,
+.changes-name-fixed .w-lines {
   margin-left: auto;
   font-size: var(--w-size-small);
 }

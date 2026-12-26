@@ -1,13 +1,14 @@
 import { type ReactNode, useCallback, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { FileOfRun } from "./ChangedFile";
+import { FileName, FileOfRun, Marked } from "./ChangedFile";
 import {
+  byFolder,
+  type ChangedFile,
   type ChangeList,
   type ChangeListResult,
   type Changes,
   count,
   notShown,
-  openAtFirst,
   readView,
   saveView,
   type View,
@@ -16,6 +17,7 @@ import {
   Button,
   EmptyState,
   ErrorState,
+  Field,
   LinesChanged,
   Note,
   Question,
@@ -24,13 +26,16 @@ import {
 import type { Live } from "./live";
 import { CantShow, Loading } from "./NotLoaded";
 import type { Talk } from "./RunTalk";
+import type { Owner } from "./remembered";
 import { useTicketNews } from "./TicketPages";
 import { useAnswer } from "./useAnswer";
+import { useFileReading } from "./useFileReading";
 import { useNarrow } from "./useNarrow";
 import "./board.css"; // the look of the switch
 import "./changes.css";
 
 type Props = {
+  owner?: Owner;
   runId: string;
   api: Changes;
   live: Live;
@@ -46,7 +51,7 @@ type Props = {
   /** What the runner is called on that computer. */
   runner: string;
   /** Stands below the files. "know" is all that the reader couldn't see. Not while the changes are missing. */
-  foot?: (know: string[], readable: boolean) => ReactNode;
+  foot?: (know: string[], readable: boolean, unread?: number) => ReactNode;
 };
 
 /** Changes that aren't there are an answer too, because someone may have lost access. */
@@ -113,7 +118,11 @@ function Files(props: FilesProps) {
   const { changes, api, branch } = props;
   const { files, more = 0, state } = changes;
   const [chosen, setChosen] = useState(readView);
-  const [open] = useState(() => openAtFirst(files));
+  const { bar, list, read, open, show, next, toggle, setOpen } = useFileReading(
+    files,
+    props.owner,
+    props.runId,
+  );
   const narrow = useNarrow();
   const readable = state === "here";
   const view = narrow ? "inline" : chosen;
@@ -185,7 +194,37 @@ function Files(props: FilesProps) {
               down arrows go from line to line.
             </p>
           )}
-          <ul className="changes-files">
+          <div ref={bar} className="changes-progress">
+            <span role="status" aria-atomic="true">
+              {read.size} of {count(files.length, "file")} read
+            </span>
+            <Button onClick={next}>Next unread file</Button>
+          </div>
+          {files.length >= 5 && (
+            <FileList
+              files={files}
+              read={read}
+              talk={props.talk}
+              show={show}
+              narrow={narrow}
+            />
+          )}
+          {readable && files.length > 1 && (
+            <div className="changes-tools">
+              <Button
+                kind="quiet"
+                onClick={() =>
+                  setOpen(new Set(files.map((file) => file.number)))
+                }
+              >
+                Open all
+              </Button>
+              <Button kind="quiet" onClick={() => setOpen(new Set())}>
+                Close all
+              </Button>
+            </div>
+          )}
+          <ul className="changes-files" ref={list}>
             {files.map((file) => (
               <li key={file.number}>
                 <FileOfRun
@@ -195,6 +234,9 @@ function Files(props: FilesProps) {
                   view={view}
                   branch={branch}
                   open={open.has(file.number)}
+                  read={read.has(file.number)}
+                  toggle={() => toggle(file.number, false)}
+                  mark={() => toggle(file.number, true)}
                   readable={readable}
                   talk={props.talk}
                 />
@@ -211,9 +253,76 @@ function Files(props: FilesProps) {
       )}
       {state !== "coming" &&
         state !== "unsaved" &&
-        props.foot?.(left, readable)}
+        props.foot?.(
+          left,
+          readable,
+          files.length ? files.length - read.size : undefined,
+        )}
       {changes.mayDelete && files.length > 0 && <Remove {...props} />}
     </section>
+  );
+}
+
+function FileList({
+  files,
+  read,
+  talk,
+  show,
+  narrow,
+}: {
+  files: ChangedFile[];
+  read: Set<number>;
+  talk?: Talk;
+  show: (number: number) => void;
+  narrow: boolean;
+}) {
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState(!narrow);
+  const groups = byFolder(
+    files.filter((file) =>
+      file.name.toLowerCase().includes(query.trim().toLowerCase()),
+    ),
+  );
+  return (
+    <details
+      className="changes-left changes-index"
+      open={expanded}
+      onToggle={(event) => setExpanded(event.currentTarget.open)}
+    >
+      <summary>Files by folder</summary>
+      {files.length >= 15 && (
+        <Field
+          label="Find a file"
+          type="search"
+          autoComplete="off"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      )}
+      {!groups.length && <p>No matching files.</p>}
+      {groups.map(([folder, group]) => (
+        <div key={folder}>
+          <h3 className="changes-path">
+            <Marked text={folder || "Top folder"} />
+          </h3>
+          {group.map((file) => (
+            <button
+              type="button"
+              key={file.number}
+              className="changes-toggle"
+              onClick={() => show(file.number)}
+            >
+              <FileName
+                listed
+                file={file}
+                talk={talk}
+                read={read.has(file.number)}
+              />
+            </button>
+          ))}
+        </div>
+      ))}
+    </details>
   );
 }
 

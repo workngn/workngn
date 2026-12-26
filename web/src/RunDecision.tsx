@@ -40,6 +40,7 @@ type Props = {
   know: string[];
   /** Whether the person could read the changed lines here. */
   readable?: boolean;
+  unread?: number;
   /** Loads the run and its ticket again. */
   onChange: () => void;
 };
@@ -111,9 +112,19 @@ export function RunDecision(props: Props) {
       }}
     />
   );
+  const hint = props.unread !== undefined && (
+    <p className="changes-hint">
+      {props.unread === 0
+        ? "All files are marked as read."
+        : props.unread === 1
+          ? "1 file isn't marked as read."
+          : `${props.unread} files aren't marked as read.`}
+    </p>
+  );
   if (mayContinue(run, newest, status, agents, accountId))
     return (
       <div className="changes-decide" id="decide">
+        {hint}
         {back}
         <p className="changes-hint">
           It goes on with its earlier work and remembers it. Retry starts from
@@ -150,6 +161,7 @@ export function RunDecision(props: Props) {
     );
   return (
     <div className="changes-decide" id="decide">
+      {hint}
       {problem}
       {/* Two main buttons that do the opposite are easy to mix up. */}
       {!sendingBack && (
