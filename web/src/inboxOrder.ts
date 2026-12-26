@@ -6,6 +6,12 @@ import {
   placeOf,
 } from "./inbox";
 
+export function isInboxPlace(address: string, pathname: string, hash: string) {
+  if (address === pathname + hash) return true;
+  const run = /^(.*)#run-(\d+)$/.exec(address);
+  return !!run && pathname === `${run[1]}/changes/${run[2]}`;
+}
+
 export function inboxEntries(rows: InboxRow[]) {
   return rows.flatMap((row) => {
     const place = placeOf(row);

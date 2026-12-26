@@ -10,7 +10,7 @@ import {
 import { useLocation, useNavigate } from "react-router";
 import { Button, Icon, Note, SendButton } from "./design";
 import { useInbox } from "./InboxPage";
-import { checkInbox, type InboxOrder } from "./inboxOrder";
+import { checkInbox, type InboxOrder, isInboxPlace } from "./inboxOrder";
 import type { Live } from "./live";
 import { focusOnTitle } from "./newPage";
 import { type Owner, remembered } from "./remembered";
@@ -41,7 +41,9 @@ export function InboxStrip(props: Props) {
   );
   const current = order?.entries?.find((entry) => entry.id === order.row);
   const here =
-    order && current && `${props.base}/${current.place}` === pathname + hash;
+    order &&
+    current &&
+    isInboxPlace(`${props.base}/${current.place}`, pathname, hash);
   // Every entry starts afresh, even two messages in the same channel. Whoever goes on from there,
   // for example to a thread, keeps the page and their place in it.
   const now = here ? `${id} ${order.row}` : visit;

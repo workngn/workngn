@@ -1,11 +1,12 @@
 import { expect } from "@playwright/test";
+import { agentTeam } from "./agentRuns";
 import { startTeam, test } from "./journey";
 import { tabKey } from "./keys";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
 import { signOut } from "./signing";
 import { threadsOf } from "./thread";
-import { startProject, title } from "./ticketing";
+import { main, openProject, startProject, title } from "./ticketing";
 
 function walk({ page }: Person) {
   const strip = page.locator(".inbox-strip");
@@ -19,6 +20,67 @@ function walk({ page }: Person) {
       expect(strip.getByRole("status")).toHaveText(`Inbox, ${n} of ${total}`),
   };
 }
+
+test("four clicks per result from the inbox", async ({ open, newRunner }) => {
+  const laptop = newRunner();
+  const { ana } = await agentTeam(open, laptop);
+  const { page } = ana;
+  await laptop.showChanges("PAY");
+  await laptop.run();
+  laptop.letAgentFinish();
+  for (let n = 1; n <= 3; n++) {
+    if (n > 1) await openProject(ana);
+    await title(ana).fill(`Order ${n}`);
+    await ana.button("Create ticket").click();
+    await expect(ana.heading(`Order ${n}`)).toBeVisible(); // the form has an assignee too
+    await page.getByLabel("Assignee").selectOption("Claude");
+    await ana.button("Start Claude").click();
+    // On a busy computer, the copy for an agent takes a while.
+    await expect(page.getByLabel("Status")).toHaveValue("in_review", {
+      timeout: 30_000,
+    });
+  }
+
+  const { strip, items, inbox, button, position } = walk(ana);
+  const read = main(ana).getByRole("link", { name: "Read the changes" });
+  await read.click();
+  await expect(ana.heading("What Claude changed")).toBeVisible();
+  await expect(strip).toHaveCount(0);
+  await inbox.click();
+  await items.first().getByRole("link", { name: "Open run" }).click();
+  const clicks = await page.evaluateHandle(() => {
+    const count = { value: 0 };
+    document.addEventListener("click", () => count.value++, true);
+    return count;
+  });
+  for (let n = 1; n <= 3; n++) {
+    await expect(ana.heading(`Order ${4 - n}`)).toBeVisible();
+    await position(n, 3);
+    await read.click();
+    await expect(ana.heading("What Claude changed")).toBeVisible();
+    await position(n, 3);
+    if (n === 3) {
+      // The way back to the ticket keeps the place too. These two clicks are extra.
+      await main(ana).getByRole("link", { name: "Order 1" }).click();
+      await position(n, 3);
+      await read.click();
+      await position(n, 3);
+      await clicks.evaluate((count) => {
+        count.value -= 2;
+      });
+    }
+    await ana.button("Accept result").click();
+    await page
+      .getByRole("group", { name: /^Accept the result/ })
+      .getByRole("button", { name: "Accept result" })
+      .click();
+    await expect(ana.heading("Accepted by Ana")).toBeVisible();
+    await position(n, 3);
+    await button(n < 3 ? "Next" : "Back to the inbox").click();
+    expect(await clicks.evaluate((count) => count.value)).toBe(4 * n);
+  }
+  await expect(ana.heading("Nothing waits for you")).toBeVisible();
+});
 
 for (const keyboard of [false, true]) {
   test(`ten inbox entries with the ${keyboard ? "keyboard" : "mouse"}`, async ({
