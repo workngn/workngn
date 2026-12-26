@@ -116,6 +116,7 @@ test("the question says who will still see the channel", () => {
 /** Draws the panel as Ana sees it. */
 function panel(change: Partial<PanelProps>) {
   const props: PanelProps = {
+    chatWithPerson: { start: vi.fn(), open: vi.fn() },
     channel: app,
     accountId: ana.id,
     owner: true,
@@ -177,4 +178,13 @@ test("whoever adds someone to a private channel knows what they will see", () =>
   expect(panel({ channel: hidden })).toContain(warning);
   expect(panel({})).not.toContain(warning);
   expect(panel({ addable: [] })).toContain("Everyone is already here.");
+});
+
+test("public and private channels let Ana message only the other people there", () => {
+  for (const channel of [app, hidden, { ...app, general: true }]) {
+    const html = panel({ channel });
+    expect(html).toContain('aria-label="Message Bo"');
+    expect(html).not.toContain('aria-label="Message Ana"');
+    expect(html).not.toContain('aria-label="Message Cy"');
+  }
 });

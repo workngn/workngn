@@ -13,9 +13,10 @@ import { createPortal, flushSync } from "react-dom";
 import { useLocation, useNavigate } from "react-router";
 import type { Channel } from "./channels";
 import { Button, GroupSign, Icon, Note, PersonSign } from "./design";
-import { type Conversation, type Direct, freshState } from "./direct";
+import type { Conversation, Direct } from "./direct";
 import { focusOn } from "./focus";
 import type { Live } from "./live";
+import { personChat } from "./MessagePerson";
 import type { MemberList, Members } from "./members";
 import type { Project } from "./projects";
 import {
@@ -56,9 +57,7 @@ function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const goBack = useRef(() => {}); // to what had the focus
-  const navigate = useNavigate();
-  const { key: visit } = useLocation();
-  const jumped = useRef(false);
+  const jump = useJump();
 
   // At once, because a phone only shows its keyboard as a direct answer to a tap.
   const show = useCallback((from: Element | null) => {
@@ -82,13 +81,6 @@ function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [open, show, close]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: every visit can be the end of a jump
-  useEffect(() => {
-    if (!jumped.current) return;
-    jumped.current = false;
-    return focusOnPage();
-  }, [visit]);
-
   return (
     <div className="jump-opener">
       <Button
@@ -108,15 +100,32 @@ function Switcher(props: { children: (window: WindowProps) => ReactNode }) {
           props.children({
             onClose: close,
             onJump: (to, state) => {
-              jumped.current = true;
               setOpen(false);
-              navigate(to, { state });
+              jump(to, state);
             },
           }),
           document.body,
         )}
     </div>
   );
+}
+
+export function useJump() {
+  const navigate = useNavigate();
+  const { key: visit } = useLocation();
+  const jumped = useRef(false);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every visit can be the end of a jump
+  useEffect(() => {
+    if (!jumped.current) return;
+    jumped.current = false;
+    return focusOnPage();
+  }, [visit]);
+
+  return (to: string, state?: object) => {
+    jumped.current = true;
+    navigate(to, { state });
+  };
 }
 
 /** Remembers where the keyboard is, in a text also the exact spot. */
@@ -336,15 +345,12 @@ function WorkspaceWindow(
     // Nobody else sees the conversation before its first message.
     setStarting(true);
     setProblem("");
-    const result = await props.direct.start([start]);
+    const chat = personChat(props, props.onJump);
+    const result = await chat.start(start);
     if (closed.current) return;
     setStarting(false);
     if (!result.ok) return setProblem(result.message);
-    const { conversation } = result;
-    props.onJump(
-      `${base}/c/${conversation.id}`,
-      freshState({ accountId, workspaceId }, conversation),
-    );
+    chat.open(result);
   }
 
   const problems = [

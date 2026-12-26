@@ -13,6 +13,7 @@ import {
 } from "./design";
 import { InvitePeople } from "./InvitePeople";
 import type { Live } from "./live";
+import { MessagePerson, type PersonChat } from "./MessagePerson";
 import {
   createMembers,
   inviteHint,
@@ -28,6 +29,7 @@ import { useAnswer } from "./useAnswer";
 import type { Workspace } from "./workspaces";
 
 type Props = {
+  chatWithPerson: PersonChat;
   workspace: Workspace;
   accountId: string;
   live: Live;
@@ -134,6 +136,7 @@ export function MembersPage(props: Props) {
               <PersonRow
                 key={person.id}
                 person={person}
+                chatWithPerson={props.chatWithPerson}
                 me={person.id === accountId}
                 canChange={workspace.role === "owner"}
                 mustStay={onlyOwner(members, person)}
@@ -158,6 +161,7 @@ export function MembersPage(props: Props) {
 }
 
 type RowProps = {
+  chatWithPerson: PersonChat;
   person: Person;
   me: boolean;
   canChange: boolean; // whether the person looking at the page is an owner
@@ -204,8 +208,9 @@ function PersonRow(props: RowProps) {
           first.
         </p>
       )}
-      {canRemove && !asking && (
+      {(!me || canRemove) && !asking && (
         <div className="actions">
+          {!me && <MessagePerson person={person} chat={props.chatWithPerson} />}
           {props.canChange && me && (
             <Button ref={stepDown} onClick={() => setAsking("step down")}>
               Step down
@@ -220,9 +225,11 @@ function PersonRow(props: RowProps) {
               {name}
             </SendButton>
           )}
-          <Button ref={remove} onClick={() => setAsking("remove")}>
-            {me ? "Leave workspace" : <>Remove{name}</>}
-          </Button>
+          {canRemove && (
+            <Button ref={remove} onClick={() => setAsking("remove")}>
+              {me ? "Leave workspace" : <>Remove{name}</>}
+            </Button>
+          )}
         </div>
       )}
       {props.canChange && !props.mustStay && asking === "step down" && (

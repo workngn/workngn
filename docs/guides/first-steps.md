@@ -33,7 +33,7 @@ The menu is on the left. On a phone, the "Menu" button at the top opens it.
 - **Inbox.** What waits for you: mentions, direct messages, replies in threads you follow and tickets others assign to you. If you choose "All messages" for a channel, every message comes here too. Choose "Mark as done" when you have dealt with one.
 - **My work.** Every open ticket that is assigned to you, from all projects.
 - **Channels, Direct messages, Projects.** Channels you've joined, recent or unread conversations and projects you can see. "All channels" and "All projects" show the rest, and "All direct messages" your conversations.
-- **Members, Agents, Skills, Computers, AI help, Workspace settings.** Only owners see "Workspace settings". Members see "AI help" when an owner turns on summaries or ticket drafts. A skill is a text that says how your team does something. You can already [give skills to your own agent](/docs/agents/), but agents can't work yet.
+- **Members, Agents, Skills, Computers, AI help, Workspace settings.** In "Members" or a channel’s "Show people" list, choose "Message" beside a name to write to that person privately. Only owners see "Workspace settings". Members see "AI help" when an owner turns on summaries or ticket drafts. A skill is a text that says how your team does something. You can already [give skills to your own agent](/docs/agents/), but agents can't work yet.
 
 Choose your name at the bottom to find "Colors" and "Sign out". "Colors" changes between light and dark, or follows your computer.
 
