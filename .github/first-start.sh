@@ -9,10 +9,10 @@ set -euo pipefail
 [ "$(spctl --status 2>&1)" = "assessments enabled" ] || { echo "The protection of this Mac is off, so a start would prove nothing."; exit 1; }
 work=$(mktemp -d)
 mkdir "$work/look"
-hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/look" "$1"
+hdiutil attach -nobrowse -readonly -mountpoint "$work/look" "$1" >/dev/null
 app=$work/$(basename "$work"/look/*.app)
 ditto "$work"/look/*.app "$app"
-hdiutil detach -quiet "$work/look"
+hdiutil detach "$work/look" >/dev/null
 # A browser leaves this mark on a download, and the Mac on everything that comes out of it.
 xattr -r -w com.apple.quarantine "0081;$(printf %x "$(date +%s)");Safari;$(uuidgen)" "$app"
 main=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$app/Contents/Info.plist")

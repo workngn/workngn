@@ -45,13 +45,13 @@ cp "$here/installer-background/background.tiff" "$work/inside/.background/"
 
 # The look of the window has to be written into the image while it's open under its real name.
 [ ! -e "/Volumes/$title" ] || { echo "Another $title installer is open. Eject it first."; exit 1; }
-hdiutil create -quiet -fs HFS+ -format UDRW -volname "$title" -srcfolder "$work/inside" "$work/draft.dmg"
-hdiutil attach -quiet -nobrowse -noautoopen "$work/draft.dmg"
+hdiutil create -fs HFS+ -format UDRW -volname "$title" -srcfolder "$work/inside" "$work/draft.dmg" >/dev/null
+hdiutil attach -nobrowse -noautoopen "$work/draft.dmg" >/dev/null
 open="/Volumes/$title"
 node "$here/installer-background/window.mjs" "$open"
-hdiutil detach -quiet "$open"
+hdiutil detach "$open" >/dev/null
 open=
-hdiutil convert -quiet -ov -format UDZO -o "$file" "$work/draft.dmg"
+hdiutil convert -ov -format UDZO -o "$file" "$work/draft.dmg" >/dev/null
 
 if [ "$name" != - ]; then
   codesign --sign "$name" --timestamp "$file"
@@ -61,11 +61,11 @@ if [ "$name" != - ]; then
 fi
 
 # Looks inside, like a person who opens it, but without a window.
-hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/look" "$file"
+hdiutil attach -nobrowse -readonly -mountpoint "$work/look" "$file" >/dev/null
 codesign --verify --deep --strict "$work/look/$title.app"
 [ "$(readlink "$work/look/Applications")" = /Applications ]
 [ -s "$work/look/.DS_Store" ] && [ -s "$work/look/.background/background.tiff" ]
-hdiutil detach -quiet "$work/look"
+hdiutil detach "$work/look" >/dev/null
 mv "$file" "$ready"
 echo "$ready ($(du -h "$ready" | cut -f1 | tr -d ' '))"
 [ "$name" != - ] || echo "It isn't signed, so the Mac blocks it until the person allows it in the system settings."

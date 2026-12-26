@@ -38,7 +38,7 @@ case $file in
 *.dmg)
   signed "$file" "the installer"
   mkdir "$work/look"
-  hdiutil attach -quiet -nobrowse -readonly -mountpoint "$work/look" "$file"
+  hdiutil attach -nobrowse -readonly -mountpoint "$work/look" "$file" >/dev/null
   apps=("$work"/look/*.app)
   ;;
 *.app.tar.gz)
