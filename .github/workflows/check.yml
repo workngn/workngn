@@ -8,8 +8,10 @@ name: Check
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # Paused: a push to main starts nothing for now, because pull requests need the computers. The night checks everything.
+  # To take it back, add these two lines again:
+  #   push:
+  #     branches: [main]
   workflow_dispatch: # by hand, and then everything
   workflow_call: # nightly.yml, also everything
 
