@@ -35,7 +35,7 @@ test("Ana deletes the workspace, and brings it back", {
   await expect(ana.heading("Deleted workspaces")).toBeVisible();
   await expect(ana.page.getByText("Ana deleted it.")).toBeVisible();
   // Bo had it open.
-  await expect(bo.heading("You can't open this workspace")).toBeVisible();
+  await expect(bo.heading("You are no longer in Acme")).toBeVisible();
   await bo.page.getByRole("link", { name: "See your workspaces" }).click();
   await expect(
     bo.page.getByText("An owner can bring it back until"),

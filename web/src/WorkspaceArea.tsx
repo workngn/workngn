@@ -1034,7 +1034,20 @@ export function WorkspaceArea(props: Props) {
   );
 }
 
-export function WorkspaceNotFound() {
+/** "was" is the workspace's name, if it was open here until now. */
+export function WorkspaceNotFound({ was }: { was?: string }) {
+  if (was)
+    return (
+      <>
+        <title>{`${was} – Workngn`}</title>
+        <h1>You are no longer in {was}</h1>
+        <p>
+          You left it, an owner removed you, or an owner deleted it. To come
+          back, ask one of its owners for a new invite link.{" "}
+          <Link to="/">See your workspaces</Link>
+        </p>
+      </>
+    );
   return (
     <>
       <title>Workspace not found – Workngn</title>
