@@ -1,0 +1,171 @@
+import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
+
+const read = (file: string) =>
+  readFileSync(new URL(`../../desktop/pages/${file}`, import.meta.url), "utf8");
+const html = read("index.html");
+const script = read("own.js");
+
+type Listener = (event: { preventDefault(): void }) => void;
+
+class Part {
+  hidden: boolean;
+  checked = false;
+  value = "";
+  textContent = "";
+  attributes = new Map<string, string>();
+  listeners = new Map<string, Listener[]>();
+  classList = {
+    toggle: (name: string, on: boolean) =>
+      on ? this.classes.add(name) : this.classes.delete(name),
+  };
+  classes: Set<string>;
+  id: string;
+  tag: string;
+  parent: Part | undefined;
+  focus: () => void;
+  submit: boolean;
+
+  constructor(
+    tag: string,
+    source: string,
+    parent: Part | undefined,
+    focus: () => void,
+  ) {
+    this.tag = tag;
+    this.parent = parent;
+    this.focus = focus;
+    this.submit = source.includes('type="submit"');
+    this.hidden = /\shidden\b/.test(source);
+    this.id = /\sid="([^"]+)"/.exec(source)?.[1] ?? "";
+    this.classes = new Set(/\sclass="([^"]+)"/.exec(source)?.[1]?.split(" "));
+  }
+
+  get visible(): boolean {
+    return !this.hidden && (!this.parent || this.parent.visible);
+  }
+
+  get page(): string {
+    return ["section", "form"].includes(this.tag)
+      ? this.id
+      : (this.parent?.page ?? "");
+  }
+
+  setAttribute(name: string, value: unknown) {
+    this.attributes.set(name, String(value));
+  }
+
+  getAttribute(name: string) {
+    return this.attributes.get(name) ?? null;
+  }
+
+  removeAttribute(name: string) {
+    this.attributes.delete(name);
+  }
+
+  addEventListener(event: string, listener: Listener) {
+    this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
+  }
+
+  select() {} // marks the text of a field, which nothing here checks
+
+  fire(event: string) {
+    let prevented = false;
+    for (const run of this.listeners.get(event) ?? [])
+      run({
+        preventDefault: () => {
+          prevented = true;
+        },
+      });
+    if (event === "submit" && !prevented)
+      throw Error("The form would reload the page");
+  }
+}
+
+export function pretendDesktop() {
+  const parts: Part[] = [];
+  const stack: Part[] = [];
+  let active: Part | undefined;
+  // The static markup has explicit closing tags except for void and self-closing elements.
+  const markup = html.matchAll(/<(\/?)(\w+)[^>]*>|[^<]+/g);
+  for (const [source, close, tag] of markup) {
+    if (!tag) {
+      const parent = stack.at(-1);
+      if (parent) parent.textContent += source.trim();
+    } else if (close) stack.pop();
+    else {
+      const part: Part = new Part(tag, source, stack.at(-1), () => {
+        if (part.visible && (tag !== "h1" || source.includes("tabindex")))
+          active = part;
+      });
+      parts.push(part);
+      if (
+        !source.endsWith("/>") &&
+        !["meta", "link", "img", "input"].includes(tag)
+      )
+        stack.push(part);
+    }
+  }
+
+  function one(id: string) {
+    const found = parts.find((p) => p.id === id);
+    if (!found) throw Error(id);
+    return found;
+  }
+  const document = {
+    getElementById: one,
+    querySelector: (selector: string) =>
+      parts.find((p) => selector === `#${p.page} ${p.tag}`),
+    querySelectorAll: (selector: string) =>
+      parts.filter((p) => p.classes.has(selector.slice(1))),
+    get activeElement() {
+      return active?.visible ? active : null;
+    },
+  };
+  let time = 0;
+  const timers: Array<() => void> = [];
+  const calls: Array<{
+    request: string;
+    content: unknown;
+    answer: (value?: unknown) => void;
+    fail: (message: string) => void;
+  }> = [];
+  function invoke(request: string, content: unknown) {
+    return new Promise((answer, fail) =>
+      calls.push({ request, content: structuredClone(content), answer, fail }),
+    );
+  }
+  const context = {
+    document,
+    window: { __TAURI_INTERNALS__: { invoke } },
+    navigator: { platform: "MacIntel" },
+    addEventListener: () => {},
+    performance: { now: () => time },
+    setTimeout: (run: () => void) => timers.push(run),
+  };
+  runInNewContext(script, context);
+  const { show } = context as typeof context & { show: (view: object) => void };
+  return {
+    one,
+    show,
+    calls,
+    parts,
+    active: () => document.activeElement,
+    wait() {
+      time += 1100;
+      for (const run of timers.splice(0)) run();
+    },
+    press(id: string) {
+      const button = parts.find(
+        (p) => p.visible && (p.id === id || (p.submit && p.textContent === id)),
+      );
+      if (!button) throw Error(`No visible control: ${id}`);
+      button.focus();
+      if (button.submit) one(button.page).fire("submit");
+      else if (button.tag === "input") {
+        button.checked = !button.checked;
+        button.fire("change");
+      } else button.fire("click");
+    },
+  };
+}
