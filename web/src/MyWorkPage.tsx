@@ -19,6 +19,7 @@ import { focusOn } from "./focus";
 import type { Live } from "./live";
 import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
+import { OnlyOwners } from "./OnlyOwners";
 import type { ChannelPeopleApi } from "./people";
 import type { Project, ProjectList } from "./projects";
 import { RowLink } from "./RowLink";
@@ -42,6 +43,7 @@ import { useAnswer } from "./useAnswer";
 import { useLeftOpen } from "./useLeftOpen";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
+import type { Workspace } from "./workspaces";
 import "./projects.css";
 import "./tickets.css";
 
@@ -70,7 +72,9 @@ type Editing = {
   inside: ChannelPeopleApi["list"];
   channels: Channel[];
 };
-export function MyWorkRoute(props: Props & Owner & Editing) {
+export function MyWorkRoute(
+  props: Props & Owner & Editing & { workspace: Workspace },
+) {
   const [address, setAddress] = useSearchParams();
   const { key, state } = useLocation();
   // Keep typing responsive while the router replaces the address.
@@ -92,6 +96,13 @@ export function MyWorkRoute(props: Props & Owner & Editing) {
   params.delete("q");
   if (typeof words === "string" && words) params.set("q", words);
   const left = params.get("left");
+  if (left && props.workspace.role !== "owner")
+    return (
+      <div className="stack">
+        <LeftTitle />
+        <OnlyOwners {...props} can="see the open tickets of people who left" />
+      </div>
+    );
   if (left) return <LeftOpen key={left} {...props} person={left} />;
   return (
     <MyWorkPage
@@ -508,6 +519,13 @@ export function MyWorkPage({
   );
 }
 
+const LeftTitle = () => (
+  <>
+    <title>Tickets to reassign – Workngn</title>
+    <h1>Tickets to reassign</h1>
+  </>
+);
+
 function LeftOpen({
   base,
   api,
@@ -518,8 +536,7 @@ function LeftOpen({
   const result = useLeftOpen(api, live, person);
   return (
     <div className="projects my-work">
-      <title>Tickets to reassign – Workngn</title>
-      <h1>Tickets to reassign</h1>
+      <LeftTitle />
       {!result ? (
         <Loading />
       ) : !result.ok ? (

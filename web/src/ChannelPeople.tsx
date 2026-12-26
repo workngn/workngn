@@ -95,7 +95,7 @@ export function ChannelPeople(props: Props) {
       owner={props.owner}
       people={here.people}
       addable={personChoices(whoCanBeAdded(all.members, here.people))}
-      whomToAsk={askOwner(all.members)}
+      whomToAsk={askOwner(all.members, here.people)}
       message={message}
       api={api}
       onAdded={({ id, name }) =>

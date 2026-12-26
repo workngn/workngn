@@ -23,7 +23,7 @@ type Readiness = {
 };
 
 /** Read the finding, leaving the instructions on the page. */
-function finding(line: ReadinessLine) {
+export function finding(line: ReadinessLine) {
   const end = line.text.indexOf(". ");
   return end < 0 ? line.text : line.text.slice(0, end + 1);
 }

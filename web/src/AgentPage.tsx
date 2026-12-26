@@ -133,7 +133,10 @@ export function AgentPage(props: AgentProps) {
               {message && <Note kind="good">{message}</Note>}
             </div>
           </div>
-          <NotYet />
+          <NotYet
+            ownerName={mine ? undefined : agent.ownerName}
+            archived={agent.archived}
+          />
           <AgentParts key={agent.id}>
             {!agent.archived && (
               <AgentSteps

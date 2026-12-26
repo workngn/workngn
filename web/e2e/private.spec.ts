@@ -235,6 +235,10 @@ test("Ana makes a channel private", async ({ open }) => {
   await expect(make).toHaveCount(0);
   await expect(bo.button("Make channel private")).toHaveCount(0);
   await expect(peopleOf(bo, "lunch").panel).toContainText(
+    "Only an owner of the workspace who is in this channel can make it private. Add Ana first.",
+  );
+  await peopleOf(bo, "lunch").add("Ana");
+  await expect(peopleOf(bo, "lunch").panel).toContainText(
     "Only an owner of the workspace who is in this channel can make it private. Ask Ana.",
   );
 });
