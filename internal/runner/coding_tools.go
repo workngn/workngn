@@ -216,11 +216,10 @@ func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]strin
 		}
 		risks = slices.Insert(risks, 0, fmt.Sprintf("It asks the model %s at %s.", service.Model, service.Address))
 	} else {
-		company := prices.Anthropic
+		company, who := prices.Anthropic, "Anthropic"
 		if name == api.ToolCodex {
-			company = prices.OpenAI
+			company, who = prices.OpenAI, "OpenAI"
 		}
-		who, _, _ := apikey.NameOf(company)
 		least, most := prices.Span(company, time.Now())
 		const million = 1_000_000 // tokens
 		risks = []string{
