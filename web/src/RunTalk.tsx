@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -30,6 +31,7 @@ import {
 } from "./design";
 import { excess } from "./excess";
 import { focusOn } from "./focus";
+import { keepRunTexts, type RunTextKind, type RunTexts } from "./keptRunTexts";
 import type { Live } from "./live";
 import { newId } from "./messages";
 import { sentWhen } from "./sentWhen";
@@ -57,14 +59,20 @@ export type Talk = {
   writing: ReadonlySet<string>;
   write: (key: string, on: boolean) => void;
   /** Texts that aren't sent yet. They stay when a file is closed or shown in another way. */
-  drafts: Map<string, string>;
+  drafts: RunTexts;
+  /** The IDs of those that are on their way, or were when the page was loaded again. */
+  sent: RunTexts;
+  /** Changes to comments that aren't saved yet. */
+  edits: RunTexts;
 };
 
 export const keyOf = ({ file, side, line }: Place) => `${file} ${side} ${line}`;
 
-export const CommentDraftsContext = createContext<
-  (runId: string) => Map<string, string>
->(() => new Map());
+export const RunTextsContext = createContext<
+  (runId: string, kind: RunTextKind) => RunTexts
+>((runId, kind) =>
+  keepRunTexts({ accountId: "", workspaceId: "" }, () => false).of(runId, kind),
+);
 
 export function useTalk(props: {
   runId: string;
@@ -80,10 +88,18 @@ export function useTalk(props: {
     isProblem,
   );
   useTicketNews(live, home, reload);
-  const draftsFor = useContext(CommentDraftsContext);
-  const [drafts] = useState(() => draftsFor(runId));
+  const textsFor = useContext(RunTextsContext);
+  const [drafts] = useState(() => textsFor(runId, "comments"));
+  const [sent] = useState(() => textsFor(runId, "sent"));
+  const [edits] = useState(() => textsFor(runId, "edits"));
   const [writing, setWriting] = useState<ReadonlySet<string>>(
-    () => new Set([...drafts.keys()].filter((key) => key !== "whole")),
+    () =>
+      new Set(
+        drafts
+          .all()
+          .map(([key]) => key)
+          .filter((key) => key !== "whole"),
+      ),
   );
   const write = useCallback(
     (key: string, on: boolean) =>
@@ -106,8 +122,16 @@ export function useTalk(props: {
     writing,
     write,
     drafts,
+    sent,
+    edits,
   };
 }
+
+/** The server has this text, although its answer didn't reach the page. */
+const hasArrived = ({ sent, comments }: Talk, draft: string) => {
+  const id = sent.get(draft);
+  return id !== undefined && comments.some((one) => one.id === id);
+};
 
 /** All comments on a run, also those on lines, and a field for one on the whole result. */
 export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
@@ -115,13 +139,28 @@ export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
   const id = useId();
   const [round, setRound] = useState(0); // an empty field after each comment
   const field = useRef<HTMLDivElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   // Someone else can decide while this person still writes. Their words must not vanish with the field.
-  const left = open ? [] : [...talk.drafts].filter(([, text]) => text.trim());
+  const left = open
+    ? []
+    : talk.drafts
+        .all()
+        .filter(([key, text]) => text.trim() && !hasArrived(talk, key));
+  useEffect(() => {
+    if (open) return; // the form does it
+    for (const [key] of talk.drafts.all())
+      if (hasArrived(talk, key)) {
+        talk.drafts.delete(key);
+        talk.sent.delete(key);
+      }
+  });
   if (!open && comments.length === 0 && !problem && left.length === 0)
     return null;
   return (
     <section className="talk" aria-labelledby={id}>
-      <h2 id={id}>Comments</h2>
+      <h2 id={id} ref={heading}>
+        Comments
+      </h2>
       {problem && <Note kind="problem">{problem}</Note>}
       {comments.length > 0 && (
         <ul className="talk-list">
@@ -146,14 +185,27 @@ export function RunTalk({ talk, agent }: { talk: Talk; agent: string }) {
         </div>
       )}
       {left.map(([key, text]) => (
-        <LongField
-          key={key}
-          label="Your comment that wasn't added"
-          hint="Someone has decided about this result or let the agent go on meanwhile, so nobody can comment on it any more. Copy your text if you still need it, for example into the ticket's thread."
-          rows={3}
-          value={text}
-          readOnly
-        />
+        <div key={key} className="talk-form">
+          <LongField
+            label="Your comment that wasn't added"
+            hint="Someone has decided about this result or let the agent go on meanwhile, so nobody can comment on it any more. Copy your text if you still need it, for example into the ticket's thread."
+            rows={3}
+            value={text}
+            readOnly
+          />
+          <Buttons>
+            <Button
+              onClick={() => {
+                talk.drafts.delete(key);
+                talk.sent.delete(key);
+                flushSync(() => setRound((n) => n + 1));
+                focusOn(heading.current);
+              }}
+            >
+              Discard my text
+            </Button>
+          </Buttons>
+        </div>
       ))}
     </section>
   );
@@ -171,18 +223,41 @@ export function CommentForm(props: {
 }) {
   const { talk, draft, place, onDone } = props;
   // The first answer may get lost. The same text then goes with the same ID, so it's there only once.
-  const last = useRef({ id: "", text: "" });
+  const [before] = useState(() => talk.sent.get(draft)); // from before a reload
+  const last = useRef({
+    id: before ?? "",
+    text: before ? (talk.drafts.get(draft) ?? "") : "",
+  });
+  const [round, setRound] = useState(0);
+  function forget() {
+    talk.drafts.delete(draft);
+    talk.sent.delete(draft);
+  }
+  const arrived =
+    before !== undefined &&
+    talk.sent.get(draft) === before &&
+    hasArrived(talk, draft);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once, when it's in the list
+  useEffect(() => {
+    if (!arrived) return;
+    forget();
+    setRound(1); // an empty field
+    talk.write(draft, false);
+  }, [arrived]);
   return (
     <TextForm
+      key={round}
       label={props.label}
       hint={props.hint}
       first={talk.drafts.get(draft) ?? ""}
       onType={(text) => {
+        talk.sent.delete(draft); // another text is another comment
         if (text) talk.drafts.set(draft, text);
         else talk.drafts.delete(draft);
       }}
       send={async (text) => {
         if (last.current.text !== text) last.current = { id: newId(), text };
+        talk.sent.set(draft, last.current.id);
         const result = await talk.api.add(
           talk.runId,
           last.current.id,
@@ -190,8 +265,7 @@ export function CommentForm(props: {
           place,
         );
         // The writer may have left the page or started another comment.
-        if (result.ok && talk.drafts.get(draft) === text)
-          talk.drafts.delete(draft);
+        if (result.ok && talk.drafts.get(draft) === text) forget();
         return result;
       }}
       onDone={() => {
@@ -201,7 +275,7 @@ export function CommentForm(props: {
       onCancel={
         props.onCancel &&
         (() => {
-          talk.drafts.delete(draft);
+          forget();
           props.onCancel?.();
         })
       }
@@ -277,7 +351,18 @@ export function OneComment(props: {
 }) {
   const { comment, talk, withPlace } = props;
   const { id, author, text, sentWith } = comment;
-  const [doing, setDoing] = useState<"edit" | "delete">();
+  // A comment on a line stands there twice. Only the one that was being changed opens again.
+  const edit = `${withPlace ? "below" : "beside"} ${id}`;
+  const kept = talk.edits.get(edit);
+  const unsaved = kept === text ? undefined : kept; // perhaps it was saved just before a reload
+  const isSaved = kept === text;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only once, when it's saved
+  useEffect(() => {
+    if (isSaved) talk.edits.delete(edit);
+  }, [isSaved]);
+  const [doing, setDoing] = useState<"edit" | "delete" | undefined>(
+    unsaved === undefined ? undefined : "edit",
+  );
   const top = useRef<HTMLLIElement>(null);
   const mine = author.id === talk.accountId;
   function close() {
@@ -297,6 +382,7 @@ export function OneComment(props: {
           own.closest(".talk")?.querySelector("h2"),
       );
     }
+    talk.edits.delete(edit);
     talk.reload();
   }
   function done() {
@@ -313,10 +399,23 @@ export function OneComment(props: {
       {doing === "edit" ? (
         <TextForm
           label="Your comment"
-          first={text}
-          send={(next) => talk.api.change(talk.runId, id, next)}
+          first={unsaved ?? text}
+          onType={(next) => {
+            if (next === text) talk.edits.delete(edit);
+            else talk.edits.set(edit, next);
+          }}
+          send={async (next) => {
+            const result = await talk.api.change(talk.runId, id, next);
+            // The writer may have left the page.
+            if (result.ok && talk.edits.get(edit) === next)
+              talk.edits.delete(edit);
+            return result;
+          }}
           onDone={done}
-          onCancel={close}
+          onCancel={() => {
+            talk.edits.delete(edit);
+            close();
+          }}
         >
           Save comment
         </TextForm>

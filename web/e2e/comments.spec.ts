@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { type Dialog, expect } from "@playwright/test";
 import {
   connectComputer,
   createAgent,
@@ -32,6 +32,13 @@ async function workingRun(open: Open, laptop: Runner) {
 /** Every question before a start says it. */
 const mayUse =
   "Claude can also read all public channels and their tickets, comment on this ticket, create up to 10 tickets and suggest up to 10 changes to other tickets.";
+
+async function reload({ page }: Person) {
+  const agree = (dialog: Dialog) => dialog.accept();
+  page.on("dialog", agree);
+  await page.reload();
+  page.off("dialog", agree);
+}
 
 const work = (person: Person) =>
   person.page.getByRole("region", { name: "Work by agents" });
@@ -103,6 +110,10 @@ test("Bo comments on a line, and Ana sends the result back with it", async ({
   await visitTicket();
   await expect(result).toHaveValue("Check the retry count");
   await expect(field).toHaveValue("Twice is enuf");
+  // A phone throws a sleeping page away. Its texts come back, and only to Bo.
+  await reload(bo);
+  await expect(result).toHaveValue("Check the retry count");
+  await expect(field).toHaveValue("Twice is enuf");
   await result.fill("");
   await lines.getByRole("button", { name: "Add comment" }).click();
   await expect(
@@ -125,9 +136,17 @@ test("Bo comments on a line, and Ana sends the result back with it", async ({
   await expect(ana.button("Edit your comment")).toHaveCount(0);
   await comments(bo).getByRole("button", { name: "Edit" }).click();
   await comments(bo).getByLabel("Your comment").fill("Twice is enough");
+  await reload(bo);
+  await expect(bo.page.getByLabel("Your comment")).toHaveCount(1);
+  await expect(comments(bo).getByLabel("Your comment")).toHaveValue(
+    "Twice is enough",
+  );
   await bo.button("Save comment").click();
   await expect(comments(ana)).toContainText("Twice is enough");
   await expect(comments(ana)).toContainText("(edited)");
+  await reload(bo);
+  await expect(comments(bo)).toContainText("Twice is enough");
+  await expect(bo.page.getByLabel("Your comment")).toHaveCount(0);
 
   const whole = comments(ana).getByLabel("Comment on the whole result");
   for (const text of ["Only for me", "A mistake"]) {
@@ -166,6 +185,9 @@ test("Bo comments on a line, and Ana sends the result back with it", async ({
   await expect(
     comments(bo).getByLabel("Your comment that wasn't added"),
   ).toHaveValue("Bo still writes this");
+  await bo.button("Discard my text").click();
+  await expect(bo.heading("Comments")).toBeFocused();
+  await expect(comments(bo).getByRole("textbox")).toHaveCount(0);
   await expect(comments(bo)).toContainText("sent back with run 2");
   await expect(bo.button("Edit your comment")).toHaveCount(0);
 
@@ -189,6 +211,82 @@ test("Bo comments on a line, and Ana sends the result back with it", async ({
     /Bo.*retry\.txt, line 1.*Twice is enough/s,
   ]);
   await expect(asked.getByRole("button")).toHaveCount(0);
+});
+
+test("a comment that arrived just before a reload is there only once", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana } = await workingRun(open, laptop);
+  laptop.letAgentFinish();
+  await main(ana).getByRole("link", { name: "Read the changes" }).click();
+  const field = comments(ana).getByLabel("Comment on the whole result");
+  const list = comments(ana).getByRole("listitem");
+  const address = /\/comments(\/[^/]+)?$/;
+
+  /** The server gets what the button sends, but the page is loaded again before the answer. */
+  async function loseAnswer(button: string, method: string) {
+    let arrived = () => {};
+    const saved = new Promise<void>((resolve) => {
+      arrived = resolve;
+    });
+    await ana.page.route(address, async (route) => {
+      if (route.request().method() !== method) return route.fallback();
+      await route.fetch();
+      arrived(); // and the page never hears of it
+    });
+    await ana.button(button).click();
+    await saved;
+    await reload(ana);
+    await ana.page.unroute(address);
+  }
+
+  await field.fill("Check the retry count");
+  await loseAnswer("Add comment", "POST");
+  await expect(list).toHaveText([/Check the retry count/]);
+  await expect(field).toHaveValue("");
+
+  // The list can't be loaded yet, so the page doesn't know. Sending it again is harmless.
+  await field.fill("And the color");
+  await ana.page.route(address, (route) =>
+    route.request().method() === "GET"
+      ? route.fulfill({ json: { comments: [] } })
+      : route.fallback(),
+  );
+  const sent: { id: string }[] = [];
+  ana.page.on("request", (request) => {
+    if (request.method() === "POST" && address.test(request.url()))
+      sent.push(request.postDataJSON());
+  });
+  let arrived = () => {};
+  const saved = new Promise<void>((resolve) => {
+    arrived = resolve;
+  });
+  const hold = /\/comments$/;
+  await ana.page.route(hold, async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    await route.fetch();
+    arrived();
+  });
+  await ana.button("Add comment").click();
+  await saved;
+  await ana.page.unroute(hold);
+  await reload(ana);
+  await expect(field).toHaveValue("And the color");
+  await ana.button("Add comment").click();
+  await expect(field).toHaveValue("");
+  await ana.page.unroute(address);
+  await reload(ana);
+  await expect(list).toHaveCount(2);
+  expect(sent).toHaveLength(2);
+  expect(sent[1]?.id).toBe(sent[0]?.id);
+
+  await list.first().getByRole("button", { name: "Edit" }).click();
+  await list.first().getByLabel("Your comment").fill("Check the limit");
+  await loseAnswer("Save comment", "PATCH");
+  await expect(list.first()).toContainText("Check the limit");
+  await expect(comments(ana).getByLabel("Your comment")).toHaveCount(0);
 });
 
 test("Ana lets a stopped agent go on with its earlier work", async ({

@@ -2,8 +2,10 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test, vi } from "vitest";
 import type { Agent } from "./agents";
+import { keepRunTexts } from "./keptRunTexts";
 import type { Message } from "./messages";
 import { RunQuestion } from "./RunQuestion";
+import { RunTextsContext } from "./RunTalk";
 import {
   SendToAgent,
   ThreadAnswersContext,
@@ -11,13 +13,10 @@ import {
 } from "./ThreadAnswers";
 import type { Run, Tickets } from "./tickets";
 
-// Start the ticket with a draft for the first question.
-const draft = vi.hoisted(() => vi.fn());
 vi.mock("react", async (load) => {
   const react = await load<typeof import("react")>();
   return {
     ...react,
-    useState: (initial: unknown) => react.useState(draft() ?? initial),
     useEffect: (effect: () => void) => effect(),
   };
 });
@@ -51,9 +50,17 @@ function run(number: number, id = "run") {
 }
 
 test("an unused answer stays beside the next empty box", () => {
-  draft.mockReturnValueOnce({ 1: "Half an answer" });
+  const answers = keepRunTexts(
+    { accountId: "sam", workspaceId: "shop" },
+    () => false,
+  ).of("run", "answers");
+  answers.set("1", "Half an answer");
   const html = renderToStaticMarkup(
-    createElement(RunQuestion, { ...props, run: run(2) }),
+    createElement(
+      RunTextsContext.Provider,
+      { value: () => answers },
+      createElement(RunQuestion, { ...props, run: run(2) }),
+    ),
   );
   expect(html).toContain("“Half an answer”");
   expect(html).toMatch(/Copy<span[^>]*> the text/);

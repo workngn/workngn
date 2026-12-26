@@ -1,5 +1,10 @@
 import { type AgentForms, createAgentForms } from "./agentForms";
 import type { Agents } from "./agents";
+import {
+  type KeptRunTexts,
+  keepRunTexts,
+  type RunTextKind,
+} from "./keptRunTexts";
 import { type KeptTickets, keepTickets } from "./keptTickets";
 import { createKeeper } from "./keptUnsent";
 import type { NewMessage, SendResult } from "./messages";
@@ -28,7 +33,7 @@ export type Own = ReturnType<Unsaved["of"]>;
 /**
  * Keeps what each person wrote but didn't send, also after someone else signed in to the same
  * browser. It only gives it to its writer. It lives in this tab's memory, so closing the tab ends
- * it. While the writer is signed in, messages and tickets are also in the browser's storage for this one tab,
+ * it. While the writer is signed in, messages, tickets and texts about runs are also in the browser's storage for this one tab,
  * see keptUnsent.ts.
  */
 export function createUnsaved() {
@@ -54,9 +59,8 @@ function createOwn(accountId: string) {
   const outboxes = new Map<string, Outbox>(); // for each workspace
   const tickets = new Map<string, NewTickets>(); // the same
   const ticketEdits = new Map<string, TicketEdits>(); // the same
-  const comments = new Map<string, Map<string, string>>();
-  const commentTexts = () =>
-    [...comments.values()].flatMap((run) => [...run.values()]);
+  const runs = new Map<string, KeptRunTexts>(); // the same
+  const runTexts = () => [...runs.values()].flatMap((one) => one.texts());
   const projectChanges = createProjectChanges();
   const agents = new Map<string, AgentForms>(); // the same
   const skills = new Map<string, SkillForms>(); // the same
@@ -81,7 +85,7 @@ function createOwn(accountId: string) {
   function keep(fields: readonly Typed[]) {
     const drafts = [...outboxes.values()]
       .flatMap((one) => one.drafts().map((draft) => draft.text))
-      .concat(commentTexts())
+      .concat(runTexts())
       .concat([...tickets.values()].flatMap((one) => one.drafts()))
       .concat([...agents.values()].flatMap((one) => one.texts()))
       .concat([...skills.values()].flatMap((one) => one.texts()))
@@ -105,6 +109,7 @@ function createOwn(accountId: string) {
       here = true;
       typedNow = typedOnPage;
       for (const drafts of kept.values()) drafts.save();
+      for (const texts of runs.values()) texts.save();
       for (const outbox of outboxes.values()) {
         outbox.save();
         outbox.wake();
@@ -116,6 +121,7 @@ function createOwn(accountId: string) {
       isLost = (workspaceId) => !open.has(workspaceId);
       for (const [id, outbox] of outboxes)
         if (isLost(id)) outbox.clearEdits(() => true);
+      for (const id of runs.keys()) if (isLost(id)) runs.delete(id);
       for (const id of kept.keys()) {
         if (open.has(id)) continue;
         kept.delete(id);
@@ -159,12 +165,16 @@ function createOwn(accountId: string) {
       queueMicrotask(outbox.wake); // what was left before a reload
       return outbox;
     },
-    /** One draft for the whole result and one for each line. */
-    commentDrafts(workspaceId: string, runId: string) {
-      const key = `${workspaceId} ${runId}`;
-      const drafts = comments.get(key) ?? new Map<string, string>();
-      comments.set(key, drafts);
-      return drafts;
+    /** What they write about one run, see keptRunTexts.ts. */
+    runTexts(workspaceId: string, runId: string, kind: RunTextKind) {
+      const known = runs.get(workspaceId);
+      if (known) return known.of(runId, kind);
+      const texts: KeptRunTexts = keepRunTexts(
+        { accountId, workspaceId },
+        () => here && !isLost(workspaceId) && runs.get(workspaceId) === texts,
+      );
+      runs.set(workspaceId, texts);
+      return texts.of(runId, kind);
     },
     /** The forms for new tickets, with what was typed in them. */
     newTickets(workspaceId: string, create: Tickets["create"]) {
@@ -219,7 +229,7 @@ function createOwn(accountId: string) {
       typedNow().length === 0 &&
       typed.every((one) => one.isSaved?.()) &&
       projectChanges.isEmpty() &&
-      commentTexts().every((text) => !text.trim()) &&
+      runTexts().every((text) => !text.trim()) &&
       [...ticketEdits.values()].every((one) => one.isEmpty()) &&
       [...tickets.values()].every((one) => one.drafts().length === 0) &&
       [...agents.values()].every((one) => one.texts().length === 0) &&
