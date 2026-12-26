@@ -271,3 +271,16 @@ test("what the person is looking at", () => {
   expect(at("c/5", reply)).toBe(false); // the thread isn't open
   expect(at("c/5/t/m0", reply)).toBe(true);
 });
+
+test("new mentions on earlier pages count in the same notification", async () => {
+  const one = tab(new Set());
+  await one.get(item("100"));
+  const rows = Array.from({ length: 50 }, (_, i) => item(String(151 - i)));
+  one.list.mockImplementation(async (before?: string) =>
+    before === "102"
+      ? { ok: true, rows: [item("101"), item("100")], earlier: false }
+      : { ok: true, rows, earlier: true },
+  );
+  await one.get(...rows);
+  expect(one.shown).toEqual(["51"]);
+});

@@ -51,6 +51,7 @@ export function createPerson(
     await writeBox.fill(text);
     if (phone) await button("Send").tap();
     else await writeBox.press("Enter");
+    if (text.includes("<@channel>")) await button("Tell everyone").click();
   }
 
   return {

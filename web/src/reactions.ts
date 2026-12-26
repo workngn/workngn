@@ -79,6 +79,8 @@ export function whoReacted(people: Reaction["people"], me: string): string {
   const names = others.length < people.length ? ["You", ...others] : others;
   const left = names.length - longest;
   return list.format(
-    left > 1 ? [...names.slice(0, longest), `${left} others`] : names,
+    left > 0
+      ? [...names.slice(0, longest), left === 1 ? "1 other" : `${left} others`]
+      : names,
   );
 }
