@@ -3325,7 +3325,13 @@ export interface components {
             /** Format: date-time */
             lastSeenAt: string;
             tools?: components["schemas"]["ComputerTools"];
+            channel?: components["schemas"]["RunnerChannel"];
         };
+        /**
+         * @description Only for a runner of Workngn Beta or Canary, whose program has another name, such as workbench-runner-beta. Missing for every other one
+         * @enum {string}
+         */
+        RunnerChannel: "beta" | "canary";
         RunnerTools: {
             git: components["schemas"]["GitState"];
             /** @description Only if Git is too old */
@@ -4058,6 +4064,7 @@ export interface components {
             ownerName: string;
             /** @description Empty if the agent has no computer at the moment */
             computerName: string;
+            channel?: components["schemas"]["RunnerChannel"];
             /** @description No folder is approved for the project on that computer, so the run would wait */
             needsFolder: boolean;
             blockedBy?: components["schemas"]["RunBlockers"];

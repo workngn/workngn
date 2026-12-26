@@ -47,6 +47,7 @@ func HashKey(key string) KeyHash { return sha256.Sum256([]byte(key)) }
 type Computer struct {
 	ID, Name, System   string
 	OwnerID, OwnerName string
+	Version            string // of its runner, only for us. Others see at most its channel
 	LastSeenAt         time.Time
 	Disconnected       bool   // for good. It needs a new code
 	Online             bool   `db:"-"`
@@ -56,7 +57,7 @@ type Computer struct {
 // List returns every computer that was ever connected to a workspace. Disconnected ones come last.
 func (s *Service) List(ctx context.Context, workspaceID string) ([]Computer, error) {
 	rows, _ := s.db.Query(ctx, `
-		SELECT c.id::text, c.name, c.system, u.id::text, u.name, c.last_seen_at, c.disconnected_at IS NOT NULL,
+		SELECT c.id::text, c.name, c.system, c.version, u.id::text, u.name, c.last_seen_at, c.disconnected_at IS NOT NULL,
 			t.git, t.git_version, t.checked_at, (SELECT jsonb_agg(jsonb_build_object('Tool', o.tool, 'State', o.state, 'Version', o.version, 'Key', o.key) ORDER BY o.tool)
 				FROM computer_coding_tools AS o WHERE o.computer_id = t.computer_id)
 		FROM computers AS c JOIN users AS u ON u.id = c.user_id
@@ -67,7 +68,7 @@ func (s *Service) List(ctx context.Context, workspaceID string) ([]Computer, err
 		var git, gitVersion *string
 		var at *time.Time
 		var coding []Tool
-		err = row.Scan(&c.ID, &c.Name, &c.System, &c.OwnerID, &c.OwnerName, &c.LastSeenAt, &c.Disconnected, &git, &gitVersion, &at, &coding)
+		err = row.Scan(&c.ID, &c.Name, &c.System, &c.Version, &c.OwnerID, &c.OwnerName, &c.LastSeenAt, &c.Disconnected, &git, &gitVersion, &at, &coding)
 		if err == nil && git != nil {
 			c.Tools = &Tools{Git: *git, GitVersion: *gitVersion, Coding: coding, CheckedAt: *at}
 		}

@@ -34,7 +34,7 @@ func TestChannel(t *testing.T) {
 		"0.1.0-canary.812": {"canary", "https://github.com/workngn/workngn/tree/canary-812"},
 	} {
 		Version = version
-		if Channel() != want[0] || SourceOf(version) != want[1] {
+		if Channel() != want[0] || ChannelOf(version) != want[0] || SourceOf(version) != want[1] {
 			t.Errorf("%s: %q, %s", version, Channel(), SourceOf(version))
 		}
 	}

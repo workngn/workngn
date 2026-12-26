@@ -94,11 +94,13 @@ test("a folder that was removed doesn't count", () => {
 });
 
 test("the command names a real project, first one without a folder", () => {
-  expect(folderLines([project], [])[0]?.text).toContain(
+  expect(folderLines([project], [], "workbench-runner")[0]?.text).toContain(
     "the top folder of Checkout's main Git copy",
   );
-  const words = (...all: Parameters<typeof folderLines>) =>
-    folderLines(...all).map((line) => line.command ?? line.text);
+  const words = (...all: [Parameters<typeof folderLines>[0], Folder[]]) =>
+    folderLines(...all, "workbench-runner").map(
+      (line) => line.command ?? line.text,
+    );
   expect(words([project], [])).toEqual(["workbench-runner allow PAY ."]);
   expect(words([project, other], [folder])).toEqual([
     "workbench-runner allow APP .",
@@ -120,4 +122,17 @@ test("the key comes last, and only if the runner can keep one", () => {
   expect(steps(missing, [])[4]).toBe("later: Save an API key for Claude Code");
   expect(steps(but({ key: "unknown" }))[4]).toMatch(/^next/);
   expect(steps(but({ key: "unsupported" }))).toEqual([]);
+});
+
+test("the commands name the runner that this computer has", () => {
+  for (const [channel, name] of [
+    ["beta", "workbench-runner-beta"],
+    ["canary", "workbench-runner-canary"],
+  ] as const) {
+    expect(steps({ channel, status: "offline" })[1]).toContain(`: ${name} run`);
+    expect(steps({ channel }, [])[3]).toContain(`: ${name} allow PAY .`);
+    expect(steps({ ...but({ key: "missing" }), channel })[4]).toContain(
+      `: ${name} key`,
+    );
+  }
 });

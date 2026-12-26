@@ -721,6 +721,7 @@ export function WorkspaceArea(props: Props) {
             api={tickets}
             live={live}
             agentApi={agents}
+            computerApi={computers}
             accountId={accountId}
           />
         }

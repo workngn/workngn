@@ -27,7 +27,9 @@ const isProblem = (result: FolderList) => !result.ok;
  * The folders that agents on this agent's computer may work in. Here the owner can only take one
  * back. Approving needs a command on the computer itself.
  */
-export function AgentFolders(props: AgentProps & { agent: Agent }) {
+export function AgentFolders(
+  props: AgentProps & { agent: Agent; runner: string },
+) {
   const { agent, workspace, accountId, live, onSessionEnded } = props;
   const { computerId } = agent;
   const mine = agent.ownerId === accountId;
@@ -116,11 +118,13 @@ export function AgentFolders(props: AgentProps & { agent: Agent }) {
       )}
       {mine && agent.status !== "needs_computer" && (
         <div>
-          {folderLines(props.projects, result?.ok ? result.folders : []).map(
-            (line) => (
-              <WhatToDo key={line.text} line={line} />
-            ),
-          )}
+          {folderLines(
+            props.projects,
+            result?.ok ? result.folders : [],
+            props.runner,
+          ).map((line) => (
+            <WhatToDo key={line.text} line={line} />
+          ))}
         </div>
       )}
       <div aria-live="polite">

@@ -115,6 +115,7 @@ function Look() {
       computer="Sams-MacBook"
       branch="agent/APP-12-1"
       talk={talk}
+      runner="workbench-runner"
       ownersPrefix="APP" // Sam looks at it, and it's his computer
       foot={(know, readable) => (
         <>

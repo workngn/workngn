@@ -15,7 +15,7 @@ import {
 import "./notices.css";
 import { useAnswer } from "./useAnswer";
 
-type Props = AgentProps & { agent: Agent };
+type Props = AgentProps & { agent: Agent; runner: string };
 type Row = {
   tool: AgentTool;
   api: Api;
@@ -90,7 +90,7 @@ export function AgentTools(props: Props) {
           {rows(programs)}
           <p className="quiet">
             What agents may do with a program, you choose in that terminal:{" "}
-            <code>workbench-runner tools show &lt;name&gt;</code>
+            <code>{props.runner} tools show &lt;name&gt;</code>
           </p>
         </section>
       )}

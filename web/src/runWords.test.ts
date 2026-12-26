@@ -80,6 +80,10 @@ test("a waiting run says what it waits for", () => {
   ).toBe(
     "No folder is approved for PAY on Laptop yet, so it waits. To approve one, Bo runs this there: workbench-runner allow PAY <folder>",
   );
+  const beta = [{ id: agent.computerId, channel: "beta" }] as Computer[];
+  expect(
+    runWords({ ...run, needsFolder: true }, agent, "PAY-1", "me", beta),
+  ).toContain("runs this there: workbench-runner-beta allow PAY <folder>");
 });
 
 test("a run over the day's cost limit says when it goes on", () => {

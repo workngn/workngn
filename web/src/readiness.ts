@@ -6,6 +6,7 @@ import {
   toolNames,
 } from "./computers";
 import { hasTexts } from "./replies";
+import { runnerName } from "./runnerName";
 
 export type ReadinessLine = {
   text: string;
@@ -29,7 +30,7 @@ function finding(line: ReadinessLine) {
 
 /** Says whether the programs that agents need are on a computer, and what to do if not. */
 export function readiness(
-  computer: Pick<Computer, "status" | "tools">,
+  computer: Pick<Computer, "status" | "tools" | "channel">,
   now: Date,
   locale?: string,
 ): Readiness {
@@ -41,7 +42,7 @@ export function readiness(
   const time = timeOf(tools.checkedAt, now, locale);
   const checked = `${online ? "Checked" : "Last checked"} ${time}`;
   const claude = toolOn(tools, "claude");
-  const key = keyLine(claude?.key);
+  const key = keyLine(claude?.key, runnerName(computer));
   const first = missing[0];
   if (!first) {
     const programs = `Git and Claude Code ${claude?.version}`;
@@ -170,12 +171,13 @@ function gitLine({ git, gitVersion }: Tools): ReadinessLine | undefined {
 /** Says nothing about an older runner, or one that can't keep a key. */
 export function keyLine(
   state: ToolOnComputer["key"] | undefined,
+  runner: string,
 ): ReadinessLine | undefined {
   switch (state) {
     case "missing":
       return {
         text: "There's no API key for Claude Code yet. To save one, type this on the computer:",
-        command: "workbench-runner key",
+        command: `${runner} key`,
       };
     case "there":
     case "unsupported":

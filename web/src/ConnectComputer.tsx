@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router";
 import {
   type Computers,
@@ -21,6 +21,8 @@ import {
 import { canConnectHere, codeFromApp, insideApp } from "./desktopApp";
 import { FocusHeading } from "./FocusHeading";
 import { GetRunner } from "./GetRunner";
+import { runnersFor } from "./runnerName";
+import { useHealth } from "./useHealth";
 import { useSubmit } from "./useSubmit";
 import type { Workspace } from "./workspaces";
 
@@ -181,6 +183,10 @@ function EnterCode({ api, onFound }: EnterCodeProps) {
     },
     ({ code, ...found }) => onFound(code, found),
   );
+  const health = useHealth();
+  const { own, others } = runnersFor(
+    health?.kind === "ok" ? health.version : undefined,
+  );
   return (
     <div className="stack computers-step">
       <FocusHeading>Connect a computer</FocusHeading>
@@ -191,8 +197,19 @@ function EnterCode({ api, onFound }: EnterCodeProps) {
         show you a code.
       </p>
       <pre className="computers-command">
-        <code>workbench-runner connect {window.location.origin}</code>
+        <code>{`${own} connect ${window.location.origin}`}</code>
       </pre>
+      <p className="quiet">
+        With {others.map((one) => one.app).join(" or ")}, the command begins
+        with{" "}
+        {others.map((one, index) => (
+          <Fragment key={one.app}>
+            {index > 0 && " or "}
+            <code>{one.program}</code>
+          </Fragment>
+        ))}
+        .
+      </p>
       <form className="computers-code" onSubmit={submit}>
         <Field
           label="Code"

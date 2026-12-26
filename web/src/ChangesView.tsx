@@ -43,6 +43,8 @@ type Props = {
   talk?: Talk;
   /** Only if the reader owns the computer: the project's prefix, for the command that shows the lines. */
   ownersPrefix?: string;
+  /** What the runner is called on that computer. */
+  runner: string;
   /** Stands below the files. "know" is all that the reader couldn't see. Not while the changes are missing. */
   foot?: (know: string[], readable: boolean) => ReactNode;
 };
@@ -250,7 +252,7 @@ function Remove({ api, runId, branch, computer, onRemove }: FilesProps) {
 
 /** Why there are no lines at all. */
 function stateWords(
-  { computer, branch, ownersPrefix }: Props,
+  { computer, branch, ownersPrefix, runner }: Props,
   state: ChangeList["state"],
 ): ReactNode {
   const look = branch
@@ -269,7 +271,7 @@ function stateWords(
           <>
             The changed lines aren't shown, because “Show changes” wasn't on for
             this project.{look} To switch it on, run{" "}
-            <code>workbench-runner rules {ownersPrefix} --change</code> on{" "}
+            <code>{`${runner} rules ${ownersPrefix} --change`}</code> on{" "}
             {computer}. It counts at once, also for a run that works now.
           </>
         );

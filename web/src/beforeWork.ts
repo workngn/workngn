@@ -7,6 +7,7 @@ import {
 import type { StepState } from "./design";
 import type { Project } from "./projects";
 import { keyLine, programLines, type ReadinessLine, toolOn } from "./readiness";
+import { runnerName } from "./runnerName";
 
 export type StepBefore = {
   kind: "computer" | "online" | "programs" | "folder" | "key";
@@ -25,6 +26,7 @@ export type StepBefore = {
 export function folderLines(
   projects: Project[] | undefined,
   folders: Folder[],
+  runner: string,
 ): ReadinessLine[] {
   if (!projects) return [{ text: "You approve it on the computer itself." }];
   const has = new Set(folders.map((one) => !one.removed && one.projectId));
@@ -35,7 +37,7 @@ export function folderLines(
   const lines: ReadinessLine[] = [
     {
       text: `On the computer, open a terminal in the top folder of ${project.name}'s main Git copy. Run this command:`,
-      command: `workbench-runner allow ${project.prefix} .`,
+      command: `${runner} allow ${project.prefix} .`,
     },
   ];
   if (open.length > 1)
@@ -55,6 +57,7 @@ export function beforeWork(
   projects: Project[] | undefined,
   tool: CodingTool = "claude",
 ): StepBefore[] {
+  const runner = runnerName(computer);
   const connected = computer && computer.status !== "disconnected";
   const tools = connected ? computer.tools : undefined;
   const coding = toolOn(tools, tool);
@@ -64,7 +67,7 @@ export function beforeWork(
     tool === "claude" && coding?.state === "found",
     tool,
   );
-  const key = keyLine(coding?.key);
+  const key = keyLine(coding?.key, runner);
   const steps: (Omit<StepBefore, "state"> & { done: boolean })[] = [
     {
       kind: "computer",
@@ -80,7 +83,7 @@ export function beforeWork(
       lines: [
         {
           text: "Open the Workngn app there, or type this on it:",
-          command: "workbench-runner run",
+          command: `${runner} run`,
         },
       ],
     },
@@ -95,7 +98,7 @@ export function beforeWork(
       kind: "folder",
       name: "Approve a folder for a project",
       done: Boolean(connected) && folders.some((folder) => !folder.removed),
-      lines: folderLines(projects, folders),
+      lines: folderLines(projects, folders, runner),
       page: projects?.length === 0 ? "projects" : undefined,
     },
   ];
