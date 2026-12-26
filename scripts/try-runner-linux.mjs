@@ -29,7 +29,7 @@ const done = (what) => console.log(`✓ ${what}`);
 // Somebody's window with an SSH connection to the computer. It has a real terminal.
 const windows = new Set();
 function window(command) {
-  const ssh = ["-tt", "-i", `${own}/key`, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR"];
+  const ssh = ["-F", "none", "-tt", "-i", `${own}/key`, "-o", "StrictHostKeyChecking=no", "-o", "UserKnownHostsFile=/dev/null", "-o", "LogLevel=ERROR"];
   const it = spawn("ssh", [...ssh, "rin@127.0.0.1", command]);
   windows.add(it);
   let text = "";
@@ -80,6 +80,10 @@ function prepare() {
   root("chown", "rin:rin", home);
   root("chmod", "700", home);
   root("install", "-m", "755", process.execPath, "/usr/local/lib/node-of-rin");
+  // Every login gets what is in this file, also over SSH. On GitHub, it names folders of GitHub's own user, so it becomes
+  // the one of a fresh Ubuntu.
+  writeFileSync(`${own}/environment`, 'PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin"\n');
+  root("install", "-m", "644", `${own}/environment`, "/etc/environment");
   execFileSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", `${own}/key`]);
   root("install", "-d", "-m", "700", "-o", "rin", "-g", "rin", `${home}/.ssh`);
   root("install", "-m", "600", "-o", "rin", "-g", "rin", `${own}/key.pub`, `${home}/.ssh/authorized_keys`);
@@ -112,6 +116,11 @@ async function serve() {
 async function walk() {
   const setupCode = await serve();
   prepare();
+  const login = window("env");
+  await login.ended;
+  assert.match(login.text(), /HOME=\/home\/rin/);
+  const strange = login.text().split(/\r?\n/).filter((line) => /GITHUB|RUNNER|XDG_CONFIG|\/home\/(?!rin)/.test(line));
+  assert.deepEqual(strange, [], "the person's login has something from GitHub");
   console.log(`The home folder is on ${execFileSync("findmnt", ["-no", "FSTYPE", home], { encoding: "utf8" }).trim()}.`);
   await ask("POST", "/accounts", { name: "Ana", email: "ana@example.com", password: "a few random words", setupCode });
   const space = `/workspaces/${(await ask("POST", "/workspaces", { name: "Acme" })).id}`;
