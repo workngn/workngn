@@ -254,6 +254,67 @@ test("the keyboard follows the notification buttons", {
   }
 });
 
+test("groups of three and four with two Cems at 390 pixels", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const cem = await open("Cem");
+  const dan = await open("Dan");
+  const invite = await ana.createInviteLink();
+  await cem.joinWith(invite, "Acme");
+  await dan.joinWith(invite, "Acme");
+  await dan.ask("PUT", "/me/name", { name: "Cem" });
+  const { page } = ana;
+  const acme = `/workspaces/${new URL(page.url()).pathname.split("/")[2]}`;
+  await pretend(page.context(), "granted");
+  await page.evaluate(() => localStorage.setItem("pretend", "granted"));
+  await page.reload();
+  await page.getByRole("link", { name: "New message" }).press("Enter");
+  await expect(
+    page.getByText(/With one more person, a new conversation begins/),
+  ).toBeVisible();
+  const people = await Promise.all(
+    [ana, cem, dan].map(async (person) => (await person.ask("GET", "/me")).id),
+  );
+  for (const size of [3, 4]) {
+    const talk = await bo.ask("POST", `${acme}/direct-messages`, {
+      people: people.slice(0, size - 1),
+    });
+    await bo.ask("POST", `${acme}/channels/${talk.id}/messages`, {
+      id: crypto.randomUUID(),
+      text: `Hello ${size}`,
+    });
+    const names = size === 3 ? "Bo, Cem" : "Bo, Cem, Cem";
+    await expect
+      .poll(() => shownIn(page))
+      .toContain(`Bo wrote to you in your group with ${names}: Hello ${size}`);
+    const row = page
+      .getByRole("navigation", { name: "Direct messages" })
+      .locator(`a[href$="/c/${talk.id}"]`);
+    await expect(row.locator(".w-sign-group")).toHaveText(String(size - 1));
+    await expect(row).toContainText(names);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.keyboard.press("ControlOrMeta+k");
+  const jump = page.getByRole("dialog", { name: "Jump to" });
+  await jump.getByRole("combobox").fill("Bo Cem");
+  const groups = jump.getByRole("option");
+  await expect(groups).toHaveCount(2);
+  const three = groups.filter({ hasText: /^2/ });
+  await expect(three).toContainText("Bo, Cem");
+  await expect(groups.filter({ hasText: /^3/ })).toContainText("Bo, Cem, Cem");
+  if ((await three.getAttribute("aria-selected")) !== "true")
+    await page.keyboard.press("ArrowDown");
+  await expect(three).toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await ana.sees("Hello 3");
+  await expect(ana.heading("Bo, Cem").locator(".w-sign-group")).toHaveText("2");
+  await expect(page.getByText("Hello 4", { exact: true })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    390,
+  );
+});
+
 test("Bo finds where to get notifications and how to start a project on a phone", async ({
   open,
 }) => {

@@ -233,3 +233,51 @@ test("on a phone choosing a person goes straight to writing", async ({
   await bo.page.goBack();
   await expect(main.getByRole("link", { name: /^Ana/ })).toBeFocused();
 });
+
+test("find the older group among thirty conversations by keyboard at 390 pixels", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const bo = { id: "b", name: "Bo" };
+  const cem = { id: "c", name: "Cem" };
+  const dan = { id: "d", name: "Dan" };
+  const groups = [
+    ...Array.from({ length: 28 }, (_, i) => [
+      { id: `p${i}`, name: `Pat ${i}` },
+    ]),
+    [bo, cem, dan],
+    [bo, cem],
+  ];
+  await page.route("**/direct-messages", (route) =>
+    route.fulfill({
+      json: {
+        conversations: groups.map((people, i) => ({
+          id: `d${i}`,
+          people,
+          closed: false,
+          lastAt: new Date(Date.now() - i * 60000).toISOString(),
+        })),
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.reload();
+  await page.getByRole("button", { name: /^Menu/ }).press("Enter");
+  const menu = page.getByRole("navigation", { name: "Direct messages" });
+  await expect(menu.getByText(/Bo, Cem/)).toHaveCount(0);
+  await menu.getByRole("link", { name: "All direct messages" }).press("Enter");
+  const main = page.getByRole("main");
+  await expect(main.getByRole("listitem")).toHaveCount(30);
+  const field = main.getByLabel("Find a person or conversation");
+  await field.pressSequentially("Cem Bo");
+  const rows = main.getByRole("listitem");
+  await expect(rows).toHaveCount(2);
+  await field.press("ArrowDown");
+  await expect(rows.first().getByRole("link")).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  const older = rows.last().getByRole("link");
+  await expect(older).toBeFocused();
+  await expect(older.locator(".w-sign-group")).toHaveText("2");
+  await expect(older).toHaveAttribute("href", /\/c\/d29$/);
+});
