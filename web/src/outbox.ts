@@ -59,7 +59,7 @@ export const waitsForServer =
   "The server can't be reached. This goes out by itself once it can, and never twice.";
 const longAgo = "It was written more than 12 hours ago.";
 const tooOld = 12 * 60 * 60 * 1000;
-const isOld = (entry: Outgoing) => Date.now() - (entry.writtenAt ?? 0) > tooOld;
+const isOld = (at = 0) => Date.now() - at > tooOld;
 const longestPause = 15_000; // milliseconds between two attempts
 const askRefused =
   "The agent can't answer here any more. Try again to send only your message.";
@@ -92,6 +92,7 @@ export function createOutbox(
   const listeners = new Set<() => void>();
   const sentListeners = new Set<(check?: Place) => void>();
   const busy = new Set<string>(); // the channels where something is on its way
+  const retries = new Map<string, number>(); // permission for one attempt only
   let failures = 0; // attempts since the server last answered
   let timer: ReturnType<typeof setTimeout> | undefined;
   const drafts = new Map<string, Draft & { place: Place }>(); // for each channel or thread
@@ -148,12 +149,13 @@ export function createOutbox(
       );
       if (!next) break;
       const { problem, waits, writtenAt, sent, mentions, ...message } = next;
-      const result: SendResult =
-        waits && isOld(next)
-          ? { ok: false, message: longAgo }
-          : isOpen()
-            ? await sendWithFiles(message)
-            : tooLate;
+      const allowedAt = retries.get(next.id) ?? writtenAt;
+      retries.delete(next.id);
+      const result: SendResult = isOld(allowedAt)
+        ? { ok: false, message: longAgo }
+        : isOpen()
+          ? await sendWithFiles(message, allowedAt)
+          : tooLate;
       if (!result.ok && result.unreachable) {
         changeUnsent(channelId, ({ problem, waits }) =>
           problem && !waits ? {} : { problem: waitsForServer, waits: true },
@@ -211,7 +213,10 @@ export function createOutbox(
     uploads?.wake();
   }
 
-  async function sendWithFiles(entry: Outgoing): Promise<SendResult> {
+  async function sendWithFiles(
+    entry: Outgoing,
+    allowedAt?: number,
+  ): Promise<SendResult> {
     const { files, ...message } = entry;
     if (!files) return send(message);
     const idsOf = (some: readonly Upload[]) =>
@@ -227,6 +232,7 @@ export function createOutbox(
         one.id === message.id ? { ...one, files: again.files } : one,
       ),
     );
+    if (isOld(allowedAt)) return { ok: false, message: longAgo };
     return send({ ...message, files: idsOf(again.files) });
   }
 
@@ -325,6 +331,7 @@ export function createOutbox(
       const entry = entries.find((one) => one.id === id);
       if (!entry?.problem) return;
       // Only this message may go out however old it is.
+      retries.set(id, Date.now());
       changeUnsent(entry.channelId, (one) =>
         one.id === id ? { problem: undefined, waits: undefined } : {},
       );
@@ -335,6 +342,7 @@ export function createOutbox(
       change(entries.filter((one) => !(one.sent && belongsTo(one, place))));
     },
     remove(id: string) {
+      retries.delete(id);
       const gone = entries.find((entry) => entry.id === id);
       if (gone && !gone.sent) uploads?.discard(gone.files ?? []);
       change(entries.filter((entry) => entry.id !== id));
@@ -348,7 +356,7 @@ export function createOutbox(
  */
 function asLeft(entry: Outgoing): Outgoing {
   if (entry.problem && !entry.waits) return entry;
-  return isOld(entry)
+  return isOld(entry.writtenAt)
     ? { ...entry, problem: longAgo, waits: undefined }
     : { ...entry, problem: waitsForServer, waits: true };
 }

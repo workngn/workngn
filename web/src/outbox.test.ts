@@ -640,3 +640,62 @@ test("a confirmed send without a readable copy leaves the queue and asks for his
   );
   expect(outbox.entries()).toEqual([]);
 });
+
+test("a reply queued behind a slow send still needs permission after two weeks", async () => {
+  const { outbox, sends, started } = setup();
+  const clock = vi.spyOn(Date, "now");
+  try {
+    outbox.add({ channelId: "general" }, "First");
+    outbox.add({ channelId: "general", threadId: "t" }, "Still today?");
+    clock.mockReturnValue(Date.now() + 14 * 86_400_000);
+    await sends[0]?.finish(saved("first", "First"));
+    expect(await started()).toEqual(["general First"]);
+    const reply = outbox.entries()[1];
+    expect(reply?.problem).toMatch(/12 hours/);
+    outbox.retry(reply?.id ?? "");
+    expect(await started()).toEqual([
+      "general First",
+      "general t Still today?",
+    ]);
+  } finally {
+    clock.mockRestore();
+  }
+});
+
+test("a replacement upload that took two weeks cannot send the message", async () => {
+  vi.useFakeTimers();
+  try {
+    let uploads = 0;
+    const send = vi.fn(
+      async (): Promise<SendResult> => ({
+        ok: false,
+        message: "Gone",
+        filesGone: true,
+      }),
+    );
+    const box = createOutbox(send, () => true, {
+      upload: ({ name, size, type }) => {
+        if (++uploads === 2) vi.setSystemTime(Date.now() + 14 * 86_400_000);
+        return {
+          answer: Promise.resolve({
+            ok: true,
+            file: { id: String(uploads), name, size, type },
+          }),
+          stop: () => {},
+        };
+      },
+      remove: async () => {},
+      isThere: async () => true,
+    });
+    const place = { channelId: "general" };
+    box.uploads?.add(place, [new File(["a"], "plan.pdf")]);
+    await vi.advanceTimersByTimeAsync(0);
+    box.add(place, "Today", [], box.uploads?.take(place));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(box.entries()[0]?.problem).toMatch(/12 hours/);
+    expect(box.entries()[0]?.files?.[0]?.saved?.id).toBe("2");
+  } finally {
+    vi.useRealTimers();
+  }
+});

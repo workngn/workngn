@@ -49,6 +49,7 @@ export function useReading(options: Options) {
   /** The line stays until the person leaves, or until something is new after they read all. */
   const [newFrom, setNewFrom] = useState<number>();
   const [away, setAway] = useState(false); // whether the first new message is out of view
+  const [far, setFar] = useState(false); // whether the newest message is far below
   const [jump, setJump] = useState<{ focus: boolean }>();
   const [seeking, setSeeking] = useState(false);
   const opened = useRef(false);
@@ -109,7 +110,12 @@ export function useReading(options: Options) {
     // The buttons cover a part of the list. So first they come or go, and only then something
     // counts as read. After that, this runs again.
     const needed = needsButtons(now, view);
-    if (needed !== away) return setAway(needed);
+    const isFar = !!now && !place.threadId && isFarFromEnd(box);
+    if (needed !== away || isFar !== far) {
+      setAway(needed);
+      setFar(isFar);
+      return;
+    }
     if (now && view && isWatched()) {
       seen.current = seenIn(view.shows, now);
       unread.read(place, readUpTo(history, now, me, seen.current));
@@ -220,18 +226,32 @@ export function useReading(options: Options) {
       window.removeEventListener("mark-conversation-read", readFromKeyboard);
   }, [place.threadId]);
 
-  const bar = away && (
+  function goToLatest() {
+    setSeeking(false);
+    const area = box ?? document.documentElement;
+    area.scrollTo(0, area.scrollHeight);
+    const rows =
+      list.current?.querySelectorAll<HTMLElement>(":scope > .message");
+    focusOn(rows?.[rows.length - 1]);
+  }
+
+  const bar = (away || far) && (
     <div className="new-bar">
       <Buttons>
-        <Button aria-disabled={seeking} onClick={goToFirst}>
-          Go to new messages
-        </Button>
-        <Button
-          {...(!place.threadId && hint("read", "Mark channel as read"))}
-          onClick={markAllRead}
-        >
-          Mark {place.threadId ? "thread" : "channel"} as read
-        </Button>
+        {away && (
+          <Button aria-disabled={seeking} onClick={goToFirst}>
+            Go to new messages
+          </Button>
+        )}
+        {far && <Button onClick={goToLatest}>Go to newest</Button>}
+        {away && (
+          <Button
+            {...(!place.threadId && hint("read", "Mark channel as read"))}
+            onClick={markAllRead}
+          >
+            Mark {place.threadId ? "thread" : "channel"} as read
+          </Button>
+        )}
       </Buttons>
     </div>
   );
@@ -239,8 +259,17 @@ export function useReading(options: Options) {
     () => new Set(places.map((one) => one.threadId)),
     [places],
   );
-  const marks = `${newFrom} ${away}`; // for StillView
+  const marks = `${newFrom} ${away} ${far}`; // for StillView
   return { list, newFrom, bar, marks, newInThreads };
+}
+
+/**
+ * Whether more than a whole screen is below. Closer to the end nobody needs a button for the way,
+ * and the list would jump when it comes and goes there.
+ */
+function isFarFromEnd(box = document.documentElement) {
+  const below = box.scrollHeight - box.scrollTop - box.clientHeight;
+  return below > box.clientHeight;
 }
 
 /** Whether the person can be looking: the tab is open, and its window has the focus. */
