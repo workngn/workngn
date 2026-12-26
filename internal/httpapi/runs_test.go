@@ -232,7 +232,7 @@ func TestAnAgentAsks(t *testing.T) {
 		return *taken.Run
 	}
 	first := claim(1, 7)
-	if s := first.Stretch; s.Number != 1 || s.Lines != 0 || !s.MayAsk || s.Question != nil || first.Continues != nil {
+	if s := first.Stretch; s.Number != 1 || s.Lines != 0 || !s.MayAsk || s.Question != nil || s.Seconds != nil || s.UsedSeconds != nil || first.Continues != nil {
 		t.Errorf("%+v", first)
 	}
 	run, answer := "/api/v1/runner/runs/"+first.Id, acme+"/runs/"+first.Id+"/answer"
@@ -289,7 +289,7 @@ func TestAnAgentAsks(t *testing.T) {
 	bo.expect("POST", answer, `{"question":2,"text":"New"}`, 409, `"question_answered"`)
 
 	second := claim(4, 8)
-	if s := second.Stretch; second.Id != first.Id || second.Cost != 8 || s.Number != 2 || s.Lines != 3 || s.Question == nil || s.Question.Answer == nil || s.Question.Answer.Text != "Old" ||
+	if s := second.Stretch; second.Id != first.Id || second.Cost != 8 || s.Number != 2 || s.Seconds == nil || s.UsedSeconds == nil || *s.Seconds+*s.UsedSeconds != 3600 || s.Lines != 3 || s.Question == nil || s.Question.Answer == nil || s.Question.Answer.Text != "Old" ||
 		second.Continues == nil || second.Continues.Folder != "APP-1-1" || second.Continues.Summary != "Changed: it" {
 		t.Errorf("%+v", second)
 	}

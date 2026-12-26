@@ -348,7 +348,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Questions (F5.6)**
 - The agent can ask a question in the thread. A reply from someone allowed to use the agent, chosen as the answer, continues the run. An ordinary reply never does. Someone who may use the agent can also choose the reply of a person who may not.
 - While it waits, nothing runs on the computer, so it can also be switched off. The answer continues the same run, on the same branch, once the computer is online.
-- Waiting for an answer doesn't count towards the time limit. After 24 hours, the run stops and can be continued later.
+- Waiting for an answer doesn't count towards the time limit. All parts of a run together stay within its limits for time and cost. If the computer's owner has lowered a limit meanwhile, the earlier parts count against the new one too. If nothing is left, the run stops, and the page says which limit it reached. After 24 hours without an answer, the run stops and can be continued later.
 - An answer never permits anything. The page says so, and warns against writing passwords.
 - An agent can ask at most 10 times in a run.
 

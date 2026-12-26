@@ -107,7 +107,7 @@ func TestARunPausesAndGoesOn(t *testing.T) {
 		}
 	}
 	left, err := w.runs.Next(t.Context(), *run)
-	if err != nil || left.Minutes != 50 || left.Cost != 8 || !left.MayAsk || left.Asked == nil || left.Asked.Answer == nil || left.Asked.Answer.Text != "The older one" || left.Asked.Answer.Author != "Bo" {
+	if err != nil || left.Minutes != 49 || left.Seconds < 2940 || left.Seconds > 3000 || left.Used != 3600-left.Seconds || left.Cost != 8 || !left.MayAsk || left.Asked == nil || left.Asked.Answer == nil || left.Asked.Answer.Text != "The older one" || left.Asked.Answer.Author != "Bo" {
 		t.Errorf("%+v, %v", left, err)
 	}
 	w.exec("UPDATE runs SET taken_at = taken_at - interval '3 hours' WHERE id = $1", run.ID) // the pause itself doesn't count
@@ -416,7 +416,7 @@ func TestNoRoomForAnAnswer(t *testing.T) {
 	w := newWorld(t)
 	unknown := stretch(1, 1)
 	unknown.CostKnown = false
-	for name, result := range map[string]Result{"all money is spent": stretch(1, 10), "nobody knows the cost": unknown} {
+	for name, result := range map[string]Result{"nobody knows the cost": unknown} {
 		run := w.working()
 		if now, err := w.runs.Pause(t.Context(), w.laptop, run.ID, result, which); err != nil || now.State != Finished {
 			t.Errorf("%s: %+v, %v", name, now, err)
@@ -446,6 +446,92 @@ func TestNoRoomForAnAnswer(t *testing.T) {
 	}
 	if now, err := w.runs.Pause(t.Context(), w.laptop, run.ID, stretch(mostQuestions+1, 0.1), which); err != nil || now.State != Finished {
 		t.Errorf("%+v, %v", now, err)
+	}
+}
+
+// again is the run's next stretch, after an answer.
+func (w *world) again(run Run, question int) Run {
+	w.t.Helper()
+	if err := w.answer(w.ana, run, question, "x"); err != nil {
+		w.t.Fatal(err)
+	}
+	next, err := w.runs.Take(w.t.Context(), w.laptop, w.goesOn())
+	if err != nil || next == nil || next.ID != run.ID {
+		w.t.Fatalf("%+v, %v", next, err)
+	}
+	return *next
+}
+
+// All parts of a run together stay within its time, to the second. The run may work for 60 minutes.
+func TestThePartsOfARunShareItsTime(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	run := w.working()
+	worked := func(number int, long string) Run {
+		t.Helper()
+		w.exec("UPDATE run_stretches SET taken_at = clock_timestamp() - $3::interval WHERE run_id = $1 AND number = $2", run.ID, number, long)
+		now, err := w.runs.Pause(t.Context(), w.laptop, run.ID, stretch(number, 1), which)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return now
+	}
+	if now := worked(1, "30 minutes"); now.State != Paused {
+		t.Fatalf("%+v", now)
+	}
+	run = w.again(run, 1)
+	// The computer can't go on for a while. That takes no time from the agent.
+	w.exec("UPDATE run_stretches SET taken_at = taken_at - interval '40 minutes' WHERE run_id = $1 AND number = 2", run.ID)
+	if now, err := w.runs.Hold(t.Context(), w.laptop, run.ID, 2, "copy-changed"); err != nil || now.State != Paused {
+		t.Fatalf("%+v, %v", now, err)
+	}
+	w.exec("UPDATE runs SET held_until = now() - interval '1 second' WHERE id = $1", run.ID)
+	next, err := w.runs.Take(t.Context(), w.laptop, w.goesOn())
+	if err != nil || next == nil || next.Stretch != 3 {
+		t.Fatalf("%+v, %v", next, err)
+	}
+	if now := worked(3, "29 minutes 45 seconds"); now.State != Paused {
+		t.Fatalf("%+v", now)
+	}
+	run = w.again(run, 2)
+	if left, err := w.runs.Next(t.Context(), run); err != nil || left.Seconds < 1 || left.Seconds > 15 || left.Used != 3600-left.Seconds || left.Minutes != 1 {
+		t.Errorf("15 seconds are left: %+v, %v", left, err)
+	}
+	now := worked(4, "15 seconds")
+	if now.State != Stopped || now.Reason != "time-limit" || now.EndedAt == nil {
+		t.Errorf("nothing is left: %+v", now)
+	}
+	list, err := w.runs.OfTicket(t.Context(), w.acme, w.bo, run.TicketID)
+	if err != nil || list[0].Asked == nil || list[0].Asked.Number != 3 {
+		t.Errorf("people can't read the last question: %+v, %v", list, err)
+	}
+}
+
+// The same for money, of US$10. It also counts if the run would go on by itself, without a person.
+func TestThePartsOfARunShareItsMoney(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	for name, last := range map[string]func(Run, Result) (Run, error){
+		"a question": func(run Run, result Result) (Run, error) {
+			return w.runs.Pause(t.Context(), w.laptop, run.ID, result, which)
+		},
+		"by itself": func(run Run, result Result) (Run, error) {
+			return w.runs.GoOn(t.Context(), w.laptop, run.ID, result)
+		},
+	} {
+		run := w.working()
+		for number, cost := range []float64{4, 5.5} {
+			if now, err := w.runs.Pause(t.Context(), w.laptop, run.ID, stretch(number+1, cost), which); err != nil || now.State != Paused {
+				t.Fatalf("%+v, %v", now, err)
+			}
+			run = w.again(run, number+1)
+		}
+		if left, err := w.runs.Next(t.Context(), run); err != nil || left.Cost != 0.5 {
+			t.Errorf("%+v, %v", left, err)
+		}
+		if now, err := last(run, stretch(3, 0.5)); err != nil || now.State != Stopped || now.Reason != "cost-limit" || now.Cost != 10 {
+			t.Errorf("%s: %+v, %v", name, now, err)
+		}
 	}
 }
 

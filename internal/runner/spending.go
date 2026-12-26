@@ -170,6 +170,25 @@ func (s *spending) settle(run string, cost float64) error {
 	return nil
 }
 
+// before returns what the stretches of a run before this one count. The server says it too, but the owner's limit also
+// holds if the server is wrong.
+func (s *spending) before(run string, stretch int) (sum float64, err error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	d, err := s.load()
+	if err != nil {
+		return 0, err
+	}
+	for _, runs := range d {
+		for name, cost := range runs {
+			if of, number, ok := runOf(name); ok && of == run && number < stretch {
+				sum += cost
+			}
+		}
+	}
+	return sum, nil
+}
+
 // until returns the limits of now, and says when the next run can start: at the first midnight that makes enough
 // room. The time is nil if one fits now.
 func (s *spending) until() (limits, *time.Time, error) {

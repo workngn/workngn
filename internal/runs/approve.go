@@ -118,12 +118,12 @@ func (s *Service) Decide(ctx context.Context, workspaceID, personID, runID strin
 // GoOn saves that a stretch is over and that the run goes on by itself, without a person. If nothing is
 // left of its limit, or somebody asked for a stop meanwhile, the run is over instead.
 func (s *Service) GoOn(ctx context.Context, computer computers.Known, runID string, result Result) (Run, error) {
-	run, err := s.report(ctx, computer, runID, result, func(ctx context.Context, tx pgx.Tx, run Run) (State, error) {
-		if !result.affords(run) {
-			return result.State, nil
+	run, err := s.report(ctx, computer, runID, result, func(ctx context.Context, tx pgx.Tx, run Run) (State, string, error) {
+		if over, state, reason, err := spent(ctx, tx, run, result); err != nil || over {
+			return state, reason, err
 		}
 		_, err := tx.Exec(ctx, "UPDATE runs SET goes_on = true WHERE id = $1 AND state = 'working'", run.ID)
-		return Paused, err
+		return Paused, "", err
 	})
 	if err != nil {
 		return Run{}, fmt.Errorf("let a run go on: %w", err)
@@ -131,8 +131,33 @@ func (s *Service) GoOn(ctx context.Context, computer computers.Known, runID stri
 	return run, nil
 }
 
-// affords says if something is left of the run's cost limit after this stretch.
-func (r Result) affords(run Run) bool { return r.CostKnown && run.MostCost-run.Cost-r.Cost >= 0.01 }
+// usedBefore returns how many seconds the stretches before a number took, and what they cost in US$. A second that has
+// begun counts.
+func usedBefore(ctx context.Context, db interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}, runID string, before int) (seconds int, cost float64, err error) {
+	err = db.QueryRow(ctx, `
+		SELECT ceil(coalesce(sum(greatest(0, extract(epoch FROM ended_at - taken_at))), 0))::integer, coalesce(sum(cost), 0)
+		FROM run_stretches WHERE run_id = $1 AND number < $2`, runID, before).Scan(&seconds, &cost)
+	return seconds, cost, err
+}
+
+// spent says if a run can't go on after this stretch, because nothing is left of what the starter said yes to. Then
+// it ends with this state, and with the reason that people read. The stretch is saved already.
+func spent(ctx context.Context, tx pgx.Tx, run Run, result Result) (over bool, state State, reason string, err error) {
+	seconds, cost, err := usedBefore(ctx, tx, run.ID, result.Stretch+1)
+	switch {
+	case err != nil:
+		return true, "", "", err
+	case !result.CostKnown:
+		return true, result.State, "", nil // nobody can say what is left
+	case run.MostCost-cost < 0.01:
+		return true, Stopped, CostLimit, nil
+	case seconds >= run.MostMinutes*60:
+		return true, Stopped, TimeLimit, nil
+	}
+	return false, "", "", nil
+}
 
 // cleanCommand is the request of an agent as we keep it. If people couldn't read the whole command, there is none.
 func (a Asked) cleanCommand() Asked {
