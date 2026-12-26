@@ -58,6 +58,14 @@ func startPreparing(ctx context.Context, begin func(ctx context.Context, tell fu
 	return p
 }
 
+// noCopyWords are for the ticket. The computer's owner and everybody else read them there, so they say
+// who can do it. The error itself can name a file, and the server never learns one.
+var noCopyWords = map[error]string{
+	copies.ErrNoCommit:  "the project has no commit yet. The computer's owner can make the first one.",
+	copies.ErrDetached:  "no branch is open in the project. The computer's owner can switch to one.",
+	copies.ErrSubmodule: "the project contains a Git submodule, and those can't be copied yet. The computer's owner can choose a branch without one.",
+}
+
 // notStarted is the end of a run where no agent ever worked, so it cost nothing. The error can name a
 // path or a command from the rules, and the server never learns one. The computer shows it.
 func notStarted(err error, stopped bool) tool.End {
@@ -74,7 +82,12 @@ func notStarted(err error, stopped bool) tool.End {
 		return tool.End{State: tool.Failed, Reason: earlier.reason, How: how}
 	case errors.As(err, &none) && errors.Is(none.error, copies.ErrNoName): // the Mac app shows nothing of what a terminal does, so the ticket says it
 		return tool.End{State: tool.Failed, Reason: "no-start", Detail: "It didn't start. " + strings.Replace(copies.ErrNoName.Error(), "this computer", "its computer", 1) + ".", How: how}
-	case errors.As(err, new(noCopy)):
+	case errors.As(err, &none):
+		for cause, words := range noCopyWords {
+			if errors.Is(none.error, cause) {
+				return tool.End{State: tool.Failed, Reason: "no-start", Detail: "It didn't start, because " + words + " Then retry.", How: how}
+			}
+		}
 		return tool.End{State: tool.Failed, Reason: "no-copy", How: how}
 	case errors.As(err, new(noSkills)):
 		return tool.End{State: tool.Failed, Reason: "no-skills", How: how}

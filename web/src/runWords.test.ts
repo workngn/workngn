@@ -582,3 +582,17 @@ test("only the last blocker warns about a run that can start by itself", () => {
     words({ blockedBy: { tickets: ["PAY-1", "PAY-3"], unseen: false } }),
   ).toBe("");
 });
+
+test("a missing folder tells the starter who can approve it again", () => {
+  expect(
+    runWords(
+      { ...run, state: "failed", reason: "no-folder" },
+      agent,
+      "APP-1",
+      "p",
+      [],
+    ),
+  ).toContain(
+    "The computer's owner can check the project's folder and approve it again. Then retry.",
+  );
+});
