@@ -651,3 +651,23 @@ test("a reopened ticket leaves even the rows kept for Take back", () => {
   expect(ids(refreshCompletions(old, view("-3 -1"), true))).toBe("-3 -1");
   expect(ids(refreshCompletions(old, view("-3 -2"), true))).toBe("-3 -2 -1");
 });
+
+test("a departure opens the tickets left with the person and their agents", () => {
+  expect(
+    placeOf(
+      item("1", { kind: "member_left", message: undefined, about: "bo" }),
+    ),
+  ).toBe("my-work?left=bo");
+});
+
+test("a departure kept for Take back shows the current count", () => {
+  const old = view("-1");
+  const next = view("-1");
+  const before = old.rows[0];
+  const after = next.rows[0];
+  if (!before || !after) throw new Error("Missing row");
+  before.kind = after.kind = "member_left";
+  before.text = "Bo left. 2 open tickets need somebody else";
+  after.text = "Bo left. 1 open ticket needs somebody else";
+  expect(refreshCompletions(old, next, true)).toEqual(next);
+});

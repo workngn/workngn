@@ -485,3 +485,9 @@ test("an agent that the ticket has already isn't exchanged", async () => {
   expect(ask).toHaveBeenCalledOnce();
   expect(ask.mock.calls[0]?.[0]).not.toHaveProperty("agentId");
 });
+
+test("the list after a departure asks about just that person", async () => {
+  const { api, sent } = setup(200, { tickets: [] });
+  expect(await api.mine("bo")).toEqual({ ok: true, tickets: [] });
+  expect(await sent()).toBe("GET /my-tickets?left=bo");
+});

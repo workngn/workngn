@@ -3270,11 +3270,19 @@ paths:
               type: string
     get:
       operationId: listMyTickets
-      summary: The open tickets that are assigned to you, in every project, without their descriptions
+      summary: Open tickets across projects, without descriptions
+      parameters:
+        - name: left
+          in: query
+          description: For owners, show open tickets left with this former member or their archived agents, in review first.
+          content:
+            text/plain:
+              schema:
+                type: string
       responses:
         "200":
           description: >
-            Tickets in progress or in review come first, then Todo, then Backlog. Within each group the most
+            By default, your tickets in progress or in review come first, then Todo, then Backlog. Within each group the most
             important ones come first, and of equal ones the oldest. Tickets that are done or cancelled aren't
             here, and neither are those of a project whose home channel is archived.
           content:
@@ -13330,7 +13338,8 @@ components:
           description: >
             What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the
             project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits
-            for an answer), also a slash and the run's number
+            for an answer), also a slash and the run's number. For "member_left", which only owners get, the
+            person's ID
           type: string
         group:
           $ref: "#/components/schemas/InboxGroup"

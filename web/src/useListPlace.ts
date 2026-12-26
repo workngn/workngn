@@ -140,7 +140,7 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
       const entry = depth.entries?.find((one) => one.id === row);
       if (!entry) return;
       event.preventDefault();
-      navigate(link.pathname + link.hash, {
+      navigate(link.pathname + link.search + link.hash, {
         state: { inboxOrder: listPlace, goTo: entry.goTo },
       });
     } else if ("agentSearch" in depth && link.pathname.endsWith(`/${row}`)) {

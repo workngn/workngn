@@ -1211,7 +1211,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The open tickets that are assigned to you, in every project, without their descriptions */
+        /** Open tickets across projects, without descriptions */
         get: operations["listMyTickets"];
         put?: never;
         post?: never;
@@ -5462,7 +5462,7 @@ export interface components {
             message?: components["schemas"]["Message"];
             /** @description The line to show. Missing for the kinds that are about their message, except for a "reply" in the thread of a ticket that you can see: then it's the ticket's number and title, such as "APP-12: Pay by card" */
             text?: string;
-            /** @description What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number */
+            /** @description What the page of this kind needs to open it. For "ticket_assigned" and "ticket_finished", the project's ID, a slash and the ticket's ID. For "run_ended", "run_accepted" and "run_asks" (it waits for an answer), also a slash and the run's number. For "member_left", which only owners get, the person's ID */
             about?: string;
             group?: components["schemas"]["InboxGroup"];
         };
@@ -10270,7 +10270,10 @@ export interface operations {
     };
     listMyTickets: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description For owners, show open tickets left with this former member or their archived agents, in review first. */
+                left?: string;
+            };
             header?: never;
             path: {
                 workspaceId: string;
@@ -10279,7 +10282,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Tickets in progress or in review come first, then Todo, then Backlog. Within each group the most important ones come first, and of equal ones the oldest. Tickets that are done or cancelled aren't here, and neither are those of a project whose home channel is archived. */
+            /** @description By default, your tickets in progress or in review come first, then Todo, then Backlog. Within each group the most important ones come first, and of equal ones the oldest. Tickets that are done or cancelled aren't here, and neither are those of a project whose home channel is archived. */
             200: {
                 headers: {
                     [name: string]: unknown;

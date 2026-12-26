@@ -14,6 +14,7 @@ import (
 	"workbench/internal/computers"
 	"workbench/internal/events"
 	"workbench/internal/files"
+	"workbench/internal/tickets"
 )
 
 var (
@@ -120,12 +121,28 @@ func (s *Service) Remove(ctx context.Context, workspace Workspace, userID, perso
 		if err := channels.EndAccess(ctx, tx, workspace.ID, personID); err != nil {
 			return err
 		}
-		return recordMembers(ctx, tx, workspace.ID)
+		if err := recordMembers(ctx, tx, workspace.ID); err != nil || personID != userID {
+			return err
+		}
+		var name string
+		if err := tx.QueryRow(ctx, "SELECT name FROM users WHERE id = $1", personID).Scan(&name); err != nil {
+			return err
+		}
+		return tickets.TellOwners(ctx, tx, workspace.ID, personID, name, otherOwners(roles, personID))
 	})
 	if err != nil {
 		return fmt.Errorf("remove member: %w", err)
 	}
 	return nil
+}
+
+func otherOwners(roles map[string]Role, personID string) (owners []string) {
+	for id, role := range roles {
+		if role == Owner && id != personID {
+			owners = append(owners, id)
+		}
+	}
+	return owners
 }
 
 // endInvitations deletes the links of a workspace that this person belongs to.

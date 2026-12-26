@@ -39,6 +39,7 @@ import type {
 } from "./tickets";
 import { priorityWords, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
+import { useLeftOpen } from "./useLeftOpen";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
 import "./projects.css";
@@ -82,6 +83,8 @@ export function MyWorkRoute(props: Props & Owner & Editing) {
     setParams(params, { replace: true });
   }
   const [place, keep] = useSavedList(props);
+  const left = params.get("left");
+  if (left) return <LeftOpen key={left} {...props} person={left} />;
   return (
     <MyWorkPage
       {...props}
@@ -490,6 +493,39 @@ export function MyWorkPage({
           )
         );
       })}
+    </div>
+  );
+}
+
+function LeftOpen({
+  base,
+  api,
+  live,
+  projects,
+  person,
+}: Props & { person: string }) {
+  const result = useLeftOpen(api, live, person);
+  return (
+    <div className="projects my-work">
+      <title>Tickets to reassign – Workngn</title>
+      <h1>Tickets to reassign</h1>
+      {!result ? (
+        <Loading />
+      ) : !result.ok ? (
+        <CantShow title="Tickets can't be shown" message={result.message} />
+      ) : result.tickets.length === 0 ? (
+        <p>No tickets need somebody else.</p>
+      ) : (
+        <Card>
+          <ul>
+            {result.tickets.map((ticket) => (
+              <li key={ticket.id}>
+                <TicketRow base={base} ticket={ticket} projects={projects} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
     </div>
   );
 }
