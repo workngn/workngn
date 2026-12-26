@@ -40,6 +40,11 @@ func NamesIn(ctx context.Context, tx pgx.Tx, workspaceID, text string) (string, 
 	return WithNames(text, people), err
 }
 
+// MentionTokens returns the original mention markers, including the kind and ID.
+func MentionTokens(text string) []string {
+	return findMentions.FindAllString(text, -1)
+}
+
 // WithNames writes the names where the text has IDs, the way people see it. An ID of nobody
 // becomes "someone".
 func WithNames(text string, people []Person) string {
