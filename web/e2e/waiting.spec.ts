@@ -36,6 +36,28 @@ test("the inbox heading keeps focus as items load", { tag: "@webkit" }, async ({
   );
 });
 
+test("the phone menu keeps focus while workspaces load", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { bo } = await startTeam(open);
+  const { page } = bo;
+  await page.setViewportSize({ width: 375, height: 667 });
+  const go = await hold(page, "**/api/v1/workspaces");
+  await page.reload();
+  const button = page.getByRole("button", { name: /^Menu/ });
+  const menu = page.locator(".sidebar");
+  await button.click();
+  await expect(menu).toBeFocused();
+  go();
+  const members = menu.getByRole("link", { name: "Members" });
+  await expect(members).toBeVisible();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(menu).toBeFocused();
+  await members.click();
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+  await expect(bo.heading("Members")).toBeVisible();
+});
+
 test("a slow workspace says that it loads", async ({ open }) => {
   const { bo } = await startTeam(open);
   const { page } = bo;

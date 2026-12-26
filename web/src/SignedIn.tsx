@@ -19,7 +19,7 @@ import {
 import { afterNaming, firstPage, startPage } from "./arrival";
 import { DeleteAccount } from "./DeleteAccount";
 import { LoadingLines } from "./design";
-import { Frame } from "./Frame";
+import { Frame, usePhoneMenu } from "./Frame";
 import { focusOn } from "./focus";
 import { JoinAsMyself } from "./JoinPages";
 import { KeptText } from "./KeptText";
@@ -147,9 +147,11 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
     navigate(page);
   }
 
+  const phoneMenu = usePhoneMenu();
   const frame = (links: ReactNode, page: ReactNode, late = false) => (
     <UnsentContext value={unsent}>
       <Frame
+        phoneMenu={phoneMenu}
         account={account}
         session={session}
         workspaces={list ?? []}

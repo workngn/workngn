@@ -6,9 +6,8 @@ import { expect, type Page } from "@playwright/test";
  */
 export async function openMenu(page: Page) {
   const button = page.getByRole("button", { name: /^Menu/ });
-  // After a reload the page is empty at first, which would look like a wide screen. Then it draws
-  // its frame twice, and a menu that opens before the workspaces have loaded closes again. The
-  // finished page has a heading, and its menu has "Jump to" for whoever has a workspace.
+  // After a reload the page is empty at first, which would look like a wide screen. The finished
+  // page has a heading, and its menu has "Jump to" for whoever has a workspace.
   await expect(
     page
       .getByRole("heading", { level: 1 })
@@ -18,6 +17,14 @@ export async function openMenu(page: Page) {
   if (!(await button.isVisible())) return;
   if ((await button.getAttribute("aria-expanded")) === "false")
     await button.click();
+  // It slides in. A tap before that would scroll it first, which no person does.
+  await expect
+    .poll(() =>
+      page.locator(".sidebar").evaluate((menu) => {
+        return menu.getBoundingClientRect().left;
+      }),
+    )
+    .toBe(0);
 }
 
 /** Leaves the open workspace for the page with all of them. */

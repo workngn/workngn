@@ -7,7 +7,12 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { useLocation, useMatch, useNavigate } from "react-router";
+import {
+  useLocation,
+  useMatch,
+  useNavigate,
+  useNavigationType,
+} from "react-router";
 import { AccountMenu } from "./AccountMenu";
 import { connection } from "./api/client";
 import {
@@ -34,7 +39,15 @@ import type { Workspace } from "./workspaces";
 // Moving between workspaces can mount a new frame without reloading the page.
 const notice = createVersionNotice();
 
+/** Lives above the routes so loading a workspace can replace the frame. */
+export function usePhoneMenu() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const lastVisit = useRef(useLocation().key);
+  return { menuOpen, setMenuOpen, lastVisit };
+}
+
 type Props = {
+  phoneMenu: ReturnType<typeof usePhoneMenu>;
   account: Account;
   session: Session;
   workspaces: Workspace[];
@@ -117,7 +130,7 @@ export function Frame(props: Props) {
   const menuId = useId();
   const menu = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { menuOpen, setMenuOpen, lastVisit } = props.phoneMenu;
   const { place, waiting, unread, unsent } = useMenuFacts(menu);
   const open = useMatch("/w/:workspaceId/*")?.params.workspaceId;
   const workspace = workspaces.find((one) => one.id === open);
@@ -150,22 +163,24 @@ export function Frame(props: Props) {
       window.removeEventListener("keydown", onKey, true);
       narrow.removeEventListener("change", onWidth);
     };
-  }, [menuOpen]);
+  }, [menuOpen, setMenuOpen]);
   // Choosing a place closes the menu.
   const { key: visit, pathname } = useLocation();
-  const lastVisit = useRef(visit);
+  const navigation = useNavigationType();
+  const chosen = useRef(false);
   useEffect(() => {
     if (lastVisit.current === visit) return;
     lastVisit.current = visit;
     if (!menuOpen) return;
+    // Opening the default workspace and channel replaces the address automatically.
+    if (navigation === "REPLACE" && !chosen.current) return;
     setMenuOpen(false);
     menuButton.current?.focus();
-  }, [visit, menuOpen]);
+  }, [visit, menuOpen, lastVisit, navigation, setMenuOpen]);
   const scroll = useRef<HTMLDivElement>(null);
   const { above, below, fromMenu } = useMenuEdge(scroll, visit, menuOpen);
   // The new page starts at its title. Otherwise a screen reader says nothing about it.
   useNewPage("inside");
-  const chosen = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: every visit can come from a link
   useEffect(() => {
     if (!chosen.current) return;
