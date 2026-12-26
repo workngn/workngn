@@ -614,3 +614,21 @@ test("what a person loses with a channel goes from every page of the results", a
   await expect(search.tickets.filter({ hasText: "Shop" })).toHaveCount(11);
   await expect(search.result("Shop message")).toHaveCount(51);
 });
+
+test("a writer narrows the search to content and clearing brings places back", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  await ana.say("A general question");
+  await ana.hasSentAll();
+  const search = searchOf(bo);
+  const places = bo.page.getByRole("list", { name: "Places", exact: true });
+  await search.find("general");
+  await expect(places).toContainText("general");
+  await search.writer.selectOption("Ana");
+  await expect(places).toHaveCount(0);
+  await expect(search.results).toContainText("A general question");
+  await bo.button("Clear filters").click();
+  await expect(places).toContainText("general");
+  await expect(search.results).toContainText("A general question");
+});

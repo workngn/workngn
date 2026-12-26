@@ -15,12 +15,14 @@ Press ? to see the shortcuts in a window. "Keyboard shortcuts" in your account's
 | /                                        | Search                                                                                         |
 | Alt+Shift+Down or Alt+Shift+Up           | Go to the next or previous conversation with something unread. On a Mac, Alt is the Option key |
 | Escape, in a conversation                | Mark it as read, if you haven't written anything and no window, panel or list is open          |
-| C, in a project                          | Create a ticket                                                                                |
+| C, in a project                          | Open the form for a new ticket                                                                 |
 | I, in a ticket                           | Assign it to yourself                                                                          |
 | A, S or P, in a ticket                   | Go to the assignee, the status or the priority                                                 |
 | L, in a ticket                           | Open the labels                                                                                |
 
-Single keys do nothing while you write, or while a window or a list is open. If you speak to your computer or press them by accident, untick "Use single keys on this device" in that window. Those with Cmd, Ctrl or Alt still work.
+Single keys do nothing while you write, or while a window or a list is open. If you speak to your computer or press them by accident, untick "Use single keys on this device" in that window. That also turns off / and Escape for marking as read. Those with Cmd, Ctrl or Alt still work.
+
+If a single key does nothing, close open windows and lists and leave the field. Then look under "Keyboard shortcuts" in your account's menu whether single keys are on.
 
 Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space presses a button. The buttons on a message are one stop for Tab. Use Left and Right to move between them.
 
