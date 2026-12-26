@@ -16,6 +16,11 @@ programs() {
 	[[ "$changed" == *builds=true* || "$changed" == *app=true* ]]
 }
 
+# A database that has used the one before has to start with this one too.
+fits() { # LAST COMMIT
+	[ -z "$1" ] || "$(dirname "$0")/../scripts/check-migrations.sh" "$1" "$2" || fail "the database changes of ${2:0:8} don't fit those of ${1:0:8}, which people may have used. Repair that on main"
+}
+
 green() {
 	[ "$(gh api "$here/commits/$1/check-runs?check_name=All%20checks&per_page=100" |
 		jq -r '[.check_runs[] | select(.app.id == 15368)] | sort_by(.id) | last | .conclusion // "none"')" = success ]

@@ -53,6 +53,11 @@ if [ -z "${UPGRADE_FROM:-}" ] && [ -n "$beta" ]; then
 	olds+=("$(git rev-parse "refs/tags/$beta^{commit}")") names+=("$beta")
 fi
 
+# People may have used the version before, a trial of it or a beta, and their databases have to start with this one.
+for tag in $(git describe --tags --abbrev=0 --match 'v*' --exclude "v$version" "$commit" 2>/dev/null) $beta; do
+	scripts/check-migrations.sh "refs/tags/$tag" "$commit" || fail "the database changes don't fit those of $tag"
+done
+
 # The upgrade creates two databases and removes them. It never touches one that is already there.
 scripts/db.sh start >/dev/null
 database="postgres://workbench@127.0.0.1:$(scripts/ports.sh database)/postgres?sslmode=disable"

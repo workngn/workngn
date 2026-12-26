@@ -7,12 +7,14 @@
 #   and a pull request has already checked exactly these files.
 #   By hand, at night, or for a tag: "everything".
 # In doubt it prints more, never less.
+# The commit that it compares with goes into GITHUB_OUTPUT as "since", so that the database changes are compared with the same one.
 set -euo pipefail
 
 everything() {
 	echo everything
 	exit
 }
+since() { echo "since=$1" >>"${GITHUB_OUTPUT:-/dev/null}"; }
 changes() { git -c core.quotePath=false diff --no-renames --name-only "$1" HEAD; }
 
 git rev-parse -q --verify HEAD^1 >/dev/null || everything # the very first commit has none before it
@@ -23,6 +25,7 @@ pull_request\ *)
 	full=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number" --jq 'any(.labels[]; .name == "full-check")') || full=unknown
 	# From main into another branch, it puts its "All checks" on a commit of main, and a release would believe that.
 	[ "$full" = false ] && [ "${GITHUB_BASE_REF:-}" = main ] || echo everything
+	since "$(git rev-parse HEAD^1)"
 	changes HEAD^1
 	exit
 	;;
@@ -40,6 +43,7 @@ for commit in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/run
 	fi
 done
 [ -n "$green" ] || everything
+since "$green"
 changed=$(changes "$green")
 {
 	echo "This check covers these commits, since ${green:0:8} was green:"

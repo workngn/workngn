@@ -35,6 +35,7 @@ look() {
 		programs "$last" "$chosen" || { no "nothing has changed that people would notice"; return; }
 	fi
 	green "$chosen" || { no "\"All checks\" isn't green on ${chosen:0:8}"; return; }
+	fits "$last" "$chosen"
 	number=$(git show "$chosen:desktop/tauri.conf.json" | jq -er .version)
 	echo "commit=$chosen"
 	echo "last=$last"

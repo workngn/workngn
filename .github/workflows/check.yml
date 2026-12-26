@@ -66,8 +66,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The commit before is main without the pull request. For main, back to its last green commit.
-          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
+          fetch-depth: 0 # back to the last green commit of main, and to when each database change came
       - id: affected
         run: |
           files=$(git rev-parse 'HEAD^{tree}') # one code for the content of all files
@@ -79,6 +78,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
       # They take a second and need nothing installed, so they need no job of their own.
+      - name: The numbers of the database changes
+        if: steps.affected.outputs.since != ''
+        run: scripts/check-migrations.sh "$SINCE" HEAD
+        env:
+          SINCE: ${{ steps.affected.outputs.since }}
       - run: make check-links
       - run: make check-descriptions
       # So that a person sees it. It never stops a pull request, which isn't to blame.

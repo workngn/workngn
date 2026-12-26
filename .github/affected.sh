@@ -32,7 +32,7 @@ while read -r file; do
 	.github/workflows/nightly.yml) go=true ;; # each night, and the test of its rights
 	.github/workflows/browsers.yml) ;; # each night
 	.github/workflows/canary.yml | .github/canary.sh | .github/beta.sh | .github/channel.sh | .github/workflows/beta.yml | .github/workflows/stable.yml | .github/stable.sh | .github/locks.sh | .github/first-start.sh) go=true ;; # each night, and its tests
-	.github/affected.sh | .github/release.sh | .github/workflows/release.yml) go=true ;; # their tests are in deploy. No page and no program uses them
+	.github/affected.sh | .github/release.sh | .github/workflows/release.yml | scripts/check-migrations.sh) go=true ;; # their tests are in deploy. No page and no program uses them
 	.github/sign-mac.sh | .github/try-sign-mac.sh) go=true mac=true ;; # the build of the Mac app tries them
 	.github/workflows/description.yml | .github/workflows/issues.yml) go=true ;; # a Go test looks at their rights
 	scripts/check-description.*) ;; # always checked
