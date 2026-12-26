@@ -44,6 +44,7 @@ import type {
 import { priorityWords, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import { useOpen } from "./useOpen";
+import { agentNotes, personNotes } from "./whoToName";
 
 type Send = (changes: TicketChanges) => Promise<TicketResult>;
 
@@ -149,6 +150,8 @@ export function TicketChoices(props: ChoicesProps) {
     [live, reload],
   );
   const people = result?.ok ? result.members : [];
+  const personNote = personNotes(people);
+  const agentNote = agentNotes(agents);
   const { assignee } = ticket;
   return (
     <>
@@ -201,7 +204,7 @@ export function TicketChoices(props: ChoicesProps) {
               key={one.id}
               value={choiceOf({ kind: "person", id: one.id })}
             >
-              {one.name}
+              {[one.name, personNote(one)].filter(Boolean).join(", ")}
             </option>
           ))}
           {agents.length > 0 && (
@@ -211,7 +214,7 @@ export function TicketChoices(props: ChoicesProps) {
                   key={one.id}
                   value={choiceOf({ kind: "agent", id: one.id })}
                 >
-                  {one.name}
+                  {[one.name, agentNote(one)].filter(Boolean).join(", ")}
                 </option>
               ))}
             </optgroup>

@@ -45,17 +45,17 @@ export function createWhoToName(options: Options): WhoToName {
       if (here && !here.has(id)) outside.push({ id, name: person.name });
       else people.push(person);
     }
-    const shared = sharedNames(people);
+    const noteFor = personNotes(people);
     const offered: Choosable[] = people.map((person) => {
       const { id, name } = person;
-      const twice = shared.has(plain(name));
-      return twice ? { id, name, note: joined(person) } : { id, name };
+      const note = noteFor(person);
+      return note ? { id, name, note } : { id, name };
     });
     const askable = agents?.agents ?? [];
-    const sharedAgents = sharedNames(askable);
-    for (const { id, name, ownerName } of askable) {
-      const twice = sharedAgents.has(plain(name));
-      const note = twice ? `${ownerName}'s agent` : "Agent";
+    const agentNote = agentNotes(askable);
+    for (const agent of askable) {
+      const { id, name } = agent;
+      const note = agentNote(agent) ?? "Agent";
       offered.push({ id, name, agent: true, note });
     }
     // Everyone in a conversation is told anyway.
@@ -88,3 +88,17 @@ function sharedNames(list: Pick<Person, "id" | "name">[]) {
 const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
 const joined = (person: Person) =>
   `joined ${day.format(new Date(person.joinedAt))}`;
+
+export function personNotes(people: Person[]) {
+  const shared = sharedNames(people);
+  return (person: Person) =>
+    shared.has(plain(person.name)) ? joined(person) : undefined;
+}
+
+type NamedAgent = { id: string; name: string; ownerName: string };
+
+export function agentNotes(agents: NamedAgent[]) {
+  const shared = sharedNames(agents);
+  return (agent: NamedAgent) =>
+    shared.has(plain(agent.name)) ? `${agent.ownerName}'s agent` : undefined;
+}

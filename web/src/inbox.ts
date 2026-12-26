@@ -277,7 +277,6 @@ export function firstOf({ kind, message, group }: InboxItem) {
   return group?.first || (message?.threadId && message.id) || undefined;
 }
 
-const longest = 400; // signs of a preview
 const mostLines = 6;
 // Blocks of code, a backtick that starts nothing, code inside a line, and mentions. Code without an
 // end counts as code only if it's a block, as in FormattedText.
@@ -294,12 +293,21 @@ const previewParts = new RegExp(
   "gm",
 );
 
+type PreviewMessage = {
+  text: string;
+  mentions?: Message["mentions"];
+  files?: readonly { name: string }[];
+};
+
 /** The names of a message's files, for a message that has no text. They aren't formatted. */
-export const fileNames = ({ files = [] }: Message) =>
+export const fileNames = ({ files = [] }: PreviewMessage) =>
   files.map(({ name }) => name).join(", ");
 
 /** The start of a message, with names instead of the IDs in its mentions. */
-export function preview({ text, mentions = [] }: Message): string {
+export function preview(
+  { text, mentions = [] }: PreviewMessage,
+  longest = 400,
+): string {
   const names = new Map(mentions.map(({ id, name }) => [id, name]));
   // Code and formatting stay as typed, because FormattedText reads them.
   const named = text.replace(
@@ -318,4 +326,9 @@ export function preview({ text, mentions = [] }: Message): string {
   const whole =
     signs.length > longest ? start.replace(/\s+\S*$/, "") : start.trimEnd();
   return `${whole}…`;
+}
+
+/** A short name for a message button, including messages still in the outbox. */
+export function messageStart(message: PreviewMessage) {
+  return message.text.trim() ? preview(message, 60).trim() : fileNames(message);
 }

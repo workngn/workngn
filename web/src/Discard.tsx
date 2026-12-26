@@ -16,6 +16,8 @@ function useQuestion<T extends HTMLElement>(when: boolean) {
 
 export function Discard(props: {
   label: string;
+  /** What it's about, for a screen reader, where several stand on one page. */
+  about?: string;
   question: string;
   keep: string;
   confirm?: string;
@@ -24,16 +26,26 @@ export function Discard(props: {
   buttonRef?: Ref<HTMLButtonElement>;
 }) {
   const { when = true, onDiscard, label } = props;
+  const named = (words: string) => props.about && `${words}: ${props.about}`;
   const { opener, asking, ask, keep } = useQuestion<HTMLButtonElement>(when);
   if (!asking)
     return (
-      <Button ref={opener} onClick={when ? ask : onDiscard}>
+      <Button
+        ref={opener}
+        aria-label={named(label)}
+        onClick={when ? ask : onDiscard}
+      >
         {label}
       </Button>
     );
   return (
     <Question text={props.question} keep={props.keep} onKeep={keep}>
-      <Button kind="danger" ref={props.buttonRef} onClick={onDiscard}>
+      <Button
+        kind="danger"
+        ref={props.buttonRef}
+        aria-label={named(props.confirm ?? label)}
+        onClick={onDiscard}
+      >
         {props.confirm ?? label}
       </Button>
     </Question>

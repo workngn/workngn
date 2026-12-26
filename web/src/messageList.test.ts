@@ -126,3 +126,27 @@ test("the box to write in looks like the other fields, with one main button", ()
   expect(html).toMatch(/<textarea[^>]*class="w-field-input"/);
   expect(html).toMatch(/type="submit" class="w-button w-button-main">Send</);
 });
+
+test("retry and discard name each failed message by its start or files", () => {
+  const failed = { ...entry, problem: unreachable };
+  const file = {
+    key: "1",
+    name: "plan.txt",
+    size: 4,
+    type: "text/plain",
+    state: "ready" as const,
+    done: 1,
+  };
+  const html = list({
+    waiting: [
+      { ...failed, text: `On my way ${"soon ".repeat(100)}` },
+      { ...failed, id: "p", text: "", files: [file] },
+    ],
+  });
+  for (const action of ["Try again", "Discard"]) {
+    const start = `aria-label="${action}: `;
+    expect(html).toContain(`${start}On my way`);
+    expect(html).not.toContain(`${start}On my way ${"soon ".repeat(20)}`);
+    expect(html).toContain(`${start}plan.txt"`);
+  }
+});

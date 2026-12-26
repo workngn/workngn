@@ -406,8 +406,8 @@ test("every item says who did what, and where", () => {
 test("an open item can be opened and marked as done, a done one taken back", () => {
   const html = drawList(view("5 -4"));
   expect(html.match(/href="\/w\/1\/c\/5\/t\/m[45]"/g)).toHaveLength(2);
-  expect(html.match(/Mark as done/g)).toHaveLength(1);
-  expect(html.match(/Take back/g)).toHaveLength(1);
+  expect(html.match(/>Mark as done</g)).toHaveLength(1);
+  expect(html.match(/>Take back</g)).toHaveLength(1);
   expect(html.match(/>Done</g)).toHaveLength(1);
   expect(html).toContain("Mark all as done");
   expect(drawList(view("-5 -4"))).not.toContain("Mark all as done");
@@ -543,4 +543,21 @@ test("Back keeps the inbox pages it loaded if the next one fails", async () => {
     return { ok: false as const, message: "Try again" };
   };
   expect(await listDownTo(list, "4", true)).toEqual(view("9 8 7 6", true));
+});
+
+test("the done buttons name the sender and message or the ticket", () => {
+  const page = view("5 -4");
+  page.rows[1] = {
+    ...item("4", {
+      kind: "ticket_assigned",
+      message: undefined,
+      text: "Bo gave you PAY-4: Fix checkout",
+    }),
+    done: true,
+  };
+  const html = drawList(page);
+  expect(html).toContain('aria-label="Mark as done, Bo: Can you look?"');
+  expect(html).toContain(
+    'aria-label="Take back: Bo gave you PAY-4: Fix checkout"',
+  );
 });
