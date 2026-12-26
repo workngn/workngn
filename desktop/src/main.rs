@@ -9,6 +9,7 @@ mod folders;
 mod key;
 #[cfg(target_os = "linux")]
 mod linux;
+mod local;
 mod notices;
 mod picker;
 mod quiet;
@@ -132,6 +133,9 @@ fn main() {
             shell::about,
             shell::own_view,
             shell::own_open,
+            shell::own_place,
+            shell::own_name,
+            shell::own_places,
             shell::own_again,
             shell::own_change,
             shell::own_shortcut,
@@ -185,6 +189,7 @@ fn main() {
             let file = app.path().app_config_dir()?.join("settings.json");
             app.manage(shell::Shell::new(file));
             app.manage(computer::Computer::default());
+            app.manage(local::Local::default());
             app.manage(folders::Folders::default());
             app.manage(setup::Setup::default());
             app.manage(key::Key::default());
@@ -241,6 +246,7 @@ fn main() {
         RunEvent::Opened { urls } => urls.iter().take(1).for_each(|link| shell::follow(app, link)),
         RunEvent::Exit => {
             let alone = computer::quit(app);
+            let alone = local::quit(app) && alone; // after the runner, which still tells the server something
             updates::finish(app, alone);
         }
         _ => {}

@@ -1,0 +1,426 @@
+// Uses Workngn on this computer, with a pretend server that says what the real one says: see pretend/main.go.
+// The page comes from this test. Usage: desktop/check.sh
+import assert from "node:assert/strict";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
+import { after, before, test } from "node:test";
+import {
+  finish,
+  folder,
+  follow,
+  health,
+  locked,
+  open,
+  pause,
+  prepare,
+  serve,
+  settings,
+  stop,
+  windows,
+} from "./app.mjs";
+
+before(prepare);
+after(finish);
+
+const read = (file) => {
+  try {
+    return readFileSync(join(folder, file), "utf8").trim().split("\n");
+  } catch {
+    return [];
+  }
+};
+const log = () => read("local.log");
+async function until(what, check) {
+  for (const end = Date.now() + 45_000; Date.now() < end; await pause(50))
+    if (check()) return;
+  assert.fail(`never happened: ${what}. The log: ${log().join(" | ")}`);
+}
+const started = "[local --app]";
+const site = (slow) =>
+  serve(async (path) => {
+    if (path === slow) await pause(1500);
+    return path === "/api/v1/health"
+      ? health
+      : {
+          body: `<p>Here<script>
+const tell = () => fetch("/seen" + location.pathname + encodeURIComponent(location.hash));
+// Like the real page, it reads the code of a link only after it has loaded, and then leaves that address.
+const read = () => { tell(); if (location.pathname === "/open") history.replaceState(null, "", "/"); };
+addEventListener("load", () => setTimeout(read, 300)); addEventListener("popstate", tell);
+setInterval(() => fetch("/alive"), 100);
+</script>`,
+        };
+  });
+/** Opens the app with these steps for the server on this computer. */
+async function begin(plan, { server, runner, slow, ...more } = {}) {
+  await stop();
+  mkdirSync(folder, { recursive: true });
+  for (const file of ["local.log", "local.end", "runner.log"])
+    rmSync(join(folder, file), { force: true });
+  writeFileSync(join(folder, "local.json"), JSON.stringify(plan));
+  writeFileSync(
+    join(folder, "runner.json"),
+    JSON.stringify(
+      runner ?? { status: [{ kind: "status", connected: false }] },
+    ),
+  );
+  if (slow) writeFileSync(join(folder, "slow"), ""); // see src/quiet.rs
+  await open(server, more);
+}
+const kept = () => JSON.parse(readFileSync(settings, "utf8"));
+
+test("a name is enough, and quitting stops the server in order", async () => {
+  const page = await site();
+  await begin({
+    local: [
+      { kind: "starting" },
+      { kind: "ready", address: page.address, account: "none" },
+      "hear",
+      { kind: "signIn", link: `${page.address}/open#SECRET` },
+      "stay",
+    ],
+  });
+  await page.wait("/seen/open%23SECRET");
+  assert.deepEqual(log(), [started, '{"kind":"signIn","name":"Ana"}']);
+  assert.equal(kept().here, true);
+  assert.equal(kept().server, `${page.address}/`);
+  await stop();
+  assert.deepEqual(log().slice(2), ['{"kind":"stop"}', "stopped in order"]);
+  for (const file of ["settings.json", "app.log"])
+    assert.ok(!read(file).join().includes("SECRET"), file);
+});
+
+test("the next start needs no name, and opens the way back in", async () => {
+  const page = await site();
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "name" },
+        "hear",
+        { kind: "signIn", link: `${page.address}/open#BACK` },
+        "stay",
+      ],
+    },
+    { server: "http://127.0.0.1:9/", here: true, told: ["here"] },
+  );
+  await page.wait("/seen/open%23BACK");
+  assert.deepEqual(log(), [started, '{"kind":"signIn"}']);
+  assert.equal(kept().server, `${page.address}/`); // it has moved
+});
+
+test("a long update of the data is shown, and the app waits for it", async () => {
+  const page = await site();
+  await begin(
+    {
+      local: [
+        { kind: "starting" },
+        { kind: "updating" },
+        "until the link",
+        { kind: "ready", address: page.address, account: "password" },
+        "stay",
+      ],
+    },
+    { server: `${page.address}/`, here: true, told: ["here"] },
+  );
+  await until("the window about it", () => windows() === 1);
+  assert.deepEqual(page.visits, []);
+  writeFileSync(join(folder, "local.end"), "");
+  await page.wait("/alive");
+  assert.deepEqual(log(), [started]);
+});
+
+test("a name that isn't possible is asked again", async () => {
+  const page = await site();
+  await begin({
+    local: [
+      { kind: "ready", address: page.address, account: "none" },
+      "hear",
+      { kind: "nameAgain", text: "Take another one." },
+      "hear",
+      { kind: "signIn", link: `${page.address}/second` },
+      "stay",
+    ],
+  });
+  await page.wait("/second");
+  assert.equal(log().filter((line) => line.includes('"name"')).length, 2);
+});
+
+test("after a fault, another try goes on with the same name", async () => {
+  const page = await site();
+  await begin({
+    "local 1": [
+      { kind: "starting" },
+      { kind: "ended", reason: "diskFull", text: "AGAIN" },
+    ],
+    "local 2": [
+      { kind: "ready", address: page.address, account: "none" },
+      "hear",
+      { kind: "signInFailed", text: "AGAIN" },
+      "hear",
+      { kind: "signIn", link: `${page.address}/then` },
+      "stay",
+    ],
+  });
+  await page.wait("/then");
+  assert.equal(log().filter((line) => line === started).length, 2);
+  assert.equal(log().filter((line) => line.includes('"Ana"')).length, 2);
+});
+
+test("if the server ends by itself, the app says so and starts it only when asked", async () => {
+  const page = await site();
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "password" },
+        "until the end",
+      ],
+    },
+    { server: `${page.address}/`, here: true, told: ["here"] },
+  );
+  await page.wait("/alive");
+  await pause(1000);
+  // Its window goes away with it, because another program could answer there next.
+  writeFileSync(join(folder, "local.end"), "");
+  await until("the end", () => log().includes("ended"));
+  await pause(500);
+  const before = page.visits.length;
+  await pause(3000);
+  assert.equal(page.visits.length, before, "the page went on asking");
+  if (!locked()) assert.equal(windows(), 1); // the one that says so
+  assert.deepEqual(log(), [started, "ended"]);
+});
+
+test("a server that stops slowly has no window any more", async () => {
+  const page = await site();
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "password" },
+        "until the link",
+        { kind: "stopping" },
+        "stay",
+      ],
+    },
+    { server: `${page.address}/`, here: true, told: ["here"] },
+  );
+  await page.wait("/alive");
+  writeFileSync(join(folder, "local.end"), "");
+  await pause(1500);
+  const before = page.visits.length;
+  await pause(3000);
+  assert.equal(page.visits.length, before, "the page went on asking");
+  assert.deepEqual(log(), [started]); // its output is still open
+});
+
+test("a link that comes before signing in is opened after it", async () => {
+  const page = await site();
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "name" },
+        "hear",
+        "until the link",
+        { kind: "signIn", link: `${page.address}/open#LINK` },
+        "stay",
+      ],
+    },
+    { server: `${page.address}/`, here: true, told: ["here"] },
+  );
+  await until("the question for a link", () => log().length > 1);
+  follow(`${page.address.replace("http:", "workngn:")}/w/1/c/2`);
+  await pause(1000);
+  writeFileSync(join(folder, "local.end"), "");
+  await page.wait("/seen/w/1/c/2");
+  assert.ok(page.visits.some((visit) => visit.path === "/seen/open%23LINK"));
+});
+
+test("a link that comes while the page signs in waits for it", async () => {
+  for (const slow of ["/api/v1/health", "/open"]) {
+    const page = await site(slow);
+    await begin(
+      {
+        local: [
+          { kind: "ready", address: page.address, account: "name" },
+          "hear",
+          { kind: "signIn", link: `${page.address}/open#SLOW` },
+          "stay",
+        ],
+      },
+      { server: `${page.address}/`, here: true, told: ["here"] },
+    );
+    await page.wait(slow);
+    await pause(300);
+    follow(`${page.address.replace("http:", "workngn:")}/w/1/c/2`);
+    await page.wait("/seen/w/1/c/2");
+    const seen = page.visits.map((v) => v.path).filter((v) => /seen/.test(v));
+    assert.equal(seen[0], "/seen/open%23SLOW", slow);
+  }
+});
+
+test("one that somebody else has started is only opened", async () => {
+  const page = await site();
+  await begin(
+    {
+      local: [{ kind: "running", address: page.address }],
+    },
+    { here: true, told: ["here"], server: "http://127.0.0.1:9/" },
+  );
+  await page.wait("/");
+  await pause(1500);
+  assert.deepEqual(log(), [started]);
+});
+
+test("nothing but this computer is opened, whatever the server says", async () => {
+  const page = await site();
+  const other = page.address.replace("127.0.0.1", "localhost");
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: other },
+        { kind: "ready", address: page.address, account: "name" },
+        "hear",
+        { kind: "signIn", link: `${other}/elsewhere` },
+        "stay",
+      ],
+    },
+    { here: true, told: ["here"], server: `${other}/` },
+  );
+  await until("the question for a link", () => log().length > 1);
+  await pause(3000);
+  assert.deepEqual(page.visits, []);
+});
+
+test("somebody who chooses a team meanwhile brings nothing of their own server there", async () => {
+  const page = await site();
+  const seen = `<script>fetch("/seen" + location.pathname + encodeURIComponent(location.hash))</script>`;
+  const team = await serve(async (path) => {
+    if (path !== "/api/v1/health") return { body: seen };
+    await pause(3000);
+    return health;
+  });
+  await begin({
+    local: [
+      { kind: "ready", address: page.address, account: "none" },
+      "hear",
+      { kind: "nameAgain", text: `TEAM ${team.address}` },
+      "until the link",
+      { kind: "signIn", link: `${page.address}/open#MINE` },
+      "stay",
+    ],
+  });
+  await team.wait("/api/v1/health");
+  await pause(500);
+  writeFileSync(join(folder, "local.end"), "");
+  await team.wait("/seen/");
+  await pause(1000);
+  assert.ok(!team.visits.some((visit) => /open|MINE/.test(visit.path)));
+  assert.equal(kept().server, `${team.address}/`);
+});
+
+test("somebody who goes back to their team meanwhile stays there", async () => {
+  const page = await site();
+  let asked = 0;
+  const team = await serve((path) => {
+    if (path !== "/api/v1/health")
+      return {
+        body: `<script>fetch("/seen" + location.pathname)</script>`,
+      };
+    return ++asked > 2 ? health : { status: 503 }; // so that they look for another place, see clicks.js
+  });
+  const address = team.address.replace("127.0.0.1", "localhost");
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "none" },
+        "hear",
+        { kind: "nameAgain", text: `TEAM ${address}` },
+        "until the link",
+        { kind: "signIn", link: `${page.address}/open#MINE` },
+        "stay",
+      ],
+    },
+    { server: `${address}/` },
+  );
+  await team.wait("/seen/join");
+  writeFileSync(join(folder, "local.end"), "");
+  await pause(3000);
+  assert.ok(!page.visits.some((visit) => visit.path.startsWith("/open")));
+  assert.equal(kept().server, `${address}/`);
+});
+
+test("a server that ends while its window is being made leaves no window", async () => {
+  const page = await site();
+  await begin(
+    {
+      local: [
+        { kind: "ready", address: page.address, account: "password" },
+        "until the end",
+      ],
+    },
+    { server: `${page.address}/`, here: true, told: ["here"], slow: true },
+  );
+  await page.wait("/api/v1/health");
+  await pause(700);
+  writeFileSync(join(folder, "local.end"), "");
+  await until("the end", () => log().includes("ended"));
+  assert.ok(!existsSync(join(folder, "slow")), "the window wasn't late");
+  await pause(2500);
+  const before = page.visits.length;
+  await pause(2000);
+  assert.equal(page.visits.length, before, "the page went on asking");
+});
+
+test("our own runner rests during the first start, if no agent works", async () => {
+  const page = await site();
+  const team = await site();
+  const runner = {
+    status: [
+      {
+        kind: "status",
+        connected: true,
+        server: team.address,
+        computer: "Mac",
+        workspace: "Acme",
+      },
+    ],
+    run: [{ kind: "online" }, "stay"],
+  };
+  const ended = { kind: "ended", reason: "agentsWork", text: "Wait. AGAIN" };
+  await begin(
+    {
+      "local 1": [ended],
+      "local 2": [ended],
+      local: [{ kind: "ready", address: page.address }, "stay"],
+    },
+    { runner },
+  );
+  await page.wait("/");
+  await until(
+    "the runner again",
+    () => read("runner.log").filter((l) => l.startsWith("[run ")).length > 1,
+  );
+  assert.ok(read("runner.log").includes("stopped in order"));
+});
+
+test("an agent that works is never stopped for it", async () => {
+  const runner = {
+    status: [
+      { kind: "status", connected: true, server: "https://chat.example.com" },
+    ],
+    run: [{ kind: "online" }, { kind: "work", tickets: ["YES-1"] }, "stay"],
+  };
+  await begin(
+    { local: [{ kind: "ended", reason: "agentsWork", text: "Wait." }] },
+    { runner },
+  );
+  await until("the first try", () => log().includes(started));
+  await pause(3000);
+  assert.deepEqual(log(), [started]);
+  assert.ok(!read("runner.log").includes("stopped in order"));
+});

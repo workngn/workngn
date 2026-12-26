@@ -162,7 +162,7 @@ export async function serve(answer) {
       status = 200,
       headers = {},
       body = "",
-    } = answer(request.url, request) ?? { status: 404 };
+    } = (await answer(request.url, request)) ?? { status: 404 };
     reply
       .writeHead(status, { "Content-Type": "text/html", ...headers })
       .end(body);

@@ -2,6 +2,7 @@
 //! app's own window, and says yes there. The rules for each folder are chosen in the same way. No page of a server can name a folder or start anything here.
 //! The list itself belongs to the runner, which checks everything again.
 use crate::{
+    channel,
     computer::{self, End, Limits, Message, Rules, cut, plain},
     picker, shell,
 };
@@ -382,7 +383,7 @@ fn work(app: &AppHandle, what: impl FnOnce(&AppHandle) + Send + 'static) {
 
 fn talk(app: &AppHandle, words: &[&str], hear: impl FnMut(Message)) -> End {
     // The input stays open until the runner has ended, because a closed one means stop.
-    computer::run(words, |input| app.state::<Folders>().with(|i| i.input = input), hear)
+    computer::run(channel::RUNNER, words, |input| app.state::<Folders>().with(|i| i.input = input), hear)
 }
 
 fn say(inside: &mut Inside, yes: bool) {

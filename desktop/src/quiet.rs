@@ -42,6 +42,13 @@ pub fn front(window: &WebviewWindow) -> tauri::Result<()> {
     window.show()
 }
 
+/// The file "slow" makes a new window of the workspace late, so a test can let something happen meanwhile.
+pub fn slow(app: &AppHandle) {
+    if QUIET && app.path().app_config_dir().is_ok_and(|folder| fs::remove_file(folder.join("slow")).is_ok()) {
+        thread::sleep(Duration::from_millis(1500));
+    }
+}
+
 /// A test can't click on the red button of a window that nobody sees, or in a menu. It writes a file instead:
 /// "close", "look" for updates, "update" for the entry in the menu, or "show" for the page about updates.
 pub fn listen(app: &AppHandle) {

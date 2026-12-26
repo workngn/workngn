@@ -14,6 +14,8 @@ pub const NAME: &str = of("Workngn", "Workngn Beta", "Workngn Canary");
 pub const LINK: &str = of("workngn", "workngn-beta", "workngn-canary");
 /// The program that connects this computer. On Linux, two packages can't bring a file with the same name.
 pub const RUNNER: &str = of("workbench-runner", "workbench-runner-beta", "workbench-runner-canary");
+/// The server for one person on this computer, see local.rs.
+pub const SERVER: &str = of("workngn-server", "workngn-server-beta", "workngn-server-canary");
 /// The first part of the files that update it.
 pub const FILES: &str = of("Workngn-", "Workngn-Beta-", "Workngn-Canary-");
 /// How the ending of its versions begins.

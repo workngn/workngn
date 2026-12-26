@@ -58,6 +58,10 @@ echo "== Attacks on the running app"
 all attack
 echo "== Connecting this computer, with a pretend runner"
 node --test test/connect.mjs
+if [ "$(uname)" = Darwin ]; then
+  echo "== Workngn on this computer, with a pretend server"
+  node --test test/local.mjs
+fi
 echo "== Updates, with a key of their own and a server on this computer"
 all updates
 echo "The desktop app passed. A ﹣ above marks a test that was skipped."

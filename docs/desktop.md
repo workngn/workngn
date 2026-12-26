@@ -18,6 +18,7 @@ Everything is in `desktop/`. The Rust shell is in `src/`, the app's own small pa
 | `src/shell.rs` | The windows, what a page may do, and the requests |
 | `src/settings.rs` | Remembers the server, the zoom and the shortcut |
 | `src/computer.rs` | Starts, watches and stops the runner, and reads its messages |
+| `src/local.rs` | Starts, watches and stops the server on this computer, for people who use Workngn alone |
 | `src/folders.rs` | The folders for agents, the rules for each of them, and the limits for all. The runner checks and saves them |
 | `src/setup.rs` | Whether Git and Claude Code are there |
 | `src/key.rs` | Takes the person's API key from the field to the runner, and has it deleted |
@@ -133,6 +134,31 @@ They are three apps from the same code, and can stand beside each other. **The e
 - **Each is a computer of its own** for the server, with limits of its own. An agent's work in one doesn't count in the other.
 - **No agent reaches the folders of any of the three.** Every build protects all of them: `internal/runner/keyplaces`.
 - **The number for the system:** Apple gets `100.812` as the number of the build of `0.1.0-canary.812`. It only grows: `0.2.0-beta.1` is `200.1`. In the package for Debian, `-` becomes `~`, because `0.1.0-beta.1` would count as newer than `0.1.0` there.
+
+## On this computer
+
+**Not in any app yet:** the server's part is still missing. The pages and the app's side are there, and the tests use a pretend server.
+
+People can use Workngn alone, without a server of a team. The app starts the server program that is packed beside it, shows its page, and stops it when somebody quits. [local.rs](../desktop/src/local.rs) does that. The app starts `workngn-server local --app <Postgres folder>`, and both talk like the app and the runner: one JSON object on each line.
+
+| From the server | Fields |
+|---|---|
+| `starting`, `stopping` | |
+| `updating`: a new version changes the data first, which can take minutes. The app says so and waits | |
+| `ready` | `address`, and `account`: `none`, `name` for one that only the app can open, or `password` |
+| `signIn`: a page that signs this person in once | `link` |
+| `nameAgain`, `signInFailed` | `text` for people |
+| `passwordNeeded`: no account belongs to this computer | |
+| `running`: somebody else has started it | `address`. The app opens it, and doesn't stop it. No other line follows |
+| `ended`, otherwise always the last line | `reason`, and `text` for people |
+
+- **To the server:** `{"kind":"signIn","name":"Ana"}` for a new account, the same without a name at every later start, and `{"kind":"stop"}`. For an account with a password, the app only opens the address. A closed input means stop too, so nothing is left over if the app crashes.
+- **Reasons with words of their own in the app:** `diskFull`, `noRights`, `portsTaken`, `agentsWork`, `tooNew`, `broken` and `busy`, when the server from before still saves. For any other, the app says only that it didn't start, and shows the `text`. After `crashed`, or if a running server ends without a reason, the app says that it has stopped, and the next start repairs what is left.
+- **After `stopping`, or when the server's output closes, the workspace's window is gone at once.** Another program could take the same address, and the open page would send it this person's sign-in. A new window comes only after a new `ready`.
+- **A link can sign somebody in.** The app opens it only if it leads to the address from `ready`, and writes it down nowhere. The address must be `127.0.0.1` with a port. A page that another link asked for comes right after it.
+- **At the very first start, no agent may be able to work here.** After `agentsWork`, the app stops its own runner if no agent works, tries once more, and starts the runner again after `ready`.
+- **Quitting** waits up to 3 seconds. If the server needs longer to save, it goes on by itself. An update is installed only once it has ended.
+- **To switch it on,** `build.sh` sets `WORKNGN_LOCAL` when it packs the server: `yes`, or `later` for a system where the app only says that it doesn't work yet. Without it, the app asks for a team's address, as before.
 
 ## On Linux
 

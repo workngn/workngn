@@ -6,6 +6,8 @@ use std::{fs, io, path::Path};
 #[serde(default)]
 pub struct Settings {
     pub server: Option<String>,
+    /// Whether that server is the one on this computer, which the app starts itself.
+    pub here: bool,
     pub zoom: Option<f64>,
     pub shortcut: Option<String>,
     /// What the app has explained once and doesn't repeat.
@@ -49,7 +51,7 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("workngn-settings-{}", std::process::id()));
         let file = folder.join("deeper/settings.json");
         assert_eq!(Settings::read(&file), Settings::default());
-        let some = Settings { server: Some("https://chat.example.com/".into()), zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), updates: Some(false), stuck: None, told: vec!["tray".into()] };
+        let some = Settings { server: Some("https://chat.example.com/".into()), here: true, zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), updates: Some(false), stuck: None, told: vec!["tray".into()] };
         some.write(&file).unwrap();
         assert_eq!(Settings::read(&file), some);
         fs::write(&file, "{\"server\": ").unwrap();

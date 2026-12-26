@@ -8,6 +8,7 @@ function say(problem) {
   one("address").setAttribute("aria-invalid", problem ? "true" : "false");
 }
 
+let shown = "";
 function show(view) {
   // Asking is a part of its own, so that its buttons never appear where others were.
   const asks = view.page === "computer" && view.computer.state === "question";
@@ -26,10 +27,18 @@ function show(view) {
           : view.page === "service"
             ? { form: "service", question: "trust" }[view.service.state] ||
               "working"
-            : view.page;
-  const before = ["key", "service", "trust", "working"];
-  const wasBusy = before.some((page) => !one(page).hidden);
+            : view.page === "local"
+              ? view.local.step
+              : view.page;
+  const before = shown;
+  shown = part;
+  const waits = ["key", "service", "trust", "working"];
+  const wasBusy = waits.some((page) => !one(page).hidden);
   for (const page of [
+    "places",
+    "name",
+    "starting",
+    "fault",
     "choose",
     "looking",
     "unreachable",
@@ -56,7 +65,10 @@ function show(view) {
   if (part !== "key") one("y-key").value = "";
   for (const place of document.querySelectorAll(".address"))
     place.textContent = view.address;
+  if (part === "places") places(view.here);
+  if (view.page === "local") local(view.local, before);
   if (view.page === "choose") {
+    one("back").hidden = !view.here;
     one("address").value = view.address;
     say(view.problem);
     one("address").focus();
@@ -93,6 +105,118 @@ one("choose").addEventListener("submit", (event) => {
   ask("own_open", { address: one("address").value }).catch(say);
 });
 one("again").addEventListener("click", () => ask("own_again"));
+
+// Where the person wants to use Workngn, and the way to a workspace on this computer.
+function places(here) {
+  const possible = here === "yes";
+  one("p-here").disabled = !possible;
+  one("p-later").hidden = possible;
+  one(possible ? "p-here" : "p-team").checked = true;
+  one("p-title").focus();
+}
+one("places").addEventListener("submit", (event) => {
+  event.preventDefault();
+  ask("own_place", { here: one("p-here").checked });
+});
+const faults = {
+  diskFull: [
+    "Not enough space on this computer",
+    "Workngn can't save anything now. Free some space, then try again.",
+  ],
+  noRights: [
+    "Workngn can't open its folder",
+    "Your account on this computer may not read or change the folder where Workngn keeps your data.",
+  ],
+  portsTaken: [
+    "Another program is in the way",
+    "It uses the address that Workngn needs on this computer. Quit programs that you don't need now, then try again.",
+  ],
+  agentsWork: [
+    "An agent works on this computer",
+    "The first start has to wait until it has finished. If another Workngn app is open, quit it. Then try again.",
+  ],
+  tooNew: [
+    "This app is too old for your data",
+    "A newer version has saved it. Update this app to open it again.",
+  ],
+  broken: [
+    "Workngn can't open your data",
+    "Something in its folder is damaged. Leave the folder as it is, so that it can still be repaired.",
+  ],
+  busy: [
+    "Workngn is still saving",
+    "This takes longer than usual. Wait a moment, then try again.",
+  ],
+  signIn: [
+    "Your workspace didn't let you in",
+    "It runs on this computer, but opening it for you didn't work. Try again.",
+  ],
+  noAnswer: [
+    "Your workspace doesn't answer",
+    "It runs on this computer, but the page didn't open. Try again. If that doesn't help, quit Workngn and open it again.",
+  ],
+  ended: [
+    "Your workspace has stopped",
+    "The part of Workngn that keeps your data ended by itself. Try again to start it.",
+  ],
+};
+function local(now, before) {
+  const { step, first, updating, problem, reason, text, apart } = now;
+  if (step === "name") {
+    one("n-apart").hidden = !apart;
+    one("n-apart").textContent =
+      `${apart} keeps its own data, and an older version may not be able to open what a newer one has saved.`;
+    named(problem);
+    // The same view can come twice, and must not disturb whoever is typing.
+    if (before !== "name") one("n-name").focus();
+  }
+  if (step === "starting") {
+    const [title, how] = updating
+      ? [
+          "Updating your data…",
+          "This version of Workngn saves some things in a new way. With a lot of data, this can take 10 minutes. Leave Workngn open.",
+        ]
+      : first
+        ? [
+            "Getting your workspace ready…",
+            "The first time can take half a minute.",
+          ]
+        : ["Opening your workspace…", ""];
+    one("g-title").textContent = title;
+    one("g-text").textContent = how;
+    one("g-text").hidden = !how;
+  }
+  if (step === "fault") {
+    const [title, what] = faults[reason] ?? [
+      "Your workspace didn't start",
+      "Try again. If that doesn't help, restart this computer.",
+    ];
+    one("t-title").textContent = title;
+    one("t-text").textContent = what;
+    one("t-more").textContent = text;
+    one("t-more").hidden = !text;
+    one("t-update").hidden = reason !== "tooNew";
+    one("t-again").hidden = reason === "tooNew";
+    one("t-title").focus();
+  }
+}
+function named(problem) {
+  one("n-problem").textContent = problem ?? "";
+  one("n-name").setAttribute("aria-invalid", problem ? "true" : "false");
+}
+one("name").addEventListener("submit", (event) => {
+  event.preventDefault();
+  named();
+  ask("own_name", { name: one("n-name").value }).catch(named);
+});
+for (const id of ["back", "n-back", "t-back"])
+  one(id).addEventListener("click", () => ask("own_places"));
+one("t-again").addEventListener("click", () =>
+  ask("own_place", { here: true }),
+);
+one("t-update").addEventListener("click", () =>
+  ask("own_updates", { what: "show" }),
+);
 one("change").addEventListener("click", () => ask("own_change"));
 
 // The shortcut. The page only writes down the keys, and the app decides whether they are allowed.
@@ -182,6 +306,9 @@ addEventListener("focus", wait);
 function question(now) {
   for (const name of ["server", "workspace", "email", "name"])
     one(`q-${name}`).textContent = now[name];
+  // Whoever uses Workngn alone on their own computer can be without an address.
+  one("q-email").parentElement.hidden = !now.email;
+  one("q-what").textContent = now.email ? "email address" : "name";
   asked.number = now.number;
   wait();
   document.querySelector("#question h1").focus();

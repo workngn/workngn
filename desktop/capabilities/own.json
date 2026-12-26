@@ -3,5 +3,5 @@
   "description": "What the app's own window may ask. The workspace's window gets its permission in src/shell.rs.",
   "local": true,
   "windows": ["own"],
-  "permissions": ["allow-own-view", "allow-own-open", "allow-own-again", "allow-own-change", "allow-own-shortcut", "allow-own-answer", "allow-own-online", "allow-own-folders", "allow-own-choose", "allow-own-allow", "allow-own-forbid", "allow-own-rules", "allow-own-typed", "allow-own-save", "allow-own-limits", "allow-own-save-limits", "allow-own-quit", "allow-own-setup", "allow-own-help", "allow-own-key", "allow-own-save-key", "allow-own-delete-key", "allow-own-updates", "allow-own-service", "allow-own-typed-service", "allow-own-save-service", "allow-own-remove-service"]
+  "permissions": ["allow-own-view", "allow-own-open", "allow-own-place", "allow-own-name", "allow-own-places", "allow-own-again", "allow-own-change", "allow-own-shortcut", "allow-own-answer", "allow-own-online", "allow-own-folders", "allow-own-choose", "allow-own-allow", "allow-own-forbid", "allow-own-rules", "allow-own-typed", "allow-own-save", "allow-own-limits", "allow-own-save-limits", "allow-own-quit", "allow-own-setup", "allow-own-help", "allow-own-key", "allow-own-save-key", "allow-own-delete-key", "allow-own-updates", "allow-own-service", "allow-own-typed-service", "allow-own-save-service", "allow-own-remove-service"]
 }
