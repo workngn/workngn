@@ -64,6 +64,10 @@ pub struct View {
     forgotten: Option<local::Forgotten>,
     /// Whether Workngn can also be used on this computer: "yes" or "later".
     here: Option<&'static str>,
+    /// Whether a workspace on this computer was open before.
+    opens: bool,
+    /// The app's name if it's Beta or Canary, whose data is apart.
+    apart: &'static str,
 }
 
 pub struct Shell {
@@ -119,7 +123,16 @@ impl Shell {
         local::HERE == Some("yes") && self.settings(|s| s.here)
     }
 
+    /// Whether a workspace on this computer was open before.
+    pub fn was_here(&self) -> bool {
+        self.settings(|s| s.told.iter().any(|told| told == "here"))
+    }
+
     fn server(&self) -> Option<Url> {
+        // Without a server of its own, this app didn't start the one that it remembers. Whoever answers there now is unknown.
+        if self.settings(|s| s.here) && !self.is_here() {
+            return None;
+        }
         // The file could have been changed, so its address is checked like a typed one.
         self.with(|i| i.settings.server.as_deref().and_then(|text| address::read(text).ok()))
     }
@@ -171,7 +184,7 @@ pub fn follow(app: &AppHandle, link: &Url) {
     let Some(server) = shell.server() else { return come_back(app) };
     match address::link(link.as_str(), &server) {
         Link::Page(path) => {
-            let (busy, unreachable) = shell.with(|i| (i.busy, matches!(i.view.page, "unreachable" | "local")));
+            let (busy, unreachable) = shell.with(|i| (i.busy, matches!(i.view.page, "unreachable" | "local") || i.view.page == "places" && !i.view.address.is_empty()));
             let own = app.get_webview_window(OWN);
             // A page that still signs the person in must not go elsewhere before it has read its link.
             if shell.with(|i| i.after.as_mut().map(|(_, to)| *to = Some(path.clone())).is_some()) {
@@ -655,7 +668,13 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
                 if known && let Some(window) = workspace(&app) {
                     let _ = window.hide();
                 }
-                let page = if known { "unreachable" } else { "choose" };
+                // Something on this computer that was started by hand is often just gone. A team's server isn't, and its
+                // page has to say so.
+                let page = match known {
+                    true if local::HERE.is_some() && address::on_this_computer(&server) => "places",
+                    true => "unreachable",
+                    false => "choose",
+                };
                 // The invite link isn't lost: it stays in the field, or waits for the next try.
                 let mut address = readable(&server);
                 if let Some(invitation) = invitation {
@@ -964,6 +983,8 @@ fn show_own(app: &AppHandle, view: View) {
 /// Shows this in the app's own window. If there is none, it says how high a new one must be.
 fn tell_own(app: &AppHandle, mut view: View) -> Option<f64> {
     view.here = local::HERE;
+    view.opens = app.state::<Shell>().was_here();
+    view.apart = if channel::NAME == "Workngn" { "" } else { channel::NAME };
     let before = app.state::<Shell>().with(|i| std::mem::replace(&mut i.view, view.clone()).page);
     if before == "folders" && view.page != "folders" {
         folders::closed(app);
@@ -1109,13 +1130,16 @@ pub fn own_open(window: WebviewWindow, address: String) -> Result<(), &'static s
 
 /// Where the person wants to use Workngn: on this computer, or in a team.
 #[tauri::command]
-pub fn own_place(window: WebviewWindow, here: bool) -> Result<(), &'static str> {
+pub fn own_place(window: WebviewWindow, shell: State<Shell>, here: bool) -> Result<(), &'static str> {
     is_own(&window)?;
     let app = window.app_handle();
     match (here, local::HERE) {
         (true, Some("yes")) => local::start(app),
         (true, _) => return Err("This doesn't work here yet."),
-        _ => show_own(app, View { page: "choose", ..Default::default() }),
+        _ => {
+            let address = shell.server().filter(|_| !shell.is_here()).map(|s| readable(&s)).unwrap_or_default();
+            show_own(app, View { page: "choose", address, ..Default::default() });
+        }
     }
     Ok(())
 }

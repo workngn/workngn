@@ -51,7 +51,7 @@ fn whole(typed: &str) -> Result<Url, &'static str> {
     Ok(url)
 }
 
-fn on_this_computer(url: &Url) -> bool {
+pub fn on_this_computer(url: &Url) -> bool {
     // The url library reads the many ways to write a number, such as 127.1.
     match url.host_str() {
         Some("localhost" | "[::1]") => true,

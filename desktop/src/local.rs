@@ -3,7 +3,7 @@
 use crate::{
     address, channel,
     computer::{self, End, Message, cut},
-    shell,
+    quiet, shell,
 };
 use serde::{Deserialize, Serialize};
 use std::{
@@ -37,8 +37,6 @@ pub struct Shown {
     /// Why it doesn't run, and what the server says about that.
     pub reason: String,
     pub text: String,
-    /// The app's name if it's Beta or Canary, whose data is apart.
-    pub apart: &'static str,
 }
 
 /// A backup as the server describes it.
@@ -138,7 +136,7 @@ impl Local {
     }
 
     pub fn shown(&self) -> Shown {
-        self.with(|i| Shown { apart: if channel::NAME == "Workngn" { "" } else { channel::NAME }, ..i.shown.clone() })
+        self.with(|i| i.shown.clone())
     }
 }
 
@@ -189,10 +187,13 @@ fn page(link: &str, server: &Url) -> Option<String> {
 
 /// The person wants to use it on this computer, or opens the app again.
 pub fn start(app: &AppHandle) {
-    let known = app.state::<shell::Shell>().settings(|s| s.told.iter().any(|told| told == "here"));
+    let known = app.state::<shell::Shell>().was_here();
     let local = app.state::<Local>();
+    // Only for somebody new. If a workspace was here and has no account now, a question is better than an empty one.
+    let person = if known { None } else { person(app) };
     let (begins, open) = local.with(|i| {
         i.wanted = true;
+        i.name = i.name.take().or(person);
         let open = i.address.clone().filter(|_| !i.asked);
         if (!i.arrived || open.is_none()) && !(i.busy && (i.shown.updating || i.shown.opening)) {
             let step = if known || i.name.is_some() { "starting" } else { "name" };
@@ -223,8 +224,17 @@ pub fn start(app: &AppHandle) {
     }
 }
 
-/// The name that the person typed. The server may still be starting.
-pub fn name(app: &AppHandle, name: &str) -> Result<(), &'static str> {
+/// The full name of this person's account on the computer, so that one click is enough. None if it can't be a name here.
+/// Then the app asks.
+fn person(app: &AppHandle) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    let name = if quiet::QUIET { quiet::person(app) } else { objc2_foundation::NSFullUserName().to_string() };
+    #[cfg(not(target_os = "macos"))]
+    let name = quiet::person(app);
+    possible(&name).ok().map(Into::into)
+}
+
+fn possible(name: &str) -> Result<&str, &'static str> {
     let name = name.trim();
     if name.is_empty() {
         return Err("Enter your name.");
@@ -232,6 +242,12 @@ pub fn name(app: &AppHandle, name: &str) -> Result<(), &'static str> {
     if name.chars().count() > 80 {
         return Err("This name is too long.");
     }
+    Ok(name)
+}
+
+/// The name that the person typed. The server may still be starting.
+pub fn name(app: &AppHandle, name: &str) -> Result<(), &'static str> {
+    let name = possible(name)?;
     app.state::<Local>().with(|i| {
         i.name = Some(name.into());
         i.shown = Shown { step: "starting", first: true, ..Default::default() };
@@ -539,6 +555,15 @@ fn arrive(app: &AppHandle, address: Url, page: Option<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_name_can_be_used_or_is_asked_for() {
+        assert_eq!(possible(" Ana Ángel "), Ok("Ana Ángel"));
+        assert_eq!(possible(&"é".repeat(80)), Ok(&*"é".repeat(80)));
+        for other in ["", " \n", &"a".repeat(81)] {
+            assert!(possible(other).is_err(), "{other}");
+        }
+    }
 
     #[test]
     fn opens_only_this_computer() {

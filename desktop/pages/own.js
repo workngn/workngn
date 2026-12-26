@@ -76,7 +76,7 @@ function show(view) {
   if (part !== "key") one("y-key").value = "";
   for (const place of document.querySelectorAll(".address"))
     place.textContent = view.address;
-  if (part === "places") places(view.here);
+  if (part === "places") places(view);
   if (view.page === "local") local(view.local, before);
   if (view.page === "choose") {
     one("back").hidden = !view.here;
@@ -110,6 +110,11 @@ function show(view) {
   if (view.page === "forgotten") forgotten(view.forgotten, before);
   if (view.page === "unreachable") {
     one("reason").textContent = view.problem ?? "";
+    // Only a click leads there. Otherwise, it would look as if all messages were gone.
+    one("use-here").hidden = view.here !== "yes";
+    one("use-here").textContent = view.opens
+      ? "Open the one on this computer"
+      : "Use Workngn on this computer";
     document.querySelector("#unreachable h1").focus();
   }
 }
@@ -119,20 +124,31 @@ one("choose").addEventListener("submit", (event) => {
   say();
   ask("own_open", { address: one("address").value }).catch(say);
 });
-one("again").addEventListener("click", () => ask("own_again"));
+for (const id of ["again", "p-again"])
+  one(id).addEventListener("click", () => ask("own_again"));
 
-// Where the person wants to use Workngn, and the way to a workspace on this computer.
-function places(here) {
+// Where the person wants to use Workngn. One click on the first button is enough. The app sets "opens" if a workspace on
+// this computer was open before, and an address if nothing answers there any more.
+function places({ here, opens, apart, address }) {
   const possible = here === "yes";
-  one("p-here").disabled = !possible;
+  one("p-first").hidden = !possible;
   one("p-later").hidden = possible;
-  one(possible ? "p-here" : "p-team").checked = true;
+  one("p-here").textContent = opens
+    ? "Open your workspace on this computer"
+    : "Use it on this computer";
+  one("p-what").textContent = opens
+    ? "It keeps everything on this computer, for you alone."
+    : `For you alone, to try it or to stay. Everything is kept here. No account anywhere else.${apart ? ` ${apart} keeps its own data, and an older version may not be able to open what a newer one has saved.` : ""}`;
+  one("p-team").classList.toggle("w-button-main", !possible);
+  one("p-gone").hidden = !address;
   one("p-title").focus();
 }
-one("places").addEventListener("submit", (event) => {
-  event.preventDefault();
-  ask("own_place", { here: one("p-here").checked });
-});
+const useHere = () => ask("own_place", { here: true });
+one("p-here").addEventListener("click", useHere);
+one("use-here").addEventListener("click", useHere);
+one("p-team").addEventListener("click", () =>
+  ask("own_place", { here: false }),
+);
 const faults = {
   diskFull: [
     "Not enough space on this computer",
@@ -180,11 +196,8 @@ const faults = {
   ],
 };
 function local(now, before) {
-  const { step, first, updating, opening, problem, reason, text, apart } = now;
+  const { step, first, updating, opening, problem, reason, text } = now;
   if (step === "name") {
-    one("n-apart").hidden = !apart;
-    one("n-apart").textContent =
-      `${apart} keeps its own data, and an older version may not be able to open what a newer one has saved.`;
     named(problem);
     // The same view can come twice, and must not disturb whoever is typing.
     if (before !== "name") one("n-name").focus();
@@ -203,7 +216,7 @@ function local(now, before) {
         : first
           ? [
               "Getting your workspace ready…",
-              "The first time can take half a minute.",
+              "The first time can take half a minute. You can change your name later: click it in the menu.",
             ]
           : ["Opening your workspace…", ""];
     one("g-title").textContent = title;
@@ -238,9 +251,7 @@ one("name").addEventListener("submit", (event) => {
 });
 for (const id of ["back", "n-back", "t-back"])
   one(id).addEventListener("click", () => ask("own_places"));
-one("t-again").addEventListener("click", () =>
-  ask("own_place", { here: true }),
-);
+one("t-again").addEventListener("click", useHere);
 one("t-update").addEventListener("click", () =>
   ask("own_updates", { what: "show" }),
 );

@@ -89,42 +89,35 @@ main > .w-wordmark {
     display: none;
   }
 }
-/* The two places: each answer has its own field, and the whole field can be clicked. */
-#places .w-one-of {
-  justify-items: stretch;
-  gap: 0.625rem;
+/* The first screen: one large button that just works, and a quieter one below it. */
+.place:not([hidden]) {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+}
+.place p,
+#p-gone {
   margin: 0;
 }
-#places .w-one-of-choice {
-  padding: 0.75rem 0.875rem;
-  border: var(--w-border-width) solid var(--w-border);
-  border-radius: var(--w-corner);
+#p-here {
+  justify-self: stretch;
 }
-#places .w-one-of-choice:has(:checked) {
-  border-color: var(--w-action);
-  background: var(--w-action-soft);
-}
-#places .w-one-of-choice:has(:focus-visible) {
-  outline: 2px solid var(--w-focus);
-  outline-offset: 2px;
-}
-#places .w-one-of-choice input:focus-visible {
-  outline: none;
-}
-#places .w-one-of-choice:has(:disabled) {
-  cursor: default;
-}
-#places .w-one-of-choice > span,
-#places .w-one-of-choice > span > :not([hidden]) {
-  display: block;
-}
-#places .w-one-of-choice:has(:disabled) strong,
-#places .w-one-of-choice > span > span {
-  color: var(--w-quiet);
-}
-#places #p-later {
+#p-first + .place,
+#p-later + .place {
   margin-top: 0.25rem;
-  font-weight: var(--w-weight-strong);
+}
+#p-gone:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.5rem;
+  align-items: center;
+}
+/* In a line of its own, its words begin where the others do. */
+#p-again {
+  margin-inline-start: calc(-1 * var(--w-gap-tight));
+}
+#p-gone:not([hidden]) ~ .w-scene {
+  display: none;
 }
 .address {
   overflow-wrap: anywhere;
