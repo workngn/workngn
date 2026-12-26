@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Link, useLocation } from "react-router";
 import { Button, Icon, PersonSign, Question, SideList } from "./design";
+import { canSwitchServer, switchServer } from "./desktopApp";
 import { UnsentContext } from "./SafetyNet";
 import { ShortcutWindow } from "./ShortcutWindow";
 import { SideLink } from "./SideLink";
@@ -103,6 +104,7 @@ export function AccountMenu(props: {
         {open && (
           <>
             {props.own}
+            <SwitchServer />
             {account.email ? (
               <SignOut
                 signingOut={props.signingOut}
@@ -128,6 +130,19 @@ export function AccountMenu(props: {
       {props.children}
     </div>
   );
+}
+
+/** Only inside the desktop app, which then shows its list of servers. */
+function SwitchServer() {
+  const [can, setCan] = useState(false);
+  useEffect(() => {
+    let left = false;
+    canSwitchServer().then((yes) => !left && setCan(yes));
+    return () => {
+      left = true;
+    };
+  }, []);
+  return can && <Button onClick={switchServer}>Switch server</Button>;
 }
 
 /** What runs here, its source, and the licenses of the software of others in it. Licenses ask for both. */

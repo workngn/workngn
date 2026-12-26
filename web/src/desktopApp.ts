@@ -11,12 +11,38 @@ const app = () => (window as { __TAURI_INTERNALS__?: App }).__TAURI_INTERNALS__;
 
 export const insideApp = () => app() !== undefined;
 
+const askAbout = async () =>
+  (await app()?.invoke("about")) as
+    | {
+        connected?: unknown;
+        canConnect?: unknown;
+        canSwitch?: unknown;
+        links?: unknown;
+      }
+    | undefined;
+
+/** Whether the app has a list of servers to switch between. An older one hasn't. */
+export async function canSwitchServer(): Promise<boolean> {
+  try {
+    return (await askAbout())?.canSwitch === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Opens that list in the app's own window. The page never learns what is in it. */
+export async function switchServer() {
+  try {
+    await app()?.invoke("switch_server");
+  } catch {
+    // The app's window is open already.
+  }
+}
+
 /** Whether the app can connect the computer that it runs on, and hasn't yet. */
 export async function canConnectHere(): Promise<boolean> {
   try {
-    const about = (await app()?.invoke("about")) as
-      | { connected?: unknown; canConnect?: unknown }
-      | undefined;
+    const about = await askAbout();
     return about?.canConnect === true && about.connected === false;
   } catch {
     return false;
@@ -29,9 +55,7 @@ export type AppLinks = (typeof links)[number];
 /** The first part of the links that open this app. An older app doesn't say it. */
 export async function appLinks(): Promise<AppLinks | undefined> {
   try {
-    const about = (await app()?.invoke("about")) as
-      | { links?: unknown }
-      | undefined;
+    const about = await askAbout();
     return links.find((one) => one === about?.links);
   } catch {
     return undefined;

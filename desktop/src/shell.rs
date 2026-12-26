@@ -48,7 +48,7 @@ const ENGINE: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtec
 /// What the app's own window shows.
 #[derive(Serialize, Clone, Default)]
 pub struct View {
-    page: &'static str, // "places", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "coding", "updates", "backups", "forgotten" or "quit"
+    page: &'static str, // "places", "servers", "choose", "local", "looking", "unreachable", "shortcut", "computer", "folders", "setup", "key", "service", "coding", "updates", "backups", "forgotten" or "quit"
     address: String,
     problem: Option<String>,
     shortcut: Option<String>,
@@ -66,8 +66,22 @@ pub struct View {
     here: Option<&'static str>,
     /// Whether a workspace on this computer was open before.
     opens: bool,
+    /// The servers that this person has opened, for the page where they switch. The page of a workspace never gets them.
+    servers: Vec<Known>,
+    /// Whether the one on this computer is the one that the app opens at the next start.
+    uses_here: bool,
+    /// Whether there is something to go back to from the field for an address.
+    back: bool,
     /// The app's name if it's Beta or Canary, whose data is apart.
     apart: &'static str,
+}
+
+/// A server in the list.
+#[derive(Serialize, Clone)]
+struct Known {
+    address: String,
+    /// Whether it's the one that the app opens at the next start.
+    current: bool,
 }
 
 pub struct Shell {
@@ -232,12 +246,35 @@ pub fn follow(app: &AppHandle, link: &Url) {
     }
 }
 
+/// The list of servers, or the first page for somebody who hasn't opened any.
 pub fn change_server(app: &AppHandle) {
     let shell = app.state::<Shell>();
-    match shell.server().filter(|_| !shell.is_here()) {
-        None if local::HERE.is_some() => show_own(app, View { page: "places", ..Default::default() }),
-        server => show_own(app, View { page: "choose", address: server.map(|s| readable(&s)).unwrap_or_default(), ..Default::default() }),
+    let server = shell.server();
+    let current = server.as_ref().filter(|_| !shell.is_here()).map(|server| Known { address: readable(server), current: true });
+    // The file could hold anything, so each address is checked like one that somebody types.
+    let others = shell.settings(|s| s.servers.clone()).into_iter().filter_map(|other| address::read(&other).ok()).map(|other| Known { address: readable(&other), current: false });
+    let servers: Vec<_> = current.into_iter().chain(others).collect();
+    let page = if server.is_some() || !servers.is_empty() {
+        "servers"
+    } else if local::HERE.is_some() {
+        "places"
+    } else {
+        "choose"
+    };
+    show_own(app, View { page, servers, uses_here: shell.is_here(), ..Default::default() });
+}
+
+/// From the page of a workspace, for the menu behind the person's name. The page gets no answer, and never learns of
+/// another server. It can't bring the app to the front either, only somebody who is using it.
+#[tauri::command]
+pub fn switch_server(window: WebviewWindow, shell: State<Shell>) -> Result<(), &'static str> {
+    page_of(&window, &shell)?;
+    let app = window.app_handle();
+    if !(quiet::QUIET || window.is_focused().unwrap_or(false)) || has_own(app) {
+        return Err("not possible now");
     }
+    change_server(app);
+    Ok(())
 }
 
 /// The server on this computer has something new to show.
@@ -279,7 +316,7 @@ pub fn belongs_here(app: &AppHandle, server: &Url, page: Option<String>) {
     let shell = app.state::<Shell>();
     let known = shell.server().as_ref() == Some(server);
     shell.with(|i| {
-        (i.settings.server, i.settings.here) = (Some(server.to_string()), true);
+        i.settings.switch(server.as_str(), true);
         if !i.settings.told.iter().any(|told| told == "here") {
             i.settings.told.push("here".into());
         }
@@ -645,7 +682,7 @@ pub fn open(app: &AppHandle, server: Url, invitation: Option<String>) {
             Ok(()) => {
                 if !known {
                     shell.with(|i| {
-                        (i.settings.server, i.settings.here) = (Some(server.to_string()), false);
+                        i.settings.switch(server.as_str(), false);
                         i.wanted = None; // it was a page of the server before
                     });
                     shell.save();
@@ -841,7 +878,7 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
     });
     quiet::slow(app);
     app.add_capability(
-        CapabilityBuilder::new(&name).local(false).remote(address::pages(server)).window(&name).permission("allow-about").permission("allow-connect").permission("allow-unread").permission("allow-notify"),
+        CapabilityBuilder::new(&name).local(false).remote(address::pages(server)).window(&name).permission("allow-about").permission("allow-connect").permission("allow-unread").permission("allow-notify").permission("allow-switch-server"),
     )?;
 
     let (home, links) = (server.clone(), Arc::new(Mutex::new(Links::default())));
@@ -1017,6 +1054,7 @@ fn show_own(app: &AppHandle, view: View) {
 fn tell_own(app: &AppHandle, mut view: View) -> Option<f64> {
     view.here = local::HERE;
     view.opens = app.state::<Shell>().was_here();
+    view.back = local::HERE.is_some() || app.state::<Shell>().settings(|s| s.server.is_some() || !s.servers.is_empty());
     view.apart = if channel::NAME == "Workngn" { "" } else { channel::NAME };
     let before = app.state::<Shell>().with(|i| std::mem::replace(&mut i.view, view.clone()).page);
     if before == "folders" && view.page != "folders" {
@@ -1099,6 +1137,8 @@ pub struct About {
     can_connect: bool,
     /// The first part of the links that open this app. A sign-in in the person's browser comes back with one.
     links: &'static str,
+    /// The page shows its entry only if the app knows the request.
+    can_switch: bool,
 }
 
 /// The server that a page belongs to, if it may ask for something.
@@ -1108,11 +1148,11 @@ fn page_of(window: &WebviewWindow, shell: &Shell) -> Result<Url, &'static str> {
     if right { Ok(server) } else { Err("not allowed") }
 }
 
-/// The server's page has four requests, and no more.
+/// The server's page has five requests, and no more.
 #[tauri::command(async)]
 pub fn about(window: WebviewWindow, shell: State<Shell>, computer: State<Computer>) -> Result<About, &'static str> {
     let (connected, can_connect) = computer.seen_from(&page_of(&window, &shell)?);
-    Ok(About { version: window.package_info().version.to_string(), connected, can_connect, links: channel::LINK })
+    Ok(About { version: window.package_info().version.to_string(), connected, can_connect, links: channel::LINK, can_switch: true })
 }
 
 /// Gets a code for connecting this computer. The page enters it, and then the app's own window asks the person.
@@ -1173,14 +1213,29 @@ pub fn own_place(window: WebviewWindow, shell: State<Shell>, here: bool) -> Resu
         (true, Some("yes")) => local::start(app),
         (true, _) => return Err("This doesn't work here yet."),
         _ => {
-            let address = shell.server().filter(|_| !shell.is_here()).map(|s| readable(&s)).unwrap_or_default();
+            // One that doesn't answer any more may only need a small change.
+            let address = shell.with(|i| if i.view.page == "places" { i.view.address.clone() } else { String::new() });
             show_own(app, View { page: "choose", address, ..Default::default() });
         }
     }
     Ok(())
 }
 
-/// Back to the question above.
+/// Takes a server out of the list. This deletes nothing else: its data is on that server, and the sign-in stays too.
+#[tauri::command]
+pub fn own_forget_server(window: WebviewWindow, shell: State<Shell>, address: String) -> Result<(), &'static str> {
+    is_own(&window)?;
+    if shell.with(|i| i.view.page) != "servers" {
+        return Err("not possible now");
+    }
+    let server = address::read(&address)?;
+    shell.with(|i| i.settings.servers.retain(|one| one != server.as_str()));
+    shell.save();
+    change_server(window.app_handle());
+    Ok(())
+}
+
+/// Back to the question above, or to the list.
 #[tauri::command]
 pub fn own_places(window: WebviewWindow, shell: State<Shell>) -> Result<(), &'static str> {
     is_own(&window)?;
@@ -1188,7 +1243,7 @@ pub fn own_places(window: WebviewWindow, shell: State<Shell>) -> Result<(), &'st
     if !shell.is_here() {
         local::leave(app);
     }
-    show_own(app, View { page: if local::HERE.is_some() { "places" } else { "choose" }, ..Default::default() });
+    change_server(app);
     Ok(())
 }
 
@@ -1207,9 +1262,10 @@ pub fn own_again(window: WebviewWindow) -> Result<(), &'static str> {
 }
 
 #[tauri::command]
-pub fn own_change(window: WebviewWindow) -> Result<(), &'static str> {
+pub fn own_change(window: WebviewWindow, shell: State<Shell>) -> Result<(), &'static str> {
     is_own(&window)?;
-    change_server(window.app_handle());
+    let address = shell.server().filter(|_| !shell.is_here()).map(|s| readable(&s)).unwrap_or_default();
+    show_own(window.app_handle(), View { page: "choose", address, ..Default::default() });
     Ok(())
 }
 

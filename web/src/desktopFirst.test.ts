@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { pretendDesktop } from "./pretendDesktop";
 
 const places = { page: "places", here: "yes", address: "" };
-const choose = { ...places, page: "choose" };
+const choose = { ...places, page: "choose", back: true };
 const local = (step: string, extra = {}) => ({
   page: "local",
   local: { step, ...extra },
@@ -250,7 +250,7 @@ test("retry, change the address or work locally", async () => {
   await twice("back", "own_places");
   show(places);
   await twice("p-team", "own_place", { here: false });
-  show({ ...choose, here: null });
+  show({ ...choose, here: null, back: false });
   page("choose", "Where is your workspace?", ["Continue"]);
   equal(one("address").value, "");
   equal(one("problem").textContent, "");

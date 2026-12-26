@@ -8,6 +8,8 @@ pub struct Settings {
     pub server: Option<String>,
     /// Whether that server is the one on this computer, which the app starts itself.
     pub here: bool,
+    /// The other servers that this person has opened, the latest first. The sign-in for each stays with its address.
+    pub servers: Vec<String>,
     pub zoom: Option<f64>,
     pub shortcut: Option<String>,
     /// What the app has explained once and doesn't repeat.
@@ -22,6 +24,16 @@ impl Settings {
     /// A missing or damaged file means a fresh start.
     pub fn read(file: &Path) -> Self {
         fs::read_to_string(file).ok().and_then(|text| serde_json::from_str(&text).ok()).unwrap_or_default()
+    }
+
+    /// Another server is the one that the app opens from now on. The one from before stays in the list.
+    pub fn switch(&mut self, server: &str, here: bool) {
+        if let Some(before) = self.server.replace(server.into()).filter(|_| !self.here) {
+            self.servers.retain(|one| *one != before);
+            self.servers.insert(0, before);
+        }
+        self.servers.retain(|one| one != server);
+        self.here = here;
     }
 
     pub fn write(&self, file: &Path) -> io::Result<()> {
@@ -51,12 +63,23 @@ mod tests {
         let folder = std::env::temp_dir().join(format!("workngn-settings-{}", std::process::id()));
         let file = folder.join("deeper/settings.json");
         assert_eq!(Settings::read(&file), Settings::default());
-        let some = Settings { server: Some("https://chat.example.com/".into()), here: true, zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), updates: Some(false), stuck: None, told: vec!["tray".into()] };
+        let some = Settings { server: Some("https://chat.example.com/".into()), here: true, servers: vec!["https://work.example.com/".into()], zoom: Some(1.25), shortcut: Some("Control+Alt+KeyK".into()), updates: Some(false), stuck: None, told: vec!["tray".into()] };
         some.write(&file).unwrap();
         assert_eq!(Settings::read(&file), some);
         fs::write(&file, "{\"server\": ").unwrap();
         assert_eq!(Settings::read(&file), Settings::default());
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn keeps_each_server_once_and_never_this_computer() {
+        let mut settings = Settings::default();
+        let (a, b, here) = ("https://a.example.com/", "https://b.example.com/", "http://127.0.0.1:8470/");
+        for (server, is_here, others) in [(a, false, vec![]), (b, false, vec![a]), (here, true, vec![b, a]), (a, false, vec![b]), (b, false, vec![a]), (b, false, vec![a])] {
+            settings.switch(server, is_here);
+            assert_eq!((settings.server.as_deref(), settings.here), (Some(server), is_here));
+            assert_eq!(settings.servers, others, "{server}");
+        }
     }
 
     #[test]

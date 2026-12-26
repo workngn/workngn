@@ -361,6 +361,21 @@ setInterval(() => {
   document.getElementById("choose").requestSubmit();
 }, 200);
 
+// The list of servers: somebody takes one out and opens another, or goes back to this computer.
+setInterval(() => {
+  if (document.getElementById("servers").hidden) return;
+  const button = (words) =>
+    [...document.querySelectorAll("#s-servers button")].find((one) =>
+      one.getAttribute("aria-label").startsWith(words),
+    );
+  if (button("Remove https://here.invalid"))
+    return button("Open This computer").click();
+  (
+    button("Remove https://old.invalid") ??
+    (button("Remove http://localhost:") && button("Open http://localhost:"))
+  )?.click();
+}, 500);
+
 // Workngn on this computer: this person chooses it, forgets the name at first, and tries again if the server says so.
 let tries = 0;
 setInterval(() => {

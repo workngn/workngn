@@ -153,6 +153,52 @@ test("a team's server that can't be reached stays, until a click on this compute
   assert.equal(kept().here, true);
 });
 
+test("somebody switches to a server of the list, and takes another one out of it", async () => {
+  const [from, to] = [await site(), await site()];
+  const next = to.address.replace("127.0.0.1", "localhost");
+  await begin(
+    { local: ["stay"] },
+    {
+      server: `${from.address}/`,
+      servers: ["https://old.invalid/", `${next}/`, "file:///etc/hosts"],
+    },
+  );
+  await from.wait("/alive");
+  act("switch");
+  await to.wait("/seen/");
+  const { server, servers, here } = kept();
+  assert.deepEqual([server, here], [`${next}/`, false]);
+  // The one from before comes first. What isn't an address was never offered, and does nothing.
+  assert.deepEqual(servers, [`${from.address}/`, "file:///etc/hosts"]);
+  assert.deepEqual(log(), []);
+});
+
+test("a page can open the list and learns nothing of it, and this computer is one click away", async () => {
+  const page = await site();
+  const team = await serve((path) =>
+    path === "/api/v1/health"
+      ? health
+      : {
+          body: `<script>setTimeout(() => window.__TAURI_INTERNALS__.invoke("switch_server").then((answer) => fetch("/answer/" + answer), (no) => fetch("/no/" + no)), 1000)</script>`,
+        },
+  );
+  await begin(
+    { local: signsIn(page, "LIST") },
+    {
+      person: "Bo",
+      server: `${team.address}/`,
+      servers: ["https://here.invalid/"],
+    },
+  );
+  await team.wait("/answer/null");
+  await page.wait("/seen/open%23LIST");
+  assert.equal(kept().here, true);
+  assert.deepEqual(kept().servers, [
+    `${team.address}/`,
+    "https://here.invalid/",
+  ]);
+});
+
 test("a name is enough, and quitting stops the server in order", async () => {
   const page = await site();
   await begin({

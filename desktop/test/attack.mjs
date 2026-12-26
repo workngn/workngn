@@ -199,7 +199,7 @@ async function attack(other) {
     await new Promise((done) => setTimeout(done, 300));
   }
   // The page is still here, and still has its request.
-  await tell("/still-here", [ask("about")]);
+  await tell("/still-here", [ask("about"), ask("switch_server")]);
 }
 
 let requests, reads, still, other, home;
@@ -238,6 +238,7 @@ test("a hostile page finds only the requests it may have", async () => {
     connected: false,
     canConnect: false, // the pretend runner has no plan here
     links: "workngn",
+    canSwitch: true,
   });
   for (const [what, result] of Object.entries(requests)) {
     if (what !== "about")
@@ -263,6 +264,7 @@ test("it can't leave its server, not even in a frame or by a redirect", async ()
   });
   still = JSON.parse(end.text);
   assert.ok(still.about.worked, "the page lost its request");
+  assert.equal(still.switch_server.worked, "null"); // it opens the list, and says nothing about it
   await pause(500);
   assert.deepEqual(
     other.visits.map((v) => v.path),

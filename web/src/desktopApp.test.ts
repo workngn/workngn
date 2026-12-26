@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import {
   appLinks,
   canConnectHere,
+  canSwitchServer,
   codeFromApp,
   createIcon,
   insideApp,
@@ -24,6 +25,17 @@ test("in a browser there is no app", async () => {
   vi.stubGlobal("window", {});
   expect(insideApp()).toBe(false);
   expect(await canConnectHere()).toBe(false);
+});
+
+test("only an app with a list of servers offers to switch", async () => {
+  vi.stubGlobal("window", {});
+  expect(await canSwitchServer()).toBe(false);
+  inApp(() => ({ canSwitch: true }));
+  expect(await canSwitchServer()).toBe(true);
+  inApp(() => ({ version: "1" }));
+  expect(await canSwitchServer()).toBe(false);
+  inApp(fails("not allowed"));
+  expect(await canSwitchServer()).toBe(false);
 });
 
 test("the app says whether it can connect this computer", async () => {

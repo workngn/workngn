@@ -154,3 +154,41 @@ test("Bo changes his name on a phone and Ana sees it on his old message", async 
   await ana.page.reload();
   await expect(old).toContainText("Beau");
 });
+
+test("inside the desktop app, the menu leads to its list of servers", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  type InApp = Window & { asked: string[] };
+  const start = async (canSwitch?: boolean) => {
+    await page.addInitScript((canSwitch) => {
+      const own = window as unknown as InApp;
+      own.asked = [];
+      Object.assign(window, {
+        __TAURI_INTERNALS__: {
+          invoke: async (request: string) => {
+            own.asked.push(request);
+            return request === "about" ? { connected: true, canSwitch } : null;
+          },
+        },
+      });
+    }, canSwitch);
+    await page.reload();
+    await accountButton(page).click();
+    await expect(ana.button("Sign out")).toBeVisible();
+  };
+  await expect(ana.button("Switch server")).toHaveCount(0);
+
+  await start(true);
+  await ana.button("Switch server").click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as InApp).asked))
+    .toContain("switch_server");
+
+  await start(); // an older app doesn't know the request
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as InApp).asked))
+    .toContain("about");
+  await expect(ana.button("Switch server")).toHaveCount(0);
+});
