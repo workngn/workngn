@@ -22,6 +22,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -121,7 +122,10 @@ func Write(ctx context.Context, address string, folder *files.Folder, out io.Wri
 	if err := to.addJSON(lastName, trailer{hex.EncodeToString(to.sum.Sum(nil)), report.Missing}); err != nil {
 		return Report{}, err
 	}
-	return report, to.tar.Close()
+	if err := to.tar.Close(); err != nil {
+		return Report{}, writeError(err)
+	}
+	return report, nil
 }
 
 // addFile copies one file. found is false if its content is missing.
@@ -518,13 +522,20 @@ type writer struct {
 	made time.Time
 }
 
+func writeError(err error) error {
+	if errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) {
+		return fmt.Errorf("there is no space left where it is written. Make room, or choose another place: %w", err)
+	}
+	return fmt.Errorf("write backup: %w", err)
+}
+
 func (w *writer) add(name string, size int64, content io.Reader) error {
 	fmt.Fprintf(w.sum, "%s\n%d\n", name, size)
 	if err := w.tar.WriteHeader(&tar.Header{Name: name, Size: size, Mode: 0o600, ModTime: w.made}); err != nil {
-		return fmt.Errorf("write backup: %w", err)
+		return writeError(err)
 	}
 	if _, err := io.CopyN(io.MultiWriter(w.tar, w.sum), content, size); err != nil {
-		return fmt.Errorf("write backup: %w", err)
+		return writeError(err)
 	}
 	return nil
 }

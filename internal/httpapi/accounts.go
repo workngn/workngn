@@ -13,6 +13,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -199,6 +200,13 @@ func readJSONUpTo(w http.ResponseWriter, r *http.Request, limit int64, body any)
 func logRequestFailure(w http.ResponseWriter, err error) {
 	method, pattern := "unknown", "/"
 	if reply, ok := w.(requestWriter); ok {
+		// One warning a minute is enough, even when many people try again.
+		if diskIsFull(err) && reply.lastFull != nil {
+			now, last := time.Now().Unix(), reply.lastFull.Load()
+			if now-last < 60 || !reply.lastFull.CompareAndSwap(last, now) {
+				return
+			}
+		}
 		switch reply.request.Method {
 		case http.MethodGet, http.MethodHead, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 			method = reply.request.Method
@@ -218,6 +226,8 @@ func causeOf(err error) string {
 	var refused *pgconn.PgError
 	var system syscall.Errno
 	switch {
+	case diskIsFull(err):
+		return "server disk is full: no space left on device"
 	case errors.As(err, &refused):
 		return strings.TrimSpace("database error " + refused.Code + " " + refused.ConstraintName)
 	case errors.Is(err, context.DeadlineExceeded):
@@ -242,6 +252,9 @@ func writeProblem(w http.ResponseWriter, err error) {
 	var tooMany accounts.TooManyAttemptsError
 	var onlyOwner workspaces.OnlyOwnerError
 	switch {
+	case diskIsFull(err):
+		logRequestFailure(w, err)
+		reply(http.StatusInternalServerError, api.ServerError, "The server's disk is full, so nothing can be saved. Ask its administrator to make space, then try again.")
 	case errors.As(err, &invalid):
 		reply(http.StatusBadRequest, api.InvalidRequest, invalid.Message)
 	case errors.As(err, &tooMany):
@@ -523,9 +536,6 @@ func writeProblem(w http.ResponseWriter, err error) {
 		if out, ok := w.(requestWriter); ok && out.change {
 			message = "The server had a problem. Your change may not be saved. Check it, then try again."
 		}
-		if diskIsFull(err) {
-			message = "The server's disk is full, so nothing can be saved. Ask its administrator to make space, then try again."
-		}
 		reply(http.StatusInternalServerError, api.ServerError, message)
 	}
 }
@@ -533,5 +543,5 @@ func writeProblem(w http.ResponseWriter, err error) {
 // diskIsFull also knows how Postgres says it. What is saved can still be read then.
 func diskIsFull(err error) bool {
 	refused, ok := errors.AsType[*pgconn.PgError](err)
-	return errors.Is(err, syscall.ENOSPC) || ok && refused.Code == "53100"
+	return errors.Is(err, syscall.ENOSPC) || errors.Is(err, syscall.EDQUOT) || ok && refused.Code == "53100"
 }
