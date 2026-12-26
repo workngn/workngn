@@ -247,3 +247,30 @@ func TestAnAgentWithOpenCode(t *testing.T) {
 	laptop.expect("POST", "/api/v1/runner/claims", claim(1, `"claude","codex"`), 200, `{}`)
 	laptop.expect("POST", "/api/v1/runner/claims", claim(2, `"claude","opencode"`), 200, `"tool":"opencode"`)
 }
+
+// What isn't connected can't be chosen, although it's ready. An older runner doesn't say it, and nothing changes there.
+func TestOnlyConnectedToolsCanBeChosen(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, _ := twoInAcmeWith(t, time.Minute)
+	bos := bo.connected(acme)
+	tool := func(name, connected string) string {
+		return `{"tool":"` + name + `","state":"ready","version":"2.1.400","key":"there"` + connected + `}`
+	}
+	agent := func(name, tool string) string {
+		return `{"id":"` + unknownID + `","name":"` + name + `","instructions":"","computerId":"` + bos.id + `","tool":"` + tool + `"}`
+	}
+	const yes, no, refused = `,"connected":true`, `,"connected":false`, "isn't connected on this computer"
+	bos.expect("PUT", runnerTools, coding(tool("claude", no)+","+tool("codex", no)), 204, "")
+	bo.expect("POST", acme+"/agents", agent("Rex", "codex"), 400, refused)
+	bo.expect("POST", acme+"/agents", agent("Rex", "claude"), 400, refused)
+	ana.expect("GET", acme+"/computers", "", 200, `"connected":false`)
+
+	bos.expect("PUT", runnerTools, coding(tool("claude", no)+","+tool("codex", yes)), 204, "")
+	bo.expect("POST", acme+"/agents", agent("Rex", "codex"), 201, `"tool":"codex"`)
+	bo.expect("PATCH", acme+"/agents/"+unknownID, `{"tool":{"from":"codex","to":"claude"}}`, 400, refused)
+	bos.expect("PUT", runnerTools, coding(tool("claude", yes)+","+tool("codex", no)), 204, "")
+	bo.expect("PATCH", acme+"/agents/"+unknownID, `{"name":{"from":"Rex","to":"Max"}}`, 200, `"tool":"codex"`) // it keeps what it has
+	bos.expect("PUT", runnerTools, coding(tool("claude", "")+","+tool("codex", "")), 204, "")
+	bo.expect("PATCH", acme+"/agents/"+unknownID, `{"tool":{"from":"codex","to":"claude"}}`, 200, `"tool":"claude"`)
+	bo.expect("PATCH", acme+"/agents/"+unknownID, `{"tool":{"from":"claude","to":"codex"}}`, 200, `"tool":"codex"`)
+}

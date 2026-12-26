@@ -6022,6 +6022,65 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /api/v1/workspaces/{workspaceId}/agents/{agentId}/default:
+    parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+      - name: agentId
+        in: path
+        required: true
+        content:
+          text/plain:
+            schema:
+              type: string
+    put:
+      operationId: setDefaultAgent
+      summary: Have this agent suggested to you first. Nobody else sees it
+      responses:
+        "204":
+          description: It's your default agent now
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "403":
+          description: You may not use this agent, or it is archived
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: There is no such agent, or you don't belong to the workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+    delete:
+      operationId: forgetDefaultAgent
+      summary: No longer have this agent suggested to you first
+      responses:
+        "204":
+          description: It isn't your default agent, and maybe it wasn't before
+        "401":
+          description: Nobody is signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "404":
+          description: There is no such agent, or you don't belong to the workspace
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
   /api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}:
     parameters:
       - name: workspaceId
@@ -9270,6 +9329,9 @@ components:
           type: string
         key:
           $ref: "#/components/schemas/KeyState"
+        connected:
+          description: Whether the computer's owner lets agents use it there. Missing from an older runner
+          type: boolean
 
     RunnerProgramList:
       type: object
@@ -9547,6 +9609,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Agent"
+        defaultAgentId:
+          description: The one that you want suggested first. Missing without one, or if you may not use it now
+          type: string
+          x-go-type-skip-optional-pointer: true
 
     Agent:
       description: An agent isn't a person. It has no account and can't do anything here by itself

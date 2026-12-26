@@ -17,7 +17,12 @@ func (s server) ListAgents(w http.ResponseWriter, r *http.Request, _ string) {
 		writeProblem(w, err)
 		return
 	}
-	reply := api.AgentList{Agents: []api.Agent{}} // an empty list, never null
+	first, err := s.agents.Default(r.Context(), workspaceOf(r).ID, accountOf(r).ID)
+	if err != nil {
+		writeProblem(w, err)
+		return
+	}
+	reply := api.AgentList{Agents: []api.Agent{}, DefaultAgentId: first} // an empty list, never null
 	for _, agent := range list {
 		reply.Agents = append(reply.Agents, agentReply(agent))
 	}
@@ -77,6 +82,23 @@ func (s server) TakeInstructionsOut(w http.ResponseWriter, r *http.Request, _, a
 	default:
 		w.WriteHeader(http.StatusNoContent)
 	}
+}
+
+// SetDefaultAgent is the person's own choice. Nobody else sees it.
+func (s server) SetDefaultAgent(w http.ResponseWriter, r *http.Request, _, agentID string) {
+	if err := s.agents.SetDefault(r.Context(), workspaceOf(r).ID, accountOf(r).ID, agentID); err != nil {
+		writeProblem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s server) ForgetDefaultAgent(w http.ResponseWriter, r *http.Request, _, agentID string) {
+	if err := s.agents.ForgetDefault(r.Context(), workspaceOf(r).ID, accountOf(r).ID, agentID); err != nil {
+		writeProblem(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
 }
 
 // ShareAgent lets another member use the person's agent.

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AgentTextView } from "./AgentText";
-import { Button, Disclosure, Note, Question } from "./design";
+import type { Agent } from "./agents";
+import { Button, Buttons, Disclosure, Note, Question } from "./design";
 import { RunModel } from "./ModelFields";
 import { NotYet } from "./NotYet";
 import { getsWords, startWords, toolWords, workspaceWords } from "./runWords";
@@ -15,15 +16,19 @@ import type {
   Tickets,
 } from "./tickets";
 
-/** What to ask about. "news" says what changed since the person was asked before. */
-type Prompt = { stop: string } | { preview: Preview; news?: string };
+/**
+ * What to ask about. "news" says what changed since the person was asked before. "agentId" is the agent that they
+ * just chose. Without it, the ticket has its agent already, and stays with it.
+ */
+type Prompt =
+  { stop: string } | { preview: Preview; news?: string; agentId?: string };
 /** The page that asks: the ticket as it shows it, and what gets the ticket as it is now. */
 type Page = {
   seenOf: (ticketId: string) => Ticket | undefined;
   onNews: (ticket: Ticket) => void;
 };
 type Accept = (stop?: string) => Promise<TicketResult>;
-type Answer = Start | true | undefined;
+type Answer = Start | { other: string } | true | undefined; // "other" is another agent
 type Asked = {
   ticketId: string;
   prompt: Prompt;
@@ -169,17 +174,27 @@ export async function changeWithQuestions(
     }
     // Only now, because an earlier choice of the same person may just have been saved.
     seen ??= page.seenOf(id);
-    const start = await ask({ preview: answer.preview, ...(news && { news }) });
+    const start = await ask({
+      preview: answer.preview,
+      ...(news && { news }),
+      ...(changes.agentId && { agentId: changes.agentId }),
+    });
     if (!start || start === true) return cancelled;
+    if ("other" in start) {
+      changes = { ...changes, agentId: start.other }; // and ask about that one
+      news = undefined;
+      continue;
+    }
     agreed = { ...agreed, start: { ...start, ...(seen && stateOf(seen)) } };
     result = await save();
   }
   return result;
 }
 
-type Props = { asked: Asked; name: string };
+/** "agents" are those that the person may use. Without them, no other can be chosen. */
+type Props = { asked: Asked; name: string; agents?: Agent[] };
 
-export function TicketQuestion({ asked, name }: Props) {
+export function TicketQuestion({ asked, name, agents = [] }: Props) {
   const { prompt, answer } = asked;
   if ("stop" in prompt)
     return (
@@ -198,6 +213,9 @@ export function TicketQuestion({ asked, name }: Props) {
     <StartQuestion
       preview={prompt.preview}
       news={prompt.news}
+      others={
+        prompt.agentId ? agents.filter((one) => one.id !== prompt.agentId) : []
+      }
       answer={answer}
       name={name}
     />
@@ -207,11 +225,13 @@ export function TicketQuestion({ asked, name }: Props) {
 function StartQuestion({
   preview,
   news,
+  others,
   answer,
   name,
 }: {
   preview: Preview;
   news: string | undefined;
+  others: Agent[];
   answer: Asked["answer"];
   name: string;
 }) {
@@ -239,6 +259,20 @@ function StartQuestion({
               setStart({ ...start, model, level })
             }
           />
+          {others.length > 0 && (
+            <Disclosure name="Use another agent this time">
+              <Buttons>
+                {others.map((one) => (
+                  <Button
+                    key={one.id}
+                    onClick={() => answer({ other: one.id })}
+                  >
+                    {one.name}
+                  </Button>
+                ))}
+              </Buttons>
+            </Disclosure>
+          )}
           <Disclosure name="See the text">
             <AgentTextView
               text={preview.text}

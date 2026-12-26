@@ -22,10 +22,11 @@ import { AgentTakeOut } from "./AgentTakeOut";
 import { AgentTools } from "./AgentTools";
 import { AgentUsers } from "./AgentUsers";
 import { AgentWorkspace } from "./AgentWorkspace";
-import type { Agent, Agents } from "./agents";
+import { type Agent, type Agents, usableAgents } from "./agents";
 import { agentTextWarning } from "./agentTextWarning";
 import { createComputers, toolNames } from "./computers";
 import { archiveAgent } from "./confirmationWords";
+import { DefaultAgent } from "./DefaultAgent";
 import {
   AgentSign,
   AgentWord,
@@ -63,7 +64,7 @@ export function AgentPage(props: AgentProps) {
   const { typed, busy, problems } = useSyncExternalStore(forms.subscribe, () =>
     forms.read(agentId),
   );
-  const { result, put } = useAgents(props);
+  const { result, put, reload } = useAgents(props);
   const heading = useRef<HTMLHeadingElement>(null);
   const cameFrom: unknown = useLocation().state; // the form says what it did
   const [message, setMessage] = useState(
@@ -158,6 +159,14 @@ export function AgentPage(props: AgentProps) {
               key={`take out ${agent.id}`}
               agent={agent}
               api={api}
+            />
+          )}
+          {result?.ok && usableAgents([agent], accountId).length > 0 && (
+            <DefaultAgent
+              agent={agent}
+              chosen={result.defaultId === agent.id}
+              api={api}
+              onChanged={reload}
             />
           )}
           <AgentFolders

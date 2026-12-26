@@ -35,6 +35,7 @@ type Tool struct {
 	Tool, State string // two of the words below
 	Version     string // only if it is ready or tooOld
 	Key         string // whether there is an API key, never the key
+	Connected   *bool  // whether the owner lets agents use it there. Nil if the computer doesn't say it
 }
 
 var (
@@ -90,8 +91,8 @@ func (s *Service) SaveTools(ctx context.Context, computer Known, found Tools) er
 			return err
 		}
 		for _, one := range found.Coding {
-			_, err := tx.Exec(ctx, "INSERT INTO computer_coding_tools (computer_id, tool, state, version, key) VALUES ($1, $2, $3, $4, $5)",
-				computer.ID, one.Tool, one.State, one.Version, one.Key)
+			_, err := tx.Exec(ctx, "INSERT INTO computer_coding_tools (computer_id, tool, state, version, key, connected) VALUES ($1, $2, $3, $4, $5, $6)",
+				computer.ID, one.Tool, one.State, one.Version, one.Key, one.Connected)
 			if err != nil {
 				return err
 			}

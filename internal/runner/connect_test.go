@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -586,6 +587,7 @@ type fakeServer struct {
 	programs      []api.RunnerProgram
 	refuseTools   bool
 	oldGitWords   bool // a server from before "tooOld" for Git
+	olderTools    bool // a server from before it could hear what is connected
 }
 
 func newFakeServer(t *testing.T) *fakeServer {
@@ -648,6 +650,10 @@ func (s *fakeServer) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if r.URL.Path == "/api/v1/runner/tools" {
 		var found api.RunnerTools
 		json.NewDecoder(r.Body).Decode(&found)
+		if s.olderTools && slices.ContainsFunc(found.Tools, func(one api.ToolOnComputer) bool { return one.Connected != nil }) {
+			problem(w, 400, api.InvalidRequest, "The request can't be read.")
+			return
+		}
 		s.tools = append(s.tools, found)
 		if s.oldGitWords && found.Git == api.GitTooOld {
 			problem(w, 400, api.InvalidRequest, "The request can't be read.")

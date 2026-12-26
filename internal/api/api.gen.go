@@ -2118,6 +2118,9 @@ type AgentChange struct {
 // AgentList defines model for AgentList.
 type AgentList struct {
 	Agents []Agent `json:"agents"`
+
+	// DefaultAgentId The one that you want suggested first. Missing without one, or if you may not use it now
+	DefaultAgentId string `json:"defaultAgentId,omitempty"`
 }
 
 // AgentRun One try of an agent to do a ticket. Once it has ended, its state never changes
@@ -5119,6 +5122,9 @@ type ToolCallState string
 
 // ToolOnComputer defines model for ToolOnComputer.
 type ToolOnComputer struct {
+	// Connected Whether the computer's owner lets agents use it there. Missing from an older runner
+	Connected *bool `json:"connected,omitempty"`
+
 	// Key Whether the owner saved an API key for this coding tool on the computer. The key itself never leaves it. Unsupported means that this runner can't keep one there
 	Key KeyState `json:"key"`
 
@@ -5774,6 +5780,12 @@ type ServerInterface interface {
 	// ArchiveAgent Archive your agent. It keeps its name
 	// (PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive)
 	ArchiveAgent(w http.ResponseWriter, r *http.Request, workspaceId string, agentId string)
+	// ForgetDefaultAgent No longer have this agent suggested to you first
+	// (DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/default)
+	ForgetDefaultAgent(w http.ResponseWriter, r *http.Request, workspaceId string, agentId string)
+	// SetDefaultAgent Have this agent suggested to you first. Nobody else sees it
+	// (PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/default)
+	SetDefaultAgent(w http.ResponseWriter, r *http.Request, workspaceId string, agentId string)
 	// TakeInstructionsOut Delete your agent's instructions from all its earlier runs, for example because of a password. The agent keeps those of today
 	// (DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions)
 	TakeInstructionsOut(w http.ResponseWriter, r *http.Request, workspaceId string, agentId string)
@@ -7201,6 +7213,60 @@ func (siw *ServerInterfaceWrapper) ArchiveAgent(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ArchiveAgent(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ForgetDefaultAgent operation middleware
+func (siw *ServerInterfaceWrapper) ForgetDefaultAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId string
+
+	agentId = r.PathValue("agentId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ForgetDefaultAgent(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetDefaultAgent operation middleware
+func (siw *ServerInterfaceWrapper) SetDefaultAgent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId string
+
+	agentId = r.PathValue("agentId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetDefaultAgent(w, r, workspaceId, agentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11620,6 +11686,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions", wrapper.TakeInstructionsOut)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/archive", wrapper.RestoreAgent)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/archive", wrapper.ArchiveAgent)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/default", wrapper.ForgetDefaultAgent)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/default", wrapper.SetDefaultAgent)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}", wrapper.UnshareAgent)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}", wrapper.ShareAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/runner/pairing", wrapper.GetPairingQuestion)

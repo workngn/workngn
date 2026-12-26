@@ -144,6 +144,17 @@ func TestAnOlderServerAndAnOldGit(t *testing.T) {
 	if len(all) != 2 || all[0].Git != api.GitTooOld || all[0].GitVersion != "2.30.0" || all[1].Git != api.GitUnknown || all[1].GitVersion != "" {
 		t.Errorf("%+v", all)
 	}
+
+	// One that also doesn't know what is connected gets both as it understands them.
+	w.server.set(func(s *fakeServer) { s.olderTools = true })
+	if err := w.runner.serverAt(computer.Server, computer.Key).saveTools(t.Context(), w.runner.toolsForServer(t.Context())); err != nil {
+		t.Fatal(err)
+	}
+	all = w.server.answers()
+	last := all[len(all)-1]
+	if last.Git != api.GitUnknown || last.GitVersion != "" || len(last.Tools) == 0 || last.Tools[0].Connected != nil {
+		t.Errorf("%+v", last)
+	}
 }
 
 // Codex and OpenCode are only looked for. Nothing starts them, so they also have no version.

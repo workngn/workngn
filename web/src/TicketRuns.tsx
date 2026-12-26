@@ -64,7 +64,14 @@ import { workWords } from "./workWords";
 const isProblem = (result: { ok: boolean }) => !result.ok;
 
 /** The agents of the workspace, kept up to date. Their state says why a run waits. */
-export function useAgents(api: Agents, live: Live): Agent[] {
+export const useAgents = (api: Agents, live: Live): Agent[] =>
+  useAgentList(api, live).agents;
+
+/** The same, with the agent that this person wants suggested first. */
+export function useAgentList(
+  api: Agents,
+  live: Live,
+): { agents: Agent[]; defaultId?: string } {
   const [result, , reload] = useAnswer<AgentList>(api.list, isProblem);
   useEffect(
     () =>
@@ -78,7 +85,7 @@ export function useAgents(api: Agents, live: Live): Agent[] {
       }),
     [live, reload],
   );
-  return result?.ok ? result.agents : [];
+  return result?.ok ? result : { agents: [] };
 }
 
 /** The computers of the workspace, kept up to date. They say whether agents can work there yet. */

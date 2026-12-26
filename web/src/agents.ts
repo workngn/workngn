@@ -9,13 +9,16 @@ export type Agent = components["schemas"]["Agent"];
 export type AgentDetails = components["schemas"]["NewAgent"];
 export type AgentChange = components["schemas"]["AgentChange"];
 type Failure = { ok: false; message: string };
-export type AgentList = { ok: true; agents: Agent[] } | Failure;
+/** "defaultId" is the agent that this person wants suggested first, while they may use it. */
+export type AgentList =
+  { ok: true; agents: Agent[]; defaultId?: string } | Failure;
 export type AgentResult = { ok: true; agent: Agent } | Failure;
 export type Agents = ReturnType<typeof createAgents>;
 
 const everyone = "/api/v1/workspaces/{workspaceId}/agents";
 const one = `${everyone}/{agentId}` as const;
 const user = `${one}/users/{personId}` as const;
+const first = `${one}/default` as const;
 
 /** Everything the page can ask about the agents of one workspace. Nothing here throws. */
 export function createAgents(
@@ -55,7 +58,8 @@ export function createAgents(
         const { data, error } = await client.GET(everyone, here());
         const agents: unknown = data?.agents;
         if (Array.isArray(agents) && agents.every(isAgent)) {
-          return { ok: true, agents };
+          const defaultId = data?.defaultAgentId;
+          return { ok: true, agents, ...(defaultId && { defaultId }) };
         }
         return failure(error);
       } catch {
@@ -79,6 +83,19 @@ export function createAgents(
           `${one}/earlier-instructions`,
           at(agentId),
         );
+        return response.ok ? { ok: true } : failure(error);
+      } catch {
+        return failure();
+      }
+    },
+    async setDefault(
+      agentId: string,
+      on: boolean,
+    ): Promise<{ ok: true } | Failure> {
+      try {
+        const { response, error } = await (on
+          ? client.PUT(first, at(agentId))
+          : client.DELETE(first, at(agentId)));
         return response.ok ? { ok: true } : failure(error);
       } catch {
         return failure();
@@ -127,6 +144,12 @@ export const usableAgents = (agents: Agent[], accountId: string): Agent[] =>
       !agent.archived &&
       [agent.ownerId, ...agent.users.map((one) => one.id)].includes(accountId),
   );
+
+/** The same agents, with the person's default before the others. */
+export const defaultFirst = (agents: Agent[], defaultId?: string): Agent[] => [
+  ...agents.filter((one) => one.id === defaultId),
+  ...agents.filter((one) => one.id !== defaultId),
+];
 
 /** The members who can't use an agent yet. */
 export function peopleToAdd(members: Person[], agent: Agent): Person[] {

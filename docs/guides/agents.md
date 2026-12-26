@@ -39,6 +39,8 @@ The agent's page then lists what is still missing, under "Before this agent can 
 
 At first only you can use your agent. On the agent's page, "Share with" adds a person from the workspace, and "Stop sharing" takes that back. Their runs with this agent stop then. Everyone can see who may use an agent.
 
+**Do you use one agent most?** Choose "Make it your default" on its page. On a ticket in Todo that nobody has, you can then give it the ticket with one click. The question before the start also offers "Use another agent this time". Only you see your default. If you may no longer use that agent, nothing is suggested.
+
 ## Approve a folder
 
 Agents on your computer may work only in copies of folders that you approved. Choose the top folder of the Git project's main copy. It must contain a `.git` directory. A linked worktree has a `.git` file instead, so the runner refuses it.

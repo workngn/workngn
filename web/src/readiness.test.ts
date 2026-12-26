@@ -134,6 +134,10 @@ test("the tools that agents can't use yet", () => {
   expect(say(ready("codex"), ready("opencode"))).toBe(
     "Codex 1.2 is installed. OpenCode 1.2 is installed. Agents can use Claude Code, Codex and OpenCode.",
   );
+  expect(say({ ...ready("codex"), connected: false })).toBe(
+    "Codex 1.2 is installed, but not connected. Agents can only use Claude Code so far.",
+  );
+  expect(say({ ...ready("codex"), connected: true })).toBe(say(ready("codex")));
   expect(say(other("cursor", "found"))).toBeUndefined(); // from a newer server
   expect(say()).toBeUndefined(); // from an older runner
   expect(otherTools(undefined)).toBeUndefined();
@@ -153,4 +157,15 @@ test("a check announces the result or the first problem in one sentence", () => 
   expect(result(but({ state: "tooOld", version: "2.1.99" }))).toBe(
     "Claude Code 2.1.99 is too old.",
   );
+});
+
+test("a tool that works but isn't connected says who connects it", () => {
+  expect(said(but({ connected: false }))).toContain(
+    "Claude Code isn't connected. The computer's owner connects it there",
+  );
+  expect(said(but({ connected: true }))).toBe(said(found));
+  // First it has to work at all.
+  expect(
+    said(but({ connected: false, state: "missing", version: "" })),
+  ).not.toContain("isn't connected");
 });

@@ -133,6 +133,7 @@ An agent is a line in `agents`, and never a person. It has no account, no role a
 - **What someone types isn't lost:** [agentForms.ts](../web/src/agentForms.ts) keeps it while they look at another page, together with a refusal that came meanwhile. It belongs to the person's own store, [unsaved.ts](../web/src/unsaved.ts), so nobody else sees it. The page makes the ID of a new agent, so trying again after a lost answer finds the same agent.
 - **An old page overwrites nothing:** a change names only the fields that the person changed, and what each one was before. If it's something else by now, the server refuses with `changed_meanwhile`, and the page shows both versions.
 - **Who may use it:** the owner, and members whom the owner added ([00023](../internal/database/migrations/00023_agent_users.sql)). The page shows them to everyone in the workspace. Someone who is removed from the workspace loses this for good. While an agent is archived, nobody may use it.
+- **A default agent** is each person's own, one for each workspace ([default.go](../internal/agents/default.go)). It comes with the list of agents, only while the person may use the agent. It changes no right, and starts nothing: the page suggests it, and the question before a start stays.
 - **Asking from another package:** `agents.MayUse` in [sharing.go](../internal/agents/sharing.go) answers inside the caller's own step, and locks nothing. Adding and taking back lock the person whom it is about. So the answer stays true until the end of the step, if the caller has locked that person with `members.Lock` and the agent with `FOR SHARE`.
 - **Secrets** are keys that an agent may use at one website, such as one to publish packages. **They are off:** the server never calls `KeepSecrets`, so the requests answer as if they didn't exist, and no page mentions them. No computer can use them yet. The code is in [secrets.go](../internal/agents/secrets.go).
   - Only the agent's owner sees the list and changes it. The workspace's owners can't. No answer, event or log holds a value.
@@ -494,12 +495,13 @@ An agent has a model and a thinking level. Empty means the coding tool's own cho
 
 Each coding tool means another company that reads the project, another key and other prices. So the owner of a computer connects each one there, with a question of its own: `workbench-runner coding-tools connect`. The code is in [coding_tools.go](../internal/runner/coding_tools.go).
 
-- **Only on the computer:** the choice is in `coding-tools.json` in the runner's folder, for all projects. The server doesn't hear of it yet.
+- **Only on the computer:** the choice is in `coding-tools.json` in the runner's folder, for all projects.
 - **Without a choice, only Claude Code is connected,** as on every computer from before. If the file can't be read, no agent starts.
 - **The runner looks before each start:** when it gets a run, also one that goes on after an answer, and again right before the tool starts, because preparing a copy can take minutes. An answer in a channel needs Claude Code to be connected. A run that isn't allowed ends with the reason.
 - **In the desktop app,** the same choice is under "This Computer…", "Check programs" and "Coding tools". The app shows the runner's list and questions, and has no rules of its own.
 - **Connecting opens no project.** Codex and OpenCode still need a yes in the rules of each one.
 - **Disconnecting** stops new starts. A run that already works goes on, and a key stays saved.
+- **The server hears it with the check of the computer,** and again when the choice changes while it's online. An agent can't get a tool that isn't connected, and keeps the one that it has. This is only for the page: the runner still decides. An older runner says nothing, which is stored as unknown, and nothing changes there. An older server refuses the new word, so the runner sends the answer again without it.
 - **A connected tool stays connected** if its program is gone or too old. The list says what is wrong, and nothing switches to another tool.
 
 ## Codex as the second coding tool

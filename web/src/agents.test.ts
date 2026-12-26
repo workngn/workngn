@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import {
   type Agent,
   createAgents,
+  defaultFirst,
   ownComputers,
   peopleToAdd,
   putAgent,
@@ -58,6 +59,24 @@ test("the list", async () => {
   const { api, sent } = setup(200, { agents: [claude] });
   expect(await api.list()).toEqual({ ok: true, agents: [claude] });
   expect(await sent()).toBe(`GET ${all} `);
+});
+
+test("the default agent comes with the list, and stands first", async () => {
+  const other = { ...claude, id: "8" };
+  const { api } = setup(200, { agents: [claude, other], defaultAgentId: "8" });
+  expect(await api.list()).toEqual({
+    ok: true,
+    agents: [claude, other],
+    defaultId: "8",
+  });
+  expect(defaultFirst([claude, other], "8")).toEqual([other, claude]);
+  expect(defaultFirst([claude, other])).toEqual([claude, other]);
+  const refused = setup(403, { code: "not_yours", message: "Ask its owner." });
+  expect(await refused.api.setDefault("8", true)).toEqual({
+    ok: false,
+    message: "Ask its owner.",
+  });
+  expect(await refused.sent()).toBe(`PUT ${all}/8/default `);
 });
 
 test("every change brings back the agent as it is now", async () => {

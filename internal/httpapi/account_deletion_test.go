@@ -46,6 +46,7 @@ func TestADeletedAccount(t *testing.T) {
 	bos, anas := bo.connected(acme), ana.connected(acme)
 	helper, claude := bo.newAgent(acme, "Helper", bos.id), ana.newAgent(acme, "Claude", anas.id)
 	ana.expect("PUT", acme+"/agents/"+claude.Id+"/users/"+id, "", 200, "")
+	bo.expect("PUT", acme+"/agents/"+claude.Id+"/default", "", 204, "")
 	project := ana.createProject(acme, "APP", strings.TrimPrefix(general, acme+"/channels/"))
 	bos.expect("PUT", runnerFolders, folderList(approvalOne, project, "app"), 200, "")
 	var tickets []string
@@ -114,7 +115,7 @@ func TestADeletedAccount(t *testing.T) {
 			t.Errorf("%s still has something of him:\n%s", table, all)
 		}
 	}
-	for _, table := range []string{"sessions", "password_resets", "notification_choices", "read_marks", "inbox_items", "agent_users", "thread_followers", "pairings"} {
+	for _, table := range []string{"sessions", "password_resets", "notification_choices", "read_marks", "inbox_items", "agent_users", "thread_followers", "pairings", "default_agents"} {
 		if n := ana.text("SELECT count(*)::text FROM " + table + " WHERE user_id = '" + id + "'"); n != "0" {
 			t.Errorf("%s lines are left in %s", n, table)
 		}

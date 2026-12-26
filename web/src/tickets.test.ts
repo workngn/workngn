@@ -446,3 +446,41 @@ test("a lost ticket change can be retried, a refusal with the same words cannot"
     message: unreachable,
   });
 });
+
+test("another agent for this run is asked about too, before anything is saved", async () => {
+  const start = (agentId: string) => ({ agentId }) as never;
+  const api = {
+    ...pretend(),
+    change: vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, message: "", needsYes: true })
+      .mockResolvedValue({ ok: true, ticket: assigned }),
+    preview: vi.fn(async (_: string, agentId?: string) => ({
+      ok: true as const,
+      preview: { agentName: agentId, start: start(agentId ?? "") } as never,
+    })),
+  };
+  const ask = vi
+    .fn()
+    .mockResolvedValueOnce({ other: "b" })
+    .mockResolvedValue(start("b"));
+  await changeWithQuestions(api, ticket, { agentId: "a" }, ask);
+  expect(ask.mock.calls.map(([prompt]) => prompt.agentId)).toEqual(["a", "b"]);
+  expect(api.preview).toHaveBeenLastCalledWith("t", "b");
+  expect(api.change).toHaveBeenCalledTimes(2);
+  expect(api.change.mock.calls[1]?.[1]).toMatchObject({
+    agentId: "b",
+    start: { agentId: "b" },
+  });
+});
+
+test("an agent that the ticket has already isn't exchanged", async () => {
+  const api = pretend();
+  api.change.mockResolvedValue({ ok: false, message: "", needsYes: true });
+  api.runs.mockResolvedValue({ ok: true, runs: [] });
+  api.preview.mockResolvedValue({ ok: true, preview: { start: {} } });
+  const ask = vi.fn();
+  await changeWithQuestions(api, assigned, { status: "todo" }, ask);
+  expect(ask).toHaveBeenCalledOnce();
+  expect(ask.mock.calls[0]?.[0]).not.toHaveProperty("agentId");
+});
