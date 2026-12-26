@@ -30,7 +30,7 @@ func TestBesideLocal(t *testing.T) {
 		t.Fatalf("%+v", end)
 	}
 	got, err := os.ReadFile(filepath.Join(job.Folder, "besides"))
-	if want := (area.Local{Port: 9}).PortRules() + "\n" + keyplaces.Local(home); err != nil || string(got) != want {
+	if want := (area.Local{Ports: []int{8470, 8471, 8472, 9}}).PortRules() + "\n" + keyplaces.Local(home, "").Folder + " " + keyplaces.Local(home, "canary").Folder + " ports 8470 8471 8472 9"; err != nil || string(got) != want {
 		t.Errorf("our script got %q, %v", got, err)
 	}
 	for name, change := range map[string]func(*Tool, *tool.Job){

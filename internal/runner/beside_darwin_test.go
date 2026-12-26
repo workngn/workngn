@@ -14,9 +14,9 @@ import (
 // besideLocal puts a made-up Workngn into this home folder, with one message.
 func besideLocal(t *testing.T, home string) (message string) {
 	t.Helper()
-	message = filepath.Join(keyplaces.Local(home), "data", "messages")
+	message = filepath.Join(keyplaces.Local(home, "").Folder, "data", "messages")
 	write(t, message, "a private message")
-	write(t, filepath.Join(keyplaces.Local(home), "port"), "9")
+	write(t, filepath.Join(keyplaces.Local(home, "").Folder, "port"), "9")
 	return message
 }
 

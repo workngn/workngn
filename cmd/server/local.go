@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 
+	"workbench/internal/buildinfo"
 	"workbench/internal/config"
 	"workbench/internal/local"
 	"workbench/internal/runner/keyplaces"
@@ -31,8 +32,8 @@ func onThisComputer(ctx context.Context, programs string, out io.Writer) error {
 	if err != nil {
 		return fmt.Errorf("find the settings folder: %w", err)
 	}
-	// It is a list of places that agents never open. So the folder can't be somewhere else.
-	return startLocal(ctx, keyplaces.Local(home), programs, noAgents(keyplaces.Runners(settings)), out)
+	// It is a list of places that agents never open. So the folder and the port can't be others. Each app has its own.
+	return startLocal(ctx, keyplaces.Local(home, buildinfo.Channel()), programs, noAgents(keyplaces.Runners(settings)), out)
 }
 
 // noAgents makes sure that no agent works while the folder is made. An agent that started before that wouldn't
@@ -63,7 +64,7 @@ func noAgents(runners []string) func() (func(), error) {
 	}
 }
 
-func startLocal(ctx context.Context, folder, programs string, may func() (func(), error), out io.Writer) (err error) {
+func startLocal(ctx context.Context, at keyplaces.Place, programs string, may func() (func(), error), out io.Writer) (err error) {
 	for _, setting := range os.Environ() { // these are for another Postgres of this person
 		if name, _, _ := strings.Cut(setting, "="); strings.HasPrefix(name, "PG") {
 			os.Unsetenv(name)
@@ -79,7 +80,7 @@ func startLocal(ctx context.Context, folder, programs string, may func() (func()
 		}
 	}()
 
-	place, err := local.Open(folder, may)
+	place, err := local.Open(at.Folder, at.Port, may)
 	if err != nil {
 		return err
 	}

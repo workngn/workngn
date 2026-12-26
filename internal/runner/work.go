@@ -558,10 +558,14 @@ func (w *worker) tell(ctx context.Context) error {
 
 func (w *worker) home(run string) string { return filepath.Join(w.folder, "runs", run) }
 
-// closedFor adds what belongs to Workngn itself. The folder of one on this computer is on the list in keyplaces
+// closedFor adds what belongs to Workngn itself. The folders of those on this computer are on the list in keyplaces
 // too: this is a second lock, in case something is wrong with the first.
 func (r *Runner) closedFor(folders []string) []string {
-	return append(slices.Clone(folders), r.store.folder, keyplaces.Local(r.home))
+	all := append(slices.Clone(folders), r.store.folder)
+	for _, place := range keyplaces.Locals(r.home) {
+		all = append(all, place.Folder)
+	}
+	return all
 }
 
 func cleanUp(home string) error {

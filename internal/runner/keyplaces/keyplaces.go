@@ -4,11 +4,24 @@ package keyplaces
 
 import "path/filepath"
 
-// local is a Workngn that runs on this computer: its database, files, backups and key.
-const local = "Library/Application Support/Workngn Local"
+// Place is where a Workngn for the person at this computer lives: its folder, and the port of its page.
+type Place struct {
+	Folder string
+	Port   int
+}
+
+// locals is the only list of them, by the ending of the app's version. Each app has its own, and always the same
+// folder and port, because the rules that keep agents away close all three, whichever app is there.
+var locals = map[string]Place{
+	"":       {"Library/Application Support/Workngn Local", 8470},
+	"beta":   {"Library/Application Support/Workngn Local Beta", 8471},
+	"canary": {"Library/Application Support/Workngn Local Canary", 8472},
+}
+
+var channels = []string{"", "beta", "canary"}
 
 // own is what belongs to Workngn itself.
-var own = []string{local}
+var own []string
 
 // runners are the names of the folders where the runners of our apps keep their settings.
 var runners []string
@@ -31,12 +44,14 @@ var places = []string{
 
 func init() {
 	// Our own apps and their runners. An agent of one must not reach the others either, so every build knows them all.
-	for _, channel := range []string{"", "beta", "canary"} {
+	for _, channel := range channels {
 		app, settings := "ai.workngn.desktop", "workbench-runner"
 		if channel != "" {
 			app, settings = app+"."+channel, settings+"-"+channel
 		}
 		runners = append(runners, settings)
+		// The database, files, backups and key of a Workngn on this computer.
+		own = append(own, locals[channel].Folder)
 		// The app's settings and its sign-in, and the runner's settings.
 		own = append(own, "Library/Application Support/"+app, "Library/WebKit/"+app, "Library/HTTPStorages/"+app,
 			".config/"+settings, "Library/Application Support/"+settings)
@@ -55,10 +70,22 @@ func In(home string) (all []string) {
 	return all
 }
 
-// Local is the folder of a Workngn that runs on this computer. Most computers have none.
-func Local(home string) string { return filepath.Join(home, filepath.FromSlash(local)) }
+// Local is where the Workngn on this computer lives that belongs to this app: "", "beta" or "canary". Most
+// computers have none.
+func Local(home, channel string) Place {
+	place := locals[channel]
+	return Place{filepath.Join(home, filepath.FromSlash(place.Folder)), place.Port}
+}
 
-// OurOwn returns what belongs to Workngn itself: the one on this computer, and the sign-in and settings of each of
+// Locals are all three, whether they exist or not.
+func Locals(home string) (all []Place) {
+	for _, channel := range channels {
+		all = append(all, Local(home, channel))
+	}
+	return all
+}
+
+// OurOwn returns what belongs to Workngn itself: those on this computer, and the sign-in and settings of each of
 // our desktop apps and their runners. Whoever can write there could approve folders.
 func OurOwn(home string) (all []string) {
 	for _, place := range own {

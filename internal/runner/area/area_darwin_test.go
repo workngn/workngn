@@ -195,10 +195,10 @@ func TestAFolderThatSaysNothing(t *testing.T) {
 		"unreachable": func(port string) error { return os.Chmod(filepath.Dir(port), 0) },
 	} {
 		home := areatest.Home(t, 9)
-		if err := change(filepath.Join(keyplaces.Local(home), "port")); err != nil {
+		if err := change(filepath.Join(keyplaces.Local(home, "").Folder, "port")); err != nil {
 			t.Fatal(err)
 		}
-		t.Cleanup(func() { os.Chmod(keyplaces.Local(home), 0o700) })
+		t.Cleanup(func() { os.Chmod(keyplaces.Local(home, "").Folder, 0o700) })
 		for _, kind := range []area.Kind{area.Ours, area.Light, area.Its, area.None} {
 			if _, _, err := kind.Around(home, "/bin/echo", nil); err == nil {
 				t.Errorf("%s: area %d starts", name, kind)
@@ -206,8 +206,8 @@ func TestAFolderThatSaysNothing(t *testing.T) {
 		}
 	}
 	gone := t.TempDir()
-	os.MkdirAll(filepath.Dir(keyplaces.Local(gone)), 0o700)
-	if err := os.Symlink(filepath.Join(gone, "nowhere"), keyplaces.Local(gone)); err != nil {
+	os.MkdirAll(filepath.Dir(keyplaces.Local(gone, "").Folder), 0o700)
+	if err := os.Symlink(filepath.Join(gone, "nowhere"), keyplaces.Local(gone, "").Folder); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := area.Find(gone); err == nil {
@@ -228,12 +228,14 @@ func TestTheProbe(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	folder := `(deny file-read* (subpath "` + local.Folder + `"))`
+	folder := `(deny file-read* (subpath "` + local.Folders[0] + `") (subpath "` + local.Folders[1] + `"))`
 	for name, one := range map[string]struct {
 		rules string
 		holds bool
 	}{
 		"nothing closed":       {"", false},
+		"only one folder":      {`(deny file-read* (subpath "` + local.Folders[0] + `"))` + local.PortRules(), false},
+		"only one port":        {folder + (area.Local{Ports: local.Ports[:1]}).PortRules(), false},
 		"only the folder":      {folder, false},
 		"only the port":        {local.PortRules(), false},
 		"the folder and port":  {folder + local.PortRules(), true},
@@ -247,7 +249,7 @@ func TestTheProbe(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	missing := area.Local{Folder: local.Folder + "-2", Port: local.Port}
+	missing := area.Local{Folders: []string{local.Folders[0] + "-2"}, Ports: local.Ports}
 	if out, err := exec.Command("/usr/bin/sandbox-exec", append([]string{"-p", "(version 1)(allow default)" + local.PortRules()}, missing.Probe()...)...).Output(); err == nil {
 		t.Errorf("a folder that isn't there counts as closed: %q", out)
 	}
