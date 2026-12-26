@@ -127,6 +127,7 @@ function Look() {
             next={undefined}
             hasComments
             status="in_review"
+            assignee={agent.id}
             ticketId="ticket"
             address="/t"
             name="APP-12"

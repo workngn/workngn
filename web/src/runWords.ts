@@ -26,13 +26,18 @@ export function leavesWords({ agentName, leaves }: Preview): string {
   const whose =
     leaves.agentName === agentName ? "its own changes" : "the changes";
   const by = leaves.agentName === agentName ? "" : ` of ${leaves.agentName}`;
-  return `${agentName} starts from the beginning, without ${whose}${by} from run ${leaves.run}. They stay on the branch ${leaves.branch}, but once ${agentName} has finished, only the new result can be accepted.`;
+  return `${agentName} starts from the beginning, without ${whose}${by} from run ${leaves.run} and without what people added to them. All of it stays on the branch ${leaves.branch}, but once ${agentName} has finished, only the new result can be accepted.`;
 }
 
 /** The same before it goes on with its earlier work. The question itself stands above. */
-export function goOnWords(preview: Preview, ticket: string): string {
+export function goOnWords(
+  preview: Preview,
+  ticket: string,
+  branch?: string,
+): string {
   const { ownerName, computerName } = preview;
-  return `It goes on with its earlier work on ${ownerName}'s computer ${computerName}, ${limitWords(preview, ticket)}`;
+  const from = branch ? `the branch ${branch}` : "its branch";
+  return `It goes on with its earlier work on ${ownerName}'s computer ${computerName}, ${limitWords(preview, ticket)} It begins with everything that is committed on ${from}, also by people. If its folder has changes without a commit, it doesn't start, and they stay as they are.`;
 }
 
 /** How long it may work, what it may cost, and why it can't start yet. */
@@ -279,16 +284,40 @@ function awayWords(run: Run, agent: Agent | undefined, ticket: string) {
   return `${now} If that lasts for about 6 minutes, this run ends. What it has done for ${ticket} until then stays on ${on}.`;
 }
 
+/** After a person took the ticket over: whom to ask for the agent's work, or how its owner finds the folder. */
+export function placeOfWork(
+  run: Run,
+  assignee: string | undefined,
+  me: string,
+  computers: Computer[],
+): string {
+  const { computerOwner: owner, computerName: on } = run;
+  if (
+    !assignee ||
+    assignee === run.agent.id ||
+    run.accepted ||
+    !run.endedAt ||
+    !run.work?.folder ||
+    !on ||
+    !owner
+  )
+    return "";
+  if (owner.id !== me) return ` Ask ${owner.name} for the work on ${on}.`;
+  const computer = computers.find((one) => one.name === on);
+  return ` This shows where the folder is on ${on}: ${runnerName(computer)} copies`;
+}
+
 /**
  * The way on when a run ended without a result and this person can't let its agent go on. Either the agent is
  * archived, such as after its owner left. Then there is no Retry, and choosing another agent alone starts
- * nothing. Or only others may use it.
+ * nothing. Or only others may use it. It also says how a result that was taken over goes back to its agent.
  */
 export function leftBehind(
   run: Run,
   agent: Agent | undefined,
   status: Status,
   me: string,
+  assignee?: string,
 ): string {
   if (
     status === "todo" &&
@@ -300,6 +329,20 @@ export function leftBehind(
     return agent && mayUse(agent, me)
       ? " Move the ticket to Backlog and then to Todo to start again."
       : ` ${mayDoWords(agent, step)} Or choose another assignee.`;
+  }
+  if (
+    agent &&
+    run.state === "finished" &&
+    ["backlog", "in_progress"].includes(status) &&
+    run.work?.saved &&
+    run.work.files > 0 &&
+    !run.accepted &&
+    !moved(run, agent) &&
+    mayUse(agent, me)
+  ) {
+    const first =
+      assignee === agent.id ? "" : `make ${agent.name} the assignee, `;
+    return ` To let ${agent.name} go on with this work, ${first}move the ticket to In review and send it back with a comment.`;
   }
   if (
     !agent ||

@@ -438,6 +438,9 @@ test("Ana lets a stopped agent go on with its earlier work", async ({
   await goOn.click();
   await expect(
     ana.page.getByRole("group", { name: /^Continue with/ }),
+  ).toContainText("committed on the branch agent/PAY-1-1, also by people");
+  await expect(
+    ana.page.getByRole("group", { name: /^Continue with/ }),
   ).toContainText(mayUse);
   await ana.button("Cancel").click();
   await expect(goOn).toBeFocused();
@@ -719,4 +722,35 @@ test("Ana reviews sixty files over two sittings and follows Bo's comment into th
     page.getByRole("heading", { name: "Accepted by Ana" }),
   ).toBeVisible();
   await page.close();
+});
+
+test("Bo takes over a result and Ana sees what a fresh start leaves behind", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana, bo } = await workingRun(open, laptop);
+  await openProject(bo);
+  await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();
+  laptop.letAgentFinish();
+  const status = bo.page.getByLabel("Status");
+  await expect(status).toHaveValue("in_review");
+  await bo.page.getByLabel("Assignee").selectOption("Bo");
+  await expect(status).toHaveValue("in_progress");
+  await expect(work(bo)).toContainText("Ask Ana for the work on");
+  await expect(work(bo)).toContainText("agent/PAY-1-1");
+  await expect(work(ana)).not.toContainText("It's your turn");
+  await status.selectOption("done");
+  await expect(ana.page.getByLabel("Status")).toHaveValue("done");
+  await status.selectOption("backlog");
+  await expect(ana.page.getByLabel("Status")).toHaveValue("backlog");
+  await expect(work(ana)).toContainText("move the ticket to In review");
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await expect(
+    bo.page.getByLabel("Assignee").locator("option:checked"),
+  ).toHaveText("Claude");
+  await ana.page.getByLabel("Status").selectOption("todo");
+  await expect(
+    ana.page.getByRole("group", { name: /^Start Claude/ }),
+  ).toContainText("without what people added to them");
 });

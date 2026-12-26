@@ -254,9 +254,9 @@ test("the question says which work the agent begins without", () => {
   const words = (agentName: string) =>
     leavesWords({ agentName, leaves } as Preview);
   expect(words("Max")).toBe(
-    "Max starts from the beginning, without the changes of Rex from run 1. They stay on the branch agent/PAY-1-1, but once Max has finished, only the new result can be accepted.",
+    "Max starts from the beginning, without the changes of Rex from run 1 and without what people added to them. All of it stays on the branch agent/PAY-1-1, but once Max has finished, only the new result can be accepted.",
   );
-  expect(words("Rex")).toContain("without its own changes from run 1.");
+  expect(words("Rex")).toContain("without its own changes from run 1 and");
   expect(leavesWords({ agentName: "Max" } as Preview)).toBe("");
 });
 

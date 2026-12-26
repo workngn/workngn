@@ -336,6 +336,7 @@ for (const row of rows) {
       answer.mockReturnValueOnce([{ ok: true, runs }]);
       const props = {
         status,
+        assignee: agents[0]?.id,
         agents,
         accountId,
         readOnly: when === "archived channel",

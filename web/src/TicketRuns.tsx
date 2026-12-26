@@ -45,6 +45,7 @@ import {
   leftBehind,
   oldRunWords,
   placeOfComments,
+  placeOfWork,
   runAnchor,
   runWords,
   sentWords,
@@ -114,6 +115,7 @@ type Props = {
   channelId: string; // the ticket's. Together with "home" and the project, it decides who sees the runs
   address: string; // of the ticket's page
   status: Ticket["status"];
+  assignee: string | undefined; // the ID of the person or the agent that has it
   readOnly?: boolean;
   name: string; // such as APP-12
   base: string; // the workspace's address, such as "/w/123"
@@ -296,11 +298,25 @@ export function TicketRuns(props: Props) {
                           ` ${mayDoWords(agent, "stop this run")}`}
                         {!readOnly &&
                           index === 0 &&
-                          leftBehind(run, agent, props.status, accountId)}
+                          leftBehind(
+                            run,
+                            agent,
+                            props.status,
+                            accountId,
+                            props.assignee,
+                          )}
                         {!old &&
                           !readOnly &&
                           index === 0 &&
                           turnWords(run, props.status, agents, accountId)}
+                        {!readOnly &&
+                          index === 0 &&
+                          placeOfWork(
+                            run,
+                            props.assignee,
+                            accountId,
+                            computers,
+                          )}
                         {wake && (
                           <>
                             {" "}
@@ -376,6 +392,7 @@ export function TicketRuns(props: Props) {
                     newest={run === newestOf(result.runs)}
                     latest={run === resultOf(result.runs)}
                     status={props.status}
+                    assignee={props.assignee}
                     name={name}
                     agents={agents}
                     accountId={accountId}

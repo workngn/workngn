@@ -193,10 +193,16 @@ func (s *Service) change(ctx context.Context, tx pgx.Tx, workspaceID, userID str
 	if err := tellBlocked(ctx, tx, workspaceID, home, before, after); err != nil {
 		return Ticket{}, err
 	}
-	if after.Status != before.Status { // whoever moves the ticket knows how its runs ended
-		if err := inbox.Settle(ctx, tx, workspaceID, RunEnded, after.ProjectID+"/"+after.ID+"/", userID); err != nil {
-			return Ticket{}, err
-		}
+	about := after.ProjectID + "/" + after.ID + "/"
+	if after.AssigneeID != "" && (before.AwaitingDecision || before.NeedsAttention) {
+		err = inbox.SettleForAll(ctx, tx, workspaceID, RunEnded, about)
+	} else if after.Status != before.Status {
+		err = inbox.Settle(ctx, tx, workspaceID, RunEnded, about, userID)
+	}
+	if err != nil {
+		return Ticket{}, err
+	}
+	if after.Status != before.Status {
 		if err := tellCreator(ctx, tx, workspaceID, userID, home, before, after); err != nil {
 			return Ticket{}, err
 		}
@@ -366,6 +372,11 @@ func apply(before Ticket, changes Changes) (after Ticket, lines []Line, err erro
 		after.Description = *changes.Description
 		after.DescriptionVersion++
 		add("description", "", "") // see the table
+	}
+	// A person taking over the work ends the review without accepting the result.
+	if before.AwaitingDecision && changes.AssigneeID != nil && *changes.AssigneeID != "" && changes.Status == nil {
+		status := InProgress
+		changes.Status = &status
 	}
 	if changes.Status != nil && *changes.Status != before.Status {
 		after.Status = *changes.Status

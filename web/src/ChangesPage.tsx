@@ -272,6 +272,7 @@ function ReadRun(
               next={nextOf(run, runs)}
               hasComments={hasUnsent(talk.comments)}
               status={ticket.status}
+              assignee={ticket.assignee?.id}
               ticketId={ticket.id}
               address={address}
               name={name}

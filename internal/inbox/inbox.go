@@ -194,6 +194,14 @@ func Settle(ctx context.Context, tx pgx.Tx, workspaceID, kind, about, personID s
 	return finish(ctx, tx, "i.kind = $3 AND starts_with(i.about, $4)", workspaceID, personID, kind, about)
 }
 
+// SettleForAll marks the notices about a decision as done for everyone who got one.
+func SettleForAll(ctx context.Context, tx pgx.Tx, workspaceID, kind, about string) error {
+	if err := takeCounter(ctx, tx, workspaceID); err != nil {
+		return err
+	}
+	return finishMatching(ctx, tx, "i.kind = $2 AND starts_with(i.about, $3)", workspaceID, kind, about)
+}
+
 // LoseChannel ends every item about a channel for whoever can't see it any more. Call it after the
 // change that hides it. With an empty personID, it looks at everyone.
 func LoseChannel(ctx context.Context, tx pgx.Tx, workspaceID, channelID, personID string) error {
@@ -373,10 +381,14 @@ func LeaveChannel(ctx context.Context, tx pgx.Tx, workspaceID, channelID, person
 
 // finish marks a person's open items as done that fit a condition, and tells their pages once.
 func finish(ctx context.Context, tx pgx.Tx, condition string, values ...any) error {
+	return finishMatching(ctx, tx, "user_id = $2 AND "+condition, values...)
+}
+
+func finishMatching(ctx context.Context, tx pgx.Tx, condition string, values ...any) error {
 	rows, _ := tx.Query(ctx, `
 		WITH read AS (
 			SELECT id FROM inbox_items AS i
-			WHERE workspace_id = $1 AND user_id = $2 AND done_at IS NULL AND `+condition+` ORDER BY id FOR UPDATE
+			WHERE workspace_id = $1 AND done_at IS NULL AND `+condition+` ORDER BY id FOR UPDATE
 		), saved AS (
 			UPDATE inbox_items AS i SET done_at = now() FROM read WHERE i.id = read.id RETURNING i.user_id
 		)

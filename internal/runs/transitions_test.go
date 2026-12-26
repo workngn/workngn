@@ -67,7 +67,7 @@ func TestRunTransitions(t *testing.T) {
 			no(finish), gap(finish), gap(finish), gap(finish), gap(finish), gap(finish), finish, gap(no(finish)),
 			no(finish), gap(finish), at(Finished, tickets.Done), wait, gap(wait),
 			at(Finished, tickets.Backlog), wait, at(Finished, tickets.InProgress), finish, at(Finished, tickets.Done), at(Finished, tickets.Cancelled),
-			finish, finish, finish, finish, finish, gap(finish),
+			at(Finished, tickets.InProgress), finish, finish, finish, finish, gap(finish),
 		},
 		Failed: {
 			no(fail), gap(fail), gap(fail), gap(fail), gap(fail), gap(fail), fail, gap(no(fail)),

@@ -42,6 +42,7 @@ function watchTicket() {
         channelId: "2",
         address: "/tickets/1",
         status: "todo",
+        assignee: undefined,
         name: "APP-1",
         base: "/",
         home: "2",
