@@ -90,12 +90,12 @@ function check(
 }
 
 test("every public part has an example", () => {
-  // PictureConnection is a React context, with no markup of its own.
+  // The first two are React contexts, and Help shows what the page gave to the second. No markup of their own.
   const missing = Object.entries(parts)
     .filter(
       ([name, part]) =>
         /^[A-Z]/.test(name) &&
-        name !== "PictureConnection" &&
+        !["PictureConnection", "ProblemHelp", "Help"].includes(name) &&
         !examples.has(part),
     )
     .map(([name]) => name);

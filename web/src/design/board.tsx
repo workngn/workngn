@@ -13,7 +13,7 @@ import {
   useState,
 } from "react";
 import { Icon } from "./icons";
-import { Button, Label, type RowLinkProps } from "./parts";
+import { Button, Help, Label, type RowLinkProps } from "./parts";
 
 function join(...names: (string | false | undefined)[]): string {
   return names.filter(Boolean).join(" ");
@@ -169,6 +169,7 @@ export function BoardCard(
       {state === "back" && problem && (
         <p className="w-ticket-problem" role="alert">
           {problem}
+          <Help message={problem} />
         </p>
       )}
     </li>

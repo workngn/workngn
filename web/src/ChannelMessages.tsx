@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router";
+import { CopyDetails } from "./CopyDetails";
 import type { Live } from "./live";
 import { MessageList } from "./MessageList";
 import { MessageRow, type ThreadLink } from "./MessageRow";
@@ -137,9 +138,12 @@ export function ChannelMessages(props: Props) {
         }}
       >
         {failure && (
-          <p className="problem" role="alert">
-            {keepsTrying(failure)}
-          </p>
+          <>
+            <p className="problem" role="alert">
+              {keepsTrying(failure)}
+            </p>
+            <CopyDetails message={failure} />
+          </>
         )}
         <MessageList
           history={history && withHeld(history, held)}

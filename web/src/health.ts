@@ -1,4 +1,5 @@
 import { connect } from "./api/client";
+import { noteVersion } from "./details";
 
 /** What the page needs to know: all is well, or one clear problem. */
 export type HealthView =
@@ -23,6 +24,8 @@ export async function loadHealth(
       signal: AbortSignal.timeout(answerLimit),
     });
     const health = data ?? error; // status 200 fills data, and 503 fills error
+    if (health?.database === "ok" || health?.database === "unavailable")
+      noteVersion(health.version);
     // The types describe what the server should send. Check what really arrived.
     if (health?.database === "ok" && typeof health.version === "string") {
       const { version, source } = health;

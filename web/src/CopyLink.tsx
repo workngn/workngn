@@ -29,7 +29,11 @@ export function useCopy(link: string) {
  * Says "Copied." for a moment on the button that was pressed, so nothing on the page moves. "onBlocked"
  * is for a browser that refuses.
  */
-export function useCopyButton(link: string, onBlocked: () => void) {
+export function useCopyButton(
+  link: string,
+  onBlocked: () => void,
+  label = "Copy link",
+) {
   // Empty while it copies: a screen reader only reads what comes into a part that is there already.
   const [said, setSaid] = useState<"" | "Copied.">();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -48,7 +52,7 @@ export function useCopyButton(link: string, onBlocked: () => void) {
   }
   return {
     press,
-    word: said || "Copy link",
+    word: said || label,
     status: said !== undefined && (
       <span className="w-hidden-text" role="status">
         {said}

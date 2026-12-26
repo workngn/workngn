@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { CopyDetails } from "./CopyDetails";
 import { Button, ErrorState, LoadingState } from "./design";
 import { focusOn } from "./focus";
 
@@ -22,7 +23,12 @@ export function NotLoaded(props: {
     <ErrorState
       title={props.title}
       level={2}
-      action={<TryAgain problem={problem} onTry={props.onTry} />}
+      action={
+        <>
+          <TryAgain problem={problem} onTry={props.onTry} />
+          <CopyDetails message={problem.message} />
+        </>
+      }
     >
       {keepsTrying(problem.message)}
     </ErrorState>
@@ -44,7 +50,12 @@ export function CantShow(props: {
   message: string;
 }) {
   return (
-    <ErrorState align="left" title={props.title} level={props.level ?? 2}>
+    <ErrorState
+      align="left"
+      title={props.title}
+      level={props.level ?? 2}
+      action={<CopyDetails message={props.message} />}
+    >
       {keepsTrying(props.message)}
     </ErrorState>
   );

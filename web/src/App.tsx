@@ -14,6 +14,7 @@ import {
   useNavigate,
 } from "react-router";
 import { justSignedIn } from "./arrival";
+import { CopyDetails } from "./CopyDetails";
 import { LoadingState, Note } from "./design";
 import { icon } from "./desktopApp";
 import { codeFromHash, isInviteLink } from "./invitations";
@@ -146,6 +147,7 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
           soon as the server answers.
         </p>
         <TryAgain problem={state} onTry={reload} />
+        <CopyDetails message="The server can't be reached." />
       </Entrance>
     );
   }
