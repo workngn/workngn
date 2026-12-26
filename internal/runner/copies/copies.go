@@ -165,15 +165,31 @@ func (c *Copies) Make(ctx context.Context, order Order) (Copy, error) {
 	if order.RunID == "" {
 		return Copy{}, errors.New("a copy needs the ID of its run")
 	}
+	var plan makePlan
 	for number := order.Run; ; number++ {
-		made, err := c.makeNamed(ctx, order.Ticket+"-"+strconv.Itoa(number), order)
+		name := order.Ticket + "-" + strconv.Itoa(number)
+		if plan.tips[name] != "" {
+			// A record may belong to an interrupted Make. Check it under its lock.
+			if _, err := os.Lstat(c.recordPath(name)); errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+		}
+		made, err := c.makeNamed(ctx, name, order, &plan)
 		if !errors.Is(err, errTaken) {
 			return made, err
 		}
 	}
 }
 
-func (c *Copies) makeNamed(ctx context.Context, name string, order Order) (Copy, error) {
+// Check the project once even when earlier runs have taken many names.
+// create checks the chosen branch again before using it.
+type makePlan struct {
+	found record
+	tips  map[string]string
+	off   map[string][][2]string
+}
+
+func (c *Copies) makeNamed(ctx context.Context, name string, order Order, plan *makePlan) (Copy, error) {
 	r, err := c.open(ctx, name, true)
 	if err != nil {
 		return Copy{}, err
@@ -193,17 +209,28 @@ func (c *Copies) makeNamed(ctx context.Context, name string, order Order) (Copy,
 			return Copy{}, explain(err)
 		}
 	}
-	found, err := r.look(order)
-	if err != nil {
-		return Copy{}, explain(err)
+	if plan.tips == nil {
+		plan.found, err = r.look(order)
+		if err != nil {
+			return Copy{}, explain(err)
+		}
+		plan.found.First = plan.found.Start
+		plan.off = r.off
+		out, err := r.inRepository(plan.found.Common, nil, "for-each-ref", "--format=%(refname:strip=3) %(objectname)", "refs/heads/agent/"+order.Ticket+"-*")
+		if err != nil {
+			return Copy{}, err
+		}
+		plan.tips = map[string]string{}
+		for line := range strings.Lines(string(out)) {
+			branch, hash, _ := strings.Cut(strings.TrimSuffix(line, "\n"), " ")
+			plan.tips[branch] = hash
+		}
 	}
-	found.First = found.Start
-	if tip, err := r.hash(found.Common, "refs/heads/agent/"+name); err != nil {
-		return Copy{}, err
-	} else if tip != "" && !slices.Contains(earlier, tip) {
+	if tip := plan.tips[name]; tip != "" && !slices.Contains(earlier, tip) {
 		return Copy{}, errTaken
 	}
-	return r.create(found, name, order.Ticket, order.Run, order.RunID, earlier)
+	r.off = plan.off
+	return r.create(plan.found, name, order.Ticket, order.Run, order.RunID, earlier)
 }
 
 func addRun(all []string, id string) []string {
@@ -300,14 +327,19 @@ func (r *run) build() error {
 		return err
 	}
 	_, err = r.inCopy(nil, "checkout-index", "--all", "--index")
-	if clash := r.checkCapitals(); clash != nil {
+	out, listErr := r.inCopy(nil, "ls-files", "-z")
+	if listErr != nil {
+		return listErr
+	}
+	names := fields(out)
+	if clash := r.checkCapitals(names); clash != nil {
 		return clash // clearer than what Git says about it
 	}
 	if err != nil {
 		return err
 	}
 	r.at("make: ignore rules")
-	if err := r.firstRules(); err != nil {
+	if err := r.firstRules(names); err != nil {
 		return err
 	}
 	r.at("make: large files")

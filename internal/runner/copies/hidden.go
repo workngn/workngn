@@ -23,15 +23,11 @@ const (
 func (r *run) rulesFolder() string { return filepath.Join(r.place(r.id), "rules") }
 
 // firstRules keeps the rules of the starting commit.
-func (r *run) firstRules() error {
+func (r *run) firstRules(names []string) error {
 	if err := os.MkdirAll(r.rulesFolder(), 0o700); err != nil {
 		return err
 	}
-	out, err := r.inCopy(nil, "ls-files", "-z")
-	if err != nil {
-		return err
-	}
-	return r.keepRules(slices.DeleteFunc(fields(out), func(name string) bool { return path.Base(name) != ignoreFile }))
+	return r.keepRules(slices.DeleteFunc(names, func(name string) bool { return path.Base(name) != ignoreFile }))
 }
 
 // addRules keeps what the prepare command changed. Rules in folders that were hidden before, such as
