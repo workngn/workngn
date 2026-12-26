@@ -21,7 +21,7 @@ func TestACallToEveryKindOfTool(t *testing.T) {
 	} {
 		tool.Start(t)
 		ask, at := to(tool)
-		end, text := ask.call(t.Context(), at, Call{Action: "close_error", Fields: `{"id":12345678901234567890}`, Older: tool.Older})
+		end, text, _ := ask.call(t.Context(), at, Call{Action: "close_error", Fields: `{"id":12345678901234567890}`, Older: tool.Older})
 		if end != Done || text != "did close_error" {
 			t.Errorf("%s: %s %q", name, end, text)
 		}
@@ -71,7 +71,7 @@ func TestWhatAnAgentHearsAboutACall(t *testing.T) {
 		if name == "never answers" {
 			ask.callLimit = 200 * time.Millisecond
 		}
-		end, text := ask.call(t.Context(), at, Call{Action: "close_error", Fields: "{}"})
+		end, text, _ := ask.call(t.Context(), at, Call{Action: "close_error", Fields: "{}"})
 		if end != test.want || !strings.Contains(text, test.text) || strings.Contains(text, key) || strings.Contains(text, encoded[12:40]) || utf8.RuneCountInString(text) > mcp.MostAnswer+100 {
 			t.Errorf("%s: %s %.300q", name, end, text)
 		}
@@ -83,7 +83,7 @@ func TestWhatAnAgentHearsAboutACall(t *testing.T) {
 	tool := (&connectedtest.Tool{}).Start(t)
 	ask, at := to(tool)
 	at.address = "http://127.0.0.1:1/mcp"
-	if end, text := ask.call(t.Context(), at, Call{Action: "x", Fields: "{}"}); end != Failed || !strings.Contains(text, "Nothing was done") {
+	if end, text, _ := ask.call(t.Context(), at, Call{Action: "x", Fields: "{}"}); end != Failed || !strings.Contains(text, "Nothing was done") {
 		t.Errorf("%s %q", end, text)
 	}
 }

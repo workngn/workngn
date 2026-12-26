@@ -1,9 +1,14 @@
 package httpapi
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
+	"fmt"
+	"html"
 	"net/http"
 
+	"workbench/internal/accounts"
 	"workbench/internal/addresses"
 	"workbench/internal/api"
 	"workbench/internal/connected"
@@ -73,6 +78,89 @@ func (s server) SetConnectedToolLevel(w http.ResponseWriter, r *http.Request, _,
 	writeTool(w, http.StatusOK, tool, err)
 }
 
+// StartConnectedToolSignIn gives the browser a cookie, so that nobody else can finish this sign-in.
+func (s server) StartConnectedToolSignIn(w http.ResponseWriter, r *http.Request, _, toolID string) {
+	var body api.NewToolSignIn
+	if !readJSON(w, r, &body) {
+		return
+	}
+	begun, err := s.connected.StartSignIn(r.Context(), workspaceOf(r), accountOf(r).ID, toolID, body.Page)
+	if errors.Is(err, connected.ErrOtherAddress) {
+		writeJSON(w, http.StatusConflict, api.Problem{Code: api.ToolSignInFailed, Message: "A sign-in at a tool only works if you open Workngn at " + s.connected.Home() + ". If that address is wrong, the server's administrator can correct PUBLIC_URL."})
+		return
+	}
+	if err != nil {
+		writeToolProblem(w, err)
+		return
+	}
+	setCookieAt(w, r, signInPath, signInCookie(begun.State), begun.Browser, int(begun.Length.Seconds()))
+	writeJSON(w, http.StatusOK, api.ToolSignIn{Address: begun.Address})
+}
+
+const signInPath = "/api/v1/tool-sign-in"
+
+// signInCookie has another name for each sign-in, so two at once don't disturb each other. It doesn't tell the state.
+func signInCookie(state string) string {
+	hash := sha256.Sum256([]byte("tool sign-in " + state))
+	return "workngn_tool_sign_in_" + hex.EncodeToString(hash[:8])
+}
+
+// FinishConnectedToolSignIn answers a browser that comes from somebody else's website. So it only believes the cookie
+// and the session, and shows nothing of what stands in the address.
+func (s server) FinishConnectedToolSignIn(w http.ResponseWriter, r *http.Request, params api.FinishConnectedToolSignInParams) {
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	account, err := s.whoAsks(w, r)
+	if errors.Is(err, accounts.ErrNotSignedIn) {
+		s.writeSignInPage(w, http.StatusUnauthorized, "You were signed out of Workngn in the meantime. Sign in, then begin again at Connected tools.")
+		return
+	}
+	if err != nil {
+		writeProblem(w, err)
+		return
+	}
+	back := connected.Return{State: text(params.State), Code: text(params.Code), Issuer: params.Iss, Refused: params.Error != nil}
+	name := signInCookie(back.State)
+	if cookie, err := r.Cookie(name); err == nil {
+		back.Browser = cookie.Value
+		setCookieAt(w, r, signInPath, name, "", -1)
+	}
+	workspaceID, toolID, outcome, err := s.connected.FinishSignIn(r.Context(), account.ID, back)
+	switch {
+	case errors.Is(err, connected.ErrSignInUnknown):
+		s.writeSignInPage(w, http.StatusBadRequest, "This sign-in isn't open any more, or it was begun in another browser or by someone else. Nothing was connected. Begin again at Connected tools.")
+	case err != nil:
+		writeToolProblem(w, err)
+	default:
+		http.Redirect(w, r, s.connected.Home()+"/w/"+workspaceID+"/tools#sign-in="+string(outcome)+"."+toolID, http.StatusSeeOther)
+	}
+}
+
+// writeSignInPage is for a person whose browser isn't on our page. The words are our own, and always the same.
+func (s server) writeSignInPage(w http.ResponseWriter, status int, words string) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'")
+	w.WriteHeader(status)
+	fmt.Fprintf(w, `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width"><title>Workngn</title><p>%s</p><p><a href="%s/">Open Workngn</a></p></html>`,
+		html.EscapeString(words), html.EscapeString(s.connected.Home()))
+}
+
+func text(given *string) string {
+	if given == nil {
+		return ""
+	}
+	return *given
+}
+
+// DescribeToolClient is for the services of tools. It says nothing about the people here.
+func (s server) DescribeToolClient(w http.ResponseWriter, _ *http.Request) {
+	us, readable := s.connected.Describe()
+	if !readable {
+		writeJSON(w, http.StatusNotFound, api.Problem{Code: api.NotFound, Message: noAddress})
+		return
+	}
+	writeJSON(w, http.StatusOK, us)
+}
+
 // toolKey hides the key at once, before anything can log it.
 func toolKey(header, key *string) (entered connected.Key) {
 	if header != nil {
@@ -103,6 +191,9 @@ func toolToAPI(tool connected.Tool) api.ConnectedTool {
 	if words := tool.Problem.Words(tool.Name); words != "" {
 		reply.Problem = &words
 	}
+	if state := signInOf(tool); state != "" {
+		reply.SignIn = &state
+	}
 	if len(tool.UsedBy) > 0 {
 		list := []api.ToolUse{}
 		for _, one := range tool.UsedBy {
@@ -116,6 +207,18 @@ func toolToAPI(tool connected.Tool) api.ConnectedTool {
 	}
 	reply.Actions = actionsToAPI(tool.Actions)
 	return reply
+}
+
+func signInOf(tool connected.Tool) api.ConnectedToolSignIn {
+	switch {
+	case tool.SignedIn && (tool.Problem == connected.SignInEnded || !tool.Readable):
+		return api.ConnectedToolSignInEnded
+	case tool.SignedIn:
+		return api.ConnectedToolSignInDone
+	case tool.Problem == connected.SignInNeeded:
+		return api.ConnectedToolSignInOffered
+	}
+	return ""
 }
 
 func actionsToAPI(actions []connected.Action) []api.ToolAction {
@@ -148,7 +251,12 @@ func writeToolProblem(w http.ResponseWriter, err error) {
 	reply := func(status int, code api.ProblemCode, message string) {
 		writeJSON(w, status, api.Problem{Code: code, Message: message})
 	}
+	var signIn connected.SignInError
 	switch {
+	case errors.As(err, &signIn):
+		reply(http.StatusConflict, api.ToolSignInFailed, signIn.Problem.Words(signIn.Tool))
+	case errors.Is(err, connected.ErrNotEncrypted):
+		reply(http.StatusConflict, api.ToolSignInFailed, "A sign-in at a tool needs a Workngn address that starts with https://. Ask the server's administrator.")
 	case errors.Is(err, connected.ErrInvalidName):
 		reply(http.StatusBadRequest, api.InvalidRequest, "Give the tool a name with up to 40 characters.")
 	case errors.Is(err, connected.ErrInvalidKey):

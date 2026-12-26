@@ -17,6 +17,12 @@ const (
 	NoActions    Problem = "no_actions"
 	RepeatsKey   Problem = "repeats_key"
 	Unclear      Problem = "unclear"
+
+	// About a sign-in in the browser.
+	SignInNeeded  Problem = "sign_in_needed" // the tool offers one, and got no key
+	SignInEnded   Problem = "sign_in_ended"  // it doesn't take the one that we have
+	NoSignIn      Problem = "no_sign_in"
+	NotKnownThere Problem = "not_known_there"
 )
 
 // Words explains a problem to an owner: what happened, then what to do. name is what they call the tool.
@@ -25,9 +31,9 @@ func (p Problem) Words(name string) string {
 	case Works:
 		return ""
 	case KeyRefused:
-		return name + " refused the key, or wants one. Check that you copied all of it, or make a new one there. Tools that only offer a sign-in in the browser don't work here yet."
+		return name + " refused the key, or wants one. Check that you copied all of it, or make a new one there. If it offers a sign-in in the browser, take the key away and check the tool again."
 	case NotPermitted:
-		return name + " doesn't allow this key to see its actions. Check there what the key may do."
+		return name + " doesn't allow this key or account to see its actions. Check there what it may do."
 	case Busy:
 		return name + " is busy. Try again in a few minutes."
 	case Failing:
@@ -45,6 +51,14 @@ func (p Problem) Words(name string) string {
 		return name + " answered, but it has no actions for this key."
 	case RepeatsKey:
 		return name + " sent the key back in its list of actions. We stored nothing of that, because others would see the key. Make a new key there, and ask whoever runs the tool."
+	case SignInNeeded:
+		return name + " wants you to sign in there, or a key."
+	case SignInEnded:
+		return name + " doesn't accept the sign-in any more. Sign in again. Until then, agents can't use it."
+	case NoSignIn:
+		return name + " doesn't offer a sign-in that Workngn can use. If it has keys, use one of those."
+	case NotKnownThere:
+		return name + " only lets programs in that it knows already, and Workngn isn't one of them. If it has keys, use one of those."
 	default:
 		return name + " answered in a way we don't understand. Check that this is its address for MCP. It often ends in /mcp."
 	}

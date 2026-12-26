@@ -294,6 +294,7 @@ func serveOn(ctx context.Context, listener net.Listener, settings config.Config,
 		slog.Info("nobody can connect an AI service", "reason", err)
 	}
 	connections := connected.New(pool, log, secrets.NewBox(settings.SecretsKey), settings.ToolsLocalAddresses)
+	connections.SetUpSignIn(pageAddress(settings.PublicURL, listener.Addr()))
 	context.AfterFunc(ctx, connections.Stop)
 	uploads := files.New(pool, folder, settings.Files.Limit)
 	if folder == nil {

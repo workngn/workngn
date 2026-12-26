@@ -51,7 +51,7 @@ declare module "node:http" {
     on(event: "data", listener: (data: unknown) => void): void;
     on(event: "end", listener: () => void): void;
   };
-  type Response = {
+  export type ServerResponse = {
     writeHead(status: number, headers: Record<string, string>): void;
     write(text: string, sent: () => void): void;
     end(text: string): void;
@@ -63,7 +63,7 @@ declare module "node:http" {
     close(closed: () => void): void;
   };
   export function createServer(
-    onRequest: (request: Request, response: Response) => void,
+    onRequest: (request: Request, response: ServerResponse) => void,
   ): Server;
 }
 

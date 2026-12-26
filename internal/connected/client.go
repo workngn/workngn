@@ -11,6 +11,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/netip"
 	"slices"
 	"strings"
@@ -58,14 +59,28 @@ type talk struct {
 	session string
 	sent    atomic.Bool // whether anything of the last question left
 	extra   http.Header // for the next question only
+
+	challenge []string       // what the tool said when it refused us
+	reached   netip.AddrPort // where its address led
 }
+
+func (c client) talkTo(to target) *talk {
+	return &talk{client: c, to: to, left: answerLimit, version: mcp.Newest}
+}
+
+// local says whether the tool is at an address inside that the administrator allows. Only then may the service that
+// signs people in for it be at one too. Otherwise a stranger's tool could send us to another tool in there.
+func (t *talk) local() bool { return slices.Contains(t.client.local, t.reached) }
 
 // list asks a tool for its actions. A Problem holds nothing that the tool said. older says that the tool only
 // speaks an older version. A call must know that before, because it can't be tried in both.
 func (c client) list(ctx context.Context, to target) (all []mcp.RawAction, older bool, problem Problem) {
-	ctx, cancel := context.WithTimeout(ctx, c.limit)
+	return c.talkTo(to).list(ctx)
+}
+
+func (t *talk) list(ctx context.Context) (all []mcp.RawAction, older bool, problem Problem) {
+	ctx, cancel := context.WithTimeout(ctx, t.limit)
 	defer cancel()
-	t := &talk{client: c, to: to, left: answerLimit, version: mcp.Newest}
 	first, status, problem := t.ask(ctx, "tools/list", map[string]any{})
 	if problem != Works {
 		return nil, older, problem
@@ -194,6 +209,7 @@ func (t *talk) ask(ctx context.Context, method string, params map[string]any) (g
 	defer reply.Body.Close()
 	switch status := reply.StatusCode; {
 	case status == http.StatusUnauthorized:
+		t.challenge = reply.Header.Values("WWW-Authenticate")
 		return mcp.Message{}, status, KeyRefused
 	case status == http.StatusForbidden:
 		return mcp.Message{}, status, NotPermitted
@@ -226,6 +242,11 @@ func (t *talk) ask(ctx context.Context, method string, params map[string]any) (g
 }
 
 func (t *talk) send(ctx context.Context, how, method string, body []byte) (*http.Response, error) {
+	ctx = httptrace.WithClientTrace(ctx, &httptrace.ClientTrace{GotConn: func(got httptrace.GotConnInfo) {
+		if at, err := netip.ParseAddrPort(got.Conn.RemoteAddr().String()); err == nil {
+			t.reached = netip.AddrPortFrom(at.Addr().Unmap(), at.Port())
+		}
+	}})
 	request, err := http.NewRequestWithContext(ctx, how, t.to.address, bytes.NewReader(body))
 	if err != nil {
 		return nil, err
@@ -258,7 +279,7 @@ func (t *talk) send(ctx context.Context, how, method string, body []byte) (*http
 	}
 	t.sent.Store(false)
 	to := addresses.Connection{
-		Encrypted: request.URL.Scheme == "https", Local: t.local, Sent: &t.sent, Resolver: t.resolver, Roots: t.roots,
+		Encrypted: request.URL.Scheme == "https", Local: t.client.local, Sent: &t.sent, Resolver: t.resolver, Roots: t.roots,
 	}
 	return to.Client().Do(request)
 }

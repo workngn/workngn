@@ -422,6 +422,27 @@ func (e ComputerStatus) Valid() bool {
 	}
 }
 
+// Defines values for ConnectedToolSignIn.
+const (
+	ConnectedToolSignInDone    ConnectedToolSignIn = "done"
+	ConnectedToolSignInEnded   ConnectedToolSignIn = "ended"
+	ConnectedToolSignInOffered ConnectedToolSignIn = "offered"
+)
+
+// Valid indicates whether the value is a known member of the ConnectedToolSignIn enum.
+func (e ConnectedToolSignIn) Valid() bool {
+	switch e {
+	case ConnectedToolSignInDone:
+		return true
+	case ConnectedToolSignInEnded:
+		return true
+	case ConnectedToolSignInOffered:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExampleDecisionDecision.
 const (
 	ExampleDecisionDecisionAccepted ExampleDecisionDecision = "accepted"
@@ -854,6 +875,7 @@ const (
 	ToolChanged          ProblemCode = "tool_changed"
 	ToolCheckBusy        ProblemCode = "tool_check_busy"
 	ToolNameTaken        ProblemCode = "tool_name_taken"
+	ToolSignInFailed     ProblemCode = "tool_sign_in_failed"
 	UnknownKey           ProblemCode = "unknown_key"
 	WrongCredentials     ProblemCode = "wrong_credentials"
 	WrongSetupCode       ProblemCode = "wrong_setup_code"
@@ -1025,6 +1047,8 @@ func (e ProblemCode) Valid() bool {
 	case ToolCheckBusy:
 		return true
 	case ToolNameTaken:
+		return true
+	case ToolSignInFailed:
 		return true
 	case UnknownKey:
 		return true
@@ -2787,9 +2811,15 @@ type ConnectedTool struct {
 	// Problem What went wrong then, and what to do. Missing if it worked
 	Problem *string `json:"problem,omitempty"`
 
+	// SignIn "offered" means that the tool wants a sign-in in the browser, or a key. "done" means that somebody signed in, and that keyAddedBy is who and keyAddedAt is when. "ended" is the same, but somebody has to sign in again. Missing for a tool with a key, and for one that needs none
+	SignIn *ConnectedToolSignIn `json:"signIn,omitempty"`
+
 	// UsedBy The runs at work that use it. Missing if there is none
 	UsedBy *[]ToolUse `json:"usedBy,omitempty"`
 }
+
+// ConnectedToolSignIn "offered" means that the tool wants a sign-in in the browser, or a key. "done" means that somebody signed in, and that keyAddedBy is who and keyAddedAt is when. "ended" is the same, but somebody has to sign in again. Missing for a tool with a key, and for one that needs none
+type ConnectedToolSignIn string
 
 // ConnectedToolKey defines model for ConnectedToolKey.
 type ConnectedToolKey struct {
@@ -3735,6 +3765,12 @@ type NewToolCall struct {
 	// Program Only for a program on the computer: what its owner chose there for the action. "off" means that it needs approval, and that nobody may give it on the page. The computer makes the call itself if the answer is "sending"
 	Program *ProgramLevel `json:"program,omitempty"`
 	ToolId  string        `json:"toolId"`
+}
+
+// NewToolSignIn defines model for NewToolSignIn.
+type NewToolSignIn struct {
+	// Page The address at which the browser has Workngn open, such as https://chat.example.com
+	Page string `json:"page"`
 }
 
 // NewWorkspaceRequest defines model for NewWorkspaceRequest.
@@ -5212,6 +5248,11 @@ type ToolOnComputer struct {
 	Version string `json:"version"`
 }
 
+// ToolSignIn defines model for ToolSignIn.
+type ToolSignIn struct {
+	Address string `json:"address"`
+}
+
 // ToolState NeedsPackages is about two packages on Linux, and unsupported means that agents can't work on this system yet. Found means that the program is there, but the runner can't work with it yet and didn't start it
 type ToolState string
 
@@ -5339,6 +5380,21 @@ type WorkspaceRequestKind string
 // WorkspaceRequestList defines model for WorkspaceRequestList.
 type WorkspaceRequestList struct {
 	Requests []WorkspaceRequest `json:"requests"`
+}
+
+// FinishConnectedToolSignInParams defines parameters for FinishConnectedToolSignIn.
+type FinishConnectedToolSignInParams struct {
+	// State What the server gave to the service
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+
+	// Code What the server can exchange for an access
+	Code *string `form:"code,omitempty" json:"code,omitempty"`
+
+	// Iss The service, if it says who it is
+	Iss *string `form:"iss,omitempty" json:"iss,omitempty"`
+
+	// Error Why there is no code. Nobody sees it
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
 }
 
 // GetAgentUseParams defines parameters for GetAgentUse.
@@ -5620,6 +5676,9 @@ type ReplaceConnectedToolKeyJSONRequestBody = ConnectedToolKey
 // SetConnectedToolLevelJSONRequestBody defines body for SetConnectedToolLevel for application/json ContentType.
 type SetConnectedToolLevelJSONRequestBody = NewActionLevel
 
+// StartConnectedToolSignInJSONRequestBody defines body for StartConnectedToolSignIn for application/json ContentType.
+type StartConnectedToolSignInJSONRequestBody = NewToolSignIn
+
 // DeleteWorkspaceJSONRequestBody defines body for DeleteWorkspace for application/json ContentType.
 type DeleteWorkspaceJSONRequestBody = WorkspaceDeletion
 
@@ -5868,6 +5927,12 @@ type ServerInterface interface {
 	// SignIn Sign in
 	// (POST /api/v1/session)
 	SignIn(w http.ResponseWriter, r *http.Request)
+	// FinishConnectedToolSignIn Where the service of a tool sends a person back to. The page never asks this itself
+	// (GET /api/v1/tool-sign-in/callback)
+	FinishConnectedToolSignIn(w http.ResponseWriter, r *http.Request, params FinishConnectedToolSignInParams)
+	// DescribeToolClient What Workngn says about itself to the services of tools. Everybody can read it
+	// (GET /api/v1/tool-sign-in/client.json)
+	DescribeToolClient(w http.ResponseWriter, r *http.Request)
 	// ListWorkspaces The workspaces you belong to, sorted by name
 	// (GET /api/v1/workspaces)
 	ListWorkspaces(w http.ResponseWriter, r *http.Request)
@@ -6129,6 +6194,9 @@ type ServerInterface interface {
 	// SetConnectedToolLevel Set the most that any agent may do with an action
 	// (PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level)
 	SetConnectedToolLevel(w http.ResponseWriter, r *http.Request, workspaceId string, toolId string)
+	// StartConnectedToolSignIn Begin to sign in at a tool, instead of giving it a key. This can take 30 seconds
+	// (POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in)
+	StartConnectedToolSignIn(w http.ResponseWriter, r *http.Request, workspaceId string, toolId string)
 	// DeleteWorkspace Delete a workspace. Only owners can
 	// (POST /api/v1/workspaces/{workspaceId}/deletion)
 	DeleteWorkspace(w http.ResponseWriter, r *http.Request, workspaceId string)
@@ -7207,6 +7275,72 @@ func (siw *ServerInterfaceWrapper) SignIn(w http.ResponseWriter, r *http.Request
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishConnectedToolSignIn operation middleware
+func (siw *ServerInterfaceWrapper) FinishConnectedToolSignIn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FinishConnectedToolSignInParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	if paramValue := r.URL.Query().Get("state"); paramValue != "" {
+
+		params.State = &paramValue
+
+	}
+
+	// ------------- Optional query parameter "code" -------------
+
+	if paramValue := r.URL.Query().Get("code"); paramValue != "" {
+
+		params.Code = &paramValue
+
+	}
+
+	// ------------- Optional query parameter "iss" -------------
+
+	if paramValue := r.URL.Query().Get("iss"); paramValue != "" {
+
+		params.Iss = &paramValue
+
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	if paramValue := r.URL.Query().Get("error"); paramValue != "" {
+
+		params.Error = &paramValue
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishConnectedToolSignIn(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DescribeToolClient operation middleware
+func (siw *ServerInterfaceWrapper) DescribeToolClient(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DescribeToolClient(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9599,6 +9733,33 @@ func (siw *ServerInterfaceWrapper) SetConnectedToolLevel(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// StartConnectedToolSignIn operation middleware
+func (siw *ServerInterfaceWrapper) StartConnectedToolSignIn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	// ------------- Path parameter "toolId" -------------
+	var toolId string
+
+	toolId = r.PathValue("toolId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartConnectedToolSignIn(w, r, workspaceId, toolId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteWorkspace operation middleware
 func (siw *ServerInterfaceWrapper) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 
@@ -11954,6 +12115,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}", wrapper.RemoveConnectedTool)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/key", wrapper.ReplaceConnectedToolKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/check", wrapper.CheckConnectedTool)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in", wrapper.StartConnectedToolSignIn)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tool-sign-in/callback", wrapper.FinishConnectedToolSignIn)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tool-sign-in/client.json", wrapper.DescribeToolClient)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level", wrapper.SetConnectedToolLevel)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/ai/services", wrapper.ListAIServices)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/ai/services", wrapper.ConnectAIService)

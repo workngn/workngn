@@ -59,6 +59,7 @@ type Tool struct {
 	ID, Name, Address string
 	Header            string // the header that the key goes into. Empty is the usual one
 	HasKey            bool
+	SignedIn          bool   // the key is the access from a sign-in in the browser
 	Readable          bool   // whether SECRETS_KEY opens the key
 	AddedBy           string // the name of who entered the key
 	AddedAt           time.Time
@@ -96,6 +97,7 @@ type Service struct {
 	checks  places.Places
 	running context.Context // ends when the server stops
 	stop    context.CancelFunc
+	home    home
 }
 
 // New needs the addresses in a private network that the administrator allows.
@@ -114,7 +116,7 @@ func (s *Service) Stop() { s.stop() }
 func (s *Service) SecretsProblem() error { return s.box.Problem() }
 
 const selectTools = `
-	SELECT t.id::text, t.name, t.address, t.header, t.has_key, u.name, t.added_at, t.checked_at, t.problem, t.left_out, t.sealed_key, t.key_id::text
+	SELECT t.id::text, t.name, t.address, t.header, t.has_key, u.name, t.added_at, t.checked_at, t.problem, t.left_out, t.sealed_key, t.key_id::text, t.signs_in
 	FROM connected_tools AS t JOIN users AS u ON u.id = t.added_by
 	WHERE t.workspace_id = $1`
 
@@ -134,7 +136,7 @@ type stored struct {
 
 func (s *Service) scan(workspaceID string) pgx.RowToFunc[stored] {
 	return func(row pgx.CollectableRow) (one stored, err error) {
-		err = row.Scan(&one.ID, &one.Name, &one.Address, &one.Header, &one.HasKey, &one.AddedBy, &one.AddedAt, &one.CheckedAt, &one.Problem, &one.LeftOut, &one.sealed, &one.keyID)
+		err = row.Scan(&one.ID, &one.Name, &one.Address, &one.Header, &one.HasKey, &one.AddedBy, &one.AddedAt, &one.CheckedAt, &one.Problem, &one.LeftOut, &one.sealed, &one.keyID, &one.SignedIn)
 		_, opening := s.box.Open(placeOf(workspaceID, one.Tool), one.sealed)
 		one.Readable = opening == nil
 		return one, err
@@ -144,6 +146,9 @@ func (s *Service) scan(workspaceID string) pgx.RowToFunc[stored] {
 // placeOf ties a key to its line, and also to where it is sent. So nobody who can only change the
 // database can move it to another workspace, or have it sent to another address.
 func placeOf(workspaceID string, tool Tool) secrets.Place {
+	if tool.SignedIn {
+		return secrets.At("connected tool sign-in", workspaceID, tool.ID, tool.Address)
+	}
 	return secrets.At("connected tool key", workspaceID, tool.ID, tool.Address, tool.Header)
 }
 
@@ -272,11 +277,14 @@ func (s *Service) ReplaceKey(ctx context.Context, workspace workspaces.Workspace
 	if err := s.SecretsProblem(); err != nil {
 		return Tool{}, err
 	}
+	var before stored
 	saved, err := s.change(ctx, workspace.ID, userID, func(tx pgx.Tx) (string, error) {
 		old, err := s.find(ctx, tx, workspace.ID, toolID)
 		if err != nil {
 			return "", err
 		}
+		before = old
+		old.SignedIn = false
 		key, err := cleanKey(entered, old.Name, old.Address)
 		if err != nil {
 			return "", err
@@ -287,19 +295,22 @@ func (s *Service) ReplaceKey(ctx context.Context, workspace workspaces.Workspace
 			return "", err
 		}
 		_, err = tx.Exec(ctx, `
-			UPDATE connected_tools SET header = $1, has_key = $2, sealed_key = $3, key_id = uuidv7(), added_by = $4, added_at = now(), checked_at = NULL, problem = ''
+			UPDATE connected_tools SET header = $1, has_key = $2, sealed_key = $3, key_id = uuidv7(), added_by = $4, added_at = now(), checked_at = NULL, problem = '',
+				signs_in = false, renewing = NULL, renewing_until = NULL
 			WHERE id = $5`, key.Header, key.Text.Reveal() != "", sealed, userID, old.ID)
 		return old.ID, err
 	})
 	if err != nil {
 		return Tool{}, fmt.Errorf("replace key of connected tool: %w", err)
 	}
+	s.giveBack(workspace.ID, before)
 	return saved, nil
 }
 
 // Remove takes a tool away from all agents. Runs at work keep it, unless now is true, and its key is deleted
 // after the last one. It also succeeds if the tool was already gone.
 func (s *Service) Remove(ctx context.Context, workspace workspaces.Workspace, userID, toolID string, now bool) error {
+	var gone *stored
 	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
 		if err := lockOwner(ctx, tx, workspace.ID, userID); err != nil {
 			return err
@@ -325,20 +336,38 @@ func (s *Service) Remove(ctx context.Context, workspace workspaces.Workspace, us
 				return err
 			}
 		}
-		if _, err := tx.Exec(ctx, "DELETE FROM connected_tools AS t WHERE t.id = $1 AND ($2 OR NOT EXISTS (SELECT 1 "+inUse+"))", tool.ID, now); err != nil {
+		deleted, err := tx.Exec(ctx, "DELETE FROM connected_tools AS t WHERE t.id = $1 AND ($2 OR NOT EXISTS (SELECT 1 "+inUse+"))", tool.ID, now)
+		if err != nil {
 			return err
+		}
+		if deleted.RowsAffected() > 0 {
+			gone = &tool
 		}
 		return record(ctx, tx, workspace.ID)
 	})
 	if err != nil {
 		return fmt.Errorf("remove connected tool: %w", err)
 	}
+	if gone != nil {
+		s.giveBack(workspace.ID, *gone)
+	}
 	return nil
 }
 
-// Sweep deletes removed tools with their keys, as soon as no run at work uses them.
+// Sweep deletes removed tools with their keys, as soon as no run at work uses them, and sign-ins that nobody
+// finished.
 func (s *Service) Sweep(ctx context.Context) error {
-	if _, err := s.db.Exec(ctx, "DELETE FROM connected_tools AS t WHERE t.removed_at IS NOT NULL AND NOT EXISTS (SELECT 1 "+inUse+")"); err != nil {
+	if _, err := s.db.Exec(ctx, "DELETE FROM tool_sign_ins WHERE expires_at < now()"); err != nil {
+		return fmt.Errorf("delete old sign-ins: %w", err)
+	}
+	rows, _ := s.db.Query(ctx, `DELETE FROM connected_tools AS t WHERE t.removed_at IS NOT NULL AND NOT EXISTS (SELECT 1 `+inUse+`)
+		RETURNING t.workspace_id::text, t.id::text, t.address, t.signs_in, t.sealed_key`) // ForEachRow reports the error
+	var workspaceID string
+	var one stored
+	if _, err := pgx.ForEachRow(rows, []any{&workspaceID, &one.ID, &one.Address, &one.SignedIn, &one.sealed}, func() error {
+		s.giveBack(workspaceID, one)
+		return nil
+	}); err != nil {
 		return fmt.Errorf("delete removed tools: %w", err)
 	}
 	return nil
@@ -425,20 +454,38 @@ type seen struct {
 }
 
 func (s *Service) look(ctx context.Context, workspaceID string, tool stored) (now seen, err error) {
-	to := target{address: tool.Address, header: tool.Header}
-	if to.key, err = s.box.Open(placeOf(workspaceID, tool.Tool), tool.sealed); err != nil {
-		return seen{}, fmt.Errorf("open the key of a connected tool: %w", err)
-	}
 	asking, cancel := context.WithCancel(ctx)
 	defer cancel()
 	defer context.AfterFunc(s.running, cancel)()
+	to := target{address: tool.Address, header: tool.Header}
 	var raw []mcp.RawAction
-	raw, now.older, now.problem = s.client.list(asking, to)
+	for tries := 1; ; tries++ {
+		if to.key, now.problem, err = s.keyOf(asking, workspaceID, tool, to.key.Reveal()); err != nil || now.problem != Works {
+			break
+		}
+		talk := s.client.talkTo(to)
+		if raw, now.older, now.problem = talk.list(asking); now.problem != KeyRefused {
+			break
+		}
+		if !tool.SignedIn {
+			if to.key.Reveal() == "" && talk.offersSignIn(asking) {
+				now.problem = SignInNeeded
+			}
+			break
+		}
+		if tries == 2 { // also with a new access
+			now.problem = SignInEnded
+			break
+		}
+	}
 	if s.running.Err() != nil {
 		return seen{}, ErrStopping
 	}
 	if err := ctx.Err(); err != nil {
 		return seen{}, err // whoever asked is gone, so the tool isn't to blame
+	}
+	if err != nil {
+		return seen{}, fmt.Errorf("open the key of a connected tool: %w", err)
 	}
 	if now.problem == Works && repeats(raw, to.key) {
 		now.problem = RepeatsKey

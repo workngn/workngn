@@ -247,6 +247,7 @@ func newBrowserOn(t *testing.T, address string, fake *aitest.Server, key secrets
 		change(&settings)
 	}
 	started := httptest.NewServer(settings.handler())
+	tools.SetUpSignIn(started.URL)
 	t.Cleanup(started.Close)
 	t.Cleanup(log.Stop) // runs first, because closing the server waits for open connections
 	jar, _ := cookiejar.New(nil)
@@ -321,7 +322,8 @@ func TestEveryRequestFromTheLastPersonsPageIsRefused(t *testing.T) {
 	open := map[string]bool{ // these work without signing in
 		"GET /api/v1/health": true, "POST /api/v1/accounts": true, "POST /api/v1/session": true, "POST /api/v1/one-time-sign-in": true,
 		"POST /api/v1/password-resets": true, "POST /api/v1/password-resets/use": true,
-		"POST /api/v1/invitations/look-up": true,
+		"POST /api/v1/invitations/look-up":     true,
+		"GET /api/v1/tool-sign-in/client.json": true, "GET /api/v1/tool-sign-in/callback": true, // a page, not JSON. It has a test of its own
 		// These are for computers, which have a key of their own.
 		"POST /api/v1/runner/pairing": true, "GET /api/v1/runner/pairing": true,
 		"POST /api/v1/runner/pairing/answer": true, "GET /api/v1/runner/live": true,

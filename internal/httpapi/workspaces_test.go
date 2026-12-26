@@ -23,6 +23,9 @@ var public = map[string]bool{
 	"POST /api/v1/invitations/look-up": true, // new people open the link before they have an account
 	"POST /api/v1/password-resets":     true, // people who forgot their password can't sign in
 	"POST /api/v1/password-resets/use": true,
+
+	"GET /api/v1/tool-sign-in/callback":    true, // a browser comes from somebody else's website, and gets a page
+	"GET /api/v1/tool-sign-in/client.json": true, // for the services of tools
 }
 
 // The requests from computers. They need a computer's key, and nothing else opens them.

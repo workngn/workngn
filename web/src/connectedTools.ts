@@ -72,6 +72,23 @@ export function createConnectedTools(
           signal: AbortSignal.timeout(40_000),
         }),
       ),
+    /** Where the person signs in at the tool. The server asks the tool first, so it takes as long as a check. */
+    async signIn(
+      toolId: string,
+    ): Promise<{ ok: true; address: string } | Failure> {
+      try {
+        const { data, error } = await client.POST(`${one}/sign-in`, {
+          ...only(toolId),
+          body: { page: baseUrl },
+          signal: AbortSignal.timeout(40_000),
+        });
+        return data && /^https?:\/\//.test(data.address)
+          ? { ok: true, address: data.address }
+          : failure(error);
+      } catch {
+        return failure();
+      }
+    },
     /** The server refuses if the tool changed the action since this page showed it. */
     setLevel: (toolId: string, action: ToolAction, level: ActionLevel) =>
       saved(
@@ -110,8 +127,36 @@ export function usersOf({ usedBy = [] }: ConnectedTool): string {
   return new Intl.ListFormat("en").format(all);
 }
 
+const outcomes = ["done", "refused", "failed", "changed"] as const;
+export type Arrival = { toolId: string; how: (typeof outcomes)[number] };
+
+/** How a sign-in went. The server writes it behind the "#" when a person comes back from a tool. */
+export function arrivalFrom(hash: string): Arrival | undefined {
+  const [, word, toolId] = /^#sign-in=(\w+)\.([\w-]+)$/.exec(hash) ?? [];
+  const how = outcomes.find((one) => one === word);
+  return how && toolId ? { toolId, how } : undefined;
+}
+
+/** What to say about a sign-in that didn't work. Empty if it did. */
+export function problemOf({ how }: Arrival, name: string): string {
+  switch (how) {
+    case "done":
+      return "";
+    case "refused":
+      return `${name} didn't let you in, or you stopped there. Nothing changed here.`;
+    case "changed":
+      return `Someone else changed ${name} here while you signed in, so your sign-in wasn't used.`;
+    case "failed":
+      return `The sign-in at ${name} didn't work. Nothing changed here. Try again.`;
+  }
+}
+
 /** The state of a tool: a few words, with the kind and sign of its label. */
 export function stateOf(tool: ConnectedTool) {
+  if (tool.signIn === "ended")
+    return { word: "Sign in again", kind: "problem", icon: "failed" } as const;
+  if (tool.signIn === "offered")
+    return { word: "Sign-in needed", kind: "plain", icon: "waiting" } as const;
   if (!tool.keyReadable)
     return { word: "Key needed", kind: "problem", icon: "failed" } as const;
   if (!tool.checkedAt)

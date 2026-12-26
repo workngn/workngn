@@ -6,9 +6,14 @@
 }
 .tools-list,
 .tools-one,
-.tools-actions {
+.tools-actions,
+.tools-sign-in {
   display: grid;
   gap: var(--w-gap);
+}
+.tools-sign-in p {
+  max-width: 70ch;
+  margin: 0;
 }
 /* Below the sentence that explains the levels. */
 p + .tools-list {
