@@ -89,6 +89,22 @@ export const mustWait = (tools: Computer["tools"], name: CodingTool) =>
 const otherNames = ["codex", "opencode", "kimi"] as const;
 const needsAnother = "needs another program on the computer";
 
+/** OpenCode accepts only its tested version, because its sandbox depends on it. */
+export function versionNotes(tools: Computer["tools"]): string[] {
+  // The same as OldestVersion in the runner's packages.
+  const known = { claude: "2.1.358", codex: "0.180.0" };
+  return (["claude", "codex"] as const).flatMap((name) => {
+    const one = toolOn(tools, name);
+    if (one?.state !== "ready" || !/^\d+\.\d+\.\d+$/.test(one.version))
+      return [];
+    if (one.version.localeCompare(known[name], "en", { numeric: true }) <= 0)
+      return [];
+    return [
+      `${toolNames[name]} is newer than the version that Workngn knows. You don't need to do anything.`,
+    ];
+  });
+}
+
 /** Which coding tools are there that agents can't use yet. Undefined if we don't know. */
 export function otherTools(tools: Computer["tools"]): string | undefined {
   const words = otherNames.flatMap((name) => {

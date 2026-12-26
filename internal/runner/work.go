@@ -145,7 +145,12 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 		return func() {}
 	}
 	desk.saveProject = savesProject(server)
-	w.begin, w.keep = r.beginner(pretend, server, desk), desk.keep
+	begin := r.beginner(pretend, server, desk)
+	w.begin = func(ctx context.Context, home string, run api.RunForRunner, log *journal) (agent, error) {
+		r.runBegins()
+		return begin(ctx, home, run, log)
+	}
+	w.keep = desk.keep
 	changes := &sender{desk: desk, folder: filepath.Join(r.store.folder, "sent"), home: r.home, done: map[string]bool{}}
 	w.send = func(ctx context.Context) { changes.send(ctx, server) }
 	old := &remover{desk: desk, server: server, stays: map[string]bool{}}
@@ -168,6 +173,15 @@ func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 		}
 	}()
 	return func() { stop(); <-done }
+}
+
+// runBegins has the page learn which programs are there now. A coding tool can update itself while this program
+// stays open, and then the page would name the version of yesterday.
+func (r *Runner) runBegins() {
+	select {
+	case r.begins <- struct{}{}:
+	default: // it is about to look anyway
+	}
 }
 
 // work goes on until ctx ends. Then it stops the agent, and tells the server.

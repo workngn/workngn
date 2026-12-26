@@ -40,6 +40,15 @@ func (n Name) Title() string {
 	return "The coding tool"
 }
 
+// UnknownEvent leaves the payload out of the log. Even the event name comes from the program.
+func (n Name) UnknownEvent() Event {
+	return Event{Kind: Note, Text: n.Title() + " sent something new that Workngn doesn't know. It isn't shown here."}
+}
+
+func (n Name) MissingModel(model string) string {
+	return n.Title() + " couldn't use " + Short(model) + ". Whoever starts the run can choose another model on the ticket."
+}
+
 // Tool is one coding tool. Each can start, show what it does, stop, and go on with a session. A program
 // that can't do one of these isn't offered at all. Only what is in Can may be missing.
 type Tool interface {

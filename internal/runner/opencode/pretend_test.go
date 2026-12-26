@@ -118,6 +118,8 @@ func answer(w http.ResponseWriter, q *http.Request) {
 	}
 	var in, out, status int
 	switch text := asked.Messages[0].Content; {
+	case text == "partial count":
+		io.WriteString(w, "data: {\"usage\":{\"prompt_tokens\":20}}\n\ndata: [DONE]\n\n")
 	case text == "no count":
 		io.WriteString(w, "data: {}\n\ndata: [DONE]\n\n")
 	case text == "slow":

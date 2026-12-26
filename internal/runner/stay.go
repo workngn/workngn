@@ -198,6 +198,7 @@ func (r *Runner) once(ctx context.Context, server server, computer saved, welcom
 				return
 			case <-chosen: // another AI service for OpenCode, so the page should know it
 			case <-connected: // agents may use other coding tools now
+			case <-r.begins: // a coding tool may have updated itself since
 			}
 			select {
 			case check <- struct{}{}:

@@ -215,6 +215,8 @@ func pretend(args []string) {
 	command := object{"command": "go test ./..."}
 	switch scenario {
 	case "good":
+		write(object{"type": "system", "subtype": "status", "status": nil})
+		write(object{"type": "tool_progress", "tool_name": "Read"})
 		says("I'll look first.")
 		asks("1", "Read", object{"file_path": folder + "/colour.txt"})
 		gets("1", "1\tred\n", false, nil)
@@ -314,6 +316,9 @@ func pretend(args []string) {
 		for _, cost := range strings.Fields(rest) {
 			ends(object{"total_cost_usd": json.RawMessage(cost)})
 		}
+	case "retired":
+		write(object{"type": "assistant", "error": "model_not_found", "message": object{"model": "<synthetic>"}})
+		ends(object{"is_error": true, "result": "Choose the model I recommend."})
 	case "api-error":
 		write(object{"type": "assistant", "error": rest, "message": object{"model": "<synthetic>", "content": []any{object{"type": "text", "text": "Not logged in"}}}})
 		ends(object{"is_error": true, "total_cost_usd": 0, "result": "Not logged in"})

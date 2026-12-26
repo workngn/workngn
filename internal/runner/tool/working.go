@@ -53,6 +53,7 @@ type Seen struct {
 	Wrong   string // why this isn't what we asked for
 	Ended   bool   // the tool said how it ended
 	Result  string // what it said then
+	Own     string // our own words instead, if we know better
 	Why     Reason // SignedOut, UsageLimit or CostLimit, if the tool named one of these
 	Turns   int
 	Cost    float64 // of this run alone, as far as we know
@@ -87,11 +88,12 @@ type Working struct {
 	good    bool   // it finished well, so a later stop doesn't change how it ended
 	ending  bool   // we asked it to stop, for whatever reason, so its exit code says nothing
 
-	inbox  chan []byte
-	closed chan struct{}   // no message goes in any more
-	said   map[string]bool // the messages that went in, and that it hasn't repeated yet
-	turn   int             // more than 0 if a message started another turn after a result
-	cutOff bool            // we ended it while a message could have been at work, so its cost isn't known
+	inbox   chan []byte
+	closed  chan struct{}   // no message goes in any more
+	said    map[string]bool // the messages that went in, and that it hasn't repeated yet
+	turn    int             // more than 0 if a message started another turn after a result
+	unknown bool            // we said that it wrote something new
+	cutOff  bool            // we ended it while a message could have been at work, so its cost isn't known
 }
 
 const mostInbox = 100 // more than the server ever sends to one run
@@ -239,8 +241,20 @@ func passed(now, start, onTheWall time.Time) time.Duration {
 
 // The rest is for a Language, while it reads.
 
-// Tell passes on what happened.
-func (r *Working) Tell(e Event) { r.events <- e }
+// Tell passes on what happened. An unknown kind of event can come hundreds of times, so the log has one line about
+// all of them.
+func (r *Working) Tell(e Event) {
+	if e == r.name.UnknownEvent() {
+		r.mu.Lock()
+		again := r.unknown
+		r.unknown = true
+		r.mu.Unlock()
+		if again {
+			return
+		}
+	}
+	r.events <- e
+}
 
 // Wrong ends the program at once, before the agent does anything. Seen says why.
 func (r *Working) Wrong() { r.program.Kill() }
@@ -355,9 +369,18 @@ func (r *Working) judge(s Seen, ended process.End, problems string) End {
 		}
 		return ""
 	}
-	said := ""
+	// Nobody may take the program's words for ours.
+	quote := func(text string) string {
+		if text = Short(text); text != "" {
+			text = r.name.Title() + " said: " + text
+		}
+		return text
+	}
+	said, problems := "", quote(problems)
 	if s.Ended && !good {
-		said = s.Result
+		if said = s.Own; said == "" {
+			said = quote(s.Result)
+		}
 	}
 
 	switch {
@@ -368,7 +391,11 @@ func (r *Working) judge(s Seen, ended process.End, problems string) End {
 			end.Detail = detail(ended.Left[0].Name, "A program") + " still has the run's files open. Close it, and the work can be saved."
 		}
 	case s.Wrong != "":
-		end.Reason, end.Detail = WrongStart, r.name.Title()+" didn't start as we asked: "+detail(s.Wrong)+"."
+		did := "start"
+		if s.Worked {
+			did = "work"
+		}
+		end.Reason, end.Detail = WrongStart, r.name.Title()+" didn't "+did+" as we asked: "+detail(s.Wrong)+"."
 	case good && (ended.Code == 0 || ending):
 		end.State = Finished
 		if s.Asked != nil {
