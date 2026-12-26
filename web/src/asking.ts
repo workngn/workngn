@@ -11,4 +11,5 @@ export type Asking = {
 /** Only the owner of the computer decides, with a button, and never by a text. */
 export const needsYes = ({ kind }: RunQuestion) => kind !== "question";
 export type Decision = Schemas["NewRunDecision"]["decision"];
-export type AnswerResult = { ok: true } | { ok: false; message: string };
+export type AnswerResult =
+  { ok: true } | { ok: false; message: string; unreachable?: true };

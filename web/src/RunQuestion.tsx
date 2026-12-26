@@ -63,7 +63,7 @@ export function RunQuestion(props: Props) {
   const [typed, setTyped] = useState<Record<string, string>>(() =>
     Object.fromEntries(answers.all()),
   );
-  const [refused, setRefused] = useState({ for: 0, why: "" });
+  const [refused, setRefused] = useState({ for: 0, why: "", lost: false });
   const [mine, setMine] = useState(0); // the question that this person just decided
   // React detaches the old ref before removing its controls, while focus is still there.
   const inside = useRef(false);
@@ -116,15 +116,19 @@ export function RunQuestion(props: Props) {
     else answers.delete(`${name}`);
     setTyped((previous) => ({ ...previous, [name]: text }));
   }
-  const why = refused.for === latest.number ? refused.why : "";
+  // A lost answer can have arrived. Then the run says so, and the problem is over.
+  const why =
+    refused.for === latest.number && !(refused.lost && latest.answer)
+      ? refused.why
+      : "";
   function done() {
     forget();
-    setRefused({ for: 0, why: "" });
+    setRefused({ for: 0, why: "", lost: false });
     setMine(latest?.number ?? 0);
     onChange();
   }
-  function refuse(message: string) {
-    setRefused({ for: latest?.number ?? 0, why: message });
+  function refuse(message: string, lost = false) {
+    setRefused({ for: latest?.number ?? 0, why: message, lost });
     onChange();
   }
   const mayAnswer = usableAgents(agents, accountId).some(
@@ -242,10 +246,14 @@ type Shared = Props & {
   controls: React.RefCallback<HTMLElement>;
   outcome: React.RefCallback<HTMLParagraphElement>;
   onDone: () => void;
-  onRefuse: (message: string) => void;
+  onRefuse: (message: string, lost?: boolean) => void;
 };
 
 const another = "another";
+
+/** It stays true once the server is back, unlike that the server can't be reached. */
+const noReply =
+  "The server didn't reply, so your answer may not have arrived. It's kept here, and you can send it again.";
 
 function AnswerForm(
   props: Shared & {
@@ -288,6 +296,7 @@ function AnswerForm(
       text: answer,
     });
     if (result.ok) onDone();
+    else if (result.unreachable) onRefuse(noReply, true);
     else onRefuse(result.message);
     if (open.current) setBusy(false);
   }

@@ -343,8 +343,8 @@ export function createTickets(
           },
         );
         return response.ok ? { ok: true } : failure(error);
-      } catch {
-        return failure();
+      } catch (error) {
+        return noAnswer(error);
       }
     },
     /** Says yes or no to one command. Only the owner of the computer can. */
