@@ -33,6 +33,8 @@ type Runner struct {
 	tries int           // for a yes without a reply
 	limit time.Duration // for one answer from the server
 
+	Diagnostics io.Writer // warnings in a terminal, nil to use out
+
 	// Helper starts our own program as the helper that looks after another program: its path, then
 	// HelperCommand. Without it, nothing else is ever started, and every check says unknown.
 	Helper  []string
@@ -75,11 +77,11 @@ func ofChannel(name string) string {
 func New(in io.Reader, out io.Writer) (*Runner, error) {
 	folder, err := os.UserConfigDir()
 	if err != nil {
-		return nil, fmt.Errorf("find the settings folder: %w", err)
+		return nil, fmt.Errorf("can't find the settings folder. Check your account's home and settings folders")
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return nil, fmt.Errorf("find the home folder: %w", err)
+		return nil, fmt.Errorf("can't find your home folder. Check your account's home folder")
 	}
 	return &Runner{
 		usedKeys: &usedKeys{}, codexOn: tool.CodexIsOn(), kimiOn: tool.KimiIsOn(), openCodeOn: tool.OpenCodeIsOn(),
@@ -105,11 +107,11 @@ func (r *Runner) Status() error {
 		"server": found.Server, "computer": found.Computer, "workspace": found.Workspace})
 	switch {
 	case computer == nil:
-		r.say("This computer isn't connected to a workspace.\n")
+		r.say("%s\n", Sentence(notConnected()))
 	case computer.Unfinished:
 		r.say("The server didn't answer the last yes. To find out how it ended, run: %s connect %s\n", ProgramName(), computer.Server)
 	default:
-		r.say("This computer belongs to the workspace %s on %s, as %s.\n", quoted(computer.Workspace), computer.Server, quoted(computer.Computer))
+		r.say("The saved connection says this computer belongs to the workspace %s on %s, as %s.\n", quoted(computer.Workspace), computer.Server, quoted(computer.Computer))
 	}
 	return nil
 }
@@ -131,9 +133,11 @@ func (r *Runner) Connect(ctx context.Context, address string, insecure bool) err
 	if r.app == nil {
 		window = openWindow(r.in, r.out)
 	}
-	if before, err := r.store.load(); err != nil {
+	before, err := r.store.load()
+	if err != nil {
 		return err
-	} else if before != nil {
+	}
+	if before != nil {
 		connected, err := r.settle(ctx, window, *before, address)
 		if err != nil {
 			return err
@@ -143,7 +147,7 @@ func (r *Runner) Connect(ctx context.Context, address string, insecure bool) err
 		}
 	}
 	if risky {
-		r.say("Warning: without https, others on the network can read this computer's secret key.\n")
+		r.warn("Warning: without https, others on the network can read this computer's secret key.\n")
 	}
 
 	key := newKey()
@@ -151,6 +155,9 @@ func (r *Runner) Connect(ctx context.Context, address string, insecure bool) err
 	started, err := server.start(ctx, api.NewPairing{Name: computerName(), System: system(), Version: buildinfo.Version})
 	if err != nil {
 		return err
+	}
+	if before != nil {
+		r.say("Here is a new code.\n")
 	}
 	r.say("\nOpen Workngn, choose Computers, then \"Connect a computer\", and enter:\n\n    %s        (works for %d minutes)\n\n",
 		visible.Text(started.Code), (started.SecondsLeft+59)/60)
@@ -175,7 +182,11 @@ func (r *Runner) Connect(ctx context.Context, address string, insecure bool) err
 	}
 	if !yes {
 		r.say("\n")
-		return r.refuse(ctx, server)
+		err := r.refuse(ctx, server)
+		if window != nil && window.ended {
+			return window.cancelled(err)
+		}
+		return err
 	}
 	// Saved before the yes. Otherwise a crash could leave a connected computer without its key.
 	computer := saved{Server: address, Workspace: visible.Text(person.WorkspaceName), Key: key, Unfinished: true}
@@ -196,14 +207,14 @@ func (r *Runner) Connect(ctx context.Context, address string, insecure bool) err
 // settle deals with what is already in the file. It returns the computer if it is connected now.
 func (r *Runner) settle(ctx context.Context, window *window, before saved, address string) (connected *saved, err error) {
 	if !before.Unfinished {
-		return nil, ending{"alreadyConnected", fmt.Sprintf("this computer already belongs to the workspace %s on %s. To go online, run: %s run\nTo connect it to another workspace, first run: %s disconnect", quoted(before.Workspace), before.Server, ProgramName(), ProgramName())}
+		return nil, ending{"alreadyConnected", fmt.Sprintf("the saved connection says this computer already belongs to the workspace %s on %s. To go online, run: %s run\nTo connect it to another workspace, first run: %s disconnect", quoted(before.Workspace), before.Server, ProgramName(), ProgramName())}
 	}
 	server := r.serverAt(before.Server, before.Key)
 	if before.Server == address {
 		r.say("Asking %s how the last try ended.\n", before.Server)
 		connected, err := r.finish(ctx, server, before)
 		if refusedWith(err, api.CodeEnded) || refusedWith(err, api.UnknownKey) {
-			r.say("The last try didn't work. Here is a new code.\n")
+			r.say("The last try didn't work. Asking for a new code.\n")
 			return nil, nil
 		}
 		return connected, err
@@ -214,6 +225,9 @@ func (r *Runner) settle(ctx context.Context, window *window, before saved, addre
 	r.say("An earlier try isn't finished. This computer said yes to the workspace %s on %s, but got no answer.\n"+
 		"If you forget it, that server may still list this computer. You can disconnect it there.\n", quoted(before.Workspace), before.Server)
 	if !window.isYes(ctx, "Forget it, and connect to "+address+" instead?") {
+		if window.ended {
+			return nil, window.cancelled(ending{"refused", "nothing changed"})
+		}
 		return nil, fmt.Errorf("nothing changed. To finish the earlier try, run: %s connect %s", ProgramName(), before.Server)
 	}
 	r.refuse(ctx, server) // in case the yes never arrived
@@ -275,7 +289,7 @@ func (r *Runner) finish(ctx context.Context, server server, computer saved) (*sa
 			return nil, err
 		}
 		if try == r.tries || ctx.Err() != nil {
-			return nil, ending{"unfinished", "the server didn't answer, so we don't know whether this computer is connected. Run connect again to find out.\n" + err.Error()}
+			return nil, ending{"unfinished", "the server didn't answer, so we don't know whether this computer is connected. Run " + ProgramName() + " connect " + computer.Server + " again to find out"}
 		}
 		select {
 		case <-ctx.Done():

@@ -81,16 +81,16 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 			if err := r.store.forget(computer.Key); err != nil {
 				return err
 			}
-			return ending{"disconnected", "this computer was disconnected. To connect it again, run connect"}
+			return ending{"disconnected", "this computer was disconnected. To connect it again, run: " + ProgramName() + " connect <address>"}
 		case code == closeTakenOver:
 			return ending{"takenOver", "this computer went online somewhere else, so this window stops. Was its key copied? If you don't know why, run: " + ProgramName() + " disconnect"}
 		case code == closeWrongVersion:
 			return ending{"wrongVersion", "this runner and the server don't understand each other. Update the older one"}
 		case refusedWith(err, api.UnknownKey):
-			return errors.New("the server doesn't know this computer. If that is no mistake of the server, run disconnect and then connect")
+			return unknownComputer()
 		}
 		if !told {
-			r.say("No connection to the server. Trying again until it answers.\n")
+			r.warn("No connection to the server. Trying again until it answers. Check your network connection.\n")
 			r.tell("offline", nil)
 			told = true
 		}
@@ -101,6 +101,11 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 		case <-time.After(pause/2 + rand.N(pause/2)):
 		}
 	}
+}
+
+func unknownComputer() error {
+	return inTerminal{errors.New("the server doesn't know this computer. Check with the person who runs the server"),
+		"If it's no mistake, run " + ProgramName() + " disconnect and then " + ProgramName() + " connect <address>."}
 }
 
 func notConnected() ending {
@@ -247,7 +252,7 @@ func (r *Runner) Disconnect(ctx context.Context) error {
 		return err
 	}
 	if computer == nil {
-		r.say("This computer isn't connected to a workspace.\n")
+		r.say("%s\n", Sentence(notConnected()))
 		return nil
 	}
 	defer r.mentionKey(ctx)
@@ -268,7 +273,8 @@ func (r *Runner) Disconnect(ctx context.Context) error {
 		r.say("Disconnected from %s.\n", computer.Server)
 		return nil
 	}
-	r.say("The key is deleted from this computer. We couldn't confirm that %s disconnected it.\nCheck the workspace %s. If it still lists this computer, disconnect it there.\n", computer.Server, quoted(computer.Workspace))
+	r.say("The connection was removed from this computer.\n")
+	r.warn("We couldn't confirm that %s disconnected it.\nCheck the workspace %s. If it still lists this computer, disconnect it there.\n", computer.Server, quoted(computer.Workspace))
 	return nil
 }
 

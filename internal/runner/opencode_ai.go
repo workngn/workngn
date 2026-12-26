@@ -34,17 +34,18 @@ func (r *Runner) openCodeAI() (aiService, error) {
 	if errors.Is(err, fs.ErrNotExist) {
 		return aiService{}, nil
 	}
-	var now aiService
-	if err == nil {
-		err = json.Unmarshal(text, &now)
+	if err != nil {
+		return aiService{}, err
 	}
+	var now aiService
+	err = json.Unmarshal(text, &now)
 	if err == nil {
 		var choice opencode.Choice
 		choice, err = r.openCode(now).Check()
 		now.Address = choice.Address
 	}
 	if err != nil {
-		return aiService{}, fmt.Errorf("the AI service for OpenCode can't be read: %w. Choose it again with: %s opencode <address> <model>", err, ProgramName())
+		return aiService{}, fmt.Errorf("the AI service for OpenCode can't be read. Choose it again with: %s opencode <address> <model>", ProgramName())
 	}
 	return now, nil
 }
@@ -123,9 +124,10 @@ func (r *Runner) ChooseOpenCodeAI(ctx context.Context, address, model string) er
 	if company == "" && !chosen.answers(ctx) {
 		r.say("Nothing answers at this address right now. You can still save it, and start the program later.\n\n")
 	}
-	if !openWindow(r.in, r.out).isYes(ctx, "Use this AI service for OpenCode?") {
+	w := openWindow(r.in, r.out)
+	if !w.isYes(ctx, "Use this AI service for OpenCode?") {
 		r.say("\n")
-		return errors.New("nothing was changed")
+		return w.cancelled(errors.New("nothing was changed"))
 	}
 	if err := r.saveOpenCodeAI(ctx, chosen); err != nil {
 		return err

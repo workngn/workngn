@@ -30,6 +30,10 @@ func (c connectedTools) has(name api.CodingTool) bool { return slices.Contains(c
 
 func titleOf(name api.CodingTool) string { return tool.Name(name).Title() }
 
+func codingProblem(problem string) error {
+	return inTerminal{errors.New(problem), "To see the list, run: " + ProgramName() + " coding-tools."}
+}
+
 // toolNamed knows a coding tool by its short name or its title.
 func toolNamed(word string) (api.CodingTool, error) {
 	for _, name := range []api.CodingTool{api.ToolClaude, api.ToolCodex, api.ToolOpenCode, api.ToolKimi} {
@@ -37,7 +41,7 @@ func toolNamed(word string) (api.CodingTool, error) {
 			return name, nil
 		}
 	}
-	return "", errors.New("we don't know a coding tool with this name")
+	return "", codingProblem("we don't know a coding tool with this name")
 }
 
 // connectedPath is beside the limits, and stays as long.
@@ -117,7 +121,7 @@ func (r *Runner) CodingTools(ctx context.Context) error {
 	}
 	found := r.lookForTools(ctx)
 	if ctx.Err() != nil {
-		return ending{"stopped", "the check was stopped"}
+		return ending{"stopped", "the check was stopped. Run the command again to finish the check"}
 	}
 	list := []shownTool{}
 	for _, one := range found.Tools {
@@ -154,7 +158,7 @@ func (r *Runner) CodingTools(ctx context.Context) error {
 func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string {
 	title := titleOf(one.Tool)
 	if !slices.Contains(r.codingTools(), one.Tool) {
-		return "This version can't use " + title + " yet."
+		return "This version can't use " + title + " yet. Choose another coding tool."
 	}
 	switch one.State {
 	case api.ToolReady:
@@ -163,14 +167,14 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 		}
 		return ""
 	case api.ToolMissing:
-		return title + " wasn't found."
+		return title + " wasn't found. Install it, then check again."
 	case api.ToolTooOld:
 		return title + " " + one.Version + " is too old. Update it."
 	case api.ToolNeedsPackages:
 		if one.Tool == api.ToolOpenCode || one.Tool == api.ToolKimi {
-			return title + " needs Node and the program Sandbox Runtime, version " + srt.Version + ". On Linux, it also needs the system packages bubblewrap, socat and ripgrep."
+			return title + " needs Node and the program Sandbox Runtime, version " + srt.Version + ". On Linux, it also needs the system packages bubblewrap, socat and ripgrep. Install them, then check again."
 		}
-		return r.morePrograms()
+		return r.morePrograms() + " Install them, then check again."
 	case api.ToolUnsupported:
 		return "Agents can't work on this system yet, only on macOS and Linux."
 	case api.ToolFound:
@@ -185,7 +189,7 @@ func (r *Runner) toolProblem(ctx context.Context, one api.ToolOnComputer) string
 		}
 		return r.cantUse(one.Tool)
 	}
-	return title + " couldn't be checked, so we don't know whether it works."
+	return title + " couldn't be checked, so we don't know whether it works. Start it once in a terminal and check again."
 }
 
 // openCodeMissing says why nobody answers OpenCode.
@@ -269,12 +273,12 @@ func (r *Runner) ConnectCodingTools(ctx context.Context, words ...string) error 
 			return err
 		}
 		if now.has(only) {
-			return fmt.Errorf("%s is connected already", titleOf(only))
+			return codingProblem(titleOf(only) + " is connected already")
 		}
 	}
 	found := r.lookForTools(ctx)
 	if ctx.Err() != nil {
-		return ending{"stopped", "the check was stopped"}
+		return ending{"stopped", "the check was stopped. Run the command again to finish the check"}
 	}
 	var ask []api.ToolOnComputer
 	for _, one := range found.Tools {
@@ -290,8 +294,13 @@ func (r *Runner) ConnectCodingTools(ctx context.Context, words ...string) error 
 		ask = append(ask, one)
 	}
 	if len(ask) == 0 {
-		return errors.New("there is no other coding tool here that agents could use")
+		return codingProblem("there is no other coding tool here that agents could use")
 	}
+	return r.askCodingTools(ctx, ask)
+}
+
+// askCodingTools asks only about the programs that passed the check.
+func (r *Runner) askCodingTools(ctx context.Context, ask []api.ToolOnComputer) error {
 	var w *window
 	if r.app == nil {
 		w = openWindow(r.in, r.out)
@@ -314,6 +323,12 @@ func (r *Runner) ConnectCodingTools(ctx context.Context, words ...string) error 
 			}
 			yes = w.isYes(ctx, "May agents on this computer use "+title+"?")
 			r.say("\n")
+			if w.ended {
+				if len(connected) > 0 {
+					r.closing("Connected: " + strings.Join(connected, ", ") + ".")
+				}
+				return w.cancelled(errors.New("this tool wasn't connected"))
+			}
 		}
 		if ctx.Err() != nil {
 			break // what already got a yes stays
@@ -333,7 +348,7 @@ func (r *Runner) ConnectCodingTools(ctx context.Context, words ...string) error 
 		connected = append(connected, title)
 	}
 	if len(connected) == 0 {
-		return ending{"refused", "nothing was connected"}
+		return ending{"refused", "nothing was connected. Run " + ProgramName() + " coding-tools connect to try again"}
 	}
 	r.closing("Connected: " + strings.Join(connected, ", ") + ".")
 	return nil
@@ -347,7 +362,7 @@ func (r *Runner) DisconnectCodingTool(ctx context.Context, word string) error {
 	}
 	err = r.changeConnected(ctx, func(now *connectedTools) error {
 		if !now.has(name) {
-			return fmt.Errorf("%s isn't connected", titleOf(name))
+			return codingProblem(titleOf(name) + " isn't connected")
 		}
 		now.Tools = slices.DeleteFunc(now.Tools, func(one api.CodingTool) bool { return one == name })
 		return nil

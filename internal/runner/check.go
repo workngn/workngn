@@ -216,7 +216,7 @@ func (r *Runner) whatToDo(found api.RunnerTools) (all []string) {
 func (r *Runner) Check(ctx context.Context) error {
 	found := r.lookForTools(ctx)
 	if ctx.Err() != nil {
-		return ending{"stopped", "the check was stopped"}
+		return ending{"stopped", "the check was stopped. Run the command again to finish the check"}
 	}
 	advice, one := r.whatToDo(found), claudeIn(found)
 	for _, line := range advice {

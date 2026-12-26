@@ -84,9 +84,10 @@ func (r *Runner) AddTool(ctx context.Context, name, program string, args []strin
 		}
 	}
 	r.say("\n%s\n\n", aboutTools)
-	if !openWindow(r.in, r.out).isYes(ctx, "Add it?") {
+	w := openWindow(r.in, r.out)
+	if !w.isYes(ctx, "Add it?") {
 		r.say("\n")
-		return errors.New("nothing was added")
+		return w.cancelled(errors.New("nothing was added"))
 	}
 	// The question can stay open for hours.
 	if now, err := r.lookAtTool(name, program, args); err != nil {
@@ -143,12 +144,12 @@ func filePaths(p localtools.Program) (all []string) {
 func (r *Runner) lookAtTool(name, program string, args []string) (localtools.Program, error) {
 	found, err := localtools.Look(name, program, args)
 	if err != nil {
-		return found, err
+		return found, fmt.Errorf("%w. Check the program name, path and arguments", err)
 	}
 	copies := filepath.Join(r.home, "workbench-runs")
 	for _, file := range found.Files {
 		if inside, err := holds(copies, file.Path); err == nil && inside {
-			return found, errors.New("this lies in the folder where agents work, so an agent could have written it")
+			return found, errors.New("this lies in the folder where agents work, so an agent could have written it. Choose a program outside that folder")
 		}
 	}
 	return found, nil
@@ -163,10 +164,14 @@ func (r *Runner) actionsOf(ctx context.Context, program localtools.Program) (lis
 	defer os.RemoveAll(folder)
 	running, err := localtools.Start(localtools.Place{Helper: r.Helper, Run: "tool-" + newUUID(), Record: filepath.Join(folder, "program.json"), Longest: time.Minute}, program)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, fmt.Errorf("%w. Check that you can start this program from your terminal", err)
 	}
 	defer running.Close()
-	return running.Actions(ctx)
+	list, leftOut, err = running.Actions(ctx)
+	if err != nil {
+		return nil, 0, fmt.Errorf("%w. Check that this program works as a tool with these arguments", err)
+	}
+	return list, leftOut, nil
 }
 
 // toolByName finds one, and what it can do now.
@@ -238,18 +243,23 @@ func (r *Runner) SetTool(ctx context.Context, name, action, level string) error 
 	if err != nil {
 		return err
 	}
+	return r.setAction(ctx, *computer, program, actions, action, chosen)
+}
+
+func (r *Runner) setAction(ctx context.Context, computer saved, program localtools.Program, actions []mcp.Action, action string, chosen mcp.Level) error {
 	at := slices.IndexFunc(actions, func(one mcp.Action) bool { return one.Name == action })
 	if at < 0 {
-		return fmt.Errorf("%s has no action with the name %s", quoted(program.Name), quoted(action))
+		return fmt.Errorf("%s has no action with the name %s. To see its actions, run: %s tools show <name>", quoted(program.Name), quoted(action), ProgramName())
 	}
 	if chosen == mcp.Allowed {
 		r.say("\n%s: %s\n\n%s\n\nYour agents then do this without asking, as often as they want, with all your rights.\n", quoted(program.Name), quoted(actions[at].Name), actions[at].Description)
-		if !openWindow(r.in, r.out).isYes(ctx, "Allow it?") {
+		w := openWindow(r.in, r.out)
+		if !w.isYes(ctx, "Allow it?") {
 			r.say("\n")
-			return errors.New("nothing was changed")
+			return w.cancelled(errors.New("nothing was changed"))
 		}
 	}
-	err = r.changeTools(ctx, *computer, func(list []localtools.Program) ([]localtools.Program, error) {
+	err := r.changeTools(ctx, computer, func(list []localtools.Program) ([]localtools.Program, error) {
 		now := slices.IndexFunc(list, func(one localtools.Program) bool { return one.ID == program.ID })
 		if now < 0 || len(list[now].Since(program)) > 0 {
 			return nil, errors.New("the program was changed or removed in the meantime, so nothing was changed")
@@ -292,6 +302,6 @@ func (r *Runner) RemoveTool(ctx context.Context, name string) error {
 
 func (r *Runner) tellPrograms(ctx context.Context, computer saved) {
 	if err := r.syncPrograms(ctx, computer); err != nil {
-		r.say("The page doesn't show the newest list yet: %v.\n", err)
+		r.warn("The page may show an older list. %s\n", TerminalProblem(err))
 	}
 }

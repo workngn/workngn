@@ -26,6 +26,7 @@ type window struct {
 	line   []byte // what was typed since the last Enter
 	early  bool   // a part of the line is older than the question
 	asking bool
+	ended  bool // input ended before Enter
 
 	answers chan string // closed when the input ends
 }
@@ -85,8 +86,7 @@ func (w *window) isYes(ctx context.Context, question string) bool {
 	return ok && strings.EqualFold(strings.TrimSpace(answer), "yes")
 }
 
-// answer asks in the same way, and returns the line. It is empty after closed input or a line that began
-// before the question. It returns false if ctx ended.
+// answer asks in the same way, and returns the line. It returns false if the input or ctx ended.
 func (w *window) answer(ctx context.Context, question, prompt string) (string, bool) {
 	fmt.Fprint(w.out, question)
 	time.Sleep(settle)
@@ -94,7 +94,12 @@ func (w *window) answer(ctx context.Context, question, prompt string) (string, b
 	if w.terminal != nil {
 		forgetTyped(w.terminal) // also half a line
 		answers = make(chan string, 1)
-		go func() { answers <- readLine(w.terminal) }()
+		go func() {
+			defer close(answers)
+			if line, whole := readLine(w.terminal); whole {
+				answers <- line
+			}
+		}()
 	} else {
 		w.mu.Lock()
 		w.early, w.asking = len(w.line) > 0, true
@@ -104,21 +109,26 @@ func (w *window) answer(ctx context.Context, question, prompt string) (string, b
 	select {
 	case <-ctx.Done():
 		return "", false
-	case answer := <-answers:
-		return answer, true
+	case answer, ok := <-answers:
+		w.ended = !ok
+		return answer, ok
 	}
+}
+
+// cancelled distinguishes a missing answer from a deliberate no.
+func (w *window) cancelled(err error) error {
+	if w.ended {
+		return fmt.Errorf("input ended before Enter, so %w. Run the command again and answer in the terminal", err)
+	}
+	return fmt.Errorf("%w. Run the command again when you are ready", err)
 }
 
 // readLine returns the next line from a terminal, which passes on one line at a time. Input that
 // ends without Enter is no answer.
-func readLine(terminal *os.File) string {
+func readLine(terminal *os.File) (string, bool) {
 	typed := make([]byte, longest)
 	n, _ := terminal.Read(typed)
-	line, whole := strings.CutSuffix(string(typed[:n]), "\n")
-	if !whole {
-		return ""
-	}
-	return line
+	return strings.CutSuffix(string(typed[:n]), "\n")
 }
 
 // quoted shows a name from someone else. The quotes show where it ends, so whatever it says can't

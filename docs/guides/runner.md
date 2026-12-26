@@ -101,6 +101,27 @@ If an action needs approval, run `workngn-runner rules <project> --change` after
 
 Then turn the tool on for an agent, on the agent's page. It works only in runs that you start, and not for tickets in private channels. If the program changes, also by an update, it's off until you add it again with the same name.
 
+## If a runner command stops
+
+Run `workngn-runner help` for the commands. Replace `<address>` with your server's address, such as `https://chat.example.com`.
+
+| What the runner says | What to do next |
+| --- | --- |
+| This computer isn't connected to a workspace. | Run: `workngn-runner connect <address>`. |
+| Can't reach the server. | Check the address and your network connection. |
+| This computer doesn't trust the server's certificate. | Check the address and this computer's date, or ask the person who runs the server. |
+| This computer was disconnected. | To connect it again, run: `workngn-runner connect <address>`. |
+| This runner and the server don't understand each other. | Update the older one. |
+| The runner can't use its settings folder. | Check that you can read and write there. |
+| The runner is already open in another window. | Use that one, or press Ctrl+C in it and try again. |
+| Input ended before Enter, so nothing was changed. | Run the command again and answer in the terminal. |
+
+If a folder moved, check its new location. Run `workngn-runner allow APP <folder>` with the project's prefix and the top folder of the Git project.
+
+`status` shows the saved connection. It doesn't ask the server. If `run` loses the connection, it keeps trying. If `disconnect` can't reach the server, check "Computers" in the workspace and disconnect the computer there if it's still listed.
+
+For scripts: answers go to standard output and problems to standard error. The runner returns 0 for success, 1 for a failed command and 2 for wrong use.
+
 ## Kimi, in a later version
 
 **Agents can't work with Kimi yet.** No version of the runner can start it, and the commands below don't work today. `workngn-runner check` may say that it found Kimi on your computer, and that is all. Once a version can start it, it goes like this:

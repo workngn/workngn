@@ -64,6 +64,9 @@ func (r *Runner) Rules(ctx context.Context, prefix string, change bool) error {
 	}
 	mine := list[at]
 	if err := r.stillThere(mine.Folder); err != nil {
+		if r.app == nil {
+			return folderAdvice(mine, err)
+		}
 		return err
 	}
 	if r.app != nil {
@@ -96,7 +99,7 @@ func (r *Runner) Rules(ctx context.Context, prefix string, change bool) error {
 	r.say("\n%s\n", chosen.risks())
 	if !w.isYes(ctx, "Save these rules?") {
 		r.say("\n")
-		return errors.New("nothing was changed")
+		return w.cancelled(errors.New("nothing was changed"))
 	}
 	if err := r.saveRules(ctx, *computer, mine, chosen); err != nil {
 		return err
@@ -300,7 +303,7 @@ func (r *Runner) chooseRules(ctx context.Context, w *window, project string, now
 		for try := 1; ; try++ {
 			typed, ok := w.answer(ctx, "\n"+one.question, "\n> ")
 			if !ok {
-				return now, errors.New("nothing was changed")
+				return now, w.cancelled(errors.New("nothing was changed"))
 			}
 			chosen := now
 			switch typed = strings.TrimSpace(typed); typed {
@@ -316,9 +319,9 @@ func (r *Runner) chooseRules(ctx context.Context, w *window, project string, now
 				break
 			}
 			if try == 3 {
-				return now, fmt.Errorf("%w. Nothing was changed", err)
+				return now, fmt.Errorf("%w. Run the command again to correct the rule", err)
 			}
-			r.say("%s\n", Sentence(err))
+			r.warn("%s\n", Sentence(err))
 		}
 	}
 	type choice struct {
@@ -351,7 +354,7 @@ func (r *Runner) chooseYes(ctx context.Context, w *window, question string, is *
 	for try := 1; ; try++ {
 		typed, ok := w.answer(ctx, "\n"+question, "\n> ")
 		if !ok {
-			return errors.New("nothing was changed")
+			return w.cancelled(errors.New("nothing was changed"))
 		}
 		switch strings.ToLower(strings.TrimSpace(typed)) {
 		case "":
@@ -364,9 +367,9 @@ func (r *Runner) chooseYes(ctx context.Context, w *window, question string, is *
 			return nil
 		}
 		if try == 3 {
-			return errors.New("that was neither yes nor no. Nothing was changed")
+			return errors.New("that was neither yes nor no. Run the command again and type yes or no")
 		}
-		r.say("Type yes or no.\n")
+		r.warn("Type yes or no.\n")
 	}
 }
 
@@ -407,7 +410,7 @@ func (r *Runner) readable(folders []string, project string) []string {
 			err = errors.New("it leads somewhere else now")
 		}
 		if err != nil {
-			r.say("The agent can't read %s: %v.\n", folder, err)
+			r.warn("The agent can't read %s: %v. Check the path and the project rules.\n", folder, err)
 		}
 		return err != nil
 	})
