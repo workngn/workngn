@@ -114,7 +114,8 @@
   width: 100%;
   border-bottom: var(--w-border-width) solid var(--w-border);
 }
-.changes :is(.changes-file, .changes-decide, button, summary, input, textarea) {
+.changes
+  :is(.changes-file, .changes-decide, h2, button, summary, input, textarea) {
   scroll-margin-top: var(--progress-height);
 }
 .changes .changes-lines :is(button, textarea) {

@@ -455,3 +455,9 @@ export const placeOfRun = (
 ) => `${ticketPath(run.projectId, run.ticketId)}#${runAnchor(run.number)}`;
 
 export const runAnchor = (number: number) => `run-${number}`;
+
+/** Where the comments on a result are, on the page with its changes. "address" is the ticket's. */
+export const placeOfComments = (address: string, run: number) =>
+  `${address}/changes/${run}#${commentsAnchor}`;
+
+export const commentsAnchor = "comments";

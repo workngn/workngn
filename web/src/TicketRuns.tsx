@@ -44,6 +44,7 @@ import {
   canWake,
   leftBehind,
   oldRunWords,
+  placeOfComments,
   runAnchor,
   runWords,
   sentWords,
@@ -488,7 +489,7 @@ function LateMessage(props: {
         <>
           It's a comment on the result now.{" "}
           {hasPage && (
-            <Link to={`${address}/changes/${run.number}`}>
+            <Link to={placeOfComments(address, run.number)}>
               See the comments
             </Link>
           )}
