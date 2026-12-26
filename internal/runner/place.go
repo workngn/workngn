@@ -63,9 +63,14 @@ func (r *Runner) look(path string) (place, error) {
 	return place{Path: real, Number: number(info), Git: number(git)}, nil
 }
 
-// tooMuch refuses a folder that holds the home folder, or that holds or lies in our own settings.
+// tooMuch refuses a folder that holds the temporary or home folder, or that holds or lies in our own settings.
 // Whoever could write there could approve more folders.
 func (r *Runner) tooMuch(folder string) error {
+	if inside, err := holds(folder, os.TempDir()); err != nil {
+		return err
+	} else if inside {
+		return errors.New("this folder includes the system folder for temporary files, where the runner keeps its connection to workspace tools. Choose a project folder that doesn't contain it")
+	}
 	if r.home == "" || r.store.folder == "" {
 		return errors.New("can't find your home folder, so no folder can be checked")
 	}

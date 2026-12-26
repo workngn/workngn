@@ -281,3 +281,41 @@ func TestTheDeskGoesOnAfterAFailure(t *testing.T) {
 		t.Errorf("it spoke %d times", len(said))
 	}
 }
+
+func TestOversizedRequest(t *testing.T) {
+	long := strings.Repeat("x", 20<<20)
+	for _, test := range []struct {
+		start, id string
+	}{
+		{`{"jsonrpc":"2.0","id":42,`, "42"},
+		{`{"id":"one",`, `"one"`},
+		{`{`, "null"},
+	} {
+		input := test.start + `"method":"tools/call","params":{"id":99,"text":"` + long + `"}}
+{"id":2,"method":"ping"}
+`
+		var out strings.Builder
+		conn := struct {
+			io.Reader
+			io.Writer
+		}{strings.NewReader(input), &out}
+		new(Desk).serve(t.Context(), conn)
+		replies := json.NewDecoder(strings.NewReader(out.String()))
+		var reply struct {
+			ID    json.RawMessage
+			Error struct{ Message string }
+		}
+		if err := replies.Decode(&reply); err != nil || string(reply.ID) != test.id || !strings.Contains(reply.Error.Message, "too long") {
+			t.Errorf("want a size error for %s, got %s", test.id, out.String())
+		}
+		var ping call
+		err := replies.Decode(&ping)
+		if test.id == "null" {
+			if err != io.EOF {
+				t.Error("kept reading after an unknown request ID")
+			}
+		} else if err != nil || string(ping.ID) != "2" {
+			t.Error("lost the next request")
+		}
+	}
+}

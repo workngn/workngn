@@ -55,21 +55,36 @@ func ReadLine(from *bufio.Reader) (line []byte, tooLong bool, err error) {
 }
 
 func readLine(from *bufio.Reader, most int) (line []byte, tooLong bool, err error) {
+	line, tooLong, err = readPrefix(from, most)
+	if tooLong {
+		line = nil
+	}
+	return line, tooLong, err
+}
+
+// ReadLinePrefix keeps the start of an oversized line so a server can find the request ID.
+// It still reads through the end of the line.
+func ReadLinePrefix(from *bufio.Reader) (line []byte, tooLong bool, err error) {
+	return readPrefix(from, mostLine)
+}
+
+func readPrefix(from *bufio.Reader, most int) (line []byte, tooLong bool, err error) {
 	for {
 		part, err := from.ReadSlice('\n')
 		if len(line)+len(part) > most {
-			line, tooLong = nil, true
+			part, tooLong = part[:most-len(line)], true
 		}
-		if !tooLong {
-			line = append(line, part...)
-		}
+		line = append(line, part...)
 		if err == bufio.ErrBufferFull {
 			continue
 		}
 		if err != nil && (len(line) == 0 && !tooLong || err != io.EOF) {
 			return nil, false, err
 		}
-		return []byte(strings.TrimSpace(string(line))), tooLong, nil
+		if tooLong {
+			return line, true, nil
+		}
+		return []byte(strings.TrimSpace(string(line))), false, nil
 	}
 }
 
