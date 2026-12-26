@@ -461,6 +461,24 @@ test("all three search fields count the last emoji once", async ({ open }) => {
   await expect(jump.getByRole("combobox")).toHaveValue(full);
 });
 
+test("wide digits and a nonbreaking hyphen find messages and tickets", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await ana.say("Please check PAY-1 today.");
+  await ana.hasSentAll();
+  await startProject(ana);
+  await title(ana).fill("Check the invoice");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Check the invoice")).toBeVisible();
+
+  const search = searchOf(ana);
+  await search.find("PAY‑１");
+  await expect(search.tickets.first()).toContainText("Check the invoice");
+  await expect(search.result("Please check PAY-1 today.")).toHaveCount(1);
+  await expect(search.words).toHaveValue("PAY‑１");
+});
+
 test("Search and Jump to explain signs and find quoted names and numbers", async ({
   open,
 }) => {
