@@ -6,6 +6,8 @@ export function ticketOrder(rows: { id: string }[], row: string) {
 }
 
 export type TicketOrder = ReturnType<typeof ticketOrder> & {
+  projects?: Record<string, string>; // My work spans projects
+  read?: string; // the ticket that is open, which stays open even if it leaves My work
   column?: Status;
   search?: string;
   older?: boolean;
@@ -23,4 +25,15 @@ export function step(order: TicketOrder, direction: 1 | -1, missing = false) {
     : order.index + direction;
   const row = ids[index];
   return row ? { ...order, ids, row, index } : undefined;
+}
+
+export function workOrder(
+  rows: { id: string; projectId: string }[],
+  row: string,
+): TicketOrder {
+  return {
+    ...ticketOrder(rows, row),
+    read: row,
+    projects: Object.fromEntries(rows.map((one) => [one.id, one.projectId])),
+  };
 }

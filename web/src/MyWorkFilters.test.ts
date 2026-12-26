@@ -1,0 +1,112 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { MemoryRouter } from "react-router";
+import { expect, test, vi } from "vitest";
+import type { Live } from "./live";
+import { MyWorkRoute } from "./MyWorkPage";
+import type { Members } from "./members";
+import type { Project } from "./projects";
+import { step, workOrder } from "./ticketOrder";
+import type { Tickets } from "./tickets";
+
+const projects = ["PAY", "CAT", "EMPTY"].map(
+  (id) => ({ id, name: id, prefix: id }) as Project,
+);
+const tickets = Array.from({ length: 8 }, (_, i) => ({
+  id: String(i),
+  projectId: i ? "CAT" : "PAY",
+  number: i + 1,
+  title: i ? "Other" : "Café",
+  status: i ? "todo" : "backlog",
+  priority: i ? "low" : "urgent",
+}));
+const runs = [
+  {
+    ticket: { ...tickets[0], id: "run", number: 12 },
+    number: 1,
+    question: "Ready?",
+  },
+];
+const api = { mine: () => {}, myRuns: () => {} } as unknown as Tickets;
+const waiting = vi.fn(() => runs);
+const keep = vi.fn();
+vi.mock("./useListPlace", () => ({
+  useSavedList: () => [null, keep],
+  useReturnToRow: () => {},
+}));
+vi.mock("./useAnswer", () => ({
+  useAnswer: (ask: unknown) => [
+    ask === api.mine ? { ok: true, tickets } : { ok: true, runs: waiting() },
+  ],
+}));
+function page(query: string) {
+  return renderToStaticMarkup(
+    createElement(
+      MemoryRouter,
+      { initialEntries: [`/my-work${query}`] },
+      createElement(MyWorkRoute, {
+        base: "/w/1",
+        members: {} as Members,
+        inside: vi.fn(),
+        channels: [],
+        accountId: "me",
+        workspaceId: "1",
+        live: {} as Live,
+        api,
+        projects: { ok: true, projects },
+      }),
+    ),
+  );
+}
+test("eight tickets stay visible even if the address has an old filter", () => {
+  waiting.mockReturnValueOnce([]);
+  const html = page("?q=missing");
+  expect(html).not.toContain("Find a ticket");
+  expect(html).not.toContain("Clear filters");
+  expect(html).toContain("Todo (7)");
+  expect(html).toContain("Backlog (1)");
+});
+test("My work counts waiting runs with tickets and filters both by project, priority and folded text", () => {
+  const html = page("?q=CAFE&project=PAY&priority=urgent");
+  expect(html).toContain("Find a ticket");
+  expect(html).toContain("PAY (2)");
+  expect(html).toContain("CAT (7)");
+  expect(html).not.toContain("EMPTY");
+  expect(html).toContain("Backlog (1)");
+  expect(html).toContain("Ready?");
+  expect(html).toContain("Change PAY-1");
+  expect(html).not.toContain("Change PAY-12");
+  expect(html).not.toContain("Other");
+  expect(page("?q=pay-12")).not.toContain("Backlog");
+  expect(page("?project=CAT")).not.toContain("Ready?");
+  expect(page("?priority=low")).toContain("Todo (7)");
+  expect(page("?priority=low")).not.toContain("Ready?");
+  expect(page("?q=missing")).toContain("Clear filters");
+});
+test("My work saves only the filtered tickets, in group order across projects", () => {
+  page("");
+  const work = keep.mock.lastCall?.[0].work;
+  if (!work) throw new Error("Missing ticket order");
+  expect(work.map((one: { id: string }) => one.id)).toEqual([
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "0",
+  ]);
+  page("?q=CAFE");
+  expect(keep.mock.lastCall?.[0].work).toEqual([tickets[0]]);
+  const order = workOrder(work.slice(-3), "6");
+  const middle = step(order, 1);
+  if (!middle) throw new Error("Missing second ticket");
+  const last = step(middle, 1, true);
+  if (!last) throw new Error("Missing last ticket");
+  expect(last.projects?.[last.row]).toBe("PAY");
+  const first = step(last, -1);
+  if (!first) throw new Error("Missing first ticket");
+  expect(first.projects?.[first.row]).toBe("CAT");
+  expect(first.ids).toEqual(["6", "0"]);
+});

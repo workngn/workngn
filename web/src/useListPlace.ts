@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router";
 import { focusOn } from "./focus";
 import type { InboxOrder } from "./inboxOrder";
 import { type Owner, remembered } from "./remembered";
-import { type TicketOrder, ticketOrder } from "./ticketOrder";
+import { type TicketOrder, ticketOrder, workOrder } from "./ticketOrder";
 
 type Depth = {
   skills?: { search: string; recent: boolean; showArchived: boolean };
@@ -28,6 +28,7 @@ type Place = Depth & {
   limit?: number;
   older?: boolean;
 };
+type List = Depth | ProjectList | { work: { id: string; projectId: string }[] };
 type ProjectList = {
   rows: { id: string }[];
   limit: number;
@@ -49,7 +50,11 @@ export function useReturnToRow(place: Place | null, ready?: boolean) {
       `[data-list-row="${CSS.escape(place.row)}"]`,
     );
     if (!row && ready && place.index !== undefined) {
-      const rows = document.querySelectorAll("main [data-list-row]");
+      const rows = document.querySelectorAll(
+        "projects" in place
+          ? 'main [data-list-row]:not([data-list-row^="run-"])'
+          : "main [data-list-row]",
+      );
       row = rows[Math.min(place.index, rows.length - 1)] ?? null;
     }
     const link =
@@ -89,7 +94,7 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
   }
 
   // Save this entry before the link pushes the next one.
-  const keep = (depth: Depth | ProjectList) => (event: MouseEvent) => {
+  const keep = (depth: List) => (event: MouseEvent) => {
     if (
       event.button !== 0 ||
       event.ctrlKey ||
@@ -103,6 +108,15 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
     const item = link?.closest<HTMLElement>("[data-list-row]");
     const row = item?.dataset.listRow;
     if (!link || !item || !row) return;
+    if ("work" in depth && !row.startsWith("run-")) {
+      const ticketList = save({
+        ...workOrder(depth.work, row),
+        search: location.search,
+      });
+      event.preventDefault();
+      navigate(link.pathname, { state: { ticketList } });
+      return;
+    }
     const saved =
       "rows" in depth
         ? ({
@@ -112,7 +126,7 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
             search: location.search,
           } satisfies TicketOrder)
         : {
-            ...depth,
+            ...("work" in depth ? {} : depth),
             row,
             index: [
               ...event.currentTarget.querySelectorAll("[data-list-row]"),

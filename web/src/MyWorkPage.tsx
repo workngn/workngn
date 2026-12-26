@@ -1,16 +1,36 @@
-import { useEffect } from "react";
-import { Link } from "react-router";
-import { Card, EmptyState, ListRow, Priority, RunState, Scene } from "./design";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { Link, useLocation, useSearchParams } from "react-router";
+import { putTicket } from "./board";
+import type { Channel } from "./channels";
+import {
+  Button,
+  Card,
+  ChoiceField,
+  EmptyState,
+  forSearch,
+  ListRow,
+  Priority,
+  RunState,
+  Scene,
+} from "./design";
+import { focusOn } from "./focus";
+import { ListFilters } from "./ListFilters";
 import type { Live } from "./live";
+import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
-import type { ProjectList } from "./projects";
+import type { ChannelPeopleApi } from "./people";
+import type { Project, ProjectList } from "./projects";
 import { RowLink } from "./RowLink";
 import type { Owner } from "./remembered";
 import { runAnchor } from "./runWords";
 import { showHidden } from "./showHidden";
+import { useAssignees } from "./TicketMore";
 import { addressOf, isProblem, nameOf, StatusLabel } from "./TicketPages";
+import { TicketRowEditor } from "./TicketRowEditor";
+import { readFilter } from "./ticketFilter";
 import type { MyRunList, Status, Ticket, TicketList, Tickets } from "./tickets";
-import { titleOf } from "./ticketWords";
+import { priorityWords, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useRowFocus } from "./useRowFocus";
@@ -33,9 +53,36 @@ const groups: { name: string; statuses: Status[] }[] = [
   { name: "Backlog", statuses: ["backlog"] },
 ];
 
-export function MyWorkRoute(props: Props & Owner) {
+type Editing = {
+  members: Members;
+  inside: ChannelPeopleApi["list"];
+  channels: Channel[];
+};
+export function MyWorkRoute(props: Props & Owner & Editing) {
+  const [params, setParams] = useSearchParams();
+  const { key } = useLocation();
+  // Keep typing responsive while the router replaces the address.
+  const [typed, setTyped] = useState<{
+    key: string;
+    params: URLSearchParams;
+  }>();
+  function change(params: URLSearchParams) {
+    setTyped({ key, params });
+    setParams(params, { replace: true });
+  }
   const [place, keep] = useSavedList(props);
-  return <MyWorkPage {...props} place={place} keep={keep({})} />;
+  return (
+    <MyWorkPage
+      {...props}
+      place={place}
+      controls={{
+        ...props,
+        params: typed?.key === key ? typed.params : params,
+        change,
+        keep,
+      }}
+    />
+  );
 }
 
 /** The agents' runs that wait for this person, and the open tickets that are assigned to them, in every project. */
@@ -44,21 +91,34 @@ export function MyWorkPage({
   projects,
   api,
   live,
-  keep,
+  controls,
   place,
 }: Props & {
-  keep?: React.MouseEventHandler;
+  controls?: Editing &
+    Owner & {
+      params: URLSearchParams;
+      change: (params: URLSearchParams) => void;
+      keep: ReturnType<typeof useSavedList>[1];
+    };
   place?: ReturnType<typeof useSavedList>[0];
 }) {
-  const [result, , reload] = useAnswer<TicketList>(api.mine, isProblem);
+  const [result, setResult, reload] = useAnswer<TicketList>(
+    api.mine,
+    isProblem,
+  );
   const [waiting, , reloadWaiting] = useAnswer<MyRunList>(api.myRuns, noRuns);
   useEffect(
     () =>
       live.subscribe((news) => {
         if (
-          ["tickets", "channels", "agents", "members", "reload"].includes(
-            news.kind,
-          )
+          [
+            "tickets",
+            "projects",
+            "channels",
+            "agents",
+            "members",
+            "reload",
+          ].includes(news.kind)
         ) {
           reload();
           reloadWaiting();
@@ -66,10 +126,54 @@ export function MyWorkPage({
       }),
     [live, reload, reloadWaiting],
   );
-  useReturnToRow(place ?? null, !!result && !!waiting);
-  const tickets = result?.ok ? result.tickets : [];
-  const runs = waiting?.ok ? waiting.runs : [];
-  const waits = [
+  useReturnToRow(place ?? null, !!result && !!waiting && !!projects);
+  const all = result?.ok ? result.tickets : [];
+  const waitingRuns = waiting?.ok ? waiting.runs : [];
+  const byProject = new Map(
+    projects?.ok ? projects.projects.map((one) => [one.id, one]) : [],
+  );
+  const counts = new Map<string, number>();
+  for (const { projectId } of [...all, ...waitingRuns.map((run) => run.ticket)])
+    counts.set(projectId, (counts.get(projectId) ?? 0) + 1);
+  const filters = all.length + waitingRuns.length > 8;
+  const params = filters && controls ? controls.params : new URLSearchParams();
+  const q = params.get("q") ?? "";
+  const project = params.get("project") ?? "";
+  const { priority } = readFilter(params);
+  const field = useRef<HTMLInputElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const wanted = forSearch(q.trim());
+  function matches(ticket: Ticket) {
+    const owner = byProject.get(ticket.projectId);
+    return (
+      (!project || project === ticket.projectId) &&
+      (!priority || priority === ticket.priority) &&
+      (!wanted ||
+        forSearch(ticket.title).includes(wanted) ||
+        forSearch(
+          owner ? nameOf(owner, ticket) : String(ticket.number),
+        ).includes(wanted))
+    );
+  }
+  const tickets = all.filter(matches);
+  const runs = waitingRuns.filter((run) => matches(run.ticket));
+  const count = tickets.length + runs.length;
+  const filtered = !!(q || project || priority);
+  function change(text: string, id: string, level: string) {
+    setOpen(undefined);
+    setNotice(null);
+    const next = new URLSearchParams(params);
+    for (const [key, value] of Object.entries({
+      q: text,
+      project: id,
+      priority: level,
+    })) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    controls?.change(next);
+  }
+  const currentWaits = [
     {
       name: "Waiting for your answer",
       runs: runs.filter((run) => run.question !== undefined),
@@ -81,10 +185,118 @@ export function MyWorkPage({
       words: "Finished by",
     },
   ];
-  const sections = groups.map(({ name, statuses }) => ({
+  const currentSections = groups.map(({ name, statuses }) => ({
     name,
     own: tickets.filter((one) => statuses.includes(one.status)),
   }));
+
+  // Freeze the order, but keep the values in the fields live.
+  const [open, setOpen] = useState<{
+    ticket: Ticket;
+    sections: typeof currentSections;
+    waits: typeof currentWaits;
+    filters: boolean;
+  }>();
+  const [notice, setNotice] = useState<React.ReactNode>(null);
+  const latest = new Map(all.map((one) => [one.id, one]));
+  // A reassignment or a closing removes the ticket from mine. Ask for its
+  // new fields while the editor is still open, unless access was lost.
+  const missingId =
+    open && !latest.has(open.ticket.id) ? open.ticket.id : undefined;
+  useEffect(() => {
+    if (!missingId) return;
+    let left = false;
+    api.get(missingId).then((reply) => {
+      if (left) return;
+      if (reply.ok)
+        setOpen((old) =>
+          old?.ticket.id === missingId &&
+          old.ticket.version < reply.ticket.version
+            ? { ...old, ticket: reply.ticket }
+            : old,
+        );
+      else if (reply.missing) setOpen(undefined);
+    });
+    return () => {
+      left = true;
+    };
+  }, [missingId, api]);
+  const sections = open?.sections ?? currentSections;
+  const waits = open?.waits ?? currentWaits;
+  const order = sections.flatMap((section) => section.own);
+  const ordered = currentSections.flatMap((section) => section.own);
+  const visible = new Map(ordered.map((one) => [one.id, one]));
+  function show(ticket: Ticket) {
+    setResult((old) =>
+      old?.ok
+        ? {
+            ...old,
+            tickets: putTicket(old.tickets, ticket).filter(
+              (one) =>
+                one.id !== ticket.id ||
+                (one.status !== "done" &&
+                  one.status !== "cancelled" &&
+                  one.assignee?.id === controls?.accountId),
+            ),
+          }
+        : old,
+    );
+    setOpen((old) =>
+      old?.ticket.id === ticket.id && old.ticket.version < ticket.version
+        ? { ...old, ticket }
+        : old,
+    );
+    reload();
+  }
+  function toggle(ticket: Ticket) {
+    const closing = open?.ticket.id === ticket.id;
+    const previous = open?.sections
+      .flatMap((group) => group.own)
+      .find((one) => one.id === open.ticket.id);
+    let news: React.ReactNode = null;
+    if (previous) {
+      const now = latest.get(previous.id);
+      const owner = byProject.get(previous.projectId);
+      const name = owner ? nameOf(owner, previous) : String(previous.number);
+      if (!now)
+        news = (
+          <>
+            <Link to={addressOf(base, previous)}>{name}</Link> is no longer in
+            My work.
+          </>
+        );
+      else if (!matches(now)) news = `${name} no longer fits the filters.`;
+      else if (previous.status !== now.status)
+        news = `${name} is ${statusWords[now.status].toLowerCase()} now.`;
+    }
+    const target = visible.get(ticket.id);
+    const index = order.findIndex((one) => one.id === ticket.id);
+    const neighbor =
+      order.slice(index + 1).find((one) => visible.has(one.id)) ??
+      ordered.at(-1);
+    const editing = !closing && target;
+    flushSync(() => {
+      setNotice(news);
+      setOpen(
+        editing
+          ? {
+              ticket: editing,
+              sections: currentSections,
+              waits: currentWaits,
+              filters,
+            }
+          : undefined,
+      );
+    });
+    const row = list.current?.querySelector<HTMLElement>(
+      `[data-list-row="${CSS.escape((target ?? neighbor)?.id ?? "")}"]`,
+    );
+    const focus =
+      row?.querySelector<HTMLElement>(editing ? "select" : "button") ??
+      list.current?.querySelector<HTMLElement>("[data-list-row] a");
+    if (focus) focus.focus();
+    else focusOn(heading.current);
+  }
   const { heading, rowRef } = useRowFocus(
     [
       ...waits.flatMap(({ runs }) =>
@@ -95,9 +307,69 @@ export function MyWorkPage({
     (row) => row.querySelector("a")?.focus(),
   );
   return (
-    <div className="projects" onClickCapture={keep}>
+    <div
+      className="projects my-work"
+      ref={list}
+      onClickCapture={controls?.keep({ work: order })}
+    >
       <title>My work – Workngn</title>
       <h1 ref={heading}>My work</h1>
+      {(open?.filters ?? filters) && (
+        <ListFilters
+          field={field}
+          label="Find a ticket"
+          search={q}
+          choiceLabel="Project"
+          choice={project}
+          onChange={(text, id) => change(text, id, priority)}
+          extraValue={priority}
+          extra={
+            <ChoiceField
+              label="Priority"
+              value={priority}
+              onChange={(event) => change(q, project, event.target.value)}
+            >
+              <option value="">All priorities</option>
+              {Object.entries(priorityWords).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </ChoiceField>
+          }
+          result={
+            !filtered
+              ? `${count} tickets`
+              : count
+                ? `${count} of ${all.length + waitingRuns.length} tickets`
+                : "No tickets found."
+          }
+        >
+          <option value="">All projects</option>
+          {[...byProject.values()]
+            .filter((one) => counts.has(one.id))
+            .map((one) => (
+              <option key={one.id} value={one.id}>
+                {one.name} ({counts.get(one.id)})
+              </option>
+            ))}
+        </ListFilters>
+      )}
+      {filtered && (
+        <Button
+          kind="quiet"
+          onClick={() => {
+            change("", "", "");
+            if (field.current) field.current.focus();
+            else focusOn(heading.current);
+          }}
+        >
+          Clear filters
+        </Button>
+      )}
+      <div className="work-notice" role="status">
+        {notice}
+      </div>
       {(!result || !waiting) && <Loading />}
       {result && !result.ok && (
         <CantShow
@@ -115,7 +387,7 @@ export function MyWorkPage({
           message={waiting.message}
         />
       )}
-      {result?.ok && waiting?.ok && !tickets.length && !runs.length && (
+      {result?.ok && waiting?.ok && !count && !open && !filtered && (
         <EmptyState
           align="left"
           level={2}
@@ -167,22 +439,50 @@ export function MyWorkPage({
         return (
           own.length > 0 && (
             <section key={name}>
-              <h2>{name}</h2>
+              <h2>
+                {name} ({own.length})
+              </h2>
               <Card>
                 <ul>
-                  {own.map((ticket) => (
-                    <li
-                      key={ticket.id}
-                      data-list-row={ticket.id}
-                      ref={rowRef(ticket.id)}
-                    >
-                      <TicketRow
-                        base={base}
-                        ticket={ticket}
-                        projects={projects}
-                      />
-                    </li>
-                  ))}
+                  {own.map((original) => {
+                    const ticket =
+                      latest.get(original.id) ??
+                      (original.id === open?.ticket.id
+                        ? open.ticket
+                        : original);
+                    const project = byProject.get(ticket.projectId);
+                    return (
+                      <li
+                        key={ticket.id}
+                        data-list-row={ticket.id}
+                        ref={rowRef(ticket.id)}
+                      >
+                        {project && controls ? (
+                          <WorkTicket
+                            {...{
+                              base,
+                              ticket,
+                              projects,
+                              project,
+                              api,
+                              live,
+                              show,
+                              reload,
+                              controls,
+                            }}
+                            open={open?.ticket.id === ticket.id}
+                            toggle={() => toggle(ticket)}
+                          />
+                        ) : (
+                          <TicketRow
+                            base={base}
+                            ticket={ticket}
+                            projects={projects}
+                          />
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </Card>
             </section>
@@ -210,7 +510,7 @@ function TicketRow({ base, ticket, projects, waits }: RowProps) {
       link={RowLink}
       end={
         <>
-          <Priority level={ticket.priority} />
+          {ticket.priority !== "none" && <Priority level={ticket.priority} />}
           {waits?.question && <RunState state="needs-you" />}
           {!waits && <StatusLabel status={ticket.status} />}
         </>
@@ -227,5 +527,51 @@ function TicketRow({ base, ticket, projects, waits }: RowProps) {
         {waits && <span className="ticket-by">{waits.words}</span>}
       </span>
     </ListRow>
+  );
+}
+
+function WorkTicket({
+  base,
+  ticket,
+  projects,
+  project,
+  api,
+  live,
+  show,
+  reload,
+  controls,
+  open,
+  toggle,
+}: Props & {
+  ticket: Ticket;
+  project: Project;
+  show: (ticket: Ticket) => void;
+  reload: () => void;
+  controls: Editing;
+  open: boolean;
+  toggle: () => void;
+}) {
+  const home = controls.channels.find(
+    (one) => one.id === project.homeChannelId,
+  );
+  const assignees = useAssignees(
+    controls.members,
+    controls.inside,
+    project.homeChannelId,
+    home?.private,
+  );
+  const name = nameOf(project, ticket);
+  return (
+    <TicketRowEditor
+      myWork
+      {...{ ticket, name, api, live, show, reload, assignees, open, toggle }}
+      agentLink={
+        <Link to={addressOf(base, ticket)}>
+          Open {name} to change the status or assignee
+        </Link>
+      }
+    >
+      <TicketRow base={base} ticket={ticket} projects={projects} />
+    </TicketRowEditor>
   );
 }

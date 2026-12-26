@@ -716,6 +716,9 @@ export function WorkspaceArea(props: Props) {
         path="my-work"
         element={
           <MyWorkRoute
+            members={members}
+            inside={people.list}
+            channels={channels}
             accountId={accountId}
             workspaceId={workspace.id}
             base={base}

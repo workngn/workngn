@@ -16,6 +16,8 @@ export function ListFilters(props: {
   onChange: (search: string, choice: string) => void;
   children: ReactNode;
   result: string;
+  extra?: ReactNode;
+  extraValue?: string;
 }) {
   const {
     field,
@@ -33,7 +35,7 @@ export function ListFilters(props: {
     setAnnounced("");
     const timer = window.setTimeout(() => setAnnounced(result), 350);
     return () => window.clearTimeout(timer);
-  }, [result, search, choice]);
+  }, [result, search, choice, props.extraValue]);
   return (
     <>
       <div className="channel-filters">
@@ -52,6 +54,7 @@ export function ListFilters(props: {
         >
           {children}
         </ChoiceField>
+        {props.extra}
       </div>
       <div role="status" className="quiet channel-count">
         {announced === result && result}

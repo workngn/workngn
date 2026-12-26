@@ -55,6 +55,7 @@ import { agentNotes, personNotes } from "./whoToName";
 type Send = (changes: TicketChanges) => Promise<TicketResult>;
 /** Gets the ticket as it is now, and shows it. */
 type Latest = {
+  retryRefused?: boolean;
   get: () => Promise<TicketResult>;
   show: (ticket: Ticket) => void;
 };
@@ -131,12 +132,14 @@ function Choice(props: {
       if (!result || result.ok) result = await props.save(wanted.value);
       if (!result.ok && !next.current && known.current === before) {
         if (result.unreachable) setRetry(wanted);
-        else
+        else {
+          if (props.latest.retryRefused) setRetry(wanted);
           setProblem(
             props.inList
               ? `${wanted.word} wasn't saved. ${result.message}`
               : result.message,
           );
+        }
       }
     }
     busy.current = false;
@@ -165,7 +168,7 @@ function Choice(props: {
           })
         }
         problem={
-          retry
+          retry && !problem
             ? `${retry.word} wasn't saved. The server can't be reached.`
             : problem
         }
