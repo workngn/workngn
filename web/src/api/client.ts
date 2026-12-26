@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { requestReload } from "../versionNotice";
 import type { paths } from "./schema.gen";
 
 // A failed fetch can reveal a lost connection before the browser notices: "lost". Every answer says "answered".
@@ -32,6 +33,7 @@ export function connect(
     },
     onResponse({ response }) {
       connection.dispatchEvent(new Event("answered"));
+      if (response.headers.get("Workbench-Reload") === "1") requestReload();
       if (response.status === 401) onSignedOut();
     },
   });
@@ -69,6 +71,11 @@ export function sendFile(
       };
       request.onload = () => {
         clearTimeout(timer);
+        if (
+          request.status === 404 &&
+          request.getResponseHeader("Workbench-Reload") === "1"
+        )
+          requestReload();
         if (request.status === 401) onSignedOut();
         resolve({ status: request.status, body: parsed(request.responseText) });
       };

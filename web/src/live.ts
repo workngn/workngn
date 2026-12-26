@@ -26,6 +26,7 @@ export type Live = ReturnType<typeof createLive>;
 
 const signedOut = 4401; // the server's codes for ending a connection
 const noAccess = 4404;
+const serverStops = 1001;
 
 const longestPause = 10_000; // milliseconds between two attempts
 const readyLimit = 15_000; // for a new connection to start
@@ -72,7 +73,7 @@ export function createLive(
   function listenFor(limit: number) {
     heard = Date.now();
     clearTimeout(silence);
-    silence = setTimeout(lose, limit);
+    silence = setTimeout(() => lose(), limit);
   }
 
   function open() {
@@ -96,7 +97,7 @@ export function createLive(
         return;
       }
       const refused = !ready || event.code === noAccess;
-      lose();
+      lose(event.code);
       // Browsers don't say why a connection never opened. An ordinary request will.
       if (refused) tell({ kind: "refused" });
     };
@@ -111,14 +112,19 @@ export function createLive(
     socket = undefined;
   }
 
-  function lose() {
+  function lose(code?: number) {
     connection.dispatchEvent(new Event("lost"));
     drop();
     lateTimer ??= setTimeout(() => setLate(true), lateAfter);
-    // Half of the pause is random, so that not every page comes back at the same moment.
+    // Half of the pause is random, so that not every page comes back at the same moment. A server that
+    // stops ends all connections at once, so then the first attempts are spread over two seconds.
     const pause = Math.min(1000 * 2 ** failures, longestPause);
+    const wait =
+      code === serverStops
+        ? 1000 + 2000 * Math.random()
+        : pause * (0.5 + Math.random() / 2);
     failures++;
-    retry = setTimeout(open, pause * (0.5 + Math.random() / 2));
+    retry = setTimeout(open, wait);
   }
 
   function stop() {

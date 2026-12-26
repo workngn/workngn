@@ -329,3 +329,20 @@ test("an unreadable message asks the open channel to load again", () => {
   expect(missed).toHaveBeenCalledWith("c");
   stop();
 });
+
+test("fifty pages spread their return when the server stops for an update", () => {
+  const pages = Array.from({ length: 50 }, () => setup());
+  for (const [i, socket] of [...FakeSocket.all].entries()) {
+    socket.say({ kind: "ready", number: 7 });
+    vi.mocked(Math.random).mockReturnValue(i / pages.length);
+    socket.onclose?.({ code: 1001 });
+  }
+  const back = [1500, 500, 500, 500].map((time) => {
+    const before = FakeSocket.all.length;
+    vi.advanceTimersByTime(time);
+    return FakeSocket.all.length - before;
+  });
+  expect(back.reduce((all, one) => all + one)).toBe(50);
+  expect(Math.max(...back)).toBeLessThan(15);
+  for (const page of pages) page.stop();
+});
