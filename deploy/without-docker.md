@@ -44,6 +44,13 @@ Now update the database and start. Do both again after every new version, always
 
 With systemd, the server starts by itself and has a user of its own, who can't sign in. This is for a Postgres on the same computer. Tried on 2026-12-26 on Ubuntu 24.04 (ARM, inside Docker).
 
+**Did you start it in a terminal before?** Its database and folder belong to you, so the server's own user can't use them. Stop it there, and give both another name first. Nothing is deleted, and the server begins empty. If you made no folder, leave out the second line:
+
+```bash
+sudo -u postgres psql -c 'ALTER DATABASE workngn RENAME TO workngn_tried'
+sudo mv /var/lib/workngn /var/lib/workngn-tried
+```
+
 1. Put the program in its place, and make the user, its folder and its database:
 
    ```bash
