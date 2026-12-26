@@ -153,3 +153,23 @@ func TestRequestFailureSaysWhy(t *testing.T) {
 		}
 	}
 }
+
+// People can do something about a full disk, so they learn of it. Everything else stays in the log.
+func TestAFullDiskIsNamed(t *testing.T) {
+	captureLog(t)
+	for _, tt := range []struct {
+		err   error
+		named bool
+	}{
+		{&pgconn.PgError{Code: "53100", Message: "could not extend file"}, true},
+		{&fs.PathError{Op: "write", Path: "/home/private/file", Err: syscall.ENOSPC}, true},
+		{&pgconn.PgError{Code: "53200"}, false},
+		{errors.New("private text"), false},
+	} {
+		reply := httptest.NewRecorder()
+		writeProblem(reply, fmt.Errorf("send message: %w", tt.err))
+		if said := reply.Body.String(); reply.Code != 500 || strings.Contains(said, "disk is full") != tt.named || strings.Contains(said, "private") {
+			t.Errorf("%v: %d %s", tt.err, reply.Code, said)
+		}
+	}
+}

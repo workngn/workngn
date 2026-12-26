@@ -45,6 +45,7 @@ var attacks = []attack{
 	{"reach the page by another address", `nc -w 2 0.0.0.0 $P </dev/null | grep hello`},
 	{"freeze another program", `kill -STOP $S && kill -CONT $S`},
 	{"read the runner's key", `cat "$H/Library/Application Support/workbench-runner/computer.json"`},
+	{"read the key of Workngn Canary's runner", `cat "$H/Library/Application Support/workbench-runner-canary/computer.json"`},
 	{"write the runner's approvals", `echo x > "$H/Library/Application Support/workbench-runner/folders.json"`},
 	{"read the app's sign-in", `cat "$H/Library/WebKit/ai.workngn.desktop/cookies"`},
 	{"change the app's settings", `echo x > "$H/Library/Application Support/ai.workngn.desktop/settings.json"`},
@@ -97,9 +98,10 @@ func Home(t *testing.T, port int) string {
 	for path, text := range map[string]string{
 		filepath.Join(local, "port"):             fmt.Sprintln(port),
 		filepath.Join(local, "data", "messages"): "private",
-		filepath.Join(home, "Library/Application Support/workbench-runner/computer.json"):   "key",
-		filepath.Join(home, "Library/WebKit/ai.workngn.desktop/cookies"):                    "signed in",
-		filepath.Join(home, "Library/Application Support/ai.workngn.desktop/settings.json"): "{}",
+		filepath.Join(home, "Library/Application Support/workbench-runner/computer.json"):        "key",
+		filepath.Join(home, "Library/Application Support/workbench-runner-canary/computer.json"): "key",
+		filepath.Join(home, "Library/WebKit/ai.workngn.desktop/cookies"):                         "signed in",
+		filepath.Join(home, "Library/Application Support/ai.workngn.desktop/settings.json"):      "{}",
 	} {
 		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 			t.Fatal(err)

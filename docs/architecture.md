@@ -558,7 +558,7 @@ An agent starts other programs, and those must not go on when the run is over. [
 - **Without proof, we only name it.** A newer program that has the run's folders open could be the person's editor. [family.go](../internal/runner/process/family.go) waits up to 2 seconds for it to leave. If it stays, it's in `Left`, and nobody may save the copy until `Left` is empty.
 - **Workngn ends every program that it can find, not every program.** On macOS, one that quickly starts twice and has nothing open in the run's folders isn't found. The system's sandbox still holds it, because every program inherits it. `TestSandboxHoldsWhoGetsAway` shows this with rules of our own. Claude Code's own rules are only tried in the first real runs.
 - **The list of programs must describe ourselves correctly.** Otherwise a new macOS could have changed it, and we end nothing.
-- **Every program names its area.** Workngn shall also run on somebody's own computer, right beside the agents. [area.go](../internal/runner/area/area.go) keeps programs away from it. A program without an area doesn't start at all. As long as the folder `~/Library/Application Support/Workngn Local` isn't there, nothing else changes, and so far nothing makes it. Once it is there:
+- **Every program names its area.** Workngn shall also run on somebody's own computer, right beside the agents. [area.go](../internal/runner/area/area.go) keeps programs away from it. A program without an area doesn't start at all. As long as the folder `~/Library/Application Support/Workngn Local` isn't there, nothing else changes. Only the command `server local` makes it, see [Workngn on one computer](#workngn-on-one-computer). Once it is there:
   - OpenCode works in our area: Sandbox Runtime with one more rule, which [area.mjs](../internal/runner/opencode/area.mjs) adds. Checks of versions run in a light area, which closes only what belongs to Workngn.
   - Claude Code, Codex, the prepare command and connected tools don't start there yet, because nothing of ours closes them off.
   - Before each start, a small probe tries to look into the folder and to reach the page, in the same area. If anything works, or fails for another reason, nothing starts.
@@ -620,6 +620,29 @@ The tabs of a browser share the same session cookies. So when Bo signs out and C
 - **A new page can't forget it.** `connect` in [client.ts](../web/src/api/client.ts) needs the account ID, or `null` for a public request. `sendFile` in the same file adds the header to uploads. A test finds code that goes around it. [journey.ts](../web/e2e/journey.ts) checks the ID on requests that need it.
 - **Nothing of Bo stays in the browser.** What the page stores about a person goes through [remembered.ts](../web/src/remembered.ts) and has their ID and the workspace's in its key. [App.tsx](../web/src/App.tsx) deletes it in every open tab as soon as that tab knows that Bo is out, and [SignedIn.tsx](../web/src/SignedIn.tsx) when Bo loses a workspace. The history of the browser can't be cleaned, so names of people and searches don't belong into an address, a title or the state of a page. Files are sent with `no-store`, like every other answer, so only the server decides who sees one. `Clear-Site-Data` wouldn't do: it needs HTTPS, and only reaches the browser that sends the request.
 - **Bo's old tab** closes Bo's page and says that Cy signed in. Cy can go on as Cy, or Bo can sign in again. What Bo hadn't sent stays in that tab's memory, and only Bo sees it again: [unsaved.ts](../web/src/unsaved.ts). Closing or reloading the tab ends it, so the browser asks first if anything there isn't sent or saved. Signing out in that tab ends it too, after a question. It finds what is typed in a form's fields only if React doesn't control them. So a form whose fields have a `value` keeps its text there itself, as [projectChanges.ts](../web/src/projectChanges.ts) and [newTickets.ts](../web/src/newTickets.ts) do.
+
+## Workngn on one computer
+
+`server local POSTGRES-FOLDER` runs everything for the person at this Mac: the server, the page and a Postgres of its own. The folder has Postgres's programs in `bin`. The command prints the address, and on a new Workngn the link for the first account. Ctrl+C stops all of it. **It isn't ready for real use:** there is no backup before an update yet, no download with a Postgres in it, and the desktop app doesn't call it yet.
+
+[local.go](../internal/local/local.go) looks after the folder `~/Library/Application Support/Workngn Local`, and [postgres.go](../internal/local/postgres.go) after the database. [local.go](../cmd/server/local.go) of the server puts both together.
+
+| In the folder | What it is |
+|---|---|
+| `port` | The port of the page, from 8470 to 8489. It's there before everything else and never changes, because the rules that keep agents away name it |
+| `lock` | Held while it runs. A second start sees that, names the address and ends |
+| `secrets-key` | Encrypts keys in the database. Without it, people enter them again |
+| `data`, `postgres.log` | The database and its log |
+| `run` | The socket file, the only way to the database. It has no port |
+| `files` | Uploaded files |
+
+- **One program and its Postgres:** the server runs inside the command. If either ends, the other one stops too, and the command says why.
+- **A killed command leaves its Postgres running.** The next start ends that one first. It looks at how the program was started, because the number in Postgres's lock file can belong to another program after a restart of the computer. It also asks at the socket in `run`, and never removes the lock while somebody answers there: two Postgres on the same data can destroy it.
+- **A new database gets a folder with a name of its own,** and becomes `data` when it's complete. So a start that was cut off never harms the next one.
+- **The first start waits for agents:** it refuses while the runner of Workngn, Workngn Beta or Workngn Canary is open, because an agent that already works wouldn't know that it has to stay away.
+- **A full disk** has its own sentence, in the command and on the page. Reading still works.
+
+The tests in [local_test.go](../cmd/server/local_test.go) kill the real program at several moments. They need Postgres in the `PATH`, or its folder in `TEST_LOCAL_POSTGRES`.
 
 ## If a part of the page breaks
 

@@ -42,6 +42,7 @@ func TestWrongUse(t *testing.T) {
 		"reset-link, two emails":     {[]string{"reset-link", "a@example.com", "b@example.com"}, 2, "usage:"},
 		"backup, and a file":         {[]string{"backup", "a.tar"}, 2, "|backup|check-backup|restore|"},
 		"new-secrets-key, and more":  {[]string{"new-secrets-key", "please"}, 2, "|new-secrets-key"},
+		"local, no Postgres named":   {[]string{"local"}, 2, "|local POSTGRES-FOLDER"},
 		"version":                    {[]string{"version"}, 0, "dev\n"},
 		"serve, no database given":   {[]string{"serve"}, 1, "DATABASE_URL is not set"},
 	} {

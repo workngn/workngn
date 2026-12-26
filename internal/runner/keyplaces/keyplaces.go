@@ -10,6 +10,9 @@ const local = "Library/Application Support/Workngn Local"
 // own is what belongs to Workngn itself.
 var own = []string{local}
 
+// runners are the names of the folders where the runners of our apps keep their settings.
+var runners []string
+
 var places = []string{
 	".ssh", ".gnupg", ".aws", ".azure", ".okta", ".kube", ".docker", ".netrc", ".npmrc", ".pypirc",
 	".vault-token", ".terraform.d", ".terraformrc", ".git-credentials", ".password-store",
@@ -33,6 +36,7 @@ func init() {
 		if channel != "" {
 			app, settings = app+"."+channel, settings+"-"+channel
 		}
+		runners = append(runners, settings)
 		// The app's settings and its sign-in, and the runner's settings.
 		own = append(own, "Library/Application Support/"+app, "Library/WebKit/"+app, "Library/HTTPStorages/"+app,
 			".config/"+settings, "Library/Application Support/"+settings)
@@ -59,6 +63,14 @@ func Local(home string) string { return filepath.Join(home, filepath.FromSlash(l
 func OurOwn(home string) (all []string) {
 	for _, place := range own {
 		all = append(all, filepath.Join(home, filepath.FromSlash(place)))
+	}
+	return all
+}
+
+// Runners returns where the runners of this person keep their settings. settings is the person's folder for that.
+func Runners(settings string) (all []string) {
+	for _, name := range runners {
+		all = append(all, filepath.Join(settings, name))
 	}
 	return all
 }
