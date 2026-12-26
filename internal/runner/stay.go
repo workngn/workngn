@@ -81,6 +81,9 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 			if err := r.store.forget(computer.Key); err != nil {
 				return err
 			}
+			if saysNotMember(err) {
+				return ending{"notMember", "this computer was disconnected, because you aren't in the workspace " + quoted(computer.Workspace) + " any more. To connect it again, join with a new invite link, and then run: " + ProgramName() + " connect <address>"}
+			}
 			return ending{"disconnected", "this computer was disconnected. To connect it again, run: " + ProgramName() + " connect <address>"}
 		case code == closeTakenOver:
 			return ending{"takenOver", "this computer went online somewhere else, so this window stops. Was its key copied? If you don't know why, run: " + ProgramName() + " disconnect"}
@@ -101,6 +104,15 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 		case <-time.After(pause/2 + rand.N(pause/2)):
 		}
 	}
+}
+
+// notMember is what the server says if it disconnected a computer because its owner was removed or left.
+const notMember = "The owner of this computer isn't in the workspace any more."
+
+func saysNotMember(err error) bool {
+	var closed websocket.CloseError
+	var no refusal
+	return errors.As(err, &closed) && closed.Reason == notMember || errors.As(err, &no) && no.text == notMember
 }
 
 func unknownComputer() error {

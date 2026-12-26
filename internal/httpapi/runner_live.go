@@ -24,6 +24,10 @@ const (
 // runnerProtocol grows when the messages change in a way that an older runner can't handle.
 const runnerProtocol = 1
 
+// notMember tells a runner why its computer was disconnected, when the connection ends and when it asks
+// later. The runner knows this text, so change it in both places.
+const notMember = "The owner of this computer isn't in the workspace any more."
+
 var (
 	errTakenOver    = errors.New("a newer connection took over")
 	errWrongVersion = errors.New("the runner speaks another protocol")
@@ -58,6 +62,8 @@ func (s server) ConnectRunner(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(err, errTakenOver):
 		conn.Close(closeTakenOver, "a newer connection took over")
+	case errors.Is(err, computers.ErrNotMember):
+		conn.Close(closeDisconnected, notMember)
 	case errors.Is(err, computers.ErrDisconnected):
 		conn.Close(closeDisconnected, "disconnected")
 	case errors.Is(err, errWrongVersion):

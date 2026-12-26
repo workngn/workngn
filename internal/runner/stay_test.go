@@ -33,6 +33,8 @@ func TestTheServerEndsIt(t *testing.T) {
 		keeps bool   // the key
 	}{
 		"disconnected":          {closing(closeDisconnected), "this computer was disconnected.", false},
+		"no member any more":    {welcome(func(conn *websocket.Conn) { conn.Close(closeDisconnected, notMember) }), "you aren't in the workspace", false},
+		"no member earlier":     {func(w http.ResponseWriter, _ *http.Request) { problem(w, 403, api.ComputerDisconnected, notMember) }, "you aren't in the workspace", false},
 		"disconnected earlier":  {refusing(403, api.ComputerDisconnected), "this computer was disconnected.", false},
 		"another one took over": {closing(closeTakenOver), "went online somewhere else", true},
 		"another protocol":      {closing(closeWrongVersion), "Update the older one", true},

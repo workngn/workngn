@@ -13,6 +13,9 @@ import (
 // ErrDisconnected means that the computer's key worked once, but never will again.
 var ErrDisconnected = errors.New("this computer was disconnected")
 
+// ErrNotMember is the ErrDisconnected of a computer whose owner isn't in the workspace any more.
+var ErrNotMember = fmt.Errorf("%w: its owner isn't in the workspace any more", ErrDisconnected)
+
 // Which computers are online is known only from their open connections, and never stored. After a
 // restart, the server can't believe that one is online when it isn't.
 //
@@ -38,17 +41,20 @@ func (c *Connection) LookAgain() <-chan struct{} { return c.check }
 
 // Find returns the computer with this key.
 func (s *Service) Find(ctx context.Context, key KeyHash) (computer Known, err error) {
-	var works bool
+	var works, member bool
 	// A removal disconnects the person's computers. The look at the member is a second safety.
 	err = s.db.QueryRow(ctx, `
-		SELECT c.id::text, c.workspace_id::text, c.user_id::text, c.disconnected_at IS NULL AND m.removed_at IS NULL
+		SELECT c.id::text, c.workspace_id::text, c.user_id::text, c.disconnected_at IS NULL, m.removed_at IS NULL
 		FROM computers AS c JOIN members AS m USING (workspace_id, user_id)
-		WHERE c.key_hash = $1`, key[:]).Scan(&computer.ID, &computer.WorkspaceID, &computer.userID, &works)
+		WHERE c.key_hash = $1`, key[:]).Scan(&computer.ID, &computer.WorkspaceID, &computer.userID, &works, &member)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Known{}, ErrUnknownKey
 	}
 	if err != nil {
 		return Known{}, fmt.Errorf("find computer: %w", err)
+	}
+	if !member {
+		return Known{}, ErrNotMember
 	}
 	if !works {
 		return Known{}, ErrDisconnected
@@ -75,7 +81,7 @@ func (s *Service) GoOnline(ctx context.Context, computer Known, today Details) (
 	err := s.log.Save(ctx, computer.WorkspaceID, func(tx pgx.Tx) error {
 		_, err := members.Lock(ctx, tx, computer.WorkspaceID, computer.userID)
 		if errors.Is(err, members.ErrNotFound) {
-			return ErrDisconnected
+			return ErrNotMember
 		}
 		if err != nil {
 			return err
@@ -133,13 +139,16 @@ func (c *Connection) Close(ctx context.Context) error {
 // Check returns ErrDisconnected if the computer's key no longer works. foldersRemoved means that an
 // approval was taken back on the page, and the computer hasn't done the same yet.
 func (c *Connection) Check(ctx context.Context) (foldersRemoved bool, err error) {
-	var works bool
+	var works, member bool
 	err = c.service.db.QueryRow(ctx, `
-		SELECT c.disconnected_at IS NULL AND m.removed_at IS NULL,
+		SELECT c.disconnected_at IS NULL, m.removed_at IS NULL,
 			EXISTS (SELECT 1 FROM approved_folders AS f WHERE f.computer_id = c.id AND f.removed_at IS NOT NULL)
-		FROM computers AS c JOIN members AS m USING (workspace_id, user_id) WHERE c.id = $1`, c.ID).Scan(&works, &foldersRemoved)
+		FROM computers AS c JOIN members AS m USING (workspace_id, user_id) WHERE c.id = $1`, c.ID).Scan(&works, &member, &foldersRemoved)
 	if err != nil {
 		return false, fmt.Errorf("check computer: %w", err)
+	}
+	if !member {
+		return false, ErrNotMember
 	}
 	if !works {
 		return false, ErrDisconnected

@@ -155,9 +155,16 @@ func TestTheAppHearsWhyItEnded(t *testing.T) {
 			w.server = newFakeServer(t)
 			w.startApp(t, "connect")
 		}},
-		"run unfinished":     {"unfinished", func(t *testing.T, w *session) { w.save(t, true); w.startApp(t, "run") }},
-		"run unconnected":    {"notConnected", func(t *testing.T, w *session) { w.startApp(t, "run") }},
-		"disconnected":       {"disconnected", closed(closeDisconnected)},
+		"run unfinished":  {"unfinished", func(t *testing.T, w *session) { w.save(t, true); w.startApp(t, "run") }},
+		"run unconnected": {"notConnected", func(t *testing.T, w *session) { w.startApp(t, "run") }},
+		"disconnected":    {"disconnected", closed(closeDisconnected)},
+		"no member any more": {"notMember", func(t *testing.T, w *session) {
+			w.save(t, false)
+			w.server.set(func(s *fakeServer) {
+				s.live = welcome(func(conn *websocket.Conn) { conn.Close(closeDisconnected, notMember) })
+			})
+			w.startApp(t, "run")
+		}},
 		"online elsewhere":   {"takenOver", closed(closeTakenOver)},
 		"a different server": {"wrongVersion", closed(closeWrongVersion)},
 		"open in a terminal": {"alreadyOpen", func(t *testing.T, w *session) {

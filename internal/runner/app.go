@@ -34,6 +34,7 @@ var endings = map[string]string{
 	"unfinished":       "A server didn't answer the last yes, so we don't know whether this computer is connected. To find out, connect to it again",
 	"alreadyOpen":      "The runner is already open on this computer, perhaps in a terminal.",
 	"disconnected":     "This computer was disconnected.",
+	"notMember":        "This computer was disconnected, because you aren't in its workspace any more. To connect it again, join with a new invite link first.",
 	"takenOver":        "This computer went online somewhere else. If you don't know why, disconnect it.",
 	"unsupported":      "Agents can't work on this system yet, only on macOS and Linux. Everything else in this app works.",
 	"wrongVersion":     "This app and the server don't understand each other. Update the older one.",
