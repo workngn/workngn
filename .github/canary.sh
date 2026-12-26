@@ -35,6 +35,7 @@ look() {
 		echo "No newer commit has both a green \"All checks\" and a change that people would notice." >&2
 		return
 	fi
+	fits "$last" "$chosen"
 	echo "commit=$chosen"
 	echo "last=$last"
 	echo "public=$public"

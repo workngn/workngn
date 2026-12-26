@@ -426,7 +426,7 @@ esac
 	green = two
 	git("commit", "-q", "--allow-empty", "-m", "Say (#5) more (#12)")
 	changed("push")
-	if got, err := os.ReadFile(output); err != nil || string(got) != "covers=#12 "+git("rev-parse", "--short", three)+"\n" {
+	if got, err := os.ReadFile(output); err != nil || string(got) != "since="+two+"\ncovers=#12 "+git("rev-parse", "--short", three)+"\n" {
 		t.Errorf("the run says %q: %v", got, err)
 	}
 	git("reset", "-q", "--hard", three)
