@@ -408,15 +408,15 @@ func TestReleaseRights(t *testing.T) {
 				}
 				code = start + strings.Replace(draft, "\n      contents: write", "\n", 1)
 			}
-			// The certificate for Beta and Canary. Only the clock starts it, only main reaches it, and beside it nothing runs that was built.
+			// The certificate for Beta and Canary. Only the clock or an admin starts it, only main reaches it, and beside it nothing runs that was built.
 			if filepath.Base(name) == "canary.yml" {
 				before, sign, _ := strings.Cut(code, "\n  sign:\n")
 				locks, number, _ := strings.Cut(before, "\n  number:\n")
 				number, build, _ := strings.Cut(number, "\n  build:\n")
 				sign, open, _ := strings.Cut(sign, "\n  open:\n")
 				open, release, _ := strings.Cut(open, "\n  release:\n")
-				if !strings.Contains(code, "\non:\n  schedule:\n    - cron: \"41 1,7,13,19 * * *\"\n\npermissions: {}\n") || !strings.Contains(locks, "&& github.ref == 'refs/heads/main'\n") ||
-					!strings.Contains(number, "\n    if: needs.locks.outputs.there == 'true'\n") || !strings.Contains(build, "\n    if: needs.number.outputs.version != ''\n") ||
+				if !strings.Contains(code, "\non:\n  schedule:\n    - cron: \"41 1,7,13,19 * * *\"\n  workflow_dispatch:\n\npermissions: {}\n") || !strings.Contains(locks, "&& github.ref == 'refs/heads/main'\n") ||
+					!strings.Contains(number, "\n    if: needs.locks.outputs.there == 'true'\n") || !strings.Contains(number, "\n        run: .github/canary.sh look | tee -a \"$GITHUB_OUTPUT\"\n") || !strings.Contains(build, "\n    if: needs.number.outputs.version != ''\n") ||
 					strings.Count(code, "secrets.") != strings.Count(sign, "secrets.") || strings.Count(code, "environment:") != 2 || !strings.Contains(sign, "\n    needs: build\n") || open == "" {
 					t.Error("the certificate for Beta and Canary can be reached in another way")
 				}

@@ -89,7 +89,7 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 **What it makes:** a pre-release such as `Workngn Canary 0.1.0-canary.812` with the tag `canary-812` and the app for both kinds of Mac. GitHub never calls it "latest". There is no Docker image and no file for a server.
 
-**When:** four times a day, a job looks for the newest commit of `main` with a green "All checks". If people would notice a change since the canary before, it builds one. Once a day, it takes exactly the commit that "Nightly" has passed. The number is GitHub's own count of the runs, so some numbers are missing.
+**When:** four times a day, a job looks for the newest commit of `main` with a green "All checks". If people would notice a change since the canary before, it builds one. After each night, it takes exactly the commit that "Nightly" has passed. The number is GitHub's own count of the runs, so some numbers are missing.
 
 **The switch** is `SIGN_CHANNELS` in the environment `signing-channels`, and only an admin can change it:
 
@@ -103,7 +103,7 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 **To take a bad one back:** `gh release delete canary-812 --cleanup-tag --repo workngn/workngn` deletes it with its tag. Whoever has it keeps it. Repair the fault on `main`, and the next canary has a higher number.
 
-- **To try again without waiting,** run its last run again under "Actions". Nobody can start a new one by hand, or choose its number. A number that is already there is refused.
+- **To start one without waiting for the clock,** an admin presses "Run workflow" at [Canary](https://github.com/workngn/workngn/actions/workflows/canary.yml). GitHub shows the button to everybody who can write, but the job "The number" stops unless an admin pressed it. The same counts for running it again. Nobody can choose a commit or a number, and a number that is already there is refused.
 - **The newest ten stay.** The job deletes older ones with their tags, and nothing else.
 - **Before the word `public`:** look at one hidden draft, download its app with a browser, and open it.
 - **After the change from `on` to `public`,** the next run may say that there is nothing new. That's no fault: a hidden draft counts as the one before. The first public canary needs a newer commit with a change that people notice, and the first public beta a newer canary with one.
@@ -118,7 +118,8 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 **The switch** is the same as for Canary: `off`, `on` for hidden drafts, or `public`. So is [how to stop it](#workngn-canary), but its runs are under [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). `gh release delete beta-0.1.0-3 --repo workngn/workngn` takes a bad one back. Its tag stays. If it was public, delete its image under the package's versions too.
 
-- **For a repair:** merge it into `main`, wait until a canary with it has passed the night, and press "Run workflow" at [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). You can't choose a commit or a number there.
+- **For a repair:** merge it into `main`, wait until a canary with it has passed the night, and an admin presses "Run workflow" at [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). You can't choose a commit or a number there.
+- **If the clock didn't start "Nightly",** an admin can start it at [Nightly](https://github.com/workngn/workngn/actions/workflows/nightly.yml) on `main`. It then counts like every other night. One that somebody else has started doesn't count.
 - **No job ever deletes a beta,** and a number is never used twice.
 - **The first public one:** its image starts private. Make the package public once, as for the first version. This can't be undone.
 - **Its proof** names another job than the one of a finished version:

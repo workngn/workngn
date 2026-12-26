@@ -5,11 +5,13 @@
 # Keep the name of this file, because GitHub's count of its runs is the canary's number.
 name: Canary
 
-# Only the clock starts it, and nobody can give it a number. Never "pull_request_target", "workflow_run" or "issue_comment": they
-# run as main, and could bring a stranger's text or files to the certificate.
+# The clock starts it, or an admin by hand: the job "The number" looks who it was. Nobody can choose a commit or a number.
+# Never add an input, "pull_request_target", "workflow_run" or "issue_comment": they run as main, and could bring a stranger's
+# text or files to the certificate.
 on:
   schedule:
     - cron: "41 1,7,13,19 * * *"
+  workflow_dispatch:
 
 # Each job names the little that it needs.
 permissions: {}

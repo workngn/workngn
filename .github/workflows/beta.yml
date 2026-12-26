@@ -7,8 +7,8 @@
 # apps would take no update any more. So before that, the first part of the version has to grow, such as from 0.1.0 to 0.2.0.
 name: Beta
 
-# The clock starts it, or a person by hand. That one can't choose a commit or a number: the same rules decide. Never add an
-# input, "pull_request_target", "workflow_run" or "issue_comment", because they could bring something else to the certificate.
+# The clock starts it, or an admin by hand: the job "The number" looks who it was. Nobody can choose a commit or a number: the
+# same rules decide. Never add an input, "pull_request_target", "workflow_run" or "issue_comment", because they could bring something else to the certificate.
 on:
   schedule:
     - cron: "23 13 * * 1"
