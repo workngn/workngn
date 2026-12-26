@@ -99,6 +99,19 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 	}
 }
 
+// TestReleaseRights looks at every workflow. So a pull request that changes only one of them must start it, also a new one.
+func TestEveryWorkflowStartsTheTestOfItsRights(t *testing.T) {
+	all, err := filepath.Glob("../.github/workflows/*.yml")
+	if err != nil || len(all) == 0 {
+		t.Fatal(all, err)
+	}
+	for _, name := range append(all, "../.github/workflows/new.yml") {
+		if jobs := affectedIn(t, "pull_request", strings.TrimPrefix(name, "../")); !slices.Contains(strings.Fields(jobs), "go") {
+			t.Errorf("%s starts only %q", name, jobs)
+		}
+	}
+}
+
 // GitHub gives us few Macs. A pull request builds the app only if the app itself changes, and main also for
 // what it has inside, except the server and its page, which almost every change touches.
 func TestPullRequestsSpareTheMacs(t *testing.T) {
@@ -108,15 +121,15 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 		"desktop/src/windows.rs":                       "app windows",
 		"desktop/installer.sh":                         "mac",
 		"desktop/eject.sh":                             "go mac",
-		".github/workflows/desktop-mac.yml":            "mac",
-		".github/workflows/desktop-linux.yml":          "app",
+		".github/workflows/desktop-mac.yml":            "go mac",
+		".github/workflows/desktop-linux.yml":          "go app",
 		"desktop/sign.sh\ndesktop/src/main.rs":         "app mac",
 		"desktop/tauri.windows.conf.json":              "app windows",
 		"desktop/test/install.ps1":                     "app windows",
 		"desktop/test/attack.mjs":                      "",
 		"desktop/test/clicks.js":                       "",
 		"desktop/test/packed-server.sh":                "app",
-		".github/workflows/desktop-windows.yml":        "windows",
+		".github/workflows/desktop-windows.yml":        "go windows",
 		"internal/runner/work.go":                      "go browser builds image",
 		"internal/api/api.gen.go":                      "go generated browser builds image",
 		"web/src/design/parts.css":                     "web browser builds image",
