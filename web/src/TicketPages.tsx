@@ -41,7 +41,7 @@ import {
 import { focusOn } from "./focus";
 import { LinkSection } from "./LinkSection";
 import type { TicketLabel } from "./labels";
-import { ticketAddress } from "./links";
+import { messagePath, ticketAddress } from "./links";
 import type { Live } from "./live";
 import { localFormat } from "./localTime";
 import type { Members } from "./members";
@@ -1061,7 +1061,6 @@ type ThreadProps = Omit<
   | "members"
   | "agentApi"
   | "computerApi"
-  | "base"
   | "channels"
   | "inPanel"
 > & { ticket: Ticket; channel: Channel; name: string };
@@ -1071,7 +1070,7 @@ type ThreadProps = Omit<
  * The frame has the classes of SidePanel. That part always has a button to close it, which makes
  * no sense here, and it doesn't say which part scrolls.
  */
-function TicketThread(props: ThreadProps) {
+export function TicketThread(props: ThreadProps) {
   const { ticket, channel, channelApi, onChannelSaved, outbox } = props;
   const [box, setBox] = useState<HTMLElement | null>(null);
   const [followPlace, setFollowPlace] = useState<HTMLElement | null>(null);
@@ -1085,7 +1084,13 @@ function TicketThread(props: ThreadProps) {
       aria-label={`Thread of ${props.name}`}
     >
       <header className="w-panel-head">
-        <h2 className="w-panel-title">Thread in #{channel.name}</h2>
+        <h2 className="w-panel-title">
+          <Link
+            to={`${props.base}/${messagePath(channel.id, { id: threadId })}`}
+          >
+            Thread in #{channel.name}
+          </Link>
+        </h2>
         <div className="w-panel-actions">
           <div className="follow-place" ref={setFollowPlace} />
         </div>

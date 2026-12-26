@@ -3,6 +3,43 @@ import { startTeam, test } from "./journey";
 import { threadsOf } from "./thread";
 import { main, startProject, ways } from "./ticketing";
 
+test("the thread catches up after reconnecting and the ticket leads back to the first message", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { cable: true });
+  await startProject(ana);
+  const his = threadsOf(bo);
+  await bo.say("Cards fail");
+  await his.open("Cards fail");
+  const [channel, first] = new URL(bo.page.url()).pathname.split("/t/");
+  await bo.saveAll(["One", "Two", "Three", "Four", "Five"]);
+  await ways(ana, "Channels").getByRole("link", { name: "# general" }).click();
+  const hers = threadsOf(ana);
+  await hers.channel.getByRole("link", { name: /5 replies/ }).click();
+  await ana.button("Create ticket").click();
+  await hers.panel.getByLabel("Title").fill("Fix checkout");
+  await ana.button("Create ticket").click();
+  const link = { name: /PAY-1 Fix checkout/ };
+  await hers.panel.getByRole("link", link).click();
+  const card = his.panel.getByRole("paragraph").filter({ hasText: "Ticket:" });
+  await expect(card).toContainText("Todo");
+  const status = ana.page.getByLabel("Status", { exact: true });
+  await status.selectOption("Done");
+  await expect(card).toContainText("Done");
+  await bo.loseConnection("now", true);
+  await status.selectOption("Todo");
+  await expect(status).toHaveValue("todo");
+  await bo.getConnectionBack();
+  await expect(card).toContainText("Todo");
+  await status.selectOption("Done");
+  await expect(card).toContainText("Done");
+  await card.getByRole("link", link).press("Enter");
+  const back = main(bo).getByRole("link", { name: "Thread in #general" });
+  await expect(back).toHaveAttribute("href", `${channel}?message=${first}`);
+  await back.press("Enter");
+  await expect(his.inChannel("Cards fail")).toBeInViewport();
+});
+
 test("Bo turns a thread into a ticket with the keyboard", async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   await startProject(ana); // at home in #shop, and Bo isn't in it
