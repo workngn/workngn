@@ -12,7 +12,7 @@ For the Mac, we build a Postgres of our own, about 6 MB packed. It's for Workngn
 
 ## When Postgres has a repair
 
-Postgres brings repairs about every three months, with a new small number such as 19.1. The [security page](https://www.postgresql.org/support/security/) says which holes each one closes. People on one computer get it only with a new version of ours, so nobody may forget it. Data stays as it is, because only another main version needs a move.
+Postgres brings repairs about every three months, with a new small number such as 19.1. The [security page](https://www.postgresql.org/support/security/) says which holes each one closes. People on one computer get it only with a new version of ours, so nobody may forget it. "[Nightly](https://github.com/workngn/workngn/actions/workflows/nightly.yml)" looks for a newer one each night. It stays green and shows a warning at the top of its run, also if it couldn't look. Data stays as it is, because only another main version needs a move.
 
 1. Read the [notes of the new version](https://www.postgresql.org/docs/release/). See whether they ask for something after the update, such as building an index again. If they do, the update of Workngn has to do that, so say it in the issue.
 2. Get the checksum. It's in the file beside the source:
