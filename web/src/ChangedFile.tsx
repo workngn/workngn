@@ -37,6 +37,7 @@ import { Button, Icon, Label, LinesChanged, Note } from "./design";
 import { focusOn } from "./focus";
 import { CommentForm, keyOf, OneComment, type Talk } from "./RunTalk";
 import type { Destination } from "./reviewLines";
+import { useNarrow } from "./useNarrow";
 
 const kindWords = {
   added: "New",
@@ -251,6 +252,7 @@ function Lines({
   result,
   target,
 }: LineProps & { result: Extract<PiecesResult, { ok: true }> }) {
+  const narrow = useNarrow();
   const [most, setMost] = useState(step);
   const table = useRef<HTMLTableElement>(null);
   const position =
@@ -300,7 +302,11 @@ function Lines({
   }
   return (
     <>
-      <div className="changes-scroll">
+      <section
+        className="changes-scroll"
+        aria-label={narrow ? file.name : undefined}
+        tabIndex={narrow ? 0 : undefined}
+      >
         <table
           ref={table}
           onKeyDown={moveBetweenLines}
@@ -395,7 +401,7 @@ function Lines({
             </tbody>
           ))}
         </table>
-      </div>
+      </section>
       {left > 0 && (
         <div className="changes-why">
           <p>{count(left, "more line")} of this file not shown yet.</p>
@@ -410,7 +416,7 @@ function Lines({
 }
 
 const signs = {
-  same: { sign: " ", word: "" },
+  same: { sign: " ", word: "Unchanged: " },
   added: { sign: "+", word: "Added: " },
   removed: { sign: "−", word: "Removed: " },
 } as const;
@@ -465,6 +471,7 @@ function Half(props: {
           >
             {number}
             <span hidden id={description}>
+              {word}
               {lineDescription(line.text)}
             </span>
           </button>
@@ -476,7 +483,7 @@ function Half(props: {
         <span className="changes-plus" aria-hidden="true">
           {sign}
         </span>
-        {word && <span className="w-hidden-text">{word}</span>}
+        <span className="w-hidden-text">{word}</span>
         <code>
           <Marked text={line.text} />
         </code>
@@ -556,10 +563,13 @@ function LineForm({ place, talk }: { place: Place; talk: Talk }) {
   const form = useRef<HTMLDivElement>(null);
   function close() {
     // Reading goes on at the line.
-    const table = form.current?.closest("table");
-    table
-      ?.querySelector<HTMLButtonElement>(`button[data-place="${key}"]`)
-      ?.focus();
+    const at = `button[data-place="${key}"]`;
+    // After a change of the view, the line above can have another number to press.
+    const above = form.current?.closest("tr")?.previousElementSibling;
+    const line =
+      form.current?.closest("table")?.querySelector<HTMLElement>(at) ??
+      above?.querySelector<HTMLElement>("button[data-place]");
+    line?.focus();
     talk.write(key, false);
   }
   return (

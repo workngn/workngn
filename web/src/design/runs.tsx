@@ -1,5 +1,5 @@
 // What people see of an agent's run: its head, its limits, its log, and the text it received.
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type Ref, useState } from "react";
 import { Icon } from "./icons";
 import { Note, RunState, type RunStateName } from "./parts";
 import { AgentSign, AgentWord } from "./signs";
@@ -250,14 +250,16 @@ export function RunLimit(props: {
   );
 }
 
-/** The log of a run. New lines are read out as they come, but not while it is "quiet". */
+/** The log of a run. New lines are read out as they come, unless it is "quiet". */
 export function RunLog(props: {
+  ref?: Ref<HTMLDivElement>;
   name: string;
   quiet?: boolean;
   children: ReactNode;
 }) {
   return (
     <div
+      ref={props.ref}
       className="w-log"
       role="log"
       aria-label={props.name}

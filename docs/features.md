@@ -125,7 +125,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - When you create a ticket, even from someone else's thread, or become its assignee, you follow its thread from then on unless you stopped following it. You keep following when the assignment changes or ends. Agents don't follow threads. The inbox names the ticket by number and current title for replies if you can see the ticket.
 - A reply can also be sent to the channel.
 - With the keyboard, the buttons of one message are one stop for Tab, and the arrow keys move between them. Screen readers hear what others write in the open channel or thread. More than three messages at once are only counted.
-- Screen readers also hear when chosen files are ready to send, when someone else or an agent changes the status, priority or assignee of the open ticket, and each new line in the log of a run. What stood in the log before isn't read out.
+- Screen readers also hear when chosen files are ready to send, when someone else or an agent changes the status, priority or assignee of the open ticket, and when a run begins, asks something or ends. The log of a run isn't read out while it grows. Whoever reads a line in it with the keyboard keeps their place.
 
 **Mentions (F2.3)**
 - `@name` notifies one person, and `@channel` notifies everyone in the channel after a confirmation.

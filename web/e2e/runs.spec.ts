@@ -947,15 +947,15 @@ test("agent labels, the menu and a long name fit a narrow board card", {
   await expect(card.getByText("Waits for a decision")).toHaveCount(0);
 });
 
-test("A full log reads out only new steps and looks the same after reload", async ({
-  open,
-  newRunner,
-}) => {
+test("A full log stays quiet and keeps the focused output as it grows", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
   const laptop = newRunner();
   const { ana } = await agentTeam(open, laptop);
   const { page } = ana;
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
   await page.getByLabel("Assignee").selectOption("Claude");
   const lines = Array.from({ length: 318 }, (_, index) => ({
     number: index + 1,
@@ -984,7 +984,7 @@ test("A full log reads out only new steps and looks the same after reload", asyn
   const rows = log.getByRole("listitem");
   await expect(rows.last()).toContainText("Step 318", slowStart);
   await expect(rows).toHaveCount(200);
-  await expect(log).not.toHaveAttribute("aria-live", "off");
+  await expect(log).toHaveAttribute("aria-live", "off");
   await log.evaluate((node) => {
     new MutationObserver((changes) => {
       if (node.getAttribute("aria-live") === "off") return;
@@ -1000,7 +1000,8 @@ test("A full log reads out only new steps and looks the same after reload", asyn
   if (!first) throw new Error("Missing first line");
   lines.push({ ...first, number: 319, text: "The end" });
   await expect(rows.last()).toContainText("The end");
-  await expect(log.locator("[data-announced]")).toHaveText([/The end/]);
+  await expect(log.locator("[data-announced]")).toHaveCount(0);
+  await expect(rows.last()).toHaveText(/The end$/);
   await ana.button("Earlier lines").press("Enter");
   await expect(rows.first()).toContainText("Step 1 ");
   await expect(log).toHaveAttribute("aria-live", "off");
@@ -1019,5 +1020,22 @@ test("A full log reads out only new steps and looks the same after reload", asyn
       items.map((item) => item.textContent?.slice(0, 48)),
     ),
   ).toEqual(live);
+  const output = log.getByText("Output", { exact: true });
+  await output.press("Enter");
+  await expect(output).toBeFocused();
+  for (let number = 320; number <= 519; number++)
+    lines.push({ ...first, number, text: `Step ${number}` });
+  await expect(work(ana)).toContainText("of 518");
+  await expect(output).toBeFocused();
+  await expect(log.locator("details pre")).toContainText("Step 201 ");
+  await ana.button("Later lines").press("Enter");
+  await expect(rows.last()).toContainText("Step 519");
+  await expect(log).toHaveAttribute("aria-live", "off");
+  // A click on a line doesn't stop the log.
+  lines.push({ ...first, number: 520, kind: "output", text: "Clicked" });
+  const latest = rows.last().getByText("Output", { exact: true });
+  await latest.click();
+  lines.push({ ...first, number: 521, text: "Still going on" });
+  await expect(rows.last()).toContainText("Still going on");
   laptop.letAgentFinish();
 });
