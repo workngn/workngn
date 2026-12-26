@@ -193,6 +193,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Projects (F3.1)**
 - A project has a name, a unique prefix of 2 to 6 letters and a home channel. The prefix can't change once a ticket exists.
+- While the project's home channel is archived, you can only read its tickets and labels. Its tickets don't appear in **My work**.
 
 **Tickets (F3.2)**
 
@@ -223,10 +224,10 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - The board and list share filters for status, assignee, priority and label. Filters are part of the page address, so they can be shared. On the board, the columns take the place of the filter for the status.
 - The list starts with the newest ticket. It can also start with the oldest, or with the highest priority. The address keeps that too.
 - Done and Cancelled show the last 14 days unless expanded.
-- A label has a name and a color, and belongs to one project. Everyone who can see the project can add, change and delete its labels. The history of a ticket keeps the name that a label had at the time. Deleting a label leaves a line on every ticket that had it.
+- A label has a name and a color, and belongs to one project. Everyone who can see the project can add, change and delete its labels unless its home channel is archived. The history of a ticket keeps the name that a label had at the time. Deleting a label leaves a line on every ticket that had it.
 
 **History and links (F3.8, F3.9, F3.10)**
-- Every change to a ticket records who, what and when, and can't be edited. For a description, the history says only that it changed. The old text isn't kept, so a password pasted by mistake can be removed.
+- The ticket's history shows who changed what and when. Nobody can edit it. Moving a card within the same column leaves no entry in the history. For a description, the history says only that it changed. The old text isn't kept, so a password pasted by mistake can be removed.
 - A ticket can have sub-tickets one level deep, and can block, be blocked by or relate to others. Links that would form a loop are refused.
 - Two tickets can be linked if the same people see both. Everyone who sees both can add and remove links. A sub-ticket belongs to the same project as its parent.
 - If one of them becomes private later, people who can't see it don't find it on the other one or in its history. If it blocks theirs, it says "Blocked by: A ticket you can't see", without a number or a title, and that someone in the project can help. Otherwise nobody would understand why nothing moves.
@@ -271,7 +272,8 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - The person whose action starts it must be allowed to use the agent. Otherwise the change is refused with an explanation.
 - Assigning an agent to a **Backlog** ticket only prepares it. Nothing runs.
 - **Stop** ends a waiting run at once, and its ticket goes to Backlog. A working run ends as soon as its computer has stopped the agent. Everyone who may use the agent can press it.
-- Before a run starts, the person is asked once: which agent, on whose computer, and for how long and how much money at most. Without a yes to exactly that, nothing starts and the ticket stays as it was. If something of it changes before the yes arrives, they are asked again.
+- Before you start a run, you see the agent, the time and cost limits and whose computer it will use, if known. Without your yes, nothing starts and the ticket stays as it was. If those details change before you say yes, you see the question again.
+- If the agent has no connected computer yet, its owner can choose one after you say yes. The run waits for that choice. Nobody needs to approve it again.
 - If the ticket is blocked, the question says by which tickets. After the yes, the run waits, and the ticket says why. It starts by itself once nothing open blocks the ticket any more. A run that already works goes on if somebody blocks its ticket.
 
 **States of a run**
@@ -284,7 +286,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 | Finished | A result is ready to review | In review |
 | Failed | It couldn't finish, and the reason is shown | In progress, marked "Needs attention" |
 | Stopped | A person or a limit stopped it | In progress, marked "Needs attention" |
-| Interrupted | The connection was lost for over 5 minutes, or the runner crashed | In progress, marked "Needs attention" |
+| Interrupted | The runner stops work after 4 minutes without the server. The server marks the run interrupted after 6 minutes without word from the runner, or if the runner crashes. | In progress, marked "Needs attention" |
 
 - Failed, stopped and interrupted runs never restart by themselves. **Retry** moves the ticket back to Todo, which starts a new run with a new copy. **Continue**, with the earlier work, comes with follow-up runs (F5.5).
 - When a project is archived, its waiting runs end, and working ones are asked to stop. Their work is saved first.
@@ -307,7 +309,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Limits (F4.9, F4.13)**
 - By default, an agent can read and change files in its working copy and run the commands the owner has allowed. Anything else needs approval or is refused.
-- A run stops after 60 minutes of work or an estimated US$10, whichever comes first. All runs on a computer together stop at an estimated US$50 a day. The computer's owner can change all three on the computer, up to 240 minutes, US$50 for a run and US$200 a day. The question before a start names the limits of that computer.
+- A run stops after 60 minutes of work or an estimated US$10, whichever comes first. The daily limit for all runs on a computer is US$50. A run starts only if the computer's per-run limit fits in what's left for the day. So new runs can wait even before you reach the daily limit. The computer's owner can change all three on the computer, up to 240 minutes, US$50 for a run and US$200 a day. The question before a start names the limits of that computer.
 - Stopping keeps the work done so far.
 
 **Following along (F4.11, F4.12, F4.14)**
@@ -329,7 +331,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - The way to the changed lines stands first, above the summary. The log is open while the agent works and closes when it ends, unless the person has opened or closed it themselves.
 - Anyone who can see the ticket can read the result and comment. Accepting or sending back needs permission to use the agent.
 - **Accept** moves the ticket to **Done** and shows the branch name and how to merge it. It doesn't merge anything, and says so. If the computer belongs to someone else, its owner is told, because only they can merge.
-- **Send back** needs at least one comment. All comments, including those on lines, go to the agent together. It continues on the same branch and remembers its earlier work. If the memory is gone, it starts a new one with its earlier summary. If the branch is gone or the agent moved to another computer, only **Retry** is possible.
+- With **Send back**, you can leave out individual comments, including comments on lines of code. You must send the agent at least one comment. It continues on the same branch and remembers its earlier work. If the memory is gone, it starts a new one with its earlier summary. If the branch is gone or the agent moved to another computer, only **Retry** is possible.
 - After a failed, stopped or interrupted run, **Continue** does the same without a comment.
 
 **Questions (F5.6)**
@@ -344,7 +346,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - **Allow once** is a step of its own: the agent runs that command one time, can't change files itself meanwhile, and then goes on with its work. **Allow for this run** ends with the run and doesn't count for a follow-up.
 - The owner finds the request in their inbox, and so does whoever started the run. It leaves there after a decision or when the time is over. With no answer after 30 minutes, it's refused and the agent is told. If a yes reaches the computer more than 24 hours after the request, it counts as a no.
 - This is off until the computer's owner switches on **Approve on the page** for the project, on the computer itself. Until then, a command that isn't permitted is simply refused. Switching it off also ends what was allowed for a run.
-- People must see all that would run. So a request is one line of up to 200 characters, without signs that join commands or stand for others. If it doesn't fit, nobody is asked, and the agent is told why.
+- People must see all that would run. The command must fit on one line of up to 200 bytes. That means fewer characters in some languages. It can't include signs that join commands or stand for others. If it doesn't fit, nobody is asked, and the agent is told why.
 - A yes is always a button. Text in a ticket, a thread or an answer never counts as one.
 - A yes opens one command, inside the same protections. It never opens a folder, keys, pushing or a higher limit. Whether it may open a website isn't decided yet, so it doesn't.
 
