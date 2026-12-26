@@ -90,7 +90,7 @@ test("a waiting run explains the daily limit and says when it goes on", () => {
     users: [],
   };
   expect(render({ ok: true, runs: [run] }, [agent])).toContain(
-    `It waits because the maximum cost of this run would put Laptop over its cost limit for today. It goes on after ${sentWhen(until)}.`,
+    `It waits because the maximum cost of this run would put Laptop over its cost limit for today. It goes on after ${sentWhen(until)}, or once you raise the limits there.`,
   );
 });
 

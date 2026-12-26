@@ -286,7 +286,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - An agent has a name of up to 80 characters, a computer, a coding tool, a model and up to 10,000 characters of standing instructions. Its sign shows its first letter, and it always carries an **Agent** label. It has no picture.
 - It belongs to the person who created it, who can move it to another of their own computers.
 - Everyone in the workspace can read its instructions and see who may use it.
-- An agent handles one run at a time, and further runs wait in order. While a run needs someone, the agent can do another one.
+- An agent handles one run at a time, and further runs wait in order. While a run needs someone, the agent can do another one. A computer also works on one run at a time, for all its agents together: first those that got an answer, then the others in the order in which they were started. A ticket's priority doesn't change that. A waiting run says so.
 - Find agents by their name or their owner's. You can show only yours, those you can use or those that need a computer. An agent's page shows its owner what is still missing.
 - You can choose a default agent. It comes first when you give an unassigned ticket to an agent.
 - An archived agent takes no new work, and its history stays. Its owner can restore it.

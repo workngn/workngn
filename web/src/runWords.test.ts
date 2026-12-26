@@ -141,7 +141,13 @@ test("a run says so when agents can't work on the computer yet", () => {
   expect(words("unsupported", "online")).toEqual([wait, false]);
   // Bringing it online wouldn't help.
   expect(words("found", "offline")).toEqual([wait, false]);
-  expect(words("ready", "online")[0]).toBe("It waits for its turn on Laptop.");
+  expect(words("ready", "online")[0]).toBe(
+    "It waits for its turn on Laptop. Agents there work one after another, and what was started first comes first.",
+  );
+  const pausedUntil = "2026-12-27T00:00:00Z";
+  expect(words("ready", "online", { pausedUntil })[0]).toContain(
+    ", or once you raise the limits there.",
+  );
   expect(words("ready", "offline")[1]).toBe(true);
   // What somebody has to do comes first.
   expect(words("found", "online", { textChanged: true })[0]).toContain(
