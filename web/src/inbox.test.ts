@@ -685,3 +685,46 @@ test("an AI service that needs an owner opens AI help", () => {
     "Open AI help",
   );
 });
+
+test("Show new keeps edits to both waiting and visible messages", () => {
+  let now: InboxView = merged(view("1"), view("2 1"));
+  for (const id of ["m1", "m2"])
+    now = updateMessage(now, { ...message, id, text: "Edited" });
+  const shown = showNew(now);
+  expect(shown.ok && shown.rows.map((row) => row.message?.text)).toEqual([
+    "Edited",
+    "Edited",
+  ]);
+});
+
+test("Show new keeps the earlier page just loaded", () => {
+  const now = merged(view("3", true), view("4 3", true));
+  const shown = showNew(addEarlier(now, view("2 1")));
+  expect(ids(shown)).toBe("4 3 2 1");
+  expect(shown.ok && shown.earlier).toBe(false);
+});
+
+test("a withdrawn assignment leaves no Take back beside the new one", () => {
+  const old = view("2 -1");
+  for (const row of old.rows) {
+    row.kind = "ticket_assigned";
+    row.about = "p/t";
+    row.message = undefined;
+  }
+  expect(ids(refreshCompletions(old, view(""), true))).toBe("2");
+});
+
+test("a deleted message leaves the rows kept for Take back", () => {
+  const old = view("-2 -1");
+  expect(ids(refreshCompletions(old, view("-1"), true, "messages"))).toBe("-1");
+});
+
+test("deleting the newest direct message keeps the rest of the row", () => {
+  const old = view("-3");
+  const next = view("-1");
+  const row = old.rows[0];
+  if (!row || !next.rows[0]) throw new Error("Missing row");
+  row.kind = next.rows[0].kind = "direct";
+  row.group = { count: 2, oldest: "1", first: "m1", mentions: 0 };
+  expect(refreshCompletions(old, next, true, "messages")).toEqual(next);
+});

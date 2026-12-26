@@ -641,3 +641,52 @@ test("Ana sees who finished her ticket until Bo reopens it", async ({
   await expect(line).toHaveCount(0);
   await expect(creator.empty).toBeVisible();
 });
+
+test("Show new keeps edits and a deleted message leaves Take back", async ({
+  open,
+}) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  await mention(ana, "First");
+  await inbox.open();
+  await expect(inbox.item("First")).toBeVisible();
+  await mention(ana, "Second");
+  await expect(bo.button("Show 1 new")).toBeVisible();
+  const row = (text: string) => ana.page.locator(".message", { hasText: text });
+  await row("First").hover();
+  await row("First").getByRole("button", { name: "Edit" }).click();
+  await ana.page.getByLabel("Edit message").fill("<@channel> Revised");
+  await ana.button("Save changes").click();
+  await expect(inbox.item("Revised")).toBeVisible();
+  await bo.button("Show 1 new").click();
+  await expect(inbox.items).toHaveCount(2);
+  await inbox.press("Revised", "Mark as done");
+  await expect(inbox.done("Revised")).toBeVisible();
+  await inbox.counts(1);
+  await row("Revised").hover();
+  await row("Revised").getByRole("button", { name: "Delete" }).click();
+  await ana.button("Delete message").click();
+  await expect(inbox.items).toHaveCount(1);
+  await expect(inbox.item("Second")).toBeVisible();
+  await inbox.counts(1);
+});
+
+test("giving a ticket back leaves one assignment", async ({ open }) => {
+  const { ana, inbox } = await startInbox(open);
+  await startProject(ana);
+  await title(ana).fill("Check receipts");
+  await ana.button("Create ticket").click();
+  const assignee = ana.page.getByLabel("Assignee");
+  await inbox.open();
+  await assignee.selectOption("Bo");
+  await inbox.counts(1);
+  await inbox.press("Check receipts", "Mark as done");
+  await inbox.counts(0);
+  await expect(inbox.done("Check receipts")).toBeVisible();
+  await assignee.selectOption("Nobody");
+  await expect(inbox.empty).toBeVisible();
+  await assignee.selectOption("Bo");
+  await inbox.counts(1);
+  await expect(inbox.items).toHaveCount(1);
+  await inbox.press("Check receipts", "Mark as done");
+  await inbox.counts(0);
+});

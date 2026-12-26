@@ -482,4 +482,5 @@ test("an owner can open the tickets from the inbox when Bo leaves", async ({
   await expect(
     main(ana).getByRole("link", { name: /PAY-1 Paying fails/ }),
   ).toBeVisible();
+  await expect(ana.page.locator(".inbox-strip")).toContainText("1 of 1");
 });
