@@ -369,7 +369,7 @@ test("Enter keeps focus on the chosen view and the sidebar goes to the title", {
   await ways(ana, "Projects")
     .getByRole("link", { name: "PAY Checkout" })
     .press("Enter");
-  await expect(list).toHaveAttribute("aria-current", "page");
+  await expect(board).toHaveAttribute("aria-current", "page");
   await expect(ana.heading("Checkout")).toBeFocused();
 });
 
@@ -778,4 +778,41 @@ test("a failed correction stays on the card after the first move saves", async (
     "The server can't be reached",
   );
   await expect(one).toBeFocused();
+});
+
+test("a project opens in the view that the person chose last", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  const { page } = ana;
+  const project = ways(ana, "Projects").getByRole("link", {
+    name: "PAY Checkout",
+  });
+  const view = (name: string) =>
+    main(ana)
+      .getByRole("navigation", { name: "View" })
+      .getByRole("link", { name });
+  const list = page.url();
+  await view("Board").click();
+  await expect(page).toHaveURL(/\/board$/);
+  await page.getByRole("link", { name: "My work" }).click();
+  await expect(ana.heading("My work")).toBeVisible();
+  await project.click();
+  await expect(view("Board")).toHaveAttribute("aria-current", "page");
+
+  // Back leaves the project, and a saved address still shows the list. The next visit is the board again.
+  await page.goBack();
+  await expect(ana.heading("My work")).toBeVisible();
+  await page.goto(list);
+  await expect(view("List")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "My work" }).click();
+  await project.click();
+  await expect(view("Board")).toHaveAttribute("aria-current", "page");
+
+  await view("List").click();
+  await expect(page).toHaveURL(list);
+  await page.getByRole("link", { name: "My work" }).click();
+  await project.click();
+  await expect(view("List")).toHaveAttribute("aria-current", "page");
 });
