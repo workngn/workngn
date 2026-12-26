@@ -544,6 +544,25 @@ func TestAllChecksIsOnlyGreenIfAllWentWell(t *testing.T) {
 	}
 }
 
+// A Mac that never comes makes the whole run red, also if another one takes over. So a pull request asks for the kind that is free,
+// and the second try for the other one. The night builds both.
+func TestWhichMacChecks(t *testing.T) {
+	text, err := os.ReadFile("../.github/workflows/check.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for job, want := range map[string]string{
+		"mac":       `github.event_name == 'pull_request' && '["intel"]' || github.event_name == 'push' && '["apple"]' || '["apple","intel"]'`,
+		"mac-again": `github.event_name == 'pull_request' && '["apple"]' || '["intel"]'`,
+	} {
+		_, lines, _ := strings.Cut(string(text), "\n  "+job+":\n")
+		lines, _, _ = strings.Cut(lines, "\n\n")
+		if !strings.Contains(lines, "\n      kinds: ${{ "+want+" }}\n") {
+			t.Errorf("the job %q builds for other Macs: %s", job, lines)
+		}
+	}
+}
+
 // Whoever judges other jobs must name what is good. A list of what is bad misses the words that nobody has thought of.
 func TestNoJobListsWhatIsBad(t *testing.T) {
 	all, err := filepath.Glob("../.github/workflows/*.yml")
