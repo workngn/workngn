@@ -1,3 +1,11 @@
+/** The page on GitHub with the files of a version. A beta comes from .github/beta.sh, which names its tag in another way. */
+export function releasePage(version: string) {
+  const tag = version.includes("-beta.")
+    ? `beta-${version.replace("-beta.", "-")}`
+    : `v${version}`;
+  return `https://github.com/workngn/workngn/releases/tag/${tag}`;
+}
+
 /**
  * The runner's files that belong to the server's version, for each kind of computer. scripts/release.sh
  * makes and names them. A beta has them too. A server that isn't a release, such as "dev", has none.

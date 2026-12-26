@@ -1,8 +1,8 @@
 import { Disclosure, Fact } from "./design";
-import { runnerFiles } from "./runnerFiles";
+import { releasePage, runnerFiles } from "./runnerFiles";
 import { useHealth } from "./useHealth";
 
-/** Says where the runner comes from. There is no public place for it yet, so nothing here is a link. */
+/** Says how to get the runner for this server's version. */
 export function GetRunner() {
   const health = useHealth();
   return (
@@ -47,8 +47,15 @@ function Where({ version }: { version: string }) {
   return (
     <>
       <p>
-        Ask the person who runs your server for the file for your computer. It
-        belongs to Workngn {version}. The guide inside says how to install it.
+        Download the file for your computer from{" "}
+        <a
+          href={releasePage(version)}
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          the release
+        </a>{" "}
+        for Workngn {version}. The guide inside says how to install it.
       </p>
       <div>
         {files.map(({ computer, file }) => (
