@@ -32,6 +32,11 @@ export function AgentUsers(props: Props) {
       {agent.archived && (
         <p className="quiet">Nobody can use it while it's archived.</p>
       )}
+      {mine && agent.users.length > 0 && (
+        <p className="quiet">
+          If you stop sharing with someone, their runs with this agent stop too.
+        </p>
+      )}
       <Card>
         <ul className="rows members">
           <li>

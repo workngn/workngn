@@ -58,6 +58,9 @@ func TestTheAppChoosesRules(t *testing.T) {
 	}
 	question, _ := w.last("rulesQuestion")
 	shown := fmt.Sprint(question)
+	if !strings.Contains(shown, "New rules count when a run starts, or goes on after a question. “Show changes” counts at once, also for a run that works now.") {
+		t.Error("the question doesn't say when the rules count")
+	}
 	for _, text := range []string{"value:main", "value:go test *, go vet *", handbook, "value:example.com", "with all your rights", "can start any other", "a way out", "sends to Anthropic", "keeps it for 90 days", "Limits", "CLAUDE.md"} {
 		if !strings.Contains(shown, text) {
 			t.Errorf("no %q in %s", text, shown)
@@ -67,7 +70,7 @@ func TestTheAppChoosesRules(t *testing.T) {
 		t.Error("it names the risk of something that wasn't chosen")
 	}
 	w.typeLine(saysYes)
-	if reason, text := w.ending(); reason != "done" || text != "Done. The rules count from the next run on." {
+	if reason, text := w.ending(); reason != "done" || text != "Done. New rules count when a run starts, or goes on after a question. “Show changes” counts at once, also for a run that works now." {
 		t.Error(reason, text)
 	}
 	got := w.saved()

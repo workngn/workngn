@@ -113,7 +113,10 @@ test("an agent outlives its computer, and can be archived", async ({
   await link(bo, /^Choose a computer/).click();
   const choice = bo.page.getByLabel("Computer");
   await expect(choice).toHaveValue(""); // nothing moves unless he says where
+  const move = "If Claude moves, a run that waits for an answer stops";
+  await expect(main(bo)).not.toContainText(move);
   await choice.selectOption({ index: 1 });
+  await expect(main(bo)).toContainText(move);
   await fits(bo);
   await bo.button("Save changes").click();
   await expect(main(bo)).toContainText("Online");
@@ -199,9 +202,13 @@ test("Bo shares his agent with Ana, and takes it back", async ({
   await expect(bo.heading("Who may use it")).toBeFocused();
   await expect(main(bo)).toContainText("Everyone in this workspace may use it");
   await expect(lines(ana)).toContainText("You can use it");
+  const unshare =
+    "If you stop sharing with someone, their runs with this agent stop too.";
+  await expect(main(bo)).toContainText(unshare);
 
   // Ana sees who may use it, and can't change that. Not even as an owner of the workspace.
   await link(ana, "Claude").click();
+  await expect(main(ana)).not.toContainText(unshare);
   await expect(users(ana)).toHaveText([/Bo, owner/, /Ana \(you\)/]);
   await expect(main(ana).getByRole("button")).toHaveCount(0);
 

@@ -28,7 +28,7 @@ Keep the runner's window open to stay online. Ctrl+C takes the computer offline,
 Open "Agents" and choose "Create an agent":
 
 - **Name.** How the team will call it.
-- **Computer.** One of your own computers.
+- **Computer.** One of your own computers. If you move an agent to another one later, a run that waits for an answer stops, because only the old computer has its copy.
 - **Coding tool.** Claude Code is the only choice so far.
 - **Model and Thinking level.** You can leave both at the tool's defaults.
 - **Instructions.** What it should always keep in mind. Everyone in the workspace can read them, so don't write passwords or anything private. Earlier runs keep the text they got, even after you change it.
@@ -37,7 +37,7 @@ The agent's page then lists what is still missing, under "Before this agent can 
 
 ## Who may use it
 
-At first only you can use your agent. On the agent's page, "Share with" adds a person from the workspace, and you can take that back. Everyone can see who may use an agent.
+At first only you can use your agent. On the agent's page, "Share with" adds a person from the workspace, and "Stop sharing" takes that back. Their runs with this agent stop then. Everyone can see who may use an agent.
 
 ## Approve a folder
 
@@ -58,11 +58,11 @@ Keep the computer awake and the runner's window open. If you close the window, o
 
 By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workbench-runner rules APP --change` on the computer and answer the questions, for example:
 
-- **Commands** it may run without asking, such as `go test *`. An allowed command can start other programs.
+- **Commands** it may run without asking, such as `go test *`. Even without any, it can create, move and remove files in its copy, and Codex can run any command in its sandbox. An allowed command can start other programs.
 - **Show changes**, so that people can read the changed lines on the page.
-- **Approve on the page**, so that it can ask you for one more command, and you decide in Workngn. Without this, the runner refuses commands outside your list and tool actions that need approval.
+- **Approve on the page**, so that it can ask you for one more command, and you decide in Workngn. Without this, the runner refuses requests for extra commands and tool actions that need approval.
 
-Before you type yes, it says what these rules mean.
+Before you type yes, it says what these rules mean. New rules count when a run starts, or goes on after a question. “Show changes” counts at once, also for a run that works now.
 
 ## Choose the limits
 

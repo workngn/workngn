@@ -96,7 +96,7 @@ func (r *Runner) Rules(ctx context.Context, prefix string, change bool) error {
 	if err := r.saveRules(ctx, *computer, mine, chosen); err != nil {
 		return err
 	}
-	r.say("\nSaved. The rules count from the next run on.\n")
+	r.say("\nSaved. %s\n", rulesTiming)
 	return nil
 }
 
@@ -137,7 +137,7 @@ func (now rules) lines(most string) []ruleLine {
 	all := []ruleLine{
 		{"Starts from", or(now.From, "the branch that is open in the project"), ""},
 		{"Prepare with", or(now.Prepare, "nothing"), ""},
-		{"Commands", or(strings.Join(now.Commands, ", "), "none"), ""},
+		{"Commands", or(strings.Join(now.Commands, ", "), "none added"), ""},
 		{"May also read", or(strings.Join(now.Read, ", "), "nothing"), ""},
 		{"Websites", or(strings.Join(now.Websites, ", "), "none"), ""},
 		{"Show changes", yesOrNo(now.Show), ""},
@@ -198,8 +198,10 @@ const codexCostRisk = "With Codex, a run can go past its cost limit, because we 
 // openCodeCostRisk stands wherever people let OpenCode ask a company.
 const openCodeCostRisk = "What a run costs is our estimate, from the company's price list. A run can go a little past its cost limit, by one request."
 
+const rulesTiming = "New rules count when a run starts, or goes on after a question. “Show changes” counts at once, also for a run that works now."
+
 // alwaysRisks count for every choice.
-var alwaysRisks = []string{"Everyone who can use an agent on this computer works with these rules.", projectRisk}
+var alwaysRisks = []string{"Everyone who can use an agent on this computer works with these rules.", rulesTiming, projectRisk}
 
 // risk says plainly what a yes to one of the lines means, or nothing.
 func (now rules) risk(name string) string {
@@ -258,7 +260,7 @@ func (r *Runner) chooseRules(ctx context.Context, w *window, project string, now
 	}{
 		{"Which branch does each run start from? Not one of an agent. If you have merged an agent's work into the branch, that is your yes to it, also to its scripts.", func(chosen *rules, typed string) { chosen.From = typed }},
 		{"Which command prepares a new copy, for example by installing packages?", func(chosen *rules, typed string) { chosen.Prepare = typed }},
-		{`Which commands may an agent run? Put commas between them. "go test *" allows everything that begins with go test.`,
+		{`Which other commands may an agent run? Put commas between them. "go test *" allows everything that begins with go test. Even without any, it can create, move and remove files in its copy, and Codex can run any command in its sandbox.`,
 			func(chosen *rules, typed string) { chosen.Commands = parts(typed) }},
 		{"Which folders may it also read? Everything in them can end up in the run's log and in what Claude Code sends to Anthropic. Put commas between them.", func(chosen *rules, typed string) { chosen.Read = parts(typed) }},
 		{"Which websites may its commands reach, for example example.com? Put commas between them.",

@@ -284,9 +284,10 @@ function AgentForm(props: FormProps) {
           </Note>
         )}
         {conflict("computerId", "computer", agent?.computerName)}
-        {agent && chosen && chosen !== saved.computerId && secretsGone && (
+        {agent && chosen && chosen !== saved.computerId && (
           <Note kind="warning">
-            This moves {agent.name} to another computer.{secretsGone}
+            If {agent.name} moves, a run that waits for an answer stops, because
+            only the old computer has its copy.{secretsGone}
           </Note>
         )}
         <ChoiceField
