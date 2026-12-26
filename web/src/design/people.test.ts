@@ -2,13 +2,21 @@
 // screen reader would hear. The part lies under the title of a side panel, inside a form, so
 // this also shows that Escape and Enter go to the list first.
 import { fileURLToPath } from "node:url";
-import { afterAll, beforeAll, expect, test } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  expect,
+  test,
+} from "vitest";
 import { file } from "./reading";
 
 type Page = {
   setViewportSize(size: { width: number; height: number }): Promise<void>;
   setContent(html: string): Promise<void>;
   waitForSelector(find: string): Promise<unknown>;
+  close(): Promise<void>;
   evaluate<Result>(run: () => Result): Promise<Result>;
   keyboard: {
     press(key: string): Promise<void>;
@@ -23,6 +31,7 @@ const builder = "vite";
 
 let browser: Browser | undefined;
 let page: Page;
+let html: string;
 
 beforeAll(async () => {
   const { build } = (await import(builder)) as {
@@ -50,12 +59,25 @@ beforeAll(async () => {
     chromium: { launch(): Promise<Browser> };
   };
   browser = await chromium.launch();
-  page = await browser.newPage();
-  await page.setContent(`<!doctype html><html lang="en"><head><meta charset="utf-8">
+  html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <style>${styles.join("\n")}</style></head>
-<body><div id="root"></div><script>${code.replaceAll("</script", "<\\/script")}</script></body></html>`);
-  await page.waitForSelector("[role=combobox]");
+<body><div id="root"></div><script>${code.replaceAll("</script", "<\\/script")}</script></body></html>`;
 }, 60_000);
+
+// A page for each test, so that none needs what another one did.
+beforeEach(async () => {
+  if (!browser) throw new Error("Missing browser");
+  page = await browser.newPage();
+  await page.setContent(html);
+  await page.waitForSelector("[role=combobox]");
+  await page.evaluate(() =>
+    document.querySelector<HTMLInputElement>("[role=combobox]")?.focus(),
+  );
+});
+
+afterEach(async () => {
+  await page.close();
+});
 
 afterAll(async () => {
   await browser?.close();
@@ -96,9 +118,6 @@ const press = async (...keys: string[]) => {
 };
 
 test("typing finds people, the arrows walk the list, and Enter picks", async () => {
-  await page.evaluate(() =>
-    document.querySelector<HTMLInputElement>("[role=combobox]")?.focus(),
-  );
   await page.keyboard.type("A");
   let seen = await now();
   expect(seen.options).toEqual([
@@ -140,6 +159,9 @@ test("Escape closes the list first, and only then the panel around it", async ()
 });
 
 test("Backspace in the empty field takes out the last one", async () => {
+  await page.keyboard.type("ch");
+  await press("Enter");
+  await page.keyboard.type("zz");
   await press("Backspace", "Backspace");
   expect((await now()).chosen).toEqual(["CChidi Adeyemi"]);
   await press("Backspace");
@@ -177,7 +199,7 @@ test("no more than the most can be chosen, and a button takes one out", async ()
 test("with the list closed, Enter sends the form", async () => {
   expect((await now()).open).toBe("false");
   await press("Enter");
-  expect(await now()).toMatchObject({ sent: 1, closed: 1 });
+  expect(await now()).toMatchObject({ sent: 1, closed: 0 });
 });
 
 test("typing @ in a box to write in opens the names above it, and Enter chooses", async () => {
@@ -196,10 +218,13 @@ test("typing @ in a box to write in opens the names above it, and Enter chooses"
   expect(seen.above).toEqual([]);
   expect(seen.inMessage).toBe(true);
   expect(seen.changes).toBe(before + 1); // the page heard that the text changed
-  expect(seen.sent).toBe(1); // Enter chose, and did not send
+  expect(seen.sent).toBe(0); // Enter chose, and did not send
 });
 
 test("the arrows walk the names, Tab chooses, and everyone can be named", async () => {
+  await page.evaluate(() => document.querySelector("textarea")?.focus());
+  await page.keyboard.type("Hi @b");
+  await press("Enter");
   await page.keyboard.type("@c");
   let seen = await now();
   expect(seen.above).toEqual([
@@ -211,26 +236,27 @@ test("the arrows walk the names, Tab chooses, and everyone can be named", async 
   expect((await now()).activeName).toBe("channelEveryone here");
   await press("Tab");
   seen = await now();
-  expect(seen.message).toBe("Mail ana@example.com, hi @Bo Lindqvist @channel ");
+  expect(seen.message).toBe("Hi @Bo Lindqvist @channel ");
   expect(seen.inMessage).toBe(true); // Tab chose, and did not leave the box
 });
 
 test("Escape closes only the names, and Enter sends again", async () => {
+  await page.evaluate(() => document.querySelector("textarea")?.focus());
   await page.keyboard.type("@d");
   // A name that starts with it comes before those that only hold it.
   expect((await now()).above[0]).toBe("DDana Okafor");
   await press("Escape");
   let seen = await now();
   expect(seen.above).toEqual([]);
-  expect(seen.closed).toBe(1); // the panel around it stayed open
+  expect(seen.closed).toBe(0); // the panel around it stayed open
   expect(seen.message).toContain("@d");
   await page.keyboard.type("a");
   expect((await now()).above).toEqual([]); // stays closed for this name
   await press("Enter");
   seen = await now();
-  expect(seen.sent).toBe(2);
+  expect(seen.sent).toBe(1);
   await press("Escape");
-  expect((await now()).closed).toBe(2);
+  expect((await now()).closed).toBe(1);
 });
 
 test("with large text the names scroll above the message box", async () => {

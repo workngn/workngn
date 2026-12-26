@@ -93,8 +93,9 @@ test("instructions that the owner took out say who did it and when", () => {
       },
     }),
   );
-  expect(page).toMatch(
-    /Bo deleted these instructions from earlier runs on .*2026/,
+  const day = new Intl.DateTimeFormat(undefined, { dateStyle: "long" });
+  expect(page).toContain(
+    `Bo deleted these instructions from earlier runs on ${day.format(new Date("2026-12-20T12:00:00Z"))}.`,
   );
   expect(page).toContain("Paying fails");
 });

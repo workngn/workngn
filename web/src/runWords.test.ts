@@ -102,12 +102,19 @@ test("a run over the day's cost limit says when it goes on", () => {
   const online = { ...agent, status: "online" } as Agent;
   vi.useFakeTimers({ now: new Date(2026, 11, 24, 15) });
   try {
-    expect(runWords(paused, online, "PAY-1", "me", [])).toMatch(
-      /cost limit for today\. It goes on after .*25.*12:00/,
+    const tomorrow = new Intl.DateTimeFormat(undefined, {
+      day: "numeric",
+      month: "short",
+      hour: "numeric",
+      minute: "2-digit",
+    });
+    expect(runWords(paused, online, "PAY-1", "me", [])).toContain(
+      `cost limit for today. It goes on after ${tomorrow.format(until)},`,
     );
     vi.setSystemTime(until); // the day itself is left out
-    expect(runWords(paused, online, "PAY-1", "me", [])).toMatch(
-      /It goes on after 12:00/,
+    const time = new Intl.DateTimeFormat(undefined, { timeStyle: "short" });
+    expect(runWords(paused, online, "PAY-1", "me", [])).toContain(
+      `It goes on after ${time.format(until)},`,
     );
   } finally {
     vi.useRealTimers();
@@ -400,7 +407,15 @@ test("a stopped run names the person, and nobody if only the computer stopped it
 
 test("a run that waits until another year shows the year", () => {
   const paused = { ...run, pausedUntil: "2099-06-01T12:00:00Z" };
-  expect(runWords(paused, agent, "PAY-1", "me", [])).toContain("2099");
+  vi.useFakeTimers({ now: new Date(2026, 5, 1) });
+  try {
+    const year = new Intl.DateTimeFormat(undefined, { year: "numeric" });
+    expect(runWords(paused, agent, "PAY-1", "me", [])).toContain(
+      year.format(new Date(paused.pausedUntil)),
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a run on a computer that is away says so, and when it ends", () => {

@@ -29,8 +29,17 @@ test("local midnight changes the day even at New Year", () => {
       new Date(2026, 11, 26),
     ),
   );
-  expect(day(7)).toContain("2026");
-  expect(conversationDay(now, new Date(2027, 0, 8))).not.toContain("2027");
+  expect(day(7)).toBe(
+    new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(
+      new Date(2026, 11, 25),
+    ),
+  );
+  expect(conversationDay(now, new Date(2027, 0, 8))).toBe(
+    new Intl.DateTimeFormat(undefined, {
+      month: "short",
+      day: "numeric",
+    }).format(now),
+  );
 });
 
 test("live rows stay put and new matches join at the end until the next search", () => {

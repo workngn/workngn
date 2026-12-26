@@ -184,27 +184,27 @@ test("after missed changes, nobody knows whether a message was deleted", async (
 });
 
 test("the number of messages, and what is left out", () => {
-  expect(countOf(thread())).toBe("3 messages");
+  expect(countOf(thread())).toBe(`${(3).toLocaleString()} messages`);
   const gone = message("1", { deleted: true, replyCount: 1 });
   expect(countOf(thread({ first: gone, messages: [reply("2")] }))).toBe(
     "1 message",
   );
   expect(
     countOf(thread({ messages: [reply("2"), reply("3", { notice: true })] })),
-  ).toBe("2 messages");
+  ).toBe(`${(2).toLocaleString()} messages`);
   const long = message("1", { replyCount: 900 });
   expect(countOf(thread({ first: long, earlier: true }))).toBe(
-    "up to 901 messages",
+    `up to ${(901).toLocaleString()} messages`,
   );
   expect(hasReplies(thread())).toBe(true);
   expect(hasReplies(thread({ messages: [] }))).toBe(false);
   expect(partOf(summary)).toBe("");
   const part = { ...summary, replies: 900 };
   expect(partOf(part)).toBe(
-    "This covers the first message and the newest 2 of 900 replies.",
+    `This covers the first message and the newest ${(2).toLocaleString()} of ${(900).toLocaleString()} replies.`,
   );
   expect(partOf({ ...part, messageIds: ["2", "3"] })).toBe(
-    "This covers the newest 2 of 900 replies.",
+    `This covers the newest ${(2).toLocaleString()} of ${(900).toLocaleString()} replies.`,
   );
 });
 
@@ -224,7 +224,7 @@ test("how many messages are new in a channel", () => {
   const messages = ["3", "4", "5", "6", "7", "8"].map((id) => message(id));
   const history = { ok: true as const, messages, earlier: true };
   expect(newMessages({ from: 4, history })).toMatchObject({
-    count: "5 messages",
+    count: `${(5).toLocaleString()} messages`,
     isMuch: true,
   });
   expect(newMessages({ from: 5, history }).isMuch).toBe(false);
