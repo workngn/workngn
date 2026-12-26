@@ -39,3 +39,9 @@ Use Electron as a thin shell around the web interface. The Go runner is included
 In F7.1 we measure size and memory with our real interface, and compare Electron with at least one lighter option. We switch if the difference would matter to users and the lighter option draws our interface correctly on every system.
 
 Changing later stays affordable if the shell stays thin. Product logic belongs in the web interface, the server or the runner, never in the shell.
+
+## Since then
+
+2026-12-26
+
+We chose [Tauri](0007-tauri.md) before the planned comparison. The app uses the system's web engine and a Rust shell. The [separate Go runner](../../desktop/tauri.conf.json) stayed.

@@ -45,3 +45,9 @@ Generated types don't check that incoming data makes sense. The server must stil
 
 - A generator is no longer maintained, or can't describe something we need.
 - Editing the file slows down small changes more than it prevents mistakes.
+
+## Since then
+
+2026-12-26
+
+The promise about build errors was too broad. [The check](../../scripts/check-generated.sh) compares both generated files with fresh copies. [Building the server](../../Makefile) alone doesn't run it. The [API description](../../api/openapi.yaml) now includes live updates.

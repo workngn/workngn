@@ -71,3 +71,9 @@ Tried on 2026-12-24 with Tauri 2.13.1, on a Mac with Apple silicon, 16 GB and ma
 F7.1 now tests Tauri with our real interface on all three systems, before anything else is built on it. We talk about it again if the interface isn't drawn correctly somewhere and we can't fix that with reasonable work.
 
 Changing later stays affordable as long as the shell stays thin.
+
+## Since then
+
+2026-12-26
+
+The server's page has [five requests](../desktop.md#what-the-page-can-ask). The fifth opens “Switch server”. A Mac can also [run its own server](../desktop.md#on-this-computer). We run [selected browser tests in WebKit](../architecture.md#which-browser-tests-run-in-webkit-too). The [Windows installer](../desktop.md#on-windows) includes WebView2 setup and has automated checks. Agents still can't work there.

@@ -47,3 +47,11 @@ Everything is saved to Postgres before it is announced as a live update. If a li
 
 - Measurements show that the queue or search is too slow for real use, after we've tried to improve it. We'd then add a second system for that part only.
 - Many self-hosters say that running Postgres stops them from using the product.
+
+## Since then
+
+2026-12-26
+
+We moved to [Postgres 19](../own-server.md#to-a-new-postgres) on 2026-12-25. Version 18 still works [for development](../../CONTRIBUTING.md#1-start-it). Back up the [uploaded files](../architecture.md#how-files-work) as well as the database. [Run logs](../architecture.md#how-a-runs-log-is-kept) have a 10 MiB limit per run and expire after 90 days.
+
+The [queue](../../internal/runs/take.go) locks a candidate and checks it again. It records a claim for each stretch of work, so a paused run can be taken again. On reconnect the page [reloads if the history is too short](../architecture.md#the-path-of-one-live-update).
