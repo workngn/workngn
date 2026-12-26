@@ -33,7 +33,7 @@ test("A message stays ready to send when the server fills up", async ({
   await ana.say("Meet by the river");
   const message = ana.message("Meet by the river");
   await expect(message).toContainText(
-    "Not sent. The server's disk is full, so nothing can be saved. Ask its administrator to make space, then try again.",
+    "Not sent. The server's disk is full, so nothing can be saved. Make space on it, or ask its administrator, then try again.",
   );
   await expect(message).not.toContainText("/private");
   free();

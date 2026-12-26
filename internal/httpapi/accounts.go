@@ -254,7 +254,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	switch {
 	case diskIsFull(err):
 		logRequestFailure(w, err)
-		reply(http.StatusInternalServerError, api.ServerError, "The server's disk is full, so nothing can be saved. Ask its administrator to make space, then try again.")
+		reply(http.StatusInternalServerError, api.ServerError, "The server's disk is full, so nothing can be saved. Make space on it, or ask its administrator, then try again.")
 	case errors.As(err, &invalid):
 		reply(http.StatusBadRequest, api.InvalidRequest, invalid.Message)
 	case errors.As(err, &tooMany):
