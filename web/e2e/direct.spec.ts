@@ -32,7 +32,7 @@ function directOf({ page, button, heading }: Person) {
     },
     async write(names: string, text: string) {
       await box(names).fill(text);
-      await box(names).press("Enter");
+      await button("Send").click(); // on a phone, Return starts a new line
     },
   };
 }

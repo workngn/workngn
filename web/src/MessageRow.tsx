@@ -99,10 +99,14 @@ const fullFormat = new Intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 
-/** Enter sends, and Shift+Enter adds a line. While typing Japanese, for example, Enter picks a word. */
+/** Leave Enter to the keyboard when it picks a word or adds a line. */
 export function sendOnEnter(event: KeyboardEvent<HTMLTextAreaElement>) {
   if (event.key !== "Enter" || event.shiftKey) return;
   if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+  if (
+    globalThis.matchMedia?.("(pointer: coarse) and (any-hover: none)").matches
+  )
+    return;
   event.preventDefault();
   event.currentTarget.form?.requestSubmit();
 }
@@ -705,6 +709,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
           aria-describedby={naming.describedBy}
           defaultValue={initial.text}
           rows={2}
+          enterKeyHint="enter"
           onChange={() => {
             naming.changed();
             remember(from);

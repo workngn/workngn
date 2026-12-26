@@ -174,6 +174,7 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
           placeholder={label}
           defaultValue={draft?.text}
           rows={1}
+          enterKeyHint="enter"
           onChange={() => {
             naming.changed();
             keep();
