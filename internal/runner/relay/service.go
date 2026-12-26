@@ -21,6 +21,8 @@ type Service struct {
 	Company prices.Company // empty for this computer
 	Price   prices.Price
 	Free    bool // it runs on this computer
+	// Pictures is what the pictures of one request can cost at most.
+	Pictures prices.Money
 }
 
 // Names such as gpt-6.2-sol, qwen/qwen3-coder and llama3:8b.

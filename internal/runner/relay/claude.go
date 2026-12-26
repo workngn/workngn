@@ -101,7 +101,7 @@ func (claude) request(to Service, body []byte) (Service, []byte, error) {
 	}
 	to.Model, to.Price = model, price
 
-	files := 0
+	var files files
 	for name, check := range map[string]func(any) error{
 		"messages": func(all any) error { return claudeMessages(all, &files) }, "system": claudeSystem, "tools": claudeTools, "tool_choice": claudeChoice,
 	} {
@@ -118,7 +118,8 @@ func (claude) request(to Service, body []byte) (Service, []byte, error) {
 		return to, nil, errors.New("this isn't a number of tokens")
 	}
 	send := map[string]any{"model": model, "stream": true, "max_tokens": min(most, LongestMessage), "service_tier": "standard_only"}
-	length := -files
+	to.Pictures = price.PicturesAtMost(model, files.pictures)
+	length := -files.length
 	for _, name := range claudeFields {
 		if value, ok := asked[name]; ok {
 			send[name] = value
@@ -185,7 +186,10 @@ func has(one table, names ...string) error {
 	return nil
 }
 
-func claudeMessages(all any, files *int) error {
+// files are the pictures of one request.
+type files struct{ pictures, length int }
+
+func claudeMessages(all any, files *files) error {
 	messages, ok := all.([]any)
 	if !ok {
 		return errShape
@@ -210,7 +214,7 @@ func claudeSystem(system any) error {
 	if system == nil {
 		return nil
 	}
-	return claudeContent(system, new(int), []string{"text"})
+	return claudeContent(system, new(files), []string{"text"})
 }
 
 // claudeParts is what a message can have, and claudeResults what a tool can give back.
@@ -219,7 +223,7 @@ var (
 	claudeResults = []string{"text", "image", "document"}
 )
 
-func claudeContent(content any, files *int, types []string) error {
+func claudeContent(content any, files *files, types []string) error {
 	if _, ok := content.(string); ok {
 		return nil
 	}
@@ -242,7 +246,7 @@ func claudeContent(content any, files *int, types []string) error {
 			}
 			err = has(part, "type", "text", "cache_control", "citations")
 		case "image", "document":
-			if err = claudeFile(part["source"], files); err == nil {
+			if err = claudeFile(kind, part["source"], files); err == nil {
 				err = has(part, "type", "source", "cache_control", "title", "context")
 			}
 		case "thinking":
@@ -268,15 +272,29 @@ func claudeContent(content any, files *int, types []string) error {
 	return nil
 }
 
-// claudeFile is a picture or a document. It must be part of the request. files counts how long they are.
-func claudeFile(from any, files *int) error {
+var (
+	errPDF         = errors.New("nobody can say before what a PDF will cost, so it could pass the cost limit. Give the agent the text of the PDF, or pictures of its pages")
+	errPictureKind = errors.New("a picture must be a PNG, JPEG, GIF or WebP")
+	claudePictures = []string{"image/png", "image/jpeg", "image/gif", "image/webp"}
+)
+
+// claudeFile is a picture, or a document that is only text. It must be part of the request. A picture has a highest
+// price, so we count it. A PDF has none: Anthropic reads its text too, and that can be of any length.
+func claudeFile(kind string, from any, files *files) error {
 	source, _ := from.(table)
 	data, ok := source["data"].(string)
-	if kind := source["type"]; !ok || kind != "base64" && kind != "text" {
+	if way := source["type"]; !ok || way != "base64" && (way != "text" || kind == "image") {
 		return errPicture
 	}
 	if source["type"] == "base64" {
-		*files += len(data)
+		if kind != "image" {
+			return errPDF
+		}
+		if media, _ := source["media_type"].(string); !slices.Contains(claudePictures, media) {
+			return errPictureKind
+		}
+		files.pictures++
+		files.length += len(data)
 	}
 	return has(source, "type", "media_type", "data")
 }

@@ -9,6 +9,7 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -195,10 +196,15 @@ func (r *Relay) ServeHTTP(w http.ResponseWriter, q *http.Request) {
 		return
 	}
 	r.mu.Lock()
-	over := r.over
+	over, left := r.over, max(0, r.limit-r.spent-r.guessed)
 	r.mu.Unlock()
 	if over || r.IsFull() {
 		r.refuse(w, http.StatusPaymentRequired, "cost_limit")
+		return
+	}
+	// The text of one request and its answer may pass the limit, because their length has an end. Pictures may not.
+	if to.Pictures > left {
+		r.answerNo(w, http.StatusBadRequest, "not_allowed", fmt.Sprintf("The runner refused this request: its pictures can cost up to US%s, and only US%s of this run's cost limit is left. Start the agent again with fewer pictures or a higher limit", to.Pictures.Up(), left.Down()))
 		return
 	}
 	r.pass(w, q, to, body)
@@ -319,7 +325,7 @@ func (r *Relay) uncounted(to Service, asked, answered int) {
 		return
 	}
 	r.unclear = true
-	r.guessed += to.Price.Cost(prices.Tokens{Input: int64(asked)/3 + 1, Output: int64(answered) / 3})
+	r.guessed += to.Pictures + to.Price.Cost(prices.Tokens{Input: int64(asked)/3 + 1, Output: int64(answered) / 3})
 	r.look()
 }
 

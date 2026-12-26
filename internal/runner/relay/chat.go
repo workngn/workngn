@@ -151,6 +151,9 @@ func (s Service) request(body []byte) ([]byte, error) {
 		return json.Marshal(send)
 	}
 	// One request can pass the cost limit, so it can't be as long as it likes. Commands can ask too, not only the coding tool.
+	if hasPicture(send["messages"]) {
+		return nil, errPaidPicture
+	}
 	if textIn(send) > mostText {
 		return nil, errors.New("too much text")
 	}

@@ -186,7 +186,11 @@ func TestRelayLetsNoAddressOut(t *testing.T) {
 		`{"content":"done","role":"tool","tool_call_id":"1"}`,
 	} {
 		tools := `[{"function":{"name":"read","parameters":{"maximum":9007199254740993}},"type":"function"}]`
-		sent, err := company.request([]byte(ask(strings.Replace(part, "{", `{"audio":{"id":"https://example.com"},`, 1), `,"tool_choice":"auto","tools":`+tools)))
+		to := company
+		if strings.Contains(part, "image_url") {
+			to = local // a company's price for a picture isn't known, see errPaidPicture
+		}
+		sent, err := to.request([]byte(ask(strings.Replace(part, "{", `{"audio":{"id":"https://example.com"},`, 1), `,"tool_choice":"auto","tools":`+tools)))
 		if err != nil || !strings.Contains(string(sent), `"messages":[`+part+`]`) || !strings.Contains(string(sent), `"tools":`+tools) || strings.Contains(string(sent), "example.com") {
 			t.Errorf("%v\n%s\n%s", err, part, sent)
 		}
@@ -217,8 +221,13 @@ func TestRelayLimitsOneAnswer(t *testing.T) {
 		t.Error("it takes a limit that isn't one")
 	}
 	picture := strings.Replace(question, `"Hello"`, `[{"type":"image_url","image_url":{"url":"data:image/png;base64,`+strings.Repeat("x", mostText)+`"}}]`, 1)
-	if _, err := (Service{Model: priceModel}).request([]byte(picture)); err != nil {
-		t.Errorf("a picture: %v", err)
+	for _, company := range []prices.Company{prices.OpenAI, prices.Google, prices.Moonshot} {
+		if _, err := (Service{Model: priceModel, Company: company}).request([]byte(picture)); !errors.Is(err, errPaidPicture) {
+			t.Errorf("a picture for %s: %v", company, err)
+		}
+	}
+	if _, err := (Service{Model: priceModel, Free: true}).request([]byte(picture)); err != nil {
+		t.Errorf("a picture for this computer: %v", err)
 	}
 }
 
