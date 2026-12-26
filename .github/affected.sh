@@ -41,6 +41,7 @@ while read -r file; do
 	desktop/installer.sh | desktop/sign.sh | desktop/sign-parts.sh | desktop/sign-runners.sh | desktop/check-signed.sh | desktop/notarize.sh) mac=true ;; # no other system uses them
 	desktop/*.go) go=true app=true ;;
 	desktop/src/windows.rs | desktop/tauri.windows.conf.json | desktop/test/*.ps1) app=true windows=true ;; # no other system uses them
+	desktop/test/*.mjs | desktop/test/*.js) later=true ;; # no pull request runs them. The night does
 	desktop/*) app=true ;;
 	cmd/*_test.go | internal/*_test.go | web/*_test.go) go=true ;; # not part of any program
 	internal/api/*) go=true generated=true browser=true builds=true image=true later=true ;;

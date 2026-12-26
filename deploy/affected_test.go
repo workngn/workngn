@@ -108,6 +108,9 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 		"desktop/sign.sh\ndesktop/src/main.rs":         "app mac",
 		"desktop/tauri.windows.conf.json":              "app windows",
 		"desktop/test/install.ps1":                     "app windows",
+		"desktop/test/attack.mjs":                      "",
+		"desktop/test/clicks.js":                       "",
+		"desktop/test/packed-server.sh":                "app",
 		".github/workflows/desktop-windows.yml":        "windows",
 		"internal/runner/work.go":                      "go browser builds image",
 		"internal/api/api.gen.go":                      "go generated browser builds image",
@@ -132,6 +135,7 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 		"checked\ndesktop/src/main.rs":         "",
 		"checked\ndesktop/src/windows.rs":      "",
 		"checked\ndesktop/installer.sh":        "",
+		"checked\ndesktop/test/attack.mjs":     "app",
 		"checked\ngo.mod\ndesktop/sign.sh":     "app",
 		"checked\ninternal/runner/work.go":     "app",
 		"checked\ngo.mod\ndesktop/src/main.rs": "",
@@ -559,6 +563,24 @@ func TestWhichMacChecks(t *testing.T) {
 		lines, _, _ = strings.Cut(lines, "\n\n")
 		if !strings.Contains(lines, "\n      kinds: ${{ "+want+" }}\n") {
 			t.Errorf("the job %q builds for other Macs: %s", job, lines)
+		}
+		if !strings.Contains(lines, "\n      quick: ${{ github.event_name == 'pull_request' }} #") {
+			t.Errorf("the job %q builds quickly for something else than a pull request: %s", job, lines)
+		}
+	}
+	// A version for people, a canary and a test build are built as they should be.
+	all, err := filepath.Glob("../.github/workflows/*.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range all {
+		text, err := os.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]int{"check.yml": 2, "desktop-mac.yml": 2}[filepath.Base(name)]
+		if found := regexp.MustCompile(`(?m)^\s+(quick:.*(pull_request|only for)|WORKNGN_QUICK:)`).FindAll(text, -1); len(found) != want {
+			t.Errorf("%s names a quick build %d times", name, len(found))
 		}
 	}
 }
