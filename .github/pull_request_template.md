@@ -26,6 +26,7 @@
 <!-- Data, access, money, an update of a running server, and how to go back. Always there for core-team-only and for very large changes. -->
 
 
-<!-- People see a change? Add a picture, wide and narrow, with a sentence that says what it shows. Or write: "No picture: " and the reason. -->
+<!-- People see a change? Drag pictures into this text: before and now, and also a narrow one if that looks different. Say in a sentence what each one shows. -->
+<!-- Everybody can see them, for good: only the part that matters, with made-up people. Or write: "No picture: " and the reason. -->
 <!-- The last line names the issue: "Closes #12", or "Part of #12" if something is left. Without one, write: "No issue: " and the reason. -->
 Closes #

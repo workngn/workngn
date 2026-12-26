@@ -9,6 +9,7 @@ labels: bug
 <!-- Delete every part that you can't answer. -->
 
 ### What happens
+<!-- Does it look wrong, or is it hard to find? Drag a picture into this text. Everybody can see it, for good, so show only the part that matters. -->
 
 
 ### What should happen
