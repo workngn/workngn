@@ -37,40 +37,61 @@ const publicHost = "team.example.com"
 // Limit the connection itself, so the limit also holds after an upgrade.
 type timedConnection struct {
 	net.Conn
-	timer *time.Timer
-	idle  time.Duration
+	busy, closed atomic.Bool
 }
 
 func (p *testProxy) limit(stream net.Conn) *timedConnection {
 	c := &timedConnection{Conn: stream}
-	limit := 5 * time.Minute / p.scale
 	if p.habit == "quiet" {
-		limit = time.Minute / p.scale
-		c.idle = limit
+		go c.closeAfterQuiet(time.Second / p.scale)
+	} else {
+		time.AfterFunc(5*time.Minute/p.scale, func() { stream.Close() })
 	}
-	c.timer = time.AfterFunc(limit, func() { stream.Close() })
 	return c
+}
+
+// closeAfterQuiet counts sixty seconds one by one instead of setting one timer. If the computer stands still for a
+// moment, the server can't send either, and that must not count as a quiet minute.
+func (c *timedConnection) closeAfterQuiet(second time.Duration) {
+	for quiet := 0; quiet < 60 && !c.closed.Load(); quiet++ {
+		time.Sleep(second)
+		if c.busy.Swap(false) {
+			quiet = 0
+		}
+	}
+	c.Conn.Close()
 }
 
 func (c *timedConnection) Read(buf []byte) (int, error) {
 	n, err := c.Conn.Read(buf)
-	if n > 0 && c.idle > 0 {
-		c.timer.Reset(c.idle)
+	if n > 0 {
+		c.busy.Store(true)
 	}
 	return n, err
 }
 
 func (c *timedConnection) Write(buf []byte) (int, error) {
 	n, err := c.Conn.Write(buf)
-	if n > 0 && c.idle > 0 {
-		c.timer.Reset(c.idle)
+	if n > 0 {
+		c.busy.Store(true)
 	}
 	return n, err
 }
 
 func (c *timedConnection) Close() error {
-	c.timer.Stop()
+	c.closed.Store(true)
 	return c.Conn.Close()
+}
+
+// onlyUpgrades sends requests that stay open through the limits. The others are over long before a real minute,
+// but not always before one of this fast clock.
+type onlyUpgrades struct{ limited http.RoundTripper }
+
+func (o onlyUpgrades) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Header.Get("Upgrade") == "" {
+		return http.DefaultTransport.RoundTrip(r)
+	}
+	return o.limited.RoundTrip(r)
 }
 
 func (p *testProxy) answer(r *http.Response) error {
@@ -154,14 +175,14 @@ func (p *testProxy) handler(t *testing.T, target *url.URL) http.Handler {
 	proxy.ModifyResponse = p.answer
 	proxy.Transport = http.DefaultTransport
 	if p.habit == "quiet" || p.habit == "five minutes" {
-		proxy.Transport = &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+		proxy.Transport = onlyUpgrades{&http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			var dialer net.Dialer
 			conn, err := dialer.DialContext(ctx, network, address)
 			if err != nil {
 				return nil, err
 			}
 			return p.limit(conn), nil
-		}}
+		}}}
 	}
 	proxy.Transport = contractTransport{proxy.Transport, t}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
