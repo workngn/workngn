@@ -44,7 +44,11 @@ import { channelNameProblem, nameProblem } from "./nameProblem";
 import type { NewTickets } from "./newTickets";
 import { PerhapsPrivate } from "./PerhapsPrivate";
 import type { ChannelPeopleApi } from "./people";
-import type { ProjectChanges, Typed } from "./projectChanges";
+import {
+  type ProjectChanges,
+  projectSaveMessage,
+  type Typed,
+} from "./projectChanges";
 import { projectPrefix } from "./projectPrefix";
 import type { Project, ProjectList, Projects } from "./projects";
 import { RowLink } from "./RowLink";
@@ -544,11 +548,11 @@ type ChangeProps = Pick<PageProps, "api" | "onSaved" | "changes"> & {
 function ChangeProject(props: ChangeProps) {
   const { project, api, onSaved, changes, typed } = props;
   const { nameError, prefixError, invalid } = projectProblems(typed);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<Project>();
   const form = useRef<HTMLFormElement>(null);
   const { busy, problem, submit, forget } = useSubmit(
     async () => {
-      setSaved(false);
+      setSaved(undefined);
       const { name, prefix, nameFrom, prefixFrom } = typed;
       const result = await api.change(project.id, {
         name,
@@ -568,12 +572,12 @@ function ChangeProject(props: ChangeProps) {
     },
     (result) => {
       onSaved(result.project);
-      setSaved(true);
+      setSaved(result.project);
     },
   );
   const unsaved = hasTyped(typed);
   const type = (field: "name" | "prefix", text: string) => {
-    setSaved(false);
+    setSaved(undefined);
     // The old text is nothing to save, unless a save is about to replace it.
     const same = text === project[field] && !busy;
     changes.edit(project.id, {
@@ -615,6 +619,9 @@ function ChangeProject(props: ChangeProps) {
       }
     >
       <h2>Name and prefix</h2>
+      <p className="quiet">
+        Everyone who can see the home channel sees a new name or prefix.
+      </p>
       {meanwhile("name")}
       <Field
         label={conflict("name") ? "Your name for it" : "Name"}
@@ -645,7 +652,9 @@ function ChangeProject(props: ChangeProps) {
         Save changes
       </Button>
       <div aria-live="polite">
-        {saved && !unsaved && <Note kind="good">The changes are saved.</Note>}
+        {saved && !unsaved && (
+          <Note kind="good">{projectSaveMessage(saved, project)}</Note>
+        )}
       </div>
     </form>
   );

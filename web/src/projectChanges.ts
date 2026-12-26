@@ -1,5 +1,12 @@
 import type { LabelDraft } from "./labelEdits";
 import type { TicketLabel } from "./labels";
+import type { Project } from "./projects";
+
+export function projectSaveMessage(saved: Project, now: Project) {
+  if (saved.name === now.name && saved.prefix === now.prefix)
+    return "The changes are saved.";
+  return `You saved ${saved.name} (${saved.prefix}). The project is now ${now.name} (${now.prefix}).`;
+}
 
 /** What a person typed for a project and hasn't saved. A missing field follows other people's changes. */
 export type Typed = {

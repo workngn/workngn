@@ -333,6 +333,21 @@ function LabelForm({
 
   return (
     <form ref={form} className="label-form" onSubmit={submit}>
+      {original && !deleted && (
+        <p className="quiet">
+          The change shows on every ticket with this label, for everyone.
+        </p>
+      )}
+      <div aria-live="polite">
+        {original &&
+          label &&
+          (label.name !== original.name || label.color !== original.color) && (
+            <Note>
+              Someone else changed this label while it was open here. It's now{" "}
+              {label.name} ({label.color}).
+            </Note>
+          )}
+      </div>
       <Field
         label={original ? "Name of the label" : "Name of the new label"}
         value={name}
