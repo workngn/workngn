@@ -32,6 +32,8 @@ const (
 	Done    End = "done"
 	Failed  End = "failed"  // surely not done, or the tool says that it didn't work
 	Unknown End = "unknown" // it was sent, and there is no clear answer
+	// Surely not done, because the tool doesn't work until an owner of the workspace does something.
+	NeedsOwner End = "needs-owner"
 )
 
 // SetCallLimitForTest shortens the wait for a pretend tool before a test makes calls.
@@ -55,15 +57,18 @@ func (s *Service) Call(ctx context.Context, workspaceID string, call Call) (End,
 		return Failed, notUsable
 	}
 	if problem != Works {
-		return Failed, withoutKey(problem)
+		return s.withoutKey(asking, workspaceID, tool.ID, problem, notReached)
 	}
 	to := target{address: tool.Address, header: tool.Header, key: key}
 	if tool.Program != nil {
 		to.hide = tool.Program.Secret
 	}
 	end, text, refused := s.client.call(asking, to, call)
-	if !refused || !tool.SignedIn {
+	if !refused {
 		return end, text
+	}
+	if !tool.SignedIn {
+		return s.withoutKey(asking, workspaceID, tool.ID, KeyRefused, text)
 	}
 	// The tool refused the access before it looked at the call, so nothing was done. This is the only case in which
 	// a call goes out again: once, with a new access.
@@ -81,14 +86,20 @@ func (s *Service) Call(ctx context.Context, workspaceID string, call Call) (End,
 			return Failed, notUsable
 		}
 	}
-	return Failed, withoutKey(problem)
+	return s.withoutKey(asking, workspaceID, tool.ID, problem, notReached)
 }
 
-func withoutKey(problem Problem) string {
-	if problem == SignInEnded {
-		return "An owner of the workspace has to sign in to this tool again. Nothing was done. Go on without it."
+// withoutKey is for a call that the tool refused before it looked at it, so nothing was done. One refused call says
+// little: some tools refuse a single action like that. So this asks the tool once more what it can do, as before a
+// start. That also tells the owners. otherwise is for the agent if the tool works after all, or may work again soon.
+func (s *Service) withoutKey(ctx context.Context, workspaceID, toolID string, problem Problem, otherwise string) (End, string) {
+	if !problem.NeedsOwner() {
+		return Failed, otherwise
 	}
-	return notReached
+	if _, now, err := s.Refresh(ctx, workspaceID, toolID); err != nil || !now.NeedsOwner() {
+		return Failed, otherwise
+	}
+	return NeedsOwner, "This tool doesn't work until an owner of the workspace puts it right. Nothing was done. Go on without it."
 }
 
 // call also says whether the tool refused the key.

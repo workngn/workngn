@@ -33,6 +33,12 @@ var NeedOwner = []Problem{KeyRefused, NotPermitted, Moved, RepeatsKey, SignInNee
 // NeedsOwner is what others than owners may hear about a problem.
 func (p Problem) NeedsOwner() bool { return slices.Contains(NeedOwner, p) }
 
+// needsOwner is what everybody hears then: in the inbox, and in other words that begin the same on the page of an
+// agent, in the question before a start and in the log of a run. It never has anything that the tool said.
+func needsOwner(name string) string {
+	return name + " doesn't work until an owner of the workspace puts it right under Connected tools. Agents work without it."
+}
+
 // Words explains a problem to an owner: what happened, then what to do. name is what they call the tool.
 func (p Problem) Words(name string) string {
 	switch p {

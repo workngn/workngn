@@ -25,6 +25,7 @@ import (
 
 	"workbench/internal/addresses"
 	"workbench/internal/events"
+	"workbench/internal/inbox"
 	"workbench/internal/known"
 	"workbench/internal/members"
 	"workbench/internal/names"
@@ -346,7 +347,10 @@ func (s *Service) Remove(ctx context.Context, workspace workspaces.Workspace, us
 		if deleted.RowsAffected() > 0 {
 			gone = &tool
 		}
-		return record(ctx, tx, workspace.ID)
+		if err := record(ctx, tx, workspace.ID); err != nil {
+			return err
+		}
+		return inbox.EndForAll(ctx, tx, workspace.ID, inbox.ToolNeedsOwner, tool.ID)
 	})
 	if err != nil {
 		return fmt.Errorf("remove connected tool: %w", err)
@@ -413,8 +417,8 @@ func (s *Service) Check(ctx context.Context, workspace workspaces.Workspace, use
 	return saved, nil
 }
 
-// Refresh does the same right before an agent starts. Nobody asked for it, so it checks no person. The run
-// must have this tool.
+// Refresh does the same right before an agent starts, and when the tool refuses a call. Nobody asked for it, so it
+// checks no person, and tells the owners if one of them has to do something. The run must have this tool.
 func (s *Service) Refresh(ctx context.Context, workspaceID, toolID string) (older bool, problem Problem, err error) {
 	id, ok := uuid(toolID)
 	if !ok {
@@ -440,12 +444,33 @@ func (s *Service) Refresh(ctx context.Context, workspaceID, toolID string) (olde
 		if err := seen.save(ctx, tx, before, now); err != nil {
 			return err
 		}
-		return record(ctx, tx, workspaceID)
+		if err := record(ctx, tx, workspaceID); err != nil {
+			return err
+		}
+		return tellOwners(ctx, tx, workspaceID, now, seen.problem)
 	})
 	if err != nil {
 		return false, "", fmt.Errorf("save the actions of a run's tool: %w", err)
 	}
 	return seen.older, seen.problem, nil
+}
+
+// tellOwners puts a message into the inbox of each owner if only one of them can help, and takes it out again when
+// the tool works. A problem that can pass by itself changes nothing. before is the tool as it was, and still held.
+// It's the last step, because of the inbox.
+func tellOwners(ctx context.Context, tx pgx.Tx, workspaceID string, before stored, problem Problem) error {
+	if problem == Works && before.Problem != Works {
+		return inbox.EndForAll(ctx, tx, workspaceID, inbox.ToolNeedsOwner, before.ID)
+	}
+	if !problem.NeedsOwner() {
+		return nil
+	}
+	// A run at work can still use a removed tool, but nobody can put that one right any more.
+	var there bool
+	if err := tx.QueryRow(ctx, "SELECT removed_at IS NULL FROM connected_tools WHERE id = $1", before.ID).Scan(&there); err != nil || !there {
+		return err
+	}
+	return inbox.AddForOwners(ctx, tx, workspaceID, inbox.ToolNeedsOwner, before.ID, needsOwner(before.Name))
 }
 
 // seen is what a tool said about itself.
@@ -591,7 +616,10 @@ func (s *Service) change(ctx context.Context, workspaceID, userID string, do fun
 		if saved.UsedBy, err = usedBy(ctx, tx, saved.ID); err != nil {
 			return err
 		}
-		return record(ctx, tx, workspaceID)
+		if err := record(ctx, tx, workspaceID); err != nil || saved.Problem != Works {
+			return err // whoever checks it reads the problem right there
+		}
+		return inbox.EndForAll(ctx, tx, workspaceID, inbox.ToolNeedsOwner, saved.ID) // the last step, because of its locks
 	})
 	var refused *pgconn.PgError
 	if errors.As(err, &refused) && refused.ConstraintName == "connected_tools_name" {

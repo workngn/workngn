@@ -306,6 +306,7 @@ export function placeOf(item: InboxItem) {
     return projectId && ticketId ? ticketPath(projectId, ticketId) : undefined;
   }
   if (kind === "ai_needs_owner") return "ai";
+  if (kind === "tool_needs_owner") return "tools";
   if (["run_ended", "run_accepted", "run_asks"].includes(kind)) {
     const [projectId, ticketId, number] = item.about?.split("/") ?? [];
     return projectId && ticketId && number

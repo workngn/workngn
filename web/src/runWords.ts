@@ -80,7 +80,7 @@ export function toolWords({ tools }: AgentText): string {
     );
   if (broken.length)
     words.push(
-      `It works without ${names(broken)}, until an owner of the workspace puts that right under Connected tools.`,
+      `${names(broken)} ${broken.length === 1 ? "doesn't" : "don't"} work until an owner of the workspace puts ${broken.length === 1 ? "it" : "them"} right under Connected tools. The agent works without ${broken.length === 1 ? "it" : "them"}.`,
     );
   return words.join(" ");
 }

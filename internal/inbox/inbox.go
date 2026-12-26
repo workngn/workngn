@@ -39,6 +39,10 @@ const TicketFinished = "ticket_finished"
 // About is the service's ID.
 const AINeedsOwner = "ai_needs_owner"
 
+// ToolNeedsOwner tells the owners of a workspace that a connected tool doesn't work until one of them does
+// something. Its About is the tool's ID.
+const ToolNeedsOwner = "tool_needs_owner"
+
 const textLimit = 500 // characters
 
 // News is something to tell some people.
@@ -178,7 +182,7 @@ func EndForAll(ctx context.Context, tx pgx.Tx, workspaceID, kind, about string) 
 
 // LoseOwner ends what only owners are told, for somebody who isn't one any more. Call it after that change.
 func LoseOwner(ctx context.Context, tx pgx.Tx, workspaceID, personID string) error {
-	return end(ctx, tx, workspaceID, "kind = $2 AND user_id = $3", AINeedsOwner, personID)
+	return end(ctx, tx, workspaceID, "kind = ANY($2) AND user_id = $3", []string{AINeedsOwner, ToolNeedsOwner}, personID)
 }
 
 // Settle marks what a person was told about one thing as done, because they have just decided about it

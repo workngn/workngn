@@ -231,15 +231,16 @@ const (
 	RefusedPrivate  Refusal = "private"  // not everyone can see the ticket any more
 	RefusedRemoved  Refusal = "removed"  // the tool is gone, or never was there
 	RefusedBlocked  Refusal = "blocked"
-	RefusedApproval Refusal = "approval" // a person must say yes, and the run has asked as often as it may
-	RefusedKey      Refusal = "key"      // there was a known key in the fields
-	RefusedLong     Refusal = "too-long" // a person must say yes, and nobody could read all of it
-	RefusedSecond   Refusal = "second"   // a person must say yes, and another call waits for one already
-	RefusedPerson   Refusal = "person"   // the owner of the computer said no
-	RefusedLate     Refusal = "late"     // nobody said yes in time, or the yes is too old
-	RefusedChanged  Refusal = "changed"  // the tool changed the action after a person was asked
-	RefusedOver     Refusal = "over"     // the run ended before
-	RefusedOff      Refusal = "off"      // a person must say yes, and the computer doesn't let anyone do that on the page
+	RefusedApproval Refusal = "approval"    // a person must say yes, and the run has asked as often as it may
+	RefusedKey      Refusal = "key"         // there was a known key in the fields
+	RefusedLong     Refusal = "too-long"    // a person must say yes, and nobody could read all of it
+	RefusedSecond   Refusal = "second"      // a person must say yes, and another call waits for one already
+	RefusedPerson   Refusal = "person"      // the owner of the computer said no
+	RefusedLate     Refusal = "late"        // nobody said yes in time, or the yes is too old
+	RefusedChanged  Refusal = "changed"     // the tool changed the action after a person was asked
+	RefusedOver     Refusal = "over"        // the run ended before
+	RefusedOwner    Refusal = "needs-owner" // by the tool itself, until an owner of the workspace does something
+	RefusedOff      Refusal = "off"         // a person must say yes, and the computer doesn't let anyone do that on the page
 )
 
 // ProgramLevel is what a computer says about an action of one of its programs. Its owner chose that there, and
@@ -449,12 +450,12 @@ func (s *Service) TakeAllowed(ctx context.Context, computer computers.Known, run
 	return all, nil
 }
 
-// EndCall saves how a call ended.
-func (s *Service) EndCall(ctx context.Context, runID string, number int, state CallState) error {
-	if !slices.Contains([]CallState{CallDone, CallFailed, CallUnknown}, state) {
+// EndCall saves how a call ended. Only a call that the tool refused, because an owner must do something, has a reason.
+func (s *Service) EndCall(ctx context.Context, runID string, number int, state CallState, reason Refusal) error {
+	if (state != CallRefused || reason != RefusedOwner) && (reason != "" || !slices.Contains([]CallState{CallDone, CallFailed, CallUnknown}, state)) {
 		return ErrInvalidCall
 	}
-	_, err := s.db.Exec(ctx, "UPDATE run_calls SET state = $3, ended_at = clock_timestamp() WHERE run_id = $1 AND number = $2 AND state = 'sending'", runID, number, state)
+	_, err := s.db.Exec(ctx, "UPDATE run_calls SET state = $3, reason = $4, ended_at = clock_timestamp() WHERE run_id = $1 AND number = $2 AND state = 'sending'", runID, number, state, reason)
 	if err != nil {
 		return fmt.Errorf("save how a call ended: %w", err)
 	}

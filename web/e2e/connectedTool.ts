@@ -145,6 +145,7 @@ export async function startFakeTool() {
     /** From now on, it takes no key, and wants a sign-in. */
     wantSignIn() {
       access = "nobody yet";
+      renews = true;
     },
     /** From now on, it only lets in this program. */
     onlyLetIn(id: string, secret: string) {
