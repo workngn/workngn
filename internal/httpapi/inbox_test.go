@@ -147,3 +147,33 @@ func TestPausingNotifications(t *testing.T) {
 	}
 	bo.expect("PUT", choose, `{"off":false,"hideText":false,"pausedUntil":"tomorrow"}`, 400, `"invalid_request"`)
 }
+
+func TestTicketCompletionIsLive(t *testing.T) {
+	t.Parallel()
+	ana, bo, acme, _ := twoInAcme(t)
+	LoadOwnState(ana.log, ana.pool)
+	project := acme + "/projects/" + ana.createProject(acme, "PAY", ana.createChannel(acme, "pay"))
+	created := ana.createTicket(project, `{"id":"`+newID()+`","title":"Refunds fail"}`)
+	ticket := acme + "/tickets/" + created.Id
+	page := ana.watch(acme, "")
+	page.inboxNow(0)
+	bo.expect("PATCH", ticket, `{"status":"done","place":{}}`, 200, "")
+	page.inboxNow(1)
+	item := ana.inbox(acme).Items[0]
+	if item.Kind != "ticket_finished" || item.Text == nil || *item.Text != "Bo finished PAY-1: Refunds fail" {
+		t.Fatalf("%+v", item)
+	}
+	cleared := strings.TrimPrefix(ana.read("PUT", acme+"/inbox/done", `{"upTo":"`+item.Id+`"}`), "200 ")
+	page.inboxNow(0)
+	ana.expect("GET", acme+"/inbox?done=true", "", 200, item.Id)
+	ana.expect("PUT", acme+"/inbox/undone", cleared, 204, "")
+	mark := page.inboxNow(1)
+	bo.expect("PATCH", ticket, `{"status":"cancelled"}`, 200, "")
+	if page.inboxNow(1) == mark {
+		t.Error("the replacement didn't change the inbox mark")
+	}
+	ana.expect("GET", acme+"/inbox", "", 200, "Bo cancelled PAY-1: Refunds fail")
+	bo.expect("PATCH", ticket, `{"status":"todo"}`, 200, "")
+	page.inboxNow(0)
+	ana.expect("GET", acme+"/inbox", "", 200, `"items":[]`)
+}

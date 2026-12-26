@@ -32,6 +32,9 @@ const (
 	Message = "message" // in a channel of which the person wants to hear everything
 )
 
+// TicketFinished tells the creator that someone finished or cancelled their ticket.
+const TicketFinished = "ticket_finished"
+
 const textLimit = 500 // characters
 
 // News is something to tell some people.

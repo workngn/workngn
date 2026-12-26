@@ -210,6 +210,20 @@ export function addEarlier(view: InboxView, page: Page): InboxView {
   return { ...view, rows: [...view.rows, ...added], earlier: page.earlier };
 }
 
+/** Recheck ticket outcomes that stay on screen for Take back, even after a reload. */
+export function refreshCompletions(
+  old: InboxView,
+  next: InboxView,
+  done: boolean,
+): InboxView {
+  if (!old.ok || !next.ok) return old;
+  const rows = old.rows.flatMap((row) => {
+    if (row.kind !== "ticket_finished" || row.done !== done) return row;
+    return next.rows.find(({ id }) => id === row.id) ?? [];
+  });
+  return { ...old, rows };
+}
+
 /** Keeps the rows that a person sees already, because they may be working with them. */
 export const keepRows = (old: InboxView, next: InboxView) =>
   old.ok && old.rows.length > 0 ? old : next;
@@ -249,7 +263,7 @@ export function updateMessage(view: InboxView, message: Message): InboxView {
  */
 export function placeOf(item: InboxItem) {
   const { kind, channelId, message, group } = item;
-  if (kind === "ticket_assigned") {
+  if (kind === "ticket_assigned" || kind === "ticket_finished") {
     const [projectId, ticketId] = item.about?.split("/") ?? [];
     return projectId && ticketId ? ticketPath(projectId, ticketId) : undefined;
   }

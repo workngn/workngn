@@ -49,15 +49,41 @@ func tellAssignees(ctx context.Context, tx pgx.Tx, workspaceID, userID, home str
 	if after.AssigneeID == "" || after.AssigneeID == userID {
 		return nil
 	}
+	return tellTicket(ctx, tx, workspaceID, userID, home, after, assigned, after.AssigneeID)
+}
+
+// A change between Done and Cancelled replaces the previous item, even if it was marked as done.
+func tellCreator(ctx context.Context, tx pgx.Tx, workspaceID, userID, home string, before, after Ticket) error {
+	if before.Status.finished() {
+		if err := inbox.EndAbout(ctx, tx, workspaceID, inbox.TicketFinished, after.ProjectID+"/"+after.ID, after.CreatorID); err != nil {
+			return err
+		}
+	}
+	if !after.Status.finished() || after.CreatorID == userID {
+		return nil
+	}
+	return tellTicket(ctx, tx, workspaceID, userID, home, after, inbox.TicketFinished, after.CreatorID)
+}
+
+func tellTicket(ctx context.Context, tx pgx.Tx, workspaceID, userID, home string, after Ticket, kind, recipient string) error {
 	var name, prefix string
 	err := tx.QueryRow(ctx, "SELECT u.name, p.prefix FROM users AS u, projects AS p WHERE u.id = $1 AND p.workspace_id = $2 AND p.id = $3",
 		userID, workspaceID, after.ProjectID).Scan(&name, &prefix)
 	if err != nil {
-		return fmt.Errorf("tell the assignee: %w", err)
+		return fmt.Errorf("read the name and ticket prefix for the inbox: %w", err)
+	}
+	number := fmt.Sprintf("%s-%d", prefix, after.Number)
+	line := name + " assigned " + number + " to you"
+	if kind == inbox.TicketFinished {
+		verb := "finished"
+		if after.Status == Cancelled {
+			verb = "cancelled"
+		}
+		line = name + " " + verb + " " + number
 	}
 	news := inbox.News{
-		Kind: assigned, People: []string{after.AssigneeID}, By: userID, ChannelID: home, About: about,
-		Text: fmt.Sprintf("%s assigned %s-%d to you", name, prefix, after.Number), // without the title, see WithTitles
+		Kind: kind, People: []string{recipient}, By: userID, ChannelID: home,
+		About: after.ProjectID + "/" + after.ID, Text: line, // without the title, see WithTitles
 	}
 	if after.ChannelID != home {
 		news.OtherID = after.ChannelID
@@ -79,7 +105,7 @@ func (s *Service) WithTitles(ctx context.Context, workspaceID, userID string, it
 			continue
 		}
 		parts := strings.Split(item.About, "/")
-		if len(parts) > 1 && (item.Kind == assigned || item.Kind == RunEnded || item.Kind == RunAsks || item.Kind == RunAccepted) {
+		if len(parts) > 1 && (item.Kind == assigned || item.Kind == inbox.TicketFinished || item.Kind == RunEnded || item.Kind == RunAsks || item.Kind == RunAccepted) {
 			id := parts[1]
 			of[id] = append(of[id], item)
 			ids = append(ids, id)
