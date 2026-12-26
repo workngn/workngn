@@ -86,7 +86,8 @@ export function AllProjects(props: Props) {
           align="left"
           picture={<Scene name="empty-board" size="small" />}
         >
-          A project holds the tickets of a team.
+          A project holds your team’s tickets. Everyone can create one, but you
+          need a channel where your team talks about the tickets.
         </EmptyState>
       )}
       {active.length > 0 && (

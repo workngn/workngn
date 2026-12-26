@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { openMenu } from "./menu";
 
 type Shown = { title: string; body: string; onclick?: () => void };
 type Pretending = Window & { shown: Shown[]; asked: number };
@@ -86,7 +87,7 @@ test("Bo allows notifications, gets each one once, and pauses them", async ({
   ).toBeVisible();
   await expect(second.getByRole("link", { name: /^# general/ })).toBeVisible();
   await expect(
-    second.getByRole("heading", { name: "On all your devices" }),
+    second.getByRole("heading", { name: "Settings for all your devices" }),
   ).toBeVisible();
   await ana.say("<@channel> **One** thing");
   await expect.poll(() => shownIn(page, second)).toHaveLength(1);
@@ -169,4 +170,32 @@ test("the keyboard follows the notification buttons", {
     await ana.page.keyboard.press("Enter");
     await expect(ana.button("30 minutes")).toBeFocused();
   }
+});
+
+test("Bo finds where to get notifications and how to start a project on a phone", async ({
+  open,
+}) => {
+  const { bo } = await startTeam(open, { phone: true });
+  const { page } = bo;
+  await openMenu(page);
+  await page.getByRole("link", { name: /^Inbox/ }).tap();
+  await page.getByRole("link", { name: "Notification settings" }).tap();
+  await expect(
+    page.getByText("This browser can’t show notifications."),
+  ).toBeVisible();
+  await expect(
+    page.getByText("a browser on a computer or the desktop app"),
+  ).toBeVisible();
+  await expect(page.getByText("Your inbox keeps everything")).toBeVisible();
+  await expect(bo.heading("Settings for all your devices")).toBeVisible();
+  await expect(bo.button("30 minutes")).toBeEnabled();
+
+  await openMenu(page);
+  await page.getByRole("link", { name: "All projects", exact: true }).tap();
+  await expect(bo.heading("No projects yet")).toBeVisible();
+  await expect(page.getByText("Everyone can create one")).toBeVisible();
+  await expect(
+    page.getByText("a channel where your team talks about the tickets"),
+  ).toBeVisible();
+  await expect(bo.button("Create project")).toBeEnabled();
 });
