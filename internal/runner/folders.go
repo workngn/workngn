@@ -47,7 +47,7 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 	}
 	project, err := r.serverAt(computer.Server, computer.Key).project(ctx, prefix)
 	if refusedWith(err, api.NotFound) {
-		return fmt.Errorf("you see no project with the prefix %s in the workspace %s", quoted(prefix), quoted(computer.Workspace))
+		return fmt.Errorf("you see no project with the prefix %s in the workspace %s. Check the prefix on the Projects page", quoted(prefix), quoted(computer.Workspace))
 	}
 	if err != nil {
 		return err
@@ -85,7 +85,11 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 			"folder": folder.Path, "instead": instead, "people": people, "name": filepath.Base(folder.Path),
 		})
 	} else {
-		allowed = openWindow(r.in, r.out).isYes(ctx, "Allow it?")
+		w := openWindow(r.in, r.out)
+		allowed = w.isYes(ctx, "Allow it?")
+		if w.ended {
+			return w.cancelled(ending{"refused", "no new folder was allowed"})
+		}
 	}
 	if !allowed {
 		r.say("\n")
@@ -177,7 +181,7 @@ func (r *Runner) Folders(ctx context.Context) error {
 		r.say("%s, %s\n    %s\n", one.Prefix, quoted(one.Project), one.Folder.Path)
 		if err := r.stillThere(one.Folder); err != nil {
 			problem = Sentence(err)
-			r.say("    Not used: %v.\n", err)
+			r.warn("%s: Not used: %v.\n", one.Prefix, folderAdvice(one, err))
 		}
 		shown = append(shown, fields{"prefix": one.Prefix, "project": one.Project, "folder": one.Folder.Path, "problem": problem})
 	}
@@ -194,6 +198,10 @@ func (r *Runner) Folders(ctx context.Context) error {
 	}
 	r.tell("folders", fields{"server": computer.Server, "workspace": computer.Workspace, "list": shown})
 	return nil
+}
+
+func folderAdvice(one approval, err error) error {
+	return fmt.Errorf("%w. To use a new folder, run: %s allow %s <folder>", err, ProgramName(), one.Prefix)
 }
 
 // Folder returns the approved folder of a project, as a full path without links. Every run must ask
@@ -288,7 +296,7 @@ func (r *Runner) changeLocked(computer saved, change func([]approval) ([]approva
 // goes online, because the list here counts anyway.
 func (r *Runner) tellServer(ctx context.Context, computer saved) {
 	if err := r.syncFolders(ctx, computer); err != nil {
-		r.say("The page doesn't show the newest list yet: %v.\n", err)
+		r.warn("The page may show an older list. %s\n", TerminalProblem(err))
 		if r.app != nil {
 			r.app.but = "The page may show an older list."
 		}

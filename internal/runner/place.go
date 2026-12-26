@@ -32,17 +32,17 @@ func (r *Runner) look(path string) (place, error) {
 		return place{}, errors.New("this folder doesn't exist. Check the path and try again")
 	}
 	if err != nil {
-		return place{}, fmt.Errorf("can't open this folder: %w", err)
+		return place{}, errors.New("can't open this folder. Check the path and whether you can read it")
 	}
 	info, err := os.Stat(real)
 	if err != nil {
-		return place{}, fmt.Errorf("can't open this folder: %w", err)
+		return place{}, errors.New("can't open this folder. Check the path and whether you can read it")
 	}
 	if !info.IsDir() {
 		return place{}, errors.New("this isn't a folder. Choose the top folder of a Git project")
 	}
 	if real, err = spelling(real); err != nil {
-		return place{}, fmt.Errorf("can't open this folder: %w", err)
+		return place{}, errors.New("can't open this folder. Check the path and whether you can read it")
 	}
 	if visible.Text(real) != real {
 		return place{}, errors.New("the path has characters that can't be shown here, so you couldn't check it. Rename the folder first")
@@ -55,7 +55,7 @@ func (r *Runner) look(path string) (place, error) {
 		return place{}, errors.New("this folder has no .git folder. Choose the top folder of a Git project")
 	}
 	if err != nil {
-		return place{}, fmt.Errorf("can't look for the Git data: %w", err)
+		return place{}, errors.New("can't open the Git data. Check that you can read the .git folder")
 	}
 	if !git.IsDir() {
 		return place{}, errors.New("the Git data of this folder lies somewhere else, as in a second working copy. Allow the main folder instead")

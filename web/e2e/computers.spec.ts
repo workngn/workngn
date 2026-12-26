@@ -148,6 +148,9 @@ test("Ana connects her computer, closes it, comes back and disconnects it", asyn
   await expect(readAloud(ana)).toContainText("You disconnected");
   await expect(listOf(bo)).toContainText("Disconnected");
   await runner.hasEnded();
+  await runner.shows(
+    "This computer was disconnected. To connect it again, run: workngn-runner connect <address>.",
+  );
 });
 
 test("the page says what a computer needs for agents, and Bo lets it look again", async ({
@@ -246,6 +249,9 @@ test("Enter cancels the connection on the computer", async ({
   await runner.answer("");
   await expect(ana.page.getByText("Nothing was connected.")).toBeVisible();
   await runner.hasEnded();
+  await runner.shows(
+    "Nothing was connected. Run workngn-runner connect <address> for a new code.",
+  );
 });
 
 test("a no on the computer connects nothing", async ({ open, newRunner }) => {

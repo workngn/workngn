@@ -3,9 +3,9 @@ package runner
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"io"
 	"net/http"
 
@@ -70,6 +70,17 @@ func (s server) no(ctx context.Context) error {
 
 const answerLimit = 1 << 20 // bytes. A long thread for an agent needs up to about a third of it
 
+var errUnreachable = errors.New("can't reach the server. Check the address and your network connection")
+
+// unreachable leaves out the request and its inner names. A certificate is named, because the network is fine then.
+func unreachable(err error) error {
+	var certificate *tls.CertificateVerificationError
+	if errors.As(err, &certificate) {
+		return errors.New("this computer doesn't trust the server's certificate. Check the address and this computer's date, or ask the person who runs the server")
+	}
+	return errUnreachable
+}
+
 var errNotWorkbench = errors.New("this doesn't look like a Workngn server. Check the address")
 
 // ask sends one request. It fails unless the server answers with the status that we want.
@@ -93,12 +104,12 @@ func (s server) askUpTo(ctx context.Context, limit int64, method, path string, b
 	request.Header.Set("Content-Type", "application/json")
 	reply, err := s.client.Do(request)
 	if err != nil {
-		return fmt.Errorf("can't reach the server: %w", err)
+		return unreachable(err)
 	}
 	defer reply.Body.Close()
 	text, err := io.ReadAll(io.LimitReader(reply.Body, limit))
 	if err != nil {
-		return fmt.Errorf("can't read the server's answer: %w", err)
+		return errors.New("can't read the server's answer. Check your network connection and try again")
 	}
 	if reply.StatusCode == want {
 		if into != nil && json.Unmarshal(text, into) != nil {
@@ -119,7 +130,7 @@ func (s server) connect(ctx context.Context) (*websocket.Conn, error) {
 		return conn, nil
 	}
 	if reply == nil || reply.Body == nil {
-		return nil, fmt.Errorf("can't reach the server: %w", err)
+		return nil, unreachable(err)
 	}
 	text, _ := io.ReadAll(io.LimitReader(reply.Body, answerLimit)) // half of it can't be read below
 	return nil, refused(reply.StatusCode, text)

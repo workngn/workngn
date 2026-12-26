@@ -186,7 +186,7 @@ func (r *Runner) Limits(ctx context.Context, change bool) error {
 	r.say("\nThe new limits  %s\n\n- %s\n", now, strings.Join(r.limitRisks(), "\n- "))
 	if !w.isYes(ctx, "Save these limits?") {
 		r.say("\n")
-		return errors.New("nothing was changed")
+		return w.cancelled(errors.New("nothing was changed"))
 	}
 	newest, saved, err := r.changeLimits(ctx, shown, now)
 	if err != nil {
@@ -205,7 +205,7 @@ func (r *Runner) chooseNumber(ctx context.Context, w *window, question string, n
 	for try := 1; ; try++ {
 		typed, ok := w.answer(ctx, question, "\n> ")
 		if !ok {
-			return errors.New("nothing was changed")
+			return w.cancelled(errors.New("nothing was changed"))
 		}
 		chosen, err := *number, error(nil)
 		if typed = strings.TrimSpace(typed); typed != "" {
@@ -216,8 +216,8 @@ func (r *Runner) chooseNumber(ctx context.Context, w *window, question string, n
 			return nil
 		}
 		if try == 3 {
-			return fmt.Errorf("that wasn't a whole number from %d to %d. Nothing was changed", least, most)
+			return fmt.Errorf("that wasn't a whole number from %d to %d. Run the command again and enter a number in that range", least, most)
 		}
-		r.say("Type a whole number from %d to %d.\n", least, most)
+		r.warn("Type a whole number from %d to %d.\n", least, most)
 	}
 }

@@ -118,6 +118,9 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("")
 	}
 	if slices.Contains([]string{"help", "--help", "-h"}, args[0]) {
+		if len(args) != 1 {
+			return wrongUse("help needs nothing after it\n")
+		}
 		fmt.Fprintln(stdout, help())
 		return 0
 	}
@@ -259,7 +262,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 	r, err := runner.New(stdin, stdout)
 	if err == nil {
 		if self, problem := os.Executable(); problem != nil {
-			fmt.Fprintln(stderr, "The runner couldn't find its own program.")
+			fmt.Fprintln(stderr, "The runner couldn't find its own program. Check where you installed it.")
 		} else {
 			r.Helper = []string{self, runner.HelperCommand}
 		}
@@ -271,10 +274,11 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return 0
 	}
 	if err == nil {
+		r.Diagnostics = stderr
 		err = do(r)
 	}
 	if err != nil {
-		fmt.Fprintln(stderr, runner.Sentence(err))
+		fmt.Fprintln(stderr, runner.TerminalProblem(err))
 		return 1
 	}
 	return 0
@@ -309,7 +313,7 @@ func goodTools(args []string) bool {
 	case "show", "remove":
 		return len(args) == 2
 	case "set":
-		return len(args) == 4
+		return len(args) == 4 && slices.Contains([]string{"allowed", "approval", "blocked"}, args[3])
 	}
 	return false
 }
