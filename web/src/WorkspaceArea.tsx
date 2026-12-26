@@ -33,7 +33,12 @@ import {
 import { createComputers } from "./computers";
 import { DirectLinks } from "./DirectLinks";
 import { ConversationPage, DirectPage } from "./DirectPages";
-import { LoadingLines, SideHeading, SideList } from "./design";
+import {
+  LoadingLines,
+  PictureConnection,
+  SideHeading,
+  SideList,
+} from "./design";
 import {
   type ConversationList,
   createDirect,
@@ -340,11 +345,15 @@ export function WorkspaceArea(props: Props) {
       }),
     [workspace.id, accountId, onSessionEnded, members, result],
   );
+  const [connection, setConnection] = useState(0);
   const [late, setLate] = useState(false);
   useEffect(() => {
     const unsubscribe = live.subscribe((news) => {
       if (news.kind === "late") setLate(news.late);
-      if (news.kind === "back") outbox.wake();
+      if (news.kind === "back") {
+        setConnection((n) => n + 1);
+        outbox.wake();
+      }
       if (news.kind === "state") {
         unread.apply(news.state);
         setInbox((old) => readInbox(news.state) ?? old);
@@ -829,7 +838,9 @@ export function WorkspaceArea(props: Props) {
                 props.unsaved.commentDrafts(workspace.id, runId)
               }
             >
-              <Confirmations outbox={outbox}>{pages}</Confirmations>
+              <PictureConnection value={connection}>
+                <Confirmations outbox={outbox}>{pages}</Confirmations>
+              </PictureConnection>
             </CommentDraftsContext>
           </TicketCardsContext>
         </WhoToNameContext>

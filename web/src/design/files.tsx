@@ -2,12 +2,16 @@
 // Nothing here talks to the server. The page gives the files and hears what people do.
 import {
   type ClipboardEvent,
+  createContext,
   type DragEvent,
   type ReactNode,
+  type SyntheticEvent,
+  useContext,
   useEffect,
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Icon } from "./icons";
 
 /** The server's rules. It checks them again. */
@@ -188,6 +192,46 @@ export function plainClick(click: {
   );
 }
 
+/** Changes when the workspace reconnects. Only failed pictures need another request. */
+export const PictureConnection = createContext(0);
+
+function Picture(props: {
+  name: string;
+  aspectRatio?: string;
+  children: (onError: (event: SyntheticEvent) => void) => ReactNode;
+}) {
+  const connection = useContext(PictureConnection);
+  const [failedOn, setFailedOn] = useState<number>();
+  const hadFocus = useRef(false); // when the picture failed, so that the keyboard keeps its place
+  if (failedOn !== connection)
+    return props.children(({ currentTarget }) => {
+      const link = currentTarget.closest("a");
+      hadFocus.current = !!link && link === document.activeElement;
+      setFailedOn(connection);
+    });
+  return (
+    <button
+      ref={(button) => {
+        if (hadFocus.current) button?.focus();
+        hadFocus.current = false;
+      }}
+      type="button"
+      className="w-picture-retry"
+      style={{ aspectRatio: props.aspectRatio }}
+      onClick={({ currentTarget }) => {
+        const place = currentTarget.parentElement;
+        const view = currentTarget.closest("dialog");
+        flushSync(() => setFailedOn(undefined));
+        // The button is gone. In the large view, the keyboard goes to "Close", as when it opens.
+        (view?.querySelector("button") ?? place?.querySelector("a"))?.focus();
+      }}
+    >
+      This picture couldn't load. <span>Try again</span>
+      <span className="w-hidden-text"> with {props.name}</span>
+    </button>
+  );
+}
+
 function PictureLink(props: {
   file: ShownFile;
   picture: NonNullable<ShownFile["picture"]>;
@@ -197,37 +241,39 @@ function PictureLink(props: {
   const { file, picture, onOpen } = props;
   const { width, height } = picture;
   const box = pictureBox(width, height);
+  const aspectRatio = props.large ? `${box.width} / ${box.height}` : undefined;
   return (
     <figure
       className={props.large ? "w-file-picture" : "w-file-tile"}
       style={props.large ? { width: box.width } : undefined}
     >
-      <a
-        href={file.href}
-        target="_blank"
-        rel="noreferrer"
-        onClick={
-          onOpen &&
-          ((event) => {
-            if (!plainClick(event)) return;
-            event.preventDefault();
-            onOpen(file);
-          })
-        }
-        style={
-          props.large
-            ? { aspectRatio: `${box.width} / ${box.height}` }
-            : undefined
-        }
-      >
-        <img
-          src={picture.src}
-          alt={picture.text || file.name}
-          width={width}
-          height={height}
-          loading="lazy"
-        />
-      </a>
+      <Picture key={picture.src} name={file.name} aspectRatio={aspectRatio}>
+        {(onError) => (
+          <a
+            href={file.href}
+            target="_blank"
+            rel="noreferrer"
+            onClick={
+              onOpen &&
+              ((event) => {
+                if (!plainClick(event)) return;
+                event.preventDefault();
+                onOpen(file);
+              })
+            }
+            style={{ aspectRatio }}
+          >
+            <img
+              onError={onError}
+              src={picture.src}
+              alt={picture.text || file.name}
+              width={width}
+              height={height}
+              loading="lazy"
+            />
+          </a>
+        )}
+      </Picture>
       <figcaption>
         <span className="w-file-name">{file.name}</span>
         <span className="w-file-size">{fileSize(file.size)}</span>
@@ -348,16 +394,20 @@ export function PictureView(props: {
         </button>
       </div>
       <div className="w-picture-view-place">
-        <img
-          key={props.large}
-          src={props.large}
-          alt={text}
-          // Never larger than it is: a small picture stays sharp.
-          style={{
-            maxWidth: file.picture?.width,
-            maxHeight: file.picture?.height,
-          }}
-        />
+        <Picture key={props.large} name={file.name}>
+          {(onError) => (
+            <img
+              onError={onError}
+              src={props.large}
+              alt={text}
+              // Never larger than it is: a small picture stays sharp.
+              style={{
+                maxWidth: file.picture?.width,
+                maxHeight: file.picture?.height,
+              }}
+            />
+          )}
+        </Picture>
       </div>
       {(onPrevious || onNext) && (
         <div className="w-picture-view-walk">

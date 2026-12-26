@@ -353,3 +353,40 @@ test("Back, Close and Escape each leave one Back from the thread to the channel"
     await expect(question).toBeVisible();
   }
 });
+
+test("a picture loads again with Enter and on reconnect", async ({ open }) => {
+  const { ana, bo } = await startTeam(open, { cable: true });
+  const { page } = bo;
+  const name = "map.png";
+  await page.route("**/files/*", (route) => route.abort(), { times: 2 });
+  const buffer = await ana.page.screenshot();
+  await choose(ana, [{ name, mimeType: "image/png", buffer }]);
+  await expect(waiting(ana).getByRole("progressbar")).toHaveCount(0);
+  await ana.say("Here is the map");
+
+  const retry = page.getByRole("button", { name: /Try again with map\.png/ });
+  await expect(retry).toContainText("This picture couldn't load.");
+  const place = await retry.boundingBox();
+  await retry.press("Enter");
+  await expect(retry).toBeFocused(); // it failed once more
+  await retry.press("Enter");
+  const image = page.getByRole("img", { name });
+  await expect
+    .poll(() => image.evaluate((one: HTMLImageElement) => one.naturalWidth))
+    .toBeGreaterThan(0);
+  const link = page.getByRole("link", { name });
+  await expect(link).toBeFocused();
+  expect(await link.boundingBox()).toEqual(place);
+
+  // The large view can reuse the loaded picture without a request.
+  await link.click();
+  const large = page.getByRole("dialog", { name }).getByRole("img");
+  await bo.loseConnection("now", true);
+  await large.dispatchEvent("error");
+  await expect(retry).toBeVisible();
+  await expect(bo.button("Close")).toBeFocused();
+  await bo.getConnectionBack();
+  await expect
+    .poll(() => large.evaluate((one: HTMLImageElement) => one.naturalWidth))
+    .toBeGreaterThan(0);
+});
