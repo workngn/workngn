@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { type Open, startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import type { Person } from "./person";
+import { refuse } from "./refusal";
 
 /** What someone does and sees in direct messages. "names" are the others in one. */
 function directOf({ page, button, heading }: Person) {
@@ -212,4 +213,62 @@ test("retry and discard return to the direct message box", {
     if (name === "Discard") await ana.button("Discard message").press("Enter");
     await expect(direct.box("Bo")).toBeFocused();
   }
+});
+
+test("Bo writes to Ana from Members on a phone", { tag: "@webkit" }, async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open, { phone: true });
+  await openMenu(bo.page);
+  await bo.page.getByRole("link", { name: "Members" }).tap();
+  await bo.button("Message Ana").tap();
+  await expect(bo.heading("Ana")).toBeVisible();
+  await expect(bo.page.getByRole("button", { name: /^Menu/ })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  const link = directOf(ana).link("Bo");
+  await expect(link).toHaveCount(0);
+  await directOf(bo).write("Ana", "Thanks for inviting me.");
+  await expect(link).toHaveAccessibleName(/new/i);
+  await link.click();
+  await ana.sees("Thanks for inviting me.");
+});
+
+test("Ana can retry from Show people and continue the same conversation", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const direct = directOf(ana);
+  await direct.start("Bo");
+  await direct.write("Bo", "See you at noon.");
+  await ana.hasSentAll();
+  const address = page.url();
+  await page.getByRole("link", { name: "# general" }).click();
+  await page.getByRole("link", { name: "Show people" }).click();
+  const button = ana.button("Message Bo");
+  const row = page.getByRole("listitem").filter({ has: button });
+  let attempts = 0;
+  let release = () => {};
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/direct-messages", async (route) => {
+    if (route.request().method() !== "POST" || ++attempts > 1)
+      return route.continue();
+    await waiting;
+    await refuse(route);
+  });
+  await button.press("Enter");
+  await expect(button).toBeDisabled();
+  await button.press("Enter");
+  release();
+  await expect(row.getByRole("alert")).toHaveText("Something went wrong here.");
+  expect(attempts).toBe(1);
+  await button.press("Enter");
+  await expect(direct.box("Bo")).toBeFocused();
+  await expect(page).toHaveURL(address);
+  await ana.sees("See you at noon.");
+  expect(attempts).toBe(2);
 });

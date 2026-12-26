@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { startTeam, test } from "./journey";
 import { tabKey } from "./keys";
+import { openMenu } from "./menu";
 
 test("members see who can invite people as owners change", async ({ open }) => {
   const { ana, bo } = await startTeam(open);
@@ -93,8 +94,15 @@ test("Bo leaves by himself, and comes back with a new link", {
   const { ana, bo } = await startTeam(open);
   await bo.page.getByRole("link", { name: "Members" }).click();
   await expect(bo.page.locator(".members > li")).toHaveCount(2);
-  // Only his own row has a button, and he can't step down from anything.
-  await expect(bo.page.locator(".members").getByRole("button")).toHaveCount(1);
+  // Bo can message Ana and leave, but can't change anyone's role.
+  const rows = bo.page.locator(".members > li");
+  await expect(rows.getByRole("button")).toHaveCount(2);
+  await expect(
+    rows.filter({ hasText: "Ana" }).getByRole("button"),
+  ).toHaveAccessibleName("Message Ana");
+  await expect(
+    rows.filter({ hasText: "(you)" }).getByRole("button"),
+  ).toHaveAccessibleName("Leave workspace");
   await bo.button("Leave workspace").click();
   await expect(bo.button("Stay in Acme")).toBeFocused();
   await expect(bo.page.getByText("nobody can open it any more")).toBeVisible();
@@ -151,4 +159,41 @@ test("the keyboard stays with the invite links after cancellation", {
   await page.keyboard.press("Space");
   await expect(page.locator(".invite li")).toHaveCount(0);
   await expect(ana.heading("Invite people")).toBeFocused();
+});
+
+test("200 people and long names fit both lists at 320 pixels", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  await page.route("**/members", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    const list = data.members ?? data.people;
+    for (let i = list.length; i < 200; i++) {
+      list.push({
+        ...list[0],
+        id: `p${i}`,
+        name: `Person${"a".repeat(60)}${i}`,
+      });
+    }
+    await route.fulfill({ response, json: data });
+  });
+  await page.setViewportSize({ width: 320, height: 720 });
+  async function checkList() {
+    const list = page.locator(".members");
+    await expect(list.getByRole("listitem")).toHaveCount(200);
+    const buttons = list.getByRole("button", { name: /^Message / });
+    await expect(buttons).toHaveCount(199);
+    const overflow = await list.evaluate(
+      (ul) => ul.scrollWidth - ul.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(0);
+  }
+  await page.getByRole("link", { name: "Show people" }).click();
+  await checkList();
+  await ana.button("Close").click();
+  await openMenu(page);
+  await page.getByRole("link", { name: "Members" }).click();
+  await checkList();
 });

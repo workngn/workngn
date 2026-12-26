@@ -26,6 +26,7 @@ import { Card, Disclosure, LongField, SendButton } from "./design";
 import { focusOn, onFocusLost } from "./focus";
 import type { Live } from "./live";
 import { backToWriter } from "./MessageList";
+import type { PersonChat } from "./MessagePerson";
 import type { Messages, Thread } from "./messages";
 import { NameForm } from "./NameForm";
 import { NewChannel } from "./NewChannel";
@@ -66,6 +67,7 @@ export type Chat = {
 };
 /** Summaries and tickets are only for channels. Direct messages never reach an AI service. */
 type ChannelChat = Chat & {
+  chatWithPerson: PersonChat;
   ai: AI;
   help: SummaryHelp;
   newHelp: SummaryHelp; // for what is new in a channel
@@ -258,6 +260,7 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
         {page}
         {people && (
           <ChannelPeople
+            chatWithPerson={chat.chatWithPerson}
             workspaceId={chat.workspaceId}
             channel={channel}
             accountId={chat.accountId}

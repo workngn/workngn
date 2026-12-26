@@ -3,6 +3,7 @@ import { AskFirst } from "./AskFirst";
 import type { Channel } from "./channels";
 import { ChoiceField, Note, PersonSign, SendButton, SidePanel } from "./design";
 import type { Live } from "./live";
+import { MessagePerson, type PersonChat } from "./MessagePerson";
 import { createMembers, type MemberList } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
 import {
@@ -17,6 +18,7 @@ import { useAnswer } from "./useAnswer";
 import "./ChannelPeople.css";
 
 type Props = {
+  chatWithPerson: PersonChat;
   workspaceId: string;
   channel: Channel;
   accountId: string;
@@ -76,6 +78,7 @@ export function ChannelPeople(props: Props) {
     );
   return (
     <PeoplePanel
+      chatWithPerson={props.chatWithPerson}
       channel={channel}
       accountId={accountId}
       owner={props.owner}
@@ -105,6 +108,7 @@ export function ChannelPeople(props: Props) {
 }
 
 export type PanelProps = {
+  chatWithPerson: PersonChat;
   channel: Channel;
   accountId: string;
   owner: boolean;
@@ -157,21 +161,26 @@ export function PeoplePanel(props: PanelProps) {
                 {person.id === accountId && " (you)"}
               </span>
             </div>
-            {canRemove && person.id !== accountId && (
-              <AskFirst
-                button={
-                  <span>
-                    Remove
-                    <span className="w-hidden-text"> {person.name}</span>
-                  </span>
-                }
-                text={removeQuestion(person, channel)}
-                yes={`Remove ${person.name}`}
-                keep={`Keep ${person.name}`}
-                send={() => api.remove(channel.id, person.id)}
-                onDone={() => props.onRemoved(person)}
-                onFocusLost={toHeading}
-              />
+            {person.id !== accountId && (
+              <div className="actions">
+                <MessagePerson person={person} chat={props.chatWithPerson} />
+                {canRemove && (
+                  <AskFirst
+                    button={
+                      <span>
+                        Remove
+                        <span className="w-hidden-text"> {person.name}</span>
+                      </span>
+                    }
+                    text={removeQuestion(person, channel)}
+                    yes={`Remove ${person.name}`}
+                    keep={`Keep ${person.name}`}
+                    send={() => api.remove(channel.id, person.id)}
+                    onDone={() => props.onRemoved(person)}
+                    onFocusLost={toHeading}
+                  />
+                )}
+              </div>
             )}
           </li>
         ))}

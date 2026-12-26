@@ -53,6 +53,7 @@ import { type InboxState, readInbox } from "./inbox";
 import { Confirmations } from "./JustArrived";
 import { createLive, type Live } from "./live";
 import { MembersPage } from "./MembersPage";
+import { personChat } from "./MessagePerson";
 import { MyWorkPage } from "./MyWorkPage";
 import { createMembers } from "./members";
 import { createMessages } from "./messages";
@@ -63,7 +64,7 @@ import { openOutbox } from "./openOutbox";
 import { AllProjects, homeOf, ProjectPage } from "./ProjectPages";
 import { NotFound } from "./pages";
 import { createChannelPeople } from "./people";
-import { WorkspaceSwitcher } from "./QuickSwitcher";
+import { useJump, WorkspaceSwitcher } from "./QuickSwitcher";
 import { CommentDraftsContext } from "./RunTalk";
 import { SafetyNet } from "./SafetyNet";
 import { SearchField, SearchPage } from "./SearchPage";
@@ -133,6 +134,10 @@ export function WorkspaceArea(props: Props) {
         onSessionEnded,
       ),
     [workspace.id, accountId, onSessionEnded],
+  );
+  const chatWithPerson = personChat(
+    { direct: directApi, base, accountId, workspaceId: workspace.id },
+    useJump(),
   );
   const messages = useMemo(
     () =>
@@ -549,6 +554,7 @@ export function WorkspaceArea(props: Props) {
             {...chat}
           >
             <ChannelPage
+              chatWithPerson={chatWithPerson}
               base={base}
               channels={channels}
               api={channelApi}
@@ -705,6 +711,7 @@ export function WorkspaceArea(props: Props) {
         path="members"
         element={
           <MembersPage
+            chatWithPerson={chatWithPerson}
             workspace={workspace}
             accountId={accountId}
             live={live}
