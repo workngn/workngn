@@ -43,6 +43,7 @@ import { type TicketHelp, useThreadTicket } from "./ThreadTicket";
 import type { Unread } from "./unread";
 import { useAddress } from "./useAddress";
 import type { GoTo } from "./useGoTo";
+import { useLinkedMessage } from "./useLinkedMessage";
 import { useOpen } from "./useOpen";
 import { WriteBox } from "./WriteBox";
 
@@ -170,6 +171,12 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
   const [shown, setShown] = useState<GoTo | undefined>(
     threadId ? undefined : goTo,
   );
+  const { reply, note } = useLinkedMessage({
+    channelId: id,
+    threadId,
+    api: chat.messages,
+    onChannel: setShown,
+  });
   const summary = useNewSummary({
     help: newHelp,
     channel,
@@ -225,6 +232,7 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
         openThread={threadId}
         linkToThread={(first) => linkTo(`t/${first}`)}
       >
+        {!threadId && note}
         {channel.archived ? (
           <div className="write">
             <p>This channel is archived, so nobody can write in it.</p>
@@ -279,7 +287,8 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
         channel={channel}
         threadId={threadId}
         opened={opened}
-        goTo={goTo}
+        goTo={reply ?? goTo}
+        note={note}
         onClose={close}
         ticketHelp={ticketHelp}
         help={help}
@@ -295,8 +304,9 @@ type ThreadProps = {
   channel: Channel;
   threadId: string;
   opened: string;
-  /** The message to start with, if a search found it. */
-  goTo: { messageId: string } | undefined;
+  /** The message to show, if a search or a link led to it. */
+  goTo: GoTo | undefined;
+  note: ReactNode; // why a link has nothing to show
   onClose: () => void;
   ticketHelp: TicketHelp;
   help: SummaryHelp;
@@ -308,6 +318,11 @@ function OpenThread({ list, channel, threadId, help, ...props }: ThreadProps) {
   const { outbox } = list;
   const [thread, setThread] = useState<Thread>();
   const [goTo, setGoTo] = useState(props.goTo);
+  const [given, setGiven] = useState(props.goTo);
+  if (given !== props.goTo) {
+    setGiven(props.goTo);
+    if (props.goTo) setGoTo(props.goTo); // another link, while the thread is open
+  }
   const place = useMemo(
     () => ({ channelId: id, messageId: threadId }),
     [id, threadId],
@@ -351,6 +366,7 @@ function OpenThread({ list, channel, threadId, help, ...props }: ThreadProps) {
           goTo={goTo}
           onTicket={start}
         >
+          {props.note}
           {channel.archived ? (
             <CannotReply place={{ channelId: id, threadId }} outbox={outbox}>
               <p>This channel is archived, so nobody can reply.</p>

@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"workbench/internal/database"
 	"workbench/internal/projects"
 )
 
@@ -63,6 +64,17 @@ func (s *Service) Named(ctx context.Context, workspaceID, userID string, names [
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Ticket])
 	if err != nil {
 		return nil, fmt.Errorf("find tickets by name: %w", err)
+	}
+	return list, nil
+}
+
+// WithIDs returns the tickets with these IDs, without their descriptions. As in Named, it leaves out what the
+// person can't see and what doesn't exist, and nobody can tell the two apart.
+func (s *Service) WithIDs(ctx context.Context, workspaceID, userID string, ids []string) ([]Ticket, error) {
+	rows, _ := s.db.Query(ctx, selectForLists+" AND t.id = ANY($3::uuid[])", workspaceID, userID, database.OnlyIDs(ids)) // CollectRows reports the error
+	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Ticket])
+	if err != nil {
+		return nil, fmt.Errorf("find linked tickets: %w", err)
 	}
 	return list, nil
 }

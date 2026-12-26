@@ -255,6 +255,24 @@ export function TicketLink(props: {
 }
 
 /**
+ * A message inside a sentence, where somebody pasted its address: only where it is, like
+ * "Message in # shop". It looks like a TicketLink. Use it only when the reader may see the
+ * message. If they may not, show the address as it is.
+ */
+export function MessageLink(props: {
+  name: string;
+  href: string;
+  link?: ComponentType<RowLinkProps>;
+}) {
+  const Link = props.link ?? "a";
+  return (
+    <Link className="w-ticket-link" href={props.href}>
+      <span className="w-ticket-link-title">{props.name}</span>
+    </Link>
+  );
+}
+
+/**
  * The mark on a card, in a row and on the ticket's page while an open ticket blocks this one.
  * The sign and the word say it, not the color.
  */

@@ -136,6 +136,7 @@ func TestAPrivateChannelDoesNotExistForOthers(t *testing.T) {
 				t.Fatal(err)
 			}
 			bo.expect("GET", acme+"/tickets/"+ticket.Id+"/suggestions", "", 200, "a hidden suggestion")
+			bo.expect("POST", acme+"/linked", linked([]string{messageID(1)}, ticket.Id), 200, ticket.Id)
 			ana.expect("DELETE", secret+"/members/"+people["Bo"].Id, "", 204, "")
 			before, tried := bo.everything(), 0
 

@@ -2,6 +2,7 @@ import { Fragment, memo, type ReactNode, useMemo } from "react";
 import { Mention } from "./design";
 import { type Block, type Inline, readMessage } from "./formatting";
 import type { Message } from "./messages";
+import { TextLink } from "./PlaceLink";
 import { showHidden } from "./showHidden";
 import { TicketText } from "./TicketText";
 
@@ -10,7 +11,7 @@ type Props = {
   /** The names of the people in the text. */
   mentions?: Message["mentions"];
   me?: string; // the ID of the person who reads it
-  /** Shows the ticket where the text names one, such as APP-12. */
+  /** Shows the ticket where the text names one, such as APP-12, and what an address here leads to. */
   tickets?: boolean;
   /** Shows where links lead, but nobody can click them. For what an agent wrote. */
   plainLinks?: boolean;
@@ -37,7 +38,12 @@ export const FormattedText = memo((props: Props) => {
   };
   const words: Leaves["words"] = (typed) =>
     tickets ? <TicketText text={showHidden(typed)} /> : showHidden(typed);
-  return showBlocks(blocks, { mention, words, plainLinks });
+  return showBlocks(blocks, {
+    mention,
+    words,
+    plainLinks,
+    names: tickets === true,
+  });
 });
 
 /** How to show the smallest parts. */
@@ -45,6 +51,8 @@ type Leaves = {
   mention: (part: Extract<Inline, { kind: "mention" }>) => ReactNode;
   words: (typed: string) => ReactNode;
   plainLinks: boolean;
+  /** Whether tickets and messages show their names. */
+  names: boolean;
 };
 
 /** Parts have no name of their own, and they never move. So their place can be their key. */
@@ -136,9 +144,8 @@ function showPart(part: Inline, leaves: Leaves): ReactNode {
           </>
         );
       }
-      // "noopener noreferrer" keeps the other site away from our page and its address.
       return (
-        <a href={part.address} target="_blank" rel="noopener noreferrer">
+        <TextLink address={part.address} bare={leaves.names && isBare(part)}>
           {/* A link can't hold another one. */}
           {showInline(part.parts, { ...leaves, words: showHidden })}
           {part.site && (
@@ -147,7 +154,13 @@ function showPart(part: Inline, leaves: Leaves): ReactNode {
               <bdi className="quiet">({part.site})</bdi>
             </>
           )}
-        </a>
+        </TextLink>
       );
   }
 }
+
+/** Whether a link shows only its address, and no words that somebody chose for it. */
+const isBare = ({ parts, address }: Extract<Inline, { kind: "link" }>) =>
+  parts.length === 1 &&
+  typeof parts[0] === "string" &&
+  URL.parse(parts[0])?.href === address;

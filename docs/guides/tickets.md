@@ -53,6 +53,8 @@ On a ticket, choose "Link a ticket" to say that it blocks another ticket, is blo
 
 Write a ticket's name, such as PAY-12, in a message. The message shows the ticket's title and status as they are now, for everyone who may see the ticket.
 
+"Copy link" on a ticket's page copies its address, which shows the same in a message. A link gives nobody access: people who can't see the ticket read only the address.
+
 ## Not yet
 
 Estimates, sprints and custom workflows aren't available. See the [features](/features/#tickets).

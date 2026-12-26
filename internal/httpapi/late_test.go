@@ -44,6 +44,7 @@ var onlyReads = map[string]string{
 	"POST /api/v1/workspaces/{workspaceId}/search/messages": `{"words":"hidden"}`,
 	"POST /api/v1/workspaces/{workspaceId}/search/tickets":  `{"words":"hidden"}`,
 	"POST /api/v1/workspaces/{workspaceId}/tickets/named":   `{"names":["SEC-1"]}`,
+	"POST /api/v1/workspaces/{workspaceId}/linked":          `{"messages":["{messageId}"],"tickets":["{ticketId}"]}`,
 	"POST /api/v1/workspaces/{workspaceId}/skill-imports":   `{"address":"https://example.com"}`, // refused before anything is fetched
 }
 

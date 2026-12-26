@@ -14,7 +14,7 @@ test("Ana invites Bo, and they talk without reloading", {
   // Bo sees who wrote it, and can't change it.
   const anas = bo.message("Morning Bo");
   await expect(anas).toContainText("Ana");
-  await expect(anas.getByRole("button")).toHaveText(["React"]);
+  await expect(anas.getByRole("button")).toHaveText(["React", "Copy link"]);
 
   const bos = bo.message("Hi Ana, I'm in");
   await bos.getByRole("button", { name: "Edit" }).click();

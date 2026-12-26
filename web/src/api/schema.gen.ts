@@ -1220,6 +1220,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/linked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The messages and tickets with these IDs that you may see
+         * @description For addresses of messages and tickets in a message. What doesn't exist is left out, and so is what you can't see. The answer doesn't tell which of the two it was. This changes nothing. It's a POST because the address of a request often ends up in a log.
+         */
+        post: operations["listLinked"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/tickets/{ticketId}": {
         parameters: {
             query?: never;
@@ -5217,6 +5239,25 @@ export interface components {
             open: number;
             /** @description Another one whenever the list of open items is. It means nothing else */
             mark: string;
+        };
+        /** @description Up to 100 IDs in both lists together */
+        LinkedIds: {
+            messages: string[];
+            tickets: string[];
+        };
+        Linked: {
+            messages: components["schemas"]["LinkedMessage"][];
+            /** @description Without their descriptions */
+            tickets: components["schemas"]["Ticket"][];
+        };
+        /** @description Where a message is. Neither its text nor who wrote it */
+        LinkedMessage: {
+            id: string;
+            channelId: string;
+            /** @description The first message of its thread. Only for a reply */
+            threadId?: string;
+            /** @description Only there if it was deleted */
+            deleted?: boolean;
         };
         TicketNames: {
             /** @description Up to 100 names such as APP-12. The letters must be capitals */
@@ -10000,6 +10041,59 @@ export interface operations {
                 };
             };
             /** @description The request can't be read, or it has more than 100 names */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The workspace doesn't exist, or you don't belong to it */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listLinked: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkedIds"];
+            };
+        };
+        responses: {
+            /** @description What you can see of them, in no particular order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Linked"];
+                };
+            };
+            /** @description The request can't be read, or it has more than 100 IDs */
             400: {
                 headers: {
                     [name: string]: unknown;

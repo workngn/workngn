@@ -302,3 +302,15 @@
 .ticket-row-fields select {
   min-height: var(--w-target);
 }
+
+/* The project and the number, with the button to copy the ticket's link beside them. */
+.ticket-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--w-gap-tight) var(--w-gap);
+  align-items: center;
+  justify-content: space-between;
+}
+.ticket-top > .w-card {
+  flex-basis: 100%;
+}

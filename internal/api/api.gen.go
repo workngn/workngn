@@ -3071,6 +3071,32 @@ type LeftOutFile struct {
 // LeftOutFileWhy defines model for LeftOutFile.Why.
 type LeftOutFileWhy string
 
+// Linked defines model for Linked.
+type Linked struct {
+	Messages []LinkedMessage `json:"messages"`
+
+	// Tickets Without their descriptions
+	Tickets []Ticket `json:"tickets"`
+}
+
+// LinkedIds Up to 100 IDs in both lists together
+type LinkedIds struct {
+	Messages []string `json:"messages"`
+	Tickets  []string `json:"tickets"`
+}
+
+// LinkedMessage Where a message is. Neither its text nor who wrote it
+type LinkedMessage struct {
+	ChannelId string `json:"channelId"`
+
+	// Deleted Only there if it was deleted
+	Deleted *bool  `json:"deleted,omitempty"`
+	Id      string `json:"id"`
+
+	// ThreadId The first message of its thread. Only for a reply
+	ThreadId *string `json:"threadId,omitempty"`
+}
+
 // LiveUpdate defines model for LiveUpdate.
 type LiveUpdate struct {
 	// ChannelId The channel that changed, that the message is in, or that is the home of the project that changed or got a ticket
@@ -5578,6 +5604,9 @@ type UnclearInboxJSONRequestBody = InboxCleared
 // CreateInvitationJSONRequestBody defines body for CreateInvitation for application/json ContentType.
 type CreateInvitationJSONRequestBody = InvitationRequest
 
+// ListLinkedJSONRequestBody defines body for ListLinked for application/json ContentType.
+type ListLinkedJSONRequestBody = LinkedIds
+
 // ChangeRoleJSONRequestBody defines body for ChangeRole for application/json ContentType.
 type ChangeRoleJSONRequestBody = NewRole
 
@@ -6105,6 +6134,9 @@ type ServerInterface interface {
 	// CancelInvitation Cancel a link. It also succeeds if the link was already gone
 	// (DELETE /api/v1/workspaces/{workspaceId}/invitations/{invitationId})
 	CancelInvitation(w http.ResponseWriter, r *http.Request, workspaceId string, invitationId string)
+	// ListLinked The messages and tickets with these IDs that you may see
+	// (POST /api/v1/workspaces/{workspaceId}/linked)
+	ListLinked(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// WatchWorkspace Open a WebSocket that sends changes you can see in the workspace, in order
 	// (GET /api/v1/workspaces/{workspaceId}/live)
 	WatchWorkspace(w http.ResponseWriter, r *http.Request, workspaceId string, params WatchWorkspaceParams)
@@ -9903,6 +9935,28 @@ func (siw *ServerInterfaceWrapper) CancelInvitation(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListLinked operation middleware
+func (siw *ServerInterfaceWrapper) ListLinked(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLinked(w, r, workspaceId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // WatchWorkspace operation middleware
 func (siw *ServerInterfaceWrapper) WatchWorkspace(w http.ResponseWriter, r *http.Request) {
 
@@ -11696,6 +11750,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/my-tickets", wrapper.ListMyTickets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/my-runs", wrapper.ListMyRuns)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/tickets/named", wrapper.ListNamedTickets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/linked", wrapper.ListLinked)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/tickets/{ticketId}", wrapper.GetTicket)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/tickets/{ticketId}", wrapper.ChangeTicket)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/tickets/{ticketId}/runs", wrapper.ListTicketRuns)

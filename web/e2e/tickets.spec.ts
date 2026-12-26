@@ -578,7 +578,10 @@ test("nobody can change a reply while the channel is archived", async ({
   await bo.button("Archive channel").click();
   await bo.button("Archive channel").click();
   await expect(thread(ana)).toContainText("nobody can reply");
-  await expect(ana.message("Which bank?").getByRole("button")).toHaveCount(0);
+  // Its link still helps whoever reads the channel.
+  await expect(ana.message("Which bank?").getByRole("button")).toHaveText([
+    "Copy link",
+  ]);
 });
 
 test("what Bo typed for a ticket waits for Bo while Ana uses the browser", async ({

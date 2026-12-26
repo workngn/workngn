@@ -159,6 +159,7 @@ button[aria-disabled="true"] {
   z-index: 2;
   min-height: var(--notice-line);
   margin-top: calc(-1 * var(--notice-line));
+  pointer-events: none; /* it's empty most of the time, and what lies under it can still be pressed */
 }
 .frame > main > [role="status"] .problem {
   background: var(--page);

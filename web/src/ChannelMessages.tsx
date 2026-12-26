@@ -14,8 +14,8 @@ import {
 } from "./messages";
 import { keepsTrying } from "./NotLoaded";
 import { type HiddenReply, hiddenReplies, type Outbox } from "./outbox";
+import { useNamedInTexts } from "./PlaceLink";
 import { reactInHistory } from "./reactions";
-import { useTicketCards } from "./TicketText";
 import type { Unread } from "./unread";
 import { type GoTo, useGoTo } from "./useGoTo";
 import { useHeld } from "./useHeld";
@@ -75,7 +75,7 @@ export function ChannelMessages(props: Props) {
   const shown = new Set(history?.messages.map(({ id }) => id));
   const hidden = hiddenReplies(outbox, channelId, shown, openThread);
   const keepPlace = useScrolling(newest, waiting.length > 0, unsent);
-  const cards = useTicketCards();
+  const cards = useNamedInTexts();
   const { list, newFrom, bar, marks, newInThreads } = useReading({
     unread: props.unread,
     place: source.place,
