@@ -456,7 +456,7 @@ export const isLoadProblem = (result: TicketResult) =>
 
 /**
  * Loads again after a change, in one project or, without a home channel, in any. The channels decide
- * which tickets this person can see, and the members whether an assignee is still there.
+ * which tickets this person can see, and the members and agents whether an assignee is still there.
  */
 export function useTicketNews(
   live: Live,
@@ -467,7 +467,11 @@ export function useTicketNews(
     () =>
       live.subscribe((news) => {
         if (news.kind === "tickets" && home && news.home !== home) return;
-        if (["tickets", "channels", "members", "reload"].includes(news.kind))
+        if (
+          ["tickets", "channels", "members", "agents", "reload"].includes(
+            news.kind,
+          )
+        )
           reload();
       }),
     [live, home, reload],

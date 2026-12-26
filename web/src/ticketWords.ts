@@ -42,13 +42,15 @@ export const titleLimit = 200; // characters, as on the server
 export const titleOf = (ticket: Pick<Ticket, "title">) =>
   showHidden(ticket.title);
 
-/** A person who left the workspace or its private channel keeps the ticket until somebody else gets it. */
+/** A person who left the workspace or its private channel, and an archived agent, keep the ticket until somebody else gets it. */
 export const nameWithLeft = ({
+  kind,
   name,
   left,
-}: NonNullable<Ticket["assignee"]>) => (left ? `${name} (left)` : name);
+}: NonNullable<Ticket["assignee"]>) =>
+  left ? `${name} (${kind === "agent" ? "archived" : "left"})` : name;
 
-/** Whether an open ticket waits for somebody who isn't there any more. */
+/** Whether an open ticket waits for somebody who left, or for an archived agent. */
 export const lacksWorker = ({
   assignee,
   status,

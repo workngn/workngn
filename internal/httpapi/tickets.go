@@ -360,6 +360,9 @@ func ticketToAPI(ticket tickets.Ticket) api.Ticket {
 	}
 	if ticket.AgentID != "" {
 		reply.Assignee = &api.Assignee{Kind: api.AssigneeKindAgent, Id: ticket.AgentID, Name: ticket.AgentName}
+		if ticket.AssigneeLeft {
+			reply.Assignee.Left = &ticket.AssigneeLeft
+		}
 	}
 	if ticket.Blocked {
 		reply.Blocked = &ticket.Blocked

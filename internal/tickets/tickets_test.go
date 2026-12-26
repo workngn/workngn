@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -267,6 +268,27 @@ func TestWhoMayNot(t *testing.T) {
 	}
 	if got, err := s.Get(t.Context(), s.acme, bos.ID, s.ana); err != nil || got != bos {
 		t.Errorf("%+v %v", got, err)
+	}
+}
+
+// An archived agent keeps its ticket, which says so until it comes back.
+func TestAnArchivedAgentKeepsItsTicket(t *testing.T) {
+	t.Parallel()
+	s := setUp(t)
+	ticket := s.create(t, s.ana, "x")
+	s.exec(t, `
+		WITH mac AS (
+			INSERT INTO computers (workspace_id, user_id, name, system, version, key_hash) VALUES ('`+s.acme+`', '`+s.bo+`', 'Mac', 'macOS', '1', 'x') RETURNING id
+		), made AS (
+			INSERT INTO agents (id, workspace_id, owner_id, computer_id, name, instructions)
+			SELECT gen_random_uuid(), '`+s.acme+`', '`+s.bo+`', id, 'Rex', '' FROM mac RETURNING id
+		)
+		UPDATE tickets SET agent_id = made.id FROM made WHERE tickets.id = '`+ticket.ID+`'`)
+	for _, archived := range []bool{false, true, false} {
+		s.exec(t, "UPDATE agents SET archived_at = CASE WHEN "+strconv.FormatBool(archived)+" THEN now() END")
+		if got, err := s.Get(t.Context(), s.acme, ticket.ID, s.ana); err != nil || got.AgentName != "Rex" || got.AssigneeLeft != archived {
+			t.Errorf("archived %v: %+v %v", archived, got, err)
+		}
 	}
 }
 
