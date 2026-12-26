@@ -277,6 +277,10 @@
   }
 }
 @media (max-width: 48rem) {
+  /* A wrapped path can fill the space below the progress bar. */
+  .changes-page .changes-name {
+    position: static;
+  }
   .changes-numbers {
     width: 2.75rem;
   }
