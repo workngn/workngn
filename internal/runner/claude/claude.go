@@ -33,6 +33,8 @@ type Tool struct {
 	// Address is where Anthropic answers. Empty means the real one, or nobody if this program may start only a
 	// pretend Claude Code. Only a test uses another.
 	Address string
+	// Tell hears what the relay changed or refused beside a Workngn, see relay.Service. Usually nil.
+	Tell func(string)
 
 	home    string   // the person's. Empty means the real one
 	library string   // the one of Sandbox Runtime. Empty means the real one

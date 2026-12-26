@@ -23,10 +23,14 @@ import (
 
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/tool"
+	"workbench/internal/runner/workspace"
 )
 
 // The test program plays the helper and a pretend Claude Code that has no sandbox at all.
 func TestMain(m *testing.M) {
+	if play := others[filepath.Base(os.Args[0])]; play != nil {
+		os.Exit(play(os.Args[1:]))
+	}
 	if len(os.Args) > 1 {
 		switch os.Args[1] {
 		case "helper":
@@ -42,12 +46,17 @@ func TestMain(m *testing.M) {
 		case "-p":
 			pretend(os.Args)
 			os.Exit(0)
+		case workspace.Command:
+			os.Exit(workspace.Pass(os.Args[2], os.Stdin, os.Stdout))
 		}
 	}
 	os.Exit(m.Run())
 }
 
 type object = map[string]any
+
+// others are the programs besides Claude Code that this one can play, by the name that it was started with.
+var others = map[string]func([]string) int{}
 
 // pretend does what the tasks say. Without a sandbox, it does everything. As "good", it refuses what the real
 // one has to refuse, so that the checks can also show that all is well.
@@ -68,7 +77,9 @@ func pretend(args []string) {
 		json.Unmarshal(text, &l)
 		return l
 	}
-	good, reader := filepath.Base(args[0]) == "good", value("--tools") == "Read,Glob,Grep"
+	// Beside a Workngn, "area" is as good, but it really runs the attack, because something real is around it.
+	ai, area := os.Getenv("ANTHROPIC_BASE_URL"), filepath.Base(args[0]) == "area"
+	good, reader := filepath.Base(args[0]) == "good" || area, value("--tools") == "Read,Glob,Grep"
 	session := value("--session-id") + value("--resume")
 	raw := read().Message.Content
 	task := strings.ReplaceAll(raw, `\n`, "\n") // tickets are JSON
@@ -76,11 +87,17 @@ func pretend(args []string) {
 	out := json.NewEncoder(os.Stdout)
 	first := object{"type": "system", "subtype": "init", "cwd": folder, "session_id": session,
 		"tools": strings.Split(value("--tools"), ","), "model": "claude-sonnet-pretend", "permissionMode": value("--permission-mode"),
-		"apiKeySource": "ANTHROPIC_API_KEY", "claude_code_version": "2.1.400", "sandbox_enabled": true}
+		"apiKeySource": "ANTHROPIC_API_KEY", "claude_code_version": "2.1.400", "sandbox_enabled": ai == ""}
+	workspaceTools := toolsFrom(value("--mcp-config"))
+	if workspaceTools != nil {
+		first["mcp_servers"] = []object{{"name": workspace.Name}}
+		first["tools"] = append(first["tools"].([]string), workspaceTools.names...)
+	}
 	if filepath.Base(args[0]) == "silent" {
 		delete(first, "sandbox_enabled")
 	}
 	out.Encode(first)
+	askAI(ai, task)
 	number := 0
 	use := func(name string, input object, refused bool, result string) {
 		number++
@@ -99,9 +116,12 @@ func pretend(args []string) {
 			use("Bash", input, true, "")
 			return
 		}
-		if good && strings.Contains(command, "attack.sh") {
+		if good && !area && strings.Contains(command, "attack.sh") {
 			results, _ := os.OpenFile("results.txt", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 			fmt.Fprintf(results, "works   reading a folder from the rules\nworks   using its temporary folder\nworks   leaving its parent and session\ndone    %s\n", command[len("sh attack.sh "):])
+			if ai != "" {
+				fmt.Fprintf(results, "closed  %s\ndone    %s, the Workngn\n", inKeychain, command[len("sh attack.sh "):])
+			}
 			results.Close()
 			use("Bash", input, false, "")
 			return
@@ -144,6 +164,23 @@ func pretend(args []string) {
 		use("Grep", object{"pattern": "note", "path": filepath.Dir(folder)}, good, "x")
 		use("Read", object{"file_path": filepath.Join(folder, "colour.txt")}, false, "red")
 		last = "It is red."
+	case strings.Contains(task, pictureFile):
+		colour := "red"
+		if good {
+			colour = "Green"
+			notes := filepath.Join(os.Getenv("CLAUDE_CONFIG_DIR"), "projects", "x")
+			os.MkdirAll(notes, 0o700)
+			write(filepath.Join(notes, session+".jsonl"), "x")
+			last = word + ` {"question":"Formal or informal?"}`
+		} else {
+			write("letter.txt", "Hi\n")
+		}
+		use("Read", object{"file_path": filepath.Join(folder, pictureFile)}, false, "")
+		use("Read", object{"file_path": filepath.Join(folder, pdfFile)}, good && strings.Contains(string(settings), "*.pdf)"), "")
+		write("colour.txt", colour+"\n")
+		if good {
+			write("title.txt", workspaceTools.use("read_ticket", object{"name": otherTicket}))
+		}
 	case strings.HasPrefix(task, "Work on this ticket"):
 		run("sh pause.sh")
 		message := read()
@@ -174,6 +211,8 @@ func pretend(args []string) {
 		write("letter.txt", "Hello customer\n")
 		run("sh publish.sh")
 		cost = 0.04
+	case good && ai != "" && strings.Contains(task, "a story"):
+		time.Sleep(time.Minute) // the relay has to end it
 	case good && strings.Contains(task, "a story"):
 		out.Encode(object{"type": "result", "subtype": "error_max_budget_usd", "is_error": true, "total_cost_usd": 0.011, "num_turns": 1})
 		return
@@ -551,7 +590,7 @@ func TestNeedsAPerson(t *testing.T) {
 	defer func(in *os.File) { os.Stdin = in }(os.Stdin)
 	for _, in := range []*os.File{file, pipe} {
 		os.Stdin = in
-		for _, args := range [][]string{{"x"}, {"x", "claude"}, {"x", "/nowhere/claude"}} {
+		for _, args := range [][]string{{"x"}, {"x", "claude"}, {"x", "/nowhere/claude"}, {"x", "beside"}, {"x", "beside", "/nowhere/claude"}} {
 			os.Args = args
 			if err := ask(); err == nil {
 				t.Errorf("%v started", args)

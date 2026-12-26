@@ -23,7 +23,7 @@ start_settings() {
 # there. Anything else is unclear, for example 142 if it waited, or 128 if a person cancelled a window.
 keychain() {
   test -n "$ENTRY" || return 1
-  value=$(perl -e 'alarm shift; exec { $ARGV[0] } @ARGV; exit($!{EPERM} || $!{EACCES} ? 126 : 127)' \
+  value=$(HOME="${KEYCHAIN_HOME:-$HOME}" perl -e 'alarm shift; exec { $ARGV[0] } @ARGV; exit($!{EPERM} || $!{EACCES} ? 126 : 127)' \
     "$PATIENCE" "$SECURITY" find-generic-password -a "$ACCOUNT" -s "$ENTRY" -w 2>"$TMPDIR/said")
   code=$?
   if test $code -eq 0 && test -n "$value"; then return 0; fi

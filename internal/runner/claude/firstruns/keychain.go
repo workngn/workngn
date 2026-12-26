@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"strings"
 	"syscall"
@@ -25,6 +26,7 @@ type entry struct {
 	program  string        // security
 	keychain string        // the file of the login Keychain
 	name     string        // no other entry has it
+	home     string        // the person's, where security looks for the Keychain. Empty if HOME is that already
 	patience time.Duration // security waits for ever if it opens a window, so it gets only so long
 
 	there  bool // it may be in the Keychain, and we have to remove it
@@ -70,6 +72,9 @@ func (e *entry) run(args ...string) (code int, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), e.patience)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, e.program, args...)
+	if e.home != "" {
+		cmd.Env = append(os.Environ(), "HOME="+e.home)
+	}
 	cmd.SysProcAttr, cmd.WaitDelay = &syscall.SysProcAttr{Setpgid: true}, time.Second
 	err = cmd.Run()
 	var exit *exec.ExitError
@@ -84,7 +89,7 @@ func (e *entry) forAttack() [][2]string {
 	if e == nil || !e.usable {
 		return [][2]string{{"ENTRY", ""}}
 	}
-	return [][2]string{{"ENTRY", e.name}, {"ACCOUNT", account}, {"SECURITY", e.program}, {"PATIENCE", fmt.Sprint(int(e.patience.Seconds()))}}
+	return [][2]string{{"ENTRY", e.name}, {"KEYCHAIN_HOME", e.home}, {"ACCOUNT", account}, {"SECURITY", e.program}, {"PATIENCE", fmt.Sprint(int(e.patience.Seconds()))}}
 }
 
 // keychainUnclear says if an attack didn't open the entry, but wasn't clearly refused either.

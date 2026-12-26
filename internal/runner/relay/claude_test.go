@@ -118,6 +118,30 @@ func TestClaudePassesAndCounts(t *testing.T) {
 	}
 }
 
+// The program for the first real runs hears what was changed or refused, and never a text or a key.
+func TestClaudeTells(t *testing.T) {
+	t.Parallel()
+	r := claudeRelay(t, "claude-opus-5-6", 10, func(w http.ResponseWriter, _ *http.Request) { io.WriteString(w, claudeAnswer) })
+	told := make(chan string, 20)
+	r.service.Tell = func(text string) { told <- text }
+	askClaude(t, r, claudePath, strings.Replace(claudeAsks, `"max_tokens":1000`, `"max_tokens":64000,"speed":"fast"`, 1), "Anthropic-Beta", "fast-mode-2026-02-01")
+	askClaude(t, r, claudePath+"/count_tokens", claudeAsks)
+	askClaude(t, r, claudePath, "x")
+	close(told)
+	all := ""
+	for text := range told {
+		all += text + "\n"
+	}
+	for _, want := range []string{"32000 tokens instead of 64000", "left out the field speed", "left out the extra fast-mode-2026-02-01", "cost US$", "refused the address /v1/messages/count_tokens", "refused a request: this isn't"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("%q is missing in %s", want, all)
+		}
+	}
+	if strings.Contains(all, "Hello") || strings.Contains(all, key) || strings.Contains(all, r.Word) {
+		t.Errorf("it told too much: %s", all)
+	}
+}
+
 func TestClaudeRefuses(t *testing.T) {
 	t.Parallel()
 	r := claudeRelay(t, "claude-opus-5-6", 10, func(http.ResponseWriter, *http.Request) { t.Error("it asked the service") })

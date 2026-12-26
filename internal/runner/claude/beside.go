@@ -173,6 +173,7 @@ func (t Tool) startBeside(home string, local area.Local, asked tool.Job) (_ tool
 	if err != nil {
 		return nil, err
 	}
+	service.Tell = t.Tell
 	need, err := t.programs(context.Background())
 	if err != nil {
 		return nil, err
