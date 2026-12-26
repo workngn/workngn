@@ -4,7 +4,7 @@ This document says exactly how the product should behave. [Architecture](archite
 
 **Not everything here works yet.** The [README](../README.md#what-works-today) and the [website](https://workngn.ai/features/) say what does. Above all, agents can't work with a real coding tool yet.
 
-- Sections 1 to 11 are the first version. Section 12 lists what comes later.
+- Sections 1 to 11 are the plan for the first version. The [notes of a version](releases/README.md) say what it lacks and which bugs we know. Section 12 lists what comes later.
 - IDs such as F3.4 match the roadmap.
 
 ## 1. Words we use
@@ -18,7 +18,7 @@ This document says exactly how the product should behave. [Architecture](archite
 | **Ticket** | A piece of work, such as `APP-12`, with exactly one thread |
 | **Agent** | An AI teammate that can be assigned tickets. It works through a coding tool |
 | **Computer** | A machine connected to the workspace that agents run on. The program on it is the runner |
-| **Coding tool** | The program that does an agent's work: Claude Code, Codex or OpenCode |
+| **Coding tool** | The program that does an agent's work. In 0.1, that's only Claude Code |
 | **AI service** | An AI company's service, connected with a key, that powers built-in help such as summaries |
 | **Run** | One attempt by an agent at a ticket |
 
@@ -353,7 +353,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **What the agent receives (F4.8, F4.10)**
 - Its standing instructions, the ticket, up to 40,000 characters of the thread and linked tickets that everyone who can see this ticket can see too. The first message and the newest replies that fit go along. Files in the thread aren't sent yet.
-- The project's own rules: for Claude Code the file `CLAUDE.md` in the project's top folder, or `AGENTS.md` if there is none. Codex and OpenCode get only `AGENTS.md`. The computer reads it as people committed it before the first run of the ticket, never from the open folder, and follows no link. At most 40,000 characters are sent, and known kinds of secrets are hidden. Like the ticket, it can't change our rules, permissions or limits. If the rules can't be read or saved, the log says the agent went without them.
+- The project's own rules: for Claude Code the file `CLAUDE.md` in the project's top folder, or `AGENTS.md` if there is none. The computer reads it as people committed it before the first run of the ticket, never from the open folder, and follows no link. At most 40,000 characters are sent, and known kinds of secrets are hidden. Like the ticket, it can't change our rules, permissions or limits. If the rules can't be read or saved, the log says the agent went without them.
 - Of linked tickets, it gets the title and the description. Descriptions stop after 20,000 characters together, and at most 50 tickets are sent. If a linked ticket changes, or not everyone here can see it any more, its text goes away here too.
 - The ticket shows exactly what was sent.
 - Later edits and replies aren't sent unless someone steers the agent. If the title, description or agreed computer changes before work begins, the run waits. To use the change, stop the run and move the ticket to Todo again. A follow-up also waits if all chosen comments changed or disappeared.
@@ -431,11 +431,11 @@ AI is used in two separate ways:
 The two never share keys. The key for a coding tool stays on the computer and goes only to its AI company. Everything outside these two uses works with no AI connected.
 
 **Coding tools (F6.1, F6.2, F6.3, F6.4)**
-- **No release starts a coding tool yet.** Claude Code comes first. OpenAI Codex, OpenCode and Kimi aren't switched on in any release.
+- **No release starts a coding tool yet.** Claude Code comes first, and it's the only one in 0.1. More coding tools come later.
 - Each computer shows which tools it found. Once a version can start one, it also shows the tool's version, and whether it is ready, has no key yet or is too old.
 - With Claude Code, an agent works on a ticket, shows a log, asks questions, can be stopped, goes on after a review and hands over a result. It can use skills, the workspace's tools and connected tools.
 - For Claude Code, being signed in on the computer isn't enough. It needs an API key.
-- An agent's coding tool can be changed. Its next run then starts a new session with the ticket's history, not the old tool's memory.
+- Once there are more, an agent's coding tool can be changed. Its next run then starts a new session with the ticket's history, not the old tool's memory.
 
 **Model and effort (F6.5)**
 - "Tool's default" is the initial choice. For Claude Code, its short names are in the list, and the agent's owner can type a full name.

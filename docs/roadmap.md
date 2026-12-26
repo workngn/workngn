@@ -9,7 +9,7 @@ What comes in which order, and why. The [features document](features.md) gives t
 - **ID** is permanent. Issues and pull requests use it.
 - **Needs** lists the features that must exist first. A feature also assumes that earlier phases are finished.
 - **Size** counts reviewable changes, each about 400 lines: **S** is 1, **M** is 2 or 3, **L** is 4 to 6. These are first guesses, corrected when each phase is designed.
-- Phases 0 to 8 are the first version. Phases 9 to 13 are direction, not commitment, and real use should reorder them.
+- Phases 0 to 8 are the first version, with Claude Code as the only coding tool. F6.2 and F6.3 come after it. Phases 9 to 13 are direction, not commitment, and real use should reorder them.
 
 ## The phases
 
