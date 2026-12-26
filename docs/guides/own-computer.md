@@ -50,7 +50,7 @@ Workngn keeps your messages, tickets, uploaded files and backups in `~/Library/A
 
 - **Close the window** and Workngn keeps running. Click its icon in the Dock to come back.
 - **Quit Workngn** and its server and database stop. Saving can take a little longer. Open the app again to carry on.
-- **Let the Mac sleep** and work pauses until it wakes up.
+- **Let the Mac sleep** and work pauses until it wakes up. The time asleep counts toward an agent's time limit. If that is reached, the run ends, its work stays, and the ticket offers to continue.
 
 Only this Mac can reach the workspace. Nobody can join over the network, even with an invite link.
 

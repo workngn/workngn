@@ -21,6 +21,19 @@ func (s *Service) settle(ctx context.Context) error {
 	return nil
 }
 
+// asleep is how long Check can be away before we take it for sleep. Usually it comes every few seconds.
+const asleep = time.Minute
+
+// wake notices that this server slept, for example on a laptop. Nobody could reach it meanwhile, so its
+// computers get the same time as after a start. Often the runner slept on the same laptop, and goes on now.
+func (s *Service) wake(now time.Time) {
+	wall := now.Round(0) // the other clock stands still during sleep
+	if !s.checked.IsZero() && wall.Sub(s.checked) >= asleep {
+		s.started = now
+	}
+	s.checked = wall
+}
+
 func (s *Service) check(ctx context.Context, run Run) error {
 	// A computer that was disconnected for good also gets this time. If it's offline, its agent may
 	// still work until the runner gives up, and nobody may start a second one before that. The same is

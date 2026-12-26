@@ -550,6 +550,7 @@ func (r Result) clean() (Result, error) {
 // rights, and paused ones that nobody answers. So no other package has to tell us about that. It also moves the tickets that haven't followed
 // their run yet.
 func (s *Service) Check(ctx context.Context) error {
+	s.wake(time.Now())
 	rows, _ := s.db.Query(ctx, selectRuns+"WHERE state IN ('waiting', 'working', 'paused') ORDER BY id") // CollectRows reports the error
 	open, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Run])
 	if err != nil {
