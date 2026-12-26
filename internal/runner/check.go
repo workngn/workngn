@@ -245,6 +245,7 @@ func (r *Runner) Check(ctx context.Context) error {
 	message := fields{"git": found.Git, "gitVersion": found.GitVersion, "claude": one.State, "version": one.Version, "key": one.Key, "text": strings.Join(advice, " "), "others": others}
 	if r.openCodeOn { // otherwise the app shows nothing about it
 		message["openCode"] = r.openCodeForApp(ctx)
+		message["openCodeKey"] = lookForKey(ctx, r.otherKeys)
 	}
 	if r.kimiOn { // the same
 		message["kimiKey"] = r.stateOfKimiKey(ctx)

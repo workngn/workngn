@@ -44,6 +44,11 @@ pub struct Message {
     pub key: String,
     /// The same for the key of Kimi. Only a runner that can start Kimi says it.
     pub kimi_key: String,
+    /// The same for the one of OpenAI or Google. Both share one place.
+    #[serde(rename = "openCodeKey")]
+    pub open_code_key: String,
+    /// With `serviceAgain`: whose key is missing.
+    pub company: String,
     pub saved: String,
     #[serde(rename = "openCode")]
     pub open_code: Option<OpenCode>,

@@ -201,6 +201,7 @@ fn main() {
             shell::own_open_backup,
             shell::own_forgotten,
             shell::own_service,
+            shell::own_service_key,
             shell::own_typed_service,
             shell::own_save_service,
             shell::own_remove_service,

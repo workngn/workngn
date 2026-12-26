@@ -102,6 +102,9 @@ func main() {
 	if command == "coding-tools" && os.Args[2] != "--app" {
 		command += " " + os.Args[2] // connect or disconnect
 	}
+	if command == "opencode" && os.Args[2] == "key" {
+		command += " key"
+	}
 	if os.Args[len(os.Args)-1] == "--delete" {
 		command += " --delete"
 	}

@@ -635,6 +635,18 @@ const offers = {
   addKimi: ["Add key", () => ask("own_key", { whose: "kimi" }), "Kimi"],
   replaceKimi: ["Replace key", () => ask("own_key", { whose: "kimi" }), "Kimi"],
   deleteKimi: ["Delete key…", () => askBeforeKey("kimi"), "Kimi"],
+  addOpenai: ["Add OpenAI key", () => ask("own_key", { whose: "openai" })],
+  addGoogle: ["Add Google key", () => ask("own_key", { whose: "google" })],
+  replaceOpenai: [
+    "Replace with OpenAI key",
+    () => ask("own_key", { whose: "openai" }),
+  ],
+  replaceGoogle: [
+    "Replace with Google key",
+    () => ask("own_key", { whose: "google" }),
+  ],
+  // Both companies share one place, so either word deletes what lies there.
+  deleteOpenCode: ["Delete key…", () => askBeforeKey("openai"), "OpenCode"],
   choose: ["Choose AI service", () => ask("own_service")],
   change: ["Change AI service", () => ask("own_service")],
   remove: ["Remove AI service…", () => askBefore("unservice")],
@@ -668,6 +680,8 @@ function askBefore(question) {
 const owners = {
   claudeCode: ["Claude Code", "Anthropic"],
   kimi: ["Kimi", "Moonshot AI"],
+  openai: ["OpenCode", "OpenAI"],
+  google: ["OpenCode", "Google"],
 };
 let deleting = "";
 function askBeforeKey(whose) {
@@ -675,15 +689,20 @@ function askBeforeKey(whose) {
   deleting = whose;
   one("d-title").textContent = `Delete the API key for ${tool}?`;
   one("d-text").textContent =
-    `Agents can't start new work with ${tool} on this computer without a key. The key still works at ${company} until you delete it there too.`;
+    tool === "OpenCode"
+      ? "Agents can't start new work with a model of OpenAI or Google on this computer without a key. A model on this computer needs none. The key still works at its company until you delete it there too."
+      : `Agents can't start new work with ${tool} on this computer without a key. The key still works at ${company} until you delete it there too.`;
   askBefore("unkey");
 }
 let keyForm = 0;
 function key({ number, whose, saved, text, problem }) {
   if (keyForm === number) return; // as for the rules
   keyForm = number;
+  const [tool, company] = owners[whose];
   one("y-title").textContent =
-    `${saved ? "Replace" : "Add"} your API key for ${owners[whose][0]}`;
+    tool === "OpenCode"
+      ? `${saved ? "Replace the saved key with" : "Add"} your ${company} key for ${tool}`
+      : `${saved ? "Replace" : "Add"} your API key for ${tool}`;
   one("y-text").textContent = text;
   one("y-key").value = "";
   keyProblem(problem);
@@ -869,17 +888,28 @@ for (const [id, what] of [
 
 // The AI service of OpenCode. The runner checks what is typed here, and names the risks.
 let serviceForm = 0;
-function service({ number, service: now, problem }) {
+function service({ number, service: now, problem, company, note }) {
   if (serviceForm === number) return; // as for the rules
   serviceForm = number;
-  const wrong = problem && (problem.includes("model") ? "model" : "address");
+  const wrong =
+    problem && !company && (problem.includes("model") ? "model" : "address");
   for (const name of ["address", "model"]) {
     one(`v-${name}`).value = now[name];
     one(`v-${name}`).setAttribute("aria-invalid", String(wrong === name));
   }
   one("v-problem").textContent = problem;
-  one(`v-${wrong || "address"}`).focus();
+  one("v-note").textContent = note;
+  one("v-note").hidden = !note;
+  one("v-key").hidden = !company;
+  if (company) one("v-key").textContent = `Add ${owners[company][1]} key`;
+  one("v-go").classList.toggle("w-button-main", !company); // what helps now is the key
+  one(company ? "v-key" : note ? "v-go" : `v-${wrong || "address"}`).focus();
 }
+one("v-key").addEventListener("click", () =>
+  ask("own_service_key", { number: serviceForm }).catch((problem) => {
+    one("v-problem").textContent = problem;
+  }),
+);
 one("service").addEventListener("submit", (event) => {
   event.preventDefault();
   const typed = {};

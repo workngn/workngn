@@ -11,6 +11,7 @@ import (
 	"strings"
 	"syscall"
 
+	"workbench/internal/prices"
 	"workbench/internal/runner/claude"
 	"workbench/internal/runner/process"
 )
@@ -131,11 +132,16 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 		} else {
 			err = r.EnterKimiKey(ctx)
 		}
-	case "opencode":
-		if len(words) > 0 {
-			err = r.ForgetOpenCodeAI(ctx)
-		} else {
+	case "opencode": // the words are nothing, --delete, or key with a company or --delete
+		switch {
+		case len(words) == 0:
 			err = r.openCodeAIForApp(ctx)
+		case len(words) == 1:
+			err = r.ForgetOpenCodeAI(ctx)
+		case words[1] == "--delete":
+			err = r.DeleteCompanyKey(ctx)
+		default:
+			err = r.EnterCompanyKey(ctx, prices.Company(words[1]))
 		}
 	case "coding-tools":
 		switch {

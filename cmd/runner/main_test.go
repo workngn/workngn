@@ -91,7 +91,7 @@ func TestNothingAboutWhatIsOff(t *testing.T) {
 	if run(t.Context(), []string{"help"}, nil, &out, io.Discard); strings.Contains(strings.ToLower(out.String()), "opencode") || strings.Contains(strings.ToLower(out.String()), "kimi") {
 		t.Error("the help names it")
 	}
-	for _, words := range [][]string{{"opencode"}, {"opencode", "--app"}, {"opencode", "--app", "--delete"}, {"kimi"}, {"kimi", "key"}, {"kimi", "key", "--app"}, {"kimi", "key", "--delete"}} {
+	for _, words := range [][]string{{"opencode"}, {"opencode", "--app"}, {"opencode", "--app", "--delete"}, {"opencode", "key", "openai", "--app"}, {"opencode", "key", "--app", "--delete"}, {"kimi"}, {"kimi", "key"}, {"kimi", "key", "--app"}, {"kimi", "key", "--delete"}} {
 		errOut.Reset()
 		if code := run(t.Context(), words, nil, io.Discard, &errOut); code != 2 || !strings.Contains(errOut.String(), "unknown command") {
 			t.Errorf("%v: code=%d err=%q", words, code, errOut.String())
@@ -110,6 +110,18 @@ func TestNoCompanyKeyInACommand(t *testing.T) {
 		if !goodOpenCodeKey([]string{"key", word}) {
 			t.Errorf("%s is refused", word)
 		}
+	}
+}
+
+// The app may ask for a key, but chooses the AI service only in its form.
+func TestWhatTheAppMayAskOfOpenCode(t *testing.T) {
+	for _, args := range [][]string{{}, {"--delete"}, {"key", "openai"}, {"key", "--delete"}} {
+		if !goodOpenCode(args, true) {
+			t.Errorf("%v is refused", args)
+		}
+	}
+	if address := []string{"http://127.0.0.1:1/v1", "coder"}; goodOpenCode(address, true) || !goodOpenCode(address, false) {
+		t.Error("an address belongs in a terminal, or in the form")
 	}
 }
 

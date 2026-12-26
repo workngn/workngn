@@ -397,6 +397,7 @@
       <form id="service" novalidate hidden>
         <h1 tabindex="-1">Choose the AI service for OpenCode</h1>
         <p>Agents with OpenCode ask it for each step of their work. It can be a program on this computer that runs an AI model.</p>
+        <p id="v-note" role="status" hidden></p>
         <div class="w-field">
           <label class="w-field-label" for="v-address">Address</label>
           <input class="w-field-input" id="v-address" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="v-address-hint v-problem" />
@@ -409,8 +410,9 @@
         </div>
         <p class="w-field-problem" id="v-problem" role="alert"></p>
         <div class="w-buttons">
+          <button class="w-button w-button-main" id="v-key" type="button" hidden></button>
           <button class="w-button" id="v-back" type="button">Cancel</button>
-          <button class="w-button w-button-main" type="submit">Continue</button>
+          <button class="w-button w-button-main" id="v-go" type="submit">Continue</button>
         </div>
       </form>
       <section id="trust" hidden>
