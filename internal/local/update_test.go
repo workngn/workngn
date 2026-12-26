@@ -77,7 +77,7 @@ func takeStep(ctx context.Context, step, folder, programs string) (err error) {
 			return err
 		}
 	}
-	if step == "newer-full" {
+	if strings.HasSuffix(step, "-full") {
 		spareSpace = math.MaxInt64 / 2
 	}
 	port, _ := strconv.Atoi(os.Getenv("TEST_UPDATE_PORT"))
@@ -100,6 +100,10 @@ func takeStep(ctx context.Context, step, folder, programs string) (err error) {
 		return d.exec(ctx, "COMMENT ON DATABASE "+user+" IS NULL")
 	case "back":
 		err = d.GoBack(ctx, os.Stdout)
+	case "save", "save-full":
+		var made Backup
+		made, err = d.SaveBackup(ctx, os.Stdout)
+		fmt.Printf("saved: %+v\n", made)
 	case "look":
 	default:
 		if name := os.Getenv("TEST_UPDATE_OPEN"); name != "" {

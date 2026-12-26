@@ -167,27 +167,44 @@ func howToOpen(path string) string {
 
 func when(made time.Time) string { return made.Local().Format("2 January 2006 at 15:04") }
 
-// save makes a whole backup or none, and reads it once more from the disk. Next is the backup that is loaded after
-// that, if it's another one.
-func (d *Database) save(ctx context.Context, kind, next string, out io.Writer) (path string, err error) {
+// save makes a backup before the data changes. Next is the backup that is loaded after that, if it's another one.
+func (d *Database) save(ctx context.Context, kind, next string, out io.Writer) (string, error) {
 	p := d.place
 	if err := d.enoughSpace(ctx, next); err != nil {
 		return "", err
 	}
-	folder, err := files.OpenFolder(p.Files())
+	path, _, err := d.write(ctx, unused+kind, out)
 	if err != nil {
 		return "", err
 	}
+	for _, failed := range p.backups(unused + kind) {
+		if failed != path {
+			os.Remove(failed)
+		}
+	}
+	return path, syncFolder(p.path("backups"))
+}
+
+// write makes a whole backup or none, and reads it once more from the disk. Its name begins with kind.
+func (d *Database) write(ctx context.Context, kind string, out io.Writer) (path string, report backup.Report, err error) {
+	p := d.place
+	fail := func(what string, err error) (string, backup.Report, error) {
+		return "", backup.Report{}, p.reason(what, err)
+	}
+	folder, err := files.OpenFolder(p.Files())
+	if err != nil {
+		return "", report, err
+	}
 	if err := os.MkdirAll(p.path("backups"), 0o700); err != nil {
-		return "", p.reason("make a folder", err)
+		return fail("make a folder", err)
 	}
 	half, err := os.CreateTemp(p.path("backups"), "half-") // only this person can read it
 	if err != nil {
-		return "", p.reason("save the backup", err)
+		return fail("save the backup", err)
 	}
 	defer os.Remove(half.Name())
 	defer half.Close()
-	report, err := backup.Write(ctx, d.Address, folder, half)
+	report, err = backup.Write(ctx, d.Address, folder, half)
 	if err == nil {
 		err = half.Sync()
 	}
@@ -198,49 +215,29 @@ func (d *Database) save(ctx context.Context, kind, next string, out io.Writer) (
 		_, err = backup.CheckNewerToo(half)
 	}
 	if err != nil {
-		return "", p.reason("save the backup", err)
+		return fail("save the backup", err)
 	}
 	if report.Missing > 0 {
 		fmt.Fprintf(out, "Warning: uploaded files that were already missing before: %d.\n", report.Missing)
 	}
 	for path == "" || isThere(path) { // never over another one
-		path = p.path("backups", unused+kind+time.Now().UTC().Format("20060102-150405.000000")+".tar")
+		path = p.path("backups", kind+time.Now().UTC().Format("20060102-150405.000000")+".tar")
 	}
 	if err := os.Rename(half.Name(), path); err != nil {
-		return "", p.reason("save the backup", err)
+		return fail("save the backup", err)
 	}
-	for _, failed := range p.backups(unused + kind) {
-		if failed != path {
-			os.Remove(failed)
-		}
-	}
-	return path, syncFolder(p.path("backups"))
+	return path, report, syncFolder(p.path("backups"))
 }
 
 // enoughSpace asks before anything begins, because Postgres stops when the disk is full. An update needs the
 // backup, the second database, and what Postgres notes about loading it: each at most as large as the first one. Another
 // backup, next, can bring back uploaded files, and hold more than there is now.
 func (d *Database) enoughSpace(ctx context.Context, next string) error {
-	var need int64
-	err := d.on(ctx, user, func(conn *pgx.Conn) error {
-		return conn.QueryRow(ctx, "SELECT 3 * pg_database_size(current_database())").Scan(&need)
-	})
+	size, uploads, err := d.size(ctx)
 	if err != nil {
 		return err
 	}
-	err = filepath.WalkDir(d.place.Files(), func(_ string, entry fs.DirEntry, err error) error {
-		if err != nil || entry.IsDir() {
-			return err
-		}
-		info, err := entry.Info()
-		if err == nil {
-			need += info.Size()
-		}
-		return err
-	})
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("look at the uploaded files: %w", err)
-	}
+	need := 3*size + uploads
 	if next != "" {
 		info, err := os.Stat(next)
 		if err != nil {
@@ -248,9 +245,42 @@ func (d *Database) enoughSpace(ctx context.Context, next string) error {
 		}
 		need += info.Size()
 	}
+	return d.place.fits(need)
+}
+
+// size returns the bytes of the database and of the uploaded files.
+func (d *Database) size(ctx context.Context) (size, uploads int64, err error) {
+	err = d.on(ctx, user, func(conn *pgx.Conn) error {
+		return conn.QueryRow(ctx, "SELECT pg_database_size(current_database())").Scan(&size)
+	})
+	if err != nil {
+		return 0, 0, err
+	}
+	err = filepath.WalkDir(d.place.Files(), func(_ string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil // Workngn runs, and somebody has just deleted it
+		} else if err != nil || entry.IsDir() {
+			return err
+		}
+		info, err := entry.Info()
+		if err == nil {
+			uploads += info.Size()
+		} else if errors.Is(err, fs.ErrNotExist) {
+			err = nil
+		}
+		return err
+	})
+	if err != nil {
+		return 0, 0, fmt.Errorf("look at the uploaded files: %w", err)
+	}
+	return size, uploads, nil
+}
+
+// fits says how much space is missing, if so many bytes don't fit on the disk.
+func (p *Place) fits(need int64) error {
 	need += spareSpace
-	if free := d.place.space(); free < uint64(need) {
-		return &Fault{"diskFull", fmt.Sprintf("this needs %d MB of free space on the disk, and %d MB are missing. Make space, then start again", need>>20, (uint64(need)-free)>>20+1)}
+	if free := p.space(); free < uint64(need) {
+		return &Fault{"diskFull", fmt.Sprintf("this needs %d MB of free space on the disk, and %d MB are missing. Make space, then try again", need>>20, (uint64(need)-free)>>20+1)}
 	}
 	return nil
 }
@@ -390,12 +420,8 @@ func (p *Place) newest() (path string, made time.Time) {
 }
 
 func madeAt(path string) (made time.Time, version int64, err error) {
-	from, err := os.Open(path)
-	if err != nil {
-		return time.Time{}, 0, err
-	}
-	defer from.Close()
-	return backup.Made(from, latest())
+	first, err := look(path)
+	return first.Made, first.Database, err
 }
 
 // find returns the backup that somebody named, with or without its folder. Those of failed tries don't count: the
@@ -405,7 +431,7 @@ func (p *Place) find(name string) (string, error) {
 		name = filepath.Base(name)
 	}
 	var all []string
-	for _, kind := range kinds {
+	for _, kind := range append([]string{saved}, kinds...) {
 		for _, path := range p.backups(kind) {
 			if filepath.Base(path) == name {
 				return path, nil

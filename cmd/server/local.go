@@ -23,8 +23,8 @@ import (
 )
 
 // onThisComputer runs Workngn for the person at this computer, with a Postgres of its own, until ctx ends. The
-// other two commands only exchange the data: for that from before the last update, or for that of a backup.
-// app is nil if they started it in a terminal.
+// other commands only save the data, or exchange it: for that from before the last update, or for that of a backup. app
+// is nil if they started it in a terminal.
 func onThisComputer(ctx context.Context, args []string, app *localApp, out io.Writer) error {
 	if runtime.GOOS != "darwin" {
 		return errors.New("this works only on a Mac so far. On other computers, use compose.yaml: docs/own-server.md says how")
@@ -47,6 +47,8 @@ func localCommand(ctx context.Context, at keyplaces.Place, args []string, may fu
 	switch args[0] {
 	case "local-back":
 		return changeLocal(ctx, at, programs, out, func(ctx context.Context, database *local.Database) error { return database.GoBack(ctx, out) })
+	case "local-save-backup":
+		return saveLocal(ctx, at, programs, out)
 	case "local-open-backup":
 		return changeLocal(ctx, at, programs, out, func(ctx context.Context, database *local.Database) error {
 			return database.OpenBackup(ctx, args[2], out)
@@ -97,6 +99,7 @@ func startLocal(ctx context.Context, at keyplaces.Place, programs string, may fu
 		if err != nil {
 			return err
 		}
+		app.openBackup(ctx, database)
 		app.updates(ctx, database.Address)
 		if err := database.Update(ctx, out); err != nil && ctx.Err() != nil {
 			return ctx.Err() // somebody stopped it. Nothing was changed, and the next start begins again
@@ -105,9 +108,12 @@ func startLocal(ctx context.Context, at keyplaces.Place, programs string, may fu
 		} else if err != nil {
 			return err
 		}
+		ctx, end := context.WithCancel(ctx)
+		defer app.finish() // a backup that is being saved, before its database stops
+		defer end()        // comes first, also if serving failed
 		return serveOn(ctx, place.Listener, settings, func(people *accounts.Service) (err error) {
 			if app != nil {
-				return app.serve(ctx, people, place)
+				return app.serve(ctx, people, place, database)
 			}
 			err = announce(ctx, people, place.Listener, settings, out)
 			if err == nil {
@@ -118,6 +124,34 @@ func startLocal(ctx context.Context, at keyplaces.Place, programs string, may fu
 		})
 	})
 }
+
+// saveLocal also works while Workngn runs, because it only reads.
+func saveLocal(ctx context.Context, at keyplaces.Place, programs string, out io.Writer) error {
+	save := func(ctx context.Context, database *local.Database) error {
+		fmt.Fprintln(out, "Saving a backup. With many messages, this takes a while.")
+		made, err := database.SaveBackup(ctx, out)
+		if err != nil {
+			return fmt.Errorf("no backup was saved: %w", err)
+		}
+		fmt.Fprintf(out, "Saved everything, with %d uploaded files, in %s (%s).\n", made.Files, made.Path, megabytes(made.Size))
+		if made.Newer {
+			fmt.Fprintln(out, "What is there comes from a newer version of Workngn. Only that version, or a later one, can open this backup.")
+		}
+		fmt.Fprintln(out, "It stays until you delete it. The file secrets-key isn't in it. Without that file, another computer can't read the saved keys of AI services and tools.")
+		return nil
+	}
+	err := changeLocal(ctx, at, programs, out, save)
+	if _, ok := errors.AsType[*local.Runs](err); !ok {
+		return err
+	}
+	database, err := local.Running(at.Folder)
+	if err != nil {
+		return err
+	}
+	return save(ctx, database)
+}
+
+func megabytes(size int64) string { return fmt.Sprintf("%.1f MB", float64(size)/1e6) }
 
 func changeLocal(ctx context.Context, at keyplaces.Place, programs string, out io.Writer, change func(context.Context, *local.Database) error) error {
 	none := func() (func(), error) { return nil, errors.New("there is no Workngn on this computer yet") }

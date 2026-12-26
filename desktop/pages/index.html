@@ -343,6 +343,37 @@
           <p class="w-field-hint" id="v-hint">The app asks workngn.ai, not your team's server, and gets a new version from GitHub. Like every website that you open, both then see this computer's internet address.</p>
         </div>
       </section>
+      <section id="backups" hidden>
+        <h1 tabindex="-1">Backups</h1>
+        <p>A backup holds all messages, tickets and uploaded files. You can save one at any time and go on working.</p>
+        <div class="w-buttons">
+          <button class="w-button w-button-main" id="b-save" type="button">Save a backup</button>
+          <button class="w-button" id="b-file" type="button">Show in Finder</button>
+        </div>
+        <div id="b-result" role="status"></div>
+        <p class="w-quiet">The keys of AI services and connected tools are locked in the backup. What unlocks them, the file <code>secrets-key</code>, isn't in it. So on another computer, you enter those keys again. Everything else is there.</p>
+        <p class="w-quiet" id="b-loading">Looking for backups…</p>
+        <div class="kept" id="b-mine">
+          <h2>Saved by you</h2>
+          <p class="w-quiet" id="b-stay"></p>
+          <ul></ul>
+        </div>
+        <div class="kept" id="b-others">
+          <h2>Saved by Workngn</h2>
+          <p class="w-quiet" id="b-rule"></p>
+          <ul></ul>
+        </div>
+      </section>
+      <section id="restore" hidden>
+        <h1 tabindex="-1">Open this backup?</h1>
+        <p id="restore-text"></p>
+        <p>Workngn saves what is there now first, so you can come back to it. It closes your workspace, and opens it again with the backup.</p>
+        <p class="w-field-problem" id="restore-problem" role="alert"></p>
+        <div class="w-buttons">
+          <button class="w-button" id="restore-yes" type="button">Open backup</button>
+          <button class="w-button w-button-main" id="restore-no" type="button">Cancel</button>
+        </div>
+      </section>
       <form id="service" novalidate hidden>
         <h1 tabindex="-1">Choose the AI service for OpenCode</h1>
         <p>Agents with OpenCode ask it for each step of their work. It can be a program on this computer that runs an AI model.</p>

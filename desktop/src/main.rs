@@ -55,6 +55,22 @@ fn show_update(app: &AppHandle, line: Option<(String, bool)>) {
     });
 }
 
+/// The entry about backups is there only for whoever uses Workngn on this computer.
+fn show_backups_entry(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let Some((menu, _)) = OWN.get() else { return };
+        let here = handle.state::<shell::Shell>().is_here();
+        let Ok(items) = menu.items() else { return };
+        let place = |id: &str| items.iter().position(|item| item.id() == id);
+        let _ = match (here, place("backups"), place("computer")) {
+            (true, None, Some(above)) => MenuItemBuilder::with_id("backups", "Backups…").build(&handle).and_then(|entry| menu.insert(&entry, above + 1)),
+            (false, Some(there), _) => menu.remove_at(there).map(|_| ()),
+            _ => Ok(()),
+        };
+    });
+}
+
 #[cfg(target_os = "macos")]
 fn menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let item = |id: &str, text: &str, keys: &str| MenuItemBuilder::with_id(id, text).accelerator(keys).build(app);
@@ -161,6 +177,8 @@ fn main() {
             shell::own_save_key,
             shell::own_delete_key,
             shell::own_updates,
+            shell::own_backups,
+            shell::own_open_backup,
             shell::own_service,
             shell::own_typed_service,
             shell::own_save_service,
@@ -174,6 +192,7 @@ fn main() {
         .on_menu_event(|app, event| match event.id().as_ref() {
             "change-server" => shell::change_server(app),
             "computer" => shell::show_computer(app),
+            "backups" => shell::show_backups(app),
             "shortcut" => shell::choose_shortcut(app),
             "licenses" => shell::open_licenses(app),
             #[cfg(not(target_os = "macos"))]
@@ -211,6 +230,7 @@ fn main() {
             computer::start(app.handle());
             shell::listen(app.handle());
             quiet::listen(app.handle());
+            show_backups_entry(app.handle());
             shell::start(app.handle());
             Ok(())
         })

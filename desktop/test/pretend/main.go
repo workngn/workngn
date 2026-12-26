@@ -72,7 +72,7 @@ func main() {
 		if again := fmt.Sprint("local ", strings.Count(string(before), "[local ")+1); steps[again] != nil {
 			command = again
 		}
-		note(fmt.Sprint(os.Args[1:3])) // without the folder, which is different on each computer
+		note(fmt.Sprint(os.Args[1 : len(os.Args)-1])) // without the folder, which is different on each computer
 	} else {
 		note(fmt.Sprint(os.Args[1:]))
 	}

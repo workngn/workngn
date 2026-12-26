@@ -33,7 +33,8 @@ import (
 const (
 	localFolder, localPort, localAsApp = "TEST_LOCAL_FOLDER", "TEST_LOCAL_PORT", "TEST_LOCAL_APP"
 	localBack                          = "TEST_LOCAL_BACK" // it only brings back what was there before an update
-	localOpen                          = "TEST_LOCAL_OPEN" // it only opens the backup with this name
+	localOpen                          = "TEST_LOCAL_OPEN" // it only opens the backup with this name. The app goes on after that
+	localSave                          = "TEST_LOCAL_SAVE" // it only saves a backup
 )
 
 func TestMain(m *testing.M) {
@@ -47,7 +48,9 @@ func TestMain(m *testing.M) {
 	args := []string{"local", os.Getenv("TEST_LOCAL_POSTGRES")}
 	if os.Getenv(localBack) != "" {
 		args[0] = "local-back"
-	} else if name := os.Getenv(localOpen); name != "" {
+	} else if os.Getenv(localSave) != "" {
+		args[0] = "local-save-backup"
+	} else if name := os.Getenv(localOpen); name != "" && os.Getenv(localAsApp) == "" {
 		args = []string{"local-open-backup", args[1], name}
 	}
 	work := func(ctx context.Context, app *localApp) error {
@@ -55,6 +58,7 @@ func TestMain(m *testing.M) {
 	}
 	if os.Getenv(localAsApp) != "" {
 		app := newLocalApp(os.Stdin, os.Stdout)
+		app.chosen = os.Getenv(localOpen)
 		os.Stdout = os.Stderr
 		signal.Notify(make(chan os.Signal, 1), syscall.SIGPIPE)
 		if app.run(ctx, func(ctx context.Context) error { return work(ctx, app) }) != nil {

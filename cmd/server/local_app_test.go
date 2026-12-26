@@ -13,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"syscall"
 	"testing"
@@ -50,9 +51,18 @@ func beginApp(t *testing.T, folder string, more ...string) *inApp {
 		defer close(a.lines)
 		lines := bufio.NewScanner(from)
 		for lines.Scan() {
-			var line map[string]string
-			if err := json.Unmarshal(lines.Bytes(), &line); err != nil {
-				line = map[string]string{"kind": "not JSON: " + lines.Text()}
+			var all map[string]any
+			line := map[string]string{}
+			if err := json.Unmarshal(lines.Bytes(), &all); err != nil {
+				line["kind"] = "not JSON: " + lines.Text()
+			}
+			for name, value := range all {
+				text, ok := value.(string)
+				if !ok {
+					inside, _ := json.Marshal(value)
+					text = string(inside)
+				}
+				line[name] = text
 			}
 			a.lines <- line
 		}
@@ -179,26 +189,11 @@ func TestLocalForTheApp(t *testing.T) {
 	update.next("")
 
 	// Somebody quits while the backup is written. This one never gets ready.
-	slow := t.TempDir()
-	if err := os.Mkdir(filepath.Join(slow, "bin"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"postgres", "initdb", "pg_restore"} {
-		if err := os.Symlink(filepath.Join(postgresFolder(t), "bin", name), filepath.Join(slow, "bin", name)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if err := os.WriteFile(filepath.Join(slow, "bin", "pg_dump"), []byte("#!/bin/sh\ntouch \"$0-began\"\nexec sleep 600\n"), 0o700); err != nil {
-		t.Fatal(err)
-	}
+	slow, began := slowPostgres(t)
 	stopped := beginApp(t, folder, "TEST_LOCAL_POSTGRES="+slow)
 	stopped.next("starting")
 	stopped.next("updating")
-	for until := time.Now().Add(20 * time.Second); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
-		if _, err := os.Stat(filepath.Join(slow, "bin", "pg_dump-began")); err == nil {
-			break
-		}
-	}
+	began()
 	stopped.send(`{"kind":"stop"}`)
 	stopped.next("stopping")
 	if line := stopped.next("ended"); line["reason"] != "stopped" {
@@ -283,6 +278,175 @@ func (h *heard) Write(line []byte) (int, error) {
 	lock, err2 := os.ReadFile(filepath.Join(h.folder, "lock"))
 	h.lines = append(h.lines, strings.TrimSpace(message.Kind+" "+string(lock)))
 	return len(line), errors.Join(err, err2)
+}
+
+// slowPostgres is a Postgres whose program for backups never comes to an end. began waits until it runs.
+func slowPostgres(t *testing.T) (folder string, began func()) {
+	t.Helper()
+	folder = t.TempDir()
+	if err := os.Mkdir(filepath.Join(folder, "bin"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"postgres", "initdb", "pg_restore"} {
+		if err := os.Symlink(filepath.Join(postgresFolder(t), "bin", name), filepath.Join(folder, "bin", name)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	program := filepath.Join(folder, "bin", "pg_dump")
+	if err := os.WriteFile(program, []byte("#!/bin/sh\ntouch \"$0-began\"\nexec sleep 600\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return folder, func() {
+		t.Helper()
+		for until := time.Now().Add(20 * time.Second); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
+			if _, err := os.Stat(program + "-began"); err == nil {
+				return
+			}
+		}
+		t.Fatal("nobody began to save")
+	}
+}
+
+// People save a backup while they work, and come back to it later.
+func TestLocalBackupsForTheApp(t *testing.T) {
+	t.Parallel()
+	folder := aFolder(t)
+	type kept struct {
+		Name, Path, Why string
+		Made, Size      int64
+		Files           int
+		Opens, Newer    bool
+	}
+	read := func(text string, into any) {
+		t.Helper()
+		if err := json.Unmarshal([]byte(text), into); err != nil {
+			t.Fatal(text, err)
+		}
+	}
+	list := func(a *inApp) (all []kept) {
+		t.Helper()
+		a.send(`{"kind":"backups"}`)
+		line := a.next("backups")
+		if line["kept"] != "3" {
+			t.Error(line)
+		}
+		read(line["backups"], &all)
+		return all
+	}
+	name := func(want string) {
+		t.Helper()
+		inDatabase(t, folder, "DO $$ BEGIN IF NOT EXISTS (SELECT FROM users WHERE name = '"+want+"') THEN RAISE 'somebody else'; END IF; END $$")
+	}
+	first := beginApp(t, folder)
+	first.next("starting")
+	first.next("ready")
+	first.send(`{"kind":"signIn","name":"Ana"}`)
+	first.next("signIn")
+	if all := list(first); len(all) != 0 {
+		t.Error(all)
+	}
+	first.send(`{"kind":"saveBackup"}`)
+	first.send(`{"kind":"saveBackup"}`) // twice, like a double click
+	var one kept
+	read(first.next("backupSaved")["backup"], &one)
+	if info, err := os.Stat(one.Path); err != nil || info.Size() != one.Size || info.Mode().Perm() != 0o600 || filepath.Dir(one.Path) != filepath.Join(folder, "backups") ||
+		one.Why != "saved" || !one.Opens || time.Since(time.UnixMilli(one.Made)) > time.Minute {
+		t.Errorf("%+v, %v", one, err)
+	}
+	first.next("backups")
+	if all := list(first); len(all) != 1 || all[0] != one {
+		t.Errorf("%+v", all)
+	}
+
+	// Somebody at a terminal, while the app runs.
+	beside := begin(t, folder, localSave+"=1")
+	if code := beside.end(); code != 0 || !strings.Contains(beside.output(), "Saved everything") {
+		t.Errorf("%d %s", code, beside.output())
+	}
+	if all := list(first); len(all) != 2 {
+		t.Errorf("%+v", all)
+	}
+
+	// An older version saves what a newer one wrote. That backup is whole, although this version can't open it.
+	inDatabase(t, folder, "INSERT INTO goose_db_version (version_id, is_applied) VALUES ($1, true)", database.Latest()+1)
+	older := begin(t, folder, localSave+"=1")
+	if code := older.end(); code != 0 || !strings.Contains(older.output(), "Saved everything") || !strings.Contains(older.output(), "newer version") {
+		t.Errorf("%d %s", code, older.output())
+	}
+	all := list(first)
+	i := slices.IndexFunc(all, func(one kept) bool { return one.Newer && !one.Opens })
+	if len(all) != 3 || i < 0 {
+		t.Fatalf("%+v", all)
+	}
+	if err := os.Remove(all[i].Path); err != nil {
+		t.Fatal(err)
+	}
+	inDatabase(t, folder, "DELETE FROM goose_db_version WHERE version_id = $1", database.Latest()+1)
+
+	inDatabase(t, folder, "UPDATE users SET name = 'Ana, later'")
+	first.send(`{"kind":"stop"}`)
+	first.next("stopping")
+	first.next("ended")
+	second := beginApp(t, folder, localOpen+"="+one.Name)
+	second.next("starting")
+	second.next("opening")
+	second.next("backupOpened")
+	if ready := second.next("ready"); ready["account"] != "name" {
+		t.Error(ready)
+	}
+	name("Ana")
+	all = list(second)
+	if len(all) != 3 || all[0].Why != "opening" {
+		t.Fatalf("what was there before isn't saved: %+v", all)
+	}
+	second.send(`{"kind":"signIn"}`)
+	second.next("signIn")
+	second.send(`{"kind":"stop"}`)
+	second.next("stopping")
+	second.next("ended")
+
+	// One that can't be opened changes nothing, and Workngn opens as it is.
+	if err := os.Truncate(one.Path, one.Size/2); err != nil {
+		t.Fatal(err)
+	}
+	for _, wrong := range []string{one.Name, "../port", "gone.tar"} {
+		third := beginApp(t, folder, localOpen+"="+wrong)
+		third.next("starting")
+		third.next("opening")
+		if line := third.next("backupNotOpened"); !strings.Contains(strings.ToLower(line["text"]), "nothing was changed") {
+			t.Error(line)
+		}
+		third.next("ready")
+		name("Ana")
+		third.send(`{"kind":"stop"}`)
+		third.next("stopping")
+		third.next("ended")
+	}
+	back := beginApp(t, folder, localOpen+"="+all[0].Name)
+	back.next("starting")
+	back.next("opening")
+	back.next("backupOpened")
+	back.next("ready")
+	name("Ana, later")
+	back.send(`{"kind":"stop"}`)
+	back.next("stopping")
+	back.next("ended")
+
+	// Somebody quits while a backup is saved. Half a one isn't left.
+	slow, began := slowPostgres(t)
+	quits := beginApp(t, folder, "TEST_LOCAL_POSTGRES="+slow)
+	quits.next("starting")
+	quits.next("ready")
+	quits.send(`{"kind":"saveBackup"}`)
+	began()
+	quits.send(`{"kind":"stop"}`)
+	quits.next("stopping")
+	if line := quits.next("ended"); line["reason"] != "stopped" {
+		t.Error(line)
+	}
+	if halves, _ := filepath.Glob(filepath.Join(folder, "backups", "half-*")); len(halves) != 0 {
+		t.Error(halves)
+	}
 }
 
 func TestLocalReasons(t *testing.T) {
