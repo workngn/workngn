@@ -77,9 +77,11 @@ type RunLog struct {
 	lock                sync.Mutex
 	lines, tail         []api.RunLogLine
 	last, size, omitted int
+	fixed               int // bytes already numbered, including those sent
+	gapAt               time.Time
 }
 
-const almostFull = "The log is almost full. The rest comes when the agent has ended."
+const almostFull = "The log is almost full. Some lines may wait until the agent has ended."
 
 func logBytes(line api.RunLogLine) int { return len(line.Text) + len(line.File) + 50 }
 
@@ -87,12 +89,14 @@ func logBytes(line api.RunLogLine) int { return len(line.Text) + len(line.File) 
 func (j *RunLog) Append(event tool.Event) {
 	j.lock.Lock()
 	defer j.lock.Unlock()
-	text := strings.ToValidUTF8(event.Text, "")
+	// A short line may still point into a much larger command output.
+	text := strings.Clone(strings.ToValidUTF8(event.Text, ""))
 	if event.Omitted > 0 {
 		text = fmt.Sprintf("[%d bytes left out]\n", event.Omitted) + text
 	}
 	line := api.RunLogLine{
-		HappenedAt: time.Now(), Kind: api.RunLogLineKind(event.Kind), Text: text, File: strings.ToValidUTF8(event.File, ""),
+		HappenedAt: time.Now(), Kind: api.RunLogLineKind(event.Kind),
+		Text: text, File: strings.Clone(strings.ToValidUTF8(event.File, "")),
 		Added: event.Added, Removed: event.Removed, Failed: event.Failed, Cut: event.Cut,
 	}
 	j.size += logBytes(line)
@@ -107,20 +111,59 @@ func (j *RunLog) Append(event tool.Event) {
 		j.size += logBytes(note)
 	}
 	j.tail = append(j.tail, line)
-	if j.size > journalMax && j.omitted == 0 {
-		// This note stays private until Finish knows the count.
-		j.number(api.RunLogLine{Kind: "note", HappenedAt: j.tail[0].HappenedAt})
-		j.size += 100 // including the note's number and text
-	}
+	// Once an important step reaches the front, the gap before it is final.
+	// Keep room for the latest output and the end even if the steps alone fill the log.
 	for j.size > journalMax && len(j.tail) > 0 {
-		j.size -= logBytes(j.tail[0])
+		first := j.tail[0]
 		j.tail[0] = api.RunLogLine{}
 		j.tail = j.tail[1:]
+		if j.keepStep(first) {
+			j.closeGap()
+			j.number(first)
+			continue
+		}
+		if j.omitted == 0 {
+			j.gapAt = first.HappenedAt
+			j.size += gapBytes
+		}
 		j.omitted++
+		j.size -= logBytes(first)
 	}
 }
 
+const gapBytes = 112 // room for the count, its explanation and the line itself
+
+// A tool text can take 32 KiB, plus its line and omission notice.
+// Leave one such space for the end, and another for messages even if every command fails.
+func (j *RunLog) keepStep(line api.RunLogLine) bool {
+	if line.Kind == "output" && !line.Failed {
+		return false
+	}
+	const space = 33 << 10
+	reserve := space
+	if line.Kind != "note" && line.Kind != "said" {
+		reserve += space
+	}
+	return j.fixed+gapBytes+logBytes(line) <= journalMax-reserve
+}
+
+func (j *RunLog) closeGap() {
+	if j.omitted == 0 {
+		return
+	}
+	noun := "lines"
+	if j.omitted == 1 {
+		noun = "line"
+	}
+	text := fmt.Sprintf("%d %s left out because the log is full.", j.omitted, noun)
+	note := api.RunLogLine{Kind: "note", HappenedAt: j.gapAt, Text: text}
+	j.size += logBytes(note) - gapBytes
+	j.number(note)
+	j.omitted = 0
+}
+
 func (j *RunLog) number(line api.RunLogLine) {
+	j.fixed += logBytes(line)
 	j.last++
 	line.Number = j.last
 	j.lines = append(j.lines, line)
@@ -130,14 +173,7 @@ func (j *RunLog) number(line api.RunLogLine) {
 func (j *RunLog) Finish() {
 	j.lock.Lock()
 	defer j.lock.Unlock()
-	if j.omitted > 0 {
-		noun := "lines"
-		if j.omitted == 1 {
-			noun = "line"
-		}
-		j.lines[len(j.lines)-1].Text = fmt.Sprintf("%d %s left out because the log is full.", j.omitted, noun)
-		j.omitted = 0
-	}
+	j.closeGap()
 	for _, line := range j.tail {
 		j.number(line)
 	}
@@ -149,11 +185,7 @@ func (j *RunLog) next() []api.RunLogLine {
 	j.lock.Lock()
 	defer j.lock.Unlock()
 	count, size := 0, 0
-	ready := len(j.lines)
-	if j.omitted > 0 {
-		ready--
-	}
-	for _, line := range j.lines[:min(ready, mostLines)] {
+	for _, line := range j.lines[:min(len(j.lines), mostLines)] {
 		if size += len(line.Text) + len(line.File); size > mostBytes && count > 0 {
 			break
 		}
