@@ -28,7 +28,8 @@ test("Bo hears everything from a channel, and then mutes it", async ({
   await expect(row).toHaveAccessibleName(/New/);
   // Reading the channel clears it.
   await page.getByRole("link", { name: "Open channel from Ana" }).click();
-  await expect(page.getByText("Lunch is here")).toBeVisible();
+  await expect(bo.heading("# general")).toBeVisible(); // the inbox has the same words
+  await bo.sees("Lunch is here");
   await expect(inbox).toHaveAccessibleName("Inbox");
 
   await settings.click();

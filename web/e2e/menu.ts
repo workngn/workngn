@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 
 /**
  * On a narrow screen the menu is closed, and its button opens it over the page. This opens it,
@@ -6,6 +6,15 @@ import type { Page } from "@playwright/test";
  */
 export async function openMenu(page: Page) {
   const button = page.getByRole("button", { name: /^Menu/ });
+  // After a reload the page is empty at first, which would look like a wide screen. Then it draws
+  // its frame twice, and a menu that opens before the workspaces have loaded closes again. The
+  // finished page has a heading, and its menu has "Jump to" for whoever has a workspace.
+  await expect(
+    page
+      .getByRole("heading", { level: 1 })
+      .or(page.locator(".sidebar").getByText("Jump to…"))
+      .first(),
+  ).toBeAttached();
   if (!(await button.isVisible())) return;
   if ((await button.getAttribute("aria-expanded")) === "false")
     await button.click();
