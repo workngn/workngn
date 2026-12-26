@@ -126,7 +126,7 @@ jobs:
     strategy:
       fail-fast: false # so that a person sees everything that failed
       matrix:
-        part: [requests, everything else]
+        part: [requests and half of the runner, everything else]
     # An empty Postgres, deleted after the run. Only this run can reach it, so it needs no password.
     services: &postgres
       postgres:
@@ -146,7 +146,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/tools
         with:
-          go: tests-${{ matrix.part == 'requests' && 'requests' || 'rest' }}
+          go: tests-${{ matrix.part == 'everything else' && 'rest' || 'requests' }}
       # The tests create many databases. Nobody needs them after a power cut, so Postgres doesn't wait for the disk.
       - &fast-postgres
         name: Make Postgres faster
@@ -155,7 +155,7 @@ jobs:
           -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
       # The tests of the backup use pg_dump, which must be as new as the database. The computer brings an older one.
       # The tests of "server local" start a Postgres of their own.
-      - if: matrix.part != 'requests'
+      - if: matrix.part == 'everything else'
         name: Install the programs of Postgres 19
         run: |
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
@@ -163,23 +163,25 @@ jobs:
           echo /usr/lib/postgresql/19/bin >>"$GITHUB_PATH"
       # "-count=1", because Go otherwise skips a test whose result it remembers from an earlier run. If a test hangs, Go
       # ends its package after 12 minutes and names it. That must come before the job's own limit, which names nothing.
+      # The package of the runner takes longer than all others, so both computers have a half, and begin with it.
       - name: make check-go-tests
         run: |
-          packages=./internal/httpapi
-          [ "$PART" = requests ] || packages=$(go list ./... | grep -v '/internal/httpapi$' | tr '\n' ' ')
+          packages="./internal/runner ./internal/httpapi"
+          [ "$PART" != "everything else" ] || packages="./internal/runner $(go list ./... | grep -vE '/internal/(httpapi|runner)$' | tr '\n' ' ')"
           make check-go-tests GO_TEST_FLAGS="-count=1 -timeout 12m" GO_PACKAGES="$packages"
         env:
           PART: ${{ matrix.part }}
+          WORKBENCH_RUNNER_TESTS: ${{ matrix.part == 'everything else' && 'second half' || 'first half' }}
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main'
         with:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-tests-${{ matrix.part == 'requests' && 'requests' || 'rest' }}-${{ github.sha }}
+          key: go-tests-${{ matrix.part == 'everything else' && 'rest' || 'requests' }}-${{ github.sha }}
 
   browser:
-    name: Browser tests (${{ matrix.half }} of 2)
+    name: Browser tests (${{ matrix.part }} of 3)
     needs: affected
     if: needs.affected.outputs.browser == 'true'
     runs-on: ubuntu-latest
@@ -187,7 +189,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        half: [1, 2]
+        part: [1, 2, 3]
     # Only here: on our own computers, WebKit is tested too, and more tests run at the same time.
     env:
       E2E_PROJECTS: chromium
@@ -203,17 +205,17 @@ jobs:
           web: true
           browser: true
       - *fast-postgres
-      - run: make check-browser E2E_OPTIONS=--shard=${{ matrix.half }}/2
+      - run: make check-browser E2E_OPTIONS=--shard=${{ matrix.part }}/3
       # A recording of every step of the browser tests that failed. The log says how to open it.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
-          name: failed-browser-tests-${{ matrix.half }}
+          name: failed-browser-tests-${{ matrix.part }}
           path: web/test-results/
           if-no-files-found: ignore
           retention-days: 7
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main' && matrix.half == 1
+        if: github.ref == 'refs/heads/main' && matrix.part == 1
         with:
           path: |
             ~/.cache/go-build
