@@ -55,6 +55,7 @@ import { replySummary } from "./threads";
 import { sameText } from "./tickets";
 import { useMore } from "./useMore";
 import { useNaming } from "./useNaming";
+import { showAboveBox } from "./useScrolling";
 import { useSubmit } from "./useSubmit";
 
 /** How a message in a channel leads to its thread. */
@@ -132,6 +133,7 @@ export function MessageRow(props: Props) {
       ? undefined
       : chosen;
   const { onHold } = props;
+  const row = useRef<HTMLLIElement>(null);
   const latest = useRef(message);
   useEffect(() => {
     latest.current = message;
@@ -142,6 +144,10 @@ export function MessageRow(props: Props) {
     onHold(held, true);
     return () => onHold(held, false);
   }, [doing, onHold]);
+  // The buttons of a form or a question would open behind the box to write in.
+  useEffect(() => {
+    if (doing && doing !== "reacting" && row.current) showAboveBox(row.current);
+  }, [doing]);
   const stop = () => setDoing(undefined);
   const starts = useRef(0);
   function start(next?: typeof chosen) {
@@ -183,7 +189,6 @@ export function MessageRow(props: Props) {
   }
   const toReactButton = () => backTo(reactButton);
 
-  const row = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
     if (row.current) return followMessage(row.current);
   }, []);

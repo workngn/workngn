@@ -368,6 +368,11 @@ a.w-button {
   font-size: var(--w-size-small);
   font-weight: var(--w-weight-text);
 }
+/* On a phone, the note breaks and the name stays whole, unless it's longer than the list. */
+.w-people-option > .w-people-note {
+  flex: 1 1 0;
+  min-width: 0;
+}
 .w-people-nobody {
   padding: var(--w-gap-small) var(--w-gap);
 }
