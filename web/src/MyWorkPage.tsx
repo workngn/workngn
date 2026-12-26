@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useLocation, useSearchParams } from "react-router";
 import { putTicket } from "./board";
@@ -104,7 +104,10 @@ export function MyWorkRoute(
         <OnlyOwners {...props} can="see the open tickets of people who left" />
       </div>
     );
-  if (left) return <LeftOpen key={left} {...props} person={left} />;
+  if (left)
+    return (
+      <LeftOpen key={left} {...props} person={left} place={place} keep={keep} />
+    );
   return (
     <MyWorkPage
       {...props}
@@ -520,10 +523,10 @@ export function MyWorkPage({
   );
 }
 
-const LeftTitle = () => (
+const LeftTitle = (props: { heading?: Ref<HTMLHeadingElement> }) => (
   <>
     <WorkspaceTitle>Tickets to reassign</WorkspaceTitle>
-    <h1>Tickets to reassign</h1>
+    <h1 ref={props.heading}>Tickets to reassign</h1>
   </>
 );
 
@@ -533,11 +536,22 @@ function LeftOpen({
   live,
   projects,
   person,
-}: Props & { person: string }) {
+  place,
+  keep,
+}: Props & {
+  person: string;
+  place: ReturnType<typeof useSavedList>[0];
+  keep: ReturnType<typeof useSavedList>[1];
+}) {
   const result = useLeftOpen(api, live, person);
+  useReturnToRow(place, result?.ok === true);
+  const { heading, rowRef } = useRowFocus(
+    result?.ok ? result.tickets.map((one) => one.id) : [],
+    (row) => row.querySelector("a")?.focus(),
+  );
   return (
-    <div className="projects my-work">
-      <LeftTitle />
+    <div className="projects my-work" onClickCapture={keep({ reassign: true })}>
+      <LeftTitle heading={heading} />
       {!result ? (
         <Loading />
       ) : !result.ok ? (
@@ -548,7 +562,11 @@ function LeftOpen({
         <Card>
           <ul>
             {result.tickets.map((ticket) => (
-              <li key={ticket.id}>
+              <li
+                key={ticket.id}
+                data-list-row={ticket.id}
+                ref={rowRef(ticket.id)}
+              >
                 <TicketRow base={base} ticket={ticket} projects={projects} />
               </li>
             ))}

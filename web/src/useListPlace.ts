@@ -17,6 +17,7 @@ type Depth = {
   labelSearch?: string;
   channelSearch?: string;
   membership?: string;
+  reassign?: boolean;
   entries?: InboxOrder["entries"];
   messages?: number;
   tickets?: number;
@@ -25,6 +26,9 @@ type Depth = {
 };
 type Place = Depth & {
   row: string;
+  archived?: boolean;
+  sectionIndex?: number;
+  top?: number;
   index?: number;
   limit?: number;
   older?: boolean;
@@ -38,6 +42,18 @@ type ProjectList = {
   limit: number;
   older: boolean;
 };
+
+export function sectionPlace(
+  place: Place | null,
+  active: { id: string }[],
+  archived: { id: string }[],
+) {
+  if (place?.sectionIndex === undefined) return place;
+  const rows = place.archived ? archived : active;
+  if (rows.some((one) => one.id === place.row)) return place;
+  const next = rows[place.sectionIndex] ?? rows.at(-1);
+  return next ? { ...place, row: next.id } : place;
+}
 
 export function useListPlace(owner: Owner) {
   const saved = useSavedList(owner);
@@ -76,7 +92,14 @@ export function useReturnToRow(
     focused.current = true;
     if (link) link.focus({ preventScroll: true });
     else focusOn(target);
-    target.scrollIntoView({ block: "center" });
+    if (
+      row &&
+      place.top !== undefined &&
+      place.top >= 0 &&
+      place.top + row.getBoundingClientRect().height <= window.innerHeight
+    )
+      window.scrollBy(0, row.getBoundingClientRect().top - place.top);
+    else target.scrollIntoView({ block: "center" });
   });
 }
 
@@ -138,6 +161,16 @@ export function useSavedList({ accountId, workspaceId }: Owner) {
         : {
             ...("work" in depth ? {} : depth),
             row,
+            ...((item.dataset.archived !== undefined ||
+              "reassign" in depth) && {
+              top: item.getBoundingClientRect().top,
+            }),
+            ...(item.dataset.archived !== undefined && {
+              archived: item.dataset.archived === "true",
+              sectionIndex: [...(item.parentElement?.children ?? [])].indexOf(
+                item,
+              ),
+            }),
             index: [
               ...event.currentTarget.querySelectorAll("[data-list-row]"),
             ].indexOf(item),

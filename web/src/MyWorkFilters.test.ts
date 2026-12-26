@@ -129,3 +129,15 @@ test("a selected project stays named after its last ticket leaves My work", () =
   expect(missing).toContain("Unavailable project");
   expect(missing).not.toContain("Change PAY-1");
 });
+
+vi.mock("./useLeftOpen", () => ({
+  useLeftOpen: () => ({ ok: true, tickets }),
+}));
+
+test("each ticket to reassign has a place to return to across projects", () => {
+  const html = page("?left=bo");
+  expect(html).toContain("Tickets to reassign");
+  expect(html.match(/data-list-row="\d+"/g)).toEqual(
+    tickets.map(({ id }) => `data-list-row="${id}"`),
+  );
+});

@@ -35,7 +35,7 @@ import type { Live } from "./live";
 import { NotYet } from "./NotYet";
 import type { Project } from "./projects";
 import { useAnswer } from "./useAnswer";
-import { useReturnToRow, useSavedList } from "./useListPlace";
+import { sectionPlace, useReturnToRow, useSavedList } from "./useListPlace";
 import type { Workspace } from "./workspaces";
 
 export type AgentProps = {
@@ -144,7 +144,6 @@ export function AgentsPage(props: AgentProps) {
   // Without a computer of their own, nobody can create an agent. So that comes first.
   const noComputer = computers?.length === 0;
   const [place, keep] = useSavedList({ accountId, workspaceId: workspace.id });
-  useReturnToRow(place, result?.ok === true);
   const [showArchived, setShowArchived] = useState(
     place?.showArchived ?? false,
   );
@@ -166,6 +165,7 @@ export function AgentsPage(props: AgentProps) {
     setOrder(matches.map((agent) => agent.id));
   const archived = matches.filter((agent) => agent.archived);
   const inUse = matches.filter((agent) => !agent.archived);
+  useReturnToRow(sectionPlace(place, inUse, archived), result?.ok === true);
   const filtered = !!search || choice !== "all";
   const active = agents.some((agent) => !agent.archived);
   const empty = result?.ok && !filtered && !active;
@@ -299,7 +299,11 @@ function AgentRow(props: {
 }) {
   const { agent, address, mine } = props;
   return (
-    <li data-list-row={agent.id} data-index={props.index}>
+    <li
+      data-list-row={agent.id}
+      data-archived={agent.archived}
+      data-index={props.index}
+    >
       <div className="agents-about">
         <AgentSign name={agent.name} />
         <div>
