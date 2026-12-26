@@ -18,6 +18,6 @@ What's in this version, in more words.
 - **`summary`** is one sentence. The list, search engines and the RSS feed show it.
 - **`picture`** can be left out. The website has to have a picture of that name.
 - **The text below** is only on the version's own page. Headings start with `##`. HTML isn't allowed.
-- Say only what is true in this version. [Brand](../brand.md) has our voice and our words.
+- Say only what is true in this version. If the file is on `main` before that, [deploy/notes.md](../../deploy/notes.md) says what is still missing, and no version comes from it. [Brand](../brand.md) has our voice and our words.
 
 The website shows a version only when it's public, so the file can be on `main` long before. `scripts/release.sh` makes the notes for GitHub from the same file, and stops without it. [Publishing a version](../release.md) has every step.
