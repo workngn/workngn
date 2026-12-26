@@ -180,7 +180,11 @@ func twoPeople(t *testing.T) (ana, bo *browser) {
 // another returns a second browser for the same server, with its own cookies.
 func (b *browser) another() *browser {
 	jar, _ := cookiejar.New(nil)
-	return &browser{t: b.t, client: testClient(b.t, jar), address: b.address, header: http.Header{}, pool: b.pool, log: b.log, files: b.files, ai: b.ai, fake: b.fake, tools: b.tools, tool: b.tool}
+	client := privateClient(b.t, jar)
+	if b.address != "" {
+		client.Transport = contractTransport{client.Transport, b.t}
+	}
+	return &browser{t: b.t, client: client, address: b.address, header: http.Header{}, pool: b.pool, log: b.log, files: b.files, ai: b.ai, fake: b.fake, tools: b.tools, tool: b.tool}
 }
 
 func (b *browser) createWorkspace(name string) (id string) {

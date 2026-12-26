@@ -22,6 +22,9 @@ func (b *browser) goes(address string) (status int, to, body string) {
 		b.t.Fatal(err)
 	}
 	stays := http.Client{Jar: b.client.Jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	if strings.HasPrefix(address, b.address+"/") {
+		stays.Transport = b.client.Transport
+	}
 	reply, err := stays.Do(request)
 	if err != nil {
 		b.t.Fatal(err)

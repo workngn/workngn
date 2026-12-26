@@ -135,6 +135,8 @@ func TestOneServerForAMonth(t *testing.T) {
 	}()
 	bo.client.CloseIdleConnections()
 	ana.client.CloseIdleConnections()
+	// Earlier tests leave their files folder open until Go clears it away. That mustn't happen in the middle of the month.
+	runtime.GC()
 	time.Sleep(50 * time.Millisecond)
 	var limit syscall.Rlimit
 	if err := syscall.Getrlimit(syscall.RLIMIT_NOFILE, &limit); err != nil {

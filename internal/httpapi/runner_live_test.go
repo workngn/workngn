@@ -319,7 +319,7 @@ func (b *browser) reset(email string) {
 func (c *computer) dialRunner() (*websocket.Conn, *http.Response, error) {
 	ctx, cancel := context.WithTimeout(c.t.Context(), 10*time.Second)
 	defer cancel()
-	return websocket.Dial(ctx, c.address+"/api/v1/runner/live", &websocket.DialOptions{HTTPClient: testClient(c.t, nil), HTTPHeader: c.header})
+	return websocket.Dial(ctx, c.address+"/api/v1/runner/live", &websocket.DialOptions{HTTPClient: &http.Client{Transport: c.client.Transport}, HTTPHeader: c.header})
 }
 
 // runnerConn is a computer's open connection.
@@ -356,8 +356,9 @@ func (r *runnerConn) write(text string) {
 func (r *runnerConn) read() (message api.RunnerMessage, err error) {
 	ctx, cancel := context.WithTimeout(r.t.Context(), 10*time.Second)
 	defer cancel()
-	_, data, err := r.Read(ctx)
+	kind, data, err := r.Read(ctx)
 	if err == nil {
+		checkNews(r.t, "GET /api/v1/runner/live", kind, data)
 		err = json.Unmarshal(data, &message)
 	}
 	return message, err

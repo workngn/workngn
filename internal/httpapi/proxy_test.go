@@ -143,9 +143,16 @@ func (u unpackProxy) RoundTrip(r *http.Request) (*http.Response, error) {
 	return res, nil
 }
 
-func (p *testProxy) handler(target *url.URL) http.Handler {
+// Behind a proxy, a person's client also gets answers of the proxy itself. So here only the proxy compares what our server
+// says with its API description.
+func (b *browser) uncompared() {
+	b.client.Transport = b.client.Transport.(contractTransport).RoundTripper
+}
+
+func (p *testProxy) handler(t *testing.T, target *url.URL) http.Handler {
 	proxy := httputil.NewSingleHostReverseProxy(target)
 	proxy.ModifyResponse = p.answer
+	proxy.Transport = http.DefaultTransport
 	if p.habit == "quiet" || p.habit == "five minutes" {
 		proxy.Transport = &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			var dialer net.Dialer
@@ -156,6 +163,7 @@ func (p *testProxy) handler(target *url.URL) http.Handler {
 			return p.limit(conn), nil
 		}}
 	}
+	proxy.Transport = contractTransport{proxy.Transport, t}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		refuse := func(status int) {
 			w.Header().Set("Content-Type", "text/html")
@@ -277,9 +285,11 @@ func TestBehindProxy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			front := httptest.NewServer(p.handler(target))
+			front := httptest.NewServer(p.handler(t, target))
 			t.Cleanup(front.Close)
 			ana.address, bo.address = front.URL, front.URL
+			ana.uncompared()
+			bo.uncompared()
 			if habit == "gzip" {
 				ana.client.Transport = unpackProxy{ana.client.Transport}
 				bo.client.Transport = unpackProxy{bo.client.Transport}
@@ -415,6 +425,7 @@ func (p *testProxy) news(t *testing.T, ana, bo *browser, workspace, channel stri
 
 func (p *testProxy) work(t *testing.T, b *browser, workspace, channel string) {
 	laptop := b.connected(workspace)
+	laptop.uncompared()
 	agent := b.newAgent(workspace, "Claude", laptop.id)
 	project := b.createProject(workspace, "APP", strings.TrimPrefix(channel, workspace+"/channels/"))
 	home := workspace + "/projects/" + project
