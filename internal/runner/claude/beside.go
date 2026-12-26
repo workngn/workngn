@@ -352,11 +352,11 @@ func (l language) follow(to *tool.Working) (settle func(seen *tool.Seen, good bo
 			wait = lastRequest
 		}
 		if l.relay.IsBroken() && seen.Wrong == "" && !good {
-			seen.Ended, seen.Why, seen.Result = true, tool.WithError, "The runner's connection between Claude Code and the AI service broke."
+			seen.Ended, seen.Why, seen.Own = true, tool.WithError, "The runner's connection between Claude Code and the AI service broke."
 		}
 		l.relay.Close(wait)
 		if problem := l.relay.Problem(); problem != "" && seen.Ended && seen.Wrong == "" && !good && seen.Why != tool.CostLimit {
-			seen.Why, seen.Result = tool.WithError, problem // Claude Code would only name a number, or say that it isn't signed in
+			seen.Why, seen.Own = tool.WithError, problem // Claude Code would only name a number, or say that it isn't signed in
 		}
 		cost, known, answered := l.relay.Sum()
 		seen.Tokens, seen.Used = l.relay.Tokens(), nil

@@ -137,9 +137,12 @@ func (t *Turn) Writes(name, text string) {
 func (t *Turn) item(one object) { t.tell("item/completed", object{"item": one}) }
 
 func (t *Turn) count(turn string, tokens int64) {
+	count := func(input int64) object {
+		return object{"inputTokens": input, "outputTokens": 0, "cachedInputTokens": 0, "cacheWriteInputTokens": 0}
+	}
 	t.total += tokens
 	t.write(object{"method": "thread/tokenUsage/updated", "params": object{"threadId": session, "turnId": turn,
-		"tokenUsage": object{"total": object{"inputTokens": t.total}, "last": object{"inputTokens": tokens}}}})
+		"tokenUsage": object{"total": count(t.total), "last": count(tokens)}}})
 }
 
 func (t *Turn) tell(method string, params object) {

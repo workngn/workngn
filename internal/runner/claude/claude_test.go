@@ -169,6 +169,7 @@ func TestGoodRun(t *testing.T) {
 		{Kind: tool.Refused, Text: "read", File: "/etc/secret"},
 		{Kind: tool.Ran, Text: "go test ./..."},
 		{Kind: tool.Output, Text: "FAIL", Failed: true},
+		{Kind: tool.Note, Text: "Claude Code sent something new that Workngn doesn't know. It isn't shown here."},
 		{Kind: tool.Said, Text: "All done."},
 	}
 	if !slices.Equal(events, want) {

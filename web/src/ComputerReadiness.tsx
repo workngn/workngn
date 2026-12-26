@@ -6,6 +6,7 @@ import {
   otherTools,
   type ReadinessLine,
   readiness,
+  versionNotes,
 } from "./readiness";
 
 const patience = 60_000; // milliseconds. Two programs may each take 20 seconds to answer
@@ -84,6 +85,11 @@ export function ComputerReadiness(props: {
           <p>Ask {computer.ownerName} to finish setting up this computer.</p>
         )}
         {others && <p className="quiet">{others}</p>}
+        {versionNotes(computer.tools).map((note) => (
+          <p className="quiet" key={note}>
+            {note}
+          </p>
+        ))}
         <p className="quiet" role="status">
           {status}
           {asked && asked !== answer && (

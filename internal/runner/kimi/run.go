@@ -161,7 +161,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			wait = lastRequest
 		}
 		if l.relay.IsBroken() && seen.Wrong == "" && !good {
-			seen.Ended, seen.Why, seen.Result = true, tool.WithError, "The runner's connection between Kimi and the AI service broke."
+			seen.Ended, seen.Why, seen.Own = true, tool.WithError, "The runner's connection between Kimi and the AI service broke."
 		}
 		l.relay.Close(wait)
 		cost, known, answered := l.relay.Sum()
@@ -284,9 +284,9 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			case m.Error != nil:
 				seen.Result, seen.Why = m.Error.Message, m.Error.why()
 			case got.Why == "max_tokens":
-				seen.Result = "The model's answer was too long."
+				seen.Own = "The model's answer was too long."
 			case got.Why == "refusal":
-				seen.Result = "The model refused to answer."
+				seen.Own = "The model refused to answer."
 			}
 			good = m.Error == nil && got.Why == "end_turn"
 			close(ended)
