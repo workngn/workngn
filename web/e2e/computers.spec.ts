@@ -78,6 +78,9 @@ test("Ana connects her computer, closes it, comes back and disconnects it", asyn
     /How to get the runner[\s\S]*go build[\s\S]*workngn-runner connect/,
   );
   await expect(main).toContainText("There is no download yet.");
+  await expect(main).toContainText(
+    "git clone https://github.com/workngn/workngn.git",
+  );
   await expect(main).toContainText("go build -o bin/workngn-runner");
   await expect(main).not.toContainText("tar.gz");
   await link(ana, "See all computers").click();
