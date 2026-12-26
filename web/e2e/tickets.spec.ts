@@ -315,12 +315,12 @@ test("Ana creates a ticket and replies with only the keyboard", async ({
   const { keyboard } = ana.page;
   await title(ana).focus();
   await keyboard.type("Paying fails");
-  await keyboard.press("Tab");
+  await keyboard.press(tabKey(ana.page));
   await expect(description(ana)).toBeFocused();
   await keyboard.type("Only with old cards");
-  await keyboard.press("Tab");
+  await keyboard.press(tabKey(ana.page));
   await expect(main(ana).getByText("More", { exact: true })).toBeFocused();
-  await keyboard.press("Tab");
+  await keyboard.press(tabKey(ana.page));
   await expect(ana.button("Create ticket")).toBeFocused();
   await keyboard.press("Enter");
   await expect(ana.heading("Paying fails")).toBeVisible();
@@ -329,7 +329,7 @@ test("Ana creates a ticket and replies with only the keyboard", async ({
   for (let steps = 0; steps < 40; steps++) {
     if (await reply(ana).evaluate((box) => box === document.activeElement))
       break;
-    await keyboard.press("Tab");
+    await keyboard.press(tabKey(ana.page));
   }
   await expect(reply(ana)).toBeFocused();
   await keyboard.type("Which bank?");
@@ -942,7 +942,7 @@ test("the order of a list goes when its reader signs out", async ({ open }) => {
 });
 
 test("a phone has room for both ticket links and the title", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open, { phone: true });
   await startProject(ana);
@@ -1149,7 +1149,7 @@ test("a refused choice goes back and a newer choice from Bo appears", async ({
 });
 
 test("a phone shows Nobody and room for every choice below the title", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana } = await startTeam(open);
   await startProject(ana);

@@ -10,13 +10,13 @@ last() { # FILE: how the last run on main ended, whether that is more than two d
 }
 warn() { echo "::warning title=$1::This pull request isn't to blame. Somebody should look at $2"; }
 
-for one in "nightly.yml The nightly check of main" "canary.yml The last canary" "beta.yml The last beta"; do
+for one in "nightly.yml The nightly check of main" "browsers.yml The nightly run in WebKit and Firefox" "canary.yml The last canary" "beta.yml The last beta"; do
 	file=${one%% *} name=${one#* }
 	read -r ended old address <<<"$(last "$file" 2>/dev/null || true)"
 	[ -n "$address" ] || continue
 	if [ "$ended" != success ]; then
 		warn "$name is not green" "$address"
-	elif [ "$file" = nightly.yml ] && [ "$old" = true ]; then # GitHub's clock can be hours late, but not days
+	elif [[ $file = nightly.yml || $file = browsers.yml ]] && [ "$old" = true ]; then # GitHub's clock can be hours late, but not days
 		warn "$name hasn't run for two days" "$address"
 	fi
 done

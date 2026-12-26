@@ -1,5 +1,6 @@
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { startTeam, test } from "./journey";
+import { leaveOut } from "./keys";
 import { openMenu } from "./menu";
 
 type Shown = { title: string; body: string; onclick?: () => void };
@@ -65,6 +66,10 @@ const dealtWith = (page: Page) =>
 test("Bo allows notifications, gets each one once, and pauses them", async ({
   open,
 }) => {
+  leaveOut(
+    "firefox",
+    "the pretended ones don't replace each other, and the real ones do",
+  );
   const { ana, bo } = await startTeam(open);
   const { page } = bo;
   await pretend(page.context(), "granted");

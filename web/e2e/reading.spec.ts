@@ -213,7 +213,7 @@ test("what is unread can come late, and moves nothing", async ({ open }) => {
 });
 
 test("the buttons cover no message on a small screen", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   await bo.page.setViewportSize({ width: 320, height: 640 });
@@ -254,7 +254,7 @@ test("nothing is read in a hidden tab", async ({ open }) => {
 });
 
 test("a message taller than the screen is read at its end", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open);
   await ana.say("Before");
@@ -419,7 +419,7 @@ test("the buttons come once and don't flicker, whatever they cover", async ({
 });
 
 test("the channel's name never covers the line for new messages on a phone", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open, { phone: true });
   const { page } = bo;

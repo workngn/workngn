@@ -9,6 +9,10 @@ import { description, openForm, startProject, title } from "./ticketing";
 test.use({
   launchOptions: { args: ["--blink-settings=defaultFontSize=32"] },
 });
+test.skip(
+  ({ browserName }) => browserName !== "chromium",
+  "only Chromium has this setting",
+);
 
 test("names and a picture fit into a low window with large text", async ({
   open,

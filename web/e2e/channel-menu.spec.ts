@@ -156,7 +156,9 @@ test("join, return and lose a search result while typing", async ({ open }) => {
   await expect(main(bo).getByRole("listitem")).toHaveCount(30);
 });
 
-test("folded headings fit on a phone", { tag: "@webkit" }, async ({ open }) => {
+test("folded headings fit on a phone", { tag: "@webkit-first" }, async ({
+  open,
+}) => {
   const { ana, bo } = await startTeam(open, { phone: true });
   await fillMenu(ana);
   const { page, button } = bo;

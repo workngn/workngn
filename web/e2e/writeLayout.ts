@@ -1,4 +1,5 @@
 import { expect, type Locator } from "@playwright/test";
+import { tabKey } from "./keys";
 
 function bounds(locator: Locator) {
   return locator.evaluate((node) => {
@@ -9,6 +10,7 @@ function bounds(locator: Locator) {
 
 export async function checkLayout(box: Locator, stacked: boolean) {
   await expect(box).toBeVisible();
+  const tab = tabKey(box.page());
   const form = box.locator("xpath=ancestor::form");
   const add = form.getByRole("button", { name: "Add files" });
   const send = form.getByRole("button", { name: "Send", exact: true });
@@ -23,15 +25,15 @@ export async function checkLayout(box: Locator, stacked: boolean) {
   if (stacked) {
     expect(clip.top).toBeGreaterThanOrEqual(field.bottom);
     expect(button.top).toBeGreaterThanOrEqual(field.bottom);
-    await box.press("Tab");
+    await box.press(tab);
     await expect(add).toBeFocused();
-    await add.press("Tab");
+    await add.press(tab);
   } else {
     expect(clip.right).toBeLessThanOrEqual(field.left);
     expect(field.right).toBeLessThanOrEqual(button.left);
-    await add.press("Tab");
+    await add.press(tab);
     await expect(box).toBeFocused();
-    await box.press("Tab");
+    await box.press(tab);
   }
   await expect(send).toBeFocused();
 }

@@ -101,7 +101,7 @@ test("labels on tickets, and filters that can be shared", async ({ open }) => {
 });
 
 test("Clear filters returns focus to the first filter", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana } = await startTeam(open);
   await startProject(ana);

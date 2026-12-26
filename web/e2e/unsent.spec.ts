@@ -5,7 +5,7 @@ import { test } from "./journey";
 import { refuse } from "./refusal";
 
 test("Ana sees the last Try again without scrolling", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const ana = await open("Ana");
   await ana.signUp();

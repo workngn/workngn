@@ -79,7 +79,7 @@ test("the page asks before a message tells everyone", async ({ open }) => {
 });
 
 test("on a phone, the question about @channel leaves the last message in view", {
-  tag: "@webkit",
+  tag: "@webkit-first",
 }, async ({ open }) => {
   const { ana, bo } = await startTeam(open, { phone: true });
   await ana.saveAll(numbered(ana, 1, 25));

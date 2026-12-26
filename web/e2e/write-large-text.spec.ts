@@ -6,6 +6,10 @@ import { checkLayout } from "./writeLayout";
 
 // Only Chromium has this setting. It counts for media queries too, like a person's own text size.
 test.use({ launchOptions: { args: ["--blink-settings=defaultFontSize=32"] } });
+test.skip(
+  ({ browserName }) => browserName !== "chromium",
+  "only Chromium has this setting",
+);
 
 test("messages and replies get the whole line", async ({ open }) => {
   const { ana, bo } = await startTeam(open);

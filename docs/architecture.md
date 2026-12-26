@@ -968,10 +968,21 @@ Then open a pull request. GitHub runs the parts of `make check` for it that your
 Every browser test runs in Chromium. The desktop app draws our pages with WebKit on macOS and Linux, and so does Safari. So `make check` runs some tests in WebKit too, but only those where the browser can make a difference, because everyone waits for them:
 
 - **Add the tag** if the test is about layout, scrolling, focus, the keyboard, a phone, cookies, or a connection that is lost or a page that closes: `test("Bo scrolls", { tag: "@webkit" }, async ({ open }) => {`
+- **`@webkit-first`** instead is for about 20 of them, on a phone or about scrolling and layout. `E2E_PROJECTS=webkit-first scripts/e2e.sh` runs only those, in about half a minute. So if you add one, take another away.
 - **Leave it out** if the test is about our own logic, such as a late answer, a wrong code or who may do something.
 - **To move with the keyboard,** press `tabKey(page)` from [keys.ts](../web/e2e/keys.ts) and not "Tab". On a Mac, WebKit skips links and buttons without Option.
+- **If a test can't work in another browser,** call `leaveOut` from the same file and say why.
 
-GitHub runs only Chromium. `E2E_PROJECTS` chooses the browsers: `scripts/e2e.sh` has the normal choice, and `.github/workflows/check.yml` sets its own. To try every test in WebKit, run `E2E_PROJECTS=webkit-all scripts/e2e.sh`. `E2E_PROJECTS=firefox` runs them in Firefox, which no check does by itself.
+What runs where:
+
+| When | Chromium | WebKit | Firefox |
+|---|---|---|---|
+| `make check` on your computer | Every test | With one of the two tags | — |
+| Each night, on GitHub | Every test, on Linux | With one of the two tags, on a Mac | The same, on Linux |
+
+The checks of a pull request run no test in WebKit or Firefox. So look at the nightly run: [Browsers](https://github.com/workngn/workngn/actions/workflows/browsers.yml). If it was red, each new pull request shows a warning on its first job.
+
+`E2E_PROJECTS` chooses the browsers: `scripts/e2e.sh` has the normal choice, and the files in `.github/workflows` set their own. To try every test in one of the others, run `E2E_PROJECTS=webkit-all scripts/e2e.sh` or `E2E_PROJECTS=firefox-all scripts/e2e.sh`.
 
 ## Three rules
 

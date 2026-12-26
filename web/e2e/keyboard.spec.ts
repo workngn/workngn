@@ -1,11 +1,12 @@
 import { expect, type Locator } from "@playwright/test";
 import { test } from "./journey";
-import { tabKey } from "./keys";
+import { leaveOut, tabKey } from "./keys";
 
-test("Ana does everything with the keyboard", { tag: "@webkit" }, async ({
+test("Ana does everything with the keyboard", { tag: "@webkit-first" }, async ({
   open,
   server,
 }) => {
+  leaveOut("firefox", "Tab leaves the page at its end");
   const ana = await open("Ana");
   const { page } = ana;
   const { keyboard } = page;
