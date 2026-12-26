@@ -311,8 +311,12 @@ setInterval(() => {
   const click = (id) => document.getElementById(id).click();
   if (seen("restore")) return press(minds++ ? "Open backup" : "Cancel"); // a yes counts only after a second
   if (!seen("backups")) return;
-  const row = [...document.querySelectorAll("#backups li")].find((one) =>
-    one.textContent.includes("1.1 MB"),
+  // With the real server, the size is another one. There, they open what they have just saved.
+  const real = document.querySelector("#b-result .path")?.textContent;
+  const row = [...document.querySelectorAll("#backups li")].find(
+    (one) =>
+      one.textContent.includes("1.1 MB") ||
+      real?.includes("/Workngn Local/backups/saved-"),
   );
   if (row) return row.querySelector("button").click();
   if (!document.getElementById("b-result").textContent) click("b-save");

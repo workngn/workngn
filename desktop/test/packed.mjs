@@ -5,6 +5,7 @@ import { execFileSync } from "node:child_process";
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   realpathSync,
   rmSync,
@@ -18,7 +19,7 @@ const real = process.env.HOME;
 const home = realpathSync(mkdtempSync("/tmp/workngn."));
 process.env.HOME = home;
 process.env.CARGO_TARGET_DIR ??= join(import.meta.dirname, "../target");
-const { app, finish, folder, open, pause, prepare, settings, stop } =
+const { act, app, finish, folder, open, pause, prepare, settings, stop } =
   await import("./app.mjs");
 
 const port = 8470; // of Workngn itself. A test must not meet somebody's own one
@@ -94,6 +95,29 @@ test("the next start opens it without a question", async () => {
     rows("public.sessions").some((row) => !known.includes(row)),
   );
   assert.equal(rows("public.users").length, 1);
+  known = rows("public.sessions");
+  await stop();
+  await until("the end of everything", () => left().length === 0);
+});
+
+test("a backup is saved while it runs, and opened after a question", async () => {
+  const backups = () => readdirSync(join(data, "backups"));
+  await open(`http://127.0.0.1:${port}/`, { here: true, told: ["here"] });
+  await until("the page", () =>
+    rows("public.sessions").some((row) => !known.includes(row)),
+  );
+  const before = rows("public.sessions");
+  act("backups");
+  await until("the saved one", () => backups().some((f) => /^saved-/.test(f)));
+  await until("what was there before", () =>
+    backups().some((f) => /^before-opening-/.test(f)),
+  );
+  // The app is signed in again after that, in the database from the backup.
+  await until("another sign-in", () =>
+    rows("public.sessions").some((row) => !before.includes(row)),
+  );
+  assert.equal(rows("public.users").length, 1);
+  assert.equal(backups().length, 2, backups().join());
   await stop();
   await until("the end of everything", () => left().length === 0);
 });
