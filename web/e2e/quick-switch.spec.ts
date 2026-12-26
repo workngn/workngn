@@ -227,14 +227,18 @@ test("it stays open when a page arrives that was already on its way", {
   await page.keyboard.press("Escape");
   await expect(jump.window).toHaveCount(0);
 
+  // Its step in the history goes a moment after it.
+  await expect
+    .poll(() => page.evaluate(() => history.state?.overPage))
+    .toBeUndefined();
   await leaveAndOpen("back");
   await expect(page).toHaveTitle(/^#general/);
   await expect(jump.field).toBeFocused();
 
-  // A way that begins after it opened still closes it.
-  await page.goForward();
-  await expect(page).toHaveTitle(/^Inbox/);
+  // Back closes it, and the page stays.
+  await page.goBack();
   await expect(jump.window).toHaveCount(0);
+  await expect(page).toHaveTitle(/^#general/);
 });
 
 test("on a phone, from the menu", { tag: "@webkit-first" }, async ({

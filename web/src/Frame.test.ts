@@ -14,6 +14,8 @@ test("a new workspace frame honors a phone menu opened during loading", () => {
       menuOpen: true,
       setMenuOpen: () => {},
       lastVisit: { current: "default" },
+      closeMenu: () => {},
+      menuButton: { current: null },
     },
     onSignedOut: () => {},
     onSignOutRefused: () => {},
@@ -36,6 +38,8 @@ test("when live updates stay away, the page says what to check", () => {
     phoneMenu: {
       menuOpen: false,
       setMenuOpen: () => {},
+      closeMenu: () => {},
+      menuButton: { current: null },
       lastVisit: { current: "default" },
     },
     onSignedOut: () => {},

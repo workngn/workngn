@@ -1,5 +1,6 @@
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -15,6 +16,7 @@ import {
 } from "react-router";
 import { AccountMenu } from "./AccountMenu";
 import { connection } from "./api/client";
+import { useCloseWithBack } from "./closeWithBack";
 import {
   Button,
   ChoiceField,
@@ -43,7 +45,13 @@ const notice = createVersionNotice();
 export function usePhoneMenu() {
   const [menuOpen, setMenuOpen] = useState(false);
   const lastVisit = useRef(useLocation().key);
-  return { menuOpen, setMenuOpen, lastVisit };
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const closeMenu = useCallback(() => {
+    setMenuOpen(false);
+    menuButton.current?.focus();
+  }, []);
+  useCloseWithBack(menuOpen, closeMenu);
+  return { menuOpen, setMenuOpen, closeMenu, lastVisit, menuButton };
 }
 
 type Props = {
@@ -129,17 +137,13 @@ export function Frame(props: Props) {
   // On a narrow screen the menu is closed, and opens over the page.
   const menuId = useId();
   const menu = useRef<HTMLElement>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
-  const { menuOpen, setMenuOpen, lastVisit } = props.phoneMenu;
+  const { menuOpen, setMenuOpen, closeMenu, lastVisit, menuButton } =
+    props.phoneMenu;
   const open = useMatch("/w/:workspaceId/*")?.params.workspaceId;
   const workspace = workspaces.find((one) => one.id === open);
   const workspaceName = workspaces.length > 1 ? workspace?.name : undefined;
   const { place, waiting, unread, unsent } = useMenuFacts(menu, workspaceName);
 
-  function closeMenu() {
-    setMenuOpen(false);
-    menuButton.current?.focus();
-  }
   useEffect(() => {
     if (!menuOpen) return;
     menu.current?.focus();
@@ -152,8 +156,7 @@ export function Frame(props: Props) {
       if (menu.current?.querySelector('.account[aria-expanded="true"]')) return;
       // Only the menu closes, not a thread or a question behind it.
       event.preventDefault();
-      setMenuOpen(false);
-      menuButton.current?.focus();
+      closeMenu();
     };
     // On a wide screen the menu stands at the side, and nothing is open.
     const narrow = window.matchMedia(narrowScreen);
@@ -164,7 +167,7 @@ export function Frame(props: Props) {
       window.removeEventListener("keydown", onKey, true);
       narrow.removeEventListener("change", onWidth);
     };
-  }, [menuOpen, setMenuOpen]);
+  }, [menuOpen, setMenuOpen, closeMenu]);
   // Choosing a place closes the menu.
   const { key: visit, pathname } = useLocation();
   const navigation = useNavigationType();
@@ -175,9 +178,8 @@ export function Frame(props: Props) {
     if (!menuOpen) return;
     // Opening the default workspace and channel replaces the address automatically.
     if (navigation === "REPLACE" && !chosen.current) return;
-    setMenuOpen(false);
-    menuButton.current?.focus();
-  }, [visit, menuOpen, lastVisit, navigation, setMenuOpen]);
+    closeMenu();
+  }, [visit, menuOpen, lastVisit, navigation, closeMenu]);
   const scroll = useRef<HTMLDivElement>(null);
   const { above, below, fromMenu } = useMenuEdge(scroll, visit, menuOpen);
   // The new page starts at its title. Otherwise a screen reader says nothing about it.

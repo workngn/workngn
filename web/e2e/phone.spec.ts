@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { numbered } from "./conversation";
 import { startTeam, test } from "./journey";
+import { openMenu } from "./menu";
 import { openMore } from "./more";
 import { threadsOf } from "./thread";
 import { main, openProject, startProject, title } from "./ticketing";
@@ -189,4 +190,72 @@ test("nothing sticks out beside the parts that stay in place", async ({
     const covered = await under(true);
     expect(covered).toEqual(await under(false));
   }
+});
+
+test("Back closes what lies over the page on a phone, and then leaves the page", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { bo } = await startTeam(open, { phone: true });
+  const { page, heading } = bo;
+  await page.setViewportSize({ width: 360, height: 640 });
+  const menu = page.getByRole("button", { name: /^Menu/ });
+  const jumpTo = page.getByRole("button", { name: /^Jump to/ });
+  const link = (name: string) =>
+    page.locator(".sidebar").getByRole("link", { name });
+  const isClosed = () => expect(menu).toHaveAttribute("aria-expanded", "false");
+  const steps = () => page.evaluate(() => history.length);
+  await openMenu(page);
+  await link("Inbox").tap();
+  await expect(heading("Inbox")).toBeVisible();
+  await isClosed();
+
+  await openMenu(page);
+  await page.goBack();
+  await isClosed();
+  await expect(menu).toBeFocused();
+  await expect(heading("Inbox")).toBeVisible();
+  await page.goBack();
+  await expect(heading("# general")).toBeVisible();
+  await page.goForward();
+  await expect(heading("Inbox")).toBeVisible();
+
+  // A tap beside it and the link to the open page leave nothing behind.
+  await openMenu(page);
+  await page.touchscreen.tap(345, 400);
+  await isClosed();
+  await openMenu(page);
+  await link("Inbox").tap();
+  await isClosed();
+  await page.goBack();
+  await expect(heading("# general")).toBeVisible();
+
+  // Neither does a page that was chosen there, nor "Jump to", which lies over the menu.
+  await openMenu(page);
+  await link("My work").tap();
+  await expect(heading("My work")).toBeVisible();
+  const before = await steps();
+  await openMenu(page);
+  await jumpTo.tap();
+  const jump = page.getByRole("dialog", { name: "Jump to" });
+  await jump.getByRole("combobox").fill("Inbox");
+  await page.goBack();
+  await expect(jump).toHaveCount(0);
+  await isClosed();
+  await expect(heading("My work")).toBeVisible();
+  await openMenu(page);
+  await jumpTo.tap();
+  await jump.getByRole("combobox").fill("general");
+  await jump.getByRole("option", { name: /general/ }).tap();
+  await expect(heading("# general")).toBeVisible();
+  await isClosed();
+  expect(await steps()).toBe(before + 1);
+  await page.goBack();
+  await expect(heading("My work")).toBeVisible();
+
+  await openMenu(page);
+  await page.reload();
+  await expect(heading("My work")).toBeVisible();
+  await isClosed();
+  await page.goBack();
+  await expect(heading("# general")).toBeVisible();
 });

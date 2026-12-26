@@ -122,9 +122,11 @@ test("a page that was already on its way takes neither the window nor the G away
   await leaveAndPress("/inbox", "?");
   await expect(page).toHaveTitle(/^Inbox/);
   await expect(help).toBeVisible();
+  await page.goBack(); // closes only the window
+  await expect(help).toHaveCount(0);
+  await expect(page).toHaveTitle(/^Inbox/);
   await page.goBack();
   await expect(page).toHaveTitle(/^#general/);
-  await expect(help).toHaveCount(0);
 
   await leaveAndPress("/inbox", "g");
   await expect(page).toHaveTitle(/^Inbox/);

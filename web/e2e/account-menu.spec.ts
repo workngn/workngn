@@ -146,6 +146,9 @@ test("Bo changes his name on a phone and Ana sees it on his old message", async 
   await expect(members).toContainText("Beau");
   await openMenu(bo.page);
   await expect(accountButton(bo.page)).toContainText("Beau");
+  await bo.page.goBack(); // closes the menu
+  await expect(bo.heading("Your name")).toBeVisible();
+  await expect(accountButton(bo.page)).toBeHidden();
   await bo.page.goBack();
   await bo.say("After the change");
   await expect(bo.message("After the change")).toContainText("Beau");
