@@ -118,6 +118,7 @@ test("a yes in the app's own window connects this computer", async () => {
     version: "0.1.0",
     connected: false,
     canConnect: true,
+    links: "workngn",
   });
   assert.deepEqual(await page.told("/code"), {
     code: "ABCD-EFGH",

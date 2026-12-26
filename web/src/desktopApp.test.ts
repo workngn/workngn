@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import {
+  appLinks,
   canConnectHere,
   codeFromApp,
   createIcon,
@@ -41,6 +42,17 @@ test("the app says whether it can connect this computer", async () => {
   }
   inApp(fails("unknown request")); // an older app
   expect(await canConnectHere()).toBe(false);
+});
+
+test("the app says how its links begin, unless it's an older one", async () => {
+  inApp((request) => request === "about" && { links: "workngn-beta" });
+  expect(await appLinks()).toBe("workngn-beta");
+  for (const other of [{ links: "javascript" }, { version: "1" }, null]) {
+    inApp(() => other);
+    expect(await appLinks()).toBeUndefined();
+  }
+  inApp(fails("unknown request"));
+  expect(await appLinks()).toBeUndefined();
 });
 
 test("a code from the app, or its reason", async () => {

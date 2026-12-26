@@ -47,14 +47,14 @@ The page comes from the server that the person chose. Inside the app, `window.__
 
 | Request | What it does | What it can't do |
 |---|---|---|
-| `about` | Answers `version`, `connected` (this computer belongs to this server) and `canConnect` (show the button only then) | Say anything about another server |
+| `about` | Answers `version`, `connected` (this computer belongs to this server) `canConnect` (show the button only then) and `links` (the first part of the links that open this app) | Say anything about another server |
 | `connect` | Answers `code` and `secondsLeft`, or fails with a sentence. The page enters the code for the signed-in person. Then the app's own window asks that person. Call it only after a click: the app allows five tries in 10 minutes | Say yes, or learn the answer. The page sees the computer in its list |
 | `unread` with `{ count }` | Shows a number on the app's icon, at most 999. On Linux, only some desktops show it. 0 removes it, together with all notifications. Send it after every page load, and 0 when the person signs out. When they lose a channel, send 0, wait for the answer, then send the real number | Show a text there |
 | `notify` with `{ title, text, page }` | Shows a notification: at most 80 characters for the title and 200 for the text, without formatting. A click opens `page`, which starts with `/w/`. The first one makes the Mac ask the person. It fails if they said no, or after five in a minute | Lead to another server |
 
 The page's side is in [desktopApp.ts](../web/src/desktopApp.ts).
 
-**A link into the app** is the page's address with `workngn://` in front instead of `https://`. Only addresses with `/w/` work, and only for the server chosen in the app.
+**A link into the app** is the page's address with `workngn://` in front instead of `https://`. Only addresses with `/w/` work, and only for the server chosen in the app. After a sign-in at a connected tool, the person's browser comes back with [such a link](architecture.md#how-an-owner-signs-in-to-a-tool).
 
 ## What the app protects
 

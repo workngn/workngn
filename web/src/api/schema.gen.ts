@@ -2986,6 +2986,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                toolId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a sign-in that began in the desktop app. This can take 30 seconds
+         * @description The browser that comes back from the service gives a word to the app on the same computer. Only the app that began the sign-in can use it, with its cookie, for the same person
+         */
+        post: operations["finishConnectedToolSignInInApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tool-sign-in/callback": {
         parameters: {
             query?: never;
@@ -5610,7 +5633,23 @@ export interface components {
         NewToolSignIn: {
             /** @description The address at which the browser has Workngn open, such as https://chat.example.com */
             page: string;
+            /**
+             * @description The first part of the links that open the desktop app, if the person has Workngn open there. Then they sign in with their own browser, and the app finishes the sign-in
+             * @enum {string}
+             */
+            app?: "workngn" | "workngn-beta" | "workngn-canary";
             program?: components["schemas"]["NewToolProgram"];
+        };
+        ToolHandover: {
+            /** @description What the browser gave to the app. It works once */
+            word: string;
+        };
+        ToolSignInOutcome: {
+            /**
+             * @description "refused" means that the person or the service said no, and "changed" that somebody else changed the tool meanwhile. Then, and after "failed", the tool has what it had before
+             * @enum {string}
+             */
+            outcome: "done" | "refused" | "failed" | "changed";
         };
         /** @description What somebody got when they registered Workngn at the service where people sign in. It's kept for this tool, and only goes to this service. Without it, what is kept already counts */
         NewToolProgram: {
@@ -15909,6 +15948,78 @@ export interface operations {
             };
         };
     };
+    finishConnectedToolSignInInApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                toolId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ToolHandover"];
+            };
+        };
+        responses: {
+            /** @description How it went */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ToolSignInOutcome"];
+                };
+            };
+            /** @description Something in the request isn't allowed */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description You're a member, not an owner */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description The workspace or the tool doesn't exist, or you don't belong to the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description This sign-in isn't open any more, or it began somewhere else */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     finishConnectedToolSignIn: {
         parameters: {
             query?: {
@@ -15927,6 +16038,15 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description The sign-in began in the desktop app. This page opens the app, which finishes it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
             /** @description Back to the page with the connected tools. The part after "#" says how it went */
             303: {
                 headers: {

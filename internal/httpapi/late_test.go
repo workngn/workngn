@@ -125,6 +125,7 @@ var changes = map[string]struct {
 	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/key":                                   {`{"key":"` + toolSecret + `"}`, true},
 	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/check":                                {"", true},
 	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in":                              {`{"page":"{home}"}`, true},
+	"POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in/finish":                       {`{"word":"{word}"}`, true},
 	"PUT /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level":                                 {`{"action":"list_errors","print":"x","level":"blocked"}`, true},
 	"POST /api/v1/workspaces/{workspaceId}/ai/services":                                                   {newAIService("openai"), true},
 	"PUT /api/v1/workspaces/{workspaceId}/ai/services/{serviceId}":                                        {`{"key":"` + goodAIKey + `"}`, true},
@@ -237,17 +238,20 @@ func TestEveryChangeChecksAgain(t *testing.T) {
 			}
 			path = strings.Replace(path, "{computerId}/folders", bosComputer+"/folders", 1) // only he can remove those
 			path = strings.Replace(path, "{computerId}/check", bosComputer+"/check", 1)
-			tool := ""
+			tool, word := "", ""
 			if strings.Contains(request, "{toolId}") {
 				tool = ana.askTool("POST", acme+"/connected-tools", newTool(ana, "Sentry"), "201").Id
-				if strings.HasSuffix(request, "/sign-in") {
-					ana.tool.SignIn = &connectedtest.SignIn{}
+				if strings.Contains(request, "/sign-in") {
+					ana.tool.SignIn = &connectedtest.SignIn{Back: ana.address + "/api/v1/tool-sign-in/callback"}
+				}
+				if strings.HasSuffix(request, "/finish") {
+					word = ana.wordFrom(ana.leavesWith(acme+"/connected-tools/"+tool, `{"page":"`+ana.address+`","app":"workngn"}`))
 				}
 				if _, err := ana.pool.Exec(t.Context(), "INSERT INTO connected_tool_actions (tool_id, name, description, fields, print) VALUES ($1, 'list_errors', '', '{}', 'x')", tool); err != nil {
 					t.Fatal(err)
 				}
 			}
-			fill := strings.NewReplacer(append([]string{"{toolId}", tool, "{home}", ana.address, "{messageId}", message, "{fileId}", bo.upload(acme, "a", "a").Id}, filled...)...)
+			fill := strings.NewReplacer(append([]string{"{toolId}", tool, "{word}", word, "{home}", ana.address, "{messageId}", message, "{fileId}", bo.upload(acme, "a", "a").Id}, filled...)...)
 			path, body := fill.Replace(path), fill.Replace(change.body)
 			if strings.HasSuffix(request, "/runs/{runId}/messages") {
 				bo.inThread(ticket.Id, messageID(8), "x")
@@ -339,6 +343,9 @@ func TestEveryChangeChecksAgain(t *testing.T) {
 			works := "2"
 			if strings.HasSuffix(request, "{computerId}/check") {
 				works = `409 {"code":"computer_offline"` // it's his, but this second server has no connections
+			}
+			if strings.HasSuffix(request, "/sign-in/finish") {
+				works = `409 {"code":"tool_sign_in_failed"` // it's sent without the cookie of the app that began
 			}
 			if got := late(); !strings.HasPrefix(got, works) {
 				t.Errorf("as an owner: %s", got)

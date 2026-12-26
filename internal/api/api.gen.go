@@ -767,6 +767,27 @@ func (e NewSuggestionDecisionDecision) Valid() bool {
 	}
 }
 
+// Defines values for NewToolSignInApp.
+const (
+	Workngn       NewToolSignInApp = "workngn"
+	WorkngnBeta   NewToolSignInApp = "workngn-beta"
+	WorkngnCanary NewToolSignInApp = "workngn-canary"
+)
+
+// Valid indicates whether the value is a known member of the NewToolSignInApp enum.
+func (e NewToolSignInApp) Valid() bool {
+	switch e {
+	case Workngn:
+		return true
+	case WorkngnBeta:
+		return true
+	case WorkngnCanary:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Notify.
 const (
 	All      Notify = "all"
@@ -1706,6 +1727,30 @@ func (e ToolCallState) Valid() bool {
 	case ToolCallSending:
 		return true
 	case ToolCallUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ToolSignInOutcomeOutcome.
+const (
+	ToolSignInOutcomeOutcomeChanged ToolSignInOutcomeOutcome = "changed"
+	ToolSignInOutcomeOutcomeDone    ToolSignInOutcomeOutcome = "done"
+	ToolSignInOutcomeOutcomeFailed  ToolSignInOutcomeOutcome = "failed"
+	ToolSignInOutcomeOutcomeRefused ToolSignInOutcomeOutcome = "refused"
+)
+
+// Valid indicates whether the value is a known member of the ToolSignInOutcomeOutcome enum.
+func (e ToolSignInOutcomeOutcome) Valid() bool {
+	switch e {
+	case ToolSignInOutcomeOutcomeChanged:
+		return true
+	case ToolSignInOutcomeOutcomeDone:
+		return true
+	case ToolSignInOutcomeOutcomeFailed:
+		return true
+	case ToolSignInOutcomeOutcomeRefused:
 		return true
 	default:
 		return false
@@ -3820,12 +3865,18 @@ type NewToolProgram struct {
 
 // NewToolSignIn defines model for NewToolSignIn.
 type NewToolSignIn struct {
+	// App The first part of the links that open the desktop app, if the person has Workngn open there. Then they sign in with their own browser, and the app finishes the sign-in
+	App *NewToolSignInApp `json:"app,omitempty"`
+
 	// Page The address at which the browser has Workngn open, such as https://chat.example.com
 	Page string `json:"page"`
 
 	// Program What somebody got when they registered Workngn at the service where people sign in. It's kept for this tool, and only goes to this service. Without it, what is kept already counts
 	Program *NewToolProgram `json:"program,omitempty"`
 }
+
+// NewToolSignInApp The first part of the links that open the desktop app, if the person has Workngn open there. Then they sign in with their own browser, and the app finishes the sign-in
+type NewToolSignInApp string
 
 // NewWorkspaceRequest defines model for NewWorkspaceRequest.
 type NewWorkspaceRequest struct {
@@ -5286,6 +5337,12 @@ type ToolCallReason string
 // ToolCallState "failed" means that it surely wasn't done, or that the tool says so. "unknown" means that it was sent, and nobody knows if it happened. "asked" means that the owner of the computer has to allow it first. "limit" means that the run has made too many calls
 type ToolCallState string
 
+// ToolHandover defines model for ToolHandover.
+type ToolHandover struct {
+	// Word What the browser gave to the app. It works once
+	Word string `json:"word"`
+}
+
 // ToolOnComputer defines model for ToolOnComputer.
 type ToolOnComputer struct {
 	// Connected Whether the computer's owner lets agents use it there. Missing from an older runner
@@ -5317,6 +5374,15 @@ type ToolSignIn struct {
 	Address *string         `json:"address,omitempty"`
 	Unknown *UnknownProgram `json:"unknown,omitempty"`
 }
+
+// ToolSignInOutcome defines model for ToolSignInOutcome.
+type ToolSignInOutcome struct {
+	// Outcome "refused" means that the person or the service said no, and "changed" that somebody else changed the tool meanwhile. Then, and after "failed", the tool has what it had before
+	Outcome ToolSignInOutcomeOutcome `json:"outcome"`
+}
+
+// ToolSignInOutcomeOutcome "refused" means that the person or the service said no, and "changed" that somebody else changed the tool meanwhile. Then, and after "failed", the tool has what it had before
+type ToolSignInOutcomeOutcome string
 
 // ToolState NeedsPackages is about two packages on Linux, and unsupported means that agents can't work on this system yet. Found means that the program is there, but the runner can't work with it yet and didn't start it
 type ToolState string
@@ -5756,6 +5822,9 @@ type SetConnectedToolLevelJSONRequestBody = NewActionLevel
 
 // StartConnectedToolSignInJSONRequestBody defines body for StartConnectedToolSignIn for application/json ContentType.
 type StartConnectedToolSignInJSONRequestBody = NewToolSignIn
+
+// FinishConnectedToolSignInInAppJSONRequestBody defines body for FinishConnectedToolSignInInApp for application/json ContentType.
+type FinishConnectedToolSignInInAppJSONRequestBody = ToolHandover
 
 // DeleteWorkspaceJSONRequestBody defines body for DeleteWorkspace for application/json ContentType.
 type DeleteWorkspaceJSONRequestBody = WorkspaceDeletion
@@ -6275,6 +6344,9 @@ type ServerInterface interface {
 	// StartConnectedToolSignIn Begin to sign in at a tool, instead of giving it a key. This can take 30 seconds
 	// (POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in)
 	StartConnectedToolSignIn(w http.ResponseWriter, r *http.Request, workspaceId string, toolId string)
+	// FinishConnectedToolSignInInApp Finish a sign-in that began in the desktop app. This can take 30 seconds
+	// (POST /api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in/finish)
+	FinishConnectedToolSignInInApp(w http.ResponseWriter, r *http.Request, workspaceId string, toolId string)
 	// DeleteWorkspace Delete a workspace. Only owners can
 	// (POST /api/v1/workspaces/{workspaceId}/deletion)
 	DeleteWorkspace(w http.ResponseWriter, r *http.Request, workspaceId string)
@@ -9838,6 +9910,33 @@ func (siw *ServerInterfaceWrapper) StartConnectedToolSignIn(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// FinishConnectedToolSignInInApp operation middleware
+func (siw *ServerInterfaceWrapper) FinishConnectedToolSignInInApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	// ------------- Path parameter "toolId" -------------
+	var toolId string
+
+	toolId = r.PathValue("toolId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishConnectedToolSignInInApp(w, r, workspaceId, toolId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteWorkspace operation middleware
 func (siw *ServerInterfaceWrapper) DeleteWorkspace(w http.ResponseWriter, r *http.Request) {
 
@@ -12205,6 +12304,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/key", wrapper.ReplaceConnectedToolKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/check", wrapper.CheckConnectedTool)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in", wrapper.StartConnectedToolSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/sign-in/finish", wrapper.FinishConnectedToolSignInInApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tool-sign-in/callback", wrapper.FinishConnectedToolSignIn)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/tool-sign-in/client.json", wrapper.DescribeToolClient)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/connected-tools/{toolId}/level", wrapper.SetConnectedToolLevel)

@@ -15,6 +15,7 @@ import {
   type ConnectedTools,
   createConnectedTools,
   type EnteredKey,
+  handoverFrom,
   levels,
   problemOf,
   stateOf,
@@ -39,7 +40,7 @@ import {
   Scene,
   SendButton,
 } from "./design";
-import { insideApp } from "./desktopApp";
+import { type AppLinks, appLinks, insideApp } from "./desktopApp";
 import type { Live } from "./live";
 import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
@@ -118,6 +119,25 @@ function Tools({ api, live }: { api: ConnectedTools; live: Live }) {
       );
   }, []);
   const [fresh, setFresh] = useState(""); // a tool that was just added without a key
+  // In the app, a link brings what the person's browser got. The page may have been open for a while.
+  useEffect(() => {
+    async function receive() {
+      const handover = handoverFrom(window.location.hash);
+      if (!handover) return;
+      window.history.replaceState(
+        window.history.state,
+        "",
+        window.location.pathname + window.location.search,
+      );
+      setArrival(undefined);
+      setFresh("");
+      setArrival(await api.finishSignIn(handover));
+      reload();
+    }
+    receive();
+    window.addEventListener("popstate", receive);
+    return () => window.removeEventListener("popstate", receive);
+  }, [api, reload]);
   const tools = result?.ok ? result.tools : [];
 
   /** Shows a tool as it is now, without waiting for the list. */
@@ -313,8 +333,10 @@ function ToolCard(props: CardProps) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: once, whatever else changes
   useEffect(() => {
+    if (!props.checksNow) checked.current = false;
     if (!props.checksNow || checked.current) return;
     checked.current = true;
+    setDoing((old) => (old === "signIn" ? undefined : old)); // it has worked
     check().then((answer) => {
       if (answer.ok) onChanged(answer.tool);
       else setProblem(answer.message);
@@ -466,13 +488,34 @@ function SignIn(props: CardProps & { onCancel?: () => void }) {
   const [asking, setAsking] = useState(false);
   const [entering, setEntering] = useState<UnknownProgram>();
   const change = useRef<HTMLButtonElement>(null);
+  const [links, setLinks] = useState<AppLinks>(); // of the app, if the page is inside one
+  const [waiting, setWaiting] = useState(false); // for the person's own browser
+  const [old, setOld] = useState(false); // an app that can't do this yet
+  useEffect(() => {
+    if (!insideApp()) return;
+    appLinks().then((found) => {
+      setLinks(found);
+      setOld(!found);
+    });
+  }, []);
+  useEffect(() => {
+    if (props.problem) setWaiting(false);
+  }, [props.problem]);
   const { program } = tool;
 
   async function start() {
     setAsking(true);
-    const answer = await api.signIn(tool.id);
-    if (!("address" in answer)) setAsking(false); // otherwise this page is about to go
+    const answer = await api.signIn(tool.id, links);
+    if (!("address" in answer) || links) setAsking(false); // otherwise this page is about to go
     return answer;
+  }
+
+  /** In a browser, this page goes away. The app stays, and opens the person's browser. */
+  function go(address: string) {
+    window.location.assign(address);
+    if (!links) return;
+    setEntering(undefined);
+    setWaiting(true);
   }
 
   return (
@@ -484,7 +527,16 @@ function SignIn(props: CardProps & { onCancel?: () => void }) {
         everybody in this workspace, and can do there what the account may do.
         An account only for Workngn, with few rights, is best.
       </p>
-      {insideApp() ? (
+      {waiting && (
+        <Note>
+          <span role="status">
+            {tool.name} is open in your browser. Sign in there within 10
+            minutes, then let the browser open Workngn again. This page shows
+            how it went.
+          </span>
+        </Note>
+      )}
+      {old ? (
         <p>
           The sign-in only works in your browser. Open{" "}
           <strong>{window.location.origin}</strong> there, and go to Connected
@@ -494,6 +546,8 @@ function SignIn(props: CardProps & { onCancel?: () => void }) {
         <ProgramForm
           key={entering.service}
           {...props}
+          app={links}
+          onGo={go}
           unknown={entering}
           onOther={setEntering}
           onCancel={() => {
@@ -508,11 +562,15 @@ function SignIn(props: CardProps & { onCancel?: () => void }) {
             send={start}
             onDone={(answer) =>
               "address" in answer
-                ? window.location.assign(answer.address)
+                ? go(answer.address)
                 : setEntering(answer.unknown)
             }
           >
-            {asking ? `Asking ${tool.name}…` : `Sign in to ${tool.name}`}
+            {asking
+              ? `Asking ${tool.name}…`
+              : waiting
+                ? `Begin again at ${tool.name}`
+                : `Sign in to ${tool.name}`}
           </SendButton>
           {program && (
             <Button ref={change} onClick={() => setEntering(program)}>
@@ -523,7 +581,7 @@ function SignIn(props: CardProps & { onCancel?: () => void }) {
           {onCancel && <Button onClick={onCancel}>Cancel</Button>}
         </Buttons>
       )}
-      {insideApp() && onCancel && (
+      {old && onCancel && (
         <Buttons>
           <Button onClick={onCancel}>Close</Button>
         </Buttons>
@@ -533,6 +591,8 @@ function SignIn(props: CardProps & { onCancel?: () => void }) {
 }
 
 type ProgramProps = CardProps & {
+  app?: AppLinks;
+  onGo: (address: string) => void;
   unknown: UnknownProgram;
   /** The tool names another service now. What was typed didn't go there. */
   onOther: (unknown: UnknownProgram) => void;
@@ -540,20 +600,19 @@ type ProgramProps = CardProps & {
 };
 
 /** For a service that only lets in programs that somebody registered there. */
-function ProgramForm({ tool, api, unknown, onOther, onCancel }: ProgramProps) {
+function ProgramForm(props: ProgramProps) {
+  const { tool, api, app, unknown, onGo, onOther, onCancel } = props;
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => form.current?.querySelector("input")?.focus(), []);
   const { busy, problem, submit } = useSubmit(
     (text) =>
-      api.signIn(tool.id, {
+      api.signIn(tool.id, app, {
         service: unknown.service,
         id: text("id"),
         secret: text("secret"),
       }),
     (answer) =>
-      "address" in answer
-        ? window.location.assign(answer.address)
-        : onOther(answer.unknown),
+      "address" in answer ? onGo(answer.address) : onOther(answer.unknown),
   );
   return (
     <form

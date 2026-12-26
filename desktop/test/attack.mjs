@@ -233,6 +233,7 @@ test("a hostile page finds only the requests it may have", async () => {
     version: "0.1.0",
     connected: false,
     canConnect: false, // the pretend runner has no plan here
+    links: "workngn",
   });
   for (const [what, result] of Object.entries(requests)) {
     if (what !== "about")
@@ -369,6 +370,21 @@ test("a page is shown only from a server that answers as Workngn", async () => {
   assert.deepEqual(target.visits, []);
 });
 
+/**
+ * Starts the app where the system may not start its "open" program. So no browser gets in the way, and the app says what
+ * it wanted. On Windows, the test app only says it, see src/windows.rs.
+ */
+const withoutBrowser = () =>
+  !mac
+    ? spawn(program, {
+        env: pc ? process.env : { ...process.env, PATH: "/nowhere" },
+      })
+    : spawn("sandbox-exec", [
+        "-p",
+        '(version 1)(allow default)(deny process-exec (literal "/usr/bin/open"))',
+        program,
+      ]);
+
 test("other websites open in the browser, only over https and only a few at once", async () => {
   const page = await serve((path) =>
     path === "/api/v1/health"
@@ -395,17 +411,7 @@ test("other websites open in the browser, only over https and only a few at once
   );
   await stop();
   writeFileSync(settings, JSON.stringify({ server: page.address }));
-  // The system may not start its "open" program here. So no browser gets in the way, and the app says what it wanted.
-  // On Windows, the test app only says it, see src/windows.rs.
-  const locked = !mac
-    ? spawn(program, {
-        env: pc ? process.env : { ...process.env, PATH: "/nowhere" },
-      })
-    : spawn("sandbox-exec", [
-        "-p",
-        '(version 1)(allow default)(deny process-exec (literal "/usr/bin/open"))',
-        program,
-      ]);
+  const locked = withoutBrowser();
   let said = "";
   locked.stderr.on("data", (text) => (said += text));
   await page.wait("/done", 30_000);
@@ -420,6 +426,58 @@ test("other websites open in the browser, only over https and only a few at once
     "many-1",
     "many-2",
   ]);
+});
+
+// The page and the server here are pretend ones. The real ones go through the same in web/e2e/connectedTools.spec.ts.
+test("a sign-in at a tool goes to the person's browser, and a link brings its end back to the app", async () => {
+  const start = "/api/v1/workspaces/1/connected-tools/2/sign-in";
+  const page = await serve((path) => {
+    if (path === "/api/v1/health") return health;
+    if (path === start)
+      return {
+        headers: {
+          "Set-Cookie": `began=here; Path=${start}; Max-Age=600; HttpOnly; SameSite=Lax`,
+        },
+        body: "https://tool.example.com/authorize?state=x",
+      };
+    if (path === `${start}/finish`) return { body: "done" };
+    return {
+      body: `<!doctype html><body><script>
+      const { invoke } = window.__TAURI_INTERNALS__;
+      addEventListener("popstate", async () => {
+        const word = location.hash.split(".")[1];
+        await fetch("${start}/finish", { method: "POST", body: word });
+      });
+      (async () => {
+        const { links } = await invoke("about");
+        const reply = await fetch("${start}", { method: "POST", body: links });
+        location.assign(await reply.text());
+        await new Promise((done) => setTimeout(done, 500));
+        await fetch("/stayed" + location.pathname);
+      })();
+      </script>`,
+    };
+  });
+  await stop();
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(settings, JSON.stringify({ server: page.address }));
+  const locked = withoutBrowser();
+  let said = "";
+  locked.stderr.on("data", (text) => (said += text));
+  await page.wait("/stayed/", 30_000); // the tool's page never opens in the app's window
+  assert.match(
+    said,
+    /not opened in the browser: https:\/\/tool\.example\.com\/authorize\?state=x/,
+  );
+  const { text: links } = await page.wait(start);
+  assert.equal(links, "workngn");
+  follow(
+    page.address.replace("http:", `${links}:`) +
+      "/w/1/tools#sign-in-app=2.WORD",
+  );
+  const end = await page.wait(`${start}/finish`);
+  assert.equal(end.text, "WORD");
+  assert.equal(end.cookie, "began=here");
 });
 
 test("a link opens a page of the own server, without loading an open page again", async () => {

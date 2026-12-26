@@ -30,7 +30,8 @@ const (
 	renewLimit = 8 * time.Second  // for one renewal. A server that stops waits 10 seconds for it
 	renewLease = 30 * time.Second // after that, whoever renews an access is gone
 	renewWait  = 20 * time.Second // for someone else who renews it
-	earlier    = time.Minute      // so long before its end, an access is renewed
+	maxCode    = 8000
+	earlier    = time.Minute // so long before its end, an access is renewed
 )
 
 // SignInError says why nobody can sign in at a tool now.
@@ -96,8 +97,8 @@ func hashOf(text string) []byte {
 
 // StartSignIn finds out where to sign in at a tool. from is the address at which the person has the page open. At
 // another one, their browser wouldn't be recognized when it comes back. entered is how the service knows us, or nil
-// for what we have already.
-func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspace, userID, toolID, from string, entered *Program) (Begun, error) {
+// for what we have already. app says which desktop app the person has open, or is empty in a browser.
+func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspace, userID, toolID, from, app string, entered *Program) (Begun, error) {
 	if workspace.Role != workspaces.Owner {
 		return Begun{}, workspaces.ErrOwnersOnly
 	}
@@ -125,6 +126,9 @@ func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspac
 	}
 	if !s.home.safe {
 		return Begun{}, ErrNotEncrypted
+	}
+	if !knownApp(app) {
+		return Begun{}, ErrUnknownApp
 	}
 	program := before.Program
 	if entered != nil {
@@ -181,11 +185,12 @@ func (s *Service) StartSignIn(ctx context.Context, workspace workspaces.Workspac
 			}
 		}
 		_, err := tx.Exec(ctx, `
-			INSERT INTO tool_sign_ins (state_hash, browser_hash, workspace_id, tool_id, user_id, key_id, sealed, expires_at)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $8))
+			INSERT INTO tool_sign_ins (state_hash, browser_hash, workspace_id, tool_id, user_id, key_id, sealed, expires_at, app)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, now() + make_interval(secs => $8), $9)
 			ON CONFLICT (tool_id, user_id) DO UPDATE SET state_hash = excluded.state_hash, browser_hash = excluded.browser_hash,
-				key_id = excluded.key_id, sealed = excluded.sealed, expires_at = excluded.expires_at`,
-			hashOf(now.State), hashOf(now.Browser), workspace.ID, before.ID, userID, before.keyID, sealed, signInTime.Seconds())
+				key_id = excluded.key_id, sealed = excluded.sealed, expires_at = excluded.expires_at,
+				app = excluded.app, handover_hash = NULL, answer = NULL`,
+			hashOf(now.State), hashOf(now.Browser), workspace.ID, before.ID, userID, before.keyID, sealed, signInTime.Seconds(), app)
 		if err != nil || entered == nil {
 			return err
 		}
@@ -259,38 +264,61 @@ const (
 // FinishSignIn is for a person who comes back from a service. Whatever happens, that sign-in is over then. With
 // ErrSignInUnknown, nothing can be said about it, not even in which workspace it was.
 func (s *Service) FinishSignIn(ctx context.Context, userID string, back Return) (workspaceID, toolID string, outcome Outcome, err error) {
-	var browser, sealed []byte
-	var owner, keyID string
-	var fresh bool
-	err = s.db.QueryRow(ctx, `
-		DELETE FROM tool_sign_ins WHERE state_hash = $1
-		RETURNING browser_hash, workspace_id::text, tool_id::text, user_id::text, key_id::text, sealed, expires_at > now()`, hashOf(back.State)).
-		Scan(&browser, &workspaceID, &toolID, &owner, &keyID, &sealed, &fresh)
+	var kept keptSignIn
+	err = s.db.QueryRow(ctx, "DELETE FROM tool_sign_ins WHERE state_hash = $1 AND app = '' RETURNING "+keptColumns, hashOf(back.State)).Scan(kept.fields()...)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", "", "", ErrSignInUnknown
 	}
 	if err != nil {
 		return "", "", "", fmt.Errorf("finish a sign-in: %w", err)
 	}
-	if !fresh || owner != userID || subtle.ConstantTimeCompare(browser, hashOf(back.Browser)) != 1 {
+	if !kept.belongsTo(userID, back.Browser) {
 		return "", "", "", ErrSignInUnknown
 	}
-	text, err := s.box.Open(placeOfSignIn(workspaceID, toolID, userID), sealed)
+	outcome, err = s.finish(ctx, userID, kept, back)
 	if err != nil {
-		return "", "", "", fmt.Errorf("finish a sign-in: %w", err)
+		return "", "", "", err
+	}
+	return kept.workspaceID, kept.toolID, outcome, nil
+}
+
+// keptSignIn is a line of a sign-in that was taken out to finish it.
+type keptSignIn struct {
+	browser, sealed                   []byte
+	workspaceID, toolID, owner, keyID string
+	fresh                             bool
+}
+
+const keptColumns = "browser_hash, workspace_id::text, tool_id::text, user_id::text, key_id::text, sealed, expires_at > now()"
+
+func (k *keptSignIn) fields() []any {
+	return []any{&k.browser, &k.workspaceID, &k.toolID, &k.owner, &k.keyID, &k.sealed, &k.fresh}
+}
+
+// belongsTo says whether this person began it here, a short time ago.
+func (k *keptSignIn) belongsTo(userID, browser string) bool {
+	return k.fresh && k.owner == userID && subtle.ConstantTimeCompare(k.browser, hashOf(browser)) == 1
+}
+
+// finish exchanges what the service said for an access. The caller has made sure that the person began this.
+func (s *Service) finish(ctx context.Context, userID string, kept keptSignIn, back Return) (Outcome, error) {
+	workspaceID, toolID := kept.workspaceID, kept.toolID
+	text, err := s.box.Open(placeOfSignIn(workspaceID, toolID, userID), kept.sealed)
+	if err != nil {
+		return "", fmt.Errorf("finish a sign-in: %w", err)
 	}
 	var open begun
 	if err := json.Unmarshal([]byte(text.Reveal()), &open); err != nil {
-		return "", "", "", errors.New("finish a sign-in: what was kept for it can't be read")
+		return "", errors.New("finish a sign-in: what was kept for it can't be read")
 	}
 	switch {
 	// An answer from another service. Not even its error counts.
 	case back.Issuer != nil && *back.Issuer != open.Issuer, back.Issuer == nil && open.SaysWho:
-		return workspaceID, toolID, OutcomeFailed, nil
+		return OutcomeFailed, nil
 	case back.Refused:
-		return workspaceID, toolID, OutcomeRefused, nil
-	case back.Code == "" || len(back.Code) > 8000:
-		return workspaceID, toolID, OutcomeFailed, nil
+		return OutcomeRefused, nil
+	case back.Code == "" || len(back.Code) > maxCode:
+		return OutcomeFailed, nil
 	}
 	// The browser may hang up, but then an access would be lost that nobody can end.
 	working, cancel := context.WithTimeout(context.WithoutCancel(ctx), s.client.limit)
@@ -299,7 +327,7 @@ func (s *Service) FinishSignIn(ctx context.Context, userID string, back Return) 
 		"grant_type": {"authorization_code"}, "code": {back.Code}, "redirect_uri": {s.home.address + callbackPath}, "code_verifier": {open.Proof},
 	})
 	if problem != Works {
-		return workspaceID, toolID, OutcomeFailed, nil
+		return OutcomeFailed, nil
 	}
 	var before stored
 	_, err = s.change(working, workspaceID, userID, func(tx pgx.Tx) (string, error) {
@@ -307,7 +335,7 @@ func (s *Service) FinishSignIn(ctx context.Context, userID string, back Return) 
 		if err != nil {
 			return "", err
 		}
-		if now.keyID != keyID {
+		if now.keyID != kept.keyID {
 			return "", ErrKeyChanged
 		}
 		before = now
@@ -325,18 +353,18 @@ func (s *Service) FinishSignIn(ctx context.Context, userID string, back Return) 
 	if err != nil {
 		s.background(func(ctx context.Context) { s.client.revoke(ctx, got) })
 		if errors.Is(err, ErrKeyChanged) || errors.Is(err, ErrNotFound) {
-			return workspaceID, toolID, OutcomeChanged, nil
+			return OutcomeChanged, nil
 		}
 		if errors.Is(err, workspaces.ErrOwnersOnly) || errors.Is(err, workspaces.ErrNotFound) { // not an owner any more
-			return "", "", "", ErrSignInUnknown
+			return "", ErrSignInUnknown
 		}
-		return "", "", "", fmt.Errorf("save a sign-in: %w", err)
+		return "", fmt.Errorf("save a sign-in: %w", err)
 	}
 	// Some services end everything that one program has of a person. If it's the same one, that would end the new access.
 	if old, err := s.open(workspaceID, before); err == nil && old.Client != got.Client {
 		s.giveBack(workspaceID, before)
 	}
-	return workspaceID, toolID, OutcomeDone, nil
+	return OutcomeDone, nil
 }
 
 func (s *Service) seal(workspaceID string, tool stored, now grant) ([]byte, error) {
