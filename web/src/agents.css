@@ -1,5 +1,4 @@
 /* The layout of the pages about agents. Every look comes from the design system. */
-.agents-head,
 .agents-title,
 .agents-about,
 .agents-name,
@@ -9,9 +8,6 @@
   flex-wrap: wrap;
   gap: var(--w-gap-tight) var(--w-gap-small);
   align-items: center;
-}
-.agents-head {
-  justify-content: space-between;
 }
 .agents-title,
 .agents-about {

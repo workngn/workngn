@@ -1,11 +1,4 @@
 /* The layout of the pages about computers. Every look comes from the design system. */
-.computers-head {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--w-gap-small) var(--w-gap-large);
-  align-items: center;
-  justify-content: space-between;
-}
 .computers-about {
   display: grid;
   flex: 1 1 12rem;

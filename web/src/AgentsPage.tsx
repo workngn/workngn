@@ -210,7 +210,7 @@ export function AgentsPage(props: AgentProps) {
     >
       <KeepListRow items={agents} />
       <title>{`Agents of ${workspace.name} – Workngn`}</title>
-      <div className="agents-head">
+      <div className="w-page-head">
         <h1>Agents</h1>
         {active && create}
       </div>

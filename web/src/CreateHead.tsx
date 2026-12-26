@@ -34,12 +34,12 @@ export function CreateHead({ title, button, wanted, closed, children }: Props) {
       setUsed(true);
     });
     place.current
-      ?.querySelector<HTMLElement>(next ? "input" : ".create-head > button")
+      ?.querySelector<HTMLElement>(next ? "input" : ".w-page-head > button")
       ?.focus();
   }
   return (
     <div className="stack" ref={place}>
-      <div className="create-head">
+      <div className="w-page-head">
         <h1>{title}</h1>
         {children && !open && (
           <Button kind="main" aria-expanded={false} onClick={() => show(true)}>

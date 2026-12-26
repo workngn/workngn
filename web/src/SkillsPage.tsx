@@ -145,7 +145,7 @@ export function SkillsPage(props: SkillProps & { accountId: string }) {
       onClickCapture={keep({ skills: { search, recent, showArchived } })}
     >
       <title>{`Skills of ${workspace.name} – Workngn`}</title>
-      <div className="skills-head">
+      <div className="w-page-head">
         <h1>Skills</h1>
         {(finding || inUse.length > 0) && actions}
       </div>
