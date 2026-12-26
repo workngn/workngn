@@ -39,6 +39,31 @@ Later, [a draft can also come by itself](#a-draft-that-came-by-itself), from a b
 5. **Only for the first version:** the image starts private. Open the package `workngn` in the organization's packages, choose "Package settings", and make it public. This can't be undone.
 6. Publish the website, as the README of its own repository says. It asks GitHub which version is public, and then shows it, with a button for each of its files.
 7. **Only for the first version:** change the [sentences](#sentences-to-change-by-hand) that can't follow by themselves, in one pull request.
+8. Keep [a backup of this version](#keep-a-backup-of-the-version) for the tests, in a pull request.
+
+### Keep a backup of the version
+
+From then on, each check opens it with the newest program, and fails if a change of the database loses something that this version wrote. Betas and candidates need none. The version itself makes the file, with made-up people. This works on every computer that can run the Go tests:
+
+```bash
+export TEST_DATABASE_URL="$(scripts/db.sh start | sed 's/^.*running: //')"
+```
+
+```bash
+git fetch https://github.com/workngn/workngn.git tag v0.1.0 && git worktree add --detach bin/version v0.1.0
+```
+
+```bash
+(released="$PWD/internal/backup/testdata/released" && cd bin/version && KEEP_BACKUP="$released/0.1.0.tar" go test -count=1 -run TestRestoreEveryTable ./internal/backup)
+```
+
+```bash
+git worktree remove bin/version && go test ./internal/backup
+```
+
+It's about 240 KB. The file `0.1.0-rc.1.tar` was only there to begin with, so delete it when `0.1.0.tar` comes. All others stay for good, and nobody makes them again.
+
+If the test fails after a change of the database, the change usually has to be repaired. Only if it removes something on purpose, it goes into `changedOnPurpose` in `internal/backup/released_test.go`, with the reason.
 
 ### Sentences to change by hand
 
