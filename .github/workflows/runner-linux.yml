@@ -1,5 +1,6 @@
 # Tries the runner on the Linux of GitHub, whose Ubuntu 24.04 stops bubblewrap as the one of a person does. No container
-# shows that. Somebody starts it by hand, for example before a version. No coding tool runs, only a pretend one.
+# shows that. Then a person who has only SSH uses the runner from connecting to a finished run, on a disk of another kind:
+# scripts/try-runner-linux.mjs. Somebody starts it by hand, for example before a version. No coding tool runs, only a pretend one.
 name: The runner on Linux
 
 on: workflow_dispatch
@@ -19,9 +20,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        version: ["22.04", "24.04"]
+        include:
+          - version: "22.04"
+            disk: xfs
+          - version: "24.04"
+            disk: btrfs
     runs-on: ubuntu-${{ matrix.version }}
     timeout-minutes: 15
+    env:
+      TEST_DATABASE_URL: postgres://postgres@127.0.0.1:5432/postgres?sslmode=disable
+    # As in check.yml
+    services:
+      postgres:
+        image: postgres:19
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     # The long codes are exact copies of each step. A version name could be moved to other code.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -30,14 +50,16 @@ jobs:
       - uses: ./.github/actions/tools
         with:
           go: runner-linux-${{ matrix.version }}
+          web: true
           cache: false
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq bubblewrap socat
+          sudo apt-get install -y -qq bubblewrap socat openssh-server btrfs-progs xfsprogs
           mkdir "$RUNNER_TEMP/bin"
+          go build -o "$RUNNER_TEMP/bin/" ./cmd/server
           go build -o "$RUNNER_TEMP/bin/claude" ./web/e2e/claude
-          go build -ldflags "-X workbench/internal/runner/tool.may=$RUNNER_TEMP/bin/claude" -o "$RUNNER_TEMP/bin/workngn-runner" ./cmd/runner
-          echo "$RUNNER_TEMP/bin" >>"$GITHUB_PATH"
+          go build -ldflags "-X workbench/internal/runner/tool.may=/usr/local/bin/claude" -o "$RUNNER_TEMP/bin/workngn-runner" ./cmd/runner
+          sudo install "$RUNNER_TEMP/bin/claude" "$RUNNER_TEMP/bin/workngn-runner" /usr/local/bin/
       - name: Say truly whether agents can work
         run: |
           sysctl kernel.apparmor_restrict_unprivileged_userns || true
@@ -51,3 +73,9 @@ jobs:
           sudo systemctl reload apparmor
           workngn-runner check | tee said
           grep -q "are installed" said
+      - name: Use it over SSH, from connecting to a finished run
+        run: |
+          sudo systemctl start ssh
+          node scripts/try-runner-linux.mjs "$RUNNER_TEMP/bin/server" ${{ matrix.disk }}
+        env:
+          THROWN_AWAY: "yes"
