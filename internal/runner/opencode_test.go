@@ -71,6 +71,7 @@ func openCodeProject(t *testing.T) (w *session, git func(args ...string) string)
 	if _, err := w.asks(func() error { return w.runner.ChooseOpenCodeAI(t.Context(), model.URL+"/v1/", localModel) }, "yes"); err != nil {
 		t.Fatal(err)
 	}
+	w.connectTool(api.ToolOpenCode)
 	return w, git
 }
 

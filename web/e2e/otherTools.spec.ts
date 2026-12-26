@@ -83,6 +83,10 @@ async function wholeTicket(ana: Person, laptop: Runner, words: string) {
   await startProject(ana);
   const allowed = laptop.newProject("checkout");
   expect(await laptop.command("allow", "PAY", allowed)).toContain("Allowed.");
+  // Claude Code is connected from the start, so this asks only about the other tool.
+  expect(await laptop.command("coding-tools", "connect")).toContain(
+    "Connected: ",
+  );
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
   await ana.page.getByLabel("Assignee").selectOption("Rex");

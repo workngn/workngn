@@ -131,6 +131,15 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 		} else {
 			err = r.openCodeAIForApp(ctx)
 		}
+	case "coding-tools":
+		switch {
+		case len(words) == 0:
+			err = r.CodingTools(ctx)
+		case words[0] == "connect":
+			err = r.ConnectCodingTools(ctx, words[1:]...)
+		default:
+			err = r.DisconnectCodingTool(ctx, words[1])
+		}
 	default:
 		err = errors.New("the app can't use this command")
 	}

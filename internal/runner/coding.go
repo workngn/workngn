@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"workbench/internal/api"
@@ -32,11 +33,18 @@ func (r *Runner) codingTools() []api.CodingTool {
 }
 
 // codingFor returns the tool of a run, if this program can start it and the computer's owner allows it in the
-// project's folder. The server is asked for neither. This is looked at before each start, also when a run goes on.
+// project's folder. The owner must have connected it too, see mayUse. The server is asked for none of this. It's looked
+// at before each start, also when a run goes on.
 func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error) {
 	var coding tool.Tool
 	allowed, noService := false, false
-	switch name := codingOf(run); {
+	name := codingOf(run)
+	if slices.Contains(r.codingTools(), name) {
+		if err := r.mayUse(name); err != nil {
+			return nil, err
+		}
+	}
+	switch {
 	case name == api.ToolClaude:
 		return r.claude(), nil
 	case name == api.ToolCodex && r.codexOn:
@@ -56,9 +64,14 @@ func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error
 		return nil, errors.New("the owner of this computer hasn't allowed " + coding.Name().Title() + " for this project. To allow it, type there: " + ProgramName() + " rules " + prefix + " --change")
 	}
 	if noService {
-		return nil, errors.New("the owner of this computer hasn't chosen an AI service for OpenCode yet. To choose one, type there: " + ProgramName() + " opencode <address> <model>")
+		return nil, noAIService()
 	}
 	return coding, nil
+}
+
+// noAIService names the runner, which has another name in Beta and Canary.
+func noAIService() error {
+	return errors.New("the owner of this computer hasn't chosen an AI service for OpenCode yet. To choose one, type there: " + ProgramName() + " opencode <address> <model>")
 }
 
 // madeUpKey is all that the pretend Codex gets. The person's own key is one of Anthropic, so it must never go to

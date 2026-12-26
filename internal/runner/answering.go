@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"workbench/internal/api"
 	"workbench/internal/runner/copies"
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/tool"
@@ -99,6 +100,9 @@ func (r *answerer) answer(ctx context.Context, ask asking) (got chatAnswer, err 
 	if chosen == nil || !chosen.Answers {
 		return got, noAnswer{"off", errAnswersOff}
 	}
+	if err := r.mayUse(api.ToolClaude); err != nil {
+		return got, noAnswer{"off", err}
+	}
 	if chosen.From == "" {
 		return got, noAnswer{"no-branch", errors.New("no branch is chosen in the computer's rules, so it isn't clear what agents may read")}
 	}
@@ -154,6 +158,9 @@ func (r *answerer) answer(ctx context.Context, ask asking) (got chatAnswer, err 
 	instructions := readingRules
 	if ask.Instructions != "" {
 		instructions += "\nThe agent's owner adds:\n" + ask.Instructions + "\n"
+	}
+	if err := r.mayUse(api.ToolClaude); err != nil { // disconnected just now, because copying can take a while
+		return got, noAnswer{"off", err}
 	}
 	run, err := tool.Start(r.claude(), tool.Job{
 		Program: r.pretend, Helper: []string{self, HelperCommand}, Run: ask.ID, Session: newUUID(), OnlyReads: true,
