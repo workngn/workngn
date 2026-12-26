@@ -1,9 +1,14 @@
+import { createContext, useContext } from "react";
 import { type CodingTool, toolNames } from "./computers";
 import { SentPart } from "./design";
 import { localFormat } from "./localTime";
+import { modelWords, runModelWords } from "./models";
 import { linkWords } from "./runWords";
 import { showHidden } from "./showHidden";
-import type { AgentText } from "./tickets";
+import type { AgentText, Run } from "./tickets";
+
+/** The ticket already has the model choices and the model each run reported. */
+export const TicketRunContext = createContext<Run[]>([]);
 
 type Part = AgentText["parts"][number];
 type Props = {
@@ -18,11 +23,19 @@ type Props = {
  * written out, because words for the agent could hide in them.
  */
 export function AgentTextView({ text, tool = "claude", asked }: Props) {
+  const run = useContext(TicketRunContext).find((one) => one.id === text.runId);
   if (text.parts.length === 0)
     return <p>The text was deleted, because the run ended 90 days ago.</p>;
   const shown = text.parts.filter((part) => part.gone || part.text);
   return (
     <>
+      {run && (
+        <p>
+          {run.model || run.usedModel
+            ? runModelWords(run)
+            : modelWords(tool, run)}
+        </p>
+      )}
       {shown.map((part, index) => (
         <SentPart
           // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes its order

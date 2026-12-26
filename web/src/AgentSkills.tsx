@@ -33,6 +33,14 @@ import { useAnswer } from "./useAnswer";
 
 type Props = AgentProps & { agent: Agent };
 
+const skillTiming = (
+  <p className="quiet">
+    New runs use what you change here, also when you continue earlier work. A
+    run that has already begun or waits keeps its versions. But if you take a
+    skill away, no run can fetch it any more.
+  </p>
+);
+
 const givenProblem = (result: GivenList) => !result.ok;
 
 /** A version that the owner is reading. It stays the same, also if somebody saves a newer one. */
@@ -86,6 +94,7 @@ export function AgentSkills(props: Props) {
       <h2 id={id} ref={heading} tabIndex={-1}>
         Skills
       </h2>
+      {mine && !agent.archived && !reading && skillTiming}
       <div className="skills-message" aria-live="polite">
         {message && <Note kind="good">{message}</Note>}
       </div>
@@ -263,6 +272,7 @@ function Review(props: {
                 <SkillTexts content={content} open />
               </div>
               <p className="skills-remark">{first}</p>
+              {skillTiming}
             </>
           )}
         </div>
@@ -280,6 +290,7 @@ function Review(props: {
             <SkillTexts content={content} open />
           </Card>
           <Note>{first}</Note>
+          {skillTiming}
         </>
       )}
       <Buttons>{actions}</Buttons>
