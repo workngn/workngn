@@ -10,11 +10,12 @@ import (
 
 // The notes of a version for GitHub come from the same file as its page on the website.
 func TestNotesOfAVersion(t *testing.T) {
+	limits := ""
 	notes := func(t *testing.T, name, text string) (string, error) {
 		t.Helper()
 		folder := t.TempDir()
 		file, about := filepath.Join(folder, name), filepath.Join(folder, "about.md")
-		for path, content := range map[string]string{file: text, about: "## Get it\n\nGet VERSION.\n"} {
+		for path, content := range map[string]string{file: text, about: "## Get it\n\nGet VERSION.\n" + limits} {
 			if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 				t.Fatal(err)
 			}
@@ -46,6 +47,11 @@ func TestNotesOfAVersion(t *testing.T) {
 		if got, err := notes(t, wrong.name, wrong.text); err == nil || !strings.Contains(got, wrong.says) {
 			t.Errorf("%s with %q says %q (%v), not %q", wrong.name, wrong.text, got, err, wrong.says)
 		}
+	}
+
+	limits = "\n- **No agents.** Not yet. <!-- only in a trial -->\n- **No calls.** Never.\n"
+	if got, err := notes(t, "0.1.0.md", good); err == nil || !strings.Contains(got, "- **No agents.**") || strings.Contains(got, "calls") {
+		t.Errorf("a version came out although something is still missing: %q (%v)", got, err)
 	}
 }
 

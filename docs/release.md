@@ -4,18 +4,24 @@ For the owner. A tag makes a **draft** on GitHub with the server, the runner, th
 
 ## Before
 
-1. Everything for the version is on `main`, and "All checks" is green on its newest commit. A merge that a newer one overtook has no check of its own, and no version comes from it. The release stops without a green check of exactly its commit, and says how to start one.
+1. Everything for the version is on `main`, and "All checks" is green on exactly the commit that you choose. After several merges in a row, most commits have no check of their own, because a newer one overtook them. This prints the newest one that has:
+
+   ```bash
+   gh run list --repo workngn/workngn --workflow check.yml --branch main --status success --limit 1 --json headSha --jq '.[0].headSha'
+   ```
+
+   Is something newer missing in it? Merge nothing for a while, and start "Check" by hand under [Actions](https://github.com/workngn/workngn/actions), on `main`. The release refuses a commit without a green check, and says how to start one.
 2. `version` in `desktop/tauri.conf.json` and `desktop/Cargo.toml` is the new number, such as `0.1.0`.
-3. [deploy/notes.md](../deploy/notes.md) still says what this version can't do.
-4. The file `0.1.0.md` in [docs/releases](releases/README.md) has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. Without this file, the next step stops. The website doesn't show it before the release is public.
+3. [deploy/notes.md](../deploy/notes.md) says what this version can't do. A line with `<!-- only in a trial -->` names something that is still missing. The change that adds it also takes out the line. Until none is left, only trials and betas can be made, and `scripts/release.sh` stops for the version itself.
+4. The file `0.1.0.md` in [docs/releases](releases/README.md) has the key changes of this version. Somebody picks them from the pull requests since the version before: what people notice, at most seven. Each of them has worked with the real thing, and not only with a pretend one. Its `date` is the day of the release. Without this file, the next step stops. The website doesn't show it before the release is public.
 5. `make check` and `scripts/release.sh 0.1.0` passed on that commit, and you like `bin/release/0.1.0/NOTES.md`. It has the key changes, the longer text and `deploy/notes.md`.
 
 ## Release
 
-1. Make the tag on that commit of `main`, and push it:
+1. Make the tag on that commit, and push it. Put the commit's whole number in place of `COMMIT`. The address is written out, because `origin` can be another repository, such as a fork:
 
    ```bash
-   git fetch origin && git tag v0.1.0 origin/main && git push origin v0.1.0
+   git fetch https://github.com/workngn/workngn.git main && git tag v0.1.0 COMMIT && git push https://github.com/workngn/workngn.git v0.1.0
    ```
 
 2. Wait for "Release" under [Actions](https://github.com/workngn/workngn/actions). If it stops, the last line says why. Nothing is public then.
@@ -35,8 +41,6 @@ They say that there is no release or no download. The website and its guides are
 | [docs/own-server.md](own-server.md) | The first paragraph, and "This works once version 0.1 is public" in step 1 |
 | [docs/roadmap.md](roadmap.md) | "Where we are" |
 | [SECURITY.md](../SECURITY.md) | Which versions get repairs |
-
-**Before the tag, not after:** [deploy/notes.md](../deploy/notes.md) says "There is no desktop app to download". Take it out if the version has the app, because the notes on GitHub are made from this file.
 
 ## Check a draft
 
@@ -97,7 +101,7 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 **To stop it,** set the word to `off`. A run that has already begun goes on, so also cancel it under [Actions](https://github.com/workngn/workngn/actions/workflows/canary.yml), and then delete it there. It still knows the old word, and somebody could run its last jobs again.
 
-**To take a bad one back:** `gh release edit canary-812 --draft` hides it. Whoever has it keeps it. Repair the fault on `main`, and the next canary has a higher number.
+**To take a bad one back:** `gh release delete canary-812 --cleanup-tag --repo workngn/workngn` deletes it with its tag. Whoever has it keeps it. Repair the fault on `main`, and the next canary has a higher number.
 
 - **To try again without waiting,** run its last run again under "Actions". Nobody can start a new one by hand, or choose its number. A number that is already there is refused.
 - **The newest ten stay.** The job deletes older ones with their tags, and nothing else.
@@ -112,10 +116,10 @@ To try the newest code in the real app, without tools and without a version. "Te
 
 **When:** each Monday, a job takes the newest canary that "Nightly" has passed, and builds the same commit again as a beta. It's built again because the number is inside the programs. If there is no such canary, or nothing has changed that people would notice, there is no beta, and the run says why. The number is GitHub's own count of the runs, so some are missing.
 
-**The switch** is the same as for Canary: `off`, `on` for hidden drafts, or `public`. So is [how to stop it](#workngn-canary), but its runs are under [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). `gh release edit beta-0.1.0-3 --draft` hides a bad one.
+**The switch** is the same as for Canary: `off`, `on` for hidden drafts, or `public`. So is [how to stop it](#workngn-canary), but its runs are under [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). `gh release delete beta-0.1.0-3 --repo workngn/workngn` takes a bad one back. Its tag stays. If it was public, delete its image under the package's versions too.
 
 - **For a repair:** merge it into `main`, wait until a canary with it has passed the night, and press "Run workflow" at [Beta](https://github.com/workngn/workngn/actions/workflows/beta.yml). You can't choose a commit or a number there.
-- **No beta is ever deleted,** and a number is never used twice.
+- **No job ever deletes a beta,** and a number is never used twice.
 - **The first public one:** its image starts private. Make the package public once, as for the first version. This can't be undone.
 - **Its proof** names another job than the one of a finished version:
 
@@ -191,12 +195,12 @@ People with Workngn on one computer get repairs of the database only with a new 
 
 ## Take a bad version back
 
-**Still a draft:** delete the draft, then the tag with `git push origin :v0.1.0` and `git tag -d v0.1.0`. Correct the problem on `main`, and use the same number again.
+**Still a draft:** delete the draft, then the tag with `git push https://github.com/workngn/workngn.git :v0.1.0` and `git tag -d v0.1.0`. Correct the problem on `main`, and use the same number again.
 
-**Already published:** people may have it, so **never use its number again**.
+**Already published:** people may have it, so **never use its number again**. The files and the tag of a published version can be locked on GitHub, and then nobody can change them. These steps work with and without that lock.
 
 1. Open the release, choose "Edit", and write at the top what is wrong and what people should do.
-2. If it's dangerous, remove it: `gh release edit v0.1.0 --draft` hides the files again. Delete the image under the package's versions. Keep the tag.
+2. If it's dangerous, delete the release: `gh release delete v0.1.0 --repo workngn/workngn`. Its page, its notes and its files are gone for good, and the tag stays. Delete the image under the package's versions too, and publish the website again, so that it doesn't offer the version any more.
 3. Correct the problem, and release the next number, such as `0.1.1`. Say in its notes what was wrong.
 4. Going back to an older version needs the backup from before the upgrade: [Upgrade](own-server.md#upgrade).
 
