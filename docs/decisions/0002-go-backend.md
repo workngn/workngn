@@ -41,3 +41,9 @@ TypeScript everywhere was a reasonable choice, and we did consider switching to 
 - Two languages turn out to be too much for one person to follow.
 
 The runner and the server talk only through the API, so one could be rewritten without the other.
+
+## Since then
+
+2026-12-26
+
+There are three languages now. Go and TypeScript cover the backend and the page, and since [note 0007](0007-tauri.md) the [desktop shell](../desktop.md#build-and-check-it) is written in Rust. The runner itself is one program. For [agent work](../architecture.md#whether-a-computer-is-ready-for-agents), the computer also needs Git and the chosen coding tool.

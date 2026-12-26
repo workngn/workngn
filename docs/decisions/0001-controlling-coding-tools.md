@@ -129,3 +129,11 @@ For phase 5: show that a sent message is waiting (F5.8), and count only the adde
 - Claude Code removes or changes its JSON messages in a way we can't follow.
 - The terms don't allow this use, and API keys aren't acceptable to users.
 - A later version can no longer be stopped or resumed reliably.
+
+## Since then
+
+2026-12-26
+
+On this day, only a [runner built with a pretend tool](../architecture.md#how-an-agent-gets-to-work) takes tickets. A person starts the [real trials](../../internal/runner/claude/firstruns/main.go) by hand. The runner now [uses a helper to stop processes](../architecture.md#how-the-programs-of-a-run-end) and [limits tools and network access by task](../../internal/runner/claude/settings.go).
+
+Claude Code [stops when it asks for approval](../architecture.md#how-an-agent-gets-to-work). An answer starts it again. A [follow-up](../architecture.md#how-a-run-gets-its-copy) can reuse the branch and copy. The runner subtracts earlier costs and reads the committed [project rules](../features.md#7-agents), falling back to `AGENTS.md`.

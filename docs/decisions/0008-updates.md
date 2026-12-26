@@ -43,3 +43,9 @@ People should get new versions without a new download. A run must never be inter
 - Our website sees the internet address of every computer that looks, and GitHub the address of every computer that downloads.
 - The app looks by itself from the start, until the person turns the switch off. It's one line: `BY_ITSELF` in `desktop/src/updates.rs`.
 - A version that is ready stays in memory only. Whoever doesn't install it downloads it again the next time they open the app.
+
+## Since then
+
+2026-12-26
+
+[Updates](../desktop.md#updates) stay off in builds without an update key. With automatic checks on, the app normally looks daily but [tries again after an hour](../../desktop/src/updates.rs) if it can't reach the website, can't read the answer or refuses an update. A Mac app opened from a read-only disk may ask to move to Applications. The app also [waits for its local server to stop](../desktop.md#on-this-computer) before installing.
