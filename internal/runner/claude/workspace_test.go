@@ -21,7 +21,7 @@ func workspaceJob(t *testing.T, task string) tool.Job {
 func TestSettingsForOurTools(t *testing.T) {
 	t.Parallel()
 	job := workspaceJob(t, "x")
-	arguments, err := work{job}.write("/home/ana")
+	arguments, err := work{job}.write("/Users/ana")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,7 +32,7 @@ func TestSettingsForOurTools(t *testing.T) {
 	if text, _ := os.ReadFile(arguments[at+1]); string(text) != `{"mcpServers":{"ours":{"args":["tools","/a/socket"],"command":"/our/program","type":"stdio"}}}` {
 		t.Errorf("%s", text)
 	}
-	s := work{job}.settings("/home/ana")
+	s := work{job}.settings("/Users/ana")
 	if !slices.Contains(s.Permissions.Allow, "mcp__ours__look") || !slices.Contains(s.Permissions.Allow, "mcp__ours__comment") || len(s.Sandbox.Network.AllowUnixSockets) > 0 || s.Sandbox.Network.AllowAllUnixSockets {
 		t.Errorf("%+v", s)
 	}
