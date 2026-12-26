@@ -72,7 +72,7 @@ jobs:
         run: |
           files=$(git rev-parse 'HEAD^{tree}') # one code for the content of all files
           echo "files=$files" >>"$GITHUB_OUTPUT"
-          echo "trial=$(jq -er .version desktop/tauri.conf.json)-rc.1" >>"$GITHUB_OUTPUT" # the apps are built as a trial of the next version
+          echo "trial=$(jq -er .version desktop/tauri.conf.json)-rc.0" >>"$GITHUB_OUTPUT" # a trial of the next version, with the number that no real one gets: docs/release.md
           .github/changed.sh | tee /dev/stderr "$RUNNER_TEMP/changed" | .github/affected.sh | tee "$RUNNER_TEMP/jobs"
           node .github/choose.mjs "$RUNNER_TEMP/changed" "$RUNNER_TEMP/jobs" >"$RUNNER_TEMP/chosen"
           cat "$RUNNER_TEMP/jobs" "$RUNNER_TEMP/chosen" >>"$GITHUB_OUTPUT"

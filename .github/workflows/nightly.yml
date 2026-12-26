@@ -63,9 +63,10 @@ jobs:
         with:
           driver-opts: image=moby/buildkit@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c
           cache-binary: false
-      # A trial of the next version needs no tag and no text about it.
+      # A trial of the next version needs no tag and no text about it. No real version ever gets the number rc.0, so no tag can
+      # stop this. check.yml builds the apps with the same one.
       - run: |
-          version=$(jq -er .version desktop/tauri.conf.json)-rc.1
+          version=$(jq -er .version desktop/tauri.conf.json)-rc.0
           scripts/release.sh "$version"
           scripts/image.sh "$version"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -109,7 +110,7 @@ jobs:
           path: apps
           merge-multiple: true
       - run: |
-          version=$(jq -er .version desktop/tauri.conf.json)-rc.1
+          version=$(jq -er .version desktop/tauri.conf.json)-rc.0
           # A real release has no file for Windows yet, so release.sh doesn't ask for it.
           [ -s "apps/Workngn_${version}_x64-setup.exe" ] || { echo "::error::The installer for Windows is missing"; exit 1; }
           .github/release.sh together "v$version" "files/$version" apps

@@ -13,9 +13,9 @@ fi
 version=${WORKNGN_VERSION:-dev}
 unset WORKNGN_CHANNEL # only build.rs sets it, from this number
 if [ "$version" != dev ]; then
-  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|canary|pull)\.[1-9][0-9]*)?$ ]] ||
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(rc|beta|canary|pull)\.[1-9][0-9]*|-rc\.0)?$ ]] ||
     { echo "WORKNGN_VERSION isn't a number like 0.1.0, 0.1.0-rc.1, 0.1.0-beta.1, 0.1.0-canary.1 or 0.1.0-pull.1."; exit 1; }
-  # A trial such as 0.1.0-rc.1 is made from the files of 0.1.0.
+  # A trial such as 0.1.0-rc.1 is made from the files of 0.1.0. Our checks use 0.1.0-rc.0, which no real version gets.
   number=${version%%-*}
   { grep -qxF "  \"version\": \"$number\"," tauri.conf.json && grep -qxF "version = \"$number\"" Cargo.toml; } ||
     { echo "tauri.conf.json and Cargo.toml don't both say $number."; exit 1; }

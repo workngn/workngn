@@ -24,6 +24,8 @@ step=${1:-} tag=${2:-} folder=${3:-} apps=${4:-}
 app=Workngn
 if [[ "$step" =~ ^(together|files|image)$ ]] && [[ "$tag" =~ ^beta-((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))-([1-9][0-9]*)$ ]]; then
 	app=Workngn-Beta version=${BASH_REMATCH[1]}-beta.${BASH_REMATCH[5]}
+elif [ "$step" = together ] && [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+-rc\.0$ ]]; then
+	version=${tag#v} # what each night puts together. Every other step refuses it, so it never becomes a real version
 else
 	[[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]] || fail "\"$tag\" isn't a version. A tag must look like v0.1.0, or v0.1.0-rc.1 for a trial"
 	version=${tag#v}

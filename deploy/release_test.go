@@ -108,6 +108,21 @@ func (s *releaseSteps) sums() {
 	s.write("files/SHA256SUMS", text.String())
 }
 
+// rename makes the files of 0.1.0 those of a trial.
+func (s *releaseSteps) rename(version string) {
+	s.t.Helper()
+	for _, folder := range []string{"files", "apps"} {
+		all, _ := os.ReadDir(filepath.Join(s.folder, folder))
+		for _, file := range all {
+			old := filepath.Join(s.folder, folder, file.Name())
+			if err := os.Rename(old, filepath.Join(s.folder, folder, strings.Replace(file.Name(), "0.1.0", version, 1))); err != nil {
+				s.t.Fatal(err)
+			}
+		}
+	}
+	s.sums()
+}
+
 // together puts the apps to the other files, as the job before the draft does.
 func (s *releaseSteps) together() {
 	s.t.Helper()
@@ -257,22 +272,67 @@ func TestReleaseApps(t *testing.T) {
 
 func TestReleaseTrial(t *testing.T) {
 	s := newReleaseSteps(t)
-	for _, folder := range []string{"files", "apps"} {
-		all, _ := os.ReadDir(filepath.Join(s.folder, folder))
-		for _, file := range all {
-			old := filepath.Join(s.folder, folder, file.Name())
-			if err := os.Rename(old, filepath.Join(s.folder, folder, strings.Replace(file.Name(), "0.1.0", "0.1.0-rc.1", 1))); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	s.sums()
+	s.rename("0.1.0-rc.1")
 	if said, _, ok := s.run(nil, "together", "v0.1.0-rc.1", s.files, filepath.Join(s.folder, "apps")); !ok {
 		t.Fatal(said)
 	}
 	said, asked, ok := s.run(nil, "draft", "v0.1.0-rc.1", s.files)
 	if !ok || !strings.Contains(asked, "release create v0.1.0-rc.1 --draft --prerelease --verify-tag") || !strings.Contains(asked, "**This is a trial version") {
 		t.Errorf("%s\n%s", said, asked)
+	}
+}
+
+// Each night makes a trial of the next version. Once, its number was that of a real trial, and from then on every night was red.
+func TestNightlyNumberIsNeverARealOne(t *testing.T) {
+	s := newReleaseSteps(t) // with the tag v0.1.0-rc.1
+	s.write("desktop/tauri.conf.json", "{\n  \"version\": \"0.1.0\"\n}\n")
+	s.write("go.mod", "go 0.0.1\n") // so that scripts/release.sh stops right after it has looked at the number
+	s.write(".gitignore", "bin/\nfiles/\napps/\nindex.json\n")
+	script, err := os.ReadFile("../scripts/release.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.write("scripts/release.sh", string(script))
+	in := func(command string) string {
+		t.Helper()
+		run := exec.Command("bash", "-c", command)
+		run.Dir = s.folder
+		out, _ := run.CombinedOutput()
+		return strings.TrimSpace(string(out))
+	}
+	in("git add -A && git -c user.name=a -c user.email=a@example.com commit -qm next")
+
+	number := regexp.MustCompile(`\$\(jq -er \.version desktop/tauri\.conf\.json\)-[a-z]+\.[0-9]+`)
+	for file, places := range map[string]int{"check.yml": 1, "nightly.yml": 2} {
+		text, err := os.ReadFile("../.github/workflows/" + file)
+		if err != nil {
+			t.Fatal(err)
+		}
+		found := number.FindAllString(string(text), -1)
+		if len(found) != places {
+			t.Errorf("%s names the number %d times, not %d", file, len(found), places)
+		}
+		for _, one := range found {
+			if version := in("echo " + one); version != "0.1.0-rc.0" {
+				t.Errorf("%s builds %q, and the other places 0.1.0-rc.0", file, version)
+			}
+		}
+	}
+	if said := in("scripts/release.sh 0.1.0-rc.1"); !strings.Contains(said, "already exists") {
+		t.Errorf("the number of a real trial was used again: %s", said)
+	}
+	if said := in("scripts/release.sh 0.1.0-rc.0"); !strings.Contains(said, "Go must be version 0.0.1") {
+		t.Errorf("the number of the night was refused: %s", said)
+	}
+	s.rename("0.1.0-rc.0")
+	if said, _, ok := s.run(nil, "together", "v0.1.0-rc.0", s.files, filepath.Join(s.folder, "apps")); !ok {
+		t.Error(said)
+	}
+	in("git tag v0.1.0-rc.0 v0.1.0")
+	for _, step := range []string{"check", "draft", "files", "image"} {
+		if said, _, ok := s.run(nil, step, "v0.1.0-rc.0", s.files); ok || !strings.Contains(said, "must look like") {
+			t.Errorf("%s took the number of the night as a real version: %s", step, said)
+		}
 	}
 }
 
