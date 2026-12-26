@@ -247,6 +247,10 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   await expect(main(bo)).toContainText("Try again");
   await expect(bo.button("Accept result")).toHaveCount(0);
   await main(ana).getByRole("link", { name: "Read the changes" }).click();
+  await expect(ana.button("Accept result")).toBeVisible();
+  await main(ana).getByRole("link", { name: "decide at the end" }).click();
+  await expect(ana.page.locator("#decide")).toBeInViewport();
+  await expect(ana.page.locator(".inbox-strip")).toContainText("1 of 1");
   await ana.button("Accept result").click();
   await ana.page
     .getByRole("group", { name: /^Accept the result/ })

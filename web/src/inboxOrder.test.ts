@@ -1,6 +1,22 @@
 import { expect, test } from "vitest";
 import type { Inbox, InboxRow } from "./inbox";
-import { checkInbox, inboxEntries, inboxPosition } from "./inboxOrder";
+import {
+  checkInbox,
+  inboxEntries,
+  inboxPosition,
+  isInboxPlace,
+} from "./inboxOrder";
+
+test("only the changes of the run in the inbox keep its place", () => {
+  const ticket = "/w/a/p/p/t/t";
+  const run = `${ticket}#run-2`;
+  expect(isInboxPlace(run, ticket, "#run-2")).toBe(true);
+  expect(isInboxPlace(run, `${ticket}/changes/2`, "")).toBe(true);
+  expect(isInboxPlace(run, `${ticket}/changes/2`, "#decide")).toBe(true);
+  expect(isInboxPlace(run, `${ticket}/changes/1`, "")).toBe(false);
+  expect(isInboxPlace(run, "/w/a/p/p/t/other/changes/2", "")).toBe(false);
+  expect(isInboxPlace(ticket, `${ticket}/changes/2`, "")).toBe(false);
+});
 
 const entries = ["5", "4", "3", "2", "1"].map((id) => ({
   id,

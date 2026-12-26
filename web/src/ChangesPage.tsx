@@ -1,10 +1,11 @@
 import { type ReactNode, useCallback } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useLocation, useParams } from "react-router";
 import { mayAccept, newestOf, nextOf, resultOf } from "./accept";
 import type { Agent, Agents } from "./agents";
 import { ChangesView } from "./ChangesView";
 import type { Computer, Computers } from "./computers";
 import { ErrorState, Note, RunState } from "./design";
+import { focusOn } from "./focus";
 import type { Live } from "./live";
 import { Loading } from "./NotLoaded";
 import type { Project, ProjectList } from "./projects";
@@ -68,6 +69,7 @@ type RunProps = Omit<Props, "projects"> & {
 
 function ChangesOfRun(props: RunProps) {
   const { base, project, ticketId, number, api, live } = props;
+  const { state } = useLocation();
   const [ticketResult, , reloadTicket] = useAnswer<TicketResult>(
     useCallback(() => api.get(ticketId), [api, ticketId]),
     isLoadProblem,
@@ -97,6 +99,9 @@ function ChangesOfRun(props: RunProps) {
   const back = (
     <Link
       to={`${addressOf(base, ticket)}${run ? `#${runAnchor(run.number)}` : ""}`}
+      // On the way through the inbox, both pages belong to the same item.
+      replace={!!state?.inboxOrder}
+      state={state?.inboxOrder && { inboxOrder: state.inboxOrder }}
     >
       {name} {titleOf(ticket)}
     </Link>
@@ -140,6 +145,7 @@ function ReadRun(
   },
 ) {
   const { run, runs, ticket, name, agents, api, live, accountId } = props;
+  const { state } = useLocation();
   const newest = run === newestOf(runs);
   const latest = run === resultOf(runs);
   const talk = useTalk({
@@ -174,7 +180,24 @@ function ReadRun(
         )}
         {mayAccept(run, latest, ticket.status, agents, accountId) && (
           <p>
-            Read the changes, then <a href="#decide">decide at the end</a>.
+            Read the changes, then{" "}
+            {state?.inboxOrder ? (
+              <Link
+                to="#decide"
+                replace
+                state={state}
+                onClick={() => {
+                  const decision = document.getElementById("decide");
+                  decision?.scrollIntoView();
+                  focusOn(decision);
+                }}
+              >
+                decide at the end
+              </Link>
+            ) : (
+              <a href="#decide">decide at the end</a>
+            )}
+            .
           </p>
         )}
       </div>
