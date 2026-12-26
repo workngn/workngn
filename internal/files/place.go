@@ -6,7 +6,6 @@ import (
 	"errors"
 	"hash/crc32"
 	"io"
-	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -49,7 +48,7 @@ var (
 )
 
 // forgetPlace looks through the whole file, because a photo can hold others, such as a preview.
-func forgetPlace(file *os.File) error {
+func forgetPlace(file uploadFile) error {
 	info, err := file.Stat()
 	if err != nil {
 		return err
@@ -115,7 +114,7 @@ func forgetPlace(file *os.File) error {
 
 // placed is a file that is searched. After an error it does nothing more.
 type placed struct {
-	file    *os.File
+	file    uploadFile
 	size    int64
 	changed bool
 	finds   int

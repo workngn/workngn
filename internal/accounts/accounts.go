@@ -235,13 +235,14 @@ func (s *Service) SignedIn(ctx context.Context, code string) (account Account, r
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Account{}, false, ErrNotSignedIn
 	}
-	if err == nil && renewed {
-		_, err = s.db.Exec(ctx, "UPDATE sessions SET last_used_at = now() WHERE code_hash = $1", hashCode(code))
-	}
 	if err != nil {
 		return Account{}, false, fmt.Errorf("check session: %w", err)
 	}
-	return account, renewed, nil
+	if renewed {
+		// The session is good without this too. So if the disk is full, people can still read. The next request tries again.
+		_, err = s.db.Exec(ctx, "UPDATE sessions SET last_used_at = now() WHERE code_hash = $1", hashCode(code))
+	}
+	return account, renewed && err == nil, nil
 }
 
 // LastSession returns the code whose session was used or started last. It's empty if none of them works.

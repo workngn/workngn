@@ -14,7 +14,18 @@ import (
 
 // Folder holds the contents. This is the only code that knows where they are, so another kind of
 // storage can take its place.
-type Folder struct{ root *os.Root } // a Root never leaves its folder, whatever a name says
+type Folder struct {
+	root       *os.Root // a Root never leaves its folder, whatever a name says
+	openUpload func(string, int, os.FileMode) (uploadFile, error)
+}
+
+type uploadFile interface {
+	io.WriteCloser
+	io.ReaderAt
+	io.WriterAt
+	Stat() (os.FileInfo, error)
+	Sync() error
+}
 
 // noFolder adds the system's reason, such as "permission denied", without the path.
 func noFolder(what string, err error) error {
@@ -34,7 +45,9 @@ func OpenFolder(path string) (*Folder, error) {
 	if err != nil {
 		return nil, noFolder("open", err)
 	}
-	return &Folder{root}, nil
+	return &Folder{root: root, openUpload: func(name string, flag int, mode os.FileMode) (uploadFile, error) {
+		return root.OpenFile(name, flag, mode)
+	}}, nil
 }
 
 // CheckWritable tries a new file without touching any uploads.
@@ -53,7 +66,7 @@ func (f *Folder) CheckWritable() error {
 
 // Save stores a new content, and returns when it would also survive a power cut.
 func (f *Folder) Save(id string, content io.Reader) (size int64, err error) {
-	file, err := f.root.OpenFile(id, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	file, err := f.openUpload(id, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return 0, err
 	}
@@ -77,8 +90,8 @@ func (f *Folder) Has(id string, size int64) (bool, error) {
 }
 
 // change lets do rewrite parts of a content. Do it before anyone can open the file.
-func (f *Folder) change(id string, do func(*os.File) error) error {
-	file, err := f.root.OpenFile(id, os.O_RDWR, 0)
+func (f *Folder) change(id string, do func(uploadFile) error) error {
+	file, err := f.openUpload(id, os.O_RDWR, 0)
 	if err != nil {
 		return err
 	}

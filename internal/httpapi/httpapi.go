@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"sync/atomic"
 	"time"
 
 	"workbench/internal/accounts"
@@ -78,6 +79,7 @@ func New(db Pinger, accounts *accounts.Service, workspaces *workspaces.Service, 
 // Keep the request for failures, including those before the API mux has matched a route.
 type requestWriter struct {
 	http.ResponseWriter
+	lastFull     *atomic.Int64
 	request      *http.Request
 	mux          *http.ServeMux
 	change, pack bool
@@ -86,6 +88,7 @@ type requestWriter struct {
 func (w requestWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
 
 func (s server) handler() http.Handler {
+	var lastFull atomic.Int64
 	mux := http.NewServeMux()
 	// Also for a known address with the wrong method. Without this, the answer would be plain text.
 	mux.HandleFunc("/", func(w http.ResponseWriter, _ *http.Request) {
@@ -97,7 +100,7 @@ func (s server) handler() http.Handler {
 		// Answers are for one person, so no browser and no proxy may keep them. A request can choose otherwise.
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Add("Vary", "Accept-Encoding")
-		reply := requestWriter{ResponseWriter: w, request: r, mux: mux, pack: mayPack(r)}
+		reply := requestWriter{ResponseWriter: w, request: r, mux: mux, lastFull: &lastFull, pack: mayPack(r)}
 		switch r.Method {
 		case http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete:
 			reply.change = true
