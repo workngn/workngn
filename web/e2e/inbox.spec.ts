@@ -472,3 +472,28 @@ test("done and take back name the message after the visible words", async ({
     await expect(bo.button(`Take back, ${about}`)).toBeVisible();
   }
 });
+
+test("the inbox only links complete addresses", async ({ open }) => {
+  const { ana, bo, inbox } = await startInbox(open);
+  const { page } = ana;
+  await page.getByRole("link", { name: "All direct messages" }).click();
+  await ana.button("New message").click();
+  await page.getByRole("combobox", { name: "Write to" }).fill("Bo");
+  await page.keyboard.press("Enter");
+  await ana.button("Start conversation").click();
+  const box = page.getByRole("textbox", { name: "Message Bo", exact: true });
+  const long = `https://example.com/${"a".repeat(420)}/report`;
+  await box.fill(long);
+  await box.press("Enter");
+  await inbox.counts(1);
+  await inbox.open();
+  const preview = inbox.items.locator(".message");
+  await expect(preview).toContainText(long.slice(0, 100));
+  await expect(preview.getByRole("link")).toHaveCount(0);
+
+  const short = "https://example.com/report";
+  await box.fill(short);
+  await box.press("Enter");
+  await bo.button("Show 1 new").click();
+  await expect(preview.getByRole("link")).toHaveAttribute("href", short);
+});

@@ -25,6 +25,7 @@ import {
   type Inbox,
   type InboxRow,
   type InboxView,
+  inboxPreview,
   keepRows,
   listDownTo,
   markAllDone,
@@ -33,7 +34,6 @@ import {
   messageStart,
   newItems,
   placeOf,
-  preview,
   showNew,
   updateMessage,
 } from "./inbox";
@@ -413,10 +413,7 @@ function Item({ row, base, where, send, onDone }: ItemProps) {
       {message && (
         <div className="message">
           {message.text ? (
-            <FormattedText
-              text={preview(message)}
-              plainLinks={message.answer !== undefined}
-            />
+            <FormattedText {...inboxPreview(message)} />
           ) : (
             <p>{fileNames(message)}</p>
           )}
