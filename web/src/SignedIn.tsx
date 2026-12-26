@@ -199,6 +199,7 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
             onCreated={(made) =>
               saveAndOpen(made, afterNaming(made, window.location.hostname))
             }
+            onRestored={(back) => saveAndOpen(back, `/w/${back.id}`)}
           />,
         )}
       />

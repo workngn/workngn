@@ -147,7 +147,9 @@ test("a conversation closes when someone in it is removed", async ({
   await ana.button("Remove Cy").click(); // the question
   await expect(ana.page.getByText("You removed Cy.")).toBeVisible();
 
-  await expect(bo.page.getByText("Someone here was removed")).toBeVisible();
+  await expect(
+    bo.page.getByText("Someone here isn't in this workspace any more"),
+  ).toBeVisible();
   await expect(bos.box("Ana, Cy")).toHaveCount(0);
   await bo.sees("Hello you two");
   await expect(bos.link("Ana, Cy")).toContainText("Closed");
@@ -194,7 +196,9 @@ test("many names fit on a phone", async ({ open }) => {
   await ana.page.getByRole("link", { name: "Members" }).click();
   await ana.button(`Remove ${long.name}`).click();
   await ana.button(`Remove ${long.name}`).click(); // the question
-  await expect(bo.page.getByText("Someone here was removed")).toBeVisible();
+  await expect(
+    bo.page.getByText("Someone here isn't in this workspace any more"),
+  ).toBeVisible();
   await expectLastMessageAboveBelow(bo);
 });
 

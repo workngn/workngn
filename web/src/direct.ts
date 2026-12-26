@@ -77,11 +77,11 @@ export const namesOf = ({ people }: Conversation) =>
     .map(({ name }) => (people.length > 1 ? nameInList(name) : name))
     .join(", ");
 
-/** Why nobody can write in a closed conversation, and what would open it. */
+/** Why nobody can write in a closed conversation. Whoever deleted their account never comes back. */
 export function whyClosed({ people }: Conversation): string {
   const [one, ...others] = people;
   const who = one && others.length === 0 ? one.name : "Someone here";
-  return `${who} was removed from the workspace. You can write again if they come back.`;
+  return `${who} isn't in this workspace any more, so nobody can write here.`;
 }
 
 /** Moves a conversation to the top after a new message. Replies only in a thread don't count. */
