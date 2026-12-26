@@ -208,26 +208,48 @@ export function showNew(view: InboxView): InboxView {
   return { ok: true, rows: rows.filter((row) => !isDone(row)), earlier };
 }
 
-export function addEarlier(view: InboxView, page: Page): InboxView {
-  if (!view.ok) return page;
-  const added = page.rows.filter(({ id }) => !has(view.rows, id));
-  return { ...view, rows: [...view.rows, ...added], earlier: page.earlier };
+// "Show new" should keep changes made while the new items waited.
+function bothPages(
+  view: Page & { latest?: Page },
+  change: (page: Page) => Page,
+) {
+  return view.latest
+    ? { ...change(view), latest: change(view.latest) }
+    : change(view);
 }
 
-/** Recheck ticket outcomes and counts that stay on screen for Take back, even after a reload. */
+export function addEarlier(view: InboxView, page: Page): InboxView {
+  if (!view.ok) return page;
+  return bothPages(view, (old) => {
+    const added = page.rows.filter(({ id }) => !has(old.rows, id));
+    return { ...old, rows: [...old.rows, ...added], earlier: page.earlier };
+  });
+}
+
+export function recheckRow(row: InboxRow, source: "tickets" | "messages") {
+  return source === "messages"
+    ? !!row.message
+    : ["ticket_assigned", "ticket_finished", "member_left"].includes(row.kind);
+}
+
+/** Recheck rows that stay on screen for Take back, even after a reload. */
 export function refreshCompletions(
   old: InboxView,
   next: InboxView,
   done: boolean,
+  source: "tickets" | "messages" = "tickets",
 ): InboxView {
   if (!old.ok || !next.ok) return old;
   const rows = old.rows.flatMap((row) => {
-    if (
-      (row.kind !== "ticket_finished" && row.kind !== "member_left") ||
-      row.done !== done
-    )
-      return row;
-    return next.rows.find(({ id }) => id === row.id) ?? [];
+    if (row.done !== done || !recheckRow(row, source)) return row;
+    // Deleting the last message can leave the rest of its group under an older ID.
+    return (
+      next.rows.find(
+        (one) =>
+          one.id === row.id ||
+          (row.group && (one.group?.oldest ?? one.id) === row.group.oldest),
+      ) ?? []
+    );
   });
   return { ...old, rows };
 }
@@ -267,10 +289,9 @@ export function markAllDone(view: InboxView, items: InboxRow[]): InboxView {
 /** Shows a message as it is after an edit. */
 export function updateMessage(view: InboxView, message: Message): InboxView {
   if (!view.ok) return view;
-  const rows = view.rows.map((row) =>
-    row.message?.id === message.id ? { ...row, message } : row,
-  );
-  return { ...view, rows };
+  const update = (row: InboxRow) =>
+    row.message?.id === message.id ? { ...row, message } : row;
+  return bothPages(view, (page) => ({ ...page, rows: page.rows.map(update) }));
 }
 
 /**

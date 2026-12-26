@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { Channel } from "./channels";
-import type { InboxItem, InboxRow } from "./inbox";
+import { type InboxItem, type InboxRow, placeOf } from "./inbox";
 import type { Message } from "./messages";
 import {
   createTeller,
@@ -341,4 +341,77 @@ test("a notification keeps the whole file name up to 200 characters", () => {
   const text = `${"a".repeat(198)}🙂bc`;
   const long = item("10", { message: message({ text }) });
   expect(noticeFor(long, "/w/1", [app], []).text).toBe(`${"a".repeat(198)}🙂…`);
+});
+
+test("an open notification survives moving below the first page", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  await one.get(item("2"), item("1"));
+  const quiet = (id: string) => item(id, { kind: "reply" });
+  one.list.mockImplementation(async (before?: string) =>
+    before
+      ? { ok: true, rows: [item("2"), item("1")], earlier: false }
+      : { ok: true, rows: [quiet("4"), quiet("3")], earlier: true },
+  );
+  await one.get();
+  await one.get();
+  expect(one.shown).toEqual(["2"]);
+  expect(one.gone).toEqual([]);
+  one.teller.stop();
+  expect(one.gone).toEqual(["2"]);
+});
+
+test("opening an item during the last check silences it", async () => {
+  const one = tab(new Set());
+  await one.get(item("1"));
+  one.list.mockImplementationOnce(async () => ({
+    ok: true,
+    rows: [item("2")],
+    earlier: false,
+  }));
+  one.list.mockImplementationOnce(async () => {
+    one.now.lookingAt = "2";
+    return { ok: true, rows: [item("2")], earlier: false };
+  });
+  await one.get(item("2"));
+  expect(one.shown).toEqual([]);
+});
+
+// Section 5, in order. A question and a command share a kind, as do all run endings.
+const run = "p/p/t/t#run-1";
+const events: [string, string, boolean, string | undefined][] = [
+  ["mention", "mention", true, "c/5/t/m1"],
+  ["direct message", "direct", true, "c/5"],
+  ["followed reply", "reply", false, "c/5/t/root"],
+  ["assignment", "ticket_assigned", true, "p/p/t/t"],
+  ["completion", "ticket_finished", false, "p/p/t/t"],
+  ["question", "run_asks", true, run],
+  ["command", "run_asks", true, run],
+  ["run ending", "run_ended", true, run],
+  ["external stop", "run_ended", true, run],
+  ["accepted files", "run_accepted", false, run],
+  ["channel removal", "channel_removed", false, undefined],
+  ["departure", "member_left", true, "my-work?left=bo"],
+  ["all messages", "message", false, "c/5"],
+];
+
+test.each(events)("inbox event: %s", async (_, kind, notify, place) => {
+  const one = tab(new Set());
+  const row = item("2", {
+    kind,
+    about: kind === "member_left" ? "bo" : "p/t/1",
+    message:
+      kind === "reply"
+        ? message({ threadId: "root" })
+        : ["mention", "direct", "message"].includes(kind)
+          ? message()
+          : undefined,
+  });
+  await one.get();
+  await one.get(row);
+  expect(placeOf(row)).toBe(place);
+  expect(one.shown).toEqual(notify ? ["2"] : []);
+  await one.get();
+  expect(one.gone).toEqual(one.shown);
+  one.teller.stop();
 });

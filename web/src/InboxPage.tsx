@@ -34,6 +34,7 @@ import {
   messageStart,
   newItems,
   placeOf,
+  recheckRow,
   refreshCompletions,
   showNew,
   updateMessage,
@@ -78,7 +79,7 @@ export const useInbox = ({ workspaceId, accountId, onSessionEnded }: Who) =>
     [workspaceId, accountId, onSessionEnded],
   );
 
-// The open list already reloads on ticket changes. Rows kept for Undo and the Done
+// The open list already reloads on changes. Rows kept for Undo and the Done
 // page need their own check because the open list can't say whether they still exist.
 function useCompletionUpdates(
   live: Live,
@@ -86,35 +87,36 @@ function useCompletionUpdates(
   view: InboxView | undefined,
   change: ReturnType<typeof useAnswer<InboxView>>[1],
   done: boolean,
+  source: "tickets" | "messages" = "tickets",
 ) {
-  const last = view?.ok
-    ? view.rows.findLast(
-        (row) =>
-          (row.kind === "ticket_finished" || row.kind === "member_left") &&
-          row.done === done,
-      )?.id
-    : undefined;
+  let last: string | undefined;
+  if (view?.ok) {
+    for (const row of view.rows) {
+      if (row.done !== done || !recheckRow(row, source)) continue;
+      const oldest = row.group?.oldest ?? row.id;
+      if (!last || oldest < last) last = oldest;
+    }
+  }
   useEffect(() => {
     if (!last) return;
     let round = 0;
     const unsubscribe = live.subscribe((news) => {
-      if (
-        !["reload", "tickets", "channels", "agents", "members"].includes(
-          news.kind,
-        )
-      )
-        return;
+      const kinds =
+        source === "messages"
+          ? ["reload", "deleted", "channels"]
+          : ["reload", "tickets", "channels", "agents", "members"];
+      if (!kinds.includes(news.kind)) return;
       const current = ++round;
       void listDownTo((before) => api.list(before, done), last).then((next) => {
         if (current === round && next.ok)
-          change((old) => old && refreshCompletions(old, next, done));
+          change((old) => old && refreshCompletions(old, next, done, source));
       });
     });
     return () => {
       round++;
       unsubscribe();
     };
-  }, [api, live, last, change, done]);
+  }, [api, live, last, change, done, source]);
 }
 
 /** What waits for the person: mentions, replies, direct messages and tickets. */
@@ -134,6 +136,7 @@ export function InboxPage(props: Props) {
     last.current = view?.ok ? view.rows.at(-1)?.id : undefined;
   }, [view]);
   useCompletionUpdates(live, api, view, change, true);
+  useCompletionUpdates(live, api, view, change, true, "messages");
   const loaded = useRef(mark);
   useEffect(() => {
     if (loaded.current === mark) return;
@@ -188,6 +191,16 @@ export function DoneInboxPage(props: Omit<Props, "mark">) {
   const [view, change] = useAnswer(list, isProblem, keepRows);
   useCompletionUpdates(props.live, api, view, change, true);
   useCompletionUpdates(props.live, api, view, change, false);
+  useCompletionUpdates(props.live, api, view, change, true, "messages");
+  useCompletionUpdates(props.live, api, view, change, false, "messages");
+  useEffect(
+    () =>
+      props.live.subscribe((news) => {
+        if (news.kind === "changed")
+          change((old) => old && updateMessage(old, news.message));
+      }),
+    [props.live, change],
+  );
   return (
     <div
       className="inbox"
