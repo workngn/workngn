@@ -504,11 +504,12 @@ export function isTicket(value: unknown): value is Ticket {
 
 function isMyRun(value: unknown): value is MyRun {
   if (!hasTexts(value, ["since"])) return false;
-  const { ticket, number, question } = value as MyRun;
+  const { ticket, number, question, ended } = value as MyRun;
   return (
     isTicket(ticket) &&
     typeof number === "number" &&
-    (question === undefined || typeof question === "string")
+    (question === undefined || typeof question === "string") &&
+    (ended === undefined || typeof ended === "string")
   );
 }
 

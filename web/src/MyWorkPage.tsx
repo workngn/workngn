@@ -29,7 +29,14 @@ import { useAssignees } from "./TicketMore";
 import { addressOf, isProblem, nameOf, StatusLabel } from "./TicketPages";
 import { TicketRowEditor } from "./TicketRowEditor";
 import { readFilter } from "./ticketFilter";
-import type { MyRunList, Status, Ticket, TicketList, Tickets } from "./tickets";
+import type {
+  MyRun,
+  MyRunList,
+  Status,
+  Ticket,
+  TicketList,
+  Tickets,
+} from "./tickets";
 import { priorityWords, statusWords, titleOf } from "./ticketWords";
 import { useAnswer } from "./useAnswer";
 import { useReturnToRow, useSavedList } from "./useListPlace";
@@ -43,6 +50,10 @@ type Props = {
   api: Tickets;
   live: Live;
 };
+
+/** Such as "Claude failed. Nobody works on it now". That lasts until the person does something. */
+const endedWords = (ended: NonNullable<MyRun["ended"]>, agent = "The agent") =>
+  `${agent} ${ended === "failed" ? "failed" : `was ${ended}`}. Nobody works on it now.`;
 
 const noRuns = (answer: MyRunList) => !answer.ok;
 
@@ -177,8 +188,13 @@ export function MyWorkPage({
       words: "Asked by",
     },
     {
+      name: "Ended without a result",
+      runs: runs.filter((run) => run.ended !== undefined),
+      words: "",
+    },
+    {
       name: "Waiting for your decision",
-      runs: runs.filter((run) => run.question === undefined),
+      runs: runs.filter((run) => !run.question && !run.ended),
       words: "Finished by",
     },
   ];
@@ -382,7 +398,8 @@ export function MyWorkPage({
           }
         >
           Open tickets that are assigned to you appear here, from every project.
-          So do questions of agents, and results that wait for your decision.
+          So do questions of agents, results that wait for your decision, and
+          work that an agent couldn't finish for you.
         </EmptyState>
       )}
       {waits.map(
@@ -392,7 +409,7 @@ export function MyWorkPage({
               <h2>{name}</h2>
               <Card>
                 <ul>
-                  {runs.map(({ ticket, number, question, command }) => (
+                  {runs.map(({ ticket, number, question, command, ended }) => (
                     <li
                       key={ticket.id}
                       data-list-row={`run-${ticket.id}`}
@@ -406,7 +423,9 @@ export function MyWorkPage({
                           number,
                           words: command
                             ? `${ticket.assignee?.name} needs your yes for this`
-                            : `${words} ${ticket.assignee?.name}`,
+                            : ended
+                              ? endedWords(ended, ticket.assignee?.name)
+                              : `${words} ${ticket.assignee?.name}`,
                           question,
                         }}
                       />

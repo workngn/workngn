@@ -668,6 +668,27 @@ func (e LiveUpdateKind) Valid() bool {
 	}
 }
 
+// Defines values for MyRunEnded.
+const (
+	MyRunEndedFailed      MyRunEnded = "failed"
+	MyRunEndedInterrupted MyRunEnded = "interrupted"
+	MyRunEndedStopped     MyRunEnded = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the MyRunEnded enum.
+func (e MyRunEnded) Valid() bool {
+	switch e {
+	case MyRunEndedFailed:
+		return true
+	case MyRunEndedInterrupted:
+		return true
+	case MyRunEndedStopped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for NewRunCommentSide.
 const (
 	NewRunCommentSideNew NewRunCommentSide = "new"
@@ -3320,14 +3341,20 @@ type MyRun struct {
 	// Command The question is a command that needs a yes from the owner of the computer
 	Command *bool `json:"command,omitempty"`
 
+	// Ended How it ended without a result. Missing if it asks or has finished
+	Ended *MyRunEnded `json:"ended,omitempty"`
+
 	// Number The number of the run on its ticket
 	Number int `json:"number"`
 
-	// Question What its agent asks, as plain text. Missing if it has finished
+	// Question What its agent asks, as plain text. Missing if it has ended
 	Question *string   `json:"question,omitempty"`
 	Since    time.Time `json:"since"`
 	Ticket   Ticket    `json:"ticket"`
 }
+
+// MyRunEnded How it ended without a result. Missing if it asks or has finished
+type MyRunEnded string
 
 // MyRunList defines model for MyRunList.
 type MyRunList struct {
@@ -6299,7 +6326,7 @@ type ServerInterface interface {
 	// ChangeRole Make someone an owner or a member. Only owners can
 	// (PATCH /api/v1/workspaces/{workspaceId}/members/{personId})
 	ChangeRole(w http.ResponseWriter, r *http.Request, workspaceId string, personId string)
-	// ListMyRuns The runs that wait for you, to answer their agent or to decide about their result
+	// ListMyRuns The runs that wait for you, to answer their agent, to decide about their result or to go on after they failed
 	// (GET /api/v1/workspaces/{workspaceId}/my-runs)
 	ListMyRuns(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// ListMyTickets The open tickets that are assigned to you, in every project, without their descriptions

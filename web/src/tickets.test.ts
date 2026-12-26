@@ -57,6 +57,7 @@ test("the list, in the server's order", async () => {
   const runs = [
     { ticket: short, number: 2, since: ticket.createdAt, question: "Which?" },
     { ticket: short, number: 1, since: ticket.createdAt },
+    { ticket: short, number: 2, since: ticket.createdAt, ended: "failed" },
   ];
   const waiting = setup(200, { runs });
   expect(await waiting.api.myRuns()).toEqual({ ok: true, runs });

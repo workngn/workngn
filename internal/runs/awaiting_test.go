@@ -22,6 +22,9 @@ func (w *world) waits(personID string) string {
 		if one.Question != "" {
 			words += " asks " + one.Question
 		}
+		if one.Ended != "" {
+			words += " " + one.Ended
+		}
 		all = append(all, words)
 	}
 	return strings.Join(all, ", ")
@@ -96,6 +99,36 @@ func TestRunsThatWait(t *testing.T) {
 	expect("after her answer", "APP-1 run 1")
 }
 
+// The ticket stays in progress with an agent that has ended, so it must wait for somebody.
+func TestRunsThatEndedWithoutAResult(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.approve(w.laptop)
+	w.exec("INSERT INTO agent_users (workspace_id, agent_id, user_id) VALUES ($1, $2, $3)", w.acme, w.claude, w.ana)
+	expect := func(when, want string) {
+		t.Helper()
+		if got := w.waits(w.ana); got != want {
+			t.Errorf("%s: %q, want %q", when, got, want)
+		}
+	}
+	run := w.working()
+	w.exec("UPDATE tickets SET agent_id = $2, status = 'in_progress' WHERE id = $1", run.TicketID, run.AgentID)
+	expect("while it works", "")
+	w.end(run, Result{State: Failed, Reason: "crashed"})
+	expect("it failed", "APP-1 run 1 failed")
+	if got := w.waits(w.bo); got != "" {
+		t.Errorf("Bo didn't start it: %q", got)
+	}
+	w.exec("DELETE FROM agent_users WHERE agent_id = $1", w.claude)
+	expect("she may not use the agent any more", "APP-1 run 1 failed")
+	w.exec("UPDATE agents SET archived_at = now() WHERE id = $1", w.claude)
+	expect("the agent is archived", "APP-1 run 1 failed")
+	w.exec("UPDATE tickets SET agent_id = NULL, assignee_id = creator_id WHERE id = $1", run.TicketID)
+	expect("a person has the ticket", "")
+	w.exec("UPDATE tickets SET agent_id = $2, assignee_id = NULL, status = 'backlog' WHERE id = $1", run.TicketID, run.AgentID)
+	expect("somebody put it back", "")
+}
+
 // Ana starts the runs, and Bo owns the computer. So only he can decide, but both hear about it.
 func TestWhoHearsAboutACommand(t *testing.T) {
 	t.Parallel()
@@ -109,7 +142,7 @@ func TestWhoHearsAboutACommand(t *testing.T) {
 		if got := w.waits(w.bo); got != waits {
 			t.Errorf("%s: %q waits for Bo, want %q", when, got, waits)
 		}
-		if got := w.waits(w.ana); got != "" {
+		if got := w.waits(w.ana); strings.Contains(got, "asks") { // her stopped runs wait for her too
 			t.Errorf("%s: %q waits for Ana", when, got)
 		}
 	}

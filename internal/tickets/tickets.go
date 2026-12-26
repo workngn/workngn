@@ -249,30 +249,34 @@ type Awaiting struct {
 	Since    time.Time
 	Question string // what its agent asks. Empty if it has finished, and nobody has decided about the result
 	Command  bool   // the question is a command or an action that needs a yes
+	Ended    string // how it ended without a result, such as "failed". Otherwise empty
 }
 
 // The newest run of each ticket, next to the ticket, and what its agent asked last. One that ended without a
-// result doesn't count, so an earlier result can still be accepted.
+// result counts only while the ticket is in progress. Otherwise an earlier result can still be accepted.
 var selectAwaiting = strings.Replace(selectForLists, "\n\tFROM tickets AS t\n", `,
-		r.number, coalesce(r.ended_at, q.asked_at), CASE r.state WHEN 'paused' THEN q.text ELSE '' END, r.state = 'paused' AND q.kind <> 'question'
+		r.number, coalesce(r.ended_at, q.asked_at), CASE r.state WHEN 'paused' THEN q.text ELSE '' END, r.state = 'paused' AND q.kind <> 'question',
+		CASE WHEN r.state IN ('failed', 'stopped', 'interrupted') THEN r.state ELSE '' END
 	FROM tickets AS t
-	JOIN LATERAL (SELECT * FROM runs WHERE workspace_id = t.workspace_id AND ticket_id = t.id AND (ended_at IS NULL OR state = 'finished')
+	JOIN LATERAL (SELECT * FROM runs WHERE workspace_id = t.workspace_id AND ticket_id = t.id AND (ended_at IS NULL OR state = 'finished' OR t.status = 'in_progress')
 		ORDER BY number DESC LIMIT 1) AS r ON true
 	LEFT JOIN LATERAL (SELECT * FROM run_questions WHERE run_id = r.id ORDER BY number DESC LIMIT 1) AS q ON true
 `, 1)
 
 // Awaiting returns the runs that wait for this person: they started the run, may still use its agent, and
 // the ticket is still the agent's. A command or an action waits for the owner of the computer instead, whoever started the run. Once somebody gave the ticket to a person, it's among that person's own.
-// Questions come first, because their agents can't go on. Then come the results that AcceptRun would take.
-// Within both, the order is as in Mine, but the one that waits longest comes first.
+// Questions come first, because their agents can't go on. Then come the runs that ended without a result, also if
+// the person may no longer use the agent: the ticket stays in progress, and nobody works on it. The results that
+// AcceptRun would take are last. Within each, the order is as in Mine, but the one that waits longest comes first.
 func (s *Service) Awaiting(ctx context.Context, workspaceID, userID string) ([]Awaiting, error) {
 	rows, _ := s.db.Query(ctx, selectAwaiting+` AND t.agent_id = r.agent_id AND CASE WHEN r.state = 'paused' AND q.kind <> 'question'
 			THEN EXISTS (SELECT FROM computers AS c WHERE c.id = r.computer_id AND c.user_id = $2) ELSE r.starter_id = $2 END AND (
 			r.state = 'paused' AND NOT r.goes_on AND q.number IS NOT NULL AND q.decision IS NULL AND (q.until IS NULL OR q.until > now()) AND NOT EXISTS (SELECT FROM run_parts AS a WHERE a.run_id = r.id AND a.kind = 'answer' AND a.question = q.number)
+			OR r.state IN ('failed', 'stopped', 'interrupted') AND t.status = 'in_progress'
 			OR r.state = 'finished' AND t.status = 'in_review' AND r.accepted_at IS NULL AND coalesce((r.work->>'Saved')::boolean, false))
-		AND g.archived_at IS NULL AND (g.owner_id = $2 OR EXISTS (SELECT FROM agent_users AS may WHERE may.agent_id = g.id AND may.user_id = $2))
+		AND (r.state IN ('failed', 'stopped', 'interrupted') OR g.archived_at IS NULL AND (g.owner_id = $2 OR EXISTS (SELECT FROM agent_users AS may WHERE may.agent_id = g.id AND may.user_id = $2)))
 		AND NOT EXISTS (SELECT FROM channels AS c WHERE c.workspace_id = $1 AND c.id = p.home_channel_id AND c.archived_at IS NOT NULL)
-		ORDER BY r.state = 'finished', array_position(ARRAY['urgent', 'high', 'medium', 'low'], t.priority), coalesce(r.ended_at, q.asked_at), t.id`, workspaceID, userID) // CollectRows reports the error
+		ORDER BY CASE r.state WHEN 'paused' THEN 1 WHEN 'finished' THEN 3 ELSE 2 END, array_position(ARRAY['urgent', 'high', 'medium', 'low'], t.priority), coalesce(r.ended_at, q.asked_at), t.id`, workspaceID, userID) // CollectRows reports the error
 	list, err := pgx.CollectRows(rows, pgx.RowToStructByPos[Awaiting])
 	if err != nil {
 		return nil, fmt.Errorf("list the runs that wait for me: %w", err)

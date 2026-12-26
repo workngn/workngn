@@ -1230,7 +1230,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** The runs that wait for you, to answer their agent or to decide about their result */
+        /** The runs that wait for you, to answer their agent, to decide about their result or to go on after they failed */
         get: operations["listMyRuns"];
         put?: never;
         post?: never;
@@ -5053,10 +5053,15 @@ export interface components {
             ticket: components["schemas"]["Ticket"];
             /** @description The number of the run on its ticket */
             number: number;
-            /** @description What its agent asks, as plain text. Missing if it has finished */
+            /** @description What its agent asks, as plain text. Missing if it has ended */
             question?: string;
             /** @description The question is a command that needs a yes from the owner of the computer */
             command?: boolean;
+            /**
+             * @description How it ended without a result. Missing if it asks or has finished
+             * @enum {string}
+             */
+            ended?: "failed" | "stopped" | "interrupted";
             /** Format: date-time */
             since: string;
         };
@@ -10314,7 +10319,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Only runs that you started, if you may still use the agent. A command waits for the owner of the computer instead. Questions come first. Within both kinds, the most important tickets come first, and of equal ones the run that waits longest. */
+            /** @description Only runs that you started, if you may still use the agent. A command waits for the owner of the computer instead. Questions come first. Then come runs that ended without a result while their ticket is still in progress, also if you may no longer use the agent, and then results. Within each kind, the most important tickets come first, and of equal ones the run that waits longest. */
             200: {
                 headers: {
                     [name: string]: unknown;
