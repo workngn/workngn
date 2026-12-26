@@ -45,7 +45,8 @@ Somebody who has never seen the project should understand them. The [templates](
 - **"Done when" can be checked by a person.** A plan of the code belongs under "Where to begin", or nowhere.
 - **"Tested" means that somebody ran it and saw it pass.** What nobody ran stands under "Not tested".
 - **As long as needed.** A change with one point needs three or four sentences in all. For several points, a table shows what was before and what is now. Dangerous work and very large changes say what could go wrong and how to go back.
-- **The last line of a pull request** is "Closes #12", "Part of #12", or "No issue:" with the reason. If people see a change, there is a picture, or "No picture:" with the reason.
+- **The last line of a pull request** is "Closes #12", "Part of #12", or "No issue:" with the reason.
+- **Pictures.** If people see a change, the pull request shows it before and now, and an issue about something that looks wrong shows how it looks today: drag the picture into the text, and say in a sentence what is on it. Everybody can see it, for good, so show only the part that matters, with made-up people, or write "No picture:" with the reason.
 - **An issue that only looks for something** gets its findings in short form, under "What was found". If nobody has tried them, it says that they come from reading the code. What we repair gets an issue of its own, and then the first one closes. A finding about security never stands there.
 - **Labels.** An issue has one `team-…` label, and says with `bug`, `enhancement` or `documentation` what it is. Its pull request has the same ones. When an issue closes, `ready`, `in-progress` and `in-review` go away.
 - **When something changes, the text changes too.** A decision goes into the issue itself, not only into a comment.
