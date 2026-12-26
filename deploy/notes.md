@@ -4,7 +4,7 @@
 - **A server without Docker, on Linux:** the files `workngn-server-VERSION-…`, with a guide inside.
 - **Connecting your own computer:** the files `workngn-runner-VERSION-…` for macOS and Linux, with a guide inside.
 - **The desktop app for the Mac,** macOS 14 or newer: the file `Workngn-VERSION-apple…` for a Mac with an Apple chip, `Workngn-VERSION-intel…` for one with an Intel processor.
-- **The desktop app for Debian and Ubuntu,** Ubuntu 22.04, Debian 12 or newer: `Workngn_VERSION_amd64.deb` for most computers, `Workngn_VERSION_arm64.deb` for ARM. Install it with `sudo apt install ./` and the file's name.
+- **The desktop app for Debian and Ubuntu,** Ubuntu 22.04, Debian 12 or newer: `Workngn_VERSION_amd64.deb` for most computers, `Workngn_VERSION_arm64.deb` for ARM. Install it with `sudo apt install ./` and the file's name. We tried it only in containers, not on a real desktop yet. [The guide](https://workngn.ai/docs/linux-app/) has every step.
 - **Check what you downloaded** with `SHA256SUMS`: `shasum -a 256 --ignore-missing -c SHA256SUMS`. With GitHub's program `gh`, you can also check that a file was made from this project's public code: `gh attestation verify FILE --repo workngn/workngn`
 
 ## What this version can't do yet

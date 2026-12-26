@@ -12,7 +12,7 @@ order: 10
 **[Download the app](/download/) of version VERSION.** Agents can't work with the real Claude Code yet.
 :::
 
-The app works on Macs with macOS 14 or newer. On any computer, you can also open a team's workspace in a browser.
+The app works on Macs with macOS 14 or newer. There is also [an app for Debian and Ubuntu](/docs/linux-app/). On any computer, you can also open a team's workspace in a browser.
 
 ## What it does
 
