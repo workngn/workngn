@@ -61,7 +61,7 @@ type TagsProps = {
   ticket: Ticket;
   labels: TicketLabel[] | undefined;
   /** For a card or a row: only as many as there is room for, and how many more there are. */
-  short?: boolean;
+  short?: boolean | "board";
 };
 
 /** The labels of one ticket. Nothing if it has none. */
@@ -69,7 +69,12 @@ export function LabelTags({ ticket, labels = none, short }: TagsProps) {
   const own = labels.filter((one) => ticket.labelIds?.includes(one.id));
   if (own.length === 0) return null;
   const room = short
-    ? marksOnCard - Number(!!ticket.needsAttention) - Number(!!ticket.blocked)
+    ? marksOnCard -
+      Number(
+        !!ticket.needsAttention ||
+          (short === "board" && !!ticket.awaitingDecision),
+      ) -
+      Number(!!ticket.blocked)
     : own.length;
   const more = own.length - room;
   return (

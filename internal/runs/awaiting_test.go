@@ -172,3 +172,34 @@ func TestWhoHearsAboutACommand(t *testing.T) {
 	w.stop(t.Context(), w.ana, run.ID)
 	expect("after a stop", "", "")
 }
+
+func TestTicketAwaitsDecisionForOtherReaders(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	run := w.inReview()
+	check := func(when string, want bool) {
+		t.Helper()
+		ticket, err := w.tickets.Get(t.Context(), w.acme, run.TicketID, w.bo)
+		if err != nil || ticket.AwaitingDecision != want {
+			t.Errorf("%s: %v, %v", when, ticket.AwaitingDecision, err)
+		}
+	}
+	check("Bo didn't start the run", true)
+	w.exec("UPDATE tickets SET status = 'todo' WHERE id = $1", run.TicketID)
+	check("moved", false)
+	w.exec("UPDATE tickets SET status = 'in_review' WHERE id = $1", run.TicketID)
+	newer, err := w.start(run.TicketID, w.claude, w.ana)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check("sent back", false)
+	if _, err := w.stop(t.Context(), w.ana, newer.ID); err != nil {
+		t.Fatal(err)
+	}
+	check("the newer run stopped before it started", true)
+	if no := w.accept(w.bo, run, "abc"); no != "" {
+		t.Fatal(no)
+	}
+	w.exec("UPDATE tickets SET status = 'in_review' WHERE id = $1", run.TicketID)
+	check("already accepted", false)
+}

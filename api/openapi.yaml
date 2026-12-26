@@ -10927,6 +10927,9 @@ components:
         blocked:
           description: Always true. An open ticket blocks this one, maybe one that you can't see. Missing if none does
           type: boolean
+        awaitingDecision:
+          description: True while the assigned agent has a saved result waiting for a decision in review. Otherwise missing
+          type: boolean
         needsAttention:
           description: >-
             True if its agent has failed, was stopped or was interrupted, and the ticket is still in progress.

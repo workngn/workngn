@@ -839,3 +839,69 @@ test("a late yes stops nobody, and the question comes again with what changed", 
   await question.getByRole("button", { name: "Don't start agent" }).click();
   await expect(work(ana).getByRole("listitem")).toHaveCount(3);
 });
+
+test("agent labels, the menu and a long name fit a narrow board card", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const { ana, bo } = await startTeam(open);
+  const laptop = newRunner();
+  const agent = "CheckoutAccessibilityReviewer";
+  laptop.installClaude("pretend");
+  await connectComputer(ana, laptop);
+  await createAgent(ana, agent);
+  await startProject(ana);
+  await approve(laptop);
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await ana.page.getByLabel("Assignee").selectOption(agent);
+  await ana.button(`Start ${agent}`).click();
+  const status = ana.page.getByLabel("Status");
+  await expect(status).toHaveValue("in_progress");
+  await ana.button(`Stop ${agent}`).click();
+
+  await bo.page.setViewportSize({ width: 1280, height: 800 });
+  await openProject(bo);
+  await bo.page.getByRole("link", { name: "Board", exact: true }).click();
+  const card = bo.page.locator("[data-ticket]", { hasText: "Paying fails" });
+  const fits = async (words: string) => {
+    const label = card.getByText(words, { exact: true });
+    await expect(label).toBeVisible();
+    expect(await card.ariaSnapshot()).toContain(words);
+    await expect(
+      card.getByRole("button", { name: "Move PAY-1" }),
+    ).toBeVisible();
+    await expect(card.locator(".w-ticket-who")).toContainText(agent);
+    for (const width of [1280, 960]) {
+      await bo.page.setViewportSize({ width, height: 800 });
+      const overflow = await card.evaluate((item) => {
+        const box = item.getBoundingClientRect();
+        const parts = item.querySelectorAll(
+          ".w-label, .w-move-button, .w-ticket-who",
+        );
+        return [item, ...parts]
+          .filter((part) => {
+            const rect = part.getBoundingClientRect();
+            return (
+              rect.left < box.left ||
+              rect.right > box.right ||
+              part.scrollWidth > part.clientWidth
+            );
+          })
+          .map((part) => part.className);
+      });
+      expect(overflow, `${words} at ${width}px`).toEqual([]);
+    }
+  };
+  await fits("Needs attention");
+  await ana.button(`Retry with ${agent}`).click();
+  await ana.button(`Start ${agent}`).click();
+  await expect(card.getByText("Needs attention")).toHaveCount(0);
+  await expect(work(ana)).toContainText("It works on this ticket now.");
+  laptop.letAgentFinish();
+  await fits("Waits for a decision");
+  await status.selectOption("Backlog");
+  await expect(
+    bo.page.getByRole("region", { name: "Backlog", exact: true }),
+  ).toContainText("Paying fails");
+  await expect(card.getByText("Waits for a decision")).toHaveCount(0);
+});

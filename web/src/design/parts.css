@@ -167,6 +167,9 @@ a.w-button {
   font-weight: var(--w-weight-strong);
   white-space: nowrap;
 }
+.w-label > svg {
+  flex: none;
+}
 .w-label-active {
   background: var(--w-action-soft);
   color: var(--w-link);
@@ -1570,6 +1573,7 @@ a.w-mention:hover {
 .w-ticket {
   position: relative;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--w-gap-tight);
   min-width: 0;
   padding: var(--w-gap-small) var(--w-gap);
@@ -1623,6 +1627,11 @@ a.w-mention:hover {
   display: flex;
   flex-wrap: wrap;
   gap: var(--w-gap-tight);
+}
+.w-ticket-marks .w-label {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .w-ticket-foot {
   display: flex;

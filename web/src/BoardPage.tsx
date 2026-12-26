@@ -35,6 +35,7 @@ import {
   type CardState,
   ChoiceField,
   DropLine,
+  Label,
   MoveMenu,
   PersonSign,
   Priority,
@@ -445,11 +446,19 @@ function Cards(props: CardsProps) {
           )
         }
         marks={
-          (ticket.needsAttention || ticket.blocked || ticket.labelIds) && (
+          (ticket.needsAttention ||
+            ticket.awaitingDecision ||
+            ticket.blocked ||
+            ticket.labelIds) && (
             <>
               {ticket.needsAttention && needsAttention}
+              {ticket.awaitingDecision && (
+                <Label kind="needs-you" icon="needs-you">
+                  Waits for a decision
+                </Label>
+              )}
               {ticket.blocked && <Blocked />}
-              <LabelTags ticket={ticket} labels={props.labels} short />
+              <LabelTags ticket={ticket} labels={props.labels} short="board" />
             </>
           )
         }
