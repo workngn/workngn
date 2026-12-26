@@ -1,5 +1,6 @@
 import {
   type FormEvent,
+  useEffect,
   useId,
   useRef,
   useState,
@@ -23,6 +24,7 @@ import type { Upload } from "./uploads";
 import { useNaming } from "./useNaming";
 
 const noFiles: readonly Upload[] = [];
+const uploadWarning = "Your files are still uploading. Send again in a moment.";
 const never = () => () => {};
 
 const stackControls = "(max-width: 18rem)";
@@ -36,12 +38,10 @@ function watchWidth(listener: () => void) {
 
 /** What a screen reader says once all chosen files are uploaded. One that failed says so itself. */
 export function readyWords(files: readonly Pick<Upload, "name" | "state">[]) {
-  if (files.some(({ state }) => state === "uploading")) return "";
-  const ready = files.filter(({ state }) => state === "ready");
-  if (ready.length === 0) return "";
-  return ready.length === 1
-    ? `${ready[0]?.name} is ready to send.`
-    : `${ready.length} files are ready to send.`;
+  if (!files.length || files.some(({ state }) => state !== "ready")) return "";
+  return files.length === 1
+    ? `${files[0]?.name} is ready to send.`
+    : `${files.length} files are ready to send.`;
 }
 
 type Props = {
@@ -66,6 +66,10 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
     waiting,
     waiting,
   );
+  const uploading = files.some(({ state }) => state === "uploading");
+  useEffect(() => {
+    if (!uploading && problem === uploadWarning) setProblem("");
+  }, [uploading, problem]);
 
   function addFiles(more: File[]) {
     const { taken, problems } = chooseFiles(more, files.length);
@@ -102,8 +106,8 @@ export function WriteBox({ place, label, outbox, alsoLabel }: Props) {
       );
       return;
     }
-    if (files.some(({ state }) => state === "uploading")) {
-      setProblem("Your files are still uploading. Send again in a moment.");
+    if (uploading) {
+      setProblem(uploadWarning);
       return;
     }
     if (tooLong) {
