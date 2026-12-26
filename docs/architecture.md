@@ -280,9 +280,9 @@ The desktop app starts the same runner program with `--app` right after the comm
 | `status`, only for that command | `connected`, `unfinished`, `server`, `computer`, `workspace` |
 | `folderQuestion`: may agents work here? | `server`, `prefix`, `project`, `workspace`, `folder`, `instead` (the folder until now, or empty), `people` (others who can use an agent on this computer), `name` (what others see of the folder) |
 | `folders`, only for that command | `server`, `workspace`, and `list`, each with `prefix`, `project`, `folder` and `problem` (empty, or why it isn't used now). Projects without a folder are in it too, with an empty `folder`, so that the person can choose one |
-| `rules` | `prefix`, `project`, `suggested`, `left` and `rules` ([app_rules.go](../internal/runner/app_rules.go)) |
+| `rules` | `prefix`, `project`, `suggested`, `left` and `rules` ([app_rules.go](../internal/runner/app_rules.go)). If other rules count by the time of the yes, it comes again with a `text`, and with `lines` for what is new |
 | `rulesQuestion` | `lines` and `risks`. Only a yes saves the rules |
-| `limits` | `limits`, `most` and `risks` ([app_limits.go](../internal/runner/app_limits.go)) |
+| `limits` | `limits`, `most` and `risks` ([app_limits.go](../internal/runner/app_limits.go)). It comes again with a `text` in the same case |
 | `service`: who answers OpenCode | `address` and `model`, both empty if nothing is chosen ([opencode_ai.go](../internal/runner/opencode_ai.go)) |
 | `serviceQuestion` | `address` and `model` as they would be saved, `answers` (whether a program listens there right now, and missing for a company, which nobody tries) and `risks`. Only a yes saves them. After a no comes `serviceAgain` with an empty `text` |
 | `rulesAgain`, `limitsAgain`, `serviceAgain` | `text` for another try |
@@ -293,6 +293,7 @@ The desktop app starts the same runner program with `--app` right after the comm
 | `ended`, always the last line except after a successful `status` | `reason`, and `text` for people |
 
 - **To the runner:** `{"kind":"answer","yes":true}` and `{"kind":"stop"}`. An answer counts only while a question waits. Anything but `true` is a no. The app sends edited `rules` or `limits`, or a `service`, under a field of the same name. Sending valid limits saves them. After `keyQuestion`: `{"kind":"key","key":"…"}`, or an empty key if the person changed their mind. The longest key has 213 characters. The app keeps no copy and writes it into no log.
+- **A yes replaces only what was shown.** Rules and limits can change in another window at any time. So the runner compares under its lock, right before it saves. If something else counts by now, it saves nothing. The app's fields keep what the person typed, and take the new value where they had left the old one. The terminal ends with a sentence instead.
 - **What only the app can do:** `forbid`, `key --delete`, `coding-tools disconnect` and `opencode --delete` don't ask. The app asks before each. The person starts `allow` in the app's own window, and picks both the project and the folder there. A page names neither. The window shows the whole question, and says that the project's own scripts can run with the person's rights.
 - **Why it ended:** `done` (then `text` also says what didn't work, such as a server that didn't hear of it), `badFolder`, `badKey`, `noPlace` (this runner can't keep a key), `stopped`, `refused`, `codeExpired`, `notConnected`, `alreadyConnected`, `unfinished`, `alreadyOpen`, `disconnected`, `takenOver`, `unsupported` (agents can't work on this system at all, such as Windows), `wrongVersion` or `error`. After `unfinished`, `status` says which server to connect to again.
 - **If the app crashes**, the pipe closes. That counts as `stop`, so the runner still tells the server, and ends by itself.

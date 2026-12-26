@@ -483,6 +483,59 @@ test("limits are saved only from the app's own window", async () => {
   );
 });
 
+test("what changed elsewhere is shown before a second yes can replace it", async () => {
+  const most = { minutes: "240", cost: "50", day: "200" };
+  const first = { minutes: "60", cost: "10", day: "50" };
+  const limits = (now, text) => ({
+    kind: "limits",
+    limits: now,
+    most,
+    risks: ["They always count"],
+    text,
+  });
+  const done = { kind: "ended", reason: "done", text: "Done." };
+  const news = "Now they are lower.";
+  await folders("limits", {
+    rules: [
+      limits(first),
+      "hear",
+      limits({ ...first, day: "20" }, news),
+      "hear",
+      done,
+    ],
+  });
+  await until("the new list", () => lists() === 2);
+  const typed = log().filter((line) => line.includes('"kind":"limits"'));
+  assert.deepEqual(
+    typed.map((line) => JSON.parse(line).limits),
+    [
+      { ...first, minutes: "30" },
+      { ...first, minutes: "30", day: "20" },
+    ],
+  );
+  const question = {
+    kind: "rulesQuestion",
+    lines: [{ name: "Commands", value: "go vet *", risk: "A risk" }],
+    risks: ["It always counts"],
+  };
+  const lines = [{ name: "Websites", value: "none", risk: "" }];
+  await folders("rules save", {
+    rules: [
+      given,
+      "hear",
+      question,
+      "answer",
+      { ...given, suggested: false, text: news, lines },
+      "hear",
+      question,
+      "answer",
+      done,
+    ],
+  });
+  await until("the new list", () => lists() === 2);
+  assert.equal(answers().length, 2);
+});
+
 // Not in one piece, see pretend/main.go.
 const madeUp = ["sk-ant-api03", "made", "up", "0123456789"].join("-");
 /** A connected computer whose person looks at the programs, and then does with the key what the workspace's name says. */

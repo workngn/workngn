@@ -168,6 +168,10 @@
       <form id="rules" novalidate hidden>
         <h1 tabindex="-1">Rules for agents</h1>
         <p id="u-about"></p>
+        <div class="news" id="u-news" hidden>
+          <p id="u-news-text" role="alert"></p>
+          <div id="u-changed"></div>
+        </div>
         <p id="u-left"></p>
         <div class="w-field">
           <label class="w-field-label" for="u-from">Starts from</label>
@@ -233,6 +237,7 @@
       </section>
       <form id="limits" novalidate hidden>
         <h1 tabindex="-1">Limits for agents</h1>
+        <p class="news" id="l-news" role="alert" hidden></p>
         <ul id="l-risks"></ul>
         <div class="w-field">
           <label class="w-field-label" for="l-minutes">How many minutes may one run work?</label>

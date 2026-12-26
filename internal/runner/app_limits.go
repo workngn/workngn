@@ -18,6 +18,14 @@ func (l limits) typed() typedLimits {
 	return typedLimits{strconv.Itoa(l.Minutes), strconv.Itoa(l.Cost), strconv.Itoa(l.Day)}
 }
 
+// changedMeanwhile keeps what the person has typed, and takes what counts now wherever they left what was shown.
+func changedMeanwhile(shown, typed, now string) string {
+	if strings.TrimSpace(typed) == strings.TrimSpace(shown) {
+		return now
+	}
+	return typed
+}
+
 // limitsForApp sends the limits to the app until it gets possible ones back. The app shows what they mean above
 // the button that sends them, so what comes back is the person's yes.
 func (r *Runner) limitsForApp(ctx context.Context, now limits) error {
@@ -56,13 +64,17 @@ func (r *Runner) limitsForApp(ctx context.Context, now limits) error {
 			kind, message = "limitsAgain", fields{"text": problem}
 			continue
 		}
-		unlock, err := r.store.lockFolders(ctx)
+		newest, saved, err := r.changeLimits(ctx, now, chosen)
 		if err != nil {
 			return err
 		}
-		defer unlock()
-		if err := r.spending().setLimits(chosen); err != nil {
-			return err
+		if !saved {
+			shown, is := now.typed(), newest.typed()
+			now = newest // what the person agrees to replace with the next yes
+			kind, message = "limits", fields{"most": mostLimits.typed(), "risks": r.limitRisks(),
+				"limits": typedLimits{changedMeanwhile(shown.Minutes, wish.Minutes, is.Minutes), changedMeanwhile(shown.Cost, wish.Cost, is.Cost), changedMeanwhile(shown.Day, wish.Day, is.Day)},
+				"text":   fmt.Sprintf("The limits were changed in the meantime, so nothing was saved. Now they are %s. What you typed is still here. The other fields show what counts now.", now)}
+			continue
 		}
 		r.app.but = "The limits count from the next run on."
 		return nil

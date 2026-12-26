@@ -31,6 +31,8 @@ pub struct Shown {
 struct LimitsForm {
     typed: Limits,
     most: Limits,
+    /// Somebody changed them while the window was open. The runner says what counts now, and saved nothing.
+    news: String,
     problem: String,
     risks: Vec<String>,
 }
@@ -45,6 +47,9 @@ struct Form {
     /// The coding tools that need a yes of their own and that the runner can start, "openCode" or "codex".
     offers: Vec<String>,
     typed: Rules,
+    /// The same as for the limits, and below it the rules that are different now.
+    news: String,
+    changed: Vec<Line>,
     problem: String,
     lines: Vec<Line>,
     risks: Vec<String>,
@@ -192,6 +197,8 @@ fn hear_rules(app: &AppHandle, message: Message) {
                     left: message.left.iter().map(|folder| cut(folder, 1000)).collect(),
                     offers: message.offers,
                     typed: message.rules,
+                    news: cut(&message.text, 1000),
+                    changed: message.lines.iter().map(|one| Line { name: plain(&one.name), value: cut(&one.value, 20_000), risk: String::new() }).collect(),
                     ..Default::default()
                 }
             }
@@ -268,7 +275,7 @@ fn hear_limits(app: &AppHandle, message: Message) {
         match message.kind.as_str() {
             "limits" => {
                 let risks = message.risks.iter().map(|risk| cut(risk, 1000)).collect();
-                form = LimitsForm { typed: message.limits, most: message.most, risks, ..Default::default() };
+                form = LimitsForm { typed: message.limits, most: message.most, news: cut(&message.text, 1000), risks, ..Default::default() };
             }
             "limitsAgain" => form.problem = cut(&message.text, 1000),
             _ => {}
