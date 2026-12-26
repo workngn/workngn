@@ -57,6 +57,10 @@ func (s server) ListMyRuns(w http.ResponseWriter, r *http.Request, _ string) {
 			run.Question = &one.Question
 			run.Command = &one.Command
 		}
+		if one.Ended != "" {
+			ended := api.MyRunEnded(one.Ended)
+			run.Ended = &ended
+		}
 		reply.Runs = append(reply.Runs, run)
 	}
 	writeJSON(w, http.StatusOK, reply)

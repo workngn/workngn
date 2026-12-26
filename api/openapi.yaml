@@ -3305,13 +3305,14 @@ paths:
               type: string
     get:
       operationId: listMyRuns
-      summary: The runs that wait for you, to answer their agent or to decide about their result
+      summary: The runs that wait for you, to answer their agent, to decide about their result or to go on after they failed
       responses:
         "200":
           description: >
             Only runs that you started, if you may still use the agent. A command waits for the owner of the
-            computer instead. Questions come first. Within both
-            kinds, the most important tickets come first, and of equal ones the run that waits longest.
+            computer instead. Questions come first. Then come runs that ended without a result while their ticket is
+            still in progress, also if you may no longer use the agent, and then results. Within each kind, the
+            most important tickets come first, and of equal ones the run that waits longest.
           content:
             application/json:
               schema:
@@ -12575,11 +12576,15 @@ components:
           description: The number of the run on its ticket
           type: integer
         question:
-          description: What its agent asks, as plain text. Missing if it has finished
+          description: What its agent asks, as plain text. Missing if it has ended
           type: string
         command:
           description: The question is a command that needs a yes from the owner of the computer
           type: boolean
+        ended:
+          description: How it ended without a result. Missing if it asks or has finished
+          type: string
+          enum: [failed, stopped, interrupted]
         since:
           type: string
           format: date-time

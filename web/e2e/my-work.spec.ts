@@ -1,5 +1,12 @@
 import { expect } from "@playwright/test";
-import { connectComputer, createAgent, fits } from "./agentPages";
+import {
+  connectComputer,
+  createAgent,
+  fits,
+  link,
+  openAgents,
+} from "./agentPages";
+import { agentTeam, work } from "./agentRuns";
 import { startTeam, test } from "./journey";
 import { openMenu } from "./menu";
 import { main, openProject, startProject, title } from "./ticketing";
@@ -91,8 +98,8 @@ test("Ana finds what Claude finished for her under My work, until it's decided",
   await expect(ana.page.getByLabel("Status")).toHaveValue("in_progress");
 
   // While Claude works, there is nothing to decide. The result then appears by itself.
-  const work = { name: "My work" };
-  await ana.page.getByRole("link", work).click();
+  const myWork = { name: "My work" };
+  await ana.page.getByRole("link", myWork).click();
   await expect(ana.heading("Nothing is assigned to you")).toBeVisible();
   laptop.letAgentFinish();
   await expect(ana.heading("Waiting for your decision")).toBeVisible();
@@ -103,7 +110,7 @@ test("Ana finds what Claude finished for her under My work, until it's decided",
   await fits(ana);
 
   // Bo didn't start it.
-  await bo.page.getByRole("link", work).click();
+  await bo.page.getByRole("link", myWork).click();
   await expect(bo.heading("Nothing is assigned to you")).toBeVisible();
 
   // The row leads to the ticket. Once it's done, nothing waits any more.
@@ -118,8 +125,46 @@ test("Ana finds what Claude finished for her under My work, until it's decided",
   ).toBeInViewport();
   await ana.page.getByLabel("Status").selectOption("Done");
   await openMenu(ana.page);
-  await ana.page.getByRole("link", work).click();
+  await ana.page.getByRole("link", myWork).click();
   await expect(ana.heading("Nothing is assigned to you")).toBeVisible();
+});
+
+test("work that ended without a result stays under My work until Bo does something about it", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana, bo } = await agentTeam(open, laptop);
+  await openAgents(ana);
+  await link(ana, "Claude").click();
+  await ana.page.getByLabel("Share with").selectOption("Bo");
+  await ana.button("Share agent").click();
+  await expect(main(ana)).toContainText("Bo can use Claude now.");
+  await laptop.run();
+  await openProject(bo);
+  await title(bo).fill("Refund twice");
+  await bo.button("Create ticket").click();
+  await bo.page.getByLabel("Assignee").selectOption("Claude");
+  await bo.button("Start Claude").click();
+  await expect(work(bo)).toContainText("It works on this ticket now.");
+  const ticket = bo.page.url();
+  const mine = bo.page.getByRole("link", { name: "My work" });
+  await mine.click();
+  await expect(bo.heading("Nothing is assigned to you")).toBeVisible();
+
+  // Ana takes the agent away. Then nobody works on Bo's ticket, although it's still in progress.
+  await ana.button("Stop sharing with Bo").click();
+  await expect(bo.heading("Ended without a result")).toBeVisible();
+  const row = main(bo).getByRole("listitem");
+  await expect(row).toHaveText([
+    /PAY-1 Refund twice.*Claude was stopped\. Nobody works on it now\./,
+  ]);
+  await row.getByRole("link").click();
+  expect(bo.page.url()).toContain(ticket);
+  await bo.page.getByLabel("Assignee").selectOption("Bo");
+  await mine.click();
+  await expect(bo.heading("Working on now (1)")).toBeVisible();
+  await expect(bo.heading("Ended without a result")).toHaveCount(0);
 });
 
 test("forty tickets across five projects stay in order through filtering, reading and editing", async ({
