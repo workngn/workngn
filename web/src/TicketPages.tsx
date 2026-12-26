@@ -10,6 +10,7 @@ import {
 import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { type Agents, usableAgents } from "./agents";
+import { putTicket } from "./board";
 import { CannotReply } from "./CannotReply";
 import type { Channel, ChannelResult, Channels } from "./channels";
 import type { Computers } from "./computers";
@@ -23,6 +24,7 @@ import {
   EmptyState,
   Fact,
   Field,
+  Icon,
   type IconName,
   Label,
   type LabelKind,
@@ -61,7 +63,7 @@ import { LabelTags, TicketLabels, useLabels } from "./TicketLabels";
 import { TicketRuns, useAgents, useComputers } from "./TicketRuns";
 import { TicketSuggestions } from "./TicketSuggestions";
 import type { TicketEdits } from "./ticketEdits";
-import { matches, sorted } from "./ticketFilter";
+import { listRows } from "./ticketFilter";
 import type { TicketLinks } from "./ticketLinks";
 import { step, type TicketOrder } from "./ticketOrder";
 import {
@@ -190,7 +192,7 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
   const { id } = project;
   const narrow = useNarrow();
   const [place, keep] = useSavedList(props);
-  const { result, moreTickets } = useProjectTickets(
+  const { result, setResult, reload, moreTickets } = useProjectTickets(
     api,
     project,
     live,
@@ -206,10 +208,16 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
   const depth: number =
     location.state?.ticketLimit ?? place?.limit ?? ticketsAtOnce;
   const tickets = result?.ok ? result.tickets : [];
-  const shown = sorted(
-    tickets.filter((one) => matches(one, filter)),
-    filter,
-  );
+  const [open, setOpen] = useState<{ id: string; index: number }>();
+  const [notice, setNotice] = useState("");
+  const {
+    rows: shown,
+    ordered,
+    pinned,
+  } = listRows(tickets, filter, create && open);
+  useEffect(() => {
+    if (open && !pinned) setOpen(undefined);
+  }, [open, pinned]);
   // Next can reach beyond the last batch that was drawn.
   const position = place
     ? Math.max(
@@ -229,6 +237,61 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
     focusNext.current = undefined;
     list.current?.children[index]?.querySelector("a")?.focus();
   }, [limit]);
+
+  function toggle(ticket: Ticket, index: number) {
+    const closing = ticket.id === open?.id;
+    let target = index;
+    let news = "";
+    if (pinned && pinned.position !== pinned.index) {
+      const name = nameOf(project, pinned.ticket);
+      news =
+        pinned.position < 0
+          ? `${name} no longer fits the filters.`
+          : `${name} moved in the list.`;
+      if (closing) target += index + 1 < Math.min(shown.length, limit) ? 1 : -1;
+    }
+    // The same row can have another index once the fields close.
+    const row = list.current?.children[target];
+    flushSync(() => {
+      setNotice(news);
+      setOpen(
+        closing
+          ? undefined
+          : {
+              id: ticket.id,
+              index: Math.min(ordered.indexOf(ticket), limit - 1),
+            },
+      );
+    });
+    const focus = row?.querySelector(closing ? "button" : "select");
+    if (focus?.isConnected) focus.focus();
+    else focusOn(heading.current);
+  }
+
+  const show = (ticket: Ticket) =>
+    setResult((old) =>
+      old?.ok ? { ...old, tickets: putTicket(old.tickets, ticket) } : old,
+    );
+  async function save(
+    { id }: Ticket,
+    changes: TicketChanges,
+  ): Promise<TicketResult> {
+    // Nobody is asked here before an agent stops, and one that still waits would stop without a word.
+    // So if somebody has just given the ticket to an agent, only its page can change this.
+    if (changes.status !== undefined || changes.assigneeId !== undefined) {
+      const now = await api.get(id);
+      if (!now.ok) return now;
+      if (now.ticket.assignee?.kind === "agent") {
+        show(now.ticket);
+        return { ok: false, message: "An agent has this ticket now." };
+      }
+    }
+    const result = await api.change(id, changes);
+    if (result.ok) show(result.ticket);
+    else reload();
+    return result;
+  }
+
   const older: Partial<Record<Status, number>> =
     (result?.ok && result.older) || {};
   const more = filter.status
@@ -252,7 +315,10 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
         {tickets.length > 0 && (
           <TicketFilters
             filter={filter}
-            onChange={setFilter}
+            onChange={(next) => {
+              setOpen(undefined);
+              setFilter(next);
+            }}
             tickets={tickets}
             shown={shown.length}
             labels={labels}
@@ -260,6 +326,9 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
           />
         )}
       </div>
+      <span className="w-hidden-text" role="status">
+        {notice}
+      </span>
       {!result && <Loading />}
       {result && !result.ok && (
         <CantShow title="The tickets can't be shown" message={result.message} />
@@ -286,44 +355,93 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
               limit,
             })}
           >
-            {shown.slice(0, limit).map((ticket) => (
+            {shown.slice(0, limit).map((ticket, index) => (
               <li key={ticket.id}>
-                <ListRow
-                  href={addressOf(base, ticket)}
-                  link={ProjectTicketLink}
-                  end={
-                    <>
-                      {ticket.assignee && (
-                        <span className="ticket-assignee">
-                          {ticket.assignee.kind === "agent" ? (
-                            <AgentSign name={ticket.assignee.name} small />
-                          ) : (
-                            <PersonSign name={ticket.assignee.name} small />
-                          )}
-                          <span
-                            className={narrow ? "w-hidden-text" : undefined}
-                          >
-                            {ticket.assignee.name}
+                <div className="ticket-row">
+                  <ListRow
+                    href={addressOf(base, ticket)}
+                    link={ProjectTicketLink}
+                    end={
+                      <>
+                        {!ticket.assignee && (
+                          <span className="ticket-nobody">Nobody</span>
+                        )}
+                        {ticket.assignee && (
+                          <span className="ticket-assignee">
+                            {ticket.assignee.kind === "agent" ? (
+                              <AgentSign name={ticket.assignee.name} small />
+                            ) : (
+                              <PersonSign name={ticket.assignee.name} small />
+                            )}
+                            <span
+                              className={narrow ? "w-hidden-text" : undefined}
+                            >
+                              {ticket.assignee.name}
+                            </span>
                           </span>
-                        </span>
-                      )}
-                      {ticket.blocked && <Blocked />}
-                      {ticket.needsAttention && needsAttention}
-                      {ticket.priority !== "none" && (
-                        <Priority level={ticket.priority} />
-                      )}
-                      <StatusLabel status={ticket.status} />
-                    </>
-                  }
-                >
-                  <span>
-                    <span className="ticket-number">
-                      {nameOf(project, ticket)}
-                    </span>{" "}
-                    {titleOf(ticket)}{" "}
-                    <LabelTags ticket={ticket} labels={labels} short />
-                  </span>
-                </ListRow>
+                        )}
+                        {ticket.blocked && <Blocked />}
+                        {ticket.needsAttention && needsAttention}
+                        {ticket.priority !== "none" && (
+                          <Priority level={ticket.priority} />
+                        )}
+                        <StatusLabel status={ticket.status} />
+                      </>
+                    }
+                  >
+                    <span>
+                      <span className="ticket-number">
+                        {nameOf(project, ticket)}
+                      </span>{" "}
+                      {titleOf(ticket)}{" "}
+                      <LabelTags ticket={ticket} labels={labels} short />
+                    </span>
+                  </ListRow>
+                  {create && (
+                    <Button
+                      kind="quiet"
+                      aria-label={`Change ${nameOf(project, ticket)}`}
+                      aria-expanded={ticket.id === open?.id}
+                      onClick={() => toggle(ticket, index)}
+                      onKeyDown={(event) => {
+                        if (event.key === "Escape" && ticket.id === open?.id)
+                          toggle(ticket, index);
+                      }}
+                    >
+                      <Icon name="more" />
+                    </Button>
+                  )}
+                </div>
+                {create && ticket.id === open?.id && (
+                  <fieldset
+                    className="ticket-row-fields"
+                    aria-label={nameOf(project, ticket)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Escape") {
+                        event.stopPropagation();
+                        toggle(ticket, index);
+                      }
+                    }}
+                  >
+                    <TicketChoices
+                      inList
+                      ticket={ticket}
+                      send={(changes) => save(ticket, changes)}
+                      latest={{ get: () => api.get(ticket.id), show }}
+                      assignees={create.assignees}
+                      live={live}
+                      agentLink={
+                        <ProjectTicketLink
+                          className=""
+                          href={addressOf(base, ticket)}
+                        >
+                          Open {nameOf(project, ticket)} to change the status or
+                          assignee
+                        </ProjectTicketLink>
+                      }
+                    />
+                  </fieldset>
+                )}
               </li>
             ))}
           </ul>
@@ -712,7 +830,7 @@ export function OpenTicket(props: OpenProps) {
                       usableAgents(agents, rest.accountId).length <
                       agents.filter((one) => !one.archived).length
                     }
-                    members={members}
+                    assignees={members.list}
                     live={live}
                   />
                 )}

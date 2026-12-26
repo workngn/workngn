@@ -60,6 +60,7 @@ type Latest = {
 function Choice(props: {
   label: string;
   hint?: string;
+  inList?: boolean;
   value: string;
   /** What a person reads for this value. */
   word: string;
@@ -122,7 +123,12 @@ function Choice(props: {
       if (!result || result.ok) result = await props.save(wanted.value);
       if (!result.ok && !next.current && known.current === before) {
         if (result.unreachable) setRetry(wanted);
-        else setProblem(result.message);
+        else
+          setProblem(
+            props.inList
+              ? `${wanted.word} wasn't saved. ${result.message}`
+              : result.message,
+          );
       }
     }
     busy.current = false;
@@ -179,106 +185,135 @@ type ChoicesProps = {
   ticket: Ticket;
   send: Send;
   latest: Latest;
-  /** Those that this person may use. */
-  agents: Agent[];
-  /** Whether the workspace has others too. */
-  hasOtherAgents: boolean;
-  members: Members;
+  assignees: Members["list"];
   live: Live;
-  /** What the page asks before it saves one of them. */
-  question: ReactNode;
-};
+} & (
+  | { inList: true; agentLink: ReactNode }
+  | {
+      inList?: false;
+      /** Those that this person may use. */
+      agents: Agent[];
+      /** Whether the workspace has others too. */
+      hasOtherAgents: boolean;
+      /** What the page asks before it saves one of them. */
+      question: ReactNode;
+    }
+);
 
 /** Status, priority and assignee. */
 export function TicketChoices(props: ChoicesProps) {
-  const { ticket, send, latest, agents, members, live } = props;
-  const [result, , reload] = useAnswer<MemberList>(members.list, isProblem);
+  const { ticket, send, latest, assignees, live } = props;
+  const agents = props.inList ? [] : props.agents;
+  const [result, , reload] = useAnswer<MemberList>(assignees, isProblem);
   useEffect(
     () =>
       live.subscribe((news) => {
-        if (news.kind === "members" || news.kind === "reload") reload();
+        if (
+          news.kind === "members" ||
+          news.kind === "reload" ||
+          (props.inList && news.kind === "channels")
+        )
+          reload();
       }),
-    [live, reload],
+    [live, reload, props.inList],
   );
   const people = result?.ok ? result.members : [];
   const personNote = personNotes(people);
   const agentNote = agentNotes(agents);
   const { assignee } = ticket;
+  const priorityOnly = props.inList && assignee?.kind === "agent";
+  // The field that somebody was in may just have gone. The keyboard stays in this row.
+  const fields = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (priorityOnly && document.activeElement === document.body)
+      fields.current?.querySelector("select")?.focus();
+  }, [priorityOnly]);
   return (
     <>
-      <div className="ticket-choices">
+      <div className="ticket-choices" ref={fields}>
+        {!priorityOnly && (
+          <Choice
+            inList={props.inList}
+            label="Status"
+            read={(one) => one.status}
+            latest={latest}
+            value={ticket.status}
+            word={statusWords[ticket.status]}
+            save={(value) => send({ status: value as Status })}
+          >
+            {options(statusWords)}
+          </Choice>
+        )}
         <Choice
-          label="Status"
-          value={ticket.status}
-          word={statusWords[ticket.status]}
-          save={(value) => send({ status: value as Status })}
-          read={(one) => one.status}
-          latest={latest}
-        >
-          {options(statusWords)}
-        </Choice>
-        <Choice
+          inList={props.inList}
           label="Priority"
+          read={(one) => one.priority}
+          latest={latest}
           value={ticket.priority}
           word={priorityWords[ticket.priority]}
           save={(value) => send({ priority: value as Priority })}
-          read={(one) => one.priority}
-          latest={latest}
         >
           {options(priorityWords)}
         </Choice>
-        <Choice
-          label="Assignee"
-          hint={
-            [
-              agents.length > 0 &&
-                "An agent starts in Todo. Backlog keeps the ticket for later.",
-              props.hasOtherAgents &&
-                "Missing an agent? Ask its owner to share it. Agents in the menu shows who that is.",
-            ]
-              .filter(Boolean)
-              .join(" ") || undefined
-          }
-          value={assignee ? choiceOf(assignee) : ""}
-          read={(one) => (one.assignee ? choiceOf(one.assignee) : "")}
-          latest={latest}
-          word={assignee?.name ?? "Nobody"}
-          save={(value) => {
-            const [kind, id = ""] = value.split(":");
-            return send(
-              kind === "agent" ? { agentId: id } : { assigneeId: id },
-            );
-          }}
-        >
-          <option value="">Nobody</option>
-          {/* Someone who left stays assigned until somebody changes it. An agent may be someone else's. */}
-          {assignee &&
-            ![...people, ...agents].some((one) => one.id === assignee.id) && (
-              <option value={choiceOf(assignee)}>{assignee.name}</option>
+        {!priorityOnly && (
+          <Choice
+            inList={props.inList}
+            label="Assignee"
+            read={(one) => (one.assignee ? choiceOf(one.assignee) : "")}
+            latest={latest}
+            hint={
+              props.inList
+                ? "Choose an agent on the ticket's page."
+                : [
+                    agents.length > 0 &&
+                      "An agent starts in Todo. Backlog keeps the ticket for later.",
+                    props.hasOtherAgents &&
+                      "Missing an agent? Ask its owner to share it. Agents in the menu shows who that is.",
+                  ]
+                    .filter(Boolean)
+                    .join(" ") || undefined
+            }
+            value={assignee ? choiceOf(assignee) : ""}
+            word={assignee?.name ?? "Nobody"}
+            save={(value) => {
+              const [kind, id = ""] = value.split(":");
+              return send(
+                !props.inList && kind === "agent"
+                  ? { agentId: id }
+                  : { assigneeId: id },
+              );
+            }}
+          >
+            <option value="">Nobody</option>
+            {/* Someone who left stays assigned until somebody changes it. An agent may be someone else's. */}
+            {assignee &&
+              ![...people, ...agents].some((one) => one.id === assignee.id) && (
+                <option value={choiceOf(assignee)}>{assignee.name}</option>
+              )}
+            {people.map((one) => (
+              <option
+                key={one.id}
+                value={choiceOf({ kind: "person", id: one.id })}
+              >
+                {[one.name, personNote(one)].filter(Boolean).join(", ")}
+              </option>
+            ))}
+            {agents.length > 0 && (
+              <optgroup label="Agents">
+                {agents.map((one) => (
+                  <option
+                    key={one.id}
+                    value={choiceOf({ kind: "agent", id: one.id })}
+                  >
+                    {[one.name, agentNote(one)].filter(Boolean).join(", ")}
+                  </option>
+                ))}
+              </optgroup>
             )}
-          {people.map((one) => (
-            <option
-              key={one.id}
-              value={choiceOf({ kind: "person", id: one.id })}
-            >
-              {[one.name, personNote(one)].filter(Boolean).join(", ")}
-            </option>
-          ))}
-          {agents.length > 0 && (
-            <optgroup label="Agents">
-              {agents.map((one) => (
-                <option
-                  key={one.id}
-                  value={choiceOf({ kind: "agent", id: one.id })}
-                >
-                  {[one.name, agentNote(one)].filter(Boolean).join(", ")}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </Choice>
+          </Choice>
+        )}
       </div>
-      {props.question}
+      {props.inList ? priorityOnly && props.agentLink : props.question}
     </>
   );
 }
