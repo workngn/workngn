@@ -18,7 +18,7 @@ import {
 } from "./design";
 import { exampleName } from "./ExamplePage";
 import { newsOf } from "./menuFacts";
-import { focusOnTitle, skipToPage, useNewPage } from "./newPage";
+import { focusOnTitle, opensPage, skipToPage, useNewPage } from "./newPage";
 import { unreachable } from "./replies";
 import { SideLink } from "./SideLink";
 import type { Account, Session } from "./session";
@@ -124,7 +124,7 @@ export function Frame(props: Props) {
     };
   }, [menuOpen]);
   // Choosing a place closes the menu.
-  const { key: visit } = useLocation();
+  const { key: visit, pathname } = useLocation();
   const lastVisit = useRef(visit);
   useEffect(() => {
     if (lastVisit.current === visit) return;
@@ -137,7 +137,7 @@ export function Frame(props: Props) {
   // The new page starts at its title. Otherwise a screen reader says nothing about it.
   useNewPage("inside");
   const chosen = useRef(false);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: every visit can come from the menu
+  // biome-ignore lint/correctness/useExhaustiveDependencies: every visit can come from a link
   useEffect(() => {
     if (!chosen.current) return;
     chosen.current = false;
@@ -145,7 +145,19 @@ export function Frame(props: Props) {
   }, [visit]);
 
   return (
-    <div className="frame w-phone-frame">
+    // biome-ignore lint/a11y/noStaticElementInteractions: it only notes that a link was used
+    // biome-ignore lint/a11y/useKeyWithClickEvents: Enter on a link sends a click too
+    <div
+      className="frame w-phone-frame"
+      onClick={(event) => {
+        // A link that opens elsewhere, such as in a new tab, isn't prevented.
+        if (!event.defaultPrevented || !(event.target instanceof Element))
+          return;
+        const link = event.target.closest("a");
+        chosen.current =
+          opensPage(link, pathname) || menu.current?.contains(link) === true;
+      }}
+    >
       {/* biome-ignore lint/a11y/useValidAnchor: it goes to a place on this page, as the rule wants */}
       <a
         className="skip-link w-button"
@@ -168,13 +180,7 @@ export function Frame(props: Props) {
         onMenu={() => (menuOpen ? closeMenu() : setMenuOpen(true))}
         buttonRef={menuButton}
       />
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: it only notes that a link was used */}
       <header
-        onClick={(event) => {
-          // A link that opens elsewhere, such as in a new tab, isn't prevented.
-          if (event.defaultPrevented && event.target instanceof Element)
-            chosen.current = event.target.closest("a") !== null;
-        }}
         className={
           menuOpen
             ? "sidebar w-phone-menu w-phone-menu-open"
