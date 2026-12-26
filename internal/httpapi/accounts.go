@@ -495,7 +495,7 @@ func writeProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, skills.ErrInvalidInstructions):
 		reply(http.StatusBadRequest, api.InvalidRequest, "A skill needs instructions, and they can have up to 200 KB.")
 	case errors.Is(err, skills.ErrInvalidSource):
-		reply(http.StatusBadRequest, api.InvalidRequest, "The request can't be read.")
+		reply(http.StatusBadRequest, api.InvalidRequest, "Give the source of the skill in one line of up to 300 characters.")
 	case errors.Is(err, skills.ErrTooManyFiles):
 		reply(http.StatusBadRequest, api.InvalidRequest, "A skill can have up to 50 files.")
 	case errors.Is(err, skills.ErrTooLarge):
