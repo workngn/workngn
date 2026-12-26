@@ -24,6 +24,7 @@ import (
 
 	"workbench/internal/database"
 	"workbench/internal/local"
+	"workbench/internal/porttest"
 	"workbench/internal/runner/keyplaces"
 )
 
@@ -97,13 +98,10 @@ func aHome(t *testing.T) string {
 	return filepath.Join(above, "it's here")
 }
 
-// aFolder is one that already has its port. Otherwise a test could take the port of another one that has just
-// stopped its program.
+// aFolder is one that already has its port, so that every start gets the same one.
 func aFolder(t *testing.T) string {
 	t.Helper()
-	folder, free := aHome(t), listen(t)
-	free.Close()
-	port := fmt.Sprintln(free.Addr().(*net.TCPAddr).Port)
+	folder, port := aHome(t), fmt.Sprintln(porttest.Free(t))
 	if err := errors.Join(os.Mkdir(folder, 0o700), os.WriteFile(filepath.Join(folder, "port"), []byte(port), 0o600)); err != nil {
 		t.Fatal(err)
 	}
@@ -135,9 +133,7 @@ func beginWith(t *testing.T, folder string, change func(*exec.Cmd)) *started {
 		port, err = os.ReadFile(filepath.Join(folder, "port"))
 	}
 	if err != nil {
-		free := listen(t)
-		free.Close()
-		port = fmt.Append(nil, free.Addr().(*net.TCPAddr).Port)
+		port = fmt.Append(nil, porttest.Free(t))
 	}
 	s.program.Env = append(os.Environ(), localFolder+"="+folder, localPort+"="+strings.TrimSpace(string(port)), "TEST_LOCAL_POSTGRES="+postgresFolder(t), "PGPORT=1", "PGUSER=nobody")
 	s.program.Stdout, s.program.Stderr = out, out

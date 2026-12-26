@@ -203,6 +203,24 @@ func TestLocalForTheApp(t *testing.T) {
 		t.Error(line)
 	}
 
+	// Somebody quits while Postgres is asked for its version. That ends the question by force, which is no fault.
+	asks := filepath.Join(slow, "bin", "postgres")
+	if err := errors.Join(os.Remove(asks), os.WriteFile(asks, []byte("#!/bin/sh\ntouch \"$0-began\"\nexec sleep 600\n"), 0o700)); err != nil {
+		t.Fatal(err)
+	}
+	asked := beginApp(t, folder, "TEST_LOCAL_POSTGRES="+slow)
+	asked.next("starting")
+	for until := time.Now().Add(20 * time.Second); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
+		if _, err := os.Stat(asks + "-began"); err == nil {
+			break
+		}
+	}
+	asked.send(`{"kind":"stop"}`)
+	asked.next("stopping")
+	if line := asked.next("ended"); line["reason"] != "stopped" {
+		t.Error(line)
+	}
+
 	// Somebody quits while it still starts.
 	early := beginApp(t, folder)
 	early.next("starting")
