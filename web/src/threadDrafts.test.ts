@@ -80,6 +80,35 @@ test("a title that somebody typed stays, also after a failure", async () => {
   expect(drafts.ticket("1")?.title).toBe("Mine");
 });
 
+test("what somebody chose before stays, and the draft fills in the rest", async () => {
+  const { drafts, answer } = setup();
+  const chosen = { ...start, assigneeId: "cem", labelIds: ["pay"] };
+  drafts.ask(
+    thread,
+    { ...chosen, priority: "urgent" },
+    openAI,
+    "2 messages",
+    [],
+  );
+  await answer({ ok: true, draft });
+  // The draft holds them now, and not the ticket beside it.
+  expect(drafts.ticket("1")?.priority).toBeUndefined();
+  expect(drafts.ticket("1")?.labelIds).toBeUndefined();
+  expect(drafts.ticket("1")).toMatchObject({
+    assigneeId: "cem",
+    title: "Fix the crash",
+    drafted: { priority: "urgent", labelIds: ["pay"] },
+  });
+
+  const nothing = setup();
+  const none = { ...start, priority: "none" as const, labelIds: [] };
+  nothing.drafts.ask(thread, none, openAI, "2 messages", []);
+  await nothing.answer({ ok: true, draft });
+  expect(nothing.drafts.ticket("1")).toMatchObject({
+    drafted: { priority: "high", labelIds: ["bug"] },
+  });
+});
+
 test("a draft says that its thread changed, and stays as it is", async () => {
   const message = (id: string, more: Partial<Message> = {}): Message => ({
     id,
@@ -139,22 +168,9 @@ test("a draft says that its thread changed, and stays as it is", async () => {
   expect(offline.drafts.warning("1")).toMatch(/may have changed/);
 });
 
-test("a new AI draft starts unassigned with only its suggested priority and labels", async () => {
+test("a draft suggests nobody, so without a choice the ticket stays unassigned", async () => {
   const { drafts, answer } = setup();
-  drafts.ask(
-    thread,
-    { ...start, assigneeId: "bo", priority: "low", labelIds: ["old"] },
-    openAI,
-    "2 messages",
-    [],
-  );
+  drafts.ask(thread, start, openAI, "2 messages", []);
   await answer({ ok: true, draft });
-  const ticket = drafts.ticket("1");
-  expect(ticket?.assigneeId).toBeUndefined();
-  expect(ticket?.priority).toBeUndefined();
-  expect(ticket?.labelIds).toBeUndefined();
-  expect(ticket?.drafted).toMatchObject({
-    priority: "high",
-    labelIds: ["bug"],
-  });
+  expect(drafts.ticket("1")?.assigneeId).toBeUndefined();
 });

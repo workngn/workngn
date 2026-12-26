@@ -124,10 +124,33 @@ test("a draft that fails says why, and one that nobody wants goes away", async (
   fake.refuse(0);
   await button("Draft with AI").click(); // the yes still counts
   await expect(panel.getByLabel("Title")).toHaveValue("Old cards fail");
+  // One wrong click doesn't lose what is paid and changed. Escape closes only the question.
+  await panel.getByLabel("Description").fill("I changed this");
+  await button("Discard draft").click();
+  await expect(button("Keep draft")).toBeFocused();
+  await ana.page.keyboard.press("Escape");
+  await expect(button("Discard draft")).toBeFocused();
+  await expect(panel.getByLabel("Description")).toHaveValue("I changed this");
+  await ana.page.reload();
+  await button("Open ticket draft").click();
+  await expect(panel).toContainText("This page was loaded again");
+  await expect(panel.getByLabel("Description")).toHaveValue("I changed this");
+  await button("Discard draft").click();
   await button("Discard draft").click();
   await expect(panel.getByLabel("Title")).toHaveCount(0);
   await expect(button("Draft with AI")).toBeVisible();
   await button("Create ticket").click();
   await expect(panel.getByLabel("Title")).toHaveValue("Paying fails");
   await expect(panel.getByLabel("Description")).toHaveCount(0);
+
+  // What she chooses herself stays, also when the AI suggests something else.
+  const more = panel.locator("form summary").filter({ hasText: /^More/ });
+  await more.click();
+  await panel.getByLabel("Assignee").selectOption({ label: "Bo" });
+  await panel.getByLabel("Priority").selectOption("urgent");
+  await button("Cancel").click();
+  await button("Draft with AI").click();
+  await button("Send thread").click();
+  await expect(panel.getByLabel("Title")).toHaveValue("Old cards fail");
+  await expect(more).toContainText("Bo, Urgent");
 });
