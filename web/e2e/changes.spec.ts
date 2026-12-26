@@ -29,7 +29,7 @@ const files = [
   file(3, "words.txt", { added: 1500, removed: 0, kind: "added" }),
 ];
 const login = [
-  " func find() {",
+  " func find(ctx context.Context, name string, options ...Option) (string, error) {",
   '-	return "a"',
   '+	return "<b>b</b>\u202e" // [hidden]',
   " }",
@@ -121,6 +121,13 @@ test("Bo reads what an agent changed, on a wide and a narrow window", async ({
   await bo.page.setViewportSize({ width: 375, height: 800 });
   await expect(bo.button("Side by side")).toHaveCount(0);
   await expect(lines.getByRole("row")).toHaveCount(6);
+  await fits(bo);
+  // There, a long line keeps its shape. With large text or in a very small window it wraps.
+  const hidden = () =>
+    lines.locator("..").evaluate((box) => box.scrollWidth - box.clientWidth);
+  expect(await hidden()).toBeGreaterThan(100);
+  await bo.page.setViewportSize({ width: 320, height: 800 });
+  await expect.poll(hidden).toBe(0);
   await fits(bo);
 
   await main(bo).getByRole("link", { name: "PAY-1 Paying fails" }).click();

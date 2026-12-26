@@ -145,6 +145,13 @@
   background: var(--w-code);
   tab-size: 4;
 }
+/* With large text or in a very small window, long lines wrap. */
+@media (max-width: 20rem) {
+  .projects .ticket-text .code {
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+  }
+}
 .projects .ticket-text :is(.code-label, .quiet) {
   color: var(--w-quiet);
   font-size: var(--w-size-small);
@@ -216,4 +223,19 @@
   top: auto;
   bottom: 100%;
   max-height: min(18rem, 40dvh);
+}
+
+/* In a low window or with large text, its name and the box to write in would leave no room for the messages. */
+@media (max-height: 25rem) {
+  .ticket > .ticket-thread.w-panel {
+    height: auto;
+    max-height: none;
+  }
+  .ticket-thread > .w-panel-body {
+    flex: none;
+    max-height: 90vh; /* so that the page around it stays in reach */
+  }
+  .ticket-thread .below {
+    position: relative;
+  }
 }
