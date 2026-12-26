@@ -14,7 +14,7 @@ import (
 // start all tests again.
 func TestMain(m *testing.M) {
 	if len(os.Args) == 2 && os.Args[1] == runner.HelperCommand {
-		os.Exit(runner.Helper())
+		main() // as in the real program, also what it does before
 	}
 	os.Exit(m.Run())
 }
