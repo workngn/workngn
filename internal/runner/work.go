@@ -701,6 +701,9 @@ func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx conte
 			if err == nil {
 				err = ctx.Err() // stopped just now
 			}
+			if err == nil { // disconnected just now, because all of this can take minutes
+				err = r.mayUse(codingOf(run))
+			}
 			if err == nil { // before the start, so that a crash can't hide that the session went on
 				err = desk.copies.Remember(ctx, copy.Name, copies.Session{ID: number, Spent: -1, Tool: string(coding.Name())})
 			}

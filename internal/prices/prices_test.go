@@ -31,6 +31,12 @@ func TestPricesFromTheList(t *testing.T) {
 		}
 	}
 	for company, models := range prices {
+		least, most := Span(company, newYear)
+		for model := range models {
+			if price, _ := Listed(company, model, newYear); min(price.Input, least.Input) != least.Input || max(price.Input, most.Input) != most.Input || price.Output < least.Output || price.Output > most.Output {
+				t.Errorf("%s %s: %v isn't between %v and %v", company, model, price, least, most)
+			}
+		}
 		for model, price := range models {
 			if model == "" || price.Input <= 0 || price.Output < price.Input || price.Output > Most {
 				t.Errorf("%s %s: %v", company, model, price)

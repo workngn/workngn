@@ -160,6 +160,13 @@ func TestNoAnswer(t *testing.T) {
 	allowAnswers(a.session, false)
 	refused("switched off", answerID(4), question)
 	allowAnswers(a.session, true)
+	if err := a.runner.DisconnectCodingTool(t.Context(), "claude"); err != nil {
+		t.Fatal(err)
+	}
+	refused("Claude Code isn't connected", answerID(5), question)
+	if err := os.Remove(a.runner.connectedPath()); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := a.rules(true, "-", "-", "-", "-", "-", "", "", "yes"); err != nil {
 		t.Fatal(err)
 	}
@@ -168,6 +175,33 @@ func TestNoAnswer(t *testing.T) {
 		t.Fatal(err)
 	}
 	refused("the folder has moved", answerID(3), question)
+}
+
+// Copying the files can take a while, and the owner may disconnect the tool meanwhile.
+func TestNoAnswerAfterDisconnectingDuringTheCopy(t *testing.T) {
+	a, _, _ := canAnswer(t)
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// This Git disconnects everything right before it writes the files, and then works as always.
+	folder, reached := t.TempDir(), filepath.Join(t.TempDir(), "reached")
+	script := fmt.Sprintf("#!/bin/sh\ncase \" $* \" in *\" checkout-index \"*) echo '{\"tools\":[]}' > '%s'; : > '%s';; esac\nexec '%s' \"$@\"\n", a.runner.connectedPath(), reached, git)
+	if err := os.WriteFile(filepath.Join(folder, "git"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", folder+string(os.PathListSeparator)+os.Getenv("PATH"))
+	got, err := a.ask(t.Context(), answerID(6), question)
+	if no, ok := errors.AsType[noAnswer](err); !ok || no.reason != "off" || !strings.Contains(err.Error(), "hasn't connected Claude Code") || got.Text != "" || !got.Known {
+		t.Errorf("%+v, %v", got, err)
+	}
+	if _, err := os.Stat(reached); err != nil {
+		t.Error("the files were never copied, so this tested nothing")
+	}
+	if a.counted() != 0 {
+		t.Errorf("counted %v", a.counted())
+	}
+	a.clean()
 }
 
 // While the agent looks, somebody can stop it, or take the approval of the folder back.

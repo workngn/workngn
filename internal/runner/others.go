@@ -24,7 +24,7 @@ func (r *Runner) otherPrograms(found api.RunnerTools) (all []otherProgram) {
 	for _, one := range found.Tools {
 		missing[one.Tool] = one.State == api.ToolMissing
 		if one.Tool != api.ToolClaude && one.State == api.ToolFound {
-			name := codingNames[one.Tool]
+			name := titleOf(one.Tool)
 			text := "Found " + name + ", but agents in Workngn can't use it yet."
 			if one.Tool == api.ToolOpenCode && r.openCodeOn {
 				text = "Found OpenCode. Choose an AI service for it: " + ProgramName() + " opencode <address> <model>"
@@ -58,8 +58,6 @@ func (r *Runner) otherPrograms(found api.RunnerTools) (all []otherProgram) {
 	}
 	return all
 }
-
-var codingNames = map[api.CodingTool]string{api.ToolCodex: "Codex", api.ToolOpenCode: "OpenCode"}
 
 func (r *Runner) hasApp(name string) bool {
 	for _, folder := range r.apps {

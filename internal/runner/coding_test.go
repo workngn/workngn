@@ -47,6 +47,12 @@ func codexProject(t *testing.T) (w *session, git func(args ...string) string) {
 	if err := w.allow("APP", project, "yes"); err != nil {
 		t.Fatal(err)
 	}
+	if err := w.runner.changeConnected(t.Context(), func(now *connectedTools) error {
+		now.Tools = append(now.Tools, api.ToolCodex)
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
 	return w, git
 }
 

@@ -267,7 +267,7 @@ Each person uses their own key from Anthropic. The code is in [key.go](../intern
 
 ## How the desktop app talks to the runner
 
-The desktop app starts the same runner program with `--app` right after the command. The runner accepts `connect <address>`, `run`, `status`, `allow <prefix> <folder>`, `folders`, `forbid <prefix>`, `rules <prefix>` for a project, `rules` for the computer's limits, `check`, `key` or `key --delete`, and `opencode` or `opencode --delete` if it can start OpenCode. Then the runner writes messages instead of sentences, one JSON object on each line, and reads the answers in the same way. The code is in [app.go](../internal/runner/app.go).
+The desktop app starts the same runner program with `--app` right after the command. The runner accepts `connect <address>`, `run`, `status`, `allow <prefix> <folder>`, `folders`, `forbid <prefix>`, `rules <prefix>` for a project, `rules` for the computer's limits, `check`, `coding-tools` with nothing, `connect [name]` or `disconnect <name>` after it, `key` or `key --delete`, and `opencode` or `opencode --delete` if it can start OpenCode. Then the runner writes messages instead of sentences, one JSON object on each line, and reads the answers in the same way. The code is in [app.go](../internal/runner/app.go).
 
 | From the runner | Fields |
 |---|---|
@@ -286,11 +286,13 @@ The desktop app starts the same runner program with `--app` right after the comm
 | `serviceQuestion` | `address` and `model` as they would be saved, `answers` (whether a program listens there right now, and missing for a company, which nobody tries) and `risks`. Only a yes saves them. After a no comes `serviceAgain` with an empty `text` |
 | `rulesAgain`, `limitsAgain`, `serviceAgain` | `text` for another try |
 | `tools`, only for `check`, which also works before connecting | `git` (`ready`, `missing`, `tooOld` or `unknown`), `gitVersion` (only if it is too old), `claude` (also `tooOld`, `needsPackages`, `found` or `unsupported`), `version` of Claude Code (or empty), `key` (`there`, `missing`, `unknown` or `unsupported`), `text`: what to do (or empty), and `others`: a `name` and a `text` for each other AI program that was found. A runner that can start OpenCode adds `openCode` with `state` (`none`, `chosen`, `noKey` or `unreadable`), `address` and `model`. Without it, the app shows nothing about OpenCode. A word that the app doesn't know counts as `unknown` |
+| `codingTools`, only for `coding-tools` | `list`, each with `tool`, `name`, `state`, `version`, `connected` and `problem` (why agents can't use it now, or empty), and `others` as in `tools` |
+| `codingToolQuestion`: may agents use this one? | `tool`, `name`, `version`, `risks` and `problem`. "Connect all" sends one after the other, each after the answer to the one before |
 | `keyQuestion`: the person's API key | `saved` (whether there is one, as `key` above), and `text`, which the window must show |
 | `ended`, always the last line except after a successful `status` | `reason`, and `text` for people |
 
 - **To the runner:** `{"kind":"answer","yes":true}` and `{"kind":"stop"}`. An answer counts only while a question waits. Anything but `true` is a no. The app sends edited `rules` or `limits`, or a `service`, under a field of the same name. Sending valid limits saves them. After `keyQuestion`: `{"kind":"key","key":"…"}`, or an empty key if the person changed their mind. The longest key has 213 characters. The app keeps no copy and writes it into no log.
-- **What only the app can do:** `forbid`, `key --delete` and `opencode --delete` don't ask. The app asks before each. The person starts `allow` in the app's own window, and picks both the project and the folder there. A page names neither. The window shows the whole question, and says that the project's own scripts can run with the person's rights.
+- **What only the app can do:** `forbid`, `key --delete`, `coding-tools disconnect` and `opencode --delete` don't ask. The app asks before each. The person starts `allow` in the app's own window, and picks both the project and the folder there. A page names neither. The window shows the whole question, and says that the project's own scripts can run with the person's rights.
 - **Why it ended:** `done` (then `text` also says what didn't work, such as a server that didn't hear of it), `badFolder`, `badKey`, `noPlace` (this runner can't keep a key), `stopped`, `refused`, `codeExpired`, `notConnected`, `alreadyConnected`, `unfinished`, `alreadyOpen`, `disconnected`, `takenOver`, `unsupported` (agents can't work on this system at all, such as Windows), `wrongVersion` or `error`. After `unfinished`, `status` says which server to connect to again.
 - **If the app crashes**, the pipe closes. That counts as `stop`, so the runner still tells the server, and ends by itself.
 - **The app is only a window.** The runner makes and keeps the computer's key, and no message from it contains any key.
@@ -487,6 +489,17 @@ An agent has a model and a thinking level. Empty means the coding tool's own cho
 - **For one run,** the question before the start shows both, and the person can change them. A full name is only there if it's the agent's, because its owner typed it. The run keeps what was said yes to, also after a pause.
 - **Never silently another model:** the runner compares what Claude Code says at the start and with each message. If it's another model than the chosen one, the run ends and says so. Claude Code's two settings for switching by itself are off as well.
 - **What only a real run can show:** how the real Claude Code names its model, and what it does with a level that a model doesn't have.
+
+## Which coding tools a computer has connected
+
+Each coding tool means another company that reads the project, another key and other prices. So the owner of a computer connects each one there, with a question of its own: `workbench-runner coding-tools connect`. The code is in [coding_tools.go](../internal/runner/coding_tools.go).
+
+- **Only on the computer:** the choice is in `coding-tools.json` in the runner's folder, for all projects. The server doesn't hear of it yet.
+- **Without a choice, only Claude Code is connected,** as on every computer from before. If the file can't be read, no agent starts.
+- **The runner looks before each start:** when it gets a run, also one that goes on after an answer, and again right before the tool starts, because preparing a copy can take minutes. An answer in a channel needs Claude Code to be connected. A run that isn't allowed ends with the reason.
+- **Connecting opens no project.** Codex and OpenCode still need a yes in the rules of each one.
+- **Disconnecting** stops new starts. A run that already works goes on, and a key stays saved.
+- **A connected tool stays connected** if its program is gone or too old. The list says what is wrong, and nothing switches to another tool.
 
 ## Codex as the second coding tool
 

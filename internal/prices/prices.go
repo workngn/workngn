@@ -144,6 +144,19 @@ var laterPrices = []struct {
 	{Google, "gemini-3.6-flash", time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), Price{1500, 7500}},
 }
 
+// Span returns the lowest and the highest prices of a company in our list at one moment. They can be of different models.
+func Span(company Company, at time.Time) (least, most Price) {
+	for model := range prices[company] {
+		price, _ := Listed(company, model, at)
+		if least == (Price{}) {
+			least = price
+		}
+		least = Price{min(least.Input, price.Input), min(least.Output, price.Output)}
+		most = Price{max(most.Input, price.Input), max(most.Output, price.Output)}
+	}
+	return least, most
+}
+
 // Listed returns the price from our list at one moment, and whether we know one.
 func Listed(company Company, model string, at time.Time) (Price, bool) {
 	price, known := prices[company][model]

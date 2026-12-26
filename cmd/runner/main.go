@@ -45,6 +45,12 @@ const usageFormat = `usage: %s <command>
                      With --change, choose it
   rules              show how long agents may work on this computer, and what they
                      may cost. With --change, choose it
+  coding-tools       list the AI programs on this computer that agents can work with,
+                     and which are connected
+  coding-tools connect [name]
+                     let agents use one, or all one after the other. It asks for each
+  coding-tools disconnect <name>
+                     take that back. An API key stays saved
   tools              list the programs that your agents can use as tools
   tools add <name> <program> [arguments]
                      add one, or allow it again after a change. It shows everything
@@ -133,6 +139,8 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		return wrongUse("allow needs a project, such as APP, and its folder\n")
 	} else if command == "copies" && len(args) > 0 && (forApp || len(args) != 2 || args[0] != "--remove") {
 		return wrongUse("after copies comes nothing, or --remove and the name of a copy\n")
+	} else if command == "coding-tools" && !goodCodingTools(args) {
+		return wrongUse("after coding-tools comes nothing, connect, or disconnect with a name\n")
 	} else if command == "tools" && !goodTools(args) {
 		return wrongUse("after tools comes nothing, or add, show, set or remove with what is listed below\n")
 	} else if command == "opencode" && tool.OpenCodeIsOn() && len(args) > 0 && args[0] == "key" && !goodOpenCodeKey(args) {
@@ -194,6 +202,16 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 				do = func(r *runner.Runner) error { return r.RemoveTool(ctx, args[1]) }
 			}
 		}
+	case "coding-tools":
+		do = func(r *runner.Runner) error { return r.CodingTools(ctx) }
+		if len(args) > 0 {
+			switch args[0] {
+			case "connect":
+				do = func(r *runner.Runner) error { return r.ConnectCodingTools(ctx, args[1:]...) }
+			case "disconnect":
+				do = func(r *runner.Runner) error { return r.DisconnectCodingTool(ctx, args[1]) }
+			}
+		}
 	case "copies":
 		do = (*runner.Runner).Copies
 		if len(args) > 0 {
@@ -251,6 +269,14 @@ func goodOpenCode(args []string) bool {
 // goodOpenCodeKey keeps everything else out of the command, because it could be a key.
 func goodOpenCodeKey(args []string) bool {
 	return len(args) == 2 && slices.Contains([]string{string(prices.OpenAI), string(prices.Google), "--delete"}, args[1])
+}
+
+// goodCodingTools says if the words after coding-tools make sense.
+func goodCodingTools(args []string) bool {
+	if len(args) == 0 || args[0] == "connect" {
+		return len(args) <= 2
+	}
+	return len(args) == 2 && args[0] == "disconnect"
 }
 
 // goodTools says if the words after tools make sense. What a program gets as arguments is not ours to judge here.
