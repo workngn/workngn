@@ -12,6 +12,7 @@ import {
   Owner,
   useAgents,
 } from "./AgentsPage";
+import { AgentTakeOut } from "./AgentTakeOut";
 import { AgentTools } from "./AgentTools";
 import { AgentUsers } from "./AgentUsers";
 import { AgentWorkspace } from "./AgentWorkspace";
@@ -128,6 +129,13 @@ export function AgentPage(props: AgentProps) {
                 setShared("");
               }}
               onChanged={changed}
+            />
+          )}
+          {agent.ownerId === accountId && (
+            <AgentTakeOut
+              key={`take out ${agent.id}`}
+              agent={agent}
+              api={api}
             />
           )}
           <AgentFolders

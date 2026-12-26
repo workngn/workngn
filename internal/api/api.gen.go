@@ -130,8 +130,9 @@ func (e AgentRunState) Valid() bool {
 
 // Defines values for AgentTextPartGone.
 const (
-	AgentTextPartGoneChanged AgentTextPartGone = "changed"
-	AgentTextPartGoneDeleted AgentTextPartGone = "deleted"
+	AgentTextPartGoneChanged  AgentTextPartGone = "changed"
+	AgentTextPartGoneDeleted  AgentTextPartGone = "deleted"
+	AgentTextPartGoneTakenOut AgentTextPartGone = "taken_out"
 )
 
 // Valid indicates whether the value is a known member of the AgentTextPartGone enum.
@@ -140,6 +141,8 @@ func (e AgentTextPartGone) Valid() bool {
 	case AgentTextPartGoneChanged:
 		return true
 	case AgentTextPartGoneDeleted:
+		return true
+	case AgentTextPartGoneTakenOut:
 		return true
 	default:
 		return false
@@ -2228,8 +2231,14 @@ type AgentTextPart struct {
 	// File The file of a comment on a line, with the next three. Or the name of the project's file
 	File *string `json:"file,omitempty"`
 
-	// Gone What happened to the original later, so that the text is empty here. Missing if nothing did
+	// Gone Why the text is empty here. The original was changed or deleted later, or the agent's owner took its instructions out of its earlier runs. Missing if nothing happened
 	Gone *AgentTextPartGone `json:"gone,omitempty"`
+
+	// GoneAt When they did
+	GoneAt *time.Time `json:"goneAt,omitempty"`
+
+	// GoneBy Who took the instructions out, by their name at that time
+	GoneBy *string `json:"goneBy,omitempty"`
 
 	// Kind The instructions are the agent's own, from its owner. "sent" is a message that it got while its run was open, "linked" is another ticket that everyone here can see, and "project" is the project's own file with rules, which its computer read
 	Kind AgentTextPartKind `json:"kind"`
@@ -2246,7 +2255,7 @@ type AgentTextPart struct {
 	Ticket *string `json:"ticket,omitempty"`
 }
 
-// AgentTextPartGone What happened to the original later, so that the text is empty here. Missing if nothing did
+// AgentTextPartGone Why the text is empty here. The original was changed or deleted later, or the agent's owner took its instructions out of its earlier runs. Missing if nothing happened
 type AgentTextPartGone string
 
 // AgentTextPartKind The instructions are the agent's own, from its owner. "sent" is a message that it got while its run was open, "linked" is another ticket that everyone here can see, and "project" is the project's own file with rules, which its computer read
@@ -5624,6 +5633,9 @@ type ServerInterface interface {
 	// ArchiveAgent Archive your agent. It keeps its name
 	// (PUT /api/v1/workspaces/{workspaceId}/agents/{agentId}/archive)
 	ArchiveAgent(w http.ResponseWriter, r *http.Request, workspaceId string, agentId string)
+	// TakeInstructionsOut Delete your agent's instructions from all its earlier runs, for example because of a password. The agent keeps those of today
+	// (DELETE /api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions)
+	TakeInstructionsOut(w http.ResponseWriter, r *http.Request, workspaceId string, agentId string)
 	// ListAgentSecrets What your agent may use at which website, sorted by name. Nobody can read a secret itself
 	// (GET /api/v1/workspaces/{workspaceId}/agents/{agentId}/secrets)
 	ListAgentSecrets(w http.ResponseWriter, r *http.Request, workspaceId string, agentId string)
@@ -6939,6 +6951,33 @@ func (siw *ServerInterfaceWrapper) ArchiveAgent(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ArchiveAgent(w, r, workspaceId, agentId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// TakeInstructionsOut operation middleware
+func (siw *ServerInterfaceWrapper) TakeInstructionsOut(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceId string
+
+	workspaceId = r.PathValue("workspaceId")
+
+	// ------------- Path parameter "agentId" -------------
+	var agentId string
+
+	agentId = r.PathValue("agentId")
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.TakeInstructionsOut(w, r, workspaceId, agentId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11298,6 +11337,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/secrets", wrapper.AddAgentSecret)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/secrets/{secretName}", wrapper.DeleteAgentSecret)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/secrets/{secretName}", wrapper.ReplaceAgentSecret)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions", wrapper.TakeInstructionsOut)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/archive", wrapper.RestoreAgent)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/archive", wrapper.ArchiveAgent)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/workspaces/{workspaceId}/agents/{agentId}/users/{personId}", wrapper.UnshareAgent)

@@ -310,6 +310,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - The ticket shows exactly what was sent.
 - What is written or edited after the person was asked to start isn't sent, unless someone steers the agent. If the title or description changed while the run waits, it doesn't start. To use the new text, stop the run and move the ticket to Todo again. The same is true if the agent moved to another computer.
 - If the original of a text is changed or deleted later, it isn't shown in "What the agent received" any more, because it could be a password. The page says that something was there, and whether it was changed or deleted.
+- Changing an agent's instructions leaves the copies in earlier runs as they were. The agent's owner can delete those copies from all earlier runs in one step, also of an archived agent, for example because of a password. Each run then says who did it and when, and shows everything else as before. It isn't possible while a run of the agent waits, works or needs someone. What the AI service and the agent's computer already got can't be taken back. What the agent wrote itself, such as its log or its summary, and backups can still repeat it.
 
 **Limits (F4.9, F4.13)**
 - By default, an agent can read and change files in its working copy and run the commands the owner has allowed. Anything else needs approval or is refused.

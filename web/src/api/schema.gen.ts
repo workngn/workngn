@@ -2044,6 +2044,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspaceId}/agents/{agentId}/earlier-instructions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete your agent's instructions from all its earlier runs, for example because of a password. The agent keeps those of today */
+        delete: operations["takeInstructionsOut"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspaceId}/agents/{agentId}/archive": {
         parameters: {
             query?: never;
@@ -3914,10 +3934,17 @@ export interface components {
             sentAt?: string;
             text: string;
             /**
-             * @description What happened to the original later, so that the text is empty here. Missing if nothing did
+             * @description Why the text is empty here. The original was changed or deleted later, or the agent's owner took its instructions out of its earlier runs. Missing if nothing happened
              * @enum {string}
              */
-            gone?: "changed" | "deleted";
+            gone?: "changed" | "deleted" | "taken_out";
+            /** @description Who took the instructions out, by their name at that time */
+            goneBy?: string;
+            /**
+             * Format: date-time
+             * @description When they did
+             */
+            goneAt?: string;
             /** @description The file of a comment on a line, with the next three. Or the name of the project's file */
             file?: string;
             /** @enum {string} */
@@ -12323,6 +12350,63 @@ export interface operations {
             };
             /** @description There is no such agent or secret, you don't belong to the workspace, or this server keeps no secrets for agents */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    takeInstructionsOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description They are deleted, and don't come back. Each run says who did it and when */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Nobody is signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description It is someone else's agent */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description There is no such agent, or you don't belong to the workspace */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description A run of this agent waits, works or needs someone (`agent_busy`) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

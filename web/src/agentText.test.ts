@@ -74,3 +74,25 @@ test("a linked ticket and the project's file say what they are", () => {
   expect(view()).not.toContain("At the start");
   expect(view(true)).toContain("At the start");
 });
+
+test("instructions that the owner took out say who did it and when", () => {
+  const page = renderToStaticMarkup(
+    createElement(AgentTextView, {
+      text: {
+        leftOut: 0,
+        parts: [
+          {
+            kind: "instructions",
+            text: "",
+            gone: "taken_out",
+            goneBy: "Bo",
+            goneAt: "2026-12-20T12:00:00Z",
+          },
+          { kind: "title", text: "Paying fails" },
+        ],
+      },
+    }),
+  );
+  expect(page).toMatch(/Bo took this text out of earlier runs on .*2026/);
+  expect(page).toContain("Paying fails");
+});
