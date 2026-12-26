@@ -197,7 +197,9 @@ test("Ana uses threads with the keyboard, and her channel stays still", async ({
   await expect(threads.panel).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(threads.panel).toHaveCount(0);
-  await expect(message).toBeFocused();
+  await expect(
+    message.getByRole("link", { name: "Reply", exact: true }),
+  ).toBeFocused();
   await expect(page).toHaveURL(channelAddress);
   expect(Math.abs((await y()) - start), "pixels it moved").toBeLessThan(3);
 

@@ -120,7 +120,8 @@ export function MessageList(props: Props) {
             <Fragment key={message.id}>
               {first && <li className="day">{today}</li>}
               {message.id === line && (
-                <li className="new-line">
+                // biome-ignore lint/a11y/noNoninteractiveTabindex: let readers start at the line with Tab
+                <li className="new-line" tabIndex={0} ref={followLine}>
                   <NewLine />
                 </li>
               )}
@@ -185,6 +186,15 @@ export function MessageList(props: Props) {
       />
     </LargePicture>
   );
+}
+
+/** When the line moves, stay with the message we were about to read. */
+function followLine(line: HTMLLIElement | null) {
+  const next = line?.nextElementSibling;
+  const list = line?.parentElement;
+  return onFocusLost(line, () => {
+    focusOn(next instanceof HTMLElement && next.isConnected ? next : list);
+  });
 }
 
 /** The message that the line is above. It may be a later one, if the first new one was deleted. */

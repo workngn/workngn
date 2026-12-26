@@ -21,7 +21,7 @@ import { type GoTo, useGoTo } from "./useGoTo";
 import { useHeld } from "./useHeld";
 import { type Source, useMessages } from "./useMessages";
 import { useReading } from "./useReading";
-import { StillView, useScrolling } from "./useScrolling";
+import { readByKeyboard, StillView, useScrolling } from "./useScrolling";
 
 type Props = {
   channelId: string;
@@ -117,7 +117,21 @@ export function ChannelMessages(props: Props) {
         marks={marks}
         cards={cards}
       />
-      <div className="history" ref={area}>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: it only keeps its place while the keyboard is inside */}
+      <div
+        className="history"
+        ref={area}
+        onFocus={({ currentTarget, target }) => {
+          if (!target.matches(readByKeyboard)) return;
+          // A short history sits at the bottom. Scrolling can't undo a shrinking gap above it.
+          currentTarget.style.marginTop =
+            getComputedStyle(currentTarget).marginTop;
+        }}
+        onBlur={({ currentTarget, relatedTarget }) => {
+          if (!currentTarget.contains(relatedTarget))
+            currentTarget.style.marginTop = "";
+        }}
+      >
         {failure && (
           <p className="problem" role="alert">
             {keepsTrying(failure)}

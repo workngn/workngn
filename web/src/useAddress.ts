@@ -1,6 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useLocation, useMatch, useNavigate } from "react-router";
-import { focusOn } from "./focus";
+import { focusOn, messageNeighbor } from "./focus";
 import { rowId } from "./MessageRow";
 
 /**
@@ -27,6 +33,18 @@ export function useAddress(channel: string) {
     else navigate(channel, { replace: true });
   }, [fromChannel, navigate, channel]);
 
+  // Remember the exact link before the panel takes focus.
+  const opener = useRef<HTMLAnchorElement>(null);
+  const nearby = useRef<HTMLElement>(undefined);
+  useLayoutEffect(() => {
+    if (!threadId) return;
+    const link = document.querySelector<HTMLAnchorElement>(".channel a:focus");
+    opener.current =
+      link?.pathname === `${channel}/t/${threadId}` ? link : null;
+    const row = opener.current?.closest<HTMLElement>(".message");
+    nearby.current = row ? messageNeighbor(row) : undefined;
+  }, [channel, threadId]);
+
   // However it closes, focus returns to what opened it, unless the person is already elsewhere.
   const last = useRef({ threadId, people });
   useEffect(() => {
@@ -34,11 +52,18 @@ export function useAddress(channel: string) {
     last.current = { threadId, people };
     if (threadId || people || document.activeElement !== document.body) return;
     if (before.people) document.getElementById("channel-people")?.focus();
-    if (before.threadId)
+    if (before.threadId) {
+      if (opener.current?.isConnected) {
+        opener.current.focus({ preventScroll: true });
+        if (document.activeElement === opener.current) return;
+      }
       focusOn(
         document.getElementById(rowId(before.threadId)) ??
-          document.getElementById("channel-name"),
+          (nearby.current?.isConnected
+            ? nearby.current
+            : document.getElementById("channel-name")),
       );
+    }
   }, [threadId, people]);
 
   // Where a search result is. The same object as long as the address is, so it asks only once.
