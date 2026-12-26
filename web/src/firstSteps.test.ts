@@ -1,9 +1,12 @@
 import { createElement as make } from "react";
 import { renderToStaticMarkup as draw } from "react-dom/server";
+import { MemoryRouter } from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
+import { ExamplePage } from "./ExamplePage";
 import { NoticesPage } from "./NoticesPage";
 import { AllProjects } from "./ProjectPages";
 import { createProjects } from "./projects";
+import { createWorkspaces } from "./workspaces";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -40,7 +43,37 @@ test("an empty project list explains how to start", () => {
     }),
   );
   expect(page).toContain("No projects yet");
-  expect(page).toContain("A project holds your team’s tickets.");
+  expect(page).toContain("A project holds your tickets.");
   expect(page).toContain("Everyone can create one");
-  expect(page).toContain("a channel where your team talks about the tickets");
+  expect(page).toContain(
+    "Choose a home channel for conversations about the tickets.",
+  );
+  expect(page).not.toContain("your team");
 });
+
+test.each(["open", "accepted", "sent_back"] as const)(
+  "the %s example offers a first project only while the list is empty",
+  (state) => {
+    function example(noProjects: boolean) {
+      return draw(
+        make(
+          MemoryRouter,
+          null,
+          make(ExamplePage, {
+            base: "/w/1",
+            workspace: { id: "1", name: "App", role: "owner", files: false },
+            state,
+            noProjects,
+            api: createWorkspaces("http://test.local", "2", vi.fn()),
+            onSaved: vi.fn(),
+            onStale: vi.fn(),
+          }),
+        ),
+      );
+    }
+    expect(example(true)).toContain('href="/w/1/projects"');
+    expect(example(true)).toContain("your first ticket");
+    expect(example(false)).not.toContain("Create project");
+    expect(example(false)).toContain("Go to # general");
+  },
+);

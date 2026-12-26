@@ -78,6 +78,7 @@ function projectProblems({ name = "", prefix = "" }: Typed) {
 }
 
 type ListProps = Props & {
+  wanted?: string | undefined;
   createChannel: CreateChannel;
   onChannelSaved: (channel: Channel) => void;
 };
@@ -93,6 +94,7 @@ export function AllProjects(props: ListProps) {
       <CreateHead
         title="All projects"
         button="Create project"
+        wanted={props.wanted}
         closed={
           result?.ok &&
           projects.length === 0 && (
@@ -101,8 +103,8 @@ export function AllProjects(props: ListProps) {
               align="left"
               picture={<Scene name="empty-board" size="small" />}
             >
-              A project holds your team’s tickets. Everyone can create one, but
-              you need a channel where your team talks about the tickets.
+              A project holds your tickets. Everyone can create one. Choose a
+              home channel for conversations about the tickets.
             </EmptyState>
           )
         }

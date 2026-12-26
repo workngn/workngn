@@ -21,6 +21,7 @@ export const exampleName = "Example: small shop";
 type State = NonNullable<Workspace["example"]>;
 type Props = {
   base: string;
+  noProjects: boolean;
   workspace: Workspace;
   state: State;
   api: Workspaces;
@@ -233,7 +234,21 @@ function Decision(props: Props) {
       onSaved({ ...workspace, example: decision });
     },
   });
-  const onward = <Link to={base}>Go to # general</Link>;
+  const onward = (
+    <p>
+      {decided ? "Now start" : "Or start"} with your own work.{" "}
+      {props.noProjects && (
+        <>
+          <Link to={`${base}/projects`} state={{ createProject: true }}>
+            Create project
+          </Link>{" "}
+          for your first ticket.{" "}
+        </>
+      )}
+      <Link to={base}>Go to # general</Link>
+      {props.noProjects && " to write a message first."}
+    </p>
+  );
   if (decided)
     return (
       <div className="example-decision">
@@ -251,7 +266,7 @@ function Decision(props: Props) {
             Decide again
           </Button>
         </Buttons>
-        <p>Your own work starts in a channel. {onward}</p>
+        {onward}
       </div>
     );
   return (
@@ -265,7 +280,7 @@ function Decision(props: Props) {
         </SendButton>
         <SendButton {...decide("sent_back")}>Send back</SendButton>
       </Buttons>
-      <p>Or start with your own work. {onward}</p>
+      {onward}
     </div>
   );
 }

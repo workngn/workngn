@@ -7,7 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Link, Navigate, Route, Routes } from "react-router";
+import { Link, Navigate, Route, Routes, useLocation } from "react-router";
 import { CreateAgent, EditAgent } from "./AgentForm";
 import { AgentPage } from "./AgentPage";
 import { AgentsPage } from "./AgentsPage";
@@ -293,6 +293,7 @@ export function WorkspaceArea(props: Props) {
     [workspace.id, accountId, onSessionEnded],
   );
   const visible = projects.result?.ok ? projects.result.projects : undefined;
+  const location = useLocation();
   useEffect(() => {
     if (!visible) return;
     cards.setProjects(visible);
@@ -813,6 +814,11 @@ export function WorkspaceArea(props: Props) {
         element={
           <AllProjects
             {...projectProps}
+            wanted={
+              location.state?.createProject && visible?.length === 0
+                ? location.key
+                : undefined
+            }
             createChannel={createChannel}
             onChannelSaved={save}
           />
@@ -957,6 +963,7 @@ export function WorkspaceArea(props: Props) {
           workspace.example ? (
             <ExamplePage
               base={base}
+              noProjects={visible?.length === 0}
               workspace={workspace}
               state={workspace.example}
               api={props.api}
