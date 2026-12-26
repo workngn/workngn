@@ -3,11 +3,9 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
-  useState,
   useSyncExternalStore,
 } from "react";
 import { createPortal, flushSync } from "react-dom";
-import { useLocation } from "react-router";
 import { Button } from "./design";
 import { useJump } from "./QuickSwitcher";
 import {
@@ -22,6 +20,7 @@ import {
   shortcuts,
   singleKeys,
 } from "./shortcuts";
+import { useOpenOverPage, visitNow } from "./useOpenOverPage";
 import "./shortcuts.css";
 
 /** The row of the menu with the next conversation that has something new. */
@@ -111,19 +110,16 @@ export function ShortcutWindow({ menuOpen }: { menuOpen: boolean }) {
     singleKeys.on,
     singleKeys.on,
   );
-  const [open, setOpen] = useState(false);
-  const { key: visit } = useLocation();
+  const [open, setOpen] = useOpenOverPage();
   const jump = useJump();
   const go = useRef(jump);
   useEffect(() => {
     go.current = jump;
   });
-  // biome-ignore lint/correctness/useExhaustiveDependencies: leaving the page closes it, even with Back
-  useLayoutEffect(() => setOpen(false), [visit]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new visit forgets the first of two keys
   useEffect(() => {
     let until = 0; // how long the second of two keys may take
+    let visit: unknown; // where the first one was pressed. Going on to another page forgets it
     let around: ReturnType<typeof lookAround> | undefined;
     function forget() {
       until = 0;
@@ -136,7 +132,7 @@ export function ShortcutWindow({ menuOpen }: { menuOpen: boolean }) {
     }
     function onKey(event: KeyboardEvent) {
       if (!around || event.key === "Shift") return;
-      const second = performance.now() < until;
+      const second = performance.now() < until && visitNow() === visit;
       forget();
       const { writing, busy, mayRead } = around;
       const id = matchKey(
@@ -146,8 +142,10 @@ export function ShortcutWindow({ menuOpen }: { menuOpen: boolean }) {
         writing && !(event.key === "Escape" && mayRead),
       );
       if (!id || busy || (menuOpen && id !== "help")) return;
-      if (id === "prefix") until = performance.now() + 1200;
-      else if (id === "help") setOpen(true);
+      if (id === "prefix") {
+        until = performance.now() + 1200;
+        visit = visitNow();
+      } else if (id === "help") setOpen(true);
       else if (id === "read") {
         // The open conversation listens. It cancels this if there was something to read.
         const asked = new Event("mark-conversation-read", { cancelable: true });
@@ -162,14 +160,15 @@ export function ShortcutWindow({ menuOpen }: { menuOpen: boolean }) {
     window.addEventListener("keydown", before, true);
     window.addEventListener("keydown", onKey);
     window.addEventListener("blur", forget);
-    document.addEventListener("focusin", forget);
+    // Not when the focus moves: a page that arrives gives it to its heading.
+    window.addEventListener("pointerdown", forget, true);
     return () => {
       window.removeEventListener("keydown", before, true);
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("blur", forget);
-      document.removeEventListener("focusin", forget);
+      window.removeEventListener("pointerdown", forget, true);
     };
-  }, [enabled, visit, menuOpen]);
+  }, [enabled, menuOpen, setOpen]);
 
   return (
     <>

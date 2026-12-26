@@ -100,6 +100,38 @@ test("G leads to Inbox and My work, and ticket keys act on the open ticket", {
   );
 });
 
+test("a page that was already on its way takes neither the window nor the G away", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  /** Clicks in the menu and presses the key in the same moment, so the page can only arrive after it. */
+  const leaveAndPress = (to: string, key: string) =>
+    page.evaluate(
+      ([to, key]) => {
+        document
+          .querySelector<HTMLElement>(`.sidebar a[href$="${to}"]`)
+          ?.click();
+        document.body.dispatchEvent(
+          new KeyboardEvent("keydown", { key, bubbles: true }),
+        );
+      },
+      [to, key] as const,
+    );
+  const help = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+  await leaveAndPress("/inbox", "?");
+  await expect(page).toHaveTitle(/^Inbox/);
+  await expect(help).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveTitle(/^#general/);
+  await expect(help).toHaveCount(0);
+
+  await leaveAndPress("/inbox", "g");
+  await expect(page).toHaveTitle(/^Inbox/);
+  await page.keyboard.press("m");
+  await expect(ana.heading("My work")).toBeVisible();
+});
+
 test("unread keys find a channel and Escape leaves drafts alone", {
   tag: "@webkit",
 }, async ({ open }) => {

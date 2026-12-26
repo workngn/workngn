@@ -2,7 +2,7 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
 
 /** The visit in the address bar. A page that is still on its way has it already, before it's drawn. */
-const visitNow = (): unknown => window.history.state?.key;
+export const visitNow = (): unknown => window.history.state?.key;
 
 /**
  * Whether a window over the page is open. Leaving the page closes it, even with Back. But a page that was
