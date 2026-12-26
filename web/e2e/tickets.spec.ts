@@ -71,6 +71,14 @@ test("Bo creates a ticket, and both talk in its thread", async ({ open }) => {
   await ana.page.getByLabel("Prefix").fill("NEW");
   await ana.button("Save changes").click();
   await expect(ana.page.getByRole("alert")).toContainText("has tickets");
+  await ana.page.getByLabel("Prefix").fill("PAY");
+  await ana.page.getByLabel("Name", { exact: true }).fill("Payments");
+  await ana.button("Save changes").click();
+  await expect(
+    main(bo).getByRole("link", { name: "Payments", exact: true }),
+  ).toBeVisible();
+  await expect(bo.heading("Paying fails")).toBeVisible();
+  await expect(main(bo)).toContainText("PAY-1");
 });
 
 test("a new ticket is new in its channel, and reading its thread is enough", async ({
@@ -567,6 +575,7 @@ test("nobody can change a reply while the channel is archived", async ({
   await ana.button("Create ticket").click();
   await reply(ana).fill("Which bank?");
   await reply(ana).press("Enter");
+  await reply(ana).fill("I still need to check");
   for (const name of ["React", "Edit", "Delete"])
     await expect(
       ana.message("Which bank?").getByRole("button", { name }),
@@ -582,6 +591,12 @@ test("nobody can change a reply while the channel is archived", async ({
   await expect(ana.message("Which bank?").getByRole("button")).toHaveText([
     "Copy link",
   ]);
+  await expect(thread(ana).getByLabel("Your unfinished reply")).toHaveValue(
+    "I still need to check",
+  );
+  await bo.button("Restore channel").click();
+  await expect(reply(ana)).toBeEditable();
+  await expect(reply(ana)).toHaveValue("I still need to check");
 });
 
 test("what Bo typed for a ticket waits for Bo while Ana uses the browser", async ({
@@ -1263,6 +1278,11 @@ test("everyone sees that whoever has an open ticket has left", async ({
   await expect(row.getByText("Bo (left)")).toBeInViewport();
   await ana.page.setViewportSize({ width: 1280, height: 800 });
   await ana.page.getByLabel("Assignee").selectOption("Bo (left)");
+  await expect(ana.page).toHaveURL(/assignee=/);
+  await ana.page.reload();
+  await expect(
+    ana.page.getByLabel("Assignee").locator("option:checked"),
+  ).toHaveText("Bo (left)");
   await expect(row).toHaveCount(1);
   await ana.page.getByRole("link", { name: "Board", exact: true }).click();
   await expect(main(ana)).toContainText("Bo (left)");

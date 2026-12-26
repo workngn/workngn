@@ -68,7 +68,7 @@ import { useAssignees } from "./TicketMore";
 import { TicketRuns, useAgentList, useComputers } from "./TicketRuns";
 import { TicketSuggestions } from "./TicketSuggestions";
 import type { TicketEdits } from "./ticketEdits";
-import { listRows } from "./ticketFilter";
+import { isFiltered, listRows } from "./ticketFilter";
 import type { TicketLinks } from "./ticketLinks";
 import { step, type TicketOrder } from "./ticketOrder";
 import {
@@ -297,9 +297,8 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
     );
   const older: Partial<Record<Status, number>> =
     (result?.ok && result.older) || {};
-  const more = filter.status
-    ? older[filter.status]
-    : older.done || older.cancelled;
+  const anyOlder = !!(older.done || older.cancelled);
+  const more = filter.status ? older[filter.status] : anyOlder;
   return (
     <section>
       <h2 ref={heading} className="w-hidden-text">
@@ -315,7 +314,7 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
             {...create}
           />
         )}
-        {tickets.length > 0 && (
+        {(tickets.length > 0 || (anyOlder && isFiltered(filter))) && (
           <TicketFilters
             filter={filter}
             onChange={(next) => {
@@ -336,7 +335,7 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
       {result && !result.ok && (
         <CantShow title="The tickets can't be shown" message={result.message} />
       )}
-      {result?.ok && tickets.length === 0 && !more && (
+      {result?.ok && tickets.length === 0 && !anyOlder && (
         <EmptyState
           align="left"
           title="No tickets yet"

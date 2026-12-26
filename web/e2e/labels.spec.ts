@@ -56,7 +56,8 @@ test("labels on tickets, and filters that can be shared", async ({ open }) => {
   await filters(bo).getByLabel("Priority").selectOption("High");
   await filters(bo).getByLabel("Assignee").selectOption("Bo");
   await expect(row(bo, "Login fails")).toBeVisible();
-  await ana.page.goto(bo.page.url());
+  const saved = bo.page.url();
+  await ana.page.goto(saved);
   await expect(filters(ana)).toContainText("1 of 3 tickets");
   await expect(filters(ana).getByLabel("Priority")).toHaveValue("high");
 
@@ -98,6 +99,11 @@ test("labels on tickets, and filters that can be shared", async ({ open }) => {
   await card(bo, "Login fails").getByRole("link").click();
   await bo.page.getByText("History").click();
   await expect(main(bo)).toContainText("Ana added the label “Bug”");
+
+  // The saved address leaves the deleted label out, and the rest of the filter still works.
+  await ana.page.goto(saved);
+  await expect(filters(ana)).toContainText("1 of 4 tickets");
+  await expect(row(ana, "Login fails")).toBeVisible();
 });
 
 test("Clear filters returns focus to the first filter", {
@@ -143,6 +149,11 @@ test("tickets that were finished long ago wait behind a button", async ({
   const older = ana.page.getByRole("button", { name: "Show older tickets" });
   await expect(older).toBeVisible();
   await expect(main(ana)).not.toContainText("No tickets yet");
+  // A saved filter can be cleared, although no recent ticket is there.
+  await ana.page.goto(`${ana.page.url()}?status=todo`);
+  await expect(main(ana)).toContainText("No tickets found.");
+  await expect(main(ana)).not.toContainText("No tickets yet");
+  await filters(ana).getByRole("button", { name: "Clear filters" }).click();
   await view(ana, "Board").click();
   await expect(older).toHaveCount(1);
   await older.click();
