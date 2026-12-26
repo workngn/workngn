@@ -441,7 +441,7 @@ fn hear(app: &AppHandle, message: Message, connecting: Option<(&Url, &Waiting)>)
     app.state::<Computer>().with(|i| i.elsewhere = false); // it's our runner that speaks
     match (message.kind.as_str(), connecting) {
         ("online", _) => set(app, |s| (s.state, s.text) = ("online", String::new())),
-        ("offline", _) => set(app, |s| s.state = "offline"),
+        ("offline", _) => set(app, |s| (s.state, s.text) = ("offline", plain(&message.text))),
         // Always the whole list. Without a connection, an agent goes on for a while.
         ("work", _) => set(app, |s| s.work = message.tickets.iter().take(20).map(|ticket| cut(ticket, 40)).collect()),
         ("code", Some((_, waiting))) => {
