@@ -239,13 +239,21 @@ export function markDone(
   return { ...view, rows: [...others, { ...item, done }].sort(newestFirst) };
 }
 
-/** Marks these items as done, and everything below them. */
+/**
+ * Marks these items as done, and everything below them. The list can load again before the answer. Then
+ * these items are gone from it, and newer ones take their place. Those wait again, as they did before.
+ */
 export function markAllDone(view: InboxView, items: InboxRow[]): InboxView {
   const marked = items.reduce<InboxView>(
     (now, item) => markDone(now, item, true),
     view,
   );
-  return marked.ok ? { ...marked, earlier: false } : marked;
+  const top = items[0]?.id;
+  if (!marked.ok || !view.ok || top === undefined) return marked;
+  const rows = marked.rows.filter(({ id }) => id <= top);
+  const latest =
+    rows.length < marked.rows.length ? (view.latest ?? view) : view.latest;
+  return { ...marked, rows, earlier: false, ...(latest && { latest }) };
 }
 
 /** Shows a message as it is after an edit. */

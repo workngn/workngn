@@ -240,7 +240,10 @@ test("marking one or all as done, and taking one back", () => {
   // The list can be faster than the answer. It must still be possible to take it back.
   expect(ids(markDone(view("5 3"), row, true))).toBe("5 -4 3");
   const all = markAllDone(view("6 3", true), view("5 4 3").rows) as Good;
-  expect(ids(all)).toBe("6 -5 -4 -3");
+  expect(ids(all)).toBe("-5 -4 -3"); // the new one waits, also if the change is made again
+  expect(newItems(all)).toBe(1);
+  expect(markAllDone(all, view("5 4 3").rows)).toEqual(all);
+  expect(ids(showNew(all))).toBe("6");
   expect(all.earlier).toBe(false);
 });
 
