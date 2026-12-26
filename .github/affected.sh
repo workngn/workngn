@@ -64,6 +64,7 @@ while read -r file; do
 	web/src/design/*.css | web/src/design/fonts/* | web/src/design/scenes/*) # the desktop app's own pages use them too
 		web=true browser=true builds=true image=true later=true ;;
 	web/src/*.test.ts | web/src/*.test.tsx) web=true ;; # not part of the page
+	web/src/mergeExamples.json) go=true web=true ;; # only tests read it: one of the page and one of the runner
 	web/src/readiness.ts) go=true web=true browser=true builds=true image=true ;; # a test of the runner reads it
 	web/src/*) web=true browser=true builds=true image=true ;;
 	.github/actions/*) # they also build the app

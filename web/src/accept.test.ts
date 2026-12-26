@@ -11,6 +11,7 @@ import {
   whereWords,
 } from "./accept";
 import type { Agent } from "./agents";
+import examples from "./mergeExamples.json";
 import type { Run } from "./tickets";
 
 const run = {
@@ -128,3 +129,18 @@ test("the accepted commit is merged, and not what the agent did after it", () =>
     push: "git push origin 3f2a91c0aa:refs/heads/agent/APP-12-1-accepted",
   });
 });
+
+test.each(Object.values(examples))(
+  "terminal commands for $branch, went on: $wentOn",
+  (example) => {
+    const done = {
+      ...run,
+      work: { ...run.work, branch: example.branch },
+      accepted,
+    } as Run;
+    expect(mergeWords(done, example.wentOn)).toEqual({
+      merge: example.merge.replaceAll("COMMIT", accepted.commit),
+      push: example.push.replaceAll("COMMIT", accepted.commit),
+    });
+  },
+);

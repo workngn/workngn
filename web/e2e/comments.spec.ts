@@ -403,9 +403,10 @@ test("Ana accepts the first result after all, because the next run was stopped",
   await ana.button("Accept result").click();
   await expect(ana.heading("Accepted by Ana")).toBeVisible();
   // The branch also has the work of the stopped run, so only the accepted commit is merged.
-  await expect(main(ana).locator("code", { hasText: "git merge" })).toHaveText(
+  await expect(main(ana).locator("code", { hasText: "git merge" })).toHaveText([
     /^git merge [0-9a-f]{40}$/,
-  );
+    "git merge --abort",
+  ]);
 });
 
 test("a result stays readable after a move and an archive", async ({

@@ -59,7 +59,7 @@ async function inventChanges(person: Person) {
 }
 
 /** Claude has finished PAY-1 on Ana's computer. Bo is in the team, but may not use Claude. */
-async function finishedRun(open: Open, laptop: Runner) {
+async function finishedRun(open: Open, laptop: Runner, name = "Paying fails") {
   const { ana, bo } = await startTeam(open);
   await connectComputer(ana, laptop);
   await createAgent(ana, "Claude");
@@ -67,7 +67,7 @@ async function finishedRun(open: Open, laptop: Runner) {
   expect(
     await laptop.command("allow", "PAY", laptop.newProject("checkout")),
   ).toContain("Allowed.");
-  await title(ana).fill("Paying fails");
+  await title(ana).fill(name);
   await ana.button("Create ticket").click();
   await ana.page.getByLabel("Assignee").selectOption("Claude");
   await ana.button("Start Claude").click();
@@ -180,6 +180,9 @@ test("Ana accepts a result, and reads how to merge it", async ({
   await question.getByRole("button", { name: "Accept result" }).click();
   await expect(ana.heading("Accepted by Ana")).toBeFocused();
   await expect(main(ana)).toContainText("Accepting merged nothing.");
+  await expect(main(ana)).toContainText("git status");
+  await expect(main(ana)).toContainText("Commit any changes first");
+  await expect(main(ana)).toContainText("git merge --abort");
   await expect(main(ana)).toContainText("git merge agent/PAY-1-1");
   await expect(main(ana)).toContainText("git push origin agent/PAY-1-1");
   await expect(ana.button("Accept result")).toHaveCount(0);
@@ -437,4 +440,25 @@ test("Opening 100 files asks only for nearby lines", {
   ).toBeVisible();
   await expect.poll(top).toBeCloseTo(before, 0);
   expect(asked.has(50)).toBe(false);
+});
+
+test("a long ticket title stays out of both commands", async ({
+  open,
+  newRunner,
+}) => {
+  const name = `L'été "à Paris" `.padEnd(200, "a");
+  const { ana } = await finishedRun(open, newRunner(), name);
+  await main(ana).getByRole("link", { name: "Read the changes" }).click();
+  await ana.button("Accept result").click();
+  await ana.page
+    .getByRole("group", { name: /^Accept the result/ })
+    .getByRole("button", { name: "Accept result" })
+    .click();
+  const commands = main(ana).locator("code");
+  await expect(commands.filter({ hasText: /^git merge agent/ })).toHaveText(
+    "git merge agent/PAY-1-1",
+  );
+  await expect(commands.filter({ hasText: /^git push/ })).toHaveText(
+    "git push origin agent/PAY-1-1",
+  );
 });

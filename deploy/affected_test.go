@@ -95,6 +95,7 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"desktop/test/pretend/main.go":        "go app",
 		"desktop/pages/own.js":                "web app",
 		"desktop/src/setup.rs":                "go app",
+		"web/src/mergeExamples.json":          "go web",
 		"web/src/readiness.ts":                "go web browser builds image",
 		"cmd/licenses/main.go":                "go generated web builds image app",
 		"cmd/licenses/postgres.txt":           "go app",

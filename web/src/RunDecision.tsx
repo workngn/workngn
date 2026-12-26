@@ -318,11 +318,19 @@ function Merging(props: { run: Run; accountId: string; wentOn: boolean }) {
     <>
       <p>Accepting merged nothing. {whereWords(run, accountId)}</p>
       <ol>
-        <li>Open the branch that should get the work.</li>
+        <li>
+          Check your branch and changes with <code>git status</code>. Commit any
+          changes first, then open the branch that should get the work.
+        </li>
         <li>
           <code>{merge}</code> <CopyButton button name="command" text={merge} />
         </li>
       </ol>
+      <p>
+        If Git reports a conflict, use{" "}
+        <code className="changes-command">git merge --abort</code> to go back.
+        The accepted work stays on its branch.
+      </p>
       <p>
         Or for a pull request: <code>{push}</code>{" "}
         <CopyButton button name="command for a pull request" text={push} />

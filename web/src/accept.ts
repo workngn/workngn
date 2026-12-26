@@ -127,12 +127,21 @@ export function turnWords(
 export function mergeWords(run: Run, wentOn: boolean) {
   const { branch = "", commit = "" } = run.work ?? {};
   const accepted = run.accepted?.commit || commit;
+  // Git can't name a branch with spaces. The saved commit still works.
+  if (branch.includes(" "))
+    return {
+      merge: `git merge ${accepted}`,
+      push: `git push origin ${accepted}:refs/heads/accepted-${accepted}`,
+    };
+  const word = /^[\w./-]+$/.test(branch)
+    ? branch
+    : `'${branch.replaceAll("'", "'\\''")}'`;
   return wentOn
     ? {
         merge: `git merge ${accepted}`,
-        push: `git push origin ${accepted}:refs/heads/${branch}-accepted`,
+        push: `git push origin ${accepted}:refs/heads/${word}-accepted`,
       }
-    : { merge: `git merge ${branch}`, push: `git push origin ${branch}` };
+    : { merge: `git merge ${word}`, push: `git push origin ${word}` };
 }
 
 /** Where the accepted work is, and who can bring it into the project. */

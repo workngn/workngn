@@ -347,3 +347,8 @@
 .changes-went-on:focus {
   outline: none; /* it only marks where reading goes on */
 }
+
+/* On a narrow page, a short command inside a sentence stays whole. */
+.changes-command {
+  white-space: nowrap;
+}
