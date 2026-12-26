@@ -85,7 +85,7 @@ export function list(version, sums, folder, key, run, project = here) {
   );
   if (number !== ours)
     throw new Error(`${version} doesn't fit this project, which is ${ours}.`);
-  if (channel === "canary" && count !== run)
+  if (count !== run)
     throw new Error(
       `${version} doesn't end with the number of this run on GitHub, ${run ?? "because this isn't one"}.`,
     );

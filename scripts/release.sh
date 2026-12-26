@@ -1,9 +1,9 @@
 #!/bin/bash
 # Makes everything that belongs to a version, and tries the upgrade to it. It publishes nothing.
 # Usage: scripts/release.sh 0.1.0 [commit]
-# A number such as 0.1.0-rc.1 makes a trial version, to rehearse 0.1.0. The desktop app's number stays 0.1.0 for that.
+# A number such as 0.1.0-rc.1 makes a trial version, to rehearse 0.1.0, and 0.1.0-beta.3 a beta of it. The desktop app's number stays 0.1.0 for that.
 # The files go to bin/release/0.1.0. The same commit always gives the same files, on a Mac and on Linux.
-# UPGRADE_FROM is an earlier commit to try the upgrade from. Without it, that is the version before.
+# UPGRADE_FROM is an earlier commit to try the upgrade from. Without it, that is the version before, and also the newest beta.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,23 +13,23 @@ fail() {
 }
 
 version=${1:-}
-[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]] || fail "say which version, such as: scripts/release.sh 0.1.0"
+[[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-(rc|beta)\.[1-9][0-9]*)?$ ]] || fail "say which version, such as: scripts/release.sh 0.1.0"
 commit=$(git rev-parse --verify --quiet "${2:-HEAD}^{commit}") || fail "there is no commit ${2:-HEAD}"
 [ -z "$(git status --porcelain)" ] || fail "some changes in this folder aren't committed"
 git cat-file -e "$commit:scripts/release.sh" 2>/dev/null || fail "this commit is from before scripts/release.sh"
 for tag in $(git tag --points-at "$commit" --list 'v*'); do
 	# The trials of a version may be the same commit as the version itself.
-	[ "$tag" = "v$version" ] || [[ "$tag$version" == *-rc.* ]] || fail "this commit is already version ${tag#v}"
+	[ "$tag" = "v$version" ] || [[ "$tag$version" == *-rc.* || "$version" == *-beta.* ]] || fail "this commit is already version ${tag#v}"
 done
 if tagged=$(git rev-parse --verify --quiet "refs/tags/v$version^{commit}") && [ "$tagged" != "$commit" ]; then
 	fail "version $version already exists, and is another commit"
 fi
 
 desktop=$(git show "$commit:desktop/tauri.conf.json" | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).version')
-[ "$desktop" = "${version%-rc.*}" ] || fail "desktop/tauri.conf.json says version $desktop, not ${version%-rc.*}"
+[ "$desktop" = "${version%-*}" ] || fail "desktop/tauri.conf.json says version $desktop, not ${version%-*}"
 
 notes=docs/releases/$version.md
-[[ "$version" == *-rc.* ]] || git cat-file -e "$commit:$notes" 2>/dev/null || fail "$notes is missing. Write the key changes of this version there first, as docs/releases/README.md says"
+[[ "$version" == *-* ]] || git cat-file -e "$commit:$notes" 2>/dev/null || fail "$notes is missing. Write the key changes of this version there first, as docs/releases/README.md says"
 
 # Another version of a tool can make other files.
 same() { [ "$2" = "$3" ] || fail "$1 must be version $2, not $3"; }
@@ -46,6 +46,11 @@ free=$(df -Pk . | awk 'NR == 2 { print int($4 / 1024 / 1024) }')
 previous=$(git describe --tags --abbrev=0 --match 'v*' --exclude "v$version" --exclude 'v*-rc.*' "$commit" 2>/dev/null || true)
 old=$(git rev-parse --verify --quiet "${UPGRADE_FROM:-${previous:-a0621aa1353a8caefee27b7d0efdc11ab1aade0e}}^{commit}") ||
 	fail "the commit to upgrade from isn't in this copy. It needs the whole history"
+olds=("$old") names=("${previous:-commit ${old:0:8}}")
+beta=$(git describe --tags --abbrev=0 --match 'beta-*' "$commit" 2>/dev/null || true)
+if [ -z "${UPGRADE_FROM:-}" ] && [ -n "$beta" ]; then
+	olds+=("$(git rev-parse "refs/tags/$beta^{commit}")") names+=("$beta")
+fi
 
 # The upgrade creates two databases and removes them. It never touches one that is already there.
 scripts/db.sh start >/dev/null
@@ -58,9 +63,8 @@ out="$PWD/bin/release/$version"
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work" 2>/dev/null || true; rm -rf "$work"' EXIT
 trap 'exit 130' INT TERM HUP
-mkdir "$work/new" "$work/old" "$work/files"
+mkdir "$work/new" "$work/files"
 git archive "$commit" | tar -xf - -C "$work/new"
-git archive "$old" | tar -xf - -C "$work/old"
 
 echo "== The page"
 (cd "$work/new/web" && pnpm install --frozen-lockfile --loglevel=error && node_modules/.bin/vite build --logLevel error)
@@ -117,21 +121,27 @@ git archive --format=tar --prefix="workngn-$version/" --add-virtual-file="workng
 "$work/new/scripts/compose-file.sh" "$version" >"$work/files/compose.yaml"
 
 echo "== The notes"
-if [[ "$version" == *-rc.* ]]; then # the key changes belong to the version itself
+if [[ "$version" == *-* ]]; then # the key changes belong to the version itself
 	printf -- '---\nsummary: A trial version.\n---\n\n' >"$work/files/NOTES.md"
-	sed "s/VERSION/$version/g" "$work/new/deploy/notes.md" >>"$work/files/NOTES.md"
+	name=Workngn
+	[[ "$version" != *-beta.* ]] || name=Workngn-Beta # its apps
+	sed "s/Workngn\([-_]\)VERSION/$name\1VERSION/g; s/VERSION/$version/g" "$work/new/deploy/notes.md" >>"$work/files/NOTES.md"
 else
 	node "$work/new/scripts/release-notes.mjs" "$work/new/$notes" "$work/new/deploy/notes.md" >"$work/files/NOTES.md"
 fi
 
 (cd "$work/files" && shasum -a 256 -- * >"$work/SHA256SUMS" && mv "$work/SHA256SUMS" .)
 
-echo "== The upgrade from ${previous:-commit ${old:0:8}}"
 build server "$(go env GOOS)" "$(go env GOARCH)" "$work/server-new"
-# Only its requests matter, so it needs no page.
-(cd "$work/old" && nice -n 15 go build -p 4 -trimpath -buildvcs=false -o "$work/server-old" ./cmd/server)
-(cd "$work/new" && UPGRADE_OLD="$work/server-old" UPGRADE_NEW="$work/server-new" UPGRADE_VERSION="$version" \
-	UPGRADE_DATABASE="$database" go test -count=1 -v -run '^TestUpgrade$' ./deploy | grep -v '^=== \|^PASS$\|^ok ')
+for one in "${!olds[@]}"; do
+	echo "== The upgrade from ${names[$one]}"
+	mkdir "$work/old-$one"
+	git archive "${olds[$one]}" | tar -xf - -C "$work/old-$one"
+	# Only its requests matter, so it needs no page.
+	(cd "$work/old-$one" && nice -n 15 go build -p 4 -trimpath -buildvcs=false -o "$work/server-old-$one" ./cmd/server)
+	(cd "$work/new" && UPGRADE_OLD="$work/server-old-$one" UPGRADE_NEW="$work/server-new" UPGRADE_VERSION="$version" \
+		UPGRADE_DATABASE="$database" go test -count=1 -v -run '^TestUpgrade$' ./deploy | grep -v '^=== \|^PASS$\|^ok ')
+done
 
 # Only now, so that a folder in bin/release is always complete.
 if [ -d "$out" ]; then

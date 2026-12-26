@@ -28,9 +28,10 @@ case "$*" in
 *PATCH*) cat >>"$ASKED"; echo "{\"draft\":false,\"prerelease\":${PRERELEASE:-true}}" ;;
 *uploads*) echo "{\"digest\":\"${DIGEST:-sha256:$(shasum -a 256 "$7" | cut -d ' ' -f 1)}\"}" ;;
 *POST*) cat >>"$ASKED"; echo '{"id":99,"draft":true}' ;;
-*/zip) cat "$LAST_ZIP" ;;
+*/zip) id=${2%/zip}; if [ -n "$ZIPS" ]; then cat "$ZIPS/${id##*/}.zip"; else cat "$LAST_ZIP"; fi ;;
+*name=beta-of-main*) echo "{\"artifacts\":[$BETAS]}" ;;
 */artifacts?*) [ -z "$GITHUB_IS_DOWN" ] || exit 1; echo "{\"artifacts\":[$ARTIFACTS]}" ;;
-*/nightly.yml/*) echo "{\"workflow_runs\":[{\"head_sha\":\"$NIGHT\"}]}" ;;
+*/nightly.yml/*) echo "{\"workflow_runs\":[{\"head_sha\":\"$NIGHT\"}${NIGHTS:+,$NIGHTS}]}" ;;
 */check-runs*) sha=${2#*/commits/}; sha=${sha%%/*}; [[ " $GREEN " != *" $sha "* ]] || says=success
 	echo "{\"check_runs\":[{\"id\":1,\"app\":{\"id\":15368},\"conclusion\":\"success\"},{\"id\":2,\"app\":{\"id\":15368},\"conclusion\":\"${says:-failure}\"},{\"id\":3,\"app\":{\"id\":7},\"conclusion\":\"success\"}]}" ;;
 *matching-refs*) echo "[$TAGS]" ;;
@@ -157,7 +158,7 @@ func TestCanaryTouchesOnlyCanaries(t *testing.T) {
 	side := c.commit("web/src/App.tsx", "Not on main")
 	c.git("checkout", "-q", "-")
 	for want, wrong := range map[string]string{
-		"canary 811 is there already": "VERSION=0.1.0-canary.811", "isn't the number of a canary": "VERSION=0.1.0", "the tag canary-812 is there": `TAGS={"ref":"refs/tags/canary-8123"},{"ref":"refs/tags/canary-812"}`,
+		"number 811 is there already": "VERSION=0.1.0-canary.811", "isn't the number of a canary": "VERSION=0.1.0", "the tag canary-812 is there": `TAGS={"ref":"refs/tags/canary-8123"},{"ref":"refs/tags/canary-812"}`,
 		"isn't a commit of main": "COMMIT=" + side, "named other files": "SUMS=", "isn't the one that was signed": "SUMS=" + strings.Replace(sums, sums[:8], "00000000", 1),
 	} {
 		more := []string{wrong}

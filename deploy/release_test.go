@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -309,6 +310,64 @@ func TestNoSwitchForEverybody(t *testing.T) {
 	}
 }
 
+// betaRights looks at each job of beta.yml that can write or sees the certificate, and gives back the file without what they may do.
+func betaRights(t *testing.T, code string) string {
+	t.Helper()
+	if !strings.Contains(code, "\non:\n  schedule:\n    - cron: \"23 13 * * 1\"\n  workflow_dispatch:\n\npermissions: {}\n") {
+		t.Error("something else can start a beta, or can choose what it's made from")
+	}
+	jobs := map[string]string{}
+	_, all, _ := strings.Cut(code, "\njobs:\n")
+	starts := regexp.MustCompile(`(?m)^  ([\w-]+):\n`).FindAllStringSubmatchIndex(all, -1)
+	for i, start := range starts {
+		end := len(all)
+		if i+1 < len(starts) {
+			end = starts[i+1][0]
+		}
+		jobs[all[start[2]:start[3]]] = all[start[1]:end]
+	}
+	for job, lines := range map[string][]string{
+		"locks":    {"    if: github.repository == 'workngn/workngn' && github.ref == 'refs/heads/main'"},
+		"number":   {"    if: needs.locks.outputs.there == 'true'", "    environment: signing-channels", "        run: .github/beta.sh look | tee -a \"$GITHUB_OUTPUT\""},
+		"files":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"mac":      {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"linux":    {"    needs: number", "    if: needs.number.outputs.version != ''"},
+		"sign":     {"    needs: mac", "    environment: signing-channels"},
+		"open":     {"    needs: sign"},
+		"together": {"    needs: [number, files, mac, linux, sign, open]", "      id-token: write", "      attestations: write"},
+		"release":  {"    needs: [number, together]", "      contents: write"},
+		"image":    {"    needs: [number, release]", "    if: needs.number.outputs.public == 'true'", "      packages: write"},
+	} {
+		text := jobs[job]
+		for _, line := range lines {
+			if !strings.Contains("\n"+text, "\n"+line+"\n") {
+				t.Errorf("the job %q of a beta has no line %q", job, line)
+			}
+			if strings.HasSuffix(line, ": write") || strings.HasPrefix(line, "    environment:") {
+				text = strings.Replace(text, line+"\n", "", 1)
+			}
+		}
+		// These never touch what was built, except to compare and to send it. Without a condition, they wait until all went well.
+		if slices.Contains([]string{"together", "release", "image", "number"}, job) {
+			for _, run := range regexp.MustCompile(`(?m)^\s*-?\s*run:\s*(.*)$`).FindAllStringSubmatch(text, -1) {
+				if !strings.HasPrefix(run[1], ".github/beta.sh ") && !strings.HasPrefix(run[1], ".github/release.sh ") {
+					t.Errorf("%q runs in the job %q of a beta", run[1], job)
+				}
+			}
+			if strings.Contains(text, "uses: ./") || strings.Contains(text, "run-id:") || regexp.MustCompile(`(?m)^\s+ref:`).MatchString(text) ||
+				(strings.Contains(text, "    if:") && (job == "together" || job == "release")) {
+				t.Errorf("other code could reach the job %q of a beta", job)
+			}
+		}
+		if job == "sign" {
+			onlySigns(t, text)
+			text = strings.ReplaceAll(text, "secrets.", "")
+		}
+		code = strings.Replace(code, jobs[job], text, 1)
+	}
+	return code
+}
+
 // Whoever can change these lines can give a stranger's code the right to publish.
 func TestReleaseRights(t *testing.T) {
 	all, err := filepath.Glob("../.github/workflows/*.yml")
@@ -375,6 +434,9 @@ func TestReleaseRights(t *testing.T) {
 				}
 				code = strings.Replace(strings.Replace(code, sign, "", 1), number, "", 1)
 				code = strings.Replace(code, release, strings.Replace(release, "\n      contents: write", "\n", 1), 1)
+			}
+			if filepath.Base(name) == "beta.yml" {
+				code = betaRights(t, code)
 			}
 			if strings.Contains(code, "secrets.") || strings.Contains(code, "secrets: inherit") || strings.Contains(code, "environment:") {
 				t.Errorf("%s can see a secret", name)

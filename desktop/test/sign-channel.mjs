@@ -58,8 +58,13 @@ const sums = (name = "Workngn-Canary", number = version) => ({
   apple: sum(`made ${file("apple", number, name)}`),
   intel: sum(`made ${file("intel", number, name)}`),
 });
-const run = (folder, number = version, by = key, built = sums()) =>
-  list(number, built, folder, by, "812", join(folder, "keys"));
+const run = (
+  folder,
+  number = version,
+  by = key,
+  built = sums(),
+  count = "812",
+) => list(number, built, folder, by, count, join(folder, "keys"));
 
 test("the list has both kinds of Mac, and each signature fits its file", () => {
   const folder = lay(both);
@@ -94,10 +99,15 @@ test("a beta has its own names and its own place", () => {
     file(kind, number, "Workngn-Beta"),
   );
   const folder = lay(files, { "-beta": open, "-canary": "" });
+  const built = sums("Workngn-Beta", number);
   assert.ok(
-    run(folder, number, key, sums("Workngn-Beta", number)).platforms[
+    run(folder, number, key, built, "3").platforms[
       "darwin-aarch64"
     ].url.endsWith(`/beta-0.1.0-3/${files[0]}`),
+  );
+  assert.throws(
+    () => run(folder, number, key, built, "4"),
+    /number of this run/,
   );
 });
 

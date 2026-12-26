@@ -7,8 +7,10 @@
 #                      there later. The owner compares the draft with them
 #   draft TAG FOLDER   makes the draft on GitHub, and says in its notes what isn't signed. Only people who can change the
 #                      repository see it
+#   files TAG FOLDER   looks once more whether these are exactly the files of the version
 #   image TAG          after the owner has published: sends the image of that release to the registry
-# SIGN_MAC=on means that the apps for the Mac must be signed. Otherwise their names must say that they are not.
+# A beta has a tag such as beta-0.1.0-3. .github/beta.sh makes its release, and "image TAG FOLDER" takes its image from the run.
+# SUMS are the checksums that the signing job said. SIGN_MAC=on means that the apps for the Mac must be signed. Otherwise their names must say that they are not.
 set -euo pipefail
 
 fail() {
@@ -18,16 +20,22 @@ fail() {
 }
 
 step=${1:-} tag=${2:-} folder=${3:-} apps=${4:-}
-[[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]] || fail "\"$tag\" isn't a version. A tag must look like v0.1.0, or v0.1.0-rc.1 for a trial"
-version=${tag#v}
+app=Workngn
+if [[ "$step" =~ ^(together|files|image)$ ]] && [[ "$tag" =~ ^beta-((0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*))-([1-9][0-9]*)$ ]]; then
+	app=Workngn-Beta version=${BASH_REMATCH[1]}-beta.${BASH_REMATCH[5]}
+else
+	[[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-rc\.[1-9][0-9]*)?$ ]] || fail "\"$tag\" isn't a version. A tag must look like v0.1.0, or v0.1.0-rc.1 for a trial"
+	version=${tag#v}
+fi
 image="workngn-image-$version.oci.tar"
-[ "${SIGN_MAC:-}" = on ] && end="" || end=-unsigned
+end=-unsigned
+if [ "${SIGN_MAC:-}" = on ] || [ "$app" != Workngn ]; then end=""; fi # there is no unsigned beta
 
 wanted_apps() {
-	echo "Workngn-$version-apple$end.dmg"
-	echo "Workngn-$version-intel$end.dmg"
-	echo "Workngn_${version}_amd64.deb"
-	echo "Workngn_${version}_arm64.deb"
+	echo "$app-$version-apple$end.dmg"
+	echo "$app-$version-intel$end.dmg"
+	echo "${app}_${version}_amd64.deb"
+	echo "${app}_${version}_arm64.deb"
 }
 
 wanted() {
@@ -80,6 +88,13 @@ digest_of() {
 together() {
 	local name
 	[ -d "$apps" ] || fail "there is no folder \"$apps\""
+	# The apps were started after they were signed. Nobody may have changed them there.
+	if [ "$app" != Workngn ]; then
+		# shellcheck disable=SC2086
+		[ "$(printf '%s  %s\n' ${SUMS:-} | sed 's/^[0-9a-f]\{64\}  //' | LC_ALL=C sort | xargs)" = "$app-$version-apple.dmg $app-$version-intel.dmg" ] || fail "the signing job has named other files: ${SUMS:-}"
+		# shellcheck disable=SC2086
+		(cd "$apps" && printf '%s  %s\n' $SUMS | shasum -a 256 -c - >/dev/null) || fail "an installer isn't the one that was signed"
+	fi
 	for name in $(wanted_apps); do
 		[ -s "$apps/$name" ] || fail "missing or empty: $name"
 		! grep -q "  $name\$" "$folder/SHA256SUMS" || fail "SHA256SUMS names $name already"
@@ -94,9 +109,9 @@ together() {
 	{
 		echo "## The files of $version"
 		echo
-		echo "Right before you publish, compare these lines with SHA256SUMS in the draft, as docs/release.md says:"
+		[ "$app" != Workngn ] || echo "Right before you publish, compare these lines with SHA256SUMS in the draft, as docs/release.md says:"
 		printf '\n```\n%s\n```\n\n' "$(<"$folder/SHA256SUMS")"
-		echo "After you publish, the job \"Publish the Docker image\" must name this digest:"
+		[ "$app" != Workngn ] || echo "After you publish, the job \"Publish the Docker image\" must name this digest:"
 		printf '\n```\n%s\n```\n' "$digest"
 	} >>"${GITHUB_STEP_SUMMARY:-/dev/stdout}"
 }
@@ -139,11 +154,16 @@ draft() {
 image() {
 	: "${GITHUB_REPOSITORY:?}" "${GITHUB_ACTOR:?}" "${GH_TOKEN:?}"
 	local to="docker://${REGISTRY:-ghcr.io}/$GITHUB_REPOSITORY:$version" work there digest
-	[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false ] || fail "$tag isn't published"
 	work=$(mktemp -d)
 	# shellcheck disable=SC2064
 	trap "rm -rf '$work'" EXIT
-	gh release download "$tag" --dir "$work" --pattern SHA256SUMS --pattern "$image"
+	if [ "$app" = Workngn ]; then
+		[ "$(gh release view "$tag" --json isDraft --jq .isDraft)" = false ] || fail "$tag isn't published"
+		gh release download "$tag" --dir "$work" --pattern SHA256SUMS --pattern "$image"
+	else
+		files
+		cp "$folder/SHA256SUMS" "$folder/$image" "$work/"
+	fi
 	if [ ! -f "$work/$image" ] || ! grep -q "  $image\$" "$work/SHA256SUMS"; then
 		fail "the release has no image, or no checksum for it"
 	fi
@@ -172,9 +192,9 @@ image() {
 
 case "$step" in
 check | image) "$step" ;;
-together | draft)
+together | draft | files)
 	[ -d "$folder" ] || fail "there is no folder \"$folder\""
 	"$step"
 	;;
-*) fail "usage: release.sh check|together|draft|image TAG [FOLDER] [APPS]" ;;
+*) fail "usage: release.sh check|together|draft|files|image TAG [FOLDER] [APPS]" ;;
 esac
