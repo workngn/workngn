@@ -1066,7 +1066,43 @@ textarea {
     padding: 1.5rem 1.25rem;
   }
   .narrow {
-    display: inline-block;
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--w-target);
+  }
+  .people-add :is(.w-field-input, .w-button),
+  .side-search .w-field-input,
+  .w-picture-view .w-button,
+  .search-form :is(.w-field-input, .w-button, summary),
+  .channel-notify .w-field-input,
+  .thread .write .also,
+  .channel > header :is(.w-button, .w-details-name),
+  .beside .members .w-button,
+  .thread .w-panel-actions .w-button {
+    min-height: var(--w-target);
+  }
+  /* A select measures its longest option. Let the column shrink first. */
+  .people-add,
+  .search-form,
+  :is(.people-add, .search-form, .side-search, .channel-notify) .w-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .search-form .search-more {
+    grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
+  }
+  :is(.inbox, .search-results) .w-inbox-head {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  :is(.inbox, .search-results) .w-inbox-when {
+    white-space: normal;
+  }
+  /* Keep Close in reach even when the name takes several lines. */
+  .beside > .w-panel > .w-panel-head {
+    align-items: start;
+    flex-shrink: 0;
+    max-height: 40dvh;
+    overflow-y: auto;
   }
   /* As high as the screen without the bar on top. If it were higher, even a single message would
      scroll, and hide behind what stands below. */
@@ -1075,8 +1111,24 @@ textarea {
   }
   /* It stays on top, so it takes as little of a phone as it can. */
   .channel > header {
+    max-height: 60dvh; /* room for the open settings */
     margin-top: -1.5rem;
     padding: 1.5rem 0 var(--w-gap-small); /* notices of the page stand in the empty strip */
+    overflow-y: auto;
+  }
+  /* A finger hits more than what is seen, without a taller header. Above the link is the empty strip. */
+  .channel > header > .narrow {
+    position: relative;
+    min-height: 0;
+  }
+  .channel > header > .narrow::after {
+    position: absolute;
+    inset: 0 0 -1.375rem;
+    content: "";
+  }
+  .channel > header > details,
+  .channel > header > .channel-top > .w-button {
+    margin-block: -0.25rem;
   }
   .channel > header > :is(.narrow, h1) {
     flex-basis: 100%;
@@ -1090,6 +1142,13 @@ textarea {
   .version-notice > span {
     flex-basis: 100%;
     line-height: 1.5rem;
+  }
+}
+
+@media (max-width: 48rem) and (max-height: 25rem) {
+  .channel > header {
+    max-height: none;
+    overflow: visible;
   }
 }
 
