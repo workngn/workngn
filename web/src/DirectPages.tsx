@@ -1,5 +1,11 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { Link, useLocation, useNavigate, useParams } from "react-router";
+import {
+  Link,
+  useLocation,
+  useNavigate,
+  useNavigationType,
+  useParams,
+} from "react-router";
 import { DirectList, type DirectListProps } from "./BrowseDirect";
 import { CannotReply } from "./CannotReply";
 import { ChannelMessages } from "./ChannelMessages";
@@ -49,8 +55,8 @@ export function ConversationPage(all: PlaceProps) {
   if (!list?.ok)
     return (
       <div className="stack">
-        <title>Direct messages – Workngn</title>
-        <h1>Direct messages</h1>
+        <title>All direct messages – Workngn</title>
+        <h1>All direct messages</h1>
         {list ? (
           <CantShow
             title="Your direct messages can't be shown"
@@ -71,6 +77,10 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
   const names = namesOf(open);
   const address = `${base}/c/${id}`;
   const { threadId, opened, goTo, linkTo, close } = useAddress(address);
+  // Whoever just started a conversation writes at once. Going back to it or reloading doesn't count.
+  const { state } = useLocation();
+  const started =
+    useNavigationType() === "PUSH" && freshFrom(chat, state, id) !== undefined;
   // Only once, so coming back from a thread later doesn't jump there again.
   const [shown, setShown] = useState(threadId ? undefined : goTo);
   const { reply, note } = useLinkedMessage({
@@ -121,6 +131,7 @@ function OpenConversation({ base, open, ...chat }: OpenProps) {
             <WriteBox
               place={{ channelId: id }}
               label={`Message ${names}`}
+              atOnce={started}
               outbox={chat.outbox}
             />
           )}
@@ -212,8 +223,12 @@ export function DirectPage(props: AllProps) {
   const problem = [people, list].find((result) => result && !result.ok);
   return (
     <div className="stack direct-page">
-      <title>Direct messages – Workngn</title>
-      <CreateHead title="Direct messages" button="New message" wanted={wanted}>
+      <title>All direct messages – Workngn</title>
+      <CreateHead
+        title="All direct messages"
+        button="New message"
+        wanted={wanted}
+      >
         {people?.ok && others.length > 0
           ? (close) => (
               <NewConversation
