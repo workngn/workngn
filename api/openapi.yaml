@@ -11253,6 +11253,23 @@ components:
           $ref: "#/components/schemas/RunBlockers"
         text:
           $ref: "#/components/schemas/AgentText"
+        leaves:
+          $ref: "#/components/schemas/RunLeft"
+
+    RunLeft:
+      description: >
+        The newest result of the ticket, if the run would begin without it. Missing if there is none, if someone
+        accepted it, or if the run goes on with it
+      type: object
+      required: [agentName, branch, run]
+      properties:
+        agentName:
+          type: string
+        branch:
+          type: string
+        run:
+          description: The number of the run that made it
+          type: integer
 
     RunBlockers:
       description: The open tickets that block a run's ticket, so that it waits. Missing if there are none

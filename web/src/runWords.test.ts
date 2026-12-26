@@ -4,6 +4,7 @@ import type { Computer } from "./computers";
 import {
   canWake,
   getsWords,
+  leavesWords,
   leftBehind,
   runWords,
   sentWords,
@@ -11,7 +12,7 @@ import {
   toolWords,
   workspaceWords,
 } from "./runWords";
-import type { Run } from "./tickets";
+import type { Preview, Run } from "./tickets";
 
 const run: Run = {
   id: "r",
@@ -191,6 +192,17 @@ test("the question names the agent, the computer and the limits", () => {
   expect(startWords({ ...without, start }, "PAY-1")).toContain(
     "US$10. No folder is approved for PAY on Laptop yet",
   );
+});
+
+test("the question says which work the agent begins without", () => {
+  const leaves = { agentName: "Rex", branch: "agent/PAY-1-1", run: 1 };
+  const words = (agentName: string) =>
+    leavesWords({ agentName, leaves } as Preview);
+  expect(words("Max")).toBe(
+    "Max starts from the beginning, without the changes of Rex from run 1. They stay on the branch agent/PAY-1-1, but once Max has finished, only the new result can be accepted.",
+  );
+  expect(words("Rex")).toContain("without its own changes from run 1.");
+  expect(leavesWords({ agentName: "Max" } as Preview)).toBe("");
 });
 
 test("a run that ended badly says why", () => {

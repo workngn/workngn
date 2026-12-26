@@ -308,6 +308,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Assigning an agent to a **Backlog** ticket only prepares it. Nothing runs.
 - **Stop** ends a waiting run at once, and its ticket goes to Backlog. A working run ends as soon as its computer has stopped the agent. Everyone who may use the agent can press it.
 - Before you start a run, you see the agent, the time and cost limits and whose computer it will use, if known. Without your yes, nothing starts and the ticket stays as it was. If those details change before you say yes, you see the question again.
+- If the ticket has a result that nobody has accepted, the question says that the agent starts without it, and where it stays.
 - If the agent has no connected computer yet, its owner can choose one after you say yes. The run waits for that choice. Nobody needs to approve it again.
 - If the ticket is blocked, the question says by which tickets. After the yes, the run waits, and the ticket says why. It starts by itself once nothing open blocks the ticket any more. A run that already works goes on if somebody blocks its ticket.
 

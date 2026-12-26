@@ -4324,6 +4324,15 @@ type RunHeard struct {
 	Messages []int `json:"messages"`
 }
 
+// RunLeft The newest result of the ticket, if the run would begin without it. Missing if there is none, if someone accepted it, or if the run goes on with it
+type RunLeft struct {
+	AgentName string `json:"agentName"`
+	Branch    string `json:"branch"`
+
+	// Run The number of the run that made it
+	Run int `json:"run"`
+}
+
 // RunLog defines model for RunLog.
 type RunLog struct {
 	Lines []RunLogLine `json:"lines"`
@@ -4417,6 +4426,9 @@ type RunPreview struct {
 
 	// ComputerName Empty if the agent has no computer at the moment
 	ComputerName string `json:"computerName"`
+
+	// Leaves The newest result of the ticket, if the run would begin without it. Missing if there is none, if someone accepted it, or if the run goes on with it
+	Leaves *RunLeft `json:"leaves,omitempty"`
 
 	// NeedsFolder No folder is approved for the project on that computer, so the run would wait
 	NeedsFolder bool `json:"needsFolder"`

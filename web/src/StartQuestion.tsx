@@ -4,7 +4,13 @@ import type { Agent } from "./agents";
 import { Button, Buttons, Disclosure, Note, Question } from "./design";
 import { RunModel } from "./ModelFields";
 import { NotYet } from "./NotYet";
-import { getsWords, startWords, toolWords, workspaceWords } from "./runWords";
+import {
+  getsWords,
+  leavesWords,
+  startWords,
+  toolWords,
+  workspaceWords,
+} from "./runWords";
 import { canStart, changedWords, stateOf } from "./starts";
 import { endsRun } from "./suggestions";
 import type {
@@ -244,6 +250,7 @@ function StartQuestion({
         <>
           {news && <Note>{news}</Note>}
           <NotYet start={preview.agentName} />
+          {preview.leaves && <Note>{leavesWords(preview)}</Note>}
           <p>{getsWords(preview.text)}</p>
           {preview.start.workspace && <p>{workspaceWords(preview)}</p>}
           {preview.text.tools && <p>{toolWords(preview.text)}</p>}
