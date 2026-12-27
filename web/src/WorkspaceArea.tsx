@@ -8,7 +8,6 @@ import {
   useSyncExternalStore,
 } from "react";
 import { Link, Navigate, Route, Routes, useLocation } from "react-router";
-import { useChosen } from "./AIKinds";
 import { AINotice } from "./AINotice";
 import { createAgents } from "./agents";
 import { createAgentsToAsk } from "./agentsToAsk";
@@ -69,6 +68,7 @@ import { createMarks, createUnread } from "./unread";
 import type { Own } from "./unsaved";
 import { Alone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
+import { useChosen } from "./useChosen";
 import { LastSeenContext } from "./useKept";
 import { useMissedDrops } from "./useMissedDrops";
 import { useNotices } from "./useNotices";

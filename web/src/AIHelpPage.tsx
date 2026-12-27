@@ -11,9 +11,10 @@ import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
 import { OnlyOwners } from "./OnlyOwners";
 import { formSave } from "./SaveFeedback";
+import { useChosen } from "./useChosen";
 import "./AIHelpPage.css";
 import { AgentUseSection } from "./AgentUse";
-import { KindSection, useChosen, WhatIsSent } from "./AIKinds";
+import { KindSection, WhatIsSent } from "./AIKinds";
 import { PrivateForMembers, PrivateSection } from "./AIPrivate";
 import { UseSection, useLimit } from "./AIUse";
 import {

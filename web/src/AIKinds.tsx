@@ -6,9 +6,7 @@ import { byPrice, firstChoice } from "./aiModels";
 import { Button, Buttons, Card, ChoiceField, Note, SendButton } from "./design";
 import type { Live } from "./live";
 import { dollars, priceText } from "./money";
-import { useAnswer } from "./useAnswer";
-
-const isProblem = (result: { ok: boolean }) => !result.ok;
+import { useChosen } from "./useChosen";
 
 /** What the page says about each kind of help. */
 const words = {
@@ -33,22 +31,6 @@ const words = {
 /** The same about a private channel where someone turned it on. */
 export const sentHere = (kind: AIKind, service: string) =>
   `When someone there then asks for ${words[kind].one}, that channel's text goes to ${service}. ${words[kind].gets}`;
-
-/** Keeps what the page says about a kind of help up to date, also when someone else changes it. */
-export function useChosen(api: AI, kind: AIKind, live: Live) {
-  const [result, , reload] = useAnswer<ChosenAnswer>(
-    api.kinds[kind].chosen,
-    isProblem,
-  );
-  useEffect(
-    () =>
-      live.subscribe((news) => {
-        if (news.kind === "ai" || news.kind === "reload") reload();
-      }),
-    [live, reload],
-  );
-  return [result, reload] as const;
-}
 
 /** Says whether messages leave this server, and to whom. Everyone may know, because it's their text. */
 export function WhatIsSent({ api, live }: { api: AI; live: Live }) {
