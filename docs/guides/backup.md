@@ -20,7 +20,9 @@ A backup is the database and the uploaded files together, in one file. Run these
 
 This also works while the server is stopped. The database then keeps running afterwards, and `docker compose down` stops it. If the file exists, Bash stops before the backup. Wait until the next minute or choose another name.
 
-People can go on working meanwhile. The backup takes the database and list of uploads from one moment. It copies the files it can still find. At the end it says "The backup is complete". If it says instead how many uploaded files are missing, keep it too: everything else is in it, but the server couldn't find those files any more. Perhaps an older backup has them. If it says neither, the backup is unfinished. Don't use it to restore.
+People can go on working meanwhile. The backup shows one moment: when it began. What people write or upload later comes into the next one. Only an upgrade has to wait until the backup is done.
+
+At the end it says "The backup is complete". If it says instead how many uploaded files are missing, keep it too: everything else is in it, but the server couldn't find those files any more. Perhaps an older backup has them. Files that people deleted while the backup was made are counted on a line of their own, and that's no fault. If it says neither, the backup is unfinished. Don't use it to restore.
 
 - **Keep it somewhere else,** not only on this computer.
 - **Protect it.** It isn't encrypted, and private conversations are in it too.
@@ -28,6 +30,35 @@ People can go on working meanwhile. The backup takes the database and list of up
 - **Deleted workspaces and accounts stay in older backups.** Restoring one brings them back. Delete those backups too if something has to be gone for good.
 - **Your settings in `.env` aren't in it.** Keep a copy of that file too.
 - **Try it once.** Restore a backup on another computer before you need one.
+
+### Every night
+
+Save this as `backup.sh` beside `compose.yaml`, and put that folder into the second line:
+
+```bash
+#!/bin/bash
+cd /srv/workngn || exit 1
+set -eC
+umask 077
+name=workngn-$(date +%F-%H%M%S).tar
+docker compose run --rm -T server backup > "$name.part"
+docker compose run --rm -T --no-deps server check-backup < "$name.part"
+mv "$name.part" "$name"
+```
+
+It stops at the first command that fails. So a file that ends in `.tar` was checked, and one that ends in `.part` is broken and can be deleted. On Linux, add this line with `sudo crontab -e`. It starts at 03:30 and keeps what the commands say:
+
+```text
+30 3 * * * bash /srv/workngn/backup.sh >> /srv/workngn/backup.log 2>&1
+```
+
+**Look for the file, not for an error.** If the computer was off, nothing ran and nothing complains. This lists the good backups of the last 25 hours, and says so if there is none. Run it in the same folder, best from another program that reminds you:
+
+```bash
+find . -maxdepth 1 -name 'workngn-*.tar' -mmin -1500 | grep . || echo "No good backup since yesterday."
+```
+
+A backup with missing files counts as good. `backup.log` says how many are missing.
 
 ## Restore
 

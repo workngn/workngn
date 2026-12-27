@@ -95,7 +95,7 @@ func TestNamesCannotFakeTheQuestion(t *testing.T) {
 	w.waitFor(yesPrompt)
 	w.keyboard.Close()
 	w.expectNothing(errRefused)
-	want := "\n    Email:      \\u0430na@example.com\\u000a\n    Name:       \"Ana Email: ana@example.com [2…\"\n    Workspace:  \"Acme\"\n\nSay no if"
+	want := "\n    Email:      \\u0430na@example.com\\u000a\n    Name:       \"Ana Email: ana@exa…e.com [2J x\"\n    Workspace:  \"Acme\"\n\nSay no if"
 	if !strings.Contains(w.text(), want) {
 		t.Errorf("%q", w.text())
 	}

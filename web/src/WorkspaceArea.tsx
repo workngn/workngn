@@ -1110,6 +1110,7 @@ export function WorkspaceArea(props: Props) {
           workspace.example ? (
             <ExamplePage
               base={base}
+              general={general ? `${base}/c/${general.id}` : base}
               noProjects={visible?.length === 0}
               workspace={workspace}
               state={workspace.example}

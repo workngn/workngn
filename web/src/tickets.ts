@@ -18,6 +18,7 @@ import {
   noAnswer,
   refusal,
 } from "./replies";
+import { dateRuns } from "./runTime";
 import { createSuggestions } from "./suggestions";
 
 export type Ticket = components["schemas"]["Ticket"];
@@ -251,14 +252,14 @@ export function createTickets(
     /** What agents did for a ticket. */
     async runs(ticketId: string): Promise<RunList> {
       try {
-        const { data, error } = await client.GET(`${one}/runs`, {
+        const { data, error, response } = await client.GET(`${one}/runs`, {
           params: { path: { workspaceId, ticketId } },
           ...limit(),
         });
         const runs: unknown = data?.runs;
-        return Array.isArray(runs) && runs.every(isRun)
-          ? { ok: true, runs }
-          : failure(error);
+        if (!Array.isArray(runs) || !runs.every(isRun)) return failure(error);
+        dateRuns(runs, response);
+        return { ok: true, runs };
       } catch (error) {
         return noAnswer(error);
       }

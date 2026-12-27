@@ -137,7 +137,7 @@ export function personNotes(people: Person[]) {
   const notes = new Map<string, string>();
   const dates = new Map<string, Person>();
   const withTime = (person: Person) =>
-    `${joined(person)} at ${new Date(person.joinedAt).toLocaleTimeString()}`;
+    `${joined(person)} at ${localFormat("seconds").format(new Date(person.joinedAt))}`;
   for (const person of people) {
     const name = plain(person.name);
     if (!shared.has(name)) continue;

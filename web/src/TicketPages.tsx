@@ -13,7 +13,7 @@ import { TicketRunContext } from "./AgentText";
 import { type Agents, defaultFirst, usableAgents } from "./agents";
 import { putTicket } from "./board";
 import { CannotReply } from "./CannotReply";
-import { CopyLink } from "./CopyLink";
+import { TicketCopy } from "./CopyLink";
 import type { Channel, ChannelResult, Channels } from "./channels";
 import type { Computers } from "./computers";
 import { departedOwner } from "./confirmationWords";
@@ -987,8 +987,9 @@ export function OpenTicket(props: OpenProps) {
               <p>
                 {projectLink} <span className="ticket-number">{name}</span>
               </p>
-              <CopyLink
-                label="Link to this ticket"
+              <TicketCopy
+                number={name}
+                title={ticket.title}
                 link={ticketAddress(base, project.id, id)}
               />
             </div>

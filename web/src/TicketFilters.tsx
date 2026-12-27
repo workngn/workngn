@@ -166,7 +166,9 @@ export function TicketFilters(props: Props) {
       <p className="ticket-filters-count" aria-live="polite">
         {isFiltered(filter)
           ? foundWords(fitting, ["ticket", "tickets"], true, tickets.length)
-          : withStatus && shown > ticketsAtOnce && `${shown} tickets`}
+          : withStatus &&
+            shown > ticketsAtOnce &&
+            foundWords(shown, ["ticket", "tickets"], false)}
       </p>
       {missing.length > 0 && (
         <div className="ticket-filters-missing">

@@ -1,10 +1,12 @@
+import { count, numberText } from "./numbers";
+
 // Match cleanText in internal/messages, including Go's Unicode whitespace.
 export function checkMessage(stored: string) {
   const text = stored
     .replaceAll("\r\n", "\n")
     .replace(/^\n+/, "")
     .replace(/\p{White_Space}+$/u, "");
-  return { text, tooLong: excess(text, "A message", 10_000, []) };
+  return { text, tooLong: excess(text, "A message", 10_000) };
 }
 
 // Go's TrimSpace also counts U+0085 and leaves U+FEFF alone.
@@ -18,15 +20,10 @@ export function trimSpace(text: string, keepStart = false) {
   return text.slice(start, end);
 }
 
-export function excess(
-  text: string,
-  what: string,
-  limit: number,
-  locale: string | string[] = "en",
-) {
+export function excess(text: string, what: string, limit: number) {
   const length = [...text].length; // an emoji counts as one, as on the server
   if (length <= limit) return undefined;
-  return `That's ${length.toLocaleString(locale)} characters. ${what} can have ${limit.toLocaleString(locale)}.`;
+  return `That's ${count(length, "character")}. ${what} can have ${numberText(limit)}.`;
 }
 
 // HTML maxlength counts a character like 🙂 twice. The server counts it once.

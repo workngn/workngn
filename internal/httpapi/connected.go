@@ -345,7 +345,7 @@ func writeToolProblem(w http.ResponseWriter, err error) {
 	case errors.Is(err, connected.ErrInvalidKey):
 		reply(http.StatusBadRequest, api.InvalidRequest, "That can't be the key of a tool. It has 8 to 4,000 characters, without spaces or line breaks.")
 	case errors.Is(err, connected.ErrInvalidProgram):
-		reply(http.StatusBadRequest, api.InvalidRequest, "Check the client ID and the secret. Neither has spaces, and a secret has at least 8 characters.")
+		reply(http.StatusBadRequest, api.InvalidRequest, "Check the client ID and the secret. Neither has spaces. The secret has at least 8 characters, and both have at most 2,000.")
 	case errors.Is(err, connected.ErrProgramShown):
 		reply(http.StatusBadRequest, api.InvalidRequest, "The secret is also in the client ID, the name or the address, where people would see it. Enter it only as the secret.")
 	case errors.Is(err, connected.ErrInvalidHeader):

@@ -604,6 +604,10 @@ test("nobody can change a reply while the channel is archived", async ({
   await bo.button("Archive channel").click();
   await bo.button("Archive channel").click();
   await expect(thread(ana)).toContainText("nobody can reply");
+  await ana.button("Copy…").click();
+  await expect(ana.button("pay-1-paying-fails")).toBeVisible();
+  await ana.button("Copy…").press("Escape");
+  await expect(ana.button("pay-1-paying-fails")).toBeHidden();
   // Its link still helps whoever reads the channel.
   await expect(ana.message("Which bank?").getByRole("button")).toHaveText([
     "Copy link",
