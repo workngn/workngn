@@ -291,17 +291,24 @@ const accents = "[\\u0300-\\u036f]"; // the same ones that the database leaves o
 const before = 80; // signs that are shown before the first match
 const longest = 300;
 
+// Match either width without changing the text or the positions used to cut the excerpt.
+function matchingSign(character: string) {
+  if (!/[0-9０-９]/u.test(character)) return character;
+  const digit = character.normalize("NFKC");
+  return `[${digit}${"０１２３４５６７８９"[Number(digit)]}]`;
+}
+
 /** Finds the words of a search in a text, with any accents. The text must be taken apart, see "cut". */
 function matcher(words: string): RegExp | undefined {
   const bare = apart(words).replace(new RegExp(accents, "gu"), "");
   const parts = bare.match(new RegExp(`${sign}+`, "gu")) ?? [];
   // The longest first, so that "log login" marks all of "login".
   parts.sort((a, b) => b.length - a.length);
+  const patterns = parts.map((part) =>
+    Array.from(part, matchingSign).join(`${accents}*`),
+  );
   return parts.length > 0
-    ? new RegExp(
-        `(?<!${sign})(?:${parts.map((part) => [...part].join(`${accents}*`)).join("|")})${accents}*`,
-        "giu",
-      )
+    ? new RegExp(`(?<!${sign})(?:${patterns.join("|")})${accents}*`, "giu")
     : undefined;
 }
 
