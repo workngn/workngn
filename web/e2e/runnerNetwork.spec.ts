@@ -24,11 +24,20 @@ test("the app shows network advice even during a run", async ({ page }) => {
   await expect(status).toBeVisible();
   await expect(status).toContainText("APP-1");
   await expect(status).toContainText(advice);
+  const heading = page.locator("#c-state");
+  await expect(heading).toHaveText("No connection to the server");
   await page.evaluate(() => {
     const app = window as unknown as { show: (view: unknown) => void };
     app.show({ page: "computer", computer: { state: "online", work: [] } });
   });
   await expect(status).not.toContainText(advice);
+  await expect(heading).toHaveText("This computer is online");
+  await page.evaluate(() => {
+    const app = window as unknown as { show: (view: unknown) => void };
+    app.show({ page: "computer", computer: { state: "waiting", work: [] } });
+  });
+  await expect(heading).toHaveText("Waiting for the other runner");
+  await expect(status).toContainText("The app keeps trying.");
 });
 
 test("the computer shows preparation and its last failure as plain text", async ({

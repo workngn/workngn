@@ -113,6 +113,7 @@ If an agent is working when you quit, the app asks first. Quitting then stops th
 | "Workngn no longer runs at …"                             | Start the Workngn that ran at that address of this Mac, and choose "Try again". Or choose one of the two ways below it                   |
 | "This link leads to another server"                       | The app opens only links to the server you chose. Open the link in your browser                                                          |
 | No notifications                                          | Allow them for Workngn in the Mac's System Settings, under "Notifications"                                                               |
+| "Waiting for the other runner"                            | Wait for the last agent's work to finish saving. If you started the runner in a terminal, stop it there                                  |
 | "No connection to the server"                             | Wait. The app keeps trying to bring this computer online                                                                                 |
 | "This computer is offline"                                | Read the reason below it, then choose "Try again"                                                                                        |
 | "This computer went online somewhere else"                | If you don't know why, disconnect it under "Computers"                                                                                   |

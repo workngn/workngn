@@ -422,6 +422,10 @@ const states = {
     "This computer is online",
     "It stays online while the app is open, also when you close the workspace's window.",
   ],
+  waiting: [
+    "Waiting for the other runner",
+    "The last agent's work is still being saved, or the runner is open in a terminal. The app keeps trying.",
+  ],
   offline: ["No connection to the server", "The app keeps trying."],
   stopped: ["This computer is offline", ""],
   unsupported: [

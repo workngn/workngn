@@ -14,6 +14,7 @@ pub fn line(shown: &Shown) -> String {
     match shown.state {
         "" | "connecting" | "question" => "Connecting this computer…",
         "online" => "This computer is online",
+        "waiting" => "Waiting for the other runner",
         "offline" => "No connection to the server",
         "stopped" => "This computer is offline",
         _ => "This computer isn't connected",
@@ -476,6 +477,8 @@ mod tests {
         assert_eq!(line(&Shown { preparing: true, work: vec!["APP-1".into()], ..Default::default() }), "Preparing the project for APP-1");
         let with = |state, work: &[&str]| line(&Shown { state, work: work.iter().map(|t| t.to_string()).collect(), ..Default::default() });
         assert_eq!(with("online", &[]), "This computer is online");
+        assert_eq!(with("waiting", &[]), "Waiting for the other runner");
+        assert_eq!(with("offline", &[]), "No connection to the server");
         assert_eq!(with("none", &[]), "This computer isn't connected");
         assert_eq!(with("online", &["APP-1"]), "An agent is working on APP-1");
         // Without the server, an agent goes on for a while.
