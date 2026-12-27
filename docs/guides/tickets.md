@@ -33,7 +33,7 @@ Creating a ticket or getting it assigned to you makes you follow its thread unle
 
 On a ticket's page or beside the board, choose "Copy…" next to "Copy link", even on a read-only ticket. Choose the number (`PAY-12`), the number and title for a commit (`PAY-12 Checkout is slow on a phone`), or a branch name (`pay-12-checkout-is-slow-on-a-phone`). The branch name stops at a whole word within 60 characters. If no words fit, you get `pay-12`. If your browser blocks copying, the text is selected for you to copy.
 
-To discuss a ticket in a coding chat you already use, choose "Copy for Claude Code or Codex…" below the description.
+To discuss a ticket in a coding chat you already use, choose **Copy for Claude Code or Codex…** below the description.
 
 1. Read the preview. It asks for a plan and includes the ticket number and title. Choose "Add saved description" only if you want that text too. The preview leaves out replies, attachments and the ticket link.
 2. Edit the text to remove private details or any instructions you don't want to follow. Choose "Close preview" to cancel. Editing the preview leaves the ticket unchanged.
