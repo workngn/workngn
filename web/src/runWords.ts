@@ -4,7 +4,7 @@ import { type CodingTool, type Computer, toolNames } from "./computers";
 import type { Message } from "./messages";
 import { nameInList } from "./people";
 import { pausedWords } from "./questions";
-import { mustWait } from "./readiness";
+import { mustWait, toolOn } from "./readiness";
 import { appName, runnerName } from "./runnerName";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
