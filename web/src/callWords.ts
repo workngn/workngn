@@ -38,5 +38,8 @@ export function endOf({ state, reason, decidedBy }: ToolCall): string {
 export function callsName(agent: string, all: ToolCall[]): string {
   const refused = all.filter((one) => one.state === "refused").length;
   const count = all.length === 1 ? "1 call" : `${all.length} calls`;
-  return `${agent} used connected tools, ${count}${refused ? `, ${refused} refused` : ""}`;
+  const used = all.some(
+    (one) => !["asked", "refused", "limit"].includes(one.state),
+  );
+  return `${agent} ${used ? "used" : "asked to use"} connected tools, ${count}${refused ? `, ${refused} refused` : ""}`;
 }
