@@ -37,11 +37,12 @@ test("Bo catches up on what is new in a channel", async ({ open, fake }) => {
   await expect(bo.heading("All channels")).toBeVisible();
   await sayMany(ana, channelId, 60); // more than the page loads at once
   await ways(bo, "Channels").getByRole("link", { name: "# general" }).click();
+  await expect(bo.message("News 1")).toBeInViewport();
   await offer.click();
   await expect(
     channel.getByRole("group", { name: /^Send what is new/ }),
   ).toContainText(
-    "It gets the text of all new messages, and the names of their writers and of attached files.",
+    "It gets the text of 60 messages, and the names of their writers and of attached files.",
   );
   await expect(channel.getByRole("button", { name: "Cancel" })).toBeFocused();
   expect(fake.asked).toHaveLength(0);

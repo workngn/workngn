@@ -122,7 +122,7 @@ A reply is an ordinary message that also has the ID of the first message in its 
 - **On the page:** [useReading.tsx](../web/src/useReading.tsx) counts a message as read once its end was in view, in the open tab of the window in use. It stops before the first message that wasn't in view, so jumping to the end skips nothing. The buttons for new messages come or go before anything counts, so a message that they cover isn't read. [unread.ts](../web/src/unread.ts) counts it at once and tells the server, at most about once a second for each place. A mark that still waits is sent when the page closes. One that fails is tried again, after pauses that grow to 30 seconds.
 - **Nobody reads for someone else:** marks that wait are dropped when the person signs out, and the server refuses a mark if someone else is signed in by then.
 - **After a gap:** if live updates were missed, the page marks nothing until it has loaded the messages again. Otherwise it would count the missing ones as read.
-- **Holding still:** a list opens at the first new message. If what is unread comes more than a second later, the list stays where it is and offers a button instead. `StillView` keeps the text in place when the line for new messages comes, moves or goes.
+- **Holding still:** a list opens at the first new message. A channel loads up to 500 messages for that. If there are more, it opens at the end and offers a button. If what is unread comes more than a second later, the list stays where it is and offers a button instead. `StillView` keeps the text in place when the line for new messages comes, moves or goes.
 
 ## What an agent is
 

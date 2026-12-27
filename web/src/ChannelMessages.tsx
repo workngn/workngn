@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useRef } from "react";
+import { memo, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router";
 import { CopyDetails } from "./CopyDetails";
 import type { Live } from "./live";
@@ -10,7 +10,9 @@ import {
   deleteMessage,
   editMessage,
   type History,
+  type Message,
   type Messages,
+  type Place,
   withHeld,
 } from "./messages";
 import { keepsTrying } from "./NotLoaded";
@@ -86,6 +88,7 @@ export function ChannelMessages(props: Props) {
     place: source.place,
     me: props.accountId,
     history,
+    linked: Boolean(props.goTo),
     hasGap: rest.hasGap,
     loading: rest.loading,
     problem: rest.problem,
@@ -168,40 +171,30 @@ export function ChannelMessages(props: Props) {
           emptyAction={props.addPeople}
           list={list}
           newFrom={newFrom}
-          row={(message, follows) => (
-            <MessageRow
-              edits={{ outbox, place: source.place }}
-              message={message}
-              follows={follows}
-              mine={message.author.id === accountId}
-              owner={props.owner}
-              readOnly={props.readOnly}
-              thread={{
-                canReply: props.canWrite,
-                unsent: unsentReplies.has(message.id),
-                unread: newInThreads.has(message.id),
-                linkTo: props.linkToThread,
-              }}
-              onEdit={(text, from) =>
-                api.edit(channelId, message.id, text, from)
-              }
-              onHold={hold}
-              onEdited={(edited) => update((old) => editMessage(old, edited))}
-              onDelete={() => api.remove(channelId, message.id)}
-              onDeleted={() => update((old) => deleteMessage(old, message.id))}
-              me={accountId}
-              channelId={channelId}
-              canReact={props.canWrite}
-              onReact={(emoji, wanted) =>
-                change(
-                  message.id,
-                  () => api.react(channelId, message.id, emoji, wanted),
-                  (old) =>
-                    reactInHistory(old, message.id, emoji, accountId, wanted),
-                )
-              }
-            />
-          )}
+          row={(message, follows) => {
+            const link = props.linkToThread(message.threadId ?? message.id);
+            return (
+              <ChannelRow
+                message={message}
+                follows={follows}
+                place={source.place}
+                outbox={outbox}
+                api={api}
+                accountId={accountId}
+                owner={props.owner}
+                readOnly={props.readOnly}
+                canWrite={props.canWrite}
+                unsent={unsentReplies.has(message.id)}
+                unread={newInThreads.has(message.id)}
+                to={link.to}
+                replace={link.replace}
+                fromChannel={link.state?.fromChannel}
+                hold={hold}
+                update={update}
+                change={change}
+              />
+            );
+          }}
         />
       </div>
       {history && hidden.length > 0 && (
@@ -216,6 +209,73 @@ export function ChannelMessages(props: Props) {
     </>
   );
 }
+
+type RowProps = Pick<
+  Props,
+  "outbox" | "api" | "accountId" | "owner" | "readOnly" | "canWrite"
+> &
+  Pick<ReturnType<typeof useMessages<History>>, "update" | "change"> & {
+    message: Message;
+    follows: boolean;
+    place: Place;
+    unsent: boolean;
+    unread: boolean;
+    to: ReturnType<ThreadLink["linkTo"]>["to"];
+    replace: boolean | undefined;
+    fromChannel: boolean | undefined;
+    hold: ReturnType<typeof useHeld>["hold"];
+  };
+
+// Only build the buttons and their callbacks again when this row changes.
+const ChannelRow = memo((props: RowProps) => {
+  const {
+    message,
+    follows,
+    place,
+    outbox,
+    api,
+    accountId,
+    hold,
+    update,
+    change,
+  } = props;
+  const { channelId } = place;
+  return (
+    <MessageRow
+      edits={{ outbox, place }}
+      message={message}
+      follows={follows}
+      mine={message.author.id === accountId}
+      owner={props.owner}
+      readOnly={props.readOnly}
+      thread={{
+        canReply: props.canWrite,
+        unsent: props.unsent,
+        unread: props.unread,
+        linkTo: () => ({
+          to: props.to,
+          replace: props.replace,
+          state: { fromChannel: props.fromChannel },
+        }),
+      }}
+      onEdit={(text, from) => api.edit(channelId, message.id, text, from)}
+      onHold={hold}
+      onEdited={(edited) => update((old) => editMessage(old, edited))}
+      onDelete={() => api.remove(channelId, message.id)}
+      onDeleted={() => update((old) => deleteMessage(old, message.id))}
+      me={accountId}
+      channelId={channelId}
+      canReact={props.canWrite}
+      onReact={(emoji, wanted) =>
+        change(
+          message.id,
+          () => api.react(channelId, message.id, emoji, wanted),
+          (old) => reactInHistory(old, message.id, emoji, accountId, wanted),
+        )
+      }
+    />
+  );
+});
 
 type HiddenProps = { replies: HiddenReply[]; linkTo: ThreadLink["linkTo"] };
 
