@@ -1205,6 +1205,40 @@ textarea {
   }
 }
 
+/* At the width where WriteBox stacks its controls, keep the full line for reading. */
+@media (max-width: 18rem) {
+  /* Leave room for the New message button and its focus ring beside Direct messages. */
+  .sidebar .w-side-heading {
+    gap: var(--w-gap-tight);
+    margin-left: 0;
+  }
+
+  .message.w-message-row:has(> :is(.byline, .w-message-time, .from-product)) {
+    padding-inline: 0;
+  }
+  .message > .byline {
+    min-height: calc(var(--w-sign-size) + var(--w-gap-tight));
+    padding-left: calc(var(--w-sign-size) + var(--w-gap-small));
+  }
+  .message:has(> .w-message-more)
+    > :is(.byline, .w-message-time, .from-product) {
+    min-height: var(--w-target);
+    padding-right: var(--w-target);
+  }
+  .message .from-product :is(time, a) {
+    white-space: normal;
+  }
+  .message .w-file-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The ticket already has page margins outside the panel. */
+  .ticket-thread .w-panel-head,
+  .ticket-thread .w-panel-body {
+    padding-inline: var(--w-gap-small);
+  }
+}
+
 .member-feedback {
   flex-basis: 100%;
 }
