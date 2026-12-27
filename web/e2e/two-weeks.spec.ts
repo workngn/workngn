@@ -109,6 +109,7 @@ test("two weeks away with an expired tab and a fresh browser", async ({
   await expect(page.getByLabel("Password")).toBeVisible();
   await signIn(page, "bo");
   await expect(bo.button("Reload page")).toBeVisible();
+  await expect(main(bo).getByText(/Check this\?/)).toBeInViewport();
   const fresh = await open("Bo");
   await fresh.page.goto("/");
   await signIn(fresh.page, "bo");
@@ -155,10 +156,10 @@ test("two weeks away with an expired tab and a fresh browser", async ({
       person.page.getByRole("separator", { name: "New messages" }),
     ).toBeInViewport();
     if (person === bo) {
+      // Both browsers have read part of the channel. The mention can be on an earlier page.
+      await person.showAll();
       await expect(main(person).getByText(/Check this\?/)).toBeAttached();
       const before = person.message("Before the trip");
-      if (!(await before.count()))
-        await person.button("Show earlier messages").click();
       await expect(before.locator("time")).toHaveText(/[A-Z][a-z]{2}/);
     }
     const latest = person.page.getByRole("button", {

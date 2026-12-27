@@ -31,11 +31,38 @@ export type Source<H extends History> = {
   addSent: (old: H, message: Message) => H;
 };
 
+/** What the person is changing in a list. The first message of a thread isn't in it. */
+const editsIn = (outbox: Outbox, place: Place) =>
+  outbox
+    .edits()
+    .filter(
+      (one) =>
+        belongsTo(one.place, place) && one.original.id !== place.threadId,
+    );
+
 const isProblem = (result: History | Failure) => !result.ok;
 const merge = <H extends History>(old: H | Failure, next: H | Failure) =>
   old.ok && next.ok ? refresh(old, next) : next;
 
 const mostPages = 10;
+const hiddenLimit = 500;
+
+/**
+ * A window can stay hidden for weeks. Then only the newest messages stay, once there are enough that came
+ * since it was hidden. Until then, everything stays that the person may still be reading. The button for
+ * earlier messages brings the rest back. "oldest" is what they are changing, and must stay too.
+ */
+function onlyNewest<H extends History>(
+  history: H,
+  hiddenSince: number,
+  oldest: number,
+): H {
+  const { messages } = history;
+  const from = messages[messages.length - hiddenLimit]?.number ?? 0;
+  if (messages.length <= hiddenLimit || from <= hiddenSince || oldest < from)
+    return history;
+  return { ...history, messages: messages.slice(-hiddenLimit), earlier: true };
+}
 
 /**
  * Somebody can read far up in a copy when the server is back. The new answer then reaches as far, so
@@ -131,7 +158,8 @@ export function useMessages<H extends History>(
       }),
     [outbox, reloadChannel],
   );
-  const newsAbout = useRef(new Map<string, number>()); // how often a message was in the news
+  const hiddenSince = useRef<number>(undefined); // the newest message when the page was hidden, once more came
+  const pending = useRef(new Set<{ id: string }>()); // changes on their way, without news about their message
   const heard = useRef<MessageNews[]>(undefined); // only while earlier messages are loading
   useEffect(
     () =>
@@ -146,9 +174,11 @@ export function useMessages<H extends History>(
           // A ticket can start a follow even when its home is another channel.
           reload();
         } else if ("channelId" in news && news.channelId === place.channelId) {
-          heard.current?.push(news);
+          // New messages never belong to an earlier page.
+          if (news.kind !== "sent") heard.current?.push(news);
           const id = news.kind === "deleted" ? news.messageId : news.message.id;
-          newsAbout.current.set(id, (newsAbout.current.get(id) ?? 0) + 1);
+          for (const change of pending.current)
+            if (change.id === id) pending.current.delete(change);
           const old = shown.current;
           if (news.kind === "deleted") {
             const row =
@@ -158,12 +188,36 @@ export function useMessages<H extends History>(
             if (row?.dataset.messageId === id && !edits)
               focusOn(messageNeighbor(row));
           }
-          update((now) => applyNews(now, news));
+          if (news.kind === "sent" && document.visibilityState === "hidden") {
+            hiddenSince.current ??= news.message.number - 1;
+            const since = hiddenSince.current;
+            const oldest = Math.min(
+              ...editsIn(outbox, place).map(({ original }) => original.number),
+            );
+            update((now) => onlyNewest(applyNews(now, news), since, oldest));
+          } else update((now) => applyNews(now, news));
           if (old && needsReload?.(old, news)) reload();
         }
       }, reloadChannel),
-    [live, place, reload, update, applyNews, needsReload, reloadChannel],
+    [
+      live,
+      outbox,
+      place,
+      reload,
+      update,
+      applyNews,
+      needsReload,
+      reloadChannel,
+    ],
   );
+  useEffect(() => {
+    const seen = () => {
+      if (document.visibilityState === "visible")
+        hiddenSince.current = undefined;
+    };
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, []);
 
   const entries = useSyncExternalStore(outbox.subscribe, outbox.entries);
   const known = new Set(history?.messages.map((message) => message.id));
@@ -193,11 +247,15 @@ export function useMessages<H extends History>(
       ask: () => Promise<Answer>,
       make: (old: H) => H,
     ): Promise<Answer> {
-      const before = newsAbout.current.get(messageId);
-      const answer = await ask();
-      if (answer.ok && newsAbout.current.get(messageId) === before)
-        update(make);
-      return answer;
+      const request = { id: messageId };
+      pending.current.add(request);
+      try {
+        const answer = await ask();
+        if (answer.ok && pending.current.has(request)) update(make);
+        return answer;
+      } finally {
+        pending.current.delete(request);
+      }
     },
     [update],
   );
@@ -228,14 +286,9 @@ export function useMessages<H extends History>(
     const first = history?.messages[0];
     if (!first || !history.earlier || loading || problem) return;
     if (
-      outbox
-        .edits()
-        .some(
-          ({ place: where, original }) =>
-            belongsTo(where, place) &&
-            original.id !== place.threadId &&
-            original.number < first.number,
-        )
+      editsIn(outbox, place).some(
+        ({ original }) => original.number < first.number,
+      )
     )
       void loadEarlier(() => {});
   });

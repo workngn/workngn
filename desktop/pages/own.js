@@ -4,7 +4,7 @@ const ask = (request, content) =>
 const one = (id) => document.getElementById(id);
 
 function say(problem) {
-  one("problem").textContent = problem ?? "";
+  tell("problem", problem ?? "");
   one("address").setAttribute("aria-invalid", problem ? "true" : "false");
 }
 
@@ -34,16 +34,108 @@ function enter(part) {
   shown = part;
 }
 
+// Replacing even identical text in a live region can make it speak again.
+function tell(id, text) {
+  const part = one(id);
+  if (part.textContent === (text ?? "")) return;
+  part.textContent = text ?? "";
+  moved = performance.now();
+}
+
+// Whoever aimed at one row must not press another that has just come to its place. So right after something
+// moved, a click in a list does nothing. The keyboard stays on its row, unless that row is gone.
+const settles = 600; // milliseconds
+let moved = -settles;
+let jumped = -settles;
+for (const id of [
+  "s-servers",
+  "f-list",
+  "s-lines",
+  "o-list",
+  "b-mine",
+  "b-others",
+]) {
+  let early = false;
+  one(id).addEventListener("pointerdown", () => {
+    early = performance.now() - moved < settles;
+  });
+  one(id).addEventListener(
+    "click",
+    (event) => {
+      const byKey = event.detail === 0;
+      if (byKey ? performance.now() - jumped < settles : early) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    true,
+  );
+  // A key that is still held would press the button in the next row too.
+  one(id).addEventListener("keydown", (event) => {
+    if (event.repeat && event.key === "Enter") event.preventDefault();
+  });
+}
+
+function replaceIfChanged(list, rows) {
+  if (
+    rows.length !== list.children.length ||
+    rows.some(
+      (row, i) =>
+        row.place !== list.children[i].place ||
+        !row.isEqualNode(list.children[i]),
+    )
+  ) {
+    list.replaceChildren(...rows);
+    moved = performance.now();
+  }
+}
+
+// Keep actions bound to their original rows. Never give a pressed button
+// another target just because a different item now occupies its place.
+function refresh(page, ...groups) {
+  const focused = document.activeElement;
+  const old = groups.flatMap(([list]) => [...list.children]);
+  const buttons = (row) => [...row.querySelectorAll("button")];
+  const index = old.findIndex((row) => buttons(row).includes(focused));
+  const next = [];
+  for (const [list, rows] of groups) {
+    replaceIfChanged(list, rows);
+    next.push(...list.children);
+  }
+  if (index < 0 || shown !== page || next.includes(old[index])) return;
+  const match = (row) => next.find((item) => item.place === row.place);
+  const current = match(old[index]);
+  const action = (button) =>
+    (button.place ?? button.textContent) ===
+    (focused.place ?? focused.textContent);
+  let target = current && buttons(current).find(action);
+  if (!target) jumped = performance.now();
+  // If several rows vanished together, follow the next surviving one.
+  const following = current
+    ? next.slice(next.indexOf(current) + 1)
+    : old
+        .slice(index + 1)
+        .map(match)
+        .filter(Boolean);
+  for (const row of following) {
+    if (target) break;
+    const choices = buttons(row);
+    target = choices.find(action) ?? choices[0];
+  }
+  if (target) target.focus({ preventScroll: true });
+  else document.querySelector(`#${page} h1`).focus();
+}
+
 function show(view) {
   // Refresh the list behind a local question without changing its target.
   if (shown === "restore" && view.page === "backups")
-    return backups(view.backups, shown);
+    return backups(view.backups);
   if (
     shown === "untool" &&
     view.page === "coding" &&
     !["working", "question"].includes(view.coding?.state)
   )
-    return coding(view.coding, shown);
+    return coding(view.coding);
   // Asking is a part of its own, so that its buttons never appear where others were.
   const asks = view.page === "computer" && view.computer.state === "question";
   const allows = view.page === "folders" && view.folders.state === "question";
@@ -68,6 +160,9 @@ function show(view) {
                 ? view.local.step
                 : view.page;
   const before = shown;
+  const entering = before !== part || one(part).hidden;
+  const focused = document.activeElement;
+  if (entering) moved = performance.now();
   enter(part);
   // Another question or form is on the page now, so a press on the one before doesn't count.
   if (
@@ -76,8 +171,7 @@ function show(view) {
     (rule && view.folders.number !== (part === "risks" ? asked.number : form))
   )
     pending = new Set();
-  const waits = ["key", "service", "trust", "working", "tool"];
-  const wasBusy = waits.some((page) => !one(page).hidden);
+
   for (const page of [
     "places",
     "servers",
@@ -121,10 +215,12 @@ function show(view) {
   if (view.page === "local") local(view.local, before);
   if (view.page === "choose") {
     one("back").hidden = !view.back;
-    one("address").value = view.address;
     say(view.problem);
-    one("address").focus();
-    one("address").select();
+    if (before !== "choose") {
+      one("address").value = view.address;
+      one("address").focus();
+      one("address").select();
+    }
   }
   if (part === "looking") document.querySelector("#looking h1").focus();
   if (view.page === "shortcut") {
@@ -142,15 +238,19 @@ function show(view) {
   if (part === "risks") risks(view.folders);
   if (part === "limits") limits(view.folders);
   if (part === "setup") setup(view.setup);
-  if (part === "setup" && wasBusy) document.querySelector("#setup h1").focus();
   if (part === "key") key(view.key);
   if (part === "service") service(view.service);
   if (part === "trust") trust(view.service);
-  if (part === "coding") coding(view.coding, before);
+  if (part === "coding") coding(view.coding);
   if (part === "tool") tool(view.coding);
   if (part === "quit") quit(view.computer, before);
   if (part === "updates") updates(view.updates, before);
-  if (view.page === "backups") backups(view.backups, before);
+  if (view.page === "backups") backups(view.backups);
+  if (
+    ["servers", "folders", "setup", "coding", "backups"].includes(part) &&
+    (entering || focused?.hidden)
+  )
+    document.querySelector(`#${part} h1`).focus();
   if (view.page === "forgotten") forgotten(view.forgotten, before);
   if (view.page === "unreachable") {
     one("reason").textContent = view.problem ?? "";
@@ -196,12 +296,11 @@ one("p-team").addEventListener("click", () =>
 // The servers that this person has opened, and Workngn on this computer. The buttons say the address too, for those who
 // hear them.
 function servers({ servers: known, here, opens, uses_here: usesHere }) {
-  one("s-wrong").textContent = "";
-  const fails = (problem) => {
-    one("s-wrong").textContent = problem;
-  };
+  tell("s-wrong", "");
+  const fails = (problem) => tell("s-wrong", problem);
   const row = (name, note, open, forget) => {
     const item = document.createElement("li");
+    item.place = name;
     const about = document.createElement("div");
     const title = line("address", name);
     title.dir = "auto";
@@ -236,9 +335,8 @@ function servers({ servers: known, here, opens, uses_here: usesHere }) {
   const alone = opens ? "For you alone." : "For you alone. Not set up yet.";
   if (here === "yes")
     rows.unshift(row("This computer", usesHere ? now : alone, useHere));
-  one("s-servers").replaceChildren(...rows);
+  refresh("servers", [one("s-servers"), rows]);
   one("s-stays").hidden = !known.some(({ current }) => !current);
-  document.querySelector("#servers h1").focus();
 }
 one("s-other").addEventListener("click", () =>
   once("own_place", { here: false }),
@@ -336,7 +434,7 @@ function local(now, before) {
   }
 }
 function named(problem) {
-  one("n-problem").textContent = problem ?? "";
+  tell("n-problem", problem ?? "");
   one("n-name").setAttribute("aria-invalid", problem ? "true" : "false");
 }
 one("name").addEventListener("submit", (event) => {
@@ -494,7 +592,7 @@ function quit(now, before) {
 }
 function computer(now) {
   const [title, text] = states[now.state];
-  one("c-state").textContent = title;
+  tell("c-state", title);
   const work = now.work.length ? working(now) : "";
   one("c-text").textContent =
     work && now.state === "offline" && now.text
@@ -561,7 +659,7 @@ function updates(now, before) {
     ],
   }[now.state];
   const focused = document.activeElement;
-  one("v-title").textContent = title;
+  tell("v-title", title);
   one("v-text").textContent = text;
   one("v-restart").hidden = now.state !== "ready" || now.working;
   one("v-page").hidden = now.state !== "byhand";
@@ -634,6 +732,7 @@ function send(id, request, content) {
     const place = one(id);
     place.textContent = forPeople(problem);
     place.hidden = false;
+    moved = performance.now();
     place.scrollIntoView({ block: "center" });
   };
   once(request, content, failed, back ? "back" : request);
@@ -641,21 +740,24 @@ function send(id, request, content) {
 
 function folders(now) {
   const listed = now.state === "list";
-  one("f-text").textContent =
+  tell(
+    "f-text",
     now.state === "working"
       ? "One moment…"
       : listed && !now.list.length && !now.text
         ? "You don't see any projects yet. Create one in your workspace first."
-        : now.text;
+        : now.text,
+  );
   one("f-text").hidden = !one("f-text").textContent;
   one("f-about").hidden = !listed || !now.list.length;
-  one("f-workspace").textContent = now.workspace;
-  one("f-server").textContent = now.server;
+  tell("f-workspace", now.workspace);
+  tell("f-server", now.server);
   one("f-again").hidden = now.state !== "failed";
   one("f-back").hidden = now.state === "working";
   one("f-limits").hidden = !listed;
-  one("f-list").replaceChildren(
-    ...now.list.map((entry) => {
+  refresh("folders", [
+    one("f-list"),
+    now.list.map((entry) => {
       const title = make("strong", "", make("bdi", "", entry.project));
       const row = make(
         "li",
@@ -675,6 +777,7 @@ function folders(now) {
         "",
         () => send("f-text", "own_choose", { prefix: entry.prefix }),
       );
+      choose.place = "choose";
       const buttons = make("div", "w-buttons", choose);
       if (entry.allowed)
         buttons.append(
@@ -689,9 +792,10 @@ function folders(now) {
           `${each.textContent.replace("…", "")} for ${entry.project} (${entry.prefix})`,
         );
       row.append(buttons);
+      row.place = entry.prefix;
       return row;
     }),
-  );
+  ]);
 }
 /** What agents need on this computer, and what to do about each problem. */
 function setup(now) {
@@ -700,53 +804,58 @@ function setup(now) {
     state: "looking",
     lines: [],
   };
-  one("s-note").textContent = note ?? "";
+  tell("s-note", note ?? "");
   one("s-note").hidden = !note;
-  one("s-text").textContent =
+  tell(
+    "s-text",
     state === "looking"
       ? "Looking for Git and Claude Code…"
       : state === "failed"
         ? text
         : good
           ? "This computer has the programs that agents need."
-          : "Agents can't work on this computer yet.";
+          : "Agents can't work on this computer yet.",
+  );
   one("s-again").setAttribute("aria-disabled", String(state === "looking"));
   one("s-coding").hidden = !tools;
   // The main button is what helps now: going on if everything is there, checking again if not.
   one("s-again").classList.toggle("w-button-main", !good);
   one("s-back").classList.toggle("w-button-main", Boolean(good));
-  one("s-lines").replaceChildren(
-    ...lines.map((line) => {
-      const row = make(
-        "p",
-        "w-fact",
-        make(
-          "span",
-          "w-fact-name",
-          line.name,
-          line.word
-            ? make("span", "w-label", line.word)
-            : line.good
-              ? make("span", "w-label w-label-good", "Ready")
-              : make("span", "w-label w-label-problem", "Not ready"),
-        ),
-        make("span", "path", line.text),
+  const rows = lines.map((line) => {
+    const row = make(
+      "p",
+      "w-fact",
+      make(
+        "span",
+        "w-fact-name",
+        line.name,
+        line.word
+          ? make("span", "w-label", line.word)
+          : line.good
+            ? make("span", "w-label w-label-good", "Ready")
+            : make("span", "w-label w-label-problem", "Not ready"),
+      ),
+      make("span", "path", line.text),
+    );
+    if (line.can.length)
+      return make(
+        "div",
+        "problem",
+        row,
+        make("div", "w-buttons", ...line.can.map((what) => offer(what))),
       );
-      if (line.can.length)
-        return make(
-          "div",
-          "problem",
-          row,
-          make("div", "w-buttons", ...line.can.map((what) => offer(what))),
-        );
-      if (!line.help) return row;
-      const open = button("Open instructions", "", () =>
-        send("s-text", "own_help", { what: line.help }),
-      );
-      open.setAttribute("aria-label", `Open instructions for ${line.name}`);
-      return make("div", "problem", row, open);
-    }),
-  );
+    if (!line.help) return row;
+    const open = button("Open instructions", "", () =>
+      send("s-text", "own_help", { what: line.help }),
+    );
+    open.setAttribute("aria-label", `Open instructions for ${line.name}`);
+    return make("div", "problem", row, open);
+  });
+  rows.forEach((row, i) => {
+    const { name, help, can } = lines[i];
+    row.place = JSON.stringify([name, help, can]);
+  });
+  refresh("setup", [one("s-lines"), rows]);
 }
 // The API keys. One is only ever in its field, until it is sent or the window shows something else.
 const offers = {
@@ -882,16 +991,16 @@ const lacks = ({ missing }) =>
   missing === 1
     ? "1 uploaded file isn't in it. It was already missing on this computer."
     : `${missing} uploaded files aren't in it. They were already missing on this computer.`;
-function backups(now, before) {
+function backups(now) {
   const { runs, kept, list, saving, saved, reason, text } = now;
-  one("b-save").textContent = saving ? "Saving…" : "Save a backup";
+  tell("b-save", saving ? "Saving…" : "Save a backup");
   one("b-save").setAttribute("aria-disabled", saving || !runs);
   one("b-file").hidden = !saved && !list?.length;
   const result = one("b-result");
-  result.replaceChildren();
-  result.className = "";
+  let message;
+  let looks = "";
   if (saved) {
-    result.className = `w-note w-note-${saved.missing ? "warning" : "good"}`;
+    looks = `w-note w-note-${saved.missing ? "warning" : "good"}`;
     const what = document.createElement("div");
     what.append(line("", `Backup saved: ${holds(saved)}.`));
     if (saved.missing)
@@ -902,43 +1011,47 @@ function backups(now, before) {
         ),
       );
     what.append(line("path", saved.path));
-    result.append(what);
+    message = what;
   } else if (reason) {
-    result.className = "w-note w-note-problem";
+    looks = "w-note w-note-problem";
     const why =
       reason === "diskFull"
         ? "There isn't enough space on this computer. "
         : "";
-    result.append(line("", `No backup was saved. ${why}${text}`));
+    message = line("", `No backup was saved. ${why}${text}`);
   } else if (!runs) {
-    result.append(
-      line("w-quiet", "Your workspace isn't open yet. Open it first."),
-    );
+    message = line("w-quiet", "Your workspace isn't open yet. Open it first.");
   }
+  if (result.className !== looks) result.className = looks;
+  replaceIfChanged(result, message ? [message] : []);
   one("b-loading").hidden = !runs || Boolean(list);
-  one("b-mine").hidden = one("b-others").hidden = !list;
-  one("b-rule").textContent =
-    `Workngn saves one before it changes your data. Only the newest ${kept} from before an update stay, and the newest ${kept} from before going back to an older version.`;
+  tell(
+    "b-rule",
+    `Workngn saves one before it changes your data. Only the newest ${kept} from before an update stay, and the newest ${kept} from before going back to an older version.`,
+  );
   const mine = (list ?? []).filter((one) => one.why === "saved");
   const others = (list ?? []).filter((one) => one.why !== "saved");
-  one("b-stay").textContent =
-    `${mine.length ? "" : "None yet. "}Workngn never deletes these. They stay until you delete the file.`;
-  if (others.length === 0) one("b-others").hidden = true;
-  for (const [place, some] of [
-    ["b-mine", mine],
-    ["b-others", others],
-  ])
-    document
-      .querySelector(`#${place} ul`)
-      .replaceChildren(...some.map((one) => row(one, list)));
-  if (before !== "backups" && shown === "backups")
-    document.querySelector("#backups h1").focus();
+  tell(
+    "b-stay",
+    `${mine.length ? "" : "None yet. "}Workngn never deletes these. They stay until you delete the file.`,
+  );
+  refresh(
+    "backups",
+    [document.querySelector("#b-mine ul"), mine.map((one) => row(one, list))],
+    [
+      document.querySelector("#b-others ul"),
+      others.map((one) => row(one, list)),
+    ],
+  );
+  one("b-mine").hidden = !list;
+  one("b-others").hidden = !others.length;
 }
 function row(backup, list) {
   // Two of the same minute need their seconds, or nobody knows which one is which.
   const same = list.filter((b) => time(b.made) === time(backup.made));
   const which = time(backup.made, same.length > 1);
   const item = document.createElement("li");
+  item.place = backup.name;
   const about = document.createElement("div");
   about.append(line("", which, "strong"));
   if (backup.why !== "saved")
@@ -981,6 +1094,7 @@ one("b-save").addEventListener("click", () => {
 function backupProblem(problem) {
   one("b-result").className = "w-note w-note-problem";
   one("b-result").replaceChildren(line("", problem));
+  moved = performance.now();
 }
 one("b-file").addEventListener("click", () =>
   once("own_backups", { what: "file" }, menuProblem),
@@ -1075,32 +1189,31 @@ one("n-yes").addEventListener("click", () => {
 });
 one("n-no").addEventListener("click", () => keep());
 // The coding tools that agents may use here. The runner decides what is possible, asks, and saves each yes.
-function coding(now, before) {
+function coding(now) {
   // The first view comes a moment before the runner has begun to look.
   const { state, text, list, others } = now ?? {
     state: "looking",
     list: [],
     others: [],
   };
-  one("o-text").textContent = [
-    text,
-    state === "looking" ? "Looking for AI programs…" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  tell(
+    "o-text",
+    [text, state === "looking" ? "Looking for AI programs…" : ""]
+      .filter(Boolean)
+      .join(" "),
+  );
   one("o-text").hidden = !one("o-text").textContent;
-  one("o-list").replaceChildren(...list.map(toolRow));
+  refresh("coding", [one("o-list"), list.map(toolRow)]);
   one("o-list").hidden = !list.length;
   one("o-others").hidden = !others.length;
-  document
-    .querySelector("#o-others ul")
-    .replaceChildren(...others.map((words) => make("li", "", words)));
+  replaceIfChanged(
+    document.querySelector("#o-others ul"),
+    others.map((words) => make("li", "", words)),
+  );
   const more = list.filter((one) => one.ready && !one.connected).length > 1;
   one("o-all").hidden = !more;
   one("o-again").setAttribute("aria-disabled", String(state === "looking"));
   one("o-back").classList.toggle("w-button-main", !more);
-  if (shown === "coding" && before !== "coding")
-    document.querySelector("#coding h1").focus();
 }
 function toolRow(now) {
   const { name, version, problem, connected, ready } = now;
@@ -1124,6 +1237,7 @@ function toolRow(now) {
       ),
     ),
   );
+  row.place = now.tool;
   if (!connected && !ready) return row; // the words above say why
   const change = connected
     ? button("Disconnect…", "", () => untool(now))

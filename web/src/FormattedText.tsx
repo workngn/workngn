@@ -7,6 +7,7 @@ import { messageWords } from "./messageWords";
 import { TextLink } from "./PlaceLink";
 import { showHidden } from "./showHidden";
 import { TicketText } from "./TicketText";
+import { showAboveBox } from "./useScrolling";
 
 type Props = {
   text: string;
@@ -87,7 +88,12 @@ function LongPart(props: { name: string; text: string; children: ReactNode }) {
     "Copy text",
   );
   return (
-    <Disclosure name={`${showHidden(props.name)} (${linesOf(text)} lines)`}>
+    <Disclosure
+      name={`${showHidden(props.name)} (${linesOf(text)} lines)`}
+      onToggle={({ currentTarget }) => {
+        if (currentTarget.open) showAboveBox(currentTarget);
+      }}
+    >
       {blocked ? (
         <textarea
           aria-label="Text to copy"

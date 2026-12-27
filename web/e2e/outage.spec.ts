@@ -125,7 +125,19 @@ test("seven people work through an hour of trouble in #app", async ({
   expect(
     await details.evaluate((element) => element.clientHeight < innerHeight),
   ).toBe(true);
-  await details.getByRole("button", { name: "Copy text" }).click();
+  // The box to write in can cover the end of a newly opened log.
+  const copy = details.getByRole("button", { name: "Copy text" });
+  await expect
+    .poll(() =>
+      copy.evaluate((button) => {
+        const { x, y, width, height } = button.getBoundingClientRect();
+        return button.contains(
+          document.elementFromPoint(x + width / 2, y + height / 2),
+        );
+      }),
+    )
+    .toBe(true);
+  await copy.click();
   await expect
     .poll(() =>
       ana.page.evaluate(() => document.documentElement.dataset.copied),
