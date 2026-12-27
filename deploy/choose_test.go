@@ -129,6 +129,8 @@ func TestTheChoiceFindsEveryUserOfAPackage(t *testing.T) {
 func TestWhatAPullRequestRuns(t *testing.T) {
 	const allGo, allBrowser = `["requests and half of the runner","everything else"]`, `["1 of 3","2 of 3","3 of 3"]`
 	for _, files := range []string{
+		// The approved import test in the runner uses runs, which reaches places through connected.
+		"internal/places/places.go",
 		"internal/accounts/accounts.go", "internal/visible/visible.go", "internal/secrets/secrets.go", "internal/prices/prices.go",
 		"internal/database/migrations/00001_first.sql", "internal/runner/area/area.go", "internal/runner/work.go", "internal/files/files.go",
 		"internal/new/new.go", "cmd/server/main.go", "cmd/new/main.go", "api/openapi.yaml", "go.mod", "Makefile", "scripts/e2e.sh", "new-folder/a",
@@ -160,7 +162,7 @@ func TestWhatAPullRequestRuns(t *testing.T) {
 		{"web/src/TicketRuns.tsx", `["chosen, 1 of 2","chosen, 2 of 2"]`, "e2e/runs.spec.ts e2e/questions.spec.ts", "e2e/files.spec.ts"},
 		{"web/e2e/quick-switch.spec.ts", `["chosen, 1 of 1"]`, "e2e/quick-switch.spec.ts", "e2e/search.spec.ts"},
 		{"web/e2e/connectedTool.ts", `["chosen, 1 of 1"]`, "e2e/connectedTools.spec.ts", "e2e/inbox.spec.ts"},
-		{"internal/places/places.go", `["chosen, 1 of 1"]`, "./internal/places ./internal/connected ./internal/ai ./internal/httpapi ./cmd/server ./deploy", "./internal/mail"},
+		{"internal/compress/compress.go", `["chosen, 1 of 1"]`, "./internal/compress ./internal/page ./internal/httpapi ./cmd/server ./cmd/runner ./deploy", "./internal/mail"},
 		{"internal/tickets/links_test.go", "", "./internal/tickets ./deploy ./cmd/licenses", "./internal/httpapi"},
 		{"web/src/readiness.ts", `["chosen, 1 of 1"]`, "./internal/runner/programs e2e/computers.spec.ts", "./internal/runner"},
 		{"web/src/mergeExamples.json", "", "./internal/runner/copies", "./internal/runner"},

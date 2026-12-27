@@ -76,12 +76,12 @@ const notAllSaved =
 export function createSkillForms(
   api: Pick<Skills, "create" | "edit">,
   onSaved: () => void,
-  tab?: { owner: Owner; active: () => boolean },
+  draftStore?: { owner: Owner; active: () => boolean },
 ) {
   const drafts = new Map<string, SkillDraft>();
   const listeners = new Set<() => void>();
 
-  const kept = tab && remembered.unsent(tab.owner, "skills");
+  const kept = draftStore && remembered.unsent(draftStore.owner, "skills");
   if (Array.isArray(kept)) {
     for (const entry of kept) {
       if (!Array.isArray(entry)) continue;
@@ -110,9 +110,9 @@ export function createSkillForms(
   }
 
   function keep() {
-    if (tab?.active())
+    if (draftStore?.active())
       remembered.saveUnsent(
-        tab.owner,
+        draftStore.owner,
         drafts.size ? [...drafts] : undefined,
         "skills",
       );

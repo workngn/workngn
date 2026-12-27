@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"net/http"
 	"path"
@@ -53,7 +54,11 @@ type file struct {
 // Handler answers everything below /api with api, and everything else with the page in built. built is
 // nil if the program was built without the page.
 func Handler(built fs.FS, api http.Handler) (http.Handler, error) {
-	files, err := read(built)
+	return withPrevious(built, api, "")
+}
+
+func withPrevious(built fs.FS, api http.Handler, previous string) (http.Handler, error) {
+	files, err := read(built, previous)
 	if err != nil {
 		return nil, fmt.Errorf("read the built page: %w", err)
 	}
@@ -104,7 +109,7 @@ func Handler(built fs.FS, api http.Handler) (http.Handler, error) {
 }
 
 // read collects the files by their address. Only these can ever be sent.
-func read(built fs.FS) (map[string]file, error) {
+func read(built fs.FS, previous string) (map[string]file, error) {
 	if built == nil {
 		return nil, nil
 	}
@@ -121,6 +126,10 @@ func read(built fs.FS) (map[string]file, error) {
 			return fmt.Errorf("%s has an unknown type. Add it to the list in internal/page", name)
 		}
 		content, err := fs.ReadFile(built, name)
+		if name == "index.html" && previous != "" {
+			meta := `<meta name="previous-public-url" content="` + html.EscapeString(previous) + `">`
+			content = bytes.Replace(content, []byte("</head>"), []byte(meta+"</head>"), 1)
+		}
 		found := file{kind: kind, content: content}
 		if packed := compress.Tightly(content); len(packed) < len(content)*9/10 { // pictures and fonts are packed already
 			found.packed = packed

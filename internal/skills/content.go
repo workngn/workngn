@@ -56,9 +56,8 @@ func cleanLine(text string, limit int) (string, bool) {
 	return text, utf8.ValidString(text) && utf8.RuneCountInString(text) <= limit && !strings.ContainsFunc(text, unicode.IsControl)
 }
 
-func cleanText(text string) (string, bool) {
-	text = strings.ReplaceAll(text, "\r\n", "\n")
-	return text, utf8.ValidString(text) && !strings.Contains(text, "\x00") && len(text) <= fileLimit
+func goodText(text string) bool {
+	return utf8.ValidString(text) && !strings.Contains(text, "\x00") && len(text) <= fileLimit
 }
 
 // clean checks everything that people typed or imported. The runner writes these files on somebody's
@@ -68,7 +67,8 @@ func (c Content) clean() (Content, error) {
 	if c.Description, ok = cleanLine(c.Description, descriptionLimit); !ok || !names.Visible(c.Description) {
 		return Content{}, ErrInvalidDescription
 	}
-	if c.Instructions, ok = cleanText(strings.TrimSpace(c.Instructions)); !ok || !names.Visible(c.Instructions) {
+	c.Instructions = strings.ReplaceAll(strings.TrimSpace(c.Instructions), "\r\n", "\n")
+	if !goodText(c.Instructions) || !names.Visible(c.Instructions) {
 		return Content{}, ErrInvalidInstructions
 	}
 	if len(c.Files) > mostFiles {
@@ -76,17 +76,18 @@ func (c Content) clean() (Content, error) {
 	}
 	size, files := len(c.Description)+len(c.Instructions), []File{}
 	taken := map[string]bool{"skill.md": true} // the runner writes this one from the instructions
-	folders := map[string]bool{}
+	folders := map[string]string{}             // in small letters, and how the first file wrote it
 	for _, file := range c.Files {
 		if len(file.Path) > pathLimit || slices.ContainsFunc(strings.Split(file.Path, "/"), func(part string) bool { return !goodPart.MatchString(part) }) {
 			return Content{}, FileError{file.Path, ErrInvalidPath}
 		}
-		if file.Text, ok = cleanText(file.Text); !ok {
+		// It stays as it is, also its line ends: a table or a script can depend on them.
+		if !goodText(file.Text) {
 			return Content{}, FileError{file.Path, ErrInvalidFile}
 		}
 		// Many computers take "Notes.md" and "notes.md" for the same file.
 		small := strings.ToLower(file.Path)
-		if taken[small] || folders[small] {
+		if taken[small] || folders[small] != "" {
 			return Content{}, FileError{file.Path, ErrPathTaken}
 		}
 		taken[small] = true
@@ -94,10 +95,12 @@ func (c Content) clean() (Content, error) {
 			if letter != '/' {
 				continue
 			}
-			if taken[small[:at]] {
+			// "Forms/a.txt" and "forms/b.txt" would be in one folder on a Mac, and in two on Linux.
+			folder := folders[small[:at]]
+			if taken[small[:at]] || folder != "" && folder != file.Path[:at] {
 				return Content{}, FileError{file.Path, ErrPathTaken}
 			}
-			folders[small[:at]] = true
+			folders[small[:at]] = file.Path[:at]
 		}
 		size += len(file.Path) + len(file.Text)
 		files = append(files, file)

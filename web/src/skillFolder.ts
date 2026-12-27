@@ -82,6 +82,12 @@ export async function readFolder(picked: PickedFile[]): Promise<FolderResult> {
       `This folder has ${good.length - 1} files besides SKILL.md. A skill can have 50.`,
     );
 
+  const double = clash(good.map((file) => file.path));
+  if (double)
+    return no(
+      `${double[0]} and ${double[1]} have the same name on a Mac or on Windows. Rename one, then choose the folder again.`,
+    );
+
   let main: string | undefined;
   const files: SkillFile[] = [];
   for (const { path, read } of good) {
@@ -91,7 +97,8 @@ export async function readFolder(picked: PickedFile[]): Promise<FolderResult> {
     } catch {
       return no(`${path} can't be read. Choose the folder again.`);
     }
-    if (path === "SKILL.md") main = text;
+    if (path === "SKILL.md")
+      main = text?.replace("\ufeff", "").replaceAll("\r\n", "\n");
     else if (text === undefined) leftOut.set(path, reasons.not_text);
     else files.push({ path, text });
   }
@@ -110,13 +117,31 @@ export async function readFolder(picked: PickedFile[]): Promise<FolderResult> {
   };
 }
 
+/** Two paths that differ only in capital letters, also in the name of a folder. */
+function clash(paths: string[]): [string, string] | undefined {
+  const known = new Map<string, string>();
+  for (const path of paths) {
+    const parts = path.split("/");
+    for (let count = 1; count <= parts.length; count++) {
+      const part = parts.slice(0, count).join("/");
+      const first = known.get(part.toLowerCase());
+      if (first !== undefined && first !== part) return [first, part];
+      known.set(part.toLowerCase(), part);
+    }
+  }
+  return undefined;
+}
+
 const no = (message: string) => ({ ok: false as const, message });
 
-/** Nothing if it isn't text. */
+/** Every sign of the file, also its line ends. Nothing if it isn't text. */
 function textOf(bytes: ArrayBuffer): string | undefined {
   try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
-    return text.includes("\0") ? undefined : text.replaceAll("\r\n", "\n");
+    const text = new TextDecoder("utf-8", {
+      fatal: true,
+      ignoreBOM: true, // so it stays, although the name says the opposite
+    }).decode(bytes);
+    return text.includes("\0") ? undefined : text;
   } catch {
     return undefined;
   }

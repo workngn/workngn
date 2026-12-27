@@ -24,6 +24,7 @@ import {
   Scene,
   SendButton,
 } from "./design";
+import { previousOrigin } from "./links";
 import type { Live } from "./live";
 import { goneWords } from "./secrets";
 import { useAnswer } from "./useAnswer";
@@ -171,6 +172,7 @@ type RowProps = {
 function ComputerRow(props: RowProps) {
   const { computer, mine, api, canDisconnect } = props;
   const departure = departedOwner("computer", computer.ownerId, props.members);
+  const previous = mine && computer.status === "offline" && previousOrigin();
   const [asking, setAsking] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
 
@@ -212,7 +214,17 @@ function ComputerRow(props: RowProps) {
           <p className="quiet">{departure}</p>
         )}
         {computer.status === "offline" && (
-          <p className="quiet">{lastSeen(computer, new Date())}</p>
+          <>
+            <p className="quiet">{lastSeen(computer, new Date())}</p>
+            {previous && (
+              <p className="quiet">
+                If the runner still uses {previous}, disconnect this computer
+                here and in the runner. Connect it again at{" "}
+                {window.location.origin}, choose it for your agents and allow
+                their folders again.
+              </p>
+            )}
+          </>
         )}
       </div>
       <ConnectionState state={computer.status} />

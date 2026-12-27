@@ -61,6 +61,29 @@ docker network inspect workngn_outside --format '{{(index .IPAM.Config 0).Gatewa
 
 If that IP is the proxy's address, put it in `.env`, such as `TRUSTED_PROXIES=172.18.0.1`, and run `docker compose up -d --wait`. Look again after `docker compose down`, because the address can change. Trust only the proxy's address. Keep `127.0.0.1` in `ADDRESS`, also with another port. Anyone connecting from a trusted address can invent visitor addresses and get around these limits.
 
+## Change the address later
+
+A server that people tried without a name, `https` or email can get all three later. Messages, tickets and files stay. Plan an evening for it, because everyone signs in again and connects their computers again.
+
+1. **Tell everyone the day before.** They finish agent work, send what they've begun to write, and check that the email address in their account is right. Whoever connected a computer notes the folders and rules under "Folders for agents", then opens "Computers" and disconnects it, **while the old address still works**.
+2. **Set the address.** Set up `https` as above. In `.env`, set `ADDRESS=127.0.0.1:8080`, `PUBLIC_URL=https://chat.example.com` and `PREVIOUS_PUBLIC_URL=http://192.168.1.20:8080`, with your own addresses and nothing behind them. Set `TRUSTED_PROXIES` as above.
+3. **Set the email.** Set `MAIL_SERVER` and `MAIL_FROM`, and `MAIL_USER` with `MAIL_PASSWORD` if your mail service needs them. Run `docker compose up -d --wait`, then `docker compose logs server`. The log names the address that counts.
+4. **Try it.** Open the new address, choose "Forgot your password?" and enter your own email address. If the email arrives, you're done with it. Don't use the link: a new password signs you out everywhere and disconnects your computers. From now on, these links go by email. Nobody has to confirm the address of an account that they already have.
+5. **Share the new address.** People sign in there. In the app, they choose "Switch Server…". They connect their computers again, choose them for their agents and allow the folders.
+
+What people notice:
+
+- **Links in messages and tickets** that were written with the old address open in the page, as long as `PREVIOUS_PUBLIC_URL` is set. Everyone who opens the page can see that address.
+- **Invite links** still work until they expire, if you replace everything before `/join#` with the new address. For a new password or a new email address, ask for a new link.
+- **The old address**, if it still leads to the server, only names the new one. Drafts and choices that a browser saved for it stay there.
+- **Connected tools** with a sign-in may ask people to sign in again. If you registered Workngn at such a service yourself, change its callback address there.
+
+If something doesn't work:
+
+- **Somebody can't sign in and gets no email.** Make a [reset link](/docs/commands/) for them.
+- **A computer was still connected.** Disconnect it under "Computers" at the new address. Then run `workngn-runner disconnect` and `workngn-runner connect https://chat.example.com` on it. If it was connected in the Mac app, run `/Applications/Workngn.app/Contents/MacOS/workngn-runner disconnect` in Terminal instead, and connect it in the app.
+- **Nobody gets in.** Put the old lines back into `.env`, remove `PREVIOUS_PUBLIC_URL`, and run `docker compose up -d --wait`. The old address works again, and people are still signed in there.
+
 ## Settings
 
 They go into the file `.env`, one on each line. Run `docker compose up -d --wait` after a change. Expect a healthy server. For invalid values, check `docker compose logs server` and Compose's own error. Check names yourself. Compose ignores misspelled settings.
@@ -69,6 +92,7 @@ Invalid settings stop startup. Empty values use the defaults, except for `FILES_
 
 | Setting                      | What it is                                                                                                                                                                                                                                                               |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PREVIOUS_PUBLIC_URL` | Optional. The old address, including scheme and port, without a path. The page receives this address so old message links still work. Only the new HTTPS address in `PUBLIC_URL` serves the workspace |
 | `PUBLIC_URL`                 | Where people open the page. Use `http://` or `https://` and a host, optionally followed by a port from 1 to 65535. The server removes one trailing slash. Leave out credentials, paths, queries and fragments. There is no default. Email and `reset-link` require it. For tools with browser sign-in use `https` except on `localhost` or a loopback IP    |
 | `OPEN_SIGN_UP`               | Only `true` and `false` work. With `true`, anyone can create an account. With the default `false`, the first person needs the link or the setup code from the server's log, and later people need an invite link                                                         |
 | `MAIL_SERVER`                | A host name or IP address and a port, such as `smtp.example.com:587`. The port must be 1 to 65535                                                                                                                                                                        |

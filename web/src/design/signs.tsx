@@ -87,8 +87,12 @@ export function GroupSign({
  * and the logo is a filled square, so the three differ by shape alone, also in grey.
  * Small, it shows a dot instead of the letter. The word "Agent" stands beside the name.
  */
-export function AgentSign({ name, small }: SignProps) {
-  return (
+export function AgentSign({
+  name,
+  small,
+  hiddenWord,
+}: SignProps & { hiddenWord?: boolean }) {
+  const sign = (
     <span
       className={
         small ? "w-sign w-sign-agent w-sign-small" : "w-sign w-sign-agent"
@@ -127,6 +131,13 @@ export function AgentSign({ name, small }: SignProps) {
         )}
       </svg>
     </span>
+  );
+  if (!hiddenWord) return sign;
+  return (
+    <>
+      {sign}
+      <span className="w-hidden-text">Agent </span>
+    </>
   );
 }
 

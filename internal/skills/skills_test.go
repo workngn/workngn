@@ -31,7 +31,7 @@ func TestASkillsLife(t *testing.T) {
 		t.Errorf("%+v", made)
 	}
 	saved := skills.Content{Description: "When you change the database.", Instructions: "Write a migration.\nTest it.", Files: []skills.File{
-		{Path: "Notes.md", Text: ""}, {Path: "scripts/check.sh", Text: "#!/bin/sh\necho ok\n"},
+		{Path: "Notes.md", Text: ""}, {Path: "scripts/check.sh", Text: "#!/bin/sh\r\necho ok\r\n"},
 	}}
 	w.expect(t, made.ID, 1, saved)
 

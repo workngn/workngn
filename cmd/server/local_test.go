@@ -182,6 +182,7 @@ func (s *started) ready() (address, code string) {
 				reply.Body.Close()
 				if reply.StatusCode == 200 {
 					_, code, _ = strings.Cut(s.output(), "Setup code for the first person: ") // it comes after the address
+					code, _, _ = strings.Cut(code, "\n")
 					return address, strings.TrimSpace(code)
 				}
 			}
