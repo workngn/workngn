@@ -147,11 +147,14 @@ func TestTheNewestConnectionWins(t *testing.T) {
 	computer := ana.connected(acme)
 	older := computer.online(hello)
 	page := ana.watch(acme, "")
-	page.next()
+	before := page.next().Number
 	for range 10 {
 		newer := computer.online(hello)
 		older.expectClosed(closeTakenOver)
-		page.next()
+		last, err := ana.log.Last(t.Context(), strings.TrimPrefix(acme, "/api/v1/workspaces/"))
+		if err != nil || last != before {
+			t.Fatalf("takeover changed event number from %d to %d: %v", before, last, err)
+		}
 		if one := ana.computers(acme)[0]; one.Status != api.ComputerStatusOnline {
 			t.Fatalf("%+v", one)
 		}
@@ -159,7 +162,9 @@ func TestTheNewestConnectionWins(t *testing.T) {
 	}
 	computer.stillOnline(older)
 	older.CloseNow()
-	page.next()
+	if news := page.next(); news.Kind != api.ComputersChanged || news.Number != before+1 {
+		t.Fatalf("expected only the offline update, got %+v", news)
+	}
 	if one := ana.computers(acme)[0]; one.Status != api.ComputerStatusOffline {
 		t.Errorf("%+v", one)
 	}

@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sync"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -26,10 +28,18 @@ var ErrNotMember = fmt.Errorf("%w: its owner isn't in the workspace any more", E
 // Known is a computer whose key works.
 type Known struct{ ID, WorkspaceID, userID string }
 
+// Overlapping connections share the order of writes for just this computer.
+type presence struct {
+	sync.Mutex
+	announced bool
+}
+
 // Connection is a computer's place among those that are online. Close it at the end.
 type Connection struct {
 	Known
 	service *Service
+	state   *presence
+	left    time.Time
 	over    chan struct{}
 	check   chan struct{} // holds something while the computer must be asked to look again
 }
@@ -73,12 +83,24 @@ func (s *Service) GoOnline(ctx context.Context, computer Known, today Details) (
 	}
 	connection := &Connection{Known: computer, service: s, over: make(chan struct{}), check: make(chan struct{}, 1)}
 	s.mu.Lock()
-	if older := s.open[computer.ID]; older != nil {
+	older := s.open[computer.ID]
+	if older == nil {
+		older = s.closing[computer.ID]
+		delete(s.closing, computer.ID)
+	}
+	if older != nil {
 		close(older.over)
+		connection.state = older.state
+	} else {
+		connection.state = new(presence)
 	}
 	s.open[computer.ID] = connection
 	s.mu.Unlock()
 
+	state := connection.state
+	state.Lock()
+	defer state.Unlock()
+	announced := state.announced
 	err := s.log.Save(ctx, computer.WorkspaceID, func(tx pgx.Tx) error {
 		_, err := members.Lock(ctx, tx, computer.WorkspaceID, computer.userID)
 		if errors.Is(err, members.ErrNotFound) {
@@ -86,6 +108,9 @@ func (s *Service) GoOnline(ctx context.Context, computer Known, today Details) (
 		}
 		if err != nil {
 			return err
+		}
+		if connection.superseded() {
+			return lockConnected(ctx, tx, computer.ID)
 		}
 		changed, err := tx.Exec(ctx, `
 			UPDATE computers SET name = $2, system = $3, version = $4, last_seen_at = clock_timestamp()
@@ -96,37 +121,63 @@ func (s *Service) GoOnline(ctx context.Context, computer Known, today Details) (
 		if changed.RowsAffected() == 0 {
 			return ErrDisconnected
 		}
+		if announced {
+			return nil
+		}
+		announced = true
 		return recordComputers(ctx, tx, computer.WorkspaceID)
 	})
 	if err != nil {
 		connection.leave()
 		return connection, fmt.Errorf("go online: %w", err)
 	}
+	state.announced = announced
 	return connection, nil
 }
 
-// leave gives up the place, unless a newer connection has it.
-func (c *Connection) leave() {
-	c.service.mu.Lock()
-	defer c.service.mu.Unlock()
-	if c.service.open[c.ID] == c {
-		delete(c.service.open, c.ID)
+func (c *Connection) superseded() bool {
+	select {
+	case <-c.over:
+		return true
+	default:
+		return false
 	}
+}
+
+// leave remembers which connection may retry the offline notice. Hold state while calling it.
+func (c *Connection) leave() bool {
+	s := c.service
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.open[c.ID] == c {
+		delete(s.open, c.ID)
+		if c.state.announced {
+			c.left = time.Now()
+			if s.closing == nil {
+				s.closing = make(map[string]*Connection)
+			}
+			s.closing[c.ID] = c
+			// Whoever loads the page now sees it offline. So a newer connection has to tell them.
+			c.state.announced = false
+		}
+	}
+	return s.closing[c.ID] == c
 }
 
 // Close marks the computer as offline, unless a newer connection took over. If it returns an error,
 // the computer is offline, but open pages don't know yet. Then call it again.
 func (c *Connection) Close(ctx context.Context) error {
-	c.leave()
-	c.service.mu.Lock()
-	newer := c.service.open[c.ID] != nil
-	c.service.mu.Unlock()
-	if newer {
+	if c.superseded() {
+		return nil
+	}
+	c.state.Lock()
+	defer c.state.Unlock()
+	if !c.leave() {
 		return nil
 	}
 	offline := false
 	err := c.service.log.Save(ctx, c.WorkspaceID, func(tx pgx.Tx) error {
-		changed, err := tx.Exec(ctx, "UPDATE computers SET last_seen_at = clock_timestamp() WHERE id = $1 AND disconnected_at IS NULL", c.ID)
+		changed, err := tx.Exec(ctx, "UPDATE computers SET last_seen_at = $2 WHERE id = $1 AND disconnected_at IS NULL", c.ID, c.left)
 		if err != nil || changed.RowsAffected() == 0 { // disconnecting has already recorded its own event
 			return err
 		}
@@ -136,6 +187,12 @@ func (c *Connection) Close(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("go offline: %w", err)
 	}
+	s := c.service
+	s.mu.Lock()
+	if s.closing[c.ID] == c {
+		delete(s.closing, c.ID)
+	}
+	s.mu.Unlock()
 	if offline {
 		slog.Info("computer offline")
 	}
@@ -165,7 +222,12 @@ func (c *Connection) Check(ctx context.Context) (foldersRemoved bool, err error)
 // Seen saves that the computer is still there. If the server is killed, the page then shows a time
 // that is about right, and not the one when the computer connected.
 func (c *Connection) Seen(ctx context.Context) error {
-	if _, err := c.service.db.Exec(ctx, "UPDATE computers SET last_seen_at = clock_timestamp() WHERE id = $1", c.ID); err != nil {
+	c.state.Lock()
+	defer c.state.Unlock()
+	if c.superseded() || !c.left.IsZero() {
+		return nil
+	}
+	if _, err := c.service.db.Exec(ctx, "UPDATE computers SET last_seen_at = clock_timestamp() WHERE id = $1 AND disconnected_at IS NULL", c.ID); err != nil {
 		return fmt.Errorf("save when a computer was seen: %w", err)
 	}
 	return nil
