@@ -20,6 +20,9 @@ import (
 
 const key = "sk-ant-api03-made-up_KEY-0123456789"
 
+// The real macOS security program needs the hosted runner's own Keychain.
+var hostedHome string
+
 // The test program also plays security. The name says how it behaves.
 func TestMain(m *testing.M) {
 	switch filepath.Base(os.Args[0]) {
@@ -36,6 +39,9 @@ func TestMain(m *testing.M) {
 		os.Exit(36)
 	case "silent": // it waits for a password that nobody types
 		time.Sleep(time.Minute)
+	}
+	if os.Getenv("WORKNGN_REAL_KEYCHAIN") == "yes" && os.Getenv("RUNNER_ENVIRONMENT") == "github-hosted" {
+		hostedHome = os.Getenv("HOME")
 	}
 	os.Exit(testenv.Run(m))
 }
@@ -157,6 +163,10 @@ func TestARealKeychain(t *testing.T) {
 	if os.Getenv("WORKNGN_REAL_KEYCHAIN") != "yes" || os.Getenv("RUNNER_ENVIRONMENT") != "github-hosted" {
 		t.Skip("only on GitHub's computers")
 	}
+	if !filepath.IsAbs(hostedHome) {
+		t.Fatal("missing home for the hosted Keychain test")
+	}
+	t.Setenv("HOME", hostedHome)
 	k := at(real, "a-test-"+strings.ToLower(rand.Text()[:8]))
 	defer k.Delete(t.Context())
 	saveReplaceDelete(t, k)

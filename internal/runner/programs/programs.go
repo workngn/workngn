@@ -148,8 +148,19 @@ func basics(get func(string) string) (env []string) {
 // terminal doesn't know them, and wouldn't find programs that work in a terminal.
 func WiderPath(path, home string) string {
 	folders := filepath.SplitList(path)
-	for _, folder := range []string{filepath.Join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin",
-		fromNvm(home, "claude"), fromNvm(home, "codex"), fromNvm(home, "opencode")} {
+	extra := []string{filepath.Join(home, ".local/bin"), "/opt/homebrew/bin", "/usr/local/bin"}
+	var missing []string
+	for _, name := range []string{"claude", "codex", "opencode"} {
+		if folder := fromNvm(home, name); folder != "" {
+			extra = append(extra, folder)
+		} else {
+			missing = append(missing, name)
+		}
+	}
+	for _, name := range missing {
+		extra = append(extra, fromFnm(home, name))
+	}
+	for _, folder := range extra {
 		if folder != "" && !slices.Contains(folders, folder) {
 			folders = append(folders, folder)
 		}
@@ -157,30 +168,46 @@ func WiderPath(path, home string) string {
 	return strings.Join(folders, string(filepath.ListSeparator))
 }
 
-// Beside says if a program that we never start is where only its own installer or nvm puts it. These places aren't in
+// Beside says if a program that we never start is where only its own installer or a Node version manager puts it. These places aren't in
 // WiderPath, because what else lies there is no business of ours.
 func Beside(home, name string) bool {
 	if _, err := exec.LookPath(filepath.Join(home, "."+name+"-code/bin", name)); err == nil {
 		return true
 	}
-	return fromNvm(home, name) != ""
+	return fromNvm(home, name) != "" || fromFnm(home, name) != ""
 }
 
-// fromNvm returns the folder where nvm keeps a program, or nothing. Nvm has one folder for each version
-// of Node, and only a shell knows which one is in use. So we take the newest that has the program.
-func fromNvm(home, name string) (folder string) {
-	versions := filepath.Join(home, ".nvm/versions/node")
+func fromNvm(home, name string) string {
+	return fromNode(filepath.Join(home, ".nvm/versions/node"), "bin", name)
+}
+
+func fromFnm(home, name string) string {
+	for _, root := range []string{".local/share/fnm", "Library/Application Support/fnm"} {
+		if folder := fromNode(filepath.Join(home, root, "node-versions"), "installation/bin", name); folder != "" {
+			return folder
+		}
+	}
+	return ""
+}
+
+// Only a shell knows which Node version is in use. Take the newest that has the program.
+func fromNode(versions, bin, name string) (folder string) {
 	all, _ := os.ReadDir(versions)
 	var newest [3]int
 	for _, one := range all {
 		var number [3]int
+		if !nodeVersion.MatchString(one.Name()) {
+			continue
+		}
 		if n, _ := fmt.Sscanf(one.Name(), "v%d.%d.%d", &number[0], &number[1], &number[2]); n != 3 {
 			continue
 		}
-		programs := filepath.Join(versions, one.Name(), "bin")
+		programs := filepath.Join(versions, one.Name(), bin)
 		if _, err := exec.LookPath(filepath.Join(programs, name)); err == nil && slices.Compare(number[:], newest[:]) > 0 {
 			folder, newest = programs, number
 		}
 	}
 	return folder
 }
+
+var nodeVersion = regexp.MustCompile(`^v[0-9]+[.][0-9]+[.][0-9]+$`)

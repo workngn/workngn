@@ -216,7 +216,7 @@ test("Ana accepts a result, and reads how to merge it", async ({
   for (const person of [ana, bo]) await inventChanges(person);
 
   // At first, someone else was faster. The second time, the real server answers.
-  const sent: unknown[] = [];
+  const sent: { commit: string }[] = [];
   await ana.page.route(/\/runs\/[^/]+\/accept$/, (route) => {
     sent.push(route.request().postDataJSON());
     if (sent.length > 1) return route.continue();
@@ -254,11 +254,15 @@ test("Ana accepts a result, and reads how to merge it", async ({
   await expect(main(ana)).toContainText("git status");
   await expect(main(ana)).toContainText("Commit any changes first");
   await expect(main(ana)).toContainText("git merge --abort");
-  await expect(main(ana)).toContainText("git merge agent/PAY-1-1");
-  await expect(main(ana)).toContainText("git push origin agent/PAY-1-1");
   await expect(ana.button("Accept result")).toHaveCount(0);
   expect(sent).toHaveLength(2);
-  expect(sent[0]).toEqual({ commit: expect.stringMatching(/^[0-9a-f]{7,}$/) });
+  expect(sent[0]).toEqual({ commit: expect.stringMatching(/^[0-9a-f]{40}$/) });
+  expect(sent[1]).toEqual(sent[0]);
+  const commit = sent[1]?.commit;
+  await expect(main(ana)).toContainText(`git merge ${commit}`);
+  await expect(main(ana)).toContainText(
+    `git push origin ${commit}:refs/heads/agent/PAY-1-1`,
+  );
 
   // The ticket says it too.
   await main(ana).getByRole("link", { name: "PAY-1 Paying fails" }).click();
@@ -554,12 +558,14 @@ test("a long ticket title stays out of both commands", async ({
     .getByRole("button", { name: "Accept result" })
     .click();
   const commands = main(ana).locator("code");
-  await expect(commands.filter({ hasText: /^git merge agent/ })).toHaveText(
-    "git merge agent/PAY-1-1",
+  await expect(commands.filter({ hasText: /^git merge [0-9a-f]/ })).toHaveText(
+    /^git merge [0-9a-f]{40}$/,
   );
   await expect(commands.filter({ hasText: /^git push/ })).toHaveText(
-    "git push origin agent/PAY-1-1",
+    /^git push origin [0-9a-f]{40}:refs\/heads\/agent\/PAY-1-1$/,
   );
+  await ana.page.setViewportSize({ width: 320, height: 800 });
+  await fits(ana);
 });
 
 test("a file missing while a run replaces its changes opens when listed again", {

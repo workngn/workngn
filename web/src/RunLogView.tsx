@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from "react";
 import { CopyDetails } from "./CopyDetails";
 import { Button, LinesChanged, RunLine, RunLog } from "./design";
+import { wasRefused, wasUnreachable } from "./replies";
 import { joinOutputs, type LogStep } from "./runLog";
 import { runTime } from "./runTime";
 import type { LogLine, Run, Tickets } from "./tickets";
@@ -38,11 +39,23 @@ function Log({ run, api }: { run: Run; api: Tickets }) {
     let until = end;
     let timer: ReturnType<typeof setTimeout> | undefined;
     async function read() {
+      let retry = run.state === "working";
       while (current) {
         const result = await api.log(run.id, last.current);
         if (!current) return;
         if (!result.ok) {
           setProblem(result.message);
+          if (wasUnreachable(result)) {
+            retry = true;
+          } else {
+            // A server response, even one without a message, may revoke access.
+            history.current = [];
+            last.current = undefined;
+            setSteps([]);
+            setTotal(0);
+            if (wasRefused(result)) retry = false;
+          }
+
           break;
         }
         setProblem("");
@@ -62,30 +75,33 @@ function Log({ run, api }: { run: Run; api: Tickets }) {
             until = before;
             setEnd(before);
           }
-          if (until === undefined) setSteps(all.slice(-pageSize));
+          // The last command on a pinned page may now have its output.
+          const through = until ?? all.length;
+          setSteps(all.slice(Math.max(0, through - pageSize), through));
           if (result.more) continue;
         }
         break;
       }
-      if (working) timer = setTimeout(read, askEvery);
+      if (retry) timer = setTimeout(read, askEvery);
     }
     void read();
     return () => {
       current = false;
       clearTimeout(timer);
     };
-  }, [api, run.id, working, end]);
+  }, [api, run.id, run.state, end]);
 
-  if (problem)
-    return (
-      <p role="alert">
-        {problem}
-        <CopyDetails message={problem} />
-      </p>
-    );
+  const warning = problem && (
+    <p role="alert">
+      {problem}
+      <CopyDetails message={problem} />
+    </p>
+  );
+  if (problem && !total) return warning;
   const empty = loaded && total === 0;
   return (
     <>
+      {warning}
       {empty && <p>{working ? "Nothing yet." : "There is no log."}</p>}
       {total > pageSize && (
         <div className="w-log-pages">

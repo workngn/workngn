@@ -27,7 +27,7 @@ func TestAcceptedCommands(t *testing.T) {
 	}
 	for _, state := range []string{
 		"unchanged", "advanced", "conflict", "dirty same", "dirty other",
-		"other branch", "linked", "removed", "continued", "both",
+		"other branch", "linked", "removed", "continued", "both", "copied before continuation",
 		"quoted", "quoted continued", "spaces",
 	} {
 		t.Run(state, func(t *testing.T) {
@@ -80,11 +80,13 @@ func checkAccepted(t *testing.T, state string, examples map[string]mergeExample)
 		if w.exists(made.Folder) {
 			t.Fatal("copy still present")
 		}
-	case "continued", "both", "quoted continued":
+	case "continued", "both", "quoted continued", "copied before continuation":
 		next := w.goOn()
 		w.write(next.Folder+"/later", "later\n")
 		second = w.saveSecond().Commit
-		example = examples["continued"]
+		if state != "copied before continuation" {
+			example = examples["continued"]
+		}
 	case "quoted":
 		example = examples["quoted"]
 	case "spaces":
@@ -161,7 +163,7 @@ func checkAccepted(t *testing.T, state string, examples map[string]mergeExample)
 	}
 	if state == "both" {
 		w.pushAccepted(remote, examples["normal"], second)
-		if _, err := w.terminal(examples["normal"].Merge); err != nil {
+		if _, err := w.terminal(strings.ReplaceAll(examples["normal"].Merge, "COMMIT", second)); err != nil {
 			t.Fatal(err)
 		}
 		if git("rev-parse", "HEAD") != second || w.read(readme) != "accepted\n" || w.read(w.project+"/later") != "later\n" {

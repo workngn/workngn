@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { connectComputer, link, openAgents } from "./agentPages";
+import { connectComputer, fits, link, openAgents } from "./agentPages";
 import { startTeam, test } from "./journey";
 import { startLocalModel } from "./localModel";
 import type { Person } from "./person";
@@ -156,17 +156,41 @@ async function wholeTicket(
   await ana.page.getByLabel("Assignee").selectOption("Rex");
   await expect(main(ana)).toContainText(words);
   await expect(main(ana)).toContainText(warning);
+  const terminal = main(ana).getByText("Codex terminal commands", {
+    exact: true,
+  });
   if (words.includes("Codex")) {
-    await expect(main(ana)).toContainText(
-      "To approve PAY-1, open Coding tools",
-    );
+    const approval = main(ana).getByText(/Approve ticket/);
+    await expect(approval).toBeVisible();
+    for (const text of [
+      "This Computer",
+      "Check programs",
+      "Coding tools",
+      "PAY-1",
+      "one run at a time",
+      "30 minutes",
+      "may use credits",
+      "approve it again",
+      "can’t check or grant approval",
+      "Feedback uses the same session",
+    ]) {
+      await expect(approval).toContainText(text);
+    }
+    await ana.page.setViewportSize({ width: 375, height: 812 });
+    const approve = main(ana).getByText("workngn-runner codex-approve PAY-1", {
+      exact: true,
+    });
+    await expect(approve).toBeHidden();
+    await terminal.press("Enter");
+    await expect(approve).toBeVisible();
     await expect(main(ana)).toContainText("workngn-runner codex-sign-in PAY-1");
-    await expect(main(ana)).toContainText("workngn-runner codex-approve PAY-1");
     await expect(main(ana)).toContainText("workngn-runner codex-forget");
-    await expect(main(ana)).toContainText("one run at a time");
-    await expect(main(ana)).toContainText("30 minutes");
-    await expect(main(ana)).toContainText("may use credits");
+    await fits(ana);
+    await terminal.press("Enter");
+    await expect(approve).toBeHidden();
+    await fits(ana);
   } else {
+    await expect(terminal).toHaveCount(0);
     await expect(main(ana)).not.toContainText("codex-sign-in");
     await expect(main(ana)).not.toContainText("codex-approve");
     await expect(main(ana)).not.toContainText("codex-forget");

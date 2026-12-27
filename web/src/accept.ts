@@ -121,28 +121,26 @@ export function turnWords(
     : ` ${reviewWords(run, agent, false)}`;
 }
 
-/**
- * What Git needs to bring in the accepted work. If the agent went on afterwards, the branch has more than
- * people accepted, so then it's the commit.
- */
+/** The branch can move after someone copies a command. Use it only to name the destination. */
 export function mergeWords(run: Run, wentOn: boolean) {
-  const { branch = "", commit = "" } = run.work ?? {};
-  const accepted = run.accepted?.commit || commit;
+  const accepted = run.accepted?.commit;
+  if (!accepted || !/^[0-9a-f]{40}([0-9a-f]{24})?$/.test(accepted)) return;
+  const branch = run.work?.branch;
+  const merge = `git merge ${accepted}`;
   // Git can't name a branch with spaces. The saved commit still works.
-  if (branch.includes(" "))
+  if (!branch || branch.includes(" "))
     return {
-      merge: `git merge ${accepted}`,
+      merge,
       push: `git push origin ${accepted}:refs/heads/accepted-${accepted}`,
     };
   const word = /^[\w./-]+$/.test(branch)
     ? branch
     : `'${branch.replaceAll("'", "'\\''")}'`;
-  return wentOn
-    ? {
-        merge: `git merge ${accepted}`,
-        push: `git push origin ${accepted}:refs/heads/${word}-accepted`,
-      }
-    : { merge: `git merge ${word}`, push: `git push origin ${word}` };
+  const destination = wentOn ? `${word}-accepted` : word;
+  return {
+    merge,
+    push: `git push origin ${accepted}:refs/heads/${destination}`,
+  };
 }
 
 /** Where the accepted work is, and who can bring it into the project. */

@@ -282,16 +282,16 @@ export function createTickets(
     async log(runId: string, after?: number): Promise<LogResult> {
       try {
         const query = after === undefined ? {} : { after: String(after) };
-        const { data, error } = await client.GET(
+        const { data, error, response } = await client.GET(
           `${workspace}/runs/{runId}/log`,
           { params: { path: { workspaceId, runId }, query }, ...limit() },
         );
         const lines: unknown = data?.lines;
-        return Array.isArray(lines) && lines.every(isLogLine)
+        return response.ok && Array.isArray(lines) && lines.every(isLogLine)
           ? { ok: true, lines, more: data?.more === true }
-          : failure(error);
-      } catch {
-        return failure();
+          : refusal(response, error);
+      } catch (error) {
+        return noAnswer(error);
       }
     },
     /** What a run's agent looked up in the workspace. */
