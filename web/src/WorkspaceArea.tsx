@@ -21,7 +21,12 @@ import {
 } from "./channels";
 import { createComputers } from "./computers";
 import { DirectLinks } from "./DirectLinks";
-import { LoadingLines, PictureConnection, SideList } from "./design";
+import {
+  LoadingLines,
+  nameInList,
+  PictureConnection,
+  SideList,
+} from "./design";
 import {
   type ConversationList,
   createDirect,
@@ -586,7 +591,7 @@ export function WorkspaceArea(props: Props) {
     return props.frame(
       result ? null : <LoadingLines />,
       <>
-        <title>{`${workspace.name} – Workngn`}</title>
+        <title>{`${nameInList(workspace.name)} – Workngn`}</title>
         <NotLoaded
           loading={`Loading ${workspace.name}…`}
           title={`${workspace.name} can't be shown`}

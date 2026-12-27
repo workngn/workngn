@@ -3,12 +3,16 @@ import { startTeam, test } from "./journey";
 import { openMore } from "./more";
 import type { Person } from "./person";
 import { threadsOf } from "./thread";
-import { startProject, title } from "./ticketing";
+import { description, startProject, title } from "./ticketing";
 
 // Where to put pictures of the page, if somebody wants to see them.
 const pictures = process.env.PICTURES;
 const picture = async ({ page }: Person, name: string) => {
-  if (pictures) await page.screenshot({ path: `${pictures}/${name}.png` });
+  if (pictures)
+    await page.screenshot({
+      path: `${pictures}/${name}.png`,
+      animations: "disabled",
+    });
 };
 
 /** Keeps what the page copies, without the clipboard of this computer. */
@@ -393,4 +397,78 @@ test("old Mac links open here and new invitations use this address", async ({
   const invite = await ana.createInviteLink();
   expect(new URL(invite).origin).toBe(here.origin);
   await expect(ana.writeBox).toHaveValue("Still a draft");
+});
+
+test("review a ticket before copying it for Claude Code or Codex", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const details = "Only for the team\nCheck Friday’s totals.";
+  await startProject(ana);
+  await title(ana).fill("Check café prices");
+  await description(ana).fill(details);
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Check café prices")).toBeVisible();
+  const link = page.url();
+  const start = ana.button("Copy for Claude Code or Codex…");
+  const field = page.getByLabel("Text to copy", { exact: true });
+  const add = ana.button("Add saved description");
+  const copy = ana.button("Copy text");
+  const close = ana.button("Close preview");
+  const initial =
+    "Review this ticket in the current project. Suggest a plan before making changes.\n\nPAY-1 Check café prices";
+  for (const panel of [false, true]) {
+    if (panel) {
+      await page.setViewportSize({ width: 375, height: 780 });
+      await page.goto(link.replace("/t/", "/board/t/"));
+    }
+    await catchCopies(ana);
+    await start.press("Enter");
+    await expect(close).toBeFocused();
+    await expect(field).toHaveValue(initial);
+    await expect(add).toBeVisible();
+    await expect(page.getByText(/Workngn only copies text/)).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(close).toBeInViewport({ ratio: 1 });
+    await picture(ana, panel ? "handoff-narrow" : "handoff-wide");
+    await close.press("Escape");
+    await expect(start).toBeFocused();
+    expect(await copied(ana)).toBe("");
+    await start.press("Enter");
+    await copy.press("Enter");
+    await expect(
+      page.getByRole("status").filter({ hasText: "Copied." }),
+    ).toBeVisible();
+    expect(await copied(ana)).toBe(initial);
+    await field.fill(" ");
+    await expect(copy).toBeDisabled();
+    await field.fill("Review PAY-1");
+    await add.press("Enter");
+    await expect(field).toBeFocused();
+    const full = `Review PAY-1\n\n${details}`;
+    await expect(field).toHaveValue(full);
+    expect(await copied(ana)).toBe(initial);
+    await catchCopies(ana, true);
+    await copy.click();
+    await expect(field).toBeFocused();
+    expect(
+      await field.evaluate((node: HTMLTextAreaElement) => [
+        node.selectionStart,
+        node.selectionEnd,
+      ]),
+    ).toEqual([0, full.length]);
+    await field.fill("Review PAY-1\nCheck Friday’s totals.");
+    await catchCopies(ana);
+    await copy.click();
+    expect(await copied(ana)).toBe("Review PAY-1\nCheck Friday’s totals.");
+    await close.click();
+    await expect(start).toBeFocused();
+    await start.click();
+    await expect(field).toHaveValue(initial);
+    await field.press("Escape");
+    await expect(start).toBeFocused();
+    expect(page.context().pages()).toHaveLength(1);
+  }
 });

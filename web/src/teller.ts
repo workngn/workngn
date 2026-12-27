@@ -5,6 +5,7 @@ import { whatHappened, whereIs } from "./inboxWords";
 import { namedPlace } from "./menuFacts";
 import { speakerOf } from "./messages";
 import { messageWords } from "./messageWords";
+import { nameInList } from "./people";
 
 /** A system notification: short, without formatting, and with the page that a click opens. */
 export type Notice = { id: string; title: string; text: string; page: string };
@@ -206,7 +207,7 @@ export function noticeFor(
   const page = `${base}/${place.replace(/#run-\d+$/, "#current-run")}`;
   if (!message) return { id, title: whatHappened(item), text: "", page };
   const where = whereIs(item, channels, conversations);
-  const title = `${speakerOf(message).name} ${whatHappened(item)}${where ? ` in ${where}` : ""}`;
+  const title = `${nameInList(speakerOf(message).name)} ${whatHappened(item)}${where ? ` in ${where}` : ""}`;
   return { id, title, text: messageWords(message, { longest }), page };
 }
 

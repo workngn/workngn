@@ -1,7 +1,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { Link, useLocation } from "react-router";
 import { BrandSide } from "./BrandSide";
-import { Button, Field, Note, PersonSign } from "./design";
+import { Button, Field, Note, nameInList, PersonSign } from "./design";
 import { inviteLink, isInviteLink } from "./invitations";
 import { useNewPage } from "./newPage";
 import type { Account, Session } from "./session";
@@ -69,7 +69,9 @@ export function SignUp(props: SignUpProps) {
   return (
     <EntranceForm<{ ok: true; account: Account }>
       title={
-        invitation ? `Join ${invitation.workspaceName}` : "Create an account"
+        invitation
+          ? `Join ${nameInList(invitation.workspaceName)}`
+          : "Create an account"
       }
       notice={props.notice}
       button={invitation ? "Create account and join" : "Create account"}
@@ -224,11 +226,11 @@ export const InvitedBy = (props: {
     <PersonSign name={props.name} />
     <div>
       <p>
-        {props.name} invited you to {props.to}.
+        <bdi>{props.name}</bdi> invited you to <bdi>{props.to}</bdi>.
       </p>
       {props.welcome && (
         <p className="invited-welcome">
-          {props.name} writes: “<bdi>{props.welcome}</bdi>”
+          <bdi>{props.name}</bdi> writes: “<bdi>{props.welcome}</bdi>”
         </p>
       )}
     </div>

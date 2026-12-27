@@ -41,6 +41,7 @@ import {
   Field,
   Label,
   Note,
+  nameInList,
   Question,
   Scene,
   SendButton,
@@ -71,7 +72,7 @@ export function AIHelpPage(props: Props) {
   const owner = workspace.role === "owner";
   return (
     <div className="stack ai-help">
-      <title>{`AI help in ${workspace.name} – Workngn`}</title>
+      <title>{`AI help in ${nameInList(workspace.name)} – Workngn`}</title>
       {owner ? (
         <Services api={api} live={live} />
       ) : (

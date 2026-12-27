@@ -20,6 +20,9 @@ import (
 
 // Program checks the exact executable again before a sign-in or run.
 func (t Tool) Program(ctx context.Context) (string, error) {
+	if err := checkSystemSettings(t.system); err != nil {
+		return "", err
+	}
 	path, err := t.Find("codex")
 	if err != nil || tool.OnlyPretend(path) != nil {
 		return "", errors.New("install Codex before connecting it")
@@ -71,12 +74,19 @@ func (t Tool) SignIn(ctx context.Context, id string) error {
 	if err = os.WriteFile(filepath.Join(home, "config.toml"), []byte("forced_login_method = \"chatgpt\"\ncli_auth_credentials_store = \"file\"\n"), 0600); err != nil {
 		return err
 	}
+	if err := checkSystemSettings(t.system); err != nil {
+		return err
+	}
 	cmd := exec.CommandContext(ctx, path, "login")
 	cmd.Dir = home
 	cmd.Env = environment(os.Getenv, home, os.TempDir())
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err = cmd.Run(); err != nil || !privateLogin(home) {
 		return errors.New("Codex did not finish signing in with ChatGPT")
+	}
+	// The browser can stay open for a while. Check again before starting app-server.
+	if err := checkSystemSettings(t.system); err != nil {
+		return err
 	}
 	mark := identify(ctx, path, home, id)
 	if mark == "" {
@@ -178,6 +188,11 @@ func identify(ctx context.Context, path, home, id string) string {
 		return ""
 	}
 	defer func() { cancel(); cmd.Wait() }()
+	return readAccount(in, out, home, id)
+}
+
+func readAccount(in io.Writer, out io.Reader, home, id string) string {
+	var err error
 	if _, err = in.Write((&language{}).Task("")); err != nil {
 		return ""
 	}
@@ -202,6 +217,17 @@ func identify(ctx context.Context, path, home, id string) string {
 			return m.mark(id)
 		}
 		if n != hello {
+			return ""
+		}
+		var got struct {
+			Agent string `json:"userAgent"`
+			Home  string `json:"codexHome"`
+		}
+		if json.Unmarshal(m.Result, &got) != nil || got.Home != home {
+			return ""
+		}
+		found := agentVersion.FindStringSubmatch(got.Agent)
+		if found == nil || tool.Older(found[1], OldestVersion) {
 			return ""
 		}
 		first = false

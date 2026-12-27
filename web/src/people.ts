@@ -1,14 +1,11 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
 import type { Channel, ChannelResult } from "./channels";
+import { nameInList } from "./design/names";
 import type { Person } from "./members";
 import { done, failure, hasTexts, limit } from "./replies";
 
-/** Keep a right-to-left name separate from its neighbours in a plain text list. */
-export const nameInList = (name: string) =>
-  /[\p{Script=Arabic}\p{Script=Hebrew}]/u.test(name)
-    ? `\u2068${name}\u2069`
-    : name;
+export { nameInList };
 
 /** Someone in a channel. */
 export type Somebody = components["schemas"]["Author"];
@@ -81,7 +78,7 @@ export function whoCanBeAdded(members: Person[], people: Somebody[]): Person[] {
 /** What to ask before a channel becomes private. The count includes the person who is asked. */
 export function privateQuestion(name: string, count: number): string {
   const who = count === 1 ? "Only you" : `Only the ${count} people in it`;
-  return `Make #${name} private? ${who} will see it and its messages. Nobody can make it public again.`;
+  return `Make #${nameInList(name)} private? ${who} will see it and its messages. Nobody can make it public again.`;
 }
 
 async function privateFrom(

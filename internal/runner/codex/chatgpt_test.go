@@ -211,6 +211,9 @@ func TestChatGPTDiagnostics(t *testing.T) {
 			if strings.Contains(fmt.Sprint(events, end), marker) {
 				t.Error("disclosed private diagnostic text")
 			}
+			if test.reason == tool.SignedOut && end.Detail != "Ask the computer’s owner to sign in for this ticket again. Choose Retry to start from the beginning. A new sign-in cannot resume earlier work." {
+				t.Error("didn't explain that a new sign-in must start fresh")
+			}
 			if (test.where == "turn/completed" || test.reason == tool.NoResult) && end.Message != "Working." {
 				t.Error("lost the agent's task output")
 			}
@@ -237,5 +240,47 @@ func TestChatGPTAccountChangeDuringTask(t *testing.T) {
 				t.Error("accepted output after losing the sign-in")
 			}
 		})
+	}
+}
+
+func TestChatGPTLostFrame(t *testing.T) {
+	t.Parallel()
+	for name, frame := range map[string]string{
+		"oversized":      "oversized",
+		"truncated":      `{"method":"account/updated","params":{"authMode":"private-marker"`,
+		"empty object":   `{}`,
+		"null":           `null`,
+		"broken turn":    `{"method":"turn/completed","params":{"turn":"private-marker"}}`,
+		"invalid method": `{"method":12,"params":{"data":"private-marker"}}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, j := aJob(t, "lost-frame "+frame)
+			j.APIKey = nil
+			reserve(t, &c, "")
+			events, end := run(t, c, j)
+			if end.State != tool.Failed || end.Reason != tool.WrongStart || end.Detail == "" {
+				t.Errorf("continued with an unreadable message: %s %s", end.State, end.Reason)
+			}
+			if end.Known() || end.Spent != -1 || end.Cost != j.Budget || end.Tokens != nil {
+				t.Error("reported complete usage after losing a message")
+			}
+			output := fmt.Sprint(events, end)
+			if end.Message != "Working." || strings.Contains(output, "After the lost frame.") || strings.Contains(output, "private-marker") {
+				t.Error("showed private details or accepted later output")
+			}
+		})
+	}
+}
+
+func TestChatGPTExtraNotifications(t *testing.T) {
+	t.Parallel()
+	// "good" includes a new notification where "item" isn't a work item.
+	c, j := aJob(t, "good")
+	j.APIKey = nil
+	reserve(t, &c, "")
+	_, end := run(t, c, j)
+	if end.State != tool.Finished || end.Message != "All done." || !end.Known() {
+		t.Errorf("stopped on a valid notification: %s %s", end.State, end.Reason)
 	}
 }

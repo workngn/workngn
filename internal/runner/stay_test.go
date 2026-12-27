@@ -6,6 +6,8 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -117,6 +119,88 @@ func TestRunNeedsAComputer(t *testing.T) {
 	}
 	if computer, _ := w.runner.store.load(); computer != nil {
 		t.Error("the key is still there")
+	}
+}
+
+func TestDisconnectClearsPendingSignIns(t *testing.T) {
+	for name, live := range map[string]http.HandlerFunc{
+		"connection revoked": welcome(func(conn *websocket.Conn) { conn.Close(closeDisconnected, "") }),
+		"membership ended":   func(w http.ResponseWriter, _ *http.Request) { problem(w, 403, api.ComputerDisconnected, notMember) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := connected(t)
+			r := w.runner
+			r.real, r.codexOn = true, true
+			id, err := r.loginFor("APP-1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			pending := filepath.Join(r.codexFolder(), "pending", id)
+			session := filepath.Join(r.codexFolder(), "active")
+			for _, path := range []string{pending, session} {
+				if err := os.MkdirAll(path, 0700); err != nil {
+					t.Fatal(err)
+				}
+			}
+			w.server.set(func(s *fakeServer) { s.live = live })
+			w.run(t)
+			if err := w.end(); err == nil || !strings.Contains(err.Error(), "disconnected") {
+				t.Fatal(err)
+			}
+			if _, err := os.Stat(pending); !os.IsNotExist(err) {
+				t.Error("an unused sign-in remains")
+			}
+			if _, err := os.Stat(session); err != nil {
+				t.Error("a running session was removed")
+			}
+		})
+	}
+}
+
+func TestDisconnectLeavesNewSignInsAlone(t *testing.T) {
+	w := connected(t)
+	r := w.runner
+	r.real, r.codexOn = true, true
+	pending := filepath.Join(r.codexFolder(), "pending", "sign-in-new")
+	w.server.set(func(s *fakeServer) {
+		s.live = func(writer http.ResponseWriter, _ *http.Request) {
+			// A different connection now owns the folder.
+			if err := r.store.save(saved{Server: w.server.address, Key: newKey()}); err != nil {
+				t.Error(err)
+			}
+			if err := os.MkdirAll(pending, 0700); err != nil {
+				t.Error(err)
+			}
+			problem(writer, 403, api.ComputerDisconnected, "No.")
+		}
+	})
+	if err := r.Disconnect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(pending); err != nil {
+		t.Fatal("the earlier disconnect removed a newer sign-in")
+	}
+}
+
+func TestDisconnectWithBrokenSignIns(t *testing.T) {
+	w := connected(t)
+	r := w.runner
+	r.real, r.codexOn = true, true
+	// A file instead of a folder, even when the tests can read every folder.
+	if err := os.WriteFile(r.codexFolder(), nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	w.server.set(func(s *fakeServer) {
+		s.live = func(w http.ResponseWriter, _ *http.Request) { problem(w, 403, api.ComputerDisconnected, "No.") }
+	})
+	if err := r.Disconnect(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if computer, err := r.store.load(); computer != nil || err != nil || w.server.count("live") != 1 {
+		t.Fatal("cleanup blocked disconnect")
+	}
+	if !strings.Contains(w.text(), "unused Codex sign-ins") || strings.Contains(w.text(), r.codexFolder()) {
+		t.Error("missing warning or local path exposed")
 	}
 }
 

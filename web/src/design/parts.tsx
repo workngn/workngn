@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 import { Icon, type IconName } from "./icons";
+import { hasRightToLeft, nameInList } from "./names";
 import { BrokenLine } from "./pictures";
 import { AgentSign, Logo, PersonSign } from "./signs";
 
@@ -499,7 +500,7 @@ export function PeopleChoice(props: {
               {chosen.map((one) => (
                 <li className="w-people-one" key={one.id}>
                   <SignOf one={one} />
-                  {one.name}
+                  {shownName(one.name)}
                   {one.note && (
                     <span className="w-people-note">{one.note}</span>
                   )}
@@ -607,9 +608,13 @@ export function namesThatFit(people: Choosable[], typed: string): Choosable[] {
   return [...starts, ...rest].slice(0, 8);
 }
 
+function shownName(name: string) {
+  return hasRightToLeft(name) ? <bdi>{name}</bdi> : name;
+}
+
 /** The name with its note, for a screen reader: "Ana Pereira, ana@example.com". */
 export const nameOf = (one: Choosable) =>
-  one.note ? `${one.name}, ${one.note}` : one.name;
+  one.note ? `${nameInList(one.name)}, ${one.note}` : nameInList(one.name);
 
 /** The id of one name in a list of names, for aria-activedescendant. */
 export const nameId = (list: string, one: Choosable) => `${list}-${one.id}`;
@@ -694,7 +699,7 @@ export function NameList(props: {
           onClick={() => props.onPick(one)}
         >
           <SignOf one={one} />
-          {one.name}
+          {shownName(one.name)}
           {one.note && <span className="w-people-note">{one.note}</span>}
         </li>
       ))}
@@ -972,7 +977,13 @@ export function InboxRow(props: {
         <div className="w-inbox-main">
           <p className="w-inbox-head">
             <span className="w-inbox-what">
-              <span className="w-inbox-who">{props.who}</span> {props.what}
+              <span
+                className="w-inbox-who"
+                dir={hasRightToLeft(props.who) ? "auto" : undefined}
+              >
+                {props.who}
+              </span>{" "}
+              {props.what}
               {props.where && <> in {props.where}</>}
             </span>{" "}
             <span className="w-inbox-when">{props.when}</span>
@@ -1069,7 +1080,7 @@ export function ChannelName(props: { name: string; private?: boolean }) {
       <Icon name={props.private ? "private" : "channel"} />
       <span>
         <span className="w-hidden-text"># </span>
-        {props.name}
+        {shownName(props.name)}
         {props.private && <span className="w-hidden-text"> Private</span>}
       </span>
     </span>

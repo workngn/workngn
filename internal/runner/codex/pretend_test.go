@@ -358,6 +358,16 @@ func (p *pretend) act() {
 		p.item("contextCompaction", object{}, object{})
 		p.uses(usual...)
 		p.ends("completed", nil)
+	case "lost-frame":
+		p.says("Working.")
+		p.uses(usual...)
+		if p.rest == "oversized" {
+			write(object{"method": "account/updated", "params": object{"authMode": "apikey", "reason": strings.Repeat("x", 16<<20)}})
+		} else {
+			fmt.Fprintln(os.Stdout, p.rest)
+		}
+		p.says("After the lost frame.")
+		p.ends("completed", nil)
 	case "account-change":
 		p.says("Working.")
 		p.uses(usual...)

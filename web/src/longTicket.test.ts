@@ -69,3 +69,18 @@ test("returning to an expanded history loads only as far as the saved line", asy
   expect(back.ok && back.changes.at(-1)?.number).toBe(31);
   expect(fetchFn).toHaveBeenCalledTimes(2);
 });
+
+test("a name from right to left stays apart from the rest of its sentence", () => {
+  const { changes } = longTicket();
+  const line = changes.find((one) => one.person && one.field === "status");
+  if (!line?.person) throw new Error("no such line");
+  const name = "נועה";
+  const said = (more: object) =>
+    historyEntries([{ ...line, ...more }])[0]?.text;
+  expect(said({ person: { ...line.person, name } })).toMatch(
+    /^\u2068נועה\u2069 changed/,
+  );
+  expect(said({ person: undefined, agent: { ...line.person, name } })).toMatch(
+    /^The agent \u2068נועה\u2069 changed/,
+  );
+});

@@ -106,10 +106,20 @@ export function sorted(tickets: Ticket[], { sort }: Filter): Ticket[] {
 
 /** Everyone who has one of these tickets, by name. */
 export function assigneesOf(tickets: Ticket[]) {
-  const names = new Map<string, string>();
-  for (const { assignee } of tickets)
-    if (assignee) names.set(assignee.id, nameWithLeft(assignee));
-  return [...names].map(([id, name]) => ({ id, name })).sort(byName);
+  // Neither the direction marks nor the note about leaving belong in the sort key.
+  const people = new Map<
+    string,
+    { id: string; name: string; label?: string }
+  >();
+  for (const { assignee } of tickets) {
+    if (!assignee) continue;
+    const { id, name, left } = assignee;
+    people.set(
+      id,
+      left ? { id, name, label: nameWithLeft(assignee) } : { id, name },
+    );
+  }
+  return [...people.values()].sort(byName);
 }
 
 /** Keep the open ticket at its old position, but only while the server still lists it. */

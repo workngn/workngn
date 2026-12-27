@@ -33,6 +33,7 @@ import {
   ListRow,
   LongField,
   Note,
+  nameInList,
   PersonSign,
   Priority,
   type RowLinkProps,
@@ -68,6 +69,7 @@ import {
   TicketTexts,
 } from "./TicketFields";
 import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
+import { TicketHandoff } from "./TicketHandoff";
 import { LabelTags, TicketLabels, useLabels } from "./TicketLabels";
 import { useAssignees } from "./TicketMore";
 import { TicketRuns, useAgentList, useComputerList } from "./TicketRuns";
@@ -917,7 +919,7 @@ export function OpenTicket(props: OpenProps) {
   const readOnly = home?.archived === true;
   return (
     <div className="ticket">
-      <WorkspaceTitle>{`${name} ${titleOf(ticket)}`}</WorkspaceTitle>
+      <WorkspaceTitle>{`${name} ${nameInList(titleOf(ticket))}`}</WorkspaceTitle>
       <div className="projects">
         <TicketTexts
           navigation={navigation}
@@ -1003,6 +1005,12 @@ export function OpenTicket(props: OpenProps) {
             </div>
           )}
         </TicketTexts>
+        <TicketHandoff
+          key={ticket.id}
+          number={name}
+          title={ticket.title}
+          description={ticket.description}
+        />
         {!readOnly && (
           <TicketSuggestions
             acceptMove={(status, accept) =>

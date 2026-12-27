@@ -19,6 +19,7 @@ import {
   ConnectionState,
   EmptyState,
   Note,
+  nameInList,
   PersonSign,
   Question,
   Scene,
@@ -103,7 +104,7 @@ export function ComputersPage(props: Props) {
 
   return (
     <div className="stack">
-      <title>{`Computers of ${workspace.name} – Workngn`}</title>
+      <title>{`Computers of ${nameInList(workspace.name)} – Workngn`}</title>
       <div className="w-page-head">
         <h1 ref={heading} tabIndex={-1}>
           Computers

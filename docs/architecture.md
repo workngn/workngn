@@ -538,6 +538,8 @@ The runner must have both the real tool and Codex enabled. Connect the computer,
 3. Start the ticket within 30 minutes. To cancel an unused reservation, run `workngn-runner codex-sign-in APP-1 --cancel`. The expiry prevents a new start. The runner removes expired reservations on startup and at the next sign-in. Disconnecting Codex removes pending reservations.
 4. Check the result and request changes in the same session. Codex keeps the sign-in in a separate private folder until the runner removes the session. Canceling a pending reservation does not stop a running agent or sign you out of other sessions.
 
+If Codex loses its sign-in, review the changes already made. Prepare another sign-in and choose Retry to start from the beginning. A new reservation never replaces the account in an earlier session. The runner compares a ticket-specific fingerprint of the account email. This does not distinguish two ChatGPT workspaces with the same email.
+
 ### What the runner checks
 
 - **One switch:** a runner can work with Codex only if it was built with `-X workbench/internal/runner/tool.codex=on`. No release is. Such a runner says that Codex is `ready`, and only then does the page offer it and the server accept it. A test runner can only start the simulated program it was built for. A real runner additionally needs the build setting `tool.may=start-real`.

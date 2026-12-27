@@ -12,6 +12,16 @@ import type { AgentText, Preview, Run, Status } from "./tickets";
 import { ticketPath } from "./ticketWords";
 import { unsupportedTools } from "./toolsOfAgent";
 
+/** The board can lose sight of a ticket while a question is open. Never offer a shell command with a placeholder. */
+export function codexCommand(
+  ticket: string,
+  computer: Pick<Computer, "channel"> | undefined,
+) {
+  return /^[A-Z][A-Z0-9]{0,19}-[1-9][0-9]{0,18}$/.test(ticket)
+    ? `${runnerName(computer)} codex-sign-in ${ticket}`
+    : "";
+}
+
 /** What people read before an agent starts: on whose computer, and what it may cost at most. */
 export function startWords(preview: Preview, ticket: string): string {
   const { ownerName, computerName } = preview;
@@ -275,6 +285,8 @@ export function runWords(
 }
 
 export function endReason(reason: string, detail: string, tool: string) {
+  if (reason === "signed-out" && tool === toolNames.codex)
+    return "Ask the computer’s owner to sign in to Codex for this ticket again. Choose Retry to start from the beginning. A new sign-in can’t resume earlier work.";
   const words = reasons[reason];
   if (typeof words === "string")
     return words.replaceAll(toolNames.claude, tool);

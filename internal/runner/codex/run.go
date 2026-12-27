@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"workbench/internal/runner/tool"
 )
@@ -105,6 +106,27 @@ type message struct {
 			Last  *tokens `json:"last"`
 		} `json:"tokenUsage"`
 	} `json:"params"`
+}
+
+// A new notification may use names like "item" for unrelated data. Only
+// ignore a type mismatch if the envelope is intact and we don't rely on it.
+func otherNotice(line []byte) bool {
+	var notice struct {
+		Method string
+		ID     json.RawMessage
+		Params struct {
+			Thread string `json:"threadId"`
+		}
+	}
+	if json.Unmarshal(line, &notice) != nil || len(notice.ID) > 0 {
+		return false
+	}
+	switch notice.Method {
+	case "", "configWarning", "item/started", "item/completed", "model/rerouted",
+		"thread/tokenUsage/updated", "error", "turn/started", "turn/completed":
+		return false
+	}
+	return true
 }
 
 type turn struct {
@@ -235,7 +257,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		}
 		switch why {
 		case tool.SignedOut:
-			seen.Own = "Sign in to Codex with ChatGPT on this computer."
+			seen.Own = "Ask the computer’s owner to sign in for this ticket again. Choose Retry to start from the beginning. A new sign-in cannot resume earlier work."
 		case tool.UsageLimit:
 			seen.Own = "ChatGPT reached a usage limit. Try again later."
 		default:
@@ -378,10 +400,22 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			continue
 		}
 		var m message
-		if tooLong || json.Unmarshal(line, &m) != nil {
-			if job.chatGPT && strings.HasPrefix(m.Method, "account/") {
-				signedOut()
-				continue
+		readable := !tooLong && (!job.chatGPT || utf8.Valid(line)) && json.Unmarshal(line, &m) == nil
+		if job.chatGPT && m.Method == "" && (len(m.ID) == 0 || string(m.ID) == "null" || len(m.Result) == 0 && m.Error == nil) {
+			readable = false // neither a notification nor an answer
+		}
+		if !readable {
+			if job.chatGPT {
+				// A lost message might have changed the account or the cost.
+				if strings.HasPrefix(m.Method, "account/") {
+					signedOut()
+					continue
+				}
+				if m.Method == "" || !otherNotice(line) {
+					bill.miss()
+					wrong("we can't read its message")
+					continue
+				}
 			}
 			if m.Method == "thread/tokenUsage/updated" && begun {
 				bill.miss()

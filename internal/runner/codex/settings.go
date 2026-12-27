@@ -220,9 +220,8 @@ func (l loaded) check(job work) string {
 			return "its setting " + name + " is another one"
 		}
 	}
-	// Codex doesn't name what else lies there. A rule can take a command out of the sandbox.
-	if found, err := os.ReadDir(job.system); len(found) > 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "this computer has settings for everyone in " + job.system
+	if err := checkSystemSettings(job.system); err != nil {
+		return err.Error()
 	}
 	if !job.chatGPT {
 		if _, err := os.Lstat(job.keyFile()); err == nil {
@@ -230,6 +229,17 @@ func (l loaded) check(job work) string {
 		}
 	}
 	return ""
+}
+
+// Codex doesn't name what else lies there. A rule can take a command out of the sandbox.
+func checkSystemSettings(folder string) error {
+	if folder == "" {
+		folder = "/etc/codex"
+	}
+	if found, err := os.ReadDir(folder); len(found) > 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return errors.New("this computer has settings for everyone in " + folder)
+	}
+	return nil
 }
 
 // keyFile is the managed sign-in, or a file that must never hold an API key.

@@ -12,6 +12,7 @@ import {
   Icon,
   Label,
   Note,
+  nameInList,
   PersonSign,
   Question,
   rowsToSearch,
@@ -133,7 +134,7 @@ function Removal({
   const count = result?.ok ? result.tickets.length : 0;
   return (
     <>
-      You removed {name}.
+      You removed <bdi>{name}</bdi>.
       {count > 0 && (
         <>
           {" "}
@@ -216,7 +217,7 @@ export function MembersPage(props: Props) {
     if (active.asking)
       setNotice({
         ...active,
-        text: `${active.person.name} is no longer in this workspace.`,
+        text: `${nameInList(active.person.name)} is no longer in this workspace.`,
       });
   }
   if (current && active?.asking) {
@@ -227,7 +228,10 @@ export function MembersPage(props: Props) {
       // Another owner was faster, so there's nothing left to ask.
       const what = current.role === "owner" ? "an owner" : "a member";
       setActive(undefined);
-      setNotice({ ...active, text: `${current.name} is already ${what}.` });
+      setNotice({
+        ...active,
+        text: `${nameInList(current.name)} is already ${what}.`,
+      });
     }
   }
   const here = visible.findIndex((one) => one.id === notice?.person.id);
@@ -252,7 +256,9 @@ export function MembersPage(props: Props) {
     const what = role === "owner" ? "an owner" : "a member";
     setNotice({
       ...place,
-      text: me ? `You are now ${what}.` : `You made ${person.name} ${what}.`,
+      text: me
+        ? `You are now ${what}.`
+        : `You made ${nameInList(person.name)} ${what}.`,
     });
   }
 
@@ -495,7 +501,7 @@ function PersonRow(props: RowProps) {
 
   const canRemove = (props.canChange || me) && !props.mustStay;
   const other = person.role === "owner" ? "member" : "owner";
-  const name = <span className="for-readers"> {person.name}</span>;
+  const name = <span className="for-readers"> {nameInList(person.name)}</span>;
   return (
     <li
       ref={props.rowRef}
@@ -506,7 +512,7 @@ function PersonRow(props: RowProps) {
       <div className="member">
         <PersonSign name={person.name} />
         <div>
-          <strong>{person.name}</strong>
+          <strong dir="auto">{person.name}</strong>
           {me && " (you)"} {person.role === "owner" && <Label>Owner</Label>}
           <p className="quiet">
             {person.role === "member" && "Member"}
@@ -521,7 +527,7 @@ function PersonRow(props: RowProps) {
         <Button
           ref={more}
           className="member-more"
-          aria-label={`${props.canChange || me ? "Change" : "Actions for"} ${person.name}`}
+          aria-label={`${props.canChange || me ? "Change" : "Actions for"} ${nameInList(person.name)}`}
           aria-expanded={props.open}
           onClick={props.toggle}
         >
@@ -560,7 +566,7 @@ function PersonRow(props: RowProps) {
         (asking === "owner" || asking === "member") && (
           <Question
             text={changeRole(person.name, asking)}
-            keep={`Keep ${person.name} as ${asking === "owner" ? "a member" : "an owner"}`}
+            keep={`Keep ${nameInList(person.name)} as ${asking === "owner" ? "a member" : "an owner"}`}
             onKeep={stop}
           >
             <SendButton
@@ -609,7 +615,11 @@ function PersonRow(props: RowProps) {
               invite link.{props.secretsGone}
             </>
           }
-          keep={me ? `Stay in ${workspaceName}` : `Keep ${person.name}`}
+          keep={
+            me
+              ? `Stay in ${nameInList(workspaceName)}`
+              : `Keep ${nameInList(person.name)}`
+          }
           onKeep={stop}
         >
           <SendButton
@@ -617,7 +627,7 @@ function PersonRow(props: RowProps) {
             send={props.sendRemoval}
             onDone={props.onRemoved}
           >
-            {me ? "Leave workspace" : `Remove ${person.name}`}
+            {me ? "Leave workspace" : `Remove ${nameInList(person.name)}`}
           </SendButton>
         </Question>
       )}
