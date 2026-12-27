@@ -73,14 +73,18 @@ function isConversation(value: unknown): value is Conversation {
 
 export type PersonNote = (person: { id: string }) => string | undefined;
 
+export function directName(name: string, note?: string) {
+  return note ? `${nameInList(name)} (${note})` : name;
+}
+
 /** A conversation has no name of its own. It's called by the others in it. */
 export const namesOf = ({ people }: Conversation, noteFor?: PersonNote) =>
   people
     .map((person) => {
       const note = noteFor?.(person);
-      const name =
-        people.length > 1 || note ? nameInList(person.name) : person.name;
-      return note ? `${name} (${note})` : name;
+      return people.length > 1 && !note
+        ? nameInList(person.name)
+        : directName(person.name, note);
     })
     .join(", ");
 
