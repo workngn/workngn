@@ -147,6 +147,14 @@ button[aria-disabled="true"] {
   clip-path: inset(50%);
   pointer-events: none;
 }
+/* It can come on every page, also before somebody signs in. */
+.storage-warning {
+  position: fixed;
+  inset: 1rem 1rem auto;
+  z-index: 10;
+  max-width: 40rem;
+  margin-inline: auto;
+}
 .frame main {
   --notice-line: 2rem;
   --notice-extra: max(0px, var(--notice-height, 0px) - var(--notice-line));

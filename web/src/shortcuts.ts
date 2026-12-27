@@ -1,3 +1,5 @@
+import { remembered } from "./remembered";
+
 /** The one list of all shortcuts. The window, the hints and the keys themselves read it. */
 export const groups = [
   "Everywhere",
@@ -105,30 +107,40 @@ export function keyText(id: Action, mac = onMac) {
 const setting = "single-key-shortcuts";
 const listeners = new Set<() => void>();
 let inMemory: boolean | undefined; // where the browser keeps nothing
+let lastKnown = true;
 /** Whether keys without Cmd, Ctrl or Alt work on this device. */
 export const singleKeys = {
   on() {
+    if (inMemory !== undefined) return inMemory;
     try {
-      return window.localStorage.getItem(setting) !== "off";
+      lastKnown = window.localStorage.getItem(setting) !== "off";
+      return lastKnown;
     } catch {
-      return inMemory ?? true;
+      return lastKnown;
     }
   },
   turn(on: boolean) {
-    inMemory = on;
+    lastKnown = on;
     try {
       window.localStorage.setItem(setting, on ? "on" : "off");
+      inMemory = undefined;
     } catch {
-      // Then it holds until the page is loaded again.
+      inMemory = on;
+      remembered.failure();
     }
     for (const listener of listeners) listener();
   },
   subscribe(listener: () => void) {
     listeners.add(listener);
-    window.addEventListener("storage", listener); // another tab
+    const update = (event: StorageEvent) => {
+      if (event.key !== setting && event.key !== null) return;
+      inMemory = undefined;
+      listener();
+    };
+    window.addEventListener("storage", update);
     return () => {
       listeners.delete(listener);
-      window.removeEventListener("storage", listener);
+      window.removeEventListener("storage", update);
     };
   },
 };

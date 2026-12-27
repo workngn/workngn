@@ -48,7 +48,7 @@ export function createUnsaved() {
     forget(accountId: string) {
       people.get(accountId)?.end();
       people.delete(accountId);
-      remembered.forget((owner) => owner.accountId === accountId);
+      remembered.signedOut(accountId);
     },
     /** Whether closing the tab loses nothing that anyone wrote. */
     isEmpty: () => [...people.values()].every((own) => own.isEmpty()),
@@ -66,6 +66,7 @@ function createOwn(accountId: string) {
   const skills = new Map<string, SkillForms>(); // the same
   let typed: readonly Typed[] = [];
   let here = false;
+  let stopWatching: (() => void) | undefined;
   let isLost = (_workspaceId: string) => false; // whether they left it, or were removed
   let typedNow = (): readonly Typed[] => []; // in the forms of the page that is open
 
@@ -138,6 +139,8 @@ function createOwn(accountId: string) {
   return {
     /** While the person's pages are open, their messages may leave. */
     arrive(typedOnPage = typedNow) {
+      stopWatching?.();
+      stopWatching = remembered.watch(accountId);
       here = true;
       typedNow = typedOnPage;
       for (const drafts of kept.values()) drafts.save();
@@ -180,6 +183,7 @@ function createOwn(accountId: string) {
     },
     /** Takes along what the forms on the page still held. */
     leave(fields: readonly Typed[]) {
+      stopWatching?.();
       here = false;
       for (const { uploads } of outboxes.values()) uploads?.stop();
       typedNow = () => [];
@@ -187,6 +191,7 @@ function createOwn(accountId: string) {
     },
     /** Nothing goes up any more, and nothing waits. */
     end() {
+      stopWatching?.();
       here = false;
       for (const { uploads } of outboxes.values()) uploads?.clear(() => true);
     },
