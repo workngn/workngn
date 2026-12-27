@@ -512,3 +512,24 @@ test("a changed file can say whether preparation changed it, or leave that out",
   const bad = { state: "here", files: [{ ...file, prepared: "false" }] };
   expect((await setup(200, bad).api.changes.list("run")).ok).toBe(false);
 });
+
+test("a stale Backlog ticket cannot move to Todo before the agent is confirmed", async () => {
+  const api = pretend();
+  const old = { ...assigned, status: "backlog" } as const;
+  const removed = { ok: false, message: "The ticket no longer has an agent." };
+  api.preview.mockResolvedValue(removed);
+  api.change.mockResolvedValue({ ok: true, ticket });
+  const ask = vi.fn();
+  expect(await changeWithQuestions(api, old, { status: "todo" }, ask)).toEqual(
+    removed,
+  );
+  expect(ask).not.toHaveBeenCalled();
+  expect(api.change).not.toHaveBeenCalled();
+  api.preview.mockResolvedValue({
+    ok: true,
+    preview: { start: { agentId: "a" } },
+  });
+  await changeWithQuestions(api, old, { status: "todo" }, ask);
+  expect(ask).toHaveBeenCalledOnce();
+  expect(api.change).not.toHaveBeenCalled();
+});

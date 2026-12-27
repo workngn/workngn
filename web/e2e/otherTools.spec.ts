@@ -153,7 +153,27 @@ async function wholeTicket(
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
   await expect(ana.heading("Paying fails")).toBeVisible();
+  const codex = words.includes("Codex");
+  if (codex) {
+    await ana.page.getByLabel("Status").selectOption("Backlog");
+    await expect(ana.button("Start agent…")).toHaveCount(0);
+  }
   await ana.page.getByLabel("Assignee").selectOption("Rex");
+  if (codex) {
+    const start = ana.button("Start agent…");
+    await expect(start).toBeVisible();
+    for (const width of [1280, 375]) {
+      await ana.page.setViewportSize({ width, height: 812 });
+      await start.scrollIntoViewIfNeeded();
+      await fits(ana);
+      if (process.env.PICTURES)
+        await ana.page.screenshot({
+          path: `${process.env.PICTURES}/backlog-${width}.png`,
+          animations: "disabled",
+        });
+    }
+    await start.press("Enter");
+  }
   await expect(main(ana)).toContainText(words);
   await expect(main(ana)).toContainText(warning);
   const terminal = main(ana).getByText("Codex terminal commands", {

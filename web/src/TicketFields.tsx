@@ -303,6 +303,14 @@ export function TicketChoices(props: ChoicesProps) {
   const { assignee } = ticket;
   const asking = !props.inList && Boolean(props.question);
   const priorityOnly = props.inList && assignee?.kind === "agent";
+  const start =
+    ticket.status === "backlog" &&
+    !ticket.blocked &&
+    assignee?.kind === "agent" &&
+    !lacksWorker(ticket) &&
+    agents.some((agent) => agent.id === assignee.id)
+      ? { value: "todo", word: statusWords.todo, words: "Start agent…" }
+      : undefined;
   // The field that somebody was in may just have gone. The keyboard stays in this row.
   const fields = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -329,6 +337,8 @@ export function TicketChoices(props: ChoicesProps) {
             label="Status"
             asking={asking}
             shortcut="status"
+            suggested={start}
+            hint={start && "Review the run before moving this ticket to Todo."}
             read={(one) => one.status}
             latest={latest}
             value={ticket.status}
