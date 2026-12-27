@@ -511,6 +511,18 @@ func TestSearchKeepsNumbersInOldTexts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// What the old parser kept depends on the database locale.
+	stored := func() string {
+		t.Helper()
+		var snapshot string
+		err := db.QueryRowContext(ctx, `SELECT json_build_array(m.text, m.words, t.description, t.words, f.name, search_words(f.name))::text
+			FROM messages m JOIN tickets t ON t.thread_id = m.id JOIN files f ON f.message_id = m.id`).Scan(&snapshot)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return snapshot
+	}
+	before := stored()
 	if _, err := provider.UpTo(ctx, change); err != nil {
 		t.Fatal(err)
 	}
@@ -532,5 +544,14 @@ func TestSearchKeepsNumbersInOldTexts(t *testing.T) {
 		if err := tx.QueryRowContext(ctx, query).Scan(&count); err != nil || count != 1 {
 			t.Errorf("%s: got %d, %v", query, count, err)
 		}
+	}
+	if err := tx.Commit(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.DownTo(ctx, change-1); err != nil {
+		t.Fatal(err)
+	}
+	if after := stored(); after != before {
+		t.Errorf("undoing the change left %s, want %s", after, before)
 	}
 }

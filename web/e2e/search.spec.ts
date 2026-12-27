@@ -479,10 +479,12 @@ test("wide digits and a nonbreaking hyphen find messages and tickets", async ({
   await search.find("PAY‑１");
   await expect(search.tickets.first()).toContainText("Check the invoice");
   await expect(search.result("Please check PAY-1 today.")).toHaveCount(1);
+  await expect(search.results.getByText("1", { exact: true })).toBeVisible();
   await expect(search.result("Please check PAY-２ tomorrow.")).toHaveCount(0);
   await expect(search.words).toHaveValue("PAY‑１");
   await search.find("PAY-2");
   await expect(search.result("Please check PAY-２ tomorrow.")).toHaveCount(1);
+  await expect(search.results.getByText("２", { exact: true })).toBeVisible();
   await expect(search.result("Please check PAY-1 today.")).toHaveCount(0);
 });
 
