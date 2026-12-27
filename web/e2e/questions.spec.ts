@@ -237,6 +237,7 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   let asked: RunQuestion | undefined;
   const sent: unknown[] = [];
   let refusal = "";
+  let later = 0; // how far the server's clock went on
   let response = Promise.resolve();
   const holdResponse = () => {
     let release!: () => void;
@@ -257,7 +258,10 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
           question: asked,
           computerOwner: runs[0].starter, // Ana, who has the laptop
         });
-      return route.fulfill({ json: { runs } });
+      return route.fulfill({
+        headers: { Date: new Date(Date.now() + later).toUTCString() },
+        json: { runs },
+      });
     });
     await page.route(/\/runs\/[^/]+\/(answer|decision)$/, async (route) => {
       sent.push(route.request().postDataJSON());
@@ -453,7 +457,9 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
 
   await ana.page.clock.install();
   for (const button of ["Allow once", "Refuse", "Stop Claude"]) {
-    const now = await ana.page.evaluate(() => Date.now());
+    // Her clock is 20 minutes fast, so by her clock the time is over at once.
+    const now = Date.now() + later;
+    await ana.page.clock.setSystemTime(now + 20 * 60_000);
     await ask({
       kind: "command",
       text: "go test ./...",
@@ -462,6 +468,7 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
     });
     await expect(ana.button("Allow once")).toBeVisible();
     await ana.button(button).focus();
+    later += 70_000;
     await ana.page.clock.fastForward(70_000);
     const refused = main(ana).getByText(
       /Nobody decided in time, so the command is refused/,
