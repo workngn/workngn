@@ -81,12 +81,12 @@ func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error
 			if r.besideOwn() {
 				return nil, area.ErrOpen
 			}
-			id, err := r.loginFor(run.Ticket)
+			id, connection, err := r.codexIDs(run.Ticket)
 			if err != nil {
 				return nil, err
 			}
 			c := coding.(codex.Tool)
-			c.ChatGPT, c.LoginID = true, id
+			c.ChatGPT, c.LoginID, c.Connection = true, id, connection
 			coding = c
 		}
 	case name == api.ToolOpenCode && r.openCodeOn:

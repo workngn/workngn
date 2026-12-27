@@ -158,10 +158,15 @@ async function wholeTicket(
   await expect(main(ana)).toContainText(warning);
   if (words.includes("Codex")) {
     await expect(main(ana)).toContainText("workngn-runner codex-sign-in PAY-1");
+    await expect(main(ana)).toContainText("workngn-runner codex-approve PAY-1");
+    await expect(main(ana)).toContainText("workngn-runner codex-forget");
+    await expect(main(ana)).toContainText("one run at a time");
     await expect(main(ana)).toContainText("30 minutes");
     await expect(main(ana)).toContainText("may use credits");
   } else {
     await expect(main(ana)).not.toContainText("codex-sign-in");
+    await expect(main(ana)).not.toContainText("codex-approve");
+    await expect(main(ana)).not.toContainText("codex-forget");
   }
   await ana.button("Start Rex").click();
   const work = ana.page.getByRole("region", { name: "Work by agents" });

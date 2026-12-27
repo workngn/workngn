@@ -534,11 +534,15 @@ Released runners keep Codex off. The [adapter](../internal/runner/codex/codex.go
 The runner must have both the real tool and Codex enabled. Connect the computer, connect Codex in the terminal and allow Codex in the project's rules. The computer must be able to run an agent away from the local server's data.
 
 1. Check the ticket, its project, the agent and who can start it. Anyone allowed to start a run on this ticket could use the reservation. Plan limits and additional charges may apply.
-2. On that computer, run `workngn-runner codex-sign-in APP-1` with the actual ticket number. Confirm in the terminal and sign in through the browser that Codex opens. The runner never imports your personal Codex folder.
-3. Start the ticket within 30 minutes. To cancel an unused reservation, run `workngn-runner codex-sign-in APP-1 --cancel`. The expiry prevents a new start. The runner removes expired reservations on startup and at the next sign-in. Disconnecting Codex removes pending reservations.
-4. Check the result and request changes in the same session. Codex keeps the sign-in in a separate private folder until the runner removes the session. Canceling a pending reservation does not stop a running agent or sign you out of other sessions.
+2. On that computer, replace APP-1 with the ticket number. Choose one of the following commands and confirm in the terminal. Codex opens the browser when a sign-in is needed. Both options leave your personal Codex folder alone.
+   - Run `workngn-runner codex-sign-in APP-1` for a separate sign-in that lasts for this ticket and its feedback.
+   - Run `workngn-runner codex-approve APP-1` to remember a sign-in for this Workngn connection. Repeat the command with each new ticket number. While the sign-in stays valid, only local approval is needed. Only one run can use this sign-in at a time.
+3. Start the ticket within 30 minutes. You can cancel either unused approval with `workngn-runner codex-sign-in APP-1 --cancel`. Canceling leaves the remembered sign-in available for other approvals.
+4. Check the result and request changes in the same session. Each ticket keeps its own history.
 
-If Codex loses its sign-in, review the changes already made. Prepare another sign-in and choose Retry to start from the beginning. A new reservation never replaces the account in an earlier session. The runner compares a ticket-specific fingerprint of the account email. This does not distinguish two ChatGPT workspaces with the same email.
+To revoke the remembered sign-in, run `workngn-runner codex-forget`. Disconnecting Codex also revokes it. This prevents future starts and feedback with that sign-in. A running agent continues until it stops. A crash can leave the private folder locked. The forget command lists folders that may still contain credentials or work. Wait for active work to finish. If a listed folder remains after restarting the computer, recover any unsaved work before removing that folder.
+
+If Codex loses its sign-in, review the changes already made. Prepare another sign-in and choose Retry to start from the beginning. A new reservation never replaces the account in an earlier session. The runner compares a local fingerprint of the account email. This does not distinguish two ChatGPT workspaces with the same email.
 
 ### What the runner checks
 
@@ -553,7 +557,7 @@ If Codex loses its sign-in, review the changes already made. Prepare another sig
 - **What the agent can open:** the copy, its temporary folder, and the folders in the rules. `.git` and the places for keys stay closed. Codex enforces this with the system's sandbox.
 - **Websites:** only those in the rules, and no others.
 - **Commands are only advice.** In Codex, a rule that allows a command also takes it out of the sandbox. So we never write one, and we never answer yes when it asks for more.
-- **ChatGPT sign-in.** Codex manages its own credentials in a separate home for this session. The runner reserves that home for a ticket on one connection and checks the account before sending instructions or ticket text. It compares a local fingerprint of the email reported by Codex. Changes to that email stop the session. No sign-in or API key is sent by the workspace. The API key path in the simulated program uses a made-up value.
+- **ChatGPT sign-in.** Codex manages its own credentials in a private home. A remembered home holds only the credential file between runs. The runner moves one ticket’s history into it under an exclusive lock, returns that history after the process stops and checks the account before sending instructions or ticket text. It compares a local fingerprint of the email reported by Codex. Changes to that email stop the session. No sign-in or API key is sent by the workspace. The API key path in the simulated program uses a made-up value.
 - **Plan usage.** Dollar figures are estimates based on API rates. They cannot tell you your remaining plan allowance or your actual charges.
 - **The cost is our estimate:** Codex counts tokens, and [prices](../internal/prices/prices.go) has the price. Repeated text counts in full, so it is rather too high. A model without a known price doesn't start. Our prices hold only for requests of up to 100,000 tokens, so Codex shortens its memory at 80,000. The cost counts as unknown, and so as the whole limit, if a request is longer all the same, if one broke or the turn failed, and if Codex shortened its memory. Its count may miss a request then.
 - **One request can pass the limit:** Codex counts a request only when it's over, and only then can we stop the run. With the most expensive models, one long answer can cost many dollars.

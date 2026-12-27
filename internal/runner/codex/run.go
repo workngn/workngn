@@ -335,7 +335,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			}
 		case signIn:
 			if job.chatGPT {
-				if !m.chatGPTAccount() || !m.matchesChatGPT(job.home) {
+				if !m.chatGPTAccount() || !job.active() || !m.matchesChatGPT(job.reservation) {
 					signedOut()
 					return
 				}
@@ -360,6 +360,10 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			}
 			to.Send(request(openThread, method, params))
 		case openThread:
+			if !job.active() {
+				signedOut()
+				return
+			}
 			var got opened
 			if !first(m, &got) {
 				return

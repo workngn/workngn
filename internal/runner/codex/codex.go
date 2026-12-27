@@ -36,10 +36,11 @@ type Tool struct {
 	Find   func(name string) (string, error) // finds a program, and returns exec.ErrNotFound if it isn't there
 	// Home is a folder of ours for Codex, instead of ~/.codex. Each session has its own folder in it, with its
 	// settings and what was said. The agent can't open it.
-	Home    string
-	LoginID string // identifies the owner-approved ticket on this connection
-	ChatGPT bool   // use only the ChatGPT account that Codex manages in this folder
-	system  string // the folder with the computer's settings for Codex. Empty means the usual one
+	Home       string
+	Connection string
+	LoginID    string // identifies the owner-approved ticket on this connection
+	ChatGPT    bool   // use only the ChatGPT account that Codex manages in this folder
+	system     string // the folder with the computer's settings for Codex. Empty means the usual one
 }
 
 func (Tool) Name() tool.Name { return tool.Codex }
@@ -162,6 +163,9 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 	} else {
 		job.home = filepath.Join(t.Home, filepath.Base(job.Run))
 		if t.ChatGPT {
+			if _, err := t.generation(filepath.Join(t.Home, "pending", t.LoginID)); err != nil {
+				return nil, err
+			}
 			if err := claimLogin(t.Home, t.LoginID, job.Run); err != nil {
 				return nil, err
 			}
@@ -169,16 +173,32 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 			return nil, err
 		}
 	}
+	var release func() error
 	if t.ChatGPT {
 		if err := checkReservation(job.home, t.LoginID); err != nil {
 			return nil, err
 		}
+		job.reservation, job.connection = job.home, t.Connection
+		job.generation, err = t.generation(job.reservation)
+		if err != nil {
+			return nil, err
+		}
+		if job.generation != "" {
+			job.home, release, err = borrowProfile(t.Home, job.generation, job.reservation)
+			if err != nil {
+				if errors.Is(err, errProfileBusy) && !job.GoesOn && job.active() {
+					err = errors.Join(err, os.Rename(job.reservation, filepath.Join(t.Home, "pending", t.LoginID)))
+				}
+				return nil, err
+			}
+		}
 	}
 	job.wanted = job.settings(home, os.Getenv)
-	if err := os.WriteFile(filepath.Join(job.home, "config.toml"), []byte(toml(job.wanted)), 0o600); err != nil {
-		return nil, err
+	var started tool.Run
+	if err = os.WriteFile(filepath.Join(job.home, "config.toml"), []byte(toml(job.wanted)), 0o600); err == nil {
+		started, err = tool.Launch(t, job.Job, area.Its, home, []string{"app-server", "--strict-config"}, environment(os.Getenv, job.home, job.Temp), &language{job: job})
 	}
-	return tool.Launch(t, job.Job, area.Its, home, []string{"app-server", "--strict-config"}, environment(os.Getenv, job.home, job.Temp), &language{job: job})
+	return holdProfile(started, err, release)
 }
 
 func noPrice(model string) error {
