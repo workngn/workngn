@@ -126,7 +126,7 @@ test("guide limits match the code and the words on the page", () => {
     },
     {
       "InvitePage.tsx": "for # days.",
-      "InvitePeople.tsx": "A link works for # days",
+      "confirmationWords.ts": "A link works for up to # days",
     },
   );
   check(

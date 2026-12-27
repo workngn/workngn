@@ -77,10 +77,13 @@ func (s *Service) ChangeRole(ctx context.Context, workspace Workspace, userID, p
 		if changed, err = pgx.CollectExactlyOneRow(rows, pgx.RowToStructByPos[Person]); err != nil || before == role {
 			return err
 		}
-		if err := recordMembers(ctx, tx, workspace.ID); err != nil || role == Owner {
+		if err := recordMembers(ctx, tx, workspace.ID); err != nil {
 			return err
 		}
-		return inbox.LoseOwner(ctx, tx, workspace.ID, personID) // the last step, because of its locks
+		if role == Owner { // the last step, because of its locks
+			return inbox.GainOwner(ctx, tx, workspace.ID, personID)
+		}
+		return inbox.LoseOwner(ctx, tx, workspace.ID, personID)
 	})
 	if err != nil {
 		return Person{}, fmt.Errorf("change role: %w", err)
