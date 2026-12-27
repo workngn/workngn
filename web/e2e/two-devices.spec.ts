@@ -143,7 +143,7 @@ test("messages wait locally, pauses travel and sign-out stays local", async ({
       .getByRole("link", { name: "Notification settings" })
       .click();
   }
-  await phone.button("1 hour").click();
+  await phone.button("Pause for 1 hour").click();
   await expect(bo.page.getByText(/^Paused until /)).toBeVisible();
   await signOut(phone.page);
   await general(bo).click();
