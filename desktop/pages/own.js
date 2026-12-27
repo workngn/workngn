@@ -463,16 +463,25 @@ function question(now) {
   wait();
   document.querySelector("#question h1").focus();
 }
-const working = ({ work }) =>
-  `${work.length === 1 ? "An agent is" : "Agents are"} working on ${work.join(", ")}.`;
+const working = ({ work, preparing }) =>
+  preparing
+    ? `Preparing the project for ${work.join(", ")}.`
+    : `${work.length === 1 ? "An agent is" : "Agents are"} working on ${work.join(", ")}.`;
 function quit(now, before) {
   const agents = now.work.length === 1 ? "agent" : "agents";
   const busy = now.work.length > 0;
-  const title = busy ? `Stop the ${agents} and quit?` : "Quit Workngn?";
-  one("x-text").textContent = busy
-    ? `${working(now)} If you quit, the work stops. What is done so far is kept.`
-    : "No agent is working any more.";
-  one("x-yes").textContent = busy ? `Stop ${agents} and quit` : "Quit";
+  const stop = now.preparing ? "Stop preparation" : `Stop the ${agents}`;
+  const title = busy ? `${stop} and quit?` : "Quit Workngn?";
+  one("x-text").textContent = now.preparing
+    ? `${working(now)} If you quit, preparation stops.`
+    : busy
+      ? `${working(now)} If you quit, the work stops. What is done so far is kept.`
+      : "No agent is working any more.";
+  one("x-yes").textContent = now.preparing
+    ? "Stop preparation and quit"
+    : busy
+      ? `Stop ${agents} and quit`
+      : "Quit";
   wait();
   if (before === "quit" && one("x-title").textContent === title) return;
   one("x-title").textContent = title;
@@ -487,6 +496,8 @@ function computer(now) {
       ? `${work} ${now.text}`
       : work || now.text || text;
   one("c-text").hidden = !one("c-text").textContent;
+  one("c-failure").textContent = now.preparation_failure || "";
+  one("c-failure").hidden = !now.preparation_failure;
   one("c-facts").hidden = !now.computer;
   for (const name of ["server", "workspace", "computer"])
     one(`c-${name}`).textContent = now[name];
@@ -521,9 +532,11 @@ function updates(now, before) {
     nonews: [`Workngn ${now.now}`, "There is no news of another version."],
     ready: [
       `${next} is ready`,
-      now.working
-        ? "An agent is working. You can update when it has finished."
-        : `${have} Nothing is installed before you restart the app here.`,
+      now.preparing
+        ? "Preparing the project. You can update when the run has finished."
+        : now.working
+          ? "An agent is working. You can update when it has finished."
+          : `${have} Nothing is installed before you restart the app here.`,
     ],
     move: [
       `${next} is there`,

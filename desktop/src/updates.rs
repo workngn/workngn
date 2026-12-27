@@ -46,8 +46,9 @@ pub struct Shown {
     /// The new one, as far as it's known.
     pub version: String,
     pub by_itself: bool,
-    /// An agent works, so the update waits.
+    /// The update waits during preparation and while the agent works.
     pub working: bool,
+    pub preparing: bool,
 }
 
 #[derive(Default)]
@@ -74,12 +75,14 @@ impl Updates {
 
 pub fn shown(app: &AppHandle) -> Shown {
     let (state, version) = app.state::<Updates>().with(|i| (i.state, i.version.clone()));
+    let computer = app.state::<Computer>().shown();
     Shown {
         state: if KEY.is_none() { "off" } else if state.is_empty() { "idle" } else { state },
         now: app.package_info().version.to_string(),
         version,
         by_itself: by_itself(app),
-        working: !app.state::<Computer>().shown().work.is_empty(),
+        working: !computer.work.is_empty(),
+        preparing: computer.preparing,
     }
 }
 
@@ -90,6 +93,7 @@ fn by_itself(app: &AppHandle) -> bool {
 /// The entry in the menus, and whether it can be clicked. None while there is nothing new.
 pub fn line(shown: &Shown) -> Option<(String, bool)> {
     match shown.state {
+        "ready" if shown.preparing => Some(("Updates when the run has finished".into(), false)),
         "ready" if shown.working => Some(("Updates when the agent has finished".into(), false)),
         "ready" => Some((format!("Restart to update to {}", shown.version), true)),
         "move" | "byhand" => Some((format!("Version {} is there…", shown.version), true)),
