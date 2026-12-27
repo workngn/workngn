@@ -131,7 +131,7 @@ func (r *Runner) CodingTools(ctx context.Context) error {
 		}
 		connected := now.has(one.Tool)
 		list = append(list, shownTool{Tool: one.Tool, Title: titleOf(one.Tool), State: one.State, Version: one.Version, Connected: connected, Problem: r.toolProblem(ctx, one),
-			CodexApproval: one.Tool == api.ToolCodex && connected && r.real && r.codexOn && !r.besideOwn()})
+			CodexApproval: one.Tool == api.ToolCodex && connected && r.canApproveCodex()})
 	}
 	others := []otherProgram{} // never null
 	for _, other := range r.otherPrograms(found) {
@@ -216,6 +216,28 @@ func (r *Runner) openCodeMissing(ctx context.Context) error {
 
 const planRisk = "Codex uses your ChatGPT plan and may use credits. Dollar limits use estimated API prices. They cannot measure your remaining plan allowance."
 
+func (r *Runner) canApproveCodex() bool {
+	return r.real && r.codexOn && !r.besideOwn()
+}
+
+func (r *Runner) codexConsent() []string {
+	if r.app == nil {
+		return []string{
+			"For just one ticket, sign in with ChatGPT using " + ProgramName() + " codex-sign-in APP-1. " + planRisk,
+			"Or use " + ProgramName() + " codex-approve APP-1 to remember a sign-in for this connection. Approve each ticket in the terminal. Only one run at a time can use this sign-in. Use " + ProgramName() + " codex-forget to forget it.",
+		}
+	}
+	steps := "Ticket approval is unavailable on this computer."
+	if r.canApproveCodex() {
+		steps = "When Codex is ready, open Coding tools, fill in Ticket number and choose Approve ticket. The first time, sign in with ChatGPT in your browser. Workngn remembers this separate sign-in for this connection. Choose Forget Codex sign-in to remove it."
+	}
+	return []string{
+		"Connecting Codex doesn't approve any tickets. Approve each ticket separately. Only one run at a time can use the remembered sign-in.",
+		steps,
+		planRisk,
+	}
+}
+
 // connectRisks say what a yes to one tool means: who reads, what it costs, and where it ends.
 func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]string, error) {
 	limits, err := r.spending().limits()
@@ -252,8 +274,8 @@ func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]strin
 		}
 		if name == api.ToolCodex {
 			if r.real {
-				risks[1] = "For just one ticket, sign in with ChatGPT using " + ProgramName() + " codex-sign-in APP-1. " + planRisk
-				risks = append(risks, "Or use "+ProgramName()+" codex-approve APP-1 to remember a sign-in for this connection. Approve each ticket in the terminal. Only one run at a time can use this sign-in. Use "+ProgramName()+" codex-forget to forget it.", "One response can exceed a limit before the runner sees its usage.")
+				risks = append(risks[:1], r.codexConsent()...)
+				risks = append(risks, "One response can exceed a limit before the runner sees its usage.")
 			} else {
 				risks = append(risks, codexCostRisk)
 			}
