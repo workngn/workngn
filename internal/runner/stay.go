@@ -35,6 +35,9 @@ const (
 
 // Run goes online again, for example after a restart.
 func (r *Runner) Run(ctx context.Context) error {
+	if err := r.clearCodexLogins(false); err != nil {
+		return err
+	}
 	unlock, err := r.store.lock()
 	if err != nil {
 		return err
@@ -81,6 +84,7 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 			if err := r.store.forget(computer.Key); err != nil {
 				return err
 			}
+			r.clearDisconnectedLogins()
 			if saysNotMember(err) {
 				return ending{"notMember", "this computer was disconnected, because you aren't in the workspace " + quoted(computer.Workspace) + " any more. To connect it again, join with a new invite link, and then run: " + ProgramName() + " connect <address>"}
 			}
@@ -259,8 +263,19 @@ func (r *Runner) keepFolders(ctx context.Context, computer saved, look <-chan st
 	}
 }
 
+// Remove unused sign-ins only after forgetting the connection. Another window
+// may have connected again while we waited for the server.
+func (r *Runner) clearDisconnectedLogins() {
+	if now, err := r.store.load(); err != nil || now != nil {
+		return
+	}
+	if err := r.clearCodexLogins(true); err != nil {
+		r.warn("Couldn't remove unused Codex sign-ins. Before reconnecting, run %s disconnect again to retry.\n", ProgramName())
+	}
+}
+
 // Disconnect ends the connection for good. It works while another window is online, and also if
-// the server doesn't answer. Then only the key is deleted.
+// the server doesn't answer. Then it only disconnects locally.
 func (r *Runner) Disconnect(ctx context.Context) error {
 	if err := r.store.cleanUp(); err != nil {
 		return err
@@ -270,6 +285,7 @@ func (r *Runner) Disconnect(ctx context.Context) error {
 		return err
 	}
 	if computer == nil {
+		r.clearDisconnectedLogins()
 		r.say("%s\n", Sentence(notConnected()))
 		return nil
 	}
@@ -287,6 +303,7 @@ func (r *Runner) Disconnect(ctx context.Context) error {
 	if err := r.store.forget(computer.Key); err != nil {
 		return err
 	}
+	r.clearDisconnectedLogins()
 	if websocket.CloseStatus(err) == closeDisconnected || refusedWith(err, api.ComputerDisconnected) || refusedWith(err, api.UnknownKey) {
 		r.say("Disconnected from %s.\n", computer.Server)
 		return nil

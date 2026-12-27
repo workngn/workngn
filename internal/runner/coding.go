@@ -77,6 +77,18 @@ func (r *Runner) codingFor(run api.RunForRunner, chosen rules) (tool.Tool, error
 		return r.claude(), nil
 	case name == api.ToolCodex && r.codexOn:
 		coding, allowed = r.codex(), chosen.Codex
+		if r.real && allowed {
+			if r.besideOwn() {
+				return nil, area.ErrOpen
+			}
+			id, err := r.loginFor(run.Ticket)
+			if err != nil {
+				return nil, err
+			}
+			c := coding.(codex.Tool)
+			c.ChatGPT, c.LoginID = true, id
+			coding = c
+		}
 	case name == api.ToolOpenCode && r.openCodeOn:
 		service, err := r.openCodeAI()
 		if err != nil {
@@ -134,6 +146,9 @@ func (r *Runner) keyFor(ctx context.Context, coding tool.Tool) (func() string, e
 	key := ""
 	switch coding := coding.(type) {
 	case codex.Tool:
+		if coding.ChatGPT {
+			return nil, nil
+		}
 		key = madeUpKey
 		r.usedKeys.add(key) // so it's hidden and looked for everywhere, as a real one
 	case opencode.Tool:

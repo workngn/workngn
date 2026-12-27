@@ -6,7 +6,13 @@ import { Button, Buttons, Disclosure, Note, Question } from "./design";
 import { RunModel } from "./ModelFields";
 import { NotYet } from "./NotYet";
 import { beforeStart } from "./offlineAgent";
-import { getsWords, leavesWords, reach, startWords } from "./runWords";
+import {
+  codexCommand,
+  getsWords,
+  leavesWords,
+  reach,
+  startWords,
+} from "./runWords";
 import { canStart, changedWords, stateOf } from "./starts";
 import { endsRun } from "./suggestions";
 import type {
@@ -247,6 +253,11 @@ function StartQuestion({
 }) {
   const [start, setStart] = useState(preview.start);
   const { words, text } = reach(preview, computers);
+  const computer = computers.find((one) => one.id === preview.start.computerId);
+  const command =
+    preview.start.tool === "codex" &&
+    preview.computerName &&
+    codexCommand(name, computer);
   return (
     <Question
       title={`Start ${preview.agentName} on ${name}?`}
@@ -255,12 +266,19 @@ function StartQuestion({
         <>
           {news && <Note>{news}</Note>}
           <NotYet
-            computer={computers.find(
-              (one) => one.id === preview.start.computerId,
-            )}
+            computer={computer}
             tool={preview.start.tool ?? "claude"}
             start={preview.agentName}
           />
+          {command && (
+            <Note>
+              For a real Codex run, the computer’s owner must run{" "}
+              <code>{command}</code> in a terminal and sign in with ChatGPT.
+              Start within 30 minutes. Anyone who can start this ticket can use
+              that sign-in. Feedback uses the same session. This uses the
+              owner’s plan and may use credits. Dollar limits are estimates.
+            </Note>
+          )}
           {preview.leaves && <Note>{leavesWords(preview)}</Note>}
           <p>{getsWords(preview.text)}</p>
           {words.map((one) => (

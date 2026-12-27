@@ -36,8 +36,10 @@ type Tool struct {
 	Find   func(name string) (string, error) // finds a program, and returns exec.ErrNotFound if it isn't there
 	// Home is a folder of ours for Codex, instead of ~/.codex. Each session has its own folder in it, with its
 	// settings and what was said. The agent can't open it.
-	Home   string
-	system string // the folder with the computer's settings for Codex. Empty means the usual one
+	Home    string
+	LoginID string // identifies the owner-approved ticket on this connection
+	ChatGPT bool   // use only the ChatGPT account that Codex manages in this folder
+	system  string // the folder with the computer's settings for Codex. Empty means the usual one
 }
 
 func (Tool) Name() tool.Name { return tool.Codex }
@@ -119,7 +121,11 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 	if asked.Skills != "" {
 		return nil, fmt.Errorf("%w yet: skills", tool.ErrCannot)
 	}
-	if asked.APIKey == nil || asked.APIKey() == "" {
+	if t.ChatGPT {
+		if asked.APIKey != nil {
+			return nil, errors.New("Codex can't use an API key with a ChatGPT sign-in")
+		}
+	} else if asked.APIKey == nil || asked.APIKey() == "" {
 		return nil, errors.New("Codex needs a key from the OpenAI platform")
 	}
 	if asked.Model != "" {
@@ -141,18 +147,30 @@ func (t Tool) Start(asked tool.Job) (tool.Run, error) {
 		return nil, err
 	}
 	t.Home = tool.Spelled(t.Home)
-	job := work{Job: asked, all: t.Home, system: cmp.Or(t.system, "/etc/codex")}
+	job := work{Job: asked, chatGPT: t.ChatGPT, all: t.Home, system: cmp.Or(t.system, "/etc/codex")}
 	if err := job.check(home); err != nil {
 		return nil, err
 	}
 	job.Job, home = job.Spelled(), tool.Spelled(home)
+	if t.ChatGPT && !enrollment.MatchString(t.LoginID) {
+		return nil, errors.New("this ticket needs a Codex sign-in")
+	}
 	if job.GoesOn {
 		if job.home = folderOf(t.Home, job.Session); job.home == "" {
 			return nil, errors.New("Codex doesn't have this session any more")
 		}
 	} else {
 		job.home = filepath.Join(t.Home, filepath.Base(job.Run))
-		if err := os.Mkdir(job.home, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+		if t.ChatGPT {
+			if err := claimLogin(t.Home, t.LoginID, job.Run); err != nil {
+				return nil, err
+			}
+		} else if err := os.Mkdir(job.home, 0o700); err != nil && !errors.Is(err, os.ErrExist) {
+			return nil, err
+		}
+	}
+	if t.ChatGPT {
+		if err := checkReservation(job.home, t.LoginID); err != nil {
 			return nil, err
 		}
 	}

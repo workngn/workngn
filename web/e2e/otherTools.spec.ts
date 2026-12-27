@@ -156,6 +156,13 @@ async function wholeTicket(
   await ana.page.getByLabel("Assignee").selectOption("Rex");
   await expect(main(ana)).toContainText(words);
   await expect(main(ana)).toContainText(warning);
+  if (words.includes("Codex")) {
+    await expect(main(ana)).toContainText("workngn-runner codex-sign-in PAY-1");
+    await expect(main(ana)).toContainText("30 minutes");
+    await expect(main(ana)).toContainText("may use credits");
+  } else {
+    await expect(main(ana)).not.toContainText("codex-sign-in");
+  }
   await ana.button("Start Rex").click();
   const work = ana.page.getByRole("region", { name: "Work by agents" });
   // The computer's owner hasn't allowed this tool, so nothing starts.

@@ -36,7 +36,9 @@ func (r *Runner) limitRisks() []string {
 		"",
 	}
 	bills := []string{"Anthropic"}
-	if r.codexOn {
+	if r.codexOn && r.real {
+		all = append(all, planRisk)
+	} else if r.codexOn {
 		bills, all = append(bills, "OpenAI"), append(all, codexCostRisk)
 	}
 	if company := r.openCodeAsks(); r.openCodeOn && company != "" {

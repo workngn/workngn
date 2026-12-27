@@ -20,10 +20,11 @@ import (
 // work is a job for Codex.
 type work struct {
 	tool.Job
-	all    string // our folder for all sessions of Codex
-	home   string // the one of this session, as CODEX_HOME
-	system string // the folder with the computer's settings for Codex, from an administrator
-	wanted table  // the settings that must count
+	chatGPT bool
+	all     string // our folder for all sessions of Codex
+	home    string // the one of this session, as CODEX_HOME
+	system  string // the folder with the computer's settings for Codex, from an administrator
+	wanted  table  // the settings that must count
 }
 
 // table is a part of Codex's settings, with the names that its file uses.
@@ -114,6 +115,10 @@ func (job work) settings(home string, get func(string) string) table {
 		"projects":                       table{job.Copy: table{"trust_level": "untrusted"}}, // so its own settings don't count
 		"shell_environment_policy":       table{"inherit": "none", "set": forCommands},
 	}
+	if job.chatGPT {
+		all["cli_auth_credentials_store"] = "file"
+		all["forced_login_method"] = "chatgpt"
+	}
 	if job.Level != "" {
 		all["model_reasoning_effort"] = job.Level
 	}
@@ -191,6 +196,10 @@ func (l loaded) check(job work) string {
 		return "it doesn't say that it loaded our settings"
 	}
 	for _, name := range []string{"sandbox_mode", "sandbox_workspace_write", "mcp_servers", "plugins", "marketplaces", "hooks", "notify", "model_provider", "model_providers", "openai_base_url", "chatgpt_base_url", "profile", "service_tier"} {
+		// Codex 0.180.0 reports its default ChatGPT endpoint even without an override.
+		if job.chatGPT && name == "chatgpt_base_url" && l.Config[name] == "https://chatgpt.com/backend-api/" {
+			continue
+		}
 		switch value := l.Config[name].(type) {
 		case nil:
 		case table:
@@ -211,21 +220,36 @@ func (l loaded) check(job work) string {
 			return "its setting " + name + " is another one"
 		}
 	}
-	// Codex doesn't name what else lies there. A rule can take a command out of the sandbox.
-	if found, err := os.ReadDir(job.system); len(found) > 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return "this computer has settings for everyone in " + job.system
+	if err := checkSystemSettings(job.system); err != nil {
+		return err.Error()
 	}
-	if _, err := os.Lstat(job.keyFile()); err == nil {
-		return "it keeps a key on the disk"
+	if !job.chatGPT {
+		if _, err := os.Lstat(job.keyFile()); err == nil {
+			return "it keeps a key on the disk"
+		}
 	}
 	return ""
 }
 
-// keyFile is where Codex would keep a key, if it didn't follow our settings.
+// Codex doesn't name what else lies there. A rule can take a command out of the sandbox.
+func checkSystemSettings(folder string) error {
+	if folder == "" {
+		folder = "/etc/codex"
+	}
+	if found, err := os.ReadDir(folder); len(found) > 0 || err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return errors.New("this computer has settings for everyone in " + folder)
+	}
+	return nil
+}
+
+// keyFile is the managed sign-in, or a file that must never hold an API key.
 func (job work) keyFile() string { return filepath.Join(job.home, "auth.json") }
 
-// forgetKey deletes that file from our own folder, and says whether there was one.
+// forgetKey deletes an unexpected key file. The managed sign-in belongs to Codex.
 func (job work) forgetKey() bool {
+	if job.chatGPT {
+		return false
+	}
 	if _, err := os.Lstat(job.keyFile()); err != nil {
 		return false
 	}

@@ -3,6 +3,8 @@ import type { Agent } from "./agents";
 import type { Computer } from "./computers";
 import {
   canWake,
+  codexCommand,
+  endReason,
   getsWords,
   leavesWords,
   leftBehind,
@@ -641,5 +643,26 @@ test("a missing run tool tells the owner what to do and others whose computer it
   );
   expect(runWords(queued, online, "PAY-1", "bo", computers)).toBe(
     "It waits for its turn on Laptop. Agents there work one after another, and what was started first comes first.",
+  );
+});
+
+test("only a ticket number can become a Codex sign-in command", () => {
+  expect(codexCommand("PAY-1", undefined)).toBe(
+    "workngn-runner codex-sign-in PAY-1",
+  );
+  expect(codexCommand("X2-123", { channel: "beta" })).toBe(
+    "workngn-runner-beta codex-sign-in X2-123",
+  );
+  for (const name of ["this ticket", "PAY-1 --cancel", "PAY-1\n", "PAY-0"]) {
+    expect(codexCommand(name, undefined)).toBe("");
+  }
+});
+
+test("a new Codex sign-in requires a fresh start without displaying provider details", () => {
+  const words = endReason("signed-out", "private", "Codex");
+  expect(words).toContain("Retry");
+  expect(words).not.toContain("private");
+  expect(endReason("signed-out", "private", "Claude Code")).toBe(
+    "Claude Code isn't signed in on that computer.",
   );
 });
