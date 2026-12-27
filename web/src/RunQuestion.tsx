@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { type Agent, usableAgents } from "./agents";
 import {
@@ -276,6 +277,7 @@ function AnswerForm(
   const { run, question, api, text, onType, onDone, onRefuse } = props;
   const alone = useAlone();
   const { chosen, onChoose } = props;
+  const send = useRef<HTMLButtonElement>(null);
   const { choices } = question;
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -321,7 +323,7 @@ function AnswerForm(
         saidAbove
         title={`${run.agent.name} asks`}
         actions={
-          <Button type="submit" kind="main" aria-disabled={busy}>
+          <Button ref={send} type="submit" kind="main" aria-disabled={busy}>
             {busy ? "Sending…" : `Answer ${run.agent.name}`}
           </Button>
         }
@@ -334,8 +336,12 @@ function AnswerForm(
             value={chosen}
             onChange={(next) => {
               if (busy) return;
-              onChoose(next);
-              setProblem("");
+              // Let the field open before checking where the button is.
+              flushSync(() => {
+                onChoose(next);
+                setProblem("");
+              });
+              send.current?.scrollIntoView({ block: "nearest" });
             }}
             options={[
               ...choices.map((one, at) => ({

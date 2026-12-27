@@ -3,6 +3,7 @@ import type { RunQuestion } from "../src/asking";
 import { connectComputer, createAgent, fits } from "./agentPages";
 import { work } from "./agentRuns";
 import { startTeam, test } from "./journey";
+import { tabKey } from "./keys";
 import type { Person } from "./person";
 import type { Runner } from "./runner";
 import {
@@ -38,6 +39,35 @@ async function startClaude(
   await expect(person.heading("Paying fails")).toBeVisible();
   await person.page.getByLabel("Assignee").selectOption("Claude");
   await person.button("Start Claude").click();
+}
+
+for (const width of [950, 360]) {
+  test(`Answer stays in view when the note opens at ${width}px`, async ({
+    open,
+    newRunner,
+  }) => {
+    const { ana } = await startTeam(open);
+    const laptop = newRunner();
+    laptop.letAgentAsk();
+    await startClaude(ana, laptop);
+    await expect(card(ana)).toBeVisible(slowStart);
+    await ana.page.setViewportSize({ width, height: 660 });
+    const send = ana.button("Answer Claude");
+    const older = card(ana).getByRole("radio", { name: "The older one" });
+    await send.evaluate((button) => button.scrollIntoView({ block: "end" }));
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await older.press("Space");
+    const note = card(ana).getByLabel("Add something, if you like");
+    await expect(note).toBeVisible();
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await ana.page.keyboard.press(tabKey(ana.page));
+    await expect(note).toBeFocused();
+    await ana.page.keyboard.press(tabKey(ana.page));
+    await expect(send).toBeFocused();
+    await ana.page.keyboard.press("Enter");
+    await expect(thread(ana)).toContainText("Ana answered. “The older one”");
+    laptop.letAgentFinish();
+  });
 }
 
 /** Runs in the page. Marks it as soon as a line appears in a log that is read out. */
