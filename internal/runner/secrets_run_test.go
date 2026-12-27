@@ -373,10 +373,11 @@ func TestRemovingACopyWithLostSecrets(t *testing.T) {
 		t.Errorf("while it works: %v", err)
 	}
 	write(t, memory, `{}`)
+	write(t, filepath.Join(folder, "my  plan\u202e.txt"), "") // people see which one it is, not a similar name
 	if _, err := w.asks(remove, "no"); err == nil || !there(filepath.Join(folder, "task.txt")) || !w.noted(oneRun) {
 		t.Errorf("after a no: %v", err)
 	}
-	if text, err := w.asks(remove, "yes"); err != nil || there(folder) || w.noted(oneRun) || !strings.Contains(text, "task.txt") || strings.Contains(text, madeUpSecret) {
+	if text, err := w.asks(remove, "yes"); err != nil || there(folder) || w.noted(oneRun) || !strings.Contains(text, "task.txt") || !strings.Contains(text, "my  plan[U+202E].txt") || strings.Contains(text, madeUpSecret) {
 		t.Errorf("after a yes: %v, %s", err, text)
 	}
 	if err := remove(); err == nil || !strings.Contains(err.Error(), "there is no copy") {

@@ -308,7 +308,7 @@ func (r *Runner) finish(ctx context.Context, server server, computer saved) (*sa
 // say writes a sentence for a person. The app gets messages instead, see tell.
 func (r *Runner) say(format string, args ...any) {
 	if r.app == nil {
-		fmt.Fprintf(r.out, format, args...)
+		fmt.Fprint(r.out, displayed(r.out, fmt.Sprintf(format, args...)))
 	}
 }
 
