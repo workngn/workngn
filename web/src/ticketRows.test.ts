@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router";
 import { expect, test, vi } from "vitest";
+import type { Agent } from "./agents";
 import { createNewTickets } from "./newTickets";
 import { TicketChoices } from "./TicketFields";
 import { type InProject, ProjectTickets } from "./TicketPages";
@@ -111,4 +112,37 @@ test("only people are offered in a row, and only priority for an agent's ticket"
   expect(agent).toContain(">Priority<");
   expect(agent).toContain("Open PAY-1");
   expect(agent).not.toMatch(/Status|Assignee|agent:a/);
+});
+
+test("only an available agent on an unblocked Backlog ticket gets a start shortcut", () => {
+  const agent = { kind: "agent", id: "a", name: "Finch" } as const;
+  const choices = (changes: Partial<Ticket>) =>
+    renderToStaticMarkup(
+      createElement(TicketChoices, {
+        ticket: {
+          ...tickets[0],
+          status: "backlog",
+          assignee: agent,
+          ...changes,
+        } as Ticket,
+        agents: [{ id: agent.id, name: agent.name } as Agent],
+        accountId: "b",
+        defaultId: undefined,
+        hasOtherAgents: false,
+        question: null,
+        send: vi.fn(),
+        latest: { get: vi.fn(), show: vi.fn() },
+        assignees: vi.fn(),
+        live: {} as InProject["live"],
+      }),
+    );
+  const button = "Start agent…";
+  expect(choices({})).toContain(button);
+  expect(choices({ blocked: true })).not.toContain(button);
+  expect(choices({ assignee: { ...agent, left: true } })).not.toContain(button);
+  expect(choices({ assignee: { ...agent, id: "other" } })).not.toContain(
+    button,
+  );
+  expect(choices({ status: "in_review" })).not.toContain(button);
+  expect(choices({ status: "todo" })).not.toContain(button);
 });

@@ -88,7 +88,7 @@ Choose "Create agent". Its page lists what is missing under "Before this agent c
 
 ## Give it a ticket
 
-1. Assign the ticket to the agent, and put it in Todo.
+1. Assign the ticket to the agent. If the ticket is in Backlog, choose "Start agent…" under Status or select Todo. You can cancel the start and keep the ticket in Backlog.
 2. Read the question. It says on whose computer the agent works, for how long and how much money at most, and which text it gets. Then choose the button that starts it.
 3. Follow the steps on the ticket. You can stop the agent there at any time.
 4. When it's done, the ticket goes to In review. Read the changed lines, comment on them and send the work back, or accept it. Nothing counts as done until a person accepts it.

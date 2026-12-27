@@ -143,13 +143,18 @@ export async function changeWithQuestions(
   // A suggested status change is saved by accepting the suggestion.
   const save = () =>
     accept ? accept(agreed.stop) : api.change(id, { ...changes, ...agreed });
-  let result = await save();
+  // Ask before the first write. If someone unassigned the agent since we
+  // opened Backlog, a plain status change could silently move the ticket.
+  const previewFirst =
+    !accept && ticket.status === "backlog" && moved === "todo" && !other;
+  let result = previewFirst ? undefined : await save();
   let news: string | undefined;
   while (
-    !result.ok &&
-    (result.stops || (!accept && (result.needsYes || result.changed)))
+    !result ||
+    (!result.ok &&
+      (result.stops || (!accept && (result.needsYes || result.changed))))
   ) {
-    if (result.stops) {
+    if (result?.stops) {
       const now = await api.runs(id);
       if (!now.ok) return now;
       const active = now.runs.find((run) => endsRun(run, "done"));
@@ -160,7 +165,7 @@ export async function changeWithQuestions(
       continue;
     }
     let seen: Ticket | undefined;
-    if (result.changed) {
+    if (result?.changed) {
       const now = await api.get(id);
       if (!now.ok) return now;
       seen = now.ticket;

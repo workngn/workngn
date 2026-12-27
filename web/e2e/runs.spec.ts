@@ -125,6 +125,9 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   await expect(bo.page.getByLabel("Status")).toHaveValue("backlog");
   await ana.page.getByLabel("Assignee").selectOption("Claude");
   await expect(assignee.locator("option:checked")).toHaveText("Claude");
+  const shortcut = ana.button("Start agent…");
+  await expect(shortcut).toBeVisible();
+  await expect(bo.button("Start agent…")).toHaveCount(0);
   await status.focus(); // as everyone does who chooses something
   await status.selectOption("Todo");
   // Nothing starts before Ana says yes.
@@ -147,8 +150,14 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   await expect(question).toBeHidden();
   await expect(status).toHaveValue("backlog");
   await expect(status).toBeFocused();
-  await status.selectOption("Todo");
+  await shortcut.press("Enter");
+  await expect(question).toBeVisible();
+  await ana.button("Don't start agent").click();
+  await expect(shortcut).toBeFocused();
+  await expect(status).toHaveValue("backlog");
+  await shortcut.press("Enter");
   await ana.button("Start Claude").click();
+  await expect(shortcut).toHaveCount(0);
   for (const person of [ana, bo]) {
     await expect(work(person).getByRole("listitem")).toHaveCount(1);
     await expect(work(person)).toContainText("Run 1");
@@ -817,7 +826,7 @@ test("a late yes stops nobody, and the question comes again with what changed", 
   ).toHaveText("Claude");
   const second = await page.context().newPage();
   await second.goto(page.url());
-  await second.getByLabel("Status").selectOption("Todo");
+  await second.getByRole("button", { name: "Start agent…" }).click();
   await expect(
     second.getByRole("button", { name: "Start Claude" }),
   ).toBeVisible();
