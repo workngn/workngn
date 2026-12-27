@@ -67,6 +67,9 @@ func activeProfile(root, generation, connection string) bool {
 	if err != nil || bound != connection {
 		return false
 	}
+	if _, err = os.Lstat(filepath.Join(dir, "forgetting")); !errors.Is(err, os.ErrNotExist) {
+		return false
+	}
 	_, err = os.Lstat(filepath.Join(dir, "revoked"))
 	return errors.Is(err, os.ErrNotExist)
 }
@@ -124,14 +127,21 @@ func ForgetConnection(root, connection string) error {
 	if connection != "" && !activeProfile(root, gen, connection) {
 		return nil
 	}
-	// Only one caller can revoke this generation. No later profile can be
-	// published until this marker replaces the current one.
-	guard := filepath.Join(dir, "forgetting")
-	if os.Mkdir(guard, 0700) != nil {
+	// A crash releases the advisory lock. The durable marker refuses new
+	// starts until a later forget finishes the interrupted revocation.
+	file, err := os.Open(current)
+	if err != nil {
 		return errProfileGone
 	}
-	defer os.Remove(guard)
+	defer file.Close()
+	if lockCurrent(file) != nil {
+		return errProfileGone
+	}
 	if now, err := profileID(current); err != nil || now != gen {
+		return errProfileGone
+	}
+	guard := filepath.Join(dir, "forgetting")
+	if err := os.Mkdir(guard, 0700); err != nil && (!errors.Is(err, os.ErrExist) || privateDirectory(guard) == nil) {
 		return errProfileGone
 	}
 	if err = os.Rename(current, filepath.Join(dir, "revoked")); err != nil {

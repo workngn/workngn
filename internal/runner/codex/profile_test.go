@@ -162,3 +162,35 @@ func TestForgetDuringBrowserSignIn(t *testing.T) {
 		t.Fatal("published after forget")
 	}
 }
+
+func TestInterruptedForget(t *testing.T) {
+	c, j, _, _ := rememberedJob(t)
+	current := filepath.Join(c.Home, "profiles", "current")
+	gen, err := profileID(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.Open(current)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if lockCurrent(f) != nil || os.Mkdir(filepath.Join(filepath.Dir(current), gen, "forgetting"), 0700) != nil {
+		t.Fatal("cannot simulate partial revocation")
+	}
+	if ForgetProfile(c.Home) == nil {
+		t.Fatal("competing revocation")
+	}
+	if err := f.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Start(j); err == nil {
+		t.Fatal("started during interrupted revocation")
+	}
+	if err := ForgetProfile(c.Home); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(current); !os.IsNotExist(err) {
+		t.Fatal("still current")
+	}
+}
