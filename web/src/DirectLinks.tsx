@@ -14,6 +14,7 @@ type Props = {
   conversations: Conversation[];
   noteFor?: PersonNote;
   group?: Fold;
+  problem?: React.ReactNode;
   /** Where something is new. */
   places: UnreadPlace[];
   outbox: Outbox;
@@ -29,6 +30,7 @@ export function DirectLinks({
   places,
   outbox,
   group,
+  problem,
 }: Props) {
   const open = useMatch(`${base}/c/:id/*`)?.params.id;
   const unsent = useUnsentPlaces(outbox);
@@ -58,6 +60,7 @@ export function DirectLinks({
       >
         Direct messages
       </MenuHeading>
+      {problem}
       {shown.map((conversation) => {
         const { id, closed } = conversation;
         const names = namesOf(conversation, noteFor);
