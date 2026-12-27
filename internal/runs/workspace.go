@@ -137,7 +137,11 @@ func (s *Service) LookUp(ctx context.Context, computer computers.Known, runID st
 		return Answer{State: LimitReached}, nil
 	}
 	if slices.Contains([]string{comment, createTicket, suggestChange}, lookup.Kind) {
-		return s.write(ctx, computer, id.String(), lookup)
+		answer, err := s.write(ctx, computer, id.String(), lookup)
+		if err == nil && answer.State == Unavailable {
+			_, err = s.db.Exec(ctx, "UPDATE run_requests SET found = 0 WHERE run_id = $1 AND number = $2 AND NOT done", id, lookup.Number)
+		}
+		return answer, err
 	}
 	var answer Answer
 	var messageID, ticketID string
@@ -181,20 +185,26 @@ func count(ctx context.Context, tx pgx.Tx, computer computers.Known, runID strin
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
-	same, most := []string{searchMessages, searchTickets, readThread, readTicket}, mostLookups // these count together
-	switch lookup.Kind {
-	case comment:
-		same, most = []string{comment}, commentsPerRun
-	case createTicket:
-		same, most = []string{createTicket}, ticketsPerRun
-	case suggestChange:
-		same, most = []string{suggestChange}, suggestionsPerRun
-	}
+	same, most := requestLimit(lookup.Kind)
+	// Until an answer is saved, -1 means the server didn't answer. A refusal saves zero.
 	added, err := tx.Exec(ctx, `
-		INSERT INTO run_requests (workspace_id, run_id, number, kind, about)
-		SELECT $1, $2, $3, $4, $5 WHERE (SELECT count(*) FROM run_requests WHERE run_id = $2 AND kind = ANY ($6)) < $7`,
+		INSERT INTO run_requests (workspace_id, run_id, number, kind, about, found)
+		SELECT $1, $2, $3, $4, $5, -1 WHERE (SELECT count(*) FROM run_requests WHERE run_id = $2 AND kind = ANY ($6)) < $7`,
 		computer.WorkspaceID, runID, lookup.Number, lookup.Kind, lookup.About, same, most)
 	return added.RowsAffected() == 0, err
+}
+
+func requestLimit(kind string) ([]string, int) {
+	switch kind {
+	case comment:
+		return []string{comment}, commentsPerRun
+	case createTicket:
+		return []string{createTicket}, ticketsPerRun
+	case suggestChange:
+		return []string{suggestChange}, suggestionsPerRun
+	default:
+		return []string{searchMessages, searchTickets, readThread, readTicket}, mostLookups
+	}
 }
 
 // scopeOf says what an agent may read while it works on a ticket, or nil if that is nothing. Everyone who
@@ -403,12 +413,13 @@ func namesOf(ctx context.Context, tx pgx.Tx, query string, ids []string) (map[st
 
 // Used is a line in the list of what an agent asked for.
 type Used struct {
-	Number  int
-	Kind    string
-	About   string
-	AskedAt time.Time
-	Done    bool
-	Found   int
+	Number               int
+	Kind                 string
+	About                string
+	AskedAt              time.Time
+	Done                 bool
+	Found                int
+	Failed, LimitReached bool `db:"-"`
 	// Where it is. Empty if this person can't see it, or it's gone.
 	ChannelID, ChannelName, ThreadID string
 	ProjectID, TicketID, TicketName  string
@@ -450,5 +461,21 @@ func (s *Service) WorkspaceUse(ctx context.Context, workspaceID, userID, runID s
 	if err != nil {
 		return nil, fmt.Errorf("list what an agent asked for: %w", err)
 	}
+	markOutcomes(list)
 	return list, nil
+}
+
+// markOutcomes keeps the stored failure marker out of the result count and marks each
+// exhausted limit once. All read tools share one limit.
+func markOutcomes(list []Used) {
+	counts := map[string]int{}
+	for i, one := range list {
+		if one.Found < 0 {
+			list[i].Failed = true
+			list[i].Found = 0
+		}
+		same, most := requestLimit(one.Kind)
+		counts[same[0]]++
+		list[i].LimitReached = counts[same[0]] == most
+	}
 }

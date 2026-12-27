@@ -1080,3 +1080,72 @@ test("a waiting ticket changes when the computer finds Claude Code", async ({
   }
   await expect(link).toHaveCount(0);
 });
+
+test("a run shows the comment limit once and separates failures from refusals", async ({
+  open,
+  newRunner,
+}) => {
+  const laptop = newRunner();
+  const { ana } = await agentTeam(open, laptop);
+  await letUseWorkspace(ana, "Claude");
+  await openProject(ana);
+  await title(ana).fill("Check the comments");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Check the comments")).toBeVisible();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await laptop.run();
+  await expect(work(ana)).toContainText("It works on this ticket now.");
+
+  for (let i = 1; i <= 7; i++) {
+    const answer = await laptop.use("comment", { text: `Comment ${i}` });
+    expect(answer).toContain(
+      i <= 5 ? "Your comment is on the ticket." : "as often as one run may",
+    );
+  }
+  await laptop.use("read_ticket", { name: "SEC-1" });
+  laptop.letAgentFinish();
+  await expect(work(ana)).toContainText("It says that it has finished.");
+  await expect(
+    work(ana).getByText(
+      "Claude used the workspace, 6 requests, 1 refused, comment limit reached",
+      { exact: true },
+    ),
+  ).toBeVisible();
+
+  await ana.page.route("**/runs/*/workspace-requests", async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.requests.push({
+      number: 9,
+      kind: "read-thread",
+      askedAt: json.requests[0].askedAt,
+      about: "hidden-id",
+      found: 0,
+      done: false,
+      failed: true,
+    });
+    await route.fulfill({ response, json });
+  });
+  await ana.page.reload();
+  const summary = work(ana).getByText(
+    "Claude used the workspace, 7 requests, 1 refused, 1 failed, comment limit reached",
+    { exact: true },
+  );
+  await summary.press("Enter");
+  await work(ana).getByText("2 more requests").click();
+  const reads = work(ana).getByRole("list", { name: /^What Claude looked up/ });
+  await expect(reads.getByRole("listitem")).toHaveText([
+    /Refused.*the ticket “SEC-1”.*not available/,
+    /Asked.*a thread.*failed/,
+  ]);
+  await expect(reads.getByRole("link")).toHaveCount(0);
+  await expect(reads).not.toContainText("hidden-id");
+  for (const width of [1280, 390]) {
+    await ana.page.setViewportSize({ width, height: 900 });
+    await test.info().attach(`workspace-requests-${width}`, {
+      body: await work(ana).screenshot(),
+      contentType: "image/png",
+    });
+  }
+});

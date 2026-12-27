@@ -104,3 +104,34 @@ test("a suggestion leads to the other ticket", () => {
     "a change to “APP-2”",
   );
 });
+
+test("a failed request is separate from a refusal and has no link", () => {
+  const failed = one({
+    kind: "read-thread",
+    about: "private-id",
+    done: false,
+    failed: true,
+    found: 0,
+  });
+  expect(lookupsName("Claude", [failed, one({ done: false })])).toBe(
+    "Claude used the workspace, 2 requests, 1 refused, 1 failed",
+  );
+  expect(lookupLine(failed, "/w/1")).toEqual({
+    kind: "asked",
+    what: "a thread",
+    result: "failed",
+  });
+});
+
+test("the summary names each exhausted limit once", () => {
+  const requests = [
+    one({ kind: "read-thread" }),
+    one({ kind: "search-tickets", limitReached: true }),
+    one({ kind: "comment", limitReached: true }),
+    one({ kind: "create-ticket", limitReached: true }),
+    one({ kind: "suggest-change", limitReached: true }),
+  ];
+  expect(lookupsName("Claude", requests)).toBe(
+    "Claude used the workspace, 5 requests, lookup limit reached, comment limit reached, new ticket limit reached, suggestion limit reached",
+  );
+});

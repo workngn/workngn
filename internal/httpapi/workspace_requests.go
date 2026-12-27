@@ -59,6 +59,8 @@ func (s server) ListWorkspaceRequests(w http.ResponseWriter, r *http.Request, _,
 	reply := api.WorkspaceRequestList{Requests: []api.WorkspaceRequest{}} // an empty list, never null
 	for _, one := range list {
 		shown := api.WorkspaceRequest{Number: one.Number, Kind: api.WorkspaceRequestKind(one.Kind), About: one.About, AskedAt: one.AskedAt, Done: one.Done, Found: one.Found}
+		shown.Failed = onlyTrue(one.Failed)
+		shown.LimitReached = onlyTrue(one.LimitReached)
 		if one.ThreadID != "" {
 			shown.Thread = &api.RequestedThread{ChannelId: one.ChannelID, ChannelName: one.ChannelName, MessageId: one.ThreadID}
 		}
