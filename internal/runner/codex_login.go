@@ -81,6 +81,16 @@ func (r *Runner) CodexLogin(ctx context.Context, ticket string, cancel bool) err
 	return nil
 }
 
+// showApproval is local to the owner. The server still asks before a run.
+func (r *Runner) showApproval(ticket, id, connection string) bool {
+	until := codex.ApprovalDeadline(r.codexFolder(), id, connection)
+	if until.IsZero() || !r.sameCodexConnection(ticket, id, connection) {
+		return false
+	}
+	r.closing(ticket + " has a pending approval until " + until.Local().Format("2 Jan 15:04:05 UTC-07:00") + ". Open the ticket in Workngn. In Backlog, choose Start agent… or set Status to Todo. Review and confirm the run. It must start before the deadline. If it’s still waiting then, approve it again.")
+	return true
+}
+
 // CodexApprove remembers a private sign-in, but grants access to just one ticket.
 func (r *Runner) CodexApprove(ctx context.Context, ticket string) error {
 	if err := r.codexTerminal(); err != nil {
@@ -92,6 +102,9 @@ func (r *Runner) CodexApprove(ctx context.Context, ticket string) error {
 	}
 	if err := r.mayUse(api.ToolCodex); err != nil {
 		return err
+	}
+	if r.showApproval(ticket, id, connection) {
+		return nil
 	}
 	r.say("Codex opens a browser for the first ChatGPT sign-in. Workngn remembers it only for this connection, separate from your usual Codex folder. While it stays valid, each new ticket needs only your approval here. Only one run can use this sign-in at a time.\n")
 	r.say("Anyone who can start %s within 30 minutes can use this approval. Feedback on that work uses the same sign-in. %s\n", ticket, planRisk)
@@ -108,7 +121,9 @@ func (r *Runner) CodexApprove(ctx context.Context, ticket string) error {
 	if err = r.finishCodexApproval(ticket, id, connection, err); err != nil {
 		return err
 	}
-	r.say("Ready for %s. Start the ticket in Workngn within 30 minutes.\n", ticket)
+	if !r.showApproval(ticket, id, connection) {
+		return errors.New("check the ticket in Workngn. Its approval may already be in use")
+	}
 	return nil
 }
 

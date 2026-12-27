@@ -5,8 +5,10 @@ package runner
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"workbench/internal/api"
 )
@@ -104,5 +106,53 @@ func TestAppCodexDisabled(t *testing.T) {
 				t.Fatal("unexpected approval")
 			}
 		})
+	}
+}
+
+func TestCodexPendingApproval(t *testing.T) {
+	for _, desktop := range []bool{true, false} {
+		w := appCodex(t)
+		r := w.runner
+		id, connection, err := r.codexIDs("APP-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		gen := strings.Repeat("a", 64)
+		mark := strings.Repeat("b", 64)
+		rememberedProfile(t, r, connection)
+		profileMarker(t, filepath.Join(r.codexFolder(), "profiles", gen, "home", "auth.json"), "private test value")
+		dir := filepath.Join(r.codexFolder(), "pending", id)
+		for k, v := range map[string]string{"profile": gen, "ticket": id, "account": mark} {
+			profileMarker(t, filepath.Join(dir, k), v)
+		}
+		when := time.Now().Add(-15 * time.Minute).Truncate(time.Second)
+		if err := os.Chtimes(dir, when, when); err != nil {
+			t.Fatal(err)
+		}
+		if desktop {
+			w.startApp(t, "codex-approve", "APP-1")
+			if err := w.end(); err != nil {
+				t.Fatal(err)
+			}
+			if lines := w.lines(); len(lines) != 1 || lines[0]["reason"] != "done" {
+				t.Fatal("asked again")
+			}
+		} else if !r.showApproval("APP-1", id, connection) {
+			t.Fatal("missing terminal notice")
+		}
+		text := w.text()
+		for _, want := range []string{"APP-1", when.Add(30 * time.Minute).Format("2 Jan 15:04:05 UTC-07:00"), "Start agent", "Todo", "confirm", "must start before", "approve it again"} {
+			if !strings.Contains(text, want) {
+				t.Errorf("missing %q on desktop=%t", want, desktop)
+			}
+		}
+		for _, secret := range []string{id, connection, gen, mark, "private test value", "codexQuestion"} {
+			if strings.Contains(text, secret) {
+				t.Fatal("private or unexpected output")
+			}
+		}
+		if info, err := os.Stat(dir); err != nil || !info.ModTime().Equal(when) {
+			t.Fatal("changed reservation")
+		}
 	}
 }
