@@ -90,6 +90,8 @@ func help() string {
 		more += keyUsage
 		if tool.CodexIsOn() {
 			more += "  codex-sign-in <ticket> [--cancel]\n                     sign in with ChatGPT for a ticket or cancel an unused sign-in\n"
+			more += "  codex-approve <ticket>\n                     approve one ticket with a remembered ChatGPT sign-in\n"
+			more += "  codex-forget       forget the remembered sign-in for this connection\n"
 		}
 	}
 	if tool.OpenCodeIsOn() {
@@ -236,14 +238,27 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 
 	var do func(r *runner.Runner) error
 	switch command {
-	case "codex-sign-in":
+	case "codex-sign-in", "codex-approve", "codex-forget":
 		if !tool.IsReal() || !tool.CodexIsOn() {
 			return unknownCommand(stderr, command)
 		}
-		if forApp || len(args) != 1 && !(len(args) == 2 && args[1] == "--cancel") {
-			return wrongUse("give one ticket number, such as APP-1, in the terminal\n")
+		switch command {
+		case "codex-forget":
+			if forApp || len(args) != 0 {
+				return wrongUse("run codex-forget in a terminal with nothing after it\n")
+			}
+			do = func(r *runner.Runner) error { return r.CodexForget(ctx) }
+		case "codex-approve":
+			if forApp || len(args) != 1 {
+				return wrongUse("give one ticket number, such as APP-1, in the terminal\n")
+			}
+			do = func(r *runner.Runner) error { return r.CodexApprove(ctx, args[0]) }
+		default:
+			if forApp || len(args) != 1 && !(len(args) == 2 && args[1] == "--cancel") {
+				return wrongUse("give one ticket number, such as APP-1, in the terminal\n")
+			}
+			do = func(r *runner.Runner) error { return r.CodexLogin(ctx, args[0], len(args) == 2) }
 		}
-		do = func(r *runner.Runner) error { return r.CodexLogin(ctx, args[0], len(args) == 2) }
 	case "opencode":
 		if !tool.OpenCodeIsOn() {
 			return unknownCommand(stderr, command)

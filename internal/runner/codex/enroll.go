@@ -71,18 +71,14 @@ func (t Tool) SignIn(ctx context.Context, id string) error {
 		return err
 	}
 	// The browser and the CLI handle authorization. No ticket or project settings are loaded.
-	if err = os.WriteFile(filepath.Join(home, "config.toml"), []byte("forced_login_method = \"chatgpt\"\ncli_auth_credentials_store = \"file\"\n"), 0600); err != nil {
+	if err = os.WriteFile(filepath.Join(home, "config.toml"), []byte(loginSettings), 0600); err != nil {
 		return err
 	}
 	if err := checkSystemSettings(t.system); err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, path, "login")
-	cmd.Dir = home
-	cmd.Env = environment(os.Getenv, home, os.TempDir())
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
-	if err = cmd.Run(); err != nil || !privateLogin(home) {
-		return errors.New("Codex did not finish signing in with ChatGPT")
+	if err = login(ctx, path, home); err != nil {
+		return err
 	}
 	// The browser can stay open for a while. Check again before starting app-server.
 	if err := checkSystemSettings(t.system); err != nil {
@@ -116,14 +112,14 @@ func privateLogin(home string) bool {
 // claimLogin moves the entire private home on the same disk, without
 // copying refresh tokens. Two simultaneous starts cannot share a login.
 func claimLogin(root, id, run string) error {
-	if !enrollment.MatchString(id) || !filepath.IsLocal(run) || filepath.Base(run) != run || run == "." || run == "pending" {
+	if !enrollment.MatchString(id) || !filepath.IsLocal(run) || filepath.Base(run) != run || run == "." || strings.EqualFold(run, "pending") || strings.EqualFold(run, "profiles") {
 		return errors.New("invalid Codex sign-in request")
 	}
 	from, to := filepath.Join(root, "pending", id), filepath.Join(root, run)
 	if _, err := os.Lstat(to); !errors.Is(err, os.ErrNotExist) {
 		return errors.New("there is already a Codex session for this run")
 	}
-	if !fresh(from) || !privateLogin(from) || os.Rename(from, to) != nil {
+	if !fresh(from) || (!privateLogin(from) && !profileTicket(from, id)) || os.Rename(from, to) != nil {
 		return errors.New("sign in to ChatGPT for this ticket on the computer running Codex")
 	}
 	return nil
@@ -131,6 +127,9 @@ func claimLogin(root, id, run string) error {
 
 // Feedback can resume only in the login that was reserved for this ticket.
 func checkReservation(home, id string) error {
+	if profileTicket(home, id) {
+		return nil
+	}
 	if privateLogin(home) && enrollment.MatchString(id) {
 		got, err := os.ReadFile(filepath.Join(home, "ticket"))
 		if err == nil && string(got) == id {
@@ -159,6 +158,11 @@ func (m message) mark(id string) string {
 func (m message) matchesChatGPT(home string) bool {
 	id, err := os.ReadFile(filepath.Join(home, "ticket"))
 	if err != nil {
+		return false
+	}
+	if gen, e := profileID(filepath.Join(home, "profile")); e == nil {
+		id = []byte(gen)
+	} else if !errors.Is(e, os.ErrNotExist) {
 		return false
 	}
 	mark := m.mark(string(id))
@@ -267,7 +271,7 @@ func ClearPending(home string, all bool) error {
 		if !e.IsDir() || !(enrollment.MatchString(e.Name()) || strings.HasPrefix(e.Name(), "sign-in-")) {
 			continue
 		}
-		if all || !fresh(path) {
+		if all || !fresh(path) || revokedTicket(home, path) {
 			if err := os.RemoveAll(path); err != nil {
 				return err
 			}
@@ -285,4 +289,15 @@ func CancelPending(home, id string) error {
 		return errors.New("there is no unused sign-in for this ticket")
 	}
 	return os.RemoveAll(path)
+}
+
+func login(ctx context.Context, path, home string) error {
+	cmd := exec.CommandContext(ctx, path, "login")
+	cmd.Dir = home
+	cmd.Env = environment(os.Getenv, home, os.TempDir())
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil || !privateLogin(home) {
+		return errors.New("Codex did not finish signing in with ChatGPT")
+	}
+	return nil
 }

@@ -189,6 +189,9 @@ func (p *pretend) play() {
 				continue
 			}
 			p.thread = "0199a213-81c0-7800-8aa1-bbab2a035a53"
+			if id, ok := p.changed("new session", object{})["id"].(string); ok {
+				p.thread = id
+			}
 			if p.resumed = method == "thread/resume"; p.resumed {
 				p.thread, _ = params["threadId"].(string)
 				if !remembers(filepath.Dir(home), p.thread) {

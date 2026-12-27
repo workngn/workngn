@@ -249,8 +249,8 @@ func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]strin
 		}
 		if name == api.ToolCodex {
 			if r.real {
-				risks[1] = "Sign in with ChatGPT for each ticket using " + ProgramName() + " codex-sign-in APP-1. " + planRisk
-				risks = append(risks, "One response can exceed a limit before the runner sees its usage.")
+				risks[1] = "For just one ticket, sign in with ChatGPT using " + ProgramName() + " codex-sign-in APP-1. " + planRisk
+				risks = append(risks, "Or use "+ProgramName()+" codex-approve APP-1 to remember a sign-in for this connection. Approve each ticket in the terminal. Only one run at a time can use this sign-in. Use "+ProgramName()+" codex-forget to forget it.", "One response can exceed a limit before the runner sees its usage.")
 			} else {
 				risks = append(risks, codexCostRisk)
 			}
@@ -381,7 +381,7 @@ func (r *Runner) DisconnectCodingTool(ctx context.Context, word string) error {
 		if err = r.clearCodexLogins(true); err != nil {
 			return err
 		}
-		r.closing("Codex is disconnected. Unused sign-ins were removed. A run already in progress continues.")
+		r.closing("Codex is disconnected. Unused sign-ins and the remembered sign-in were removed. A run already in progress continues.")
 		return nil
 	}
 	r.closing("Agents can't start with " + titleOf(name) + " on this computer any more. A run that already works goes on, and an API key stays saved.")

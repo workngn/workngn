@@ -6,6 +6,7 @@ import { Button, Buttons, Disclosure, Note, Question } from "./design";
 import { RunModel } from "./ModelFields";
 import { NotYet } from "./NotYet";
 import { beforeStart } from "./offlineAgent";
+import { runnerName } from "./runnerName";
 import {
   codexCommand,
   getsWords,
@@ -272,11 +273,23 @@ function StartQuestion({
           />
           {command && (
             <Note>
-              For a real Codex run, the computer’s owner must run{" "}
-              <code>{command}</code> in a terminal and sign in with ChatGPT.
-              Start within 30 minutes. Anyone who can start this ticket can use
-              that sign-in. Feedback uses the same session. This uses the
-              owner’s plan and may use credits. Dollar limits are estimates.
+              For real Codex runs, the computer’s owner has two terminal
+              options.
+              <br />
+              <code>{command}</code> signs in with ChatGPT for this ticket only.
+              <br />
+              <code>
+                {runnerName(computer)} codex-approve {name}
+              </code>{" "}
+              remembers a sign-in for this Workngn connection. Sign in once with
+              ChatGPT, then approve each ticket locally while the sign-in is
+              valid. Only one run at a time can use it.{" "}
+              <code>{runnerName(computer)} codex-forget</code> ends future
+              feedback on these tickets. Work in progress continues.
+              <br />
+              Anyone who can start this ticket can use the approval within 30
+              minutes. Feedback uses the same session. This uses the owner’s
+              plan and may use credits. Dollar limits are estimates.
             </Note>
           )}
           {preview.leaves && <Note>{leavesWords(preview)}</Note>}

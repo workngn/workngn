@@ -20,11 +20,12 @@ import (
 // work is a job for Codex.
 type work struct {
 	tool.Job
-	chatGPT bool
-	all     string // our folder for all sessions of Codex
-	home    string // the one of this session, as CODEX_HOME
-	system  string // the folder with the computer's settings for Codex, from an administrator
-	wanted  table  // the settings that must count
+	chatGPT                             bool
+	reservation, generation, connection string
+	all                                 string // our folder for all sessions of Codex
+	home                                string // the one of this session, as CODEX_HOME
+	system                              string // the folder with the computer's settings for Codex, from an administrator
+	wanted                              table  // the settings that must count
 }
 
 // table is a part of Codex's settings, with the names that its file uses.
