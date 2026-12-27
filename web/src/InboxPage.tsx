@@ -13,7 +13,7 @@ import {
   Scene,
   SendButton,
 } from "./design";
-import type { Conversation } from "./direct";
+import type { Conversation, PersonNote } from "./direct";
 import { FormattedText } from "./FormattedText";
 import { focusOn } from "./focus";
 import { useInbox } from "./InboxLink";
@@ -64,6 +64,7 @@ type Props = {
   accountId: string;
   channels: Channel[];
   conversations: Conversation[];
+  noteFor?: PersonNote;
   /** Changes whenever the list of open items does. */
   mark: string | undefined;
   live: Live;
@@ -167,6 +168,7 @@ export function InboxPage(props: Props & Pick<Tickets, "myRuns">) {
       base={props.base}
       channels={props.channels}
       conversations={props.conversations}
+      noteFor={props.noteFor}
       view={mine ? view : undefined}
       api={api}
       onChange={(make) => change((old) => old && make(old))}
@@ -235,6 +237,7 @@ export function DoneInboxPage(props: Omit<Props, "mark">) {
             base={props.base}
             channels={props.channels}
             conversations={props.conversations}
+            noteFor={props.noteFor}
             view={view}
             api={api}
             load={(before) => allDone(api, before)}
@@ -251,6 +254,7 @@ export type ListProps = {
   base: string;
   channels: Channel[];
   conversations: Conversation[];
+  noteFor?: PersonNote;
   view: Extract<InboxView, { ok: true }>;
   api: Inbox;
   onChange: (make: (old: InboxView) => InboxView) => void;
@@ -407,7 +411,12 @@ function Items(props: ItemsProps) {
             row={row}
             run={run}
             base={base}
-            where={whereIs(row, props.channels, props.conversations)}
+            where={whereIs(
+              row,
+              props.channels,
+              props.conversations,
+              props.noteFor,
+            )}
             send={() => api.setDone(row.id, !row.done)}
             onDone={() => {
               onChange((old) => markDone(old, row, !row.done));

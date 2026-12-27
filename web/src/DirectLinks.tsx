@@ -1,7 +1,7 @@
 import { Fragment } from "react";
 import { Link, useMatch } from "react-router";
 import { GroupSign, Icon, PersonSign, SideList } from "./design";
-import { type Conversation, namesOf } from "./direct";
+import { type Conversation, namesOf, type PersonNote } from "./direct";
 import { type Fold, MenuHeading } from "./MenuHeading";
 import { NewReplies } from "./NewReplies";
 import { NotSent, useUnsentPlaces } from "./NotSent";
@@ -12,6 +12,7 @@ import { mentionsYou, type UnreadPlace } from "./unread";
 type Props = {
   base: string; // the workspace's address, such as "/w/123"
   conversations: Conversation[];
+  noteFor?: PersonNote;
   group?: Fold;
   /** Where something is new. */
   places: UnreadPlace[];
@@ -24,6 +25,7 @@ const most = 8; // more would push the rest of the side out of view
 export function DirectLinks({
   base,
   conversations,
+  noteFor,
   places,
   outbox,
   group,
@@ -58,6 +60,8 @@ export function DirectLinks({
       </MenuHeading>
       {shown.map((conversation) => {
         const { id, closed } = conversation;
+        const names = namesOf(conversation, noteFor);
+        const shared = conversation.people.some((person) => noteFor?.(person));
         const here = newIn(id);
         const inside = here.find((place) => !place.threadId);
         return (
@@ -70,12 +74,14 @@ export function DirectLinks({
               count={unsent.has(id) ? <NotSent /> : closed && "Closed"}
             >
               <ConversationSign conversation={conversation} small />
-              <span className="direct-names">{namesOf(conversation)}</span>
+              <span className={shared ? "direct-shared" : "direct-names"}>
+                {names}
+              </span>
             </SideLink>
             <NewReplies
               address={`${base}/c/${id}`}
               here={here}
-              where={`with ${namesOf(conversation)}`}
+              where={`with ${names}`}
             />
           </Fragment>
         );

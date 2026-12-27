@@ -440,3 +440,58 @@ test("a picture and a ticket link stay in the pair when Ana starts a group", asy
     .press("Enter");
   await expect(link).toBeVisible();
 });
+
+test("Bo can tell which Ana wrote before opening the conversation", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const from = directOf(ana);
+  await from.start("Bo");
+  await from.write("Bo", "Lunch tomorrow?");
+  await ana.sees("Lunch tomorrow?");
+  const { page } = bo;
+  await expect(directOf(bo).link("Ana")).toBeVisible();
+  await page.route("**/members", async (route) => {
+    const response = await route.fetch();
+    const { members } = await response.json();
+    const first = members.find(
+      (person: { name: string }) => person.name === "Ana",
+    );
+    first.joinedAt = "2020-01-02T12:00:00Z";
+    members.push({
+      ...first,
+      id: "other-ana",
+      joinedAt: "2021-03-04T12:00:00Z",
+    });
+    await route.fulfill({ response, json: { members } });
+  });
+  await page.reload();
+  const name = /Ana \(joined [^)]+2020[^)]*\)/;
+  const link = page
+    .getByRole("navigation", { name: "Direct messages" })
+    .getByRole("link", { name });
+  await expect(link).toBeVisible();
+  await expect(link).toContainText(name);
+  expect(await link.evaluate((row) => row.scrollWidth <= row.clientWidth)).toBe(
+    true,
+  );
+  await page.getByRole("link", { name: /^Inbox 1/ }).press("Enter");
+  await expect(page.getByRole("list", { name: "Your inbox" })).toContainText(
+    name,
+  );
+  await bo.button("Jump to…").press("Enter");
+  const jump = page.getByRole("dialog", { name: "Jump to" });
+  await jump.getByRole("combobox").fill("ana");
+  await expect(jump.getByRole("option", { name })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(jump).toBeHidden();
+  const field = page
+    .getByRole("banner")
+    .getByRole("searchbox", { name: "Search" });
+  await field.fill("Lunch");
+  await field.press("Enter");
+  await expect(bo.heading("Search")).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Messages", exact: true }),
+  ).toContainText(name);
+});
