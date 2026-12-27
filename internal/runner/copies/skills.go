@@ -19,6 +19,15 @@ func (r *run) skills() string { return r.Folder + skillsEnd }
 // SkillFile is a file that WriteSkills makes. Path has "/", such as "tests/SKILL.md".
 type SkillFile struct{ Path, Text string }
 
+// SkillWriteError identifies the relative file without exposing local paths in the run log.
+type SkillWriteError struct {
+	Path string
+	Err  error
+}
+
+func (e SkillWriteError) Error() string { return fmt.Sprintf("write %s: %v", e.Path, e.Err) }
+func (e SkillWriteError) Unwrap() error { return e.Err }
+
 // WriteSkills puts these files, and nothing else, into the folder beside a copy, and returns that folder.
 // What an earlier run got there goes away. Without files there is no folder, and it returns "". Call it
 // before the agent starts, and after Prepare.
@@ -38,7 +47,7 @@ func (c *Copies) WriteSkills(ctx context.Context, name string, files []SkillFile
 		return "", nil
 	}
 	if err := fill(ctx, r.skills(), files); err != nil {
-		return "", errors.Join(explain(err), r.renewSkills(false))
+		return "", errors.Join(err, r.renewSkills(false))
 	}
 	return r.skills(), nil
 }
@@ -72,7 +81,7 @@ func (r *run) renewSkills(wanted bool) error {
 func fill(ctx context.Context, folder string, files []SkillFile) error {
 	root, err := os.OpenRoot(folder)
 	if err != nil {
-		return err
+		return explain(err)
 	}
 	defer root.Close()
 	for _, one := range files {
@@ -80,15 +89,15 @@ func fill(ctx context.Context, folder string, files []SkillFile) error {
 			return err
 		}
 		if err := root.MkdirAll(filepath.FromSlash(path.Dir(one.Path)), 0o700); err != nil {
-			return err
+			return SkillWriteError{one.Path, explain(err)}
 		}
 		file, err := root.OpenFile(filepath.FromSlash(one.Path), os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 		if err != nil {
-			return err
+			return SkillWriteError{one.Path, explain(err)}
 		}
 		_, err = file.WriteString(one.Text)
 		if err := errors.Join(err, file.Close()); err != nil {
-			return err
+			return SkillWriteError{one.Path, explain(err)}
 		}
 	}
 	return nil
