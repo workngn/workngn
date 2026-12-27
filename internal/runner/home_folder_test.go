@@ -91,6 +91,7 @@ func TestHomeFolderRun(t *testing.T) {
 			w.waitFor(yesPrompt)
 			w.typeLine("yes")
 			must(w.end())
+			w.connects(api.ToolClaude)
 			must(w.allow("APP", project, "yes"))
 			sent := w.server.folders()
 			label := filepath.Base(tool.Spelled(project))
