@@ -11,10 +11,17 @@ import {
   PersonSign,
   Scene,
 } from "./design";
-import { type Conversation, type Direct, freshState, namesOf } from "./direct";
+import {
+  type Conversation,
+  type Direct,
+  directName,
+  freshState,
+  namesOf,
+} from "./direct";
 import { conversationDay, directMatches, rowOrder } from "./directList";
 import { KeepListRow } from "./KeepListRow";
 import { localFormat } from "./localTime";
+import type { Person } from "./members";
 import { NotSent, useUnsentPlaces } from "./NotSent";
 import type { Outbox } from "./outbox";
 import type { Somebody } from "./people";
@@ -23,6 +30,7 @@ import type { UnreadPlace } from "./unread";
 import { useLocalDay } from "./useCalendar";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useSubmit } from "./useSubmit";
+import { personNotes } from "./whoToName";
 
 export type DirectListProps = Owner & {
   base: string;
@@ -50,11 +58,13 @@ function LastMessage({ lastAt, now }: { lastAt: string; now: Date }) {
 
 function StartRow({
   person,
+  note,
   start,
   index,
   open,
 }: {
   person: Somebody;
+  note: string | undefined;
   start: Direct["start"];
   index: number;
   open: (conversation: Conversation) => void;
@@ -68,7 +78,7 @@ function StartRow({
       <form onSubmit={submit}>
         <Button data-start="" type="submit" kind="quiet" aria-disabled={busy}>
           <PersonSign name={person.name} small />
-          <span>{person.name}</span>
+          <span>{directName(person.name, note)}</span>
         </Button>
         {busy && <span role="status">Opening conversation…</span>}
         {problem && (
@@ -97,6 +107,9 @@ export function DirectList(props: DirectListProps) {
   useLocalDay();
   const now = new Date();
   const unread = new Set(places.map((place) => place.channelId));
+  const noteFor = personNotes(
+    members.filter((person): person is Person => "joinedAt" in person),
+  );
   // Only offer a new conversation once we know which pairs already exist.
   const matches = directMatches(
     conversations ?? [],
@@ -255,9 +268,9 @@ export function DirectList(props: DirectListProps) {
                     <ConversationSign conversation={one} small />
                     <span className="direct-details">
                       {unread.has(one.id) ? (
-                        <strong>{namesOf(one)} New</strong>
+                        <strong>{namesOf(one, noteFor)} New</strong>
                       ) : (
-                        namesOf(one)
+                        namesOf(one, noteFor)
                       )}
                       {unsent.has(one.id) && (
                         <>
@@ -287,6 +300,7 @@ export function DirectList(props: DirectListProps) {
                   key={person.id}
                   index={rows.length + index}
                   person={person}
+                  note={noteFor(person)}
                   start={props.api.start}
                   open={(conversation) => {
                     save({

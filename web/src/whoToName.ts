@@ -151,7 +151,7 @@ export function personNotes(people: Person[]) {
       notes.set(person.id, note);
     }
   }
-  return (person: Person) => notes.get(person.id);
+  return (person: Pick<Person, "id">) => notes.get(person.id);
 }
 
 export function personChoices(people: Person[]): Choosable[] {

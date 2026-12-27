@@ -308,7 +308,13 @@ test("groups of three and four with two Cems at 390 pixels", async ({
   await expect(three).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Enter");
   await ana.sees("Hello 3");
-  await expect(ana.heading("Bo, Cem").locator(".w-sign-group")).toHaveText("2");
+  const heading = page.getByRole("heading", {
+    name: /^Bo, Cem \(joined [^)]+\)$/,
+  });
+  await expect(heading.locator(".w-sign-group")).toHaveText("2");
+  await expect(
+    page.getByRole("textbox", { name: /^Message Bo, Cem / }),
+  ).toHaveAccessibleName(/^Message Bo, Cem \(joined [^)]+\)$/);
   await expect(page.getByText("Hello 4", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     390,
