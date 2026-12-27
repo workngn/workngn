@@ -33,10 +33,13 @@ import {
   answerFrom,
   decidedWords,
   fieldsOf,
+  isTooLate,
   openQuestion,
   timeLeft,
+  timeOf,
   whoDecides,
 } from "./questions";
+import { serverNow } from "./runTime";
 import { showHidden, unusualSigns } from "./showHidden";
 import type { Run, Tickets } from "./tickets";
 import { useAlone } from "./useAlone";
@@ -450,8 +453,9 @@ function Approval(props: Shared & { mine: boolean; lost: string }) {
   const { run, question, agents, api, mine, onDone, onRefuse } = props;
   const { until, call } = question;
   const [busy, setBusy] = useState(false);
-  const now = useNow();
-  const over = until !== undefined && Date.parse(until) <= now;
+  useClock();
+  const now = serverNow(run);
+  const over = isTooLate(run);
   const title = titleOf(run, question);
   const facts = <Asked {...props} />;
   if (over)
@@ -512,9 +516,13 @@ function Approval(props: Shared & { mine: boolean; lost: string }) {
             starts, and run it again.
           </Fact>
         )}
+        {/* The server says its time in whole seconds, so it can be up to one behind. */}
         {until && (
           <Fact name="Time to decide">
-            {timeLeft(until, now)}. Without an answer, it's refused.
+            {now === undefined
+              ? `Until ${timeOf(until)}`
+              : timeLeft(until, now + 1000)}
+            . Without an answer, it's refused.
           </Fact>
         )}
       </NeedsYouCard>
@@ -559,12 +567,11 @@ function Unusual({ text, what }: { text: string; what: string }) {
   );
 }
 
-/** The time, a few times a minute. */
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
+/** Shows the time that is left again, a few times a minute. */
+function useClock() {
+  const [, tick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10_000);
+    const timer = setInterval(() => tick((n) => n + 1), 10_000);
     return () => clearInterval(timer);
   }, []);
-  return now;
 }
