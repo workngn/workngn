@@ -22,7 +22,7 @@ const run = {
 } as Run;
 const accepted = {
   person: { id: "ana", name: "Ana" },
-  commit: "3f2a91c0aa",
+  commit: "3f2a91c0aa".repeat(4),
   acceptedAt: "2026-12-25T10:00:00Z",
 };
 
@@ -121,14 +121,35 @@ test("an earlier result counts again when the runs after it ended without one", 
   expect(resultOf([failed])).toBeUndefined();
 });
 
-test("the accepted commit is merged, and not what the agent did after it", () => {
-  const done = { ...run, accepted } as Run;
-  expect(mergeWords(done, false).merge).toBe("git merge agent/APP-12-1");
+test("both commands use the accepted commit even if the branch has moved", () => {
+  const commit = "a".repeat(64);
+  const done = {
+    ...run,
+    work: { ...run.work, commit: "b".repeat(64) },
+    accepted: { ...accepted, commit },
+  } as Run;
+  expect(mergeWords(done, false)).toEqual({
+    merge: `git merge ${commit}`,
+    push: `git push origin ${commit}:refs/heads/agent/APP-12-1`,
+  });
   expect(mergeWords(done, true)).toEqual({
-    merge: "git merge 3f2a91c0aa",
-    push: "git push origin 3f2a91c0aa:refs/heads/agent/APP-12-1-accepted",
+    merge: `git merge ${commit}`,
+    push: `git push origin ${commit}:refs/heads/agent/APP-12-1-accepted`,
   });
 });
+
+test.each(["", "3f2a91c", "HEAD", "g".repeat(40), "a".repeat(41)])(
+  "no commands without a full accepted commit (%s)",
+  (commit) => {
+    const done = {
+      ...run,
+      work: { ...run.work, commit: accepted.commit },
+      accepted: { ...accepted, commit },
+    } as Run;
+    expect(mergeWords(done, false)).toBeUndefined();
+    expect(mergeWords(done, true)).toBeUndefined();
+  },
+);
 
 test.each(Object.values(examples))(
   "terminal commands for $branch, went on: $wentOn",
