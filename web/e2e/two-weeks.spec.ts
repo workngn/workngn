@@ -109,6 +109,7 @@ test("two weeks away with an expired tab and a fresh browser", async ({
   await expect(page.getByLabel("Password")).toBeVisible();
   await signIn(page, "bo");
   await expect(bo.button("Reload page")).toBeVisible();
+  await expect(main(bo).getByText(/Check this\?/)).toBeInViewport();
   const fresh = await open("Bo");
   await fresh.page.goto("/");
   await signIn(fresh.page, "bo");
@@ -124,7 +125,8 @@ test("two weeks away with an expired tab and a fresh browser", async ({
   await counts(3);
   for (const person of both) {
     await expect(link(person, /^# holiday/)).toHaveCount(0);
-    await expect(general(person)).toHaveAccessibleName(/Mentions you$/);
+    // The start page opened #general at the first new message, so the mention there is read.
+    await expect(general(person)).toHaveAccessibleName(/New$/);
     await expect(link(person, /^Cy\b/)).toHaveAccessibleName(/New/);
     await inbox(person).click();
     const rows = person.page.getByRole("list", { name: "Your inbox" });
@@ -149,19 +151,25 @@ test("two weeks away with an expired tab and a fresh browser", async ({
 
   for (const person of both) {
     await general(person).click();
-    await expect(person.message("News 200.")).toBeInViewport();
-    await person.button("Go to new messages").press("Enter");
+    await expect(person.message("News 200.")).not.toBeInViewport();
     await expect(
       person.page.getByRole("separator", { name: "New messages" }),
     ).toBeInViewport();
     if (person === bo) {
-      await expect(main(person).getByText(/Check this\?/)).toBeInViewport();
+      // Both browsers have read part of the channel. The mention can be on an earlier page.
+      await person.showAll();
+      await expect(main(person).getByText(/Check this\?/)).toBeAttached();
       const before = person.message("Before the trip");
-      if (!(await before.count()))
-        await person.button("Show earlier messages").click();
       await expect(before.locator("time")).toHaveText(/[A-Z][a-z]{2}/);
     }
-    await person.button("Go to newest").press("Enter");
+    const latest = person.page.getByRole("button", {
+      name: /^Go to newest \(\d+\)$/,
+    });
+    await latest.press("Enter");
+    await expect(person.message("News 200.")).toBeInViewport();
+    await person.button("Go to new messages").press("Enter");
+    await expect(person.page.locator(".channel .new-line")).toBeInViewport();
+    await latest.press("Enter");
     await expect(person.message("News 200.")).toBeInViewport();
     await expect(person.message("News 200.")).toBeFocused();
     await expect(general(person)).toHaveAccessibleName(/New/);

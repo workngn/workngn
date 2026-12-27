@@ -193,7 +193,7 @@ export function readUpTo(
  * answer that they asked an agent for counts. It also leaves
  * out quiet lines such as "Bo joined". The page can't tell those, so it starts at the server's first.
  */
-const isNew =
+export const isNew =
   ({ readTo, first }: UnreadPlace, me: string) =>
   (message: History["messages"][number]) =>
     message.number > readTo &&

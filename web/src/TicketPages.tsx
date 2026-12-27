@@ -48,7 +48,7 @@ import type { Live } from "./live";
 import { localFormat } from "./localTime";
 import type { Members } from "./members";
 import type { Messages } from "./messages";
-import { CantShow, Loading } from "./NotLoaded";
+import { CantShow, Loading, loadProblem } from "./NotLoaded";
 import { hasChoices, type NewTickets } from "./newTickets";
 import { offlineTicket } from "./offlineAgent";
 import type { Outbox } from "./outbox";
@@ -70,7 +70,7 @@ import {
 import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
 import { LabelTags, TicketLabels, useLabels } from "./TicketLabels";
 import { useAssignees } from "./TicketMore";
-import { TicketRuns, useAgentList, useComputers } from "./TicketRuns";
+import { TicketRuns, useAgentList, useComputerList } from "./TicketRuns";
 import { TicketSuggestions } from "./TicketSuggestions";
 import type { TicketEdits } from "./ticketEdits";
 import { isFiltered, listRows, matches } from "./ticketFilter";
@@ -177,13 +177,10 @@ export function useProjectTickets(
   );
   useTicketNews(live, project.homeChannelId, reload);
   // The ticket has no question text. Use the same personal list as My work.
-  const [mine, , refresh, failedRuns] = useAnswer<MyRunList>(
-    api.myRuns,
-    noRuns,
-  );
+  const [mine, , refresh] = useAnswer<MyRunList>(api.myRuns, noRuns);
   useTicketNews(live, project.homeChannelId, refresh);
   const questions = new Set(
-    mine?.ok && !failedRuns
+    mine?.ok
       ? mine.runs
           .filter((run) => run.question !== undefined)
           .map((run) => run.ticket.id)
@@ -207,7 +204,14 @@ export function useProjectTickets(
     problem: attempt > 0 && failed && !failed.ok ? failed.message : undefined,
     show: () => setAttempt((n) => n + 1),
   };
-  return { result, setResult, reload, moreTickets, runMark };
+  return {
+    result,
+    setResult,
+    reload,
+    moreTickets,
+    runMark,
+    runProblem: loadProblem("The runs that wait for you", mine, refresh),
+  };
 }
 
 export function OlderTickets({
@@ -251,13 +255,9 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
   const { id } = project;
   const narrow = useNarrow();
   const [place, keep] = useSavedList(props);
-  const { result, setResult, reload, moreTickets, runMark } = useProjectTickets(
-    api,
-    project,
-    live,
-    place?.older,
-  );
-  const { labels } = useLabels(api, live, id);
+  const { result, setResult, reload, moreTickets, runMark, runProblem } =
+    useProjectTickets(api, project, live, place?.older);
+  const { labels, labelProblem } = useLabels(api, live, id);
   const [filter, setFilter] = useFilter(labels);
   const location = useLocation();
   const navigate = useNavigate();
@@ -354,6 +354,8 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
       <h2 ref={heading} className="w-hidden-text">
         Tickets
       </h2>
+      {runProblem}
+      {labelProblem}
       <div className="ticket-tools">
         {create && (
           <NewTicket
@@ -861,8 +863,8 @@ export function OpenTicket(props: OpenProps) {
     project.homeChannelId,
     channels.find((one) => one.id === project.homeChannelId)?.private,
   );
-  const { agents, defaultId } = useAgentList(agentApi, live);
-  const computers = useComputers(computerApi, live);
+  const { agents, defaultId, agentProblem } = useAgentList(agentApi, live);
+  const { computers, computerProblem } = useComputerList(computerApi, live);
   const [work, setWork] = useState({ runs: none, reload: () => {} });
   const onRuns = useCallback(
     (runs: Run[] | undefined, again: () => void) =>
@@ -922,6 +924,8 @@ export function OpenTicket(props: OpenProps) {
           onRefused={reload}
           middle={
             <>
+              {agentProblem}
+              {computerProblem}
               {away && <p>{away}</p>}
               {departure && <p>{departure}</p>}
               {ticket.blocked && (

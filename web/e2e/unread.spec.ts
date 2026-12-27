@@ -132,12 +132,31 @@ test("a long absence: Bo starts where the new messages start", {
   // More than the page loads at once.
   await marks.leave();
   await ana.saveAll(Array.from({ length: 60 }, (_, i) => `More ${i + 1}`));
-  await marks.newInChannel.click();
-  await bo.sees("More 60");
-  await expect(bo.message("More 1")).toHaveCount(0);
+  const earlier = /\/messages\?before=/;
+  let release = () => {};
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await bo.page.route(earlier, async (route) => {
+    await held;
+    await route.continue();
+  });
+  try {
+    await marks.newInChannel.click();
+    await bo.sees("More 60");
+    await expect(bo.message("More 1")).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(bo.message("More 1")).toBeInViewport();
+  await bo.page.unroute(earlier);
+  await expect(bo.message("More 60")).not.toBeInViewport();
+  await bo.page.getByRole("button", { name: /^Go to newest \(\d+\)$/ }).click();
+  await expect(bo.message("More 60")).toBeInViewport();
   await marks.goThere.click();
   await expect(marks.line).toBeInViewport();
-  await expect(bo.message("More 1")).toBeInViewport();
+  await expect(marks.line).toBeFocused();
+  await expect(marks.line).toHaveCount(1);
   await bo.page.evaluate(() => scrollTo(0, document.body.scrollHeight));
   await marks.markAsRead.click();
   await expect(marks.channel).toBeVisible();

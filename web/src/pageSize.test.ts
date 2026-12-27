@@ -47,6 +47,13 @@ test("opening a channel leaves other pages behind", async () => {
     expect(size([])).toBeLessThan(166000);
     const workspace = ["SignedIn", "WorkspaceArea"];
     expect(size([...workspace, "InboxPage"])).toBeLessThan(235000);
+    // The inbox needs the current choice of AI help, not its settings form.
+    for (const file of output) {
+      if (file.type === "chunk" && needed.has(file.fileName))
+        expect(file.moduleIds.some((id) => id.endsWith("/AIKinds.tsx"))).toBe(
+          false,
+        );
+    }
     expect(size([...workspace, "DirectPages", "ChannelPages"])).toBeLessThan(
       290000,
     );

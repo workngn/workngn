@@ -21,7 +21,14 @@ Everybody here follows the [code of conduct](CODE_OF_CONDUCT.md). [Who decides](
 
 ## 1. Start it
 
-On macOS or Linux, you need Git, Make, Bash and the tools below.
+On macOS or Linux, install Git, Make and Bash. Then get the code:
+
+```bash
+git clone https://github.com/workngn/workngn.git
+cd workngn
+```
+
+Run commands in this folder. **To change only a guide,** you need just Node.js, and can go on with [step 3](#3-make-a-change).
 
 | Tool | Version | Check it with |
 |---|---|---|
@@ -30,21 +37,18 @@ On macOS or Linux, you need Git, Make, Bash and the tools below.
 | [pnpm](https://pnpm.io/installation) | 12 | `pnpm --version` |
 | [Postgres](https://www.postgresql.org/download/) | 19. 18 works too | `pg_ctl --version` |
 
-Without `nc`, the scripts can't tell you if a port is already in use. Without `jq` or `shasum`, Go skips the tests for the release scripts.
-
-You don't need to set up Postgres. The project runs its own copy, with its data in `.dev/`. If `pg_ctl` isn't found, add the `bin` folder of Postgres to your `PATH`.
-
-Then, in the project's folder:
+If a command isn't found, such as `pg_ctl`, add its `bin` folder to your `PATH`. You don't need to set up Postgres: the project runs its own copy, with its data in `.dev/`. Without `nc`, no script notices a port in use. Without `jq` or `shasum`, Go skips the tests for the release scripts.
 
 ```bash
 make dev
 ```
 
-For the first account, open the link that this command prints. Later, the page is at <http://127.0.0.1:5173>, and other people need an invite link. Everything runs on your computer. The first start needs the internet to download libraries.
+The first start needs the internet and a few minutes. It's ready when it prints "Listening on". For the first account, open the link that it prints. Later, the page is at <http://127.0.0.1:5173>, and other people need an invite link. Open one in a private window to see live updates.
 
-Press Ctrl+C to stop the server and the page. The database keeps running until you run `make stop`.
+- **"Port … is already in use":** stop the other program, or give this copy other ports, with a number from 1 to 99: `mkdir -p .dev && echo 1 > .dev/copy`. `make dev` prints the new address.
+- **"The data in .dev/postgres is from Postgres …":** put that version first in your `PATH`. Or delete the data with `scripts/db.sh reset`.
 
-To see live updates, create an invite link under "Members" and open the link in a private window.
+Press Ctrl+C to stop the server and the page. The database keeps running until you run `make stop`. Its data stays.
 
 ## 2. Find your way
 
@@ -75,10 +79,10 @@ When several people or agents build at the same time, they follow the [team rule
 
 ## 3. Make a change
 
-1. Make a branch: `git switch -c my-change`.
-2. Write a test that fails, then the code that makes it pass. Tests stand next to the code they test. Those of the browser are in `web/e2e/`.
-3. Keep it small, and leave out what the change doesn't need.
-4. If you add a request to the server, describe it in `api/openapi.yaml` and run `make generate`. Never edit the generated files.
+1. From the latest `main`, run `git switch -c my-change`.
+2. For code, write a test that fails, then the code that makes it pass. Tests stand next to the code they test. Those of the browser are in `web/e2e/`. For a guide, read [how guides are written](docs/guides/README.md).
+3. Keep it small, and leave out what the change doesn't need. The page shows your edits at once. After a change in Go, press Ctrl+C and run `make dev` again.
+4. If you add a request to the server, describe it in `api/openapi.yaml`. After that, or if a check says "Generated files are out of date", run `make generate`. Never edit the generated files.
 5. If people see it, look at it in a browser: wide, narrow, and with only the keyboard.
 
 A few rules save you a surprise:
@@ -91,46 +95,29 @@ A few rules save you a surprise:
 
 ## 4. Check it
 
-Some tests of the page need a browser. From the project folder, download Chromium once with `(cd web && pnpm exec playwright install --only-shell chromium)`. On Linux, add `--with-deps` after `install` to get the system libraries too.
+If `make dev` is running, open another terminal.
 
-Run the examples you need from the project folder. Each leaves you there.
+| You changed | While you work | Before you finish |
+|---|---|---|
+| The page, such as "Members" | `pnpm --dir web vitest run MembersPage`: seconds, and ends with "passed" | `make check-web`: a few minutes, for style, types, tests and the build |
+| What people do in the browser | `scripts/e2e.sh members` runs `web/e2e/members.spec.ts`: a few minutes, and ends with "passed" | The files that your change touches. GitHub runs the others |
+| Go, such as messages | `make test GO_PACKAGES=./internal/messages`: "ok" and the name of the package | `make check-go`: a few minutes. GitHub runs all Go tests |
+| A guide or another text | The preview of your editor | `make check-links`: a second, and no error |
 
-```bash
-make test GO_PACKAGES=./internal/messages
-```
+`make check-web` and the browser tests download their browsers the first time. If system libraries are missing on Linux, run `pnpm --dir web playwright install --with-deps --only-shell chromium webkit`.
 
-```bash
-(cd web && pnpm vitest run)
-```
+At the end, `make fmt` puts the code in the standard style. `make check` runs almost everything and ends with "Every check passed." That takes a while, and you can leave it out: GitHub runs [the same parts](docs/how-we-work.md#what-github-checks) for every pull request, and skips those that your change can't affect. It tests only Chromium, and `make check` tests WebKit too.
 
-```bash
-scripts/e2e.sh members
-```
-
-The last example runs `web/e2e/members.spec.ts`. At the end, `make fmt` puts the code in the standard style, and `make check` runs almost everything. That takes a while, and you can leave it out: GitHub runs the same parts for every pull request, side by side, and skips those that your change can't affect. It tests only Chromium, and `make check` tests WebKit too.
-
-These are all the commands:
-
-| Command | What it does |
+| Other commands | What they do |
 |---|---|
-| `make dev` | Starts the database, the server and the page |
-| `make build` | Builds `bin/server`: one program with the server and the page |
-| `make start` | Builds that program and starts it with the local database, to try what people really get |
-| `make stop` | Stops the database and keeps its data |
-| `make check` | Checks links, Go code, generated files and the page. Stops at the first problem. It downloads Chromium and WebKit the first time and runs some tests in both |
-| `make check-links` | Finds links to files and headings of this project that don't exist, also in comments. It takes a second |
-| `make check-builds` | Builds the finished server and the runner for every system that they are offered for |
-| `make check-image` | Builds the Docker image, starts it beside anything that runs already, and removes it again. It needs Docker, so `make check` leaves it out |
-| `make check-descriptions` | Tests the rules for the texts of issues and pull requests. `node scripts/check-description.mjs` checks one text, and [AGENTS.md](AGENTS.md#hand-it-in) shows how |
-| `make test` | Runs every Go test |
-| `(cd web && pnpm vitest run)` | Runs the tests of the page |
-| `make e2e` | Tests the whole product in a real browser: two people talk while one loses the connection. It uses the same browsers as `make check` |
-| `make fmt` | Puts Go code and the page in the standard style |
-| `make desktop-check` | Run this on a Mac with [Rust](docs/desktop.md#build-and-check-it) if you change the desktop app. Neither the pull request checks nor `make check` test it |
-| `make generate` | Updates the code made from the API description |
-| `scripts/db.sh reset` | Deletes the local data and starts again, after asking you |
+| `make build`, `make start` | Build `bin/server`, one program with the server and the page. The second also starts it, to try what people really get |
+| `make test`, `make e2e` | Run every Go test, or every browser test |
+| `make check-builds` | Builds the server and the runner for every system |
+| `make check-image` | Tests the Docker image. Not in `make check` |
+| `make check-descriptions` | Tests the rules for the texts of issues and pull requests. [AGENTS.md](AGENTS.md#hand-it-in) shows how to check one text |
+| `make desktop-check` | Checks the [desktop app](docs/desktop.md#build-and-check-it), on a Mac with Rust. Not in `make check` |
 
-To try a large workspace, run `make dev` and create a workspace where you're the only member. The script fills your newest workspace with invented data. In another terminal in the project folder, replace `ana@example.com` with your account's email.
+To try a large workspace, run `make dev` and create a workspace where you're the only member. The script fills your newest workspace with invented data. In another terminal, replace `ana@example.com` with your account's email.
 
 ```bash
 DATABASE_URL="postgres://workbench@127.0.0.1:$(scripts/ports.sh database)/workbench_dev?sslmode=disable"

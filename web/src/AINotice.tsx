@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router";
+import { loadProblem } from "./NotLoaded";
 import { useNewMonth } from "./useCalendar";
 import "./AIHelpPage.css";
 import { monthName } from "./AIUse";
@@ -53,6 +54,7 @@ export function AINotice(props: Props) {
   }
   return (
     <div ref={place} className="ai-notice" tabIndex={-1} aria-live="polite">
+      {loadProblem("AI help warnings", notice, reload)}
       {show && (
         <div className="ai-notice-text">
           <Note>

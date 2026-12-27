@@ -6,6 +6,8 @@ import { describeBreak } from "./breaking";
 import { HelpBeside } from "./CopyDetails";
 import { focusOnClick } from "./clickFocus";
 import { Button, Note, ProblemHelp } from "./design";
+import { insideApp } from "./desktopApp";
+import { messagePlace } from "./outbox";
 import { remembered } from "./remembered";
 import { SafetyNet, UnsentContext } from "./SafetyNet";
 import "./pageStyles"; // before styles.css
@@ -42,8 +44,8 @@ function StorageWarning() {
   return (
     <div role="alert" className="storage-warning">
       <Note kind="warning">
-        This browser couldn't save a change. Drafts and settings may be lost
-        when you reload or close this tab.{" "}
+        This {insideApp() ? "app" : "browser"} couldn't save a change. Drafts
+        and settings may be lost when you reload or close this {messagePlace()}.{" "}
         <Button onClick={() => close(true)}>Dismiss</Button>
       </Note>
     </div>

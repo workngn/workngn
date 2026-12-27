@@ -28,7 +28,12 @@ test("the phone first, and then the computer that slept", async ({ open }) => {
   // The closed menu says the number of the inbox, not how many channels are new.
   const menu = phone.page.getByRole("button", { name: /^Menu/ });
   await expect(menu).toHaveAccessibleName("Menu 60 waiting for you");
-  // The end of the channel is in view. What is above it stays new.
+  await expect(phone.message("News 1")).toBeInViewport();
+  await phone.page
+    .getByRole("button", { name: /^Go to newest \(\d+\)$/ })
+    .tap();
+  await expect(phone.page.getByText("Question 60.")).toBeInViewport();
+  // What was skipped stays new.
   await expect(phone.button("Go to new messages")).toBeVisible();
   await openMenu(phone.page);
   await expect(

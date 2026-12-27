@@ -17,11 +17,15 @@ export type Nameable = {
   agents?: AgentsToAsk | undefined;
   /** All agents of the workspace, if none of them answers in this channel. */
   silent?: Somebody[];
+  agentProblem?: boolean;
   /** Who can read the place. Only for somebody who is new and can't know it yet. */
   readers?: string;
 };
 /** Whom people can name in a channel or conversation. Missing if the server doesn't answer. */
-export type WhoToName = (channelId: string) => Promise<Nameable | undefined>;
+export type WhoToName = (
+  channelId: string,
+  previous?: Nameable,
+) => Promise<Nameable | undefined>;
 export const WhoToNameContext = createContext<{
   whoToName: WhoToName;
   reach?: ReturnType<typeof channelReach>;
@@ -41,10 +45,10 @@ type Options = {
 
 /** Offers only people who can see the place, because the server tells nobody else. */
 export function createWhoToName(options: Options): WhoToName {
-  return async (channelId) => {
+  return async (channelId, previous) => {
     const channel = options.channels.find(({ id }) => id === channelId);
     const open = channel !== undefined && !channel.private;
-    const [all, inside, agents, every] = await Promise.all([
+    const [all, inside, answer, every] = await Promise.all([
       options.members(),
       open ? undefined : options.inside(channelId),
       channel ? options.agents?.(channelId) : none, // no answers in a conversation
@@ -63,6 +67,8 @@ export function createWhoToName(options: Options): WhoToName {
       else people.push(person);
     }
     const offered = personChoices(people);
+    const missing = Boolean(channel && options.agents && !answer);
+    const agents = missing ? previous?.agents : answer;
     const askable = agents?.agents ?? [];
     const agentNote = agentNotes(askable);
     for (const agent of askable) {
@@ -83,15 +89,19 @@ export function createWhoToName(options: Options): WhoToName {
         everyone: true,
         note: `everyone in #${channel.name}`,
       });
+    const needsList = agents && askable.length === 0;
     const silent =
-      agents && askable.length === 0 && every?.ok
+      needsList && every?.ok
         ? every.agents.filter(({ archived }) => !archived)
-        : [];
+        : needsList && every?.ok === false
+          ? (previous?.silent ?? [])
+          : [];
     return {
       offered,
       outside,
       agents,
       silent,
+      agentProblem: missing || Boolean(needsList && every?.ok === false),
       ...(newHere && { readers: readersOf(channel) }),
     };
   };
@@ -151,7 +161,7 @@ export function personNotes(people: Person[]) {
       notes.set(person.id, note);
     }
   }
-  return (person: Person) => notes.get(person.id);
+  return (person: Pick<Person, "id">) => notes.get(person.id);
 }
 
 export function personChoices(people: Person[]): Choosable[] {

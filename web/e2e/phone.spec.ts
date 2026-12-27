@@ -240,6 +240,9 @@ test("Back closes what lies over the page on a phone, and then leaves the page",
   await jump.getByRole("combobox").fill("Inbox");
   await page.goBack();
   await expect(jump).toHaveCount(0);
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await expect(jumpTo).toBeFocused();
+  await page.goBack();
   await isClosed();
   await expect(heading("My work")).toBeVisible();
   await openMenu(page);

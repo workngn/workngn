@@ -12,7 +12,7 @@ import { localFormat } from "./localTime";
 import { Byline, focusAtEnd, HiddenName, rowClass } from "./MessageRow";
 import type { History, Message } from "./messages";
 import { Loading } from "./NotLoaded";
-import type { Outbox, Outgoing } from "./outbox";
+import { messagePlace, type Outbox, type Outgoing } from "./outbox";
 import { unreachable } from "./replies";
 import { useLocalDay } from "./useCalendar";
 
@@ -149,7 +149,11 @@ export function MessageList(props: Props) {
             )}
             <div className="quiet">
               {entry.text && (
-                <FormattedText text={entry.text} mentions={entry.mentions} />
+                <FormattedText
+                  text={entry.text}
+                  me={props.me}
+                  mentions={entry.mentions}
+                />
               )}
               <FilesOf files={savedOf(entry)} />
             </div>
@@ -157,10 +161,10 @@ export function MessageList(props: Props) {
               <div className="unsent">
                 <Note kind="problem">
                   {entry.problem === unreachable
-                    ? "No reply from the server. Your message may have been sent. Try again in this tab. Workngn won't post it twice."
+                    ? `No reply from the server. Your message may have been sent. Try again in this ${messagePlace()}. Workngn won't post it twice.`
                     : entry.waits
                       ? entry.problem
-                      : `Not sent. ${entry.problem} It's only in this tab.`}
+                      : `Not sent. ${entry.problem} It's only in this ${messagePlace()}.`}
                 </Note>
                 <Button
                   ref={backToWriter}

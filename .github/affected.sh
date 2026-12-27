@@ -21,11 +21,11 @@ while read -r file; do
 	checked) checked=true ;;
 	LICENSE) image=true later=true ;; # both contain it
 	docs/guides/install.md | docs/guides/settings.md | docs/guides/backup.md) go=true web=true ;; # tests in deploy read their commands
-	docs/own-server.md) go=true ;; # the same tests
+	docs/own-server.md | CONTRIBUTING.md) go=true ;; # deploy checks the commands
 	docs/guides/export.md) go=true web=true ;; # a test of internal/export reads it too
 	docs/guides/* | docs/architecture.md) web=true ;; # tests of the page read them
 	docs/settings.md) go=true ;; # a test of internal/config reads it
-	docs/* | README.md | CONTRIBUTING.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
+	docs/* | README.md | SECURITY.md | CODE_OF_CONDUCT.md | GOVERNANCE.md | TRADEMARKS.md) ;;
 	.github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/dependabot.yml | .github/CODEOWNERS) ;;
 	.github/workflows/desktop.yml | .github/workflows/codeql.yml) ;;
 	.github/workflows/runner-linux.yml | scripts/try-runner-linux.mjs) ;; # it starts by hand

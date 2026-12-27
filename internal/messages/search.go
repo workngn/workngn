@@ -92,16 +92,6 @@ func (s Search) spellings() []string {
 	if strings.Contains(s.Words, "ı") {
 		forms = append(forms, strings.ReplaceAll(s.Words, "ı", "i"))
 	}
-	// A number in the text may itself have been typed with wide digits.
-	wide := strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' {
-			return r + ('０' - '0')
-		}
-		return r
-	}, s.Words)
-	if wide != s.Words && wide != s.original {
-		forms = append(forms, wide)
-	}
 	return forms
 }
 

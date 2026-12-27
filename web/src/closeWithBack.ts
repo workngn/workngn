@@ -37,14 +37,23 @@ export function watchBack() {
     );
 
   window.addEventListener("popstate", () => {
-    if (onStep()) return;
+    // Forward can land on the step of a window or picture that is already closed.
+    // Its contents aren't saved, so Back should still lead to the previous page.
+    if (onStep() || history.state?.largePicture) {
+      history.back();
+      return;
+    }
     if (goingBack) {
       goingBack = false;
       if (open.size > 0) addStep(); // opened again meanwhile
       return;
     }
-    // The newest first, so that the focus ends on what opened the first one.
-    for (const close of [...open].reverse()) close();
+    // Keep one step for the menu underneath, just as after Escape.
+    const close = [...open].at(-1);
+    if (!close) return;
+    open.delete(close);
+    if (open.size) addStep();
+    close();
   });
 }
 

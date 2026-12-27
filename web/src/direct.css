@@ -12,6 +12,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.direct-shared {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .stack .w-people {
   width: 100%;
   max-width: 34rem;

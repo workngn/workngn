@@ -20,7 +20,7 @@ import {
 import { checkMessage } from "./excess";
 import { sendOnEnter } from "./MessageRow";
 import { toldBy, toStored } from "./naming";
-import type { Outbox, Place } from "./outbox";
+import { messagePlace, type Outbox, type Place } from "./outbox";
 import { hint } from "./shortcuts";
 import type { Upload } from "./uploads";
 import { useNaming } from "./useNaming";
@@ -242,7 +242,11 @@ export function WriteBox(props: Props) {
       {naming.line}
       {naming.projectChoice}
       {naming.question(() => send(true))}
-      {found && <p className="told quiet">This draft is only in this tab.</p>}
+      {found && (
+        <p className="told quiet">
+          This draft is only in this {messagePlace()}.
+        </p>
+      )}
       {alsoLabel && (
         <label className="also">
           <input

@@ -280,6 +280,7 @@ var selectAwaiting = strings.Replace(selectForLists, "\n\tFROM tickets AS t\n", 
 			WHEN c.id IS NULL THEN 'computer'
 			WHEN c.id <> r.yes_computer_id THEN 'moved'
 			WHEN NOT EXISTS (SELECT FROM approved_folders AS f WHERE f.computer_id = c.id AND f.project_id = t.project_id AND f.removed_at IS NULL) THEN 'folder'
+			WHEN EXISTS (SELECT FROM computer_coding_tools AS tool WHERE tool.computer_id = c.id AND tool.tool = r.tool AND tool.state = 'missing') THEN 'missing-' || r.tool
 			WHEN c.paused_until > now() THEN 'day-limit'
 			ELSE 'turn' END ELSE '' END,
 		coalesce(c.id::text, ''), r.reason, r.detail,

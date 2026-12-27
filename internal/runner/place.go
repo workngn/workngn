@@ -48,7 +48,7 @@ func (r *Runner) look(path string) (place, error) {
 	if real, err = spelling(real); err != nil {
 		return place{}, errors.New("can't open this folder. Check the path and whether you can read it")
 	}
-	if visible.Text(real) != real {
+	if visible.FileName(real) != real {
 		return place{}, errors.New("the path has characters that can't be shown here, so you couldn't check it. Rename the folder first")
 	}
 	if err := r.tooMuch(real); err != nil {

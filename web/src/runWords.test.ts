@@ -610,3 +610,36 @@ test("a missing folder tells the starter who can approve it again", () => {
     "The computer's owner can check the project's folder and approve it again. Then retry.",
   );
 });
+
+test("a missing run tool tells the owner what to do and others whose computer it is", () => {
+  const online = { ...agent, computerId: "c", status: "online" } as Agent;
+  const computers = [
+    {
+      id: "c",
+      tools: {
+        git: "ready",
+        checkedAt: run.createdAt,
+        tools: [
+          { tool: "claude", state: "missing", version: "" },
+          { tool: "codex", state: "ready", version: "1" },
+        ],
+      },
+    },
+  ] as Computer[];
+  expect(runWords(run, online, "PAY-1", "bo", computers)).toBe(
+    "We didn't find Claude Code on your computer Laptop. It starts by itself when Claude Code is ready.",
+  );
+  expect(runWords(run, online, "PAY-1", "p", computers)).toBe(
+    "We didn't find Claude Code on Bo's computer Laptop. It starts by itself when Claude Code is ready.",
+  );
+  expect(waitsBecause(run, online, computers)).toBe(
+    "because Claude Code is missing on Laptop",
+  );
+  const queued = { ...run, tool: "codex" } as Run;
+  expect(waitsBecause(queued, online, computers)).toBe(
+    "for its turn on Laptop",
+  );
+  expect(runWords(queued, online, "PAY-1", "bo", computers)).toBe(
+    "It waits for its turn on Laptop. Agents there work one after another, and what was started first comes first.",
+  );
+});

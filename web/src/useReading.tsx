@@ -14,6 +14,7 @@ import { hint } from "./shortcuts";
 import {
   findPlace,
   firstNew,
+  isNew,
   readUpTo,
   type Unread,
   type UnreadPlace,
@@ -21,6 +22,7 @@ import {
 import { isAtEnd } from "./useScrolling";
 
 const grace = 1000; // milliseconds in which a list that just opened may still jump
+const mostToOpen = 500; // messages that a channel loads by itself to reach the first new one
 
 type Options = {
   unread: Unread;
@@ -86,7 +88,8 @@ export function useReading(options: Options) {
       const early =
         paging.current || performance.now() - shownAt.current < grace;
       const canJump = early && !options.linked && isAtEnd(box);
-      if (first?.missing && place.threadId && canJump && !problem) {
+      const tooMany = !place.threadId && history.messages.length >= mostToOpen;
+      if (first?.missing && canJump && !problem && !tooMany) {
         paging.current = true;
         if (!loading) options.loadEarlier();
         return;
@@ -235,6 +238,16 @@ export function useReading(options: Options) {
     focusOn(rows?.[rows.length - 1]);
   }
 
+  // The unread mark and messages arrive separately. Never give a partial total.
+  const here = far && findPlace(places, place);
+  const count =
+    here &&
+    history &&
+    !options.hasGap() &&
+    !firstNew(history, here, me).missing &&
+    history.messages.some(({ number }) => number === here.newest)
+      ? history.messages.filter(isNew(here, me)).filter(isWritten).length
+      : undefined;
   const bar = (away || far) && (
     <div className="new-bar">
       <Buttons>
@@ -243,7 +256,11 @@ export function useReading(options: Options) {
             Go to new messages
           </Button>
         )}
-        {far && <Button onClick={goToLatest}>Go to newest</Button>}
+        {far && (
+          <Button onClick={goToLatest}>
+            {count ? `Go to newest (${count})` : "Go to newest"}
+          </Button>
+        )}
         {away && (
           <Button
             {...(!place.threadId && hint("read", "Mark channel as read"))}
@@ -262,6 +279,10 @@ export function useReading(options: Options) {
   const marks = `${newFrom} ${away} ${far}`; // for StillView
   return { list, newFrom, bar, marks, newInThreads };
 }
+
+/** Not a line that the product wrote itself, such as "Bo joined". */
+const isWritten = ({ notice, answer }: History["messages"][number]) =>
+  !notice || answer !== undefined;
 
 /**
  * Whether more than a whole screen is below. Closer to the end nobody needs a button for the way,

@@ -33,7 +33,7 @@ import {
 } from "./design";
 import type { Live } from "./live";
 import { runModelWords } from "./models";
-import { CantShow, Loading } from "./NotLoaded";
+import { CantShow, Loading, loadProblem } from "./NotLoaded";
 import { answeredWords, lookOf } from "./questions";
 import { ReadChanges } from "./ReadChanges";
 import { RunCalls } from "./RunCalls";
@@ -45,6 +45,7 @@ import { runnerName } from "./runnerName";
 import {
   canWake,
   leftBehind,
+  missingTool,
   oldRunWords,
   placeOfComments,
   placeOfWork,
@@ -90,10 +91,7 @@ export const useAgents = (api: Agents, live: Live): Agent[] =>
   useAgentList(api, live).agents;
 
 /** The same, with the agent that this person wants suggested first. */
-export function useAgentList(
-  api: Agents,
-  live: Live,
-): { agents: Agent[]; defaultId?: string } {
+export function useAgentList(api: Agents, live: Live) {
   const [result, , reload] = useAnswer<AgentList>(api.list, isProblem);
   useEffect(
     () =>
@@ -107,11 +105,19 @@ export function useAgentList(
       }),
     [live, reload],
   );
-  return result?.ok ? result : { agents: [] };
+  return {
+    agents: result?.ok ? result.agents : [],
+    defaultId: result?.ok ? result.defaultId : undefined,
+    agentProblem: loadProblem("The agents", result, reload),
+  };
 }
 
 /** The computers of the workspace, kept up to date. They say whether agents can work there yet. */
 export function useComputers(api: Pick<Computers, "list">, live: Live) {
+  return useComputerList(api, live).computers;
+}
+
+export function useComputerList(api: Pick<Computers, "list">, live: Live) {
   const [result, , reload] = useAnswer<ComputerList>(api.list, isProblem);
   useEffect(
     () =>
@@ -120,7 +126,10 @@ export function useComputers(api: Pick<Computers, "list">, live: Live) {
       }),
     [live, reload],
   );
-  return result?.ok ? result.computers : [];
+  return {
+    computers: result?.ok ? result.computers : [],
+    computerProblem: loadProblem("The computers", result, reload),
+  };
 }
 
 type Props = {
@@ -269,6 +278,10 @@ export function TicketRuns(props: Props) {
               run.state === "waiting" &&
               (run.computerChanged || run.textChanged || run.commentsGone);
             const wake = !readOnly && canWake(run, agent, accountId, computers);
+            const install =
+              !readOnly &&
+              agent?.ownerId === accountId &&
+              missingTool(run, agent, computers);
             const look = ticketLook(
               run,
               lastContact !== undefined,
@@ -337,7 +350,12 @@ export function TicketRuns(props: Props) {
                         {wake && (
                           <>
                             {" "}
-                            <code>{`${runnerName(computers.find((one) => one.id === agent?.computerId))} run`}</code>{" "}
+                            <code>{`${runnerName(computers.find((one) => one.id === agent?.computerId))} run`}</code>
+                          </>
+                        )}
+                        {(wake || install) && (
+                          <>
+                            {" "}
                             <Link to={`${base}/computers`}>See Computers</Link>
                           </>
                         )}

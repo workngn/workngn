@@ -11,9 +11,10 @@ import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
 import { OnlyOwners } from "./OnlyOwners";
 import { formSave } from "./SaveFeedback";
+import { useChosen } from "./useChosen";
 import "./AIHelpPage.css";
 import { AgentUseSection } from "./AgentUse";
-import { KindSection, useChosen, WhatIsSent } from "./AIKinds";
+import { KindSection, WhatIsSent } from "./AIKinds";
 import { PrivateForMembers, PrivateSection } from "./AIPrivate";
 import { UseSection, useLimit } from "./AIUse";
 import {
@@ -117,7 +118,7 @@ function Services({ api, live }: { api: AI; live: Live }) {
   const [connected, setConnected] = useState(""); // the ID of the newest one
   const [message, setMessage] = useState("");
   const services = result?.ok ? result.services : [];
-  const limit = useLimit(api, live);
+  const { limit, limitProblem } = useLimit(api, live);
   const [summaries] = useChosen(api, "summaries", live);
   const [drafts] = useChosen(api, "drafts", live);
   /** The kinds of help that end with a service. */
@@ -220,6 +221,7 @@ function Services({ api, live }: { api: AI; live: Live }) {
           )}
           {usable && connecting && (
             <Card soft>
+              {limitProblem}
               <ConnectForm
                 connected={services.map((service) => service.company)}
                 limit={limit}

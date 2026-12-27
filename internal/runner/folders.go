@@ -22,6 +22,27 @@ import (
 
 const folderLimit = 100
 
+// folderLabel keeps the local path intact. The server accepts only visible.Text
+// in a folder name, so spell out symbols it would refuse, such as emoji.
+func folderLabel(path string) string {
+	name := filepath.Base(path)
+	if visible.Text(name) == name {
+		return name
+	}
+	var label strings.Builder
+	for _, r := range name {
+		if r != ' ' && visible.Text(string(r)) == "" {
+			fmt.Fprintf(&label, "[%U]", r)
+		} else {
+			label.WriteRune(r)
+		}
+	}
+	if letters := []rune(label.String()); len(letters) > 255 {
+		return string(letters[:254]) + "…"
+	}
+	return label.String()
+}
+
 // approval is one yes of the person.
 type approval struct {
 	ID        string `json:"id"` // new for each yes, so taking one back never hits a later one
@@ -74,7 +95,7 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 	}
 	r.say("\nAgents on this computer may then work on %s in a copy of this folder.\n"+
 		"The project's own scripts and programs can run on this computer, with your rights. They can do everything that you can do on it.\n%s\n"+projectRisk+"\n"+
-		"People who can see the project also see the folder's name, %s, but not where it is.\n", yes.Prefix, whoElse(project.People), quoted(filepath.Base(folder.Path)))
+		"People who can see the project also see the folder's name, %s, but not where it is.\n", yes.Prefix, whoElse(project.People), quoted(folderLabel(folder.Path)))
 	var allowed bool
 	if r.app != nil {
 		people := []string{} // never null
@@ -83,7 +104,7 @@ func (r *Runner) Allow(ctx context.Context, prefix, path string) error {
 		}
 		allowed = r.askApp(ctx, "folderQuestion", fields{
 			"server": computer.Server, "prefix": yes.Prefix, "project": yes.Project, "workspace": visible.Text(project.WorkspaceName),
-			"folder": folder.Path, "instead": instead, "people": people, "name": filepath.Base(folder.Path),
+			"folder": folder.Path, "instead": instead, "people": people, "name": folderLabel(folder.Path),
 		})
 	} else {
 		w := openWindow(r.in, r.out)
@@ -371,7 +392,7 @@ func (s server) choices(ctx context.Context) ([]api.RunnerChoice, error) {
 func (s server) saveFolders(ctx context.Context, list []approval) (removed []string, err error) {
 	body := api.RunnerFolderList{Folders: []api.RunnerFolder{}}
 	for _, one := range list {
-		body.Folders = append(body.Folders, api.RunnerFolder{ApprovalId: one.ID, ProjectId: one.ProjectID, Name: filepath.Base(one.Folder.Path), Answers: one.Rules.allowAnswers()})
+		body.Folders = append(body.Folders, api.RunnerFolder{ApprovalId: one.ID, ProjectId: one.ProjectID, Name: folderLabel(one.Folder.Path), Answers: one.Rules.allowAnswers()})
 	}
 	var reply api.RemovedFolders
 	err = s.ask(ctx, "PUT", "/api/v1/runner/folders", body, 200, &reply)
