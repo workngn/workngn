@@ -39,7 +39,8 @@ func TerminalProblem(err error) string {
 	case errors.Is(err, syscall.ENOSPC):
 		return "The disk of this computer is full. Free some space and try again."
 	case errors.As(err, &path) && !inSettings(path.Path):
-		return fmt.Sprintf("The runner can't use \"%s\". Check that you can read and write there.", visible.Text(path.Path))
+		name := strings.ReplaceAll(visible.FileName(path.Path), "'", `'\''`)
+		return fmt.Sprintf("The runner can't use '%s'. Check that you can read and write there.", name)
 	case errors.As(err, &path) || errors.As(err, &link):
 		return "The runner can't use its settings folder. Check that you can read and write there."
 	case errors.As(err, &syntax) || errors.As(err, &value):

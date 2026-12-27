@@ -11,6 +11,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -99,12 +100,12 @@ func folderOf(home, session string) string {
 	if !filepath.IsAbs(home) || !sessionID.MatchString(session) {
 		return ""
 	}
-	found, _ := filepath.Glob(filepath.Join(home, "*", "sessions", "*", "*", "*", "rollout-*-"+session+".jsonl"))
+	// Only the layout below home is a pattern.
+	found, _ := fs.Glob(os.DirFS(home), "*/sessions/*/*/*/rollout-*-"+session+".jsonl")
 	if len(found) != 1 {
 		return ""
 	}
-	name, _ := filepath.Rel(home, found[0])
-	first, _, _ := strings.Cut(name, string(filepath.Separator))
+	first, _, _ := strings.Cut(found[0], "/")
 	return filepath.Join(home, first)
 }
 
