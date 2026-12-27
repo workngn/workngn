@@ -200,6 +200,7 @@ func TestPullRequestsSpareTheMacs(t *testing.T) {
 		"desktop/src/windows.rs":                       "go web app windows",
 		"desktop/installer.sh":                         "go mac",
 		"desktop/eject.sh":                             "go mac",
+		"internal/runner/keychain/keychain_test.go":    "go mac",
 		".github/workflows/desktop-mac.yml":            "go mac",
 		".github/workflows/desktop-linux.yml":          "go app",
 		"desktop/sign.sh\ndesktop/src/main.rs":         "go web app mac",
