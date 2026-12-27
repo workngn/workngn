@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -22,11 +23,12 @@ type window struct {
 	out      io.Writer
 	terminal *os.File // nil for other input. Then the rest is needed
 
-	mu     sync.Mutex
-	line   []byte // what was typed since the last Enter
-	early  bool   // a part of the line is older than the question
-	asking bool
-	ended  bool // input ended before Enter
+	mu         sync.Mutex
+	line       []byte // what was typed since the last Enter
+	early      bool   // a part of the line is older than the question
+	asking     bool
+	ended      bool // no more answers possible
+	redirected bool
 
 	answers chan string // closed when the input ends
 }
@@ -35,12 +37,27 @@ const longest = 1024 // characters in one line. A terminal on a Mac takes no mor
 
 func openWindow(in io.Reader, out io.Writer) *window {
 	w := &window{in: in, out: out, answers: make(chan string, 1)}
+	// A program may exchange questions and answers over two live pipes.
+	// Never ask someone at a keyboard to answer a question they can't see.
+	if file, ok := out.(*os.File); ok && columns(file) == 0 && !(pipe(in) && pipe(out)) {
+		w.redirected = true
+		return w
+	}
 	if file, ok := in.(*os.File); ok && forgetTyped(file) {
 		w.terminal = file
 	} else {
 		go w.read()
 	}
 	return w
+}
+
+func pipe(stream any) bool {
+	file, ok := stream.(*os.File)
+	if !ok {
+		return false
+	}
+	info, err := file.Stat()
+	return err == nil && info.Mode()&(os.ModeNamedPipe|os.ModeSocket) != 0
 }
 
 func (w *window) read() {
@@ -88,6 +105,18 @@ func (w *window) isYes(ctx context.Context, question string) bool {
 
 // answer asks in the same way, and returns the line. It returns false if the input or ctx ended.
 func (w *window) answer(ctx context.Context, question, prompt string) (string, bool) {
+	if w.redirected {
+		w.ended = true
+		fmt.Fprintln(w.out, "Can't ask here. The output isn't a terminal.")
+		return "", false
+	}
+	if cols := screenWidth(w.out); cols > 0 {
+		var used int
+		question, used = onScreen(question, cols)
+		if strings.HasPrefix(prompt, " ") && used+len(prompt) > cols {
+			prompt = "\n" + prompt[1:]
+		}
+	}
 	fmt.Fprint(w.out, question)
 	time.Sleep(settle)
 	answers := w.answers
@@ -108,15 +137,21 @@ func (w *window) answer(ctx context.Context, question, prompt string) (string, b
 	fmt.Fprint(w.out, prompt)
 	select {
 	case <-ctx.Done():
-		return "", false
 	case answer, ok := <-answers:
-		w.ended = !ok
-		return answer, ok
+		if ctx.Err() == nil {
+			w.ended = !ok
+			return answer, ok
+		}
 	}
+	fmt.Fprintln(w.out, "\nInterrupted. The answer is no.")
+	return "", false
 }
 
 // cancelled distinguishes a missing answer from a deliberate no.
 func (w *window) cancelled(err error) error {
+	if w.redirected {
+		return fmt.Errorf("output is redirected, so %w. Run the command again in a terminal", err)
+	}
 	if w.ended {
 		return fmt.Errorf("input ended before Enter, so %w. Run the command again and answer in the terminal", err)
 	}
@@ -132,11 +167,12 @@ func readLine(terminal *os.File) (string, bool) {
 }
 
 // quoted shows a name from someone else. The quotes show where it ends, so whatever it says can't
-// look like something that we say. It is short enough to stay on its line.
+// look like something that we say. It is short enough to stay on its line. A longer one keeps its
+// beginning and its end, because names often differ only there.
 func quoted(name string) string {
 	runes := []rune(visible.Text(name))
 	if len(runes) > 30 {
-		runes = append(runes[:29:29], '…')
+		runes = slices.Concat(runes[:18], []rune("…"), runes[len(runes)-11:])
 	}
 	return fmt.Sprintf("%q", string(runes))
 }

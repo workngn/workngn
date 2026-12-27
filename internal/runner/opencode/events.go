@@ -126,8 +126,10 @@ func (t *translator) update(u update) (events []tool.Event, strange string) {
 			delete(t.inputs, u.ID)
 		}
 		return append(events, more...), strange
+	case "agent_thought_chunk", "session_info_update", "usage_update", "config_option_update", "current_mode_update", "plan", "user_message_chunk":
+		return nil, ""
 	}
-	return nil, "" // thoughts, titles, the use of tokens, and what doesn't do anything
+	return []tool.Event{tool.OpenCode.UnknownEvent()}, ""
 }
 
 func (t *translator) tool(u update, name string) (events []tool.Event, strange string) {

@@ -40,6 +40,15 @@ func (n Name) Title() string {
 	return "The coding tool"
 }
 
+// UnknownEvent leaves the payload out of the log. Even the event name comes from the program.
+func (n Name) UnknownEvent() Event {
+	return Event{Kind: Note, Text: n.Title() + " sent something new that Workngn doesn't know. It isn't shown here."}
+}
+
+func (n Name) MissingModel(model string) string {
+	return n.Title() + " couldn't use " + Short(model) + ". Whoever starts the run can choose another model on the ticket."
+}
+
 // Tool is one coding tool. Each can start, show what it does, stop, and go on with a session. A program
 // that can't do one of these isn't offered at all. Only what is in Can may be missing.
 type Tool interface {
@@ -122,6 +131,7 @@ type Job struct {
 
 	Copy   string   // the project's copy, where the agent works. Its .git stays closed
 	Temp   string   // an empty folder for the agent, outside the copy
+	Short  string   // a second one with a short path, or "". The tool's package makes it, and Launch removes it
 	Skills string   // a folder with the accepted skills, or empty. The agent can read it, and never change it
 	Closed []string // what the agent must not open, even if something else here would allow it
 

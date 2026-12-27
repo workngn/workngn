@@ -12,6 +12,7 @@ import {
   chooseFiles,
   DropPlace,
   fieldFeedback,
+  fileKind,
   Note,
   WaitingFile,
   WaitingFiles,
@@ -67,16 +68,34 @@ export function WriteBox(props: Props) {
   useEffect(() => {
     if (atOnce) box.current?.focus();
   }, []);
-  const [problem, setProblem] = useState("");
+  const [warning, setProblem] = useState<string | { fileKey: string }>("");
   const problemId = useId();
   const { uploads } = outbox; // missing if this server doesn't keep files
   const waiting = () => uploads?.waiting(place) ?? noFiles;
-  const files = useSyncExternalStore(
+  const chosen = useSyncExternalStore(
     uploads?.subscribe ?? never,
     waiting,
     waiting,
   );
+  // Once uploaded, show and announce the name and kind that readers will get.
+  const files = chosen.map((one) =>
+    one.saved
+      ? {
+          ...one,
+          name: one.saved.name,
+          preview:
+            fileKind(one.saved.type) === "picture" ? one.preview : undefined,
+        }
+      : one,
+  );
   const uploading = files.some(({ state }) => state === "uploading");
+  const failed = files.find(({ state }) => state === "failed");
+  const problem =
+    typeof warning === "string"
+      ? warning
+      : failed?.key === warning.fileKey
+        ? `Nothing was sent. "${failed.name}" isn't uploaded. ${failed.file ? "Try it again, or remove it." : "Remove it, and add it again."}`
+        : "";
   useEffect(() => {
     if (!uploading && problem === uploadWarning) setProblem("");
   }, [uploading, problem]);
@@ -107,14 +126,11 @@ export function WriteBox(props: Props) {
     send(false);
   }
   function send(asked: boolean) {
-    const { text: typed, names } = naming.written();
+    const { text: typed, names } = naming.toSend();
     const { text, tooLong } = checkMessage(toStored(typed, names));
     if (!box.current || (!text && files.length === 0)) return;
-    const failed = files.find(({ state }) => state === "failed");
     if (failed) {
-      setProblem(
-        `Nothing was sent. "${failed.name}" isn't uploaded. ${failed.file ? "Try it again, or remove it." : "Remove it, and add it again."}`,
-      );
+      setProblem({ fileKey: failed.key });
       return;
     }
     if (uploading) {
@@ -135,6 +151,11 @@ export function WriteBox(props: Props) {
       setProblem("Nothing was sent. Choose a project first.");
       return;
     }
+    const unknown = () =>
+      setProblem(
+        'Nothing was sent. The page can\'t load whom "@" would tell. Send again if it should go without telling anybody by name.',
+      );
+    if (!asked && naming.mustWait(() => send(false), unknown)) return;
     if (!asked && naming.mustAsk()) return;
     const { people, agents } = toldBy(names);
     outbox.add(

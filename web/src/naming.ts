@@ -12,13 +12,15 @@ export type Chosen = {
   id?: string;
   agent?: true;
   note?: string; // tells two people with the same name apart
+  length?: number; // of the name in the box, if somebody typed it by hand in another way
 };
 /** What is in a box to write in. */
 export type Written = { text: string; names: Chosen[] };
 
 const everyone = "channel";
 const wordStart = /^[\p{L}\p{N}\p{M}]/u;
-const endOf = ({ start, name }: Chosen) => start + 1 + name.length;
+const endOf = ({ start, name, length }: Chosen) =>
+  start + 1 + (length ?? name.length);
 
 /** Remembers a name that was just written into the box, with a space and the cursor after it. */
 export function choose(
@@ -108,7 +110,7 @@ export function toBox(stored: string, people: Somebody[] = []): Written {
 export function toldBy(names: Chosen[], text = "") {
   const people = new Map<string, Somebody & { note?: string }>();
   const agents = new Map<string, Somebody>();
-  for (const { start: _, id, agent, ...one } of names) {
+  for (const { start: _, length: __, id, agent, ...one } of names) {
     if (id && agent) agents.set(id, { id, name: one.name });
     else if (id) people.set(id, { id, ...one });
   }
@@ -130,6 +132,96 @@ export function inCode(text: string): boolean {
 type Nameless = Pick<Somebody, "name">;
 const firstName = ({ name }: Nameless) => name.split(/\s/)[0] ?? name;
 const comparable = (name: string) => name.normalize().toLowerCase();
+
+/** Not inside a word, an email address, a web address or a mention with an ID. */
+const handStart = /(?<![\p{L}\p{N}\p{M}<@/.+%=])@/gu;
+/** "@Bo." and "@Bo's" end the name. "@Bob", "@bo-erik" and "@bo.example" go on. */
+const goesOn = /^(?:[\p{L}\p{N}\p{M}@]|[-./_]+[\p{L}\p{N}\p{M}])/u;
+
+type Offered = Somebody & {
+  everyone?: boolean | undefined;
+  agent?: boolean | undefined;
+};
+
+/** The end of a name that stands at the beginning of a text, or 0. Spelling and capitals may differ. */
+function lengthOf(name: string, text: string): number {
+  const wanted = comparable(name);
+  // An accent can be a sign of its own, so the typed name can be longer than the real one.
+  const most = Math.min(text.length, name.normalize("NFD").length);
+  if (!comparable(text.slice(0, most + 1)).startsWith(wanted)) return 0;
+  for (let length = 1; length <= most; length++)
+    if (
+      comparable(text.slice(0, length)) === wanted &&
+      !goesOn.test(text.slice(length))
+    )
+      return length;
+  return 0;
+}
+
+/** Where an "@" can begin a name that nobody chose from the list. */
+export function startsByHand({ text, names }: Written): number[] {
+  return [...text.matchAll(handStart)]
+    .map(({ index }) => index)
+    .filter((index) => {
+      const before = text.slice(0, index);
+      return (
+        wordStart.test(text.slice(index + 1)) &&
+        !names.some((one) => one.start <= index && index < endOf(one)) &&
+        !/:\/\/\S*$/.test(before) && // inside a web address
+        !inCode(before)
+      );
+    });
+}
+
+/**
+ * Names that somebody typed in full instead of choosing them from the list. They count if only one
+ * is meant. "unclear" are the others, which tell nobody: two have this name, it's the beginning of
+ * a longer one, or it's only a first name.
+ */
+export function typedByHand(
+  { text, names }: Written,
+  offered: Offered[],
+): { names: Chosen[]; unclear: string[] } {
+  const found: Chosen[] = [];
+  const unclear = new Set<string>();
+  for (const index of startsByHand({ text, names })) {
+    const rest = text.slice(index + 1);
+    const whole = offered.map((one) => ({
+      one,
+      length: lengthOf(one.name, rest),
+    }));
+    const length = Math.max(0, ...whole.map((each) => each.length));
+    if (length === 0) {
+      const first = Math.max(
+        0,
+        ...offered.map((one) => lengthOf(firstName(one), rest)),
+      );
+      if (first > 0) unclear.add(rest.slice(0, first));
+      continue;
+    }
+    const [match, another] = whole.filter((each) => each.length === length);
+    const typed = comparable(rest.slice(0, length));
+    const longer = offered.some(({ name }) => {
+      const other = comparable(name);
+      return (
+        other.startsWith(typed) && /^[\s-]/.test(other.slice(typed.length))
+      );
+    });
+    if (!match || another || longer) {
+      unclear.add(rest.slice(0, length));
+      continue;
+    }
+    const { id, name, everyone: all, agent } = match.one;
+    found.push({
+      start: index,
+      name,
+      ...(!all && { id }),
+      ...(agent && { agent: true as const }),
+      ...(length !== name.length && { length }),
+    });
+  }
+  return { names: found, unclear: [...unclear] };
+}
 
 /**
  * People who can't see the place, but whose name somebody typed by hand after "@": all of it, or

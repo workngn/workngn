@@ -71,7 +71,7 @@ Go on with step 4. Both ways keep the data in the same place, so you can change 
 
 | What you see | What to do |
 |---|---|
-| `address already in use` | Another program uses port 8080. Write another one into `.env`, such as `ADDRESS=127.0.0.1:8090`. Without `https`, add `PUBLIC_URL=http://localhost:8090` |
+| `address already in use` or `port is already allocated` | Another program or container uses port 8080. Write another one into `.env`, such as `ADDRESS=127.0.0.1:8090`. Without `https`, add `PUBLIC_URL=http://localhost:8090` |
 | `workngn-server-1 is unhealthy` | Often a wrong setting in `.env`. `docker compose logs server` names it |
 | `No space left on device` | Make space on the disk. If the server was already running, it goes on by itself |
 | `database unavailable` in the log | The database is stopped or restarting. `docker compose logs database` says why |
@@ -157,7 +157,7 @@ To connect a computer from the browser, you need `workngn-runner` on it. On "Con
 go build -o bin/workngn-runner ./cmd/runner
 ```
 
-Use the full path to `bin/workngn-runner` in place of `workngn-runner`. This build can connect your computer but can't start a real coding tool.
+Use the full path to `bin/workngn-runner` in place of `workngn-runner`. This build can connect your computer but never starts a real coding tool.
 
 ## Settings
 
@@ -175,7 +175,9 @@ They go into `.env`, one on each line. Run `docker compose up -d --wait` after a
 
 This also works while the server is stopped. The database then keeps running afterwards, and `docker compose down` stops it. If the file already exists, it stops and never writes over an older backup.
 
-People can go on working meanwhile. The backup takes the database and list of uploads from one moment. It copies the files it can still find. At the end it says "The backup is complete". If it says instead how many uploaded files are missing, keep it too: everything else is in it, but the server couldn't find those files any more. Perhaps an older backup has them. If it says neither, the backup is unfinished. Don't use it to restore.
+People can go on working meanwhile. The backup shows one moment: when it began. What people write or upload later comes into the next one. Only an upgrade has to wait until the backup is done.
+
+At the end it says "The backup is complete". If it says instead how many uploaded files are missing, keep it too: everything else is in it, but the server couldn't find those files any more. Perhaps an older backup has them. Files that people deleted while the backup was made are counted on a line of their own, and that's no fault. If it says neither, the backup is unfinished. Don't use it to restore.
 
 - **Keep it somewhere else,** not only on this computer.
 - **Protect it.** It isn't encrypted, and private conversations are in it too.
@@ -184,6 +186,35 @@ People can go on working meanwhile. The backup takes the database and list of up
 - **A deleted account stays in older backups too,** with its name, email address and password hash. Restoring one brings the account back.
 - **Your settings in `.env` aren't in it.** Keep a copy of that file too.
 - **Try it once.** Restore a backup on another computer before you need one.
+
+### Every night
+
+Save this as `backup.sh` beside `compose.yaml`, and put that folder into the second line:
+
+```bash
+#!/bin/bash
+cd /srv/workngn || exit 1
+set -eC
+umask 077
+name=workngn-$(date +%F-%H%M%S).tar
+docker compose run --rm -T server backup > "$name.part"
+docker compose run --rm -T --no-deps server check-backup < "$name.part"
+mv "$name.part" "$name"
+```
+
+It stops at the first command that fails. So a file that ends in `.tar` was checked, and one that ends in `.part` is broken and can be deleted. On Linux, add this line with `sudo crontab -e`. It starts at 03:30 and keeps what the commands say:
+
+```text
+30 3 * * * bash /srv/workngn/backup.sh >> /srv/workngn/backup.log 2>&1
+```
+
+**Look for the file, not for an error.** If the computer was off, nothing ran and nothing complains. This lists the good backups of the last 25 hours, and says so if there is none. Run it in the same folder, best from another program that reminds you:
+
+```bash
+find . -maxdepth 1 -name 'workngn-*.tar' -mmin -1500 | grep . || echo "No good backup since yesterday."
+```
+
+A backup with missing files counts as good. `backup.log` says how many are missing.
 
 ## Restore
 

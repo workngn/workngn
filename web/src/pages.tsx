@@ -1,7 +1,7 @@
 import { Link } from "react-router";
 import { DeletedWorkspaces } from "./DeletedWorkspaces";
 import { Scene } from "./design";
-import { isLocal } from "./InvitePeople";
+import { isLocal } from "./invitations";
 import { NameForm } from "./NameForm";
 import { unreachable } from "./replies";
 import type { Account } from "./session";
@@ -42,9 +42,11 @@ export function Home(props: HomeProps) {
       ) : (
         <>
           <p>
-            Write messages in channels and track work in tickets. Later, agents
-            can write code for those tickets on a computer you connect. They
-            can't work yet, but you can prepare them.
+            Write messages in channels and track work in tickets. Agents can
+            write code for those tickets{" "}
+            {isLocal()
+              ? "on a Mac, but not yet on one where Workngn was set up with “Use it on this computer”."
+              : "on a Mac you connect."}
           </p>
           {!isLocal() && (
             <p>

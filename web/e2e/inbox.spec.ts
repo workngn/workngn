@@ -150,9 +150,10 @@ test("a thread is one row, and opens the first reply that Bo hasn't read", async
   await inbox.open();
   await expect(inbox.items).toContainText(/\b[4-6]\d messages, 1 mentions you/);
   await inbox.items.getByRole("link", { name: "Open thread" }).click();
-  await expect(
-    panel.getByText("Reply 1.", { exact: true }),
-  ).not.toBeInViewport();
+  // The first ones can still be in view above it.
+  const next = panel.locator(".new-line + .message:focus");
+  await expect(next).toBeInViewport();
+  await expect(next).toContainText(/Reply (?!1\.)\d+\./);
 });
 
 test("nothing moves when something new comes, and clearing leaves it alone", async ({

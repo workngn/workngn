@@ -45,8 +45,44 @@ func (job work) ours() (names []string) {
 
 const mode = "dontAsk" // what isn't allowed is refused, and nobody has to answer
 
+// With scrub, commands don't get an API key. But then Claude Code changes the mode to forced, and says so only in its
+// first message. In that one, it would ask before everything that isn't allowed. Nobody can answer here: there are no
+// hooks and no tool for the questions, and DenyAsking and an argument refuse them at once. So it refuses the same.
+const (
+	scrub  = "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1"
+	forced = "default"
+)
+
 // Commands that every agent may use. The sandbox keeps them inside the copy.
 var simpleCommands = []string{"mkdir *", "touch *", "cp *", "mv *", "rm *"}
+
+// temps are the folders for temporary files.
+func (job work) temps() []string {
+	if job.Short == "" {
+		return []string{job.Temp}
+	}
+	return []string{job.Temp, job.Short}
+}
+
+// makeShort makes a second folder for temporary files, for a job with commands. Claude Code gives a command in its
+// sandbox /tmp/claude-<user ID> instead of ours if the path of ours is long. All sessions of a person share that one, so
+// it stays closed, and then every command that worked would end with an error. tool.Launch removes the folder.
+func (job *work) makeShort() error {
+	if job.OnlyReads {
+		return nil
+	}
+	folder, err := os.MkdirTemp("/tmp", "w") // only this person can open it
+	if err != nil {
+		return err
+	}
+	job.Short, err = filepath.EvalSymlinks(folder)
+	return err
+}
+
+// sharedByAll are folders that Claude Code opens for the commands of every session, if nobody closes them.
+func sharedByAll() []string {
+	return []string{"/tmp/claude", "/tmp/claude-" + strconv.Itoa(os.Getuid())}
+}
 
 // more are the folders besides the copy that Claude Code may open. Only its working folders stay
 // readable, so these become working folders too.
@@ -54,7 +90,7 @@ func (job work) more() []string {
 	if job.OnlyReads {
 		return nil // the temporary folder is only for Claude Code itself
 	}
-	return append([]string{job.Temp}, job.Reads()...)
+	return append(job.temps(), job.Reads()...)
 }
 
 // check refuses a job whose folders could open more than they should.
@@ -92,6 +128,8 @@ func (job work) closed(home string) []string {
 type permissions struct {
 	Mode   string `json:"defaultMode"`
 	Bypass string `json:"disableBypassPermissionsMode"`
+	// Whatever would need a person's yes is refused, in every mode.
+	DenyAsking bool `json:"denyInsteadOfPrompting"`
 	// It closes the folders of all people and other disks, also for commands. Working folders stay open.
 	BlockReads bool     `json:"blockReadsOutsideWorkingDirectories"`
 	Allow      []string `json:"allow"`
@@ -135,7 +173,7 @@ func (job work) settings(home string) settings {
 	git := filepath.Join(job.Copy, ".git")
 	var s settings
 	s.DisableAllHooks = true
-	s.Permissions = permissions{Mode: mode, Bypass: "disable", BlockReads: true}
+	s.Permissions = permissions{Mode: mode, Bypass: "disable", DenyAsking: true, BlockReads: true}
 	allow, deny := &s.Permissions.Allow, &s.Permissions.Deny
 	// In these rules, a full path begins with two slashes. A rule for Edit also covers Write.
 	if job.OnlyReads {
@@ -143,12 +181,15 @@ func (job work) settings(home string) settings {
 		*allow, *deny = append(*allow, "Read(/"+job.Copy+"/**)"), append(*deny, "Bash", "Edit", "Write")
 	} else if job.Once != "" {
 		// The command itself may write into the copy, but the agent's own tools can't.
-		*allow = append(*allow, "Read(/"+job.Copy+"/**)", "Read(/"+job.Temp+"/**)", "Bash("+job.Once+")")
+		*allow = append(*allow, "Read(/"+job.Copy+"/**)", "Bash("+job.Once+")")
+		for _, folder := range job.temps() {
+			*allow = append(*allow, "Read(/"+folder+"/**)")
+		}
 		// In another folder, the same command could start a script that nobody has seen. Ending the run for that
 		// could come too late, so it's refused.
 		*deny = append(*deny, "Edit", "Write", "Bash(cd)", "Bash(cd *)")
 	} else {
-		for _, folder := range []string{job.Copy, job.Temp} {
+		for _, folder := range append([]string{job.Copy}, job.temps()...) {
 			*allow = append(*allow, "Read(/"+folder+"/**)", "Edit(/"+folder+"/**)")
 		}
 		for _, command := range slices.Concat(simpleCommands, job.Commands) {
@@ -166,9 +207,9 @@ func (job work) settings(home string) settings {
 	s.Sandbox = sandbox{
 		Enabled: true, FailIfUnavailable: true, ExcludedCommands: []string{},
 		Filesystem: filesystem{
-			AllowRead:  slices.Concat([]string{job.Copy, job.Temp}, job.Reads()),
+			AllowRead:  slices.Concat([]string{job.Copy}, job.temps(), job.Reads()),
 			DenyRead:   []string{home},
-			AllowWrite: []string{job.Copy, job.Temp},
+			AllowWrite: append([]string{job.Copy}, job.temps()...),
 			DenyWrite:  []string{},
 		},
 		Network: network{AllowedDomains: append([]string{}, job.Websites...), StrictAllowlist: true, AllowUnixSockets: []string{}},
@@ -183,7 +224,7 @@ func (job work) settings(home string) settings {
 		files.DenyWrite = append(files.DenyWrite, folder)
 		*deny = append(*deny, "Edit(/"+folder+"/**)")
 	}
-	for _, path := range tool.BothWays(slices.Concat(job.closed(home), []string{git}, tool.Shared())) {
+	for _, path := range tool.BothWays(slices.Concat(job.closed(home), []string{git}, tool.Shared(), sharedByAll())) {
 		files.DenyRead = append(files.DenyRead, path)
 		if slices.ContainsFunc(append(job.more(), job.Copy), func(open string) bool { return tool.Inside(open, path) }) {
 			// A refusal always wins over a permission, so refusing here would also close what is open.
@@ -224,6 +265,7 @@ func (job work) write(home string) (arguments []string, err error) {
 		"-p", "--verbose", "--input-format", "stream-json", "--output-format", "stream-json",
 		"--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
 		"--settings", settingsPath, "--tools", strings.Join(job.tools(), ","), "--permission-mode", mode,
+		"--permission-prompts", "none", // our input stays open, and it must never wait there for an answer
 		session, job.Session, "--max-budget-usd", strconv.FormatFloat(job.Budget, 'f', 2, 64),
 		"--append-system-prompt-file", instructionsPath,
 	}
@@ -254,15 +296,21 @@ func (job work) write(home string) (arguments []string, err error) {
 	return arguments, nil
 }
 
+// scrubbed says if Claude Code changes its mode because of us. Without scrub, another mode is a mistake.
+func scrubbed() bool {
+	return slices.Contains(environment(func(string) string { return "" }, "", ""), scrub)
+}
+
 // environment is everything that Claude Code gets. Whatever else is set in the person's terminal stays
 // away. A forgotten ANTHROPIC_API_KEY, for example, would replace their sign-in and cost money.
-func environment(get func(string) string, temp string) []string {
+// short is where commands put temporary files.
+func environment(get func(string) string, temp, short string) []string {
 	env := []string{
-		"TMPDIR=" + temp, "CLAUDE_CODE_TMPDIR=" + temp, "TERM=dumb",
+		"TMPDIR=" + temp, "CLAUDE_CODE_TMPDIR=" + short, "TERM=dumb",
 		"GOCACHE=" + filepath.Join(temp, "go-build"), // Go can't work without one, and the usual one is in the closed home folder
-		"CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1",         // commands don't get an API key
-		"CLAUDE_CODE_DISABLE_FILE_MENTIONS=1",        // "@" in a ticket never opens a file
-		"CLAUDE_CODE_DISABLE_CLAUDE_MDS=1",           // we send that file, so that everyone sees it
+		scrub,
+		"CLAUDE_CODE_DISABLE_FILE_MENTIONS=1", // "@" in a ticket never opens a file
+		"CLAUDE_CODE_DISABLE_CLAUDE_MDS=1",    // we send that file, so that everyone sees it
 		"CLAUDE_CODE_DISABLE_AUTO_MEMORY=1", "CLAUDE_CODE_DISABLE_GIT_INSTRUCTIONS=1",
 		"CLAUDE_CODE_DISABLE_ARTIFACT=1", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1",
 		"CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "DISABLE_AUTOUPDATER=1",

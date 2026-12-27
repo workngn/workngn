@@ -43,14 +43,13 @@ func line(text string, symbols bool) string {
 	return strings.Join(strings.Fields(text), " ")
 }
 
-// Letters and accents that are blank, although Unicode doesn't mark them so: two hieroglyphs and a
-// Khitan filler. Found by looking through all of Unicode 17, by picture and by name.
-const blank = "\U00013441\U00013442\U00016fe4"
+// Blank reports characters that look empty despite their Unicode category:
+// empty Braille, a missing object, a headless note, two hieroglyphs and a Khitan filler.
+func Blank(r rune) bool {
+	return strings.ContainsRune("\u2800\ufffc\U0001d159\U00013441\U00013442\U00016fe4", r)
+}
 
-// Symbols that are blank: an empty Braille cell, a note without a head, and the place of a missing object.
-const blankSymbols = "\u2800\U0001d159\ufffc"
-
-func isSymbol(r rune) bool { return unicode.IsSymbol(r) && !strings.ContainsRune(blankSymbols, r) }
+func isSymbol(r rune) bool { return unicode.IsSymbol(r) && !Blank(r) }
 
 // joinsEmoji allows the two hidden characters that make one emoji out of several, or choose its colored
 // form. They only stay right after a symbol, where they can't hide or move any text.
@@ -67,7 +66,7 @@ func visible(r rune) bool {
 	}
 	return unicode.In(r, unicode.L, unicode.M, unicode.N, unicode.P) &&
 		!unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector) &&
-		!strings.ContainsRune(blank, r)
+		!Blank(r)
 }
 
 // Written keeps a line of code as it is, but writes out every character that nobody could see, such as
@@ -80,7 +79,8 @@ func Written(line string) string {
 		case r == '\uFE0E' || r == '\uFE0F': // they only choose how the emoji before them looks
 			return true
 		}
-		return !unicode.IsControl(r) && !unicode.IsSpace(r) && !strings.ContainsRune(blank, r) &&
+		// Written has always kept symbols in code, even the blank ones.
+		return !unicode.IsControl(r) && !unicode.IsSpace(r) && (unicode.IsSymbol(r) || !Blank(r)) &&
 			!unicode.In(r, unicode.Cf, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 	}
 	if !strings.ContainsFunc(line, func(r rune) bool { return !clear(r) }) {

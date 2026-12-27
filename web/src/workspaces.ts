@@ -165,3 +165,5 @@ const isDeleted = (value: unknown): value is DeletedWorkspace =>
 export function isWorkspace(value: unknown): value is Workspace {
   return hasTexts(value, ["id", "name", "role"]);
 }
+
+export const exampleName = "Example: small shop";

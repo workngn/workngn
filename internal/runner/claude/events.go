@@ -12,15 +12,12 @@ import (
 
 // message is one line from Claude Code, with the parts that we use.
 type message struct {
-	Type    string `json:"type"`
-	Subtype string `json:"subtype"`
-	Error   string `json:"error"`
-	UUID    string `json:"uuid"`
-	Replay  bool   `json:"isReplay"` // one of our own messages, which Claude Code repeats when it has it
-	Message struct {
-		Model   string          `json:"model"`
-		Content json.RawMessage `json:"content"`
-	} `json:"message"`
+	Type           string          `json:"type"`
+	Subtype        string          `json:"subtype"`
+	Error          string          `json:"error"`
+	UUID           string          `json:"uuid"`
+	Replay         bool            `json:"isReplay"` // one of our own messages, which Claude Code repeats when it has it
+	Message        spoken          `json:"message"`
 	ToolUseResult  json.RawMessage `json:"tool_use_result"`
 	ToolResultMeta []struct {
 		ID                string `json:"id"`
@@ -32,6 +29,28 @@ type message struct {
 
 	first  // for system/init
 	result // for result
+}
+
+// spoken is what the agent or a tool said.
+type spoken struct {
+	Model   string
+	Content json.RawMessage
+}
+
+// UnmarshalJSON also takes a text, as in Claude Code's own line about a refusal. We leave it out, because the tool's
+// answer says the same.
+func (s *spoken) UnmarshalJSON(data []byte) error {
+	var text string
+	if json.Unmarshal(data, &text) == nil {
+		return nil
+	}
+	var all struct {
+		Model   string          `json:"model"`
+		Content json.RawMessage `json:"content"`
+	}
+	err := json.Unmarshal(data, &all)
+	s.Model, s.Content = all.Model, all.Content
+	return err
 }
 
 type first struct {
@@ -133,7 +152,7 @@ func (m first) check(job work) string {
 		return "it works in another folder"
 	case slices.ContainsFunc(m.AdditionalDirectories, func(folder string) bool { return !slices.Contains(job.more(), folder) }):
 		return "it opened more folders"
-	case m.Mode != mode:
+	case m.Mode != mode && (m.Mode != forced || !scrubbed()):
 		return "its mode is " + tool.Short(m.Mode)
 	case m.Sandbox == nil: // the documentation doesn't name this field, but without it we don't know
 		return "it doesn't say if its sandbox is on"

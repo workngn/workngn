@@ -103,7 +103,7 @@ func (r *run) look(order Order) (record, error) {
 	if err != nil {
 		return found, err
 	}
-	changes, err := r.start(found.Project, r.quietEnv(append(off, found.Settings...)...), nil, "status", "--porcelain", "--ignore-submodules=all")
+	changes, err := r.start(found.Project, r.quietEnv(append(off, found.Settings...)...), nil, "status", "--porcelain", "--untracked-files=normal", "--ignore-submodules=all")
 	if err != nil {
 		return found, err
 	}
@@ -271,13 +271,9 @@ func (r *run) checkFiles(found *record, personal []string) error {
 
 // checkCapitals refuses a project with two files such as Readme.md and README.md on a disk that
 // can't keep them apart. One would silently replace the other in the commit.
-func (r *run) checkCapitals() error {
-	out, err := r.inCopy(nil, "ls-files", "-z")
-	if err != nil {
-		return err
-	}
+func (r *run) checkCapitals(names []string) error {
 	seen := map[string]string{}
-	for _, name := range fields(out) {
+	for _, name := range names {
 		small := strings.ToLower(name)
 		other, twice := seen[small]
 		seen[small] = name

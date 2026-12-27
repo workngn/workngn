@@ -202,6 +202,7 @@ func agentText(text runs.Text) api.AgentText {
 		}
 		shown.Tools = &list
 	}
+	shown.ToolsLeftOut = onlyTrue(text.ToolsLeftOut)
 	return shown
 }
 

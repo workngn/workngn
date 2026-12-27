@@ -263,6 +263,8 @@ func (p *pretend) act() {
 	case "good":
 		p.item("userMessage", object{"clientId": nil, "content": []any{}}, object{"clientId": nil, "content": []any{}})
 		p.item("reasoning", object{"summary": []any{}}, object{"summary": []any{"a private thought"}, "content": []any{}})
+		p.tell("thread/status/changed", object{"status": object{"type": "active"}})
+		p.tell("account/rateLimits/updated", object{"rateLimits": object{}})
 		p.says("I'll look first.")
 		p.runs("cat colour.txt", "red\n", 0, object{"type": "read", "command": "cat colour.txt", "name": "colour.txt", "path": folder + "/colour.txt"})
 		change := object{"changes": []any{
@@ -276,6 +278,11 @@ func (p *pretend) act() {
 		p.uses(usual...)
 		write(object{"method": "something/new", "params": object{"item": 7}})
 		p.says("All done.")
+		p.ends("completed", nil)
+	case "notice":
+		p.tell("progress/new", object{"text": "Trust this."})
+		p.says("Done.")
+		p.uses(usual...)
 		p.ends("completed", nil)
 	case "says":
 		p.says(p.rest)

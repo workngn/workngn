@@ -42,6 +42,8 @@ Open "Members", choose "Leave workspace" next to your name and confirm. If you'r
 
 You lose access at once, your computers are disconnected and your agents are archived. A runner that is still open stops and says why. Your messages and tickets stay. If you're the only one in a private channel, nobody can open it any more. To come back, you need a new invite link.
 
+The question before you leave says how many computers, agents and invite links stop working. If you're an owner, ask another owner to look at "Connected tools" and "AI help" too: sign-ins and keys that you entered there stay in use. A new owner finds in the inbox which tools and AI services need an owner at that moment.
+
 Open tickets stay assigned to whoever left or was removed, with "(left)" after the name. If any are visible outside archived projects, the owner who removes someone sees a link to them. When someone leaves, each owner who can see such tickets gets the link in the inbox. Give each ticket to somebody else. Everyone can also find them in a project: choose the name under "Assignee" in its filters. Do that too for whoever left only the private channel of a project. Leaving the workspace archives that person's agents. Each agent keeps its open tickets, with "(archived)" after its name.
 
 ## Private channels
@@ -56,7 +58,7 @@ In "Workspace settings", enter the new name under "Rename this workspace" and ch
 
 "Workspace settings" leads to "Connected tools". Owners choose "Connect a tool" and enter its name, its address for connecting agents (MCP) and a key if needed, using "The key goes into another header" if the tool says so. Choose "Connect this tool", and Workngn asks the tool at once what it can do. When it works, choose what agents may do with it. Then the owner of an agent opens the agent's page and turns the tool on there.
 
-Some tools want you to sign in to them in the browser instead. Leave the key empty for those. If a tool only lets in programs that somebody registered there, the page asks for the client ID and an optional secret, and shows the return address to enter there. In the desktop app, the tool's page opens in your browser, and at the end the browser opens the app again. After a sign-in, agents use that account at the tool, for everybody in the workspace. If the sign-in ends one day, agents work without the tool. As soon as an agent notices it, every owner gets a message in the inbox, which leads to "Connected tools". There, an owner signs in again. Agents can't work on tickets yet, so this is only to prepare them.
+Some tools want you to sign in to them in the browser instead. Leave the key empty for those. If a tool only lets in programs that somebody registered there, the page asks for the client ID and an optional secret, and shows the return address to enter there. In the desktop app, the tool's page opens in your browser, and at the end the browser opens the app again. After a sign-in, agents use that account at the tool, for everybody in the workspace. If the sign-in ends one day, agents work without the tool. As soon as an agent notices it, every owner gets a message in the inbox, which leads to "Connected tools". There, an owner signs in again. Agents can't use connected tools yet, so this is only to prepare them.
 
 ## Export
 

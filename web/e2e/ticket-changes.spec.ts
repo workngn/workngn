@@ -63,12 +63,12 @@ test("Ana and Bo change every field, and both see it and who did it", async ({
   await expect(ana.heading("Paying is slow")).toBeVisible();
 
   await expect(lines(bo)).toHaveText([
-    /^Bo changed the description /,
-    /^Ana changed the title from “Paying fails” to “Paying is slow” /,
-    /^Bo changed the assignee from Bo to Nobody /,
-    /^Ana changed the assignee from Nobody to Bo /,
-    /^Ana changed the priority from None to Urgent /,
-    /^Bo changed the status from Todo to In progress /,
+    /^Bo changed the description\. /,
+    /^Ana changed the title from “Paying fails” to “Paying is slow”\. /,
+    /^Bo changed the assignee from Bo to Nobody\. /,
+    /^Ana changed the assignee from Nobody to Bo\. /,
+    /^Ana changed the priority from None to Urgent\. /,
+    /^Bo changed the status from Todo to In progress\. /,
   ]);
   await openProject(ana);
   await expect(main(ana).getByRole("listitem")).toHaveText([
@@ -351,7 +351,10 @@ test("changing a ticket fits on a phone", async ({ open }) => {
   await bo.button("Use the new one").tap();
   await bo.button("Cancel").tap();
   await bo.page.getByText("History").tap();
-  await expect(lines(bo)).toHaveCount(2);
+  await expect(lines(bo)).toHaveCount(1);
+  await expect(lines(bo)).toContainText(
+    `Ana changed the description and changed the title from “Paying fails” to “${long}”.`,
+  );
   await fits();
 });
 

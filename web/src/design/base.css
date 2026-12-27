@@ -62,3 +62,31 @@ pre {
   font-size: var(--w-size-small);
   line-height: var(--w-line-small);
 }
+
+@media (prefers-contrast: more) {
+  :root {
+    --w-quiet: var(--w-text);
+    --w-on-side-quiet: var(--w-on-side);
+    --w-border: var(--w-control-border);
+    --w-side-border: var(--w-on-side-quiet);
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --w-focus: Highlight;
+    --w-focus-on-side: Highlight;
+  }
+  :focus-visible {
+    outline-color: Highlight;
+  }
+
+  /* Keep the W hollow around its strokes even if the system maps both inks alike. */
+  svg rect[fill^="var(--w-brand"] {
+    fill: none;
+    stroke: CanvasText;
+  }
+  svg [stroke^="var(--w-on-brand"] {
+    stroke: CanvasText;
+  }
+}

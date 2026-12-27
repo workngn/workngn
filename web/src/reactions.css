@@ -58,6 +58,13 @@
     display: none; /* the pointer shows them */
   }
 }
+.reactions output {
+  align-self: center;
+  color: var(--w-quiet);
+  font:
+    var(--w-weight-text) var(--w-size-small) / var(--w-line-small)
+    var(--w-font-text);
+}
 .message .reaction-names {
   margin: var(--w-gap-tight) 0 0;
   padding: 0;

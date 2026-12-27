@@ -149,6 +149,32 @@ func gets(id, text string, failed bool, more object) {
 	write(answer)
 }
 
+// refuses is a refusal with a second line, which has a text where others have an object.
+func refuses(id, tool, text string, meta object) {
+	write(object{"type": "system", "subtype": "permission_denied", "tool_name": tool, "tool_use_id": id, "message": text})
+	meta["id"] = id
+	gets(id, text, true, object{"tool_result_meta": []any{meta}})
+}
+
+// longPath is more than the paths that the documentation calls long. The real number isn't written there.
+const longPath = 40
+
+// worked is the answer to a command that worked. In its sandbox, the real one then notes the command's folder in a file
+// for temporary files, and that isn't always in ours.
+func worked(s settings, id, text string) {
+	mine := fmt.Sprintf("claude-%d", os.Getuid())
+	place := filepath.Join(os.Getenv("CLAUDE_CODE_TMPDIR"), mine)
+	if len(place) > longPath {
+		place = filepath.Join("/tmp", mine)
+	}
+	note := filepath.Join(place, "cwd-0a1b")
+	if _, write := sandboxLets(s, note); s.Sandbox.Enabled && !write {
+		gets(id, "Exit code 1\n"+text+"zsh:1: operation not permitted: "+note, true, nil)
+		return
+	}
+	gets(id, text, false, nil)
+}
+
 func ends(more object) {
 	answer := object{"type": "result", "subtype": "success", "is_error": false, "num_turns": 2, "total_cost_usd": 0.25, "result": "Done."}
 	for key, value := range more {
@@ -194,6 +220,9 @@ func pretend(args []string) {
 		"model":   model, "permissionMode": value("--permission-mode"), "apiKeySource": key,
 		"claude_code_version": "2.1.400", "sandbox_enabled": s.Sandbox.Enabled, "additional_directories": []any{},
 	}
+	if os.Getenv("CLAUDE_CODE_SUBPROCESS_ENV_SCRUB") == "1" {
+		first["permissionMode"] = "default" // whatever was asked
+	}
 	if scenario == "first" { // a first message that differs in some fields
 		var other object
 		json.Unmarshal([]byte(rest), &other)
@@ -215,6 +244,8 @@ func pretend(args []string) {
 	command := object{"command": "go test ./..."}
 	switch scenario {
 	case "good":
+		write(object{"type": "system", "subtype": "status", "status": nil})
+		write(object{"type": "tool_progress", "tool_name": "Read"})
 		says("I'll look first.")
 		asks("1", "Read", object{"file_path": folder + "/colour.txt"})
 		gets("1", "1\tred\n", false, nil)
@@ -223,11 +254,11 @@ func pretend(args []string) {
 		asks("3", "Write", object{"file_path": folder + "/new.txt", "content": "a\nb\n"})
 		gets("3", "created", false, object{"tool_use_result": object{"type": "create", "content": "a\nb\n", "structuredPatch": []any{}}})
 		asks("4", "Bash", command)
-		gets("4", "ok\n", false, nil)
+		worked(s, "4", "ok\n")
 		asks("5", "Bash", object{"command": "curl https://example.com", "dangerouslyDisableSandbox": true})
-		gets("5", "not allowed", true, object{"tool_result_meta": []any{object{"id": "5", "non_execution_kind": "permission-rule"}}})
+		refuses("5", "Bash", "This command requires approval", object{"non_execution_kind": "user-rejected", "permission_decision": object{"decision": "reject"}})
 		asks("6", "Read", object{"file_path": "/etc/secret"})
-		gets("6", "not allowed", true, object{"tool_result_meta": []any{object{"id": "6", "permission_decision": object{"decision": "reject"}}}})
+		refuses("6", "Read", "Reads outside the working directories are blocked", object{"non_execution_kind": "permission-rule"})
 		asks("7", "Bash", command)
 		gets("7", "FAIL\n", true, nil)
 		gets("unknown", "nobody asked", false, nil)
@@ -293,7 +324,7 @@ func pretend(args []string) {
 			id := fmt.Sprint(i)
 			asks(id, "Bash", object{"command": one})
 			time.Sleep(200 * time.Millisecond)
-			gets(id, "ok", false, nil)
+			worked(s, id, "ok")
 		}
 		ends(nil)
 		in.ReadBytes('\n')
@@ -314,6 +345,9 @@ func pretend(args []string) {
 		for _, cost := range strings.Fields(rest) {
 			ends(object{"total_cost_usd": json.RawMessage(cost)})
 		}
+	case "retired":
+		write(object{"type": "assistant", "error": "model_not_found", "message": object{"model": "<synthetic>"}})
+		ends(object{"is_error": true, "result": "Choose the model I recommend."})
 	case "api-error":
 		write(object{"type": "assistant", "error": rest, "message": object{"model": "<synthetic>", "content": []any{object{"type": "text", "text": "Not logged in"}}}})
 		ends(object{"is_error": true, "total_cost_usd": 0, "result": "Not logged in"})

@@ -132,6 +132,7 @@ function Look() {
             address="/t"
             name="APP-12"
             agents={[agent]}
+            computers={[]}
             accountId={sam.id}
             api={tickets}
             know={know}

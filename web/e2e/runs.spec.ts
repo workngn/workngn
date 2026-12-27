@@ -137,7 +137,7 @@ test("Ana gives a ticket to an agent and sees that it waits, works and has finis
   await question.getByText("See the text").click();
   await expect(question.getByText("It started on Monday")).toBeVisible();
   await expect(question).toHaveAccessibleDescription(
-    /up to 60 minutes or about US\$10\..*Agents can't work yet\..*It gets the ticket and 1 message by Ana\./,
+    /up to 60 minutes or about US\$10\..*It gets the ticket and 1 message by Ana\./,
   );
   await expect(question).not.toHaveAccessibleDescription(
     /See the text|It started on Monday/,
@@ -771,7 +771,7 @@ test("an agent suggests a change to another ticket, and a person decides", async
   await bo.page.getByText("History", { exact: true }).click();
   await expect(
     bo.page.getByText(
-      "Bo changed the priority from None to High, as the agent Claude suggested",
+      /^Bo .*changed the priority from None to High.*, as the agent Claude suggested\./,
     ),
   ).toBeVisible();
 
@@ -887,7 +887,7 @@ test("agent labels, the menu and a long name fit a narrow board card", {
   const { ana, bo } = await startTeam(open);
   const laptop = newRunner();
   const agent = "CheckoutAccessibilityReviewer";
-  laptop.installClaude("pretend");
+  await laptop.connectClaude();
   await connectComputer(ana, laptop);
   await createAgent(ana, agent);
   await startProject(ana);

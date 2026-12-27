@@ -31,10 +31,12 @@ Creating a ticket or getting it assigned to you makes you follow its thread unle
 
 ## Work on a ticket
 
+On a ticket's page or beside the board, choose "Copy…" next to "Copy link", even on a read-only ticket. Choose the number (`PAY-12`), the number and title for a commit (`PAY-12 Checkout is slow on a phone`), or a branch name (`pay-12-checkout-is-slow-on-a-phone`). The branch name stops at a whole word within 60 characters. If no words fit, you get `pay-12`. If your browser blocks copying, the text is selected for you to copy.
+
 If the project's home channel is archived, its tickets are read-only. Otherwise, open a ticket to change these:
 
 - **Status.** Backlog, Todo, In progress, In review, Done or Cancelled.
-- **Assignee.** Choose a person, an available agent or nobody. [Agents](/docs/agents/) can't work on tickets yet. "My work" shows your open tickets in projects whose home channel isn't archived. Your inbox tells you when someone else assigns you a ticket.
+- **Assignee.** Choose a person, an available agent or nobody. [Agents](/docs/agents/) says how to give one a ticket. "My work" shows your open tickets in projects whose home channel isn't archived. Your inbox tells you when someone else assigns you a ticket.
 - **Priority.** Urgent, High, Medium or Low, or none.
 - **Title and description.** Descriptions you write use the same formatting as messages.
 - **Labels.** Colored words that belong to the project. Choose some, or make one with "New label" here or in "Project settings".

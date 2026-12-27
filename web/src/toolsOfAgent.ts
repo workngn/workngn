@@ -1,10 +1,12 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
+import { type CodingTool, type Computer, toolNames } from "./computers";
 import {
   type ActionLevel,
   areActions,
   type ToolAction,
 } from "./connectedTools";
+import { toolOn } from "./readiness";
 import { failure, hasTexts, limit } from "./replies";
 
 export type AgentTool = components["schemas"]["AgentTool"];
@@ -59,6 +61,27 @@ export function createAgentTools(
         client.PUT(`${one}/limit`, { body: { action, level }, ...at(toolId) }),
       ),
   };
+}
+
+export function unsupportedTools(
+  tool: CodingTool,
+  computer?: Computer,
+): string {
+  if (tool !== "claude") return `${toolNames[tool]} can't use connected tools.`;
+  const key = toolOn(computer?.tools, tool)?.key;
+  return key && key !== "unsupported"
+    ? "Claude Code can't use connected tools on this computer yet."
+    : "";
+}
+
+/** Search what the tool says. A match never guarantees that an action only reads. */
+export function matchingActions(actions: ToolAction[], query: string) {
+  const words = query.trim().toLowerCase();
+  return actions.filter(
+    (action) =>
+      action.name.toLowerCase().includes(words) ||
+      action.description.toLowerCase().includes(words),
+  );
 }
 
 const strictness: ActionLevel[] = ["allowed", "approval", "blocked"];

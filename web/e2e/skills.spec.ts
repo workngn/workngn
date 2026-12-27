@@ -474,7 +474,7 @@ test("an oversized SKILL.md explains the limit before saving", async ({
   const chooser = bo.page.waitForEvent("filechooser");
   await bo.button("Choose a folder").click();
   await (await chooser).setFiles(folder);
-  await expect(main(bo)).toContainText("SKILL.md is larger than 200 KB.");
+  await expect(main(bo)).toContainText("SKILL.md is larger than 200 kB.");
   await expect(bo.button("Save skill")).toHaveCount(0);
 });
 
@@ -516,7 +516,7 @@ test("a different commit needs a new review of each script", async ({
       "odd?.txt (its name doesn't work on every computer)",
     );
     await expect(main(bo)).toContainText("picture (not text)");
-    await expect(main(bo)).toContainText("huge (larger than 200 KB)");
+    await expect(main(bo)).toContainText("huge (larger than 200 kB)");
     await bo.page.getByText("empty.txt", { exact: true }).click();
     await expect(main(bo)).toContainText("This file is empty.");
     await expect(bo.button("Save skill")).toBeDisabled();

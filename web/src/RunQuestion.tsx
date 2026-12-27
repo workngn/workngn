@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { Link } from "react-router";
 import { type Agent, usableAgents } from "./agents";
 import {
@@ -27,16 +28,18 @@ import {
 } from "./design";
 import { excess } from "./excess";
 import { focusOn, onFocusLost } from "./focus";
-import { choiceOf } from "./keptRunTexts";
+import { choiceOf, RunTextsContext } from "./keptRunTexts";
 import {
   answerFrom,
   decidedWords,
   fieldsOf,
+  isTooLate,
   openQuestion,
   timeLeft,
+  timeOf,
   whoDecides,
 } from "./questions";
-import { RunTextsContext } from "./RunTalk";
+import { serverNow } from "./runTime";
 import { showHidden, unusualSigns } from "./showHidden";
 import type { Run, Tickets } from "./tickets";
 import { useAlone } from "./useAlone";
@@ -120,9 +123,16 @@ export function RunQuestion(props: Props) {
   }
   // A lost answer can have arrived. Then the run says so, and the problem is over.
   const why =
-    refused.for === latest.number && !(refused.lost && latest.answer)
+    refused.for === latest.number && !(refused.lost && !question)
       ? refused.why
       : "";
+  // The card for a command is tall, so what got lost shows where the person pressed.
+  const underButtons =
+    refused.lost &&
+    question &&
+    needsYes(question) &&
+    !props.old &&
+    !props.readOnly;
   function done() {
     forget();
     setRefused({ for: 0, why: "", lost: false });
@@ -146,7 +156,7 @@ export function RunQuestion(props: Props) {
   };
   return (
     <div className="run-question">
-      {why && <Note kind="problem">{why}</Note>}
+      {why && !underButtons && <Note kind="problem">{why}</Note>}
       {unanswered && !needsYes(latest) && (
         <Card>
           <h3 className="run-question-title">{run.agent.name} asked</h3>
@@ -174,8 +184,10 @@ export function RunQuestion(props: Props) {
         !(used && Number(number) === latest.number) &&
         text.trim() ? (
           <Note key={number}>
-            Your text wasn't used: “{text}”{" "}
-            <CopyButton name="text" text={text} />{" "}
+            {Number(number) === latest.number
+              ? "Your text wasn't used"
+              : `Your text for question ${number}`}
+            : “{text}” <CopyButton name="text" text={text} />{" "}
             <Button onClick={() => write(Number(number), "")}>
               Discard my text
             </Button>
@@ -197,7 +209,11 @@ export function RunQuestion(props: Props) {
           </p>
         </Card>
       ) : needsYes(question) ? (
-        <Approval {...shared} mine={run.computerOwner?.id === accountId} />
+        <Approval
+          {...shared}
+          mine={run.computerOwner?.id === accountId}
+          lost={underButtons ? why : ""}
+        />
       ) : mayAnswer ? (
         <AnswerForm
           {...shared}
@@ -253,10 +269,6 @@ type Shared = Props & {
 
 const another = "another";
 
-/** It stays true once the server is back, unlike that the server can't be reached. */
-const noReply =
-  "The server didn't reply, so your answer may not have arrived. It's kept here, and you can send it again.";
-
 function AnswerForm(
   props: Shared & {
     text: string;
@@ -268,6 +280,7 @@ function AnswerForm(
   const { run, question, api, text, onType, onDone, onRefuse } = props;
   const alone = useAlone();
   const { chosen, onChoose } = props;
+  const send = useRef<HTMLButtonElement>(null);
   const { choices } = question;
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
@@ -299,7 +312,11 @@ function AnswerForm(
       text: answer,
     });
     if (result.ok) onDone();
-    else if (result.unreachable) onRefuse(noReply, true);
+    else if (result.unreachable)
+      onRefuse(
+        `${result.message} It's kept here, and you can send it again.`,
+        true,
+      );
     else onRefuse(result.message);
     if (open.current) setBusy(false);
   }
@@ -309,7 +326,7 @@ function AnswerForm(
         saidAbove
         title={`${run.agent.name} asks`}
         actions={
-          <Button type="submit" kind="main" aria-disabled={busy}>
+          <Button ref={send} type="submit" kind="main" aria-disabled={busy}>
             {busy ? "Sending…" : `Answer ${run.agent.name}`}
           </Button>
         }
@@ -322,8 +339,12 @@ function AnswerForm(
             value={chosen}
             onChange={(next) => {
               if (busy) return;
-              onChoose(next);
-              setProblem("");
+              // Let the field open before checking where the button is.
+              flushSync(() => {
+                onChoose(next);
+                setProblem("");
+              });
+              send.current?.scrollIntoView({ block: "nearest" });
             }}
             options={[
               ...choices.map((one, at) => ({
@@ -428,12 +449,13 @@ const Asked = (props: Shared) =>
   );
 
 /** What needs a yes from the owner of the computer. */
-function Approval(props: Shared & { mine: boolean }) {
+function Approval(props: Shared & { mine: boolean; lost: string }) {
   const { run, question, agents, api, mine, onDone, onRefuse } = props;
   const { until, call } = question;
   const [busy, setBusy] = useState(false);
-  const now = useNow();
-  const over = until !== undefined && Date.parse(until) <= now;
+  useClock();
+  const now = serverNow(run);
+  const over = isTooLate(run);
   const title = titleOf(run, question);
   const facts = <Asked {...props} />;
   if (over)
@@ -466,7 +488,7 @@ function Approval(props: Shared & { mine: boolean }) {
     const result = await api.decide(run.id, question.number, decision);
     setBusy(false);
     if (result.ok) onDone();
-    else onRefuse(result.message);
+    else onRefuse(result.message, result.unreachable);
   }
   const button = (decision: Decision, words: ReactNode, kind?: "main") => (
     <Button kind={kind} aria-disabled={busy} onClick={() => decide(decision)}>
@@ -494,12 +516,17 @@ function Approval(props: Shared & { mine: boolean }) {
             starts, and run it again.
           </Fact>
         )}
+        {/* The server says its time in whole seconds, so it can be up to one behind. */}
         {until && (
           <Fact name="Time to decide">
-            {timeLeft(until, now)}. Without an answer, it's refused.
+            {now === undefined
+              ? `Until ${timeOf(until)}`
+              : timeLeft(until, now + 1000)}
+            . Without an answer, it's refused.
           </Fact>
         )}
       </NeedsYouCard>
+      {props.lost && <Note kind="problem">{props.lost}</Note>}
     </div>
   );
 }
@@ -540,12 +567,11 @@ function Unusual({ text, what }: { text: string; what: string }) {
   );
 }
 
-/** The time, a few times a minute. */
-function useNow() {
-  const [now, setNow] = useState(() => Date.now());
+/** Shows the time that is left again, a few times a minute. */
+function useClock() {
+  const [, tick] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 10_000);
+    const timer = setInterval(() => tick((n) => n + 1), 10_000);
     return () => clearInterval(timer);
   }, []);
-  return now;
 }

@@ -1,5 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
+import type { Channel } from "./channels";
 import { failure, hasTexts, isProblem, limit } from "./replies";
 
 export type Project = components["schemas"]["Project"];
@@ -114,4 +115,9 @@ async function projectFrom(
 
 function isProject(value: unknown): value is Project {
   return hasTexts(value, ["id", "name", "prefix", "homeChannelId"]);
+}
+
+/** The project's home, unless the list of channels is a moment behind. */
+export function homeOf(project: Project, channels: Channel[]) {
+  return channels.find((channel) => channel.id === project.homeChannelId);
 }

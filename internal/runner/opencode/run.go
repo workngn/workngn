@@ -103,7 +103,7 @@ type options []struct {
 }
 
 // check looks for what isn't ours. Before we choose the model, another one may be the current one.
-func (o options) check(chosen bool) string {
+func (o options) check(chosen bool, name string) string {
 	seen := map[string]bool{}
 	for _, one := range o {
 		seen[one.ID] = true
@@ -111,6 +111,9 @@ func (o options) check(chosen bool) string {
 		json.Unmarshal(one.Current, &current)
 		switch one.ID {
 		case "model":
+			if len(one.Options) == 0 {
+				return "it doesn't offer " + tool.Short(name) + ". The computer's owner can choose another model in the runner"
+			}
 			if len(one.Options) != 1 || one.Options[0].Value != model {
 				return "it knows other models than ours"
 			}
@@ -156,7 +159,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			wait = lastRequest
 		}
 		if l.relay.IsBroken() && seen.Wrong == "" && !good {
-			seen.Ended, seen.Why, seen.Result = true, tool.WithError, "The runner's connection between OpenCode and the AI service broke."
+			seen.Ended, seen.Why, seen.Own = true, tool.WithError, "The runner's connection between OpenCode and the AI service broke."
 		}
 		l.relay.Close(wait)
 		cost, known, answered := l.relay.Sum()
@@ -236,7 +239,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 				wrong("it has no session")
 				return
 			}
-			if why := got.Options.check(false); why != "" {
+			if why := got.Options.check(false, job.service.Model); why != "" {
 				wrong(why)
 				return
 			}
@@ -253,7 +256,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			if !first(m, &got) {
 				return
 			}
-			if why := got.Options.check(true); why != "" {
+			if why := got.Options.check(true, job.service.Model); why != "" {
 				wrong(why)
 				return
 			}
@@ -279,9 +282,9 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			case m.Error != nil:
 				seen.Result, seen.Why = m.Error.Message, m.Error.why()
 			case got.Why == "max_tokens":
-				seen.Result = "The model's answer was too long."
+				seen.Own = "The model's answer was too long."
 			case got.Why == "refusal":
-				seen.Result = "The model refused to answer."
+				seen.Own = "The model refused to answer."
 			}
 			good = m.Error == nil && got.Why == "end_turn"
 			close(ended)
@@ -325,6 +328,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		case m.Method == "":
 			answers(m)
 		case m.Method != "session/update":
+			to.Tell(tool.OpenCode.UnknownEvent())
 		case session != "" && m.Params.Session != session || m.Params.Update.Meta[childSession] != nil:
 			wrong("it started another agent")
 		case m.Params.Update.Kind == "available_commands_update":
@@ -336,7 +340,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			}
 		case !begun && strings.HasPrefix(m.Params.Update.Kind, "tool_call"):
 			wrong("it began before the task")
-		case !begun:
+		case !begun && m.Params.Update.Kind == "agent_message_chunk": // history from a resumed session
 		default:
 			events, strange := t.update(m.Params.Update)
 			tell(events)

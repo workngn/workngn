@@ -120,7 +120,13 @@ test("Bo moves cards while Ana holds one", async ({ open }) => {
   await expect(ana.page.locator(".w-drop-line")).toHaveCount(1);
   // Bo even moves the card in Ana's hand. The last one wins.
   await drag(bo, card(bo, "One"), column(bo, "Backlog"));
+  await expect(cards(bo, "Backlog")).toHaveText([/One/]);
+  // A later update proves Ana has heard the move while still holding the original card.
+  await add(bo, "Backlog", ["Five"]);
   await expect(cards(ana, "Backlog")).toHaveCount(1);
+  await expect(cards(ana, "Backlog")).toHaveText([/Five/]);
+  await expect(cards(ana, "Todo")).toHaveText([/Three/, /One/]);
+  await expect(card(ana, "One")).toHaveClass("w-ticket w-ticket-moving");
   const top = await card(ana, "Two").boundingBox();
   if (!top) throw new Error("Two isn't on the page");
   await ana.page.mouse.move(top.x + 40, top.y + 4);
@@ -363,7 +369,7 @@ test("Enter keeps focus on the chosen view and the sidebar goes to the title", {
   await ways(ana, "Projects")
     .getByRole("link", { name: "PAY Checkout" })
     .press("Enter");
-  await expect(list).toHaveAttribute("aria-current", "page");
+  await expect(board).toHaveAttribute("aria-current", "page");
   await expect(ana.heading("Checkout")).toBeFocused();
 });
 
@@ -568,9 +574,11 @@ test("ten tickets by keyboard and one Back to the last card", {
       `Todo, ${i + 1} of 10`,
     );
     if (i === 9) break;
-    // From the panel heading, past Copy link, Close and, after the first ticket, Previous.
+    // From the panel heading, past both copy buttons, Close and then Previous.
     await press(ana, tab);
     await expect(ana.button("Copy link")).toBeFocused();
+    await press(ana, tab);
+    await expect(ana.button("Copy…")).toBeFocused();
     await press(ana, tab);
     await expect(ana.button("Close")).toBeFocused();
     if (i > 0) {
@@ -772,4 +780,86 @@ test("a failed correction stays on the card after the first move saves", async (
     "The server can't be reached",
   );
   await expect(one).toBeFocused();
+});
+
+test("a project opens in the view that the person chose last", async ({
+  open,
+}) => {
+  const { ana } = await startTeam(open);
+  await startProject(ana);
+  const { page } = ana;
+  const project = ways(ana, "Projects").getByRole("link", {
+    name: "PAY Checkout",
+  });
+  const view = (name: string) =>
+    main(ana)
+      .getByRole("navigation", { name: "View" })
+      .getByRole("link", { name });
+  const list = page.url();
+  await view("Board").click();
+  await expect(page).toHaveURL(/\/board$/);
+  await page.getByRole("link", { name: "My work" }).click();
+  await expect(ana.heading("My work")).toBeVisible();
+  await project.click();
+  await expect(view("Board")).toHaveAttribute("aria-current", "page");
+
+  // Back leaves the project, and a saved address still shows the list. The next visit is the board again.
+  await page.goBack();
+  await expect(ana.heading("My work")).toBeVisible();
+  await page.goto(list);
+  await expect(view("List")).toHaveAttribute("aria-current", "page");
+  await page.getByRole("link", { name: "My work" }).click();
+  await project.click();
+  await expect(view("Board")).toHaveAttribute("aria-current", "page");
+
+  await view("List").click();
+  await expect(page).toHaveURL(list);
+  await page.getByRole("link", { name: "My work" }).click();
+  await project.click();
+  await expect(view("List")).toHaveAttribute("aria-current", "page");
+});
+
+test("a lost stop on the board gives way to the confirmed column", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await agentTeam(open, newRunner());
+  await ana.page.setViewportSize({ width: 1900, height: 900 });
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await expect(work(ana)).toContainText("Waiting");
+  await openBoard(ana);
+
+  let attempts = 0;
+  await ana.page.route(/\/tickets\/[^/]+$/, async (route) => {
+    const request = route.request();
+    if (request.method() !== "PATCH" || !request.postDataJSON().stop)
+      return route.fallback();
+    attempts++;
+    if (attempts === 2) await route.fetch();
+    await route.abort();
+  });
+  const ticket = card(ana, "Paying fails");
+  const stop = async () => {
+    await ana.button("Move PAY-1").click();
+    await ana.button("Done").click();
+    await ana.page
+      .getByRole("group", { name: "Stop Claude on PAY-1?" })
+      .getByRole("button", { name: "Stop Claude", exact: true })
+      .click();
+  };
+  await stop();
+  const doubt = "your decision may not have arrived";
+  await expect(ticket).toContainText(doubt);
+  await expect(ticket).not.toContainText("Not moved");
+  await expect(said(ana)).toContainText(doubt);
+  expect(attempts).toBe(1);
+  await stop();
+  await expect(cards(ana, "Done")).toContainText("Paying fails");
+  await expect(said(ana)).toHaveText("PAY-1. This ticket is now in Done.");
+  await expect(ticket).not.toContainText(doubt);
+  expect(attempts).toBe(2);
 });

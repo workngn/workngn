@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { Button, Icon, Note, SendButton } from "./design";
-import { useInbox } from "./InboxPage";
+import { useInbox } from "./InboxLink";
 import { checkInbox, type InboxOrder, isInboxPlace } from "./inboxOrder";
 import type { Live } from "./live";
 import { focusOnTitle } from "./newPage";

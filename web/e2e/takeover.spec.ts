@@ -2,7 +2,7 @@ import { expect, type Page, type Request } from "@playwright/test";
 import { startTeam, test } from "./journey";
 import { accountButton, openAccount, openHome } from "./menu";
 import type { Person } from "./person";
-import { signIn, signOut } from "./signing";
+import { missSignOut, signIn, signOut } from "./signing";
 import { afterAnswer, afterPaint } from "./wait";
 
 // The tabs of a browser share one sign-in. When someone else signs in in one tab, the others
@@ -19,8 +19,11 @@ async function anaTakesOver(bo: Person) {
 /** What the browser does when someone looks at this tab again. */
 const comeBack = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event("focus")));
-/** A page that hears nothing new, as if its connection hangs. */
-const hearNothing = (page: Page) => page.routeWebSocket(/\/live/, () => {});
+/** A page that hears nothing new, as if its connection hangs, and nothing from other tabs. */
+async function hearNothing(page: Page) {
+  await page.routeWebSocket(/\/live/, () => {});
+  await missSignOut(page);
+}
 
 const signedIn = /^Ana \(ana@example\.com\) signed in to this browser/;
 
@@ -298,6 +301,8 @@ test("someone who takes over an invite link keeps the invitation", async ({
 
 test("choosing to sign out throws the unsent text away", async ({ open }) => {
   const { bo } = await startTeam(open);
+  await missSignOut(bo.page);
+  await bo.page.reload();
   await bo.writeBox.fill("Half a thought");
   await openAccount(bo.page);
   await bo.button("Sign out").click();

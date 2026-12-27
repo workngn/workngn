@@ -37,6 +37,7 @@ pub struct Message {
     pub people: Vec<String>,
     pub list: Vec<Message>,
     pub tickets: Vec<String>,
+    pub preparing: bool,
     pub git: String,
     pub git_version: String,
     pub claude: String,
@@ -44,6 +45,8 @@ pub struct Message {
     pub key: String,
     /// The same for the key of Kimi. Only a runner that can start Kimi says it.
     pub kimi_key: String,
+    /// Whether the person has connected no coding tool yet, although one works here.
+    pub no_tool: bool,
     /// The same for the one of OpenAI or Google. Both share one place.
     #[serde(rename = "openCodeKey")]
     pub open_code_key: String,
@@ -114,7 +117,7 @@ pub struct Rules {
 /// What the app's own window shows about this computer. The texts can come from other people.
 #[derive(Serialize, Clone, Default, Debug)]
 pub struct Shown {
-    /// Empty until the runner has said for the first time how it is, then "none", "connecting", "question", "online", "offline", "stopped" or "unsupported"
+    /// Empty until the runner has said for the first time how it is, then "none", "connecting", "question", "online", "waiting", "offline", "stopped" or "unsupported"
     pub state: &'static str,
     /// Which question this is, so that a click can never answer another one.
     pub number: u32,
@@ -124,8 +127,11 @@ pub struct Shown {
     pub email: String,
     pub name: String,
     pub text: String,
-    /// The tickets that agents work on right now on this computer, or "a question in a channel".
+    /// Includes preparation so quitting and updating still wait for the run.
     pub work: Vec<String>,
+    pub preparing: bool,
+    /// The latest failed command stays in this window after the run ends.
+    pub preparation_failure: String,
 }
 
 /// What the page gets. It enters the code for the person who is signed in.
@@ -169,7 +175,7 @@ impl Computer {
             thread::sleep(Duration::from_millis(20));
         }
         let shown = self.shown();
-        let known = matches!(shown.state, "online" | "offline" | "stopped");
+        let known = matches!(shown.state, "online" | "waiting" | "offline" | "stopped");
         let same = Url::parse(&shown.server).is_ok_and(|url| url.origin() == server.origin());
         (known && same, !matches!(shown.state, "" | "unsupported"))
     }
@@ -357,10 +363,10 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
             return;
         }
         if !app.state::<Computer>().shown().work.is_empty() {
-            set(app, |s| s.work.clear()); // no runner, no agent
+            set(app, |s| (s.work, s.preparing) = (Vec::new(), false)); // no runner, no agent
         }
         if still_ends(&end, begin.elapsed()) {
-            set(app, |s| (s.state, s.text) = ("offline", "The last agent's work is still being saved, or the runner is open in a terminal. The app keeps trying.".into()));
+            set(app, |s| (s.state, s.text) = ("waiting", String::new()));
             thread::sleep(Duration::from_secs(2));
             if quitting() {
                 return;
@@ -409,7 +415,7 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
 pub fn rest(app: &AppHandle) -> bool {
     let computer = app.state::<Computer>();
     let asked = computer.with(|i| {
-        let may = i.busy && i.shown.work.is_empty() && matches!(i.shown.state, "online" | "offline");
+        let may = i.busy && i.shown.work.is_empty() && matches!(i.shown.state, "online" | "waiting" | "offline");
         if may {
             say(i, r#"{"kind":"stop"}"#);
         }
@@ -443,7 +449,13 @@ fn hear(app: &AppHandle, message: Message, connecting: Option<(&Url, &Waiting)>)
         ("online", _) => set(app, |s| (s.state, s.text) = ("online", String::new())),
         ("offline", _) => set(app, |s| (s.state, s.text) = ("offline", plain(&message.text))),
         // Always the whole list. Without a connection, an agent goes on for a while.
-        ("work", _) => set(app, |s| s.work = message.tickets.iter().take(20).map(|ticket| cut(ticket, 40)).collect()),
+        ("work", _) => set(app, |s| {
+            s.work = message.tickets.iter().take(20).map(|ticket| cut(ticket, 40)).collect();
+            s.preparing = message.preparing && !s.work.is_empty();
+        }),
+        ("prepareFailed", _) => set(app, |s| {
+            s.preparation_failure = message.text.lines().take(20).map(|line| cut(line, 4100)).collect::<Vec<_>>().join("\n");
+        }),
         ("code", Some((_, waiting))) => {
             let code = Code { code: plain(&message.code), seconds_left: message.seconds_left };
             app.state::<Computer>().with(|i| i.code = Some((code.clone(), Instant::now())));

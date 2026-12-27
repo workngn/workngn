@@ -195,8 +195,7 @@ function AgentForm(props: FormProps) {
     !(agent?.tool === name && agent.computerId === chosen);
   const toConnect = allTools.filter(
     (name) =>
-      unconnected(name) &&
-      (name === "claude" || toolOn(computer?.tools, name)?.state === "ready"),
+      unconnected(name) && toolOn(computer?.tools, name)?.state === "ready",
   );
 
   // No release can start Kimi yet, so it's only here where a computer can.
@@ -265,7 +264,7 @@ function AgentForm(props: FormProps) {
       {fromRun && (
         <Link to={fromRun.address}>Back to run {fromRun.number}</Link>
       )}
-      <NotYet />
+      <NotYet computer={computer} tool={tool} />
       <form className="agents-form" onSubmit={submit}>
         {agent?.archived && (
           <Note kind="problem">
@@ -332,9 +331,9 @@ function AgentForm(props: FormProps) {
           onChange={(event) => chooseTool(event.target.value as CodingTool)}
           required
         >
-          <option value="claude" disabled={unconnected("claude")}>
+          <option value="claude">
             {toolNames.claude}
-            {unconnected("claude") && " (not connected)"}
+            {toConnect.includes("claude") && " (not connected)"}
           </option>
           {others.map((name) => (
             <option key={name} value={name} disabled={!canHave(name)}>

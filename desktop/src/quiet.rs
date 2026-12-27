@@ -10,6 +10,9 @@ pub const QUIET: bool = option_env!("WORKNGN_TEST_QUIET").is_some();
 
 /// Makes a window. Every window of the app that a person could see comes from here.
 pub fn build(builder: WebviewWindowBuilder<'_, Wry, AppHandle>, visible: bool) -> tauri::Result<WebviewWindow> {
+    // Otherwise Tauri takes everything that is dropped, and the page hears nothing: no card moves on the board, and no
+    // file arrives in a message. A file beside the box can't open in the page's place: on_navigation refuses it.
+    let builder = builder.disable_drag_drop_handler();
     if !QUIET {
         return builder.visible(visible).build();
     }
@@ -75,6 +78,19 @@ pub fn listen(app: &AppHandle) {
                 act(&app);
             }
         }
+        #[cfg(target_os = "macos")]
+        if let Ok(what) = fs::read_to_string(folder.join("drop")) {
+            let _ = fs::remove_file(folder.join("drop"));
+            for window in app.webview_windows().into_values().filter(|window| window.is_visible().unwrap_or(false)) {
+                let what = what.clone();
+                let _ = window.with_webview(move |view| drops::over(view.inner().cast(), &what));
+                // The page answers from a process of its own, so its yes comes a moment later.
+                for step in [drops::stay, drops::let_go] {
+                    thread::sleep(Duration::from_millis(400));
+                    let _ = window.with_webview(move |view| step(view.inner().cast()));
+                }
+            }
+        }
         if fs::remove_file(folder.join("close")).is_ok() {
             for (name, window) in app.webview_windows() {
                 if name.starts_with("workspace-") {
@@ -93,5 +109,99 @@ fn clear(window: &WebviewWindow) {
         let window = unsafe { &*window.cast::<objc2_app_kit::NSWindow>() };
         window.setAlphaValue(0.0);
         window.setIgnoresMouseEvents(true);
+    }
+}
+
+/// A test can't drag anything over a window that nobody sees. It writes the file "drop" instead: how far from the left
+/// and from the top, in points, and then the path of a file or some words. The page's view gets the same calls as from
+/// the Mac.
+#[cfg(target_os = "macos")]
+mod drops {
+    use std::cell::RefCell;
+    use objc2::{AnyThread, DefinedClass, define_class, msg_send, rc::Retained, runtime::{AnyObject, Bool, NSObject}};
+    use objc2_app_kit::{NSPasteboard, NSPasteboardTypeFileURL, NSPasteboardTypeString, NSView};
+    use objc2_foundation::{NSInteger, NSPoint, NSString, NSURL};
+
+    struct Held {
+        at: NSPoint,
+        board: Retained<NSPasteboard>,
+    }
+
+    define_class!(
+        // Safe, because an NSObject asks nothing of its subclasses, and this one has no Drop.
+        #[unsafe(super(NSObject))]
+        #[name = "WorkngnTestDrag"]
+        #[ivars = Held]
+        struct Drag;
+
+        impl Drag {
+            #[unsafe(method(draggingLocation))]
+            fn location(&self) -> NSPoint { self.ivars().at }
+            #[unsafe(method(draggedImageLocation))]
+            fn image(&self) -> NSPoint { self.ivars().at }
+            #[unsafe(method_id(draggingPasteboard))]
+            fn board(&self) -> Retained<NSPasteboard> { self.ivars().board.clone() }
+            #[unsafe(method_id(draggingSource))]
+            fn source(&self) -> Option<Retained<AnyObject>> { None }
+            #[unsafe(method_id(draggingDestinationWindow))]
+            fn window(&self) -> Option<Retained<AnyObject>> { None }
+            #[unsafe(method(draggingSourceOperationMask))]
+            fn allowed(&self) -> usize { 1 | 16 } // to copy and to move
+            #[unsafe(method(draggingSequenceNumber))]
+            fn number(&self) -> NSInteger { 1 }
+            #[unsafe(method(numberOfValidItemsForDrop))]
+            fn items(&self) -> NSInteger { 1 }
+            #[unsafe(method(setNumberOfValidItemsForDrop:))]
+            fn set_items(&self, _: NSInteger) {}
+            #[unsafe(method(draggingFormation))]
+            fn formation(&self) -> NSInteger { 0 }
+            #[unsafe(method(setDraggingFormation:))]
+            fn set_formation(&self, _: NSInteger) {}
+            #[unsafe(method(animatesToDestination))]
+            fn animates(&self) -> Bool { Bool::NO }
+            #[unsafe(method(setAnimatesToDestination:))]
+            fn set_animates(&self, _: Bool) {}
+            // Only for files that don't exist yet, such as a picture out of another browser.
+            #[unsafe(method(enumerateDraggingItemsWithOptions:forView:classes:searchOptions:usingBlock:))]
+            fn promised(&self, _: usize, _: *const AnyObject, _: *const AnyObject, _: *const AnyObject, _: *const AnyObject) {}
+        }
+    );
+
+    thread_local!(static HELD: RefCell<Option<Retained<Drag>>> = const { RefCell::new(None) });
+
+    pub fn over(view: *const NSView, what: &str) {
+        let mut parts = what.splitn(3, ' ');
+        let (Some(Ok(x)), Some(Ok(y)), Some(thing)) = (parts.next().map(str::parse), parts.next().map(str::parse), parts.next()) else { return };
+        // Safe, because Tauri's view is an NSView and lives until this function returns, on the main thread.
+        let view = unsafe { &*view };
+        let at = view.convertPoint_toView(NSPoint::new(x, if view.isFlipped() { y } else { view.bounds().size.height - y }), None);
+        let board = NSPasteboard::pasteboardWithUniqueName(); // never the person's own
+        let (text, kind) = if thing.starts_with('/') {
+            (NSURL::fileURLWithPath(&NSString::from_str(thing)).absoluteString(), unsafe { NSPasteboardTypeFileURL })
+        } else {
+            (Some(NSString::from_str(thing)), unsafe { NSPasteboardTypeString })
+        };
+        board.clearContents();
+        if let Some(text) = text {
+            board.setString_forType(&text, kind);
+        }
+        let drag = Drag::alloc().set_ivars(Held { at, board });
+        let drag: Retained<Drag> = unsafe { msg_send![super(drag), init] };
+        let _: usize = unsafe { msg_send![view, draggingEntered: &*drag] };
+        HELD.set(Some(drag));
+    }
+
+    pub fn stay(view: *const NSView) {
+        HELD.with_borrow(|drag| {
+            let Some(drag) = drag else { return };
+            let _: usize = unsafe { msg_send![&*view, draggingUpdated: &**drag] };
+        });
+    }
+
+    pub fn let_go(view: *const NSView) {
+        let Some(drag) = HELD.take() else { return };
+        let ready: Bool = unsafe { msg_send![&*view, prepareForDragOperation: &*drag] };
+        let done: Bool = unsafe { msg_send![&*view, performDragOperation: &*drag] };
+        eprintln!("the test dropped something: {}, {}", ready.as_bool(), done.as_bool());
     }
 }

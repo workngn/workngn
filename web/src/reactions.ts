@@ -2,13 +2,15 @@ import type { components } from "./api/schema.gen";
 import { changeMessage, type History, type Message } from "./messages";
 import { nameInList } from "./people";
 
-export type Reaction = components["schemas"]["Reaction"];
+export type Reaction = components["schemas"]["Reaction"] & {
+  pending?: boolean;
+};
 
 /** What people need most. Any other emoji comes from the computer's own emoji keyboard. */
 export const commonEmoji = ["👍", "❤️", "😂", "🎉", "👀", "✅"];
 
 // Some keyboards leave out the invisible character that asks for the colored version of a sign.
-const plain = (emoji: string) => emoji.replaceAll("\ufe0f", "");
+export const plain = (emoji: string) => emoji.replaceAll("\ufe0f", "");
 const has = ({ people }: Reaction, me: string) =>
   people.some(({ id }) => id === me);
 
@@ -44,16 +46,29 @@ export function withWishes(
   wishes: [emoji: string, wanted: boolean][],
   me: string,
 ): Message {
-  const known = [
-    ...commonEmoji,
-    ...(message.reactions ?? []).map(({ emoji }) => emoji),
-  ];
-  return wishes
-    .filter(([emoji]) => known.includes(emoji))
-    .reduce(
-      (all, [emoji, wanted]) => withReaction(all, emoji, me, wanted),
-      message,
-    );
+  if (!wishes.length || message.deleted) return message;
+  const known = new Map(commonEmoji.map((emoji) => [plain(emoji), emoji]));
+  for (const { emoji } of message.reactions ?? [])
+    known.set(plain(emoji), emoji);
+  let shown = message;
+  let checking = false;
+  const pending = new Set<string>();
+  for (const [emoji, wanted] of wishes) {
+    const match = known.get(plain(emoji));
+    if (!match) {
+      // Keep the previous choice visible while a typed replacement is checked.
+      if (wanted) checking = true;
+      continue;
+    }
+    if (checking && !wanted) continue;
+    shown = withReaction(shown, match, me, wanted);
+    if (wanted) pending.add(match);
+  }
+  if (!shown.reactions || !pending.size) return shown;
+  const reactions = shown.reactions.map((one) =>
+    pending.has(one.emoji) ? { ...one, pending: true } : one,
+  );
+  return { ...shown, reactions };
 }
 
 export function reactInHistory<H extends History>(

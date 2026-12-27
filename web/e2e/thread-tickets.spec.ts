@@ -79,7 +79,7 @@ test("Bo turns a thread into a ticket with the keyboard", async ({ open }) => {
   await expect(main(bo)).toContainText("Only old cards");
 
   await ways(ana, "Channels").getByRole("link", { name: "# general" }).click();
-  await hers.channel.getByRole("link", { name: /2 replies/ }).click();
+  await hers.channel.getByRole("link", { name: /^1 reply/ }).click();
   await expect(
     hers.panel.getByRole("link", { name: "PAY-1 Old cards fail" }),
   ).toBeVisible();

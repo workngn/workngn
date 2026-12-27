@@ -9,7 +9,7 @@ import {
   createComputers,
   lastSeen,
 } from "./computers";
-import { disconnectComputer } from "./confirmationWords";
+import { departedOwner, disconnectComputer } from "./confirmationWords";
 import { CantShow, Loading } from "./NotLoaded";
 import "./computers.css";
 import { ComputerReadiness } from "./ComputerReadiness";
@@ -27,6 +27,7 @@ import {
 import type { Live } from "./live";
 import { goneWords } from "./secrets";
 import { useAnswer } from "./useAnswer";
+import { useMemberIds } from "./useMemberIds";
 import type { Workspace } from "./workspaces";
 
 type Props = {
@@ -84,6 +85,11 @@ export function ComputersPage(props: Props) {
     setMessage(`You disconnected ${computer.name}.`);
   }
 
+  const members = useMemberIds(
+    props,
+    !!result?.ok &&
+      result.computers.some((one) => one.status === "disconnected"),
+  );
   const none = result?.ok && result.computers.length === 0;
   const connect = (
     <Link
@@ -117,7 +123,8 @@ export function ComputersPage(props: Props) {
           picture={<Scene name="loose-cable" size="small" />}
           action={connect}
         >
-          Connect your own, so that agents can work on it later.
+          Connect your own, so that agents can work on it. So far, that takes a
+          Mac without a Workngn of its own.
         </EmptyState>
       )}
       {result?.ok && !none && (
@@ -127,6 +134,7 @@ export function ComputersPage(props: Props) {
               <ComputerRow
                 key={computer.id}
                 computer={computer}
+                members={members}
                 mine={computer.ownerId === accountId}
                 canDisconnect={canDisconnect(
                   computer,
@@ -151,6 +159,7 @@ export function ComputersPage(props: Props) {
 
 type RowProps = {
   computer: Computer;
+  members: Set<string> | undefined;
   mine: boolean;
   canDisconnect: boolean;
   api: Computers;
@@ -161,6 +170,7 @@ type RowProps = {
 
 function ComputerRow(props: RowProps) {
   const { computer, mine, api, canDisconnect } = props;
+  const departure = departedOwner("computer", computer.ownerId, props.members);
   const [asking, setAsking] = useState(false);
   const opener = useRef<HTMLButtonElement>(null);
 
@@ -198,6 +208,9 @@ function ComputerRow(props: RowProps) {
             {mine && " (you)"}, {computer.system}
           </span>
         </div>
+        {computer.status === "disconnected" && departure && (
+          <p className="quiet">{departure}</p>
+        )}
         {computer.status === "offline" && (
           <p className="quiet">{lastSeen(computer, new Date())}</p>
         )}

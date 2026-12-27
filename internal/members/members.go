@@ -67,3 +67,13 @@ func LockWith(ctx context.Context, tx pgx.Tx, workspaceID, userID string, others
 	}
 	return Lock(ctx, tx, workspaceID, userID)
 }
+
+// CleanID writes an ID the way the database does, because "A1" and "a1" are the same one.
+// The result is empty if it isn't an ID.
+func CleanID(text string) string {
+	var id pgtype.UUID
+	if id.Scan(text) != nil {
+		return ""
+	}
+	return id.String()
+}

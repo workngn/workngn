@@ -28,6 +28,44 @@ func (w *session) connectTool(name api.CodingTool) string {
 	return shown
 }
 
+// connects is the same without the question.
+func (w *session) connects(tools ...api.CodingTool) {
+	w.t.Helper()
+	if err := w.runner.changeConnected(w.t.Context(), func(now *connectedTools) error { now.Tools = tools; return nil }); err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// Nobody has said yes to Claude Code on a new computer, so nothing starts there, also not with a key and a folder.
+func TestNothingIsConnectedAtFirst(t *testing.T) {
+	w, place, _ := realOne(t)
+	if err := place.Save(t.Context(), pretendKey); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(w.runner.connectedPath()); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.refusal(aRun); w.chosenTools() != "[]" || !strings.Contains(got, "hasn't connected Claude Code") {
+		t.Errorf("%s: %s", w.chosenTools(), got)
+	}
+	if one := w.runner.toolsForServer(t.Context()).Tools[0]; one.Connected == nil || *one.Connected {
+		t.Errorf("the page doesn't hear it: %+v", one)
+	}
+	if err := w.runner.Check(t.Context()); err != nil || !strings.Contains(w.text(), "No coding tool is connected yet") {
+		t.Errorf("%v %s", err, w.text())
+	}
+	shown := w.connectTool(api.ToolClaude)
+	for _, needed := range []string{"goes to Anthropic", "a million tokens cost US$", "US$50 a day for all runs"} {
+		if !strings.Contains(shown, needed) {
+			t.Errorf("%q isn't in %s", needed, shown)
+		}
+	}
+	a, _ := w.begin(aRun)
+	if end, log := ends(t, a); end.State != tool.Finished {
+		t.Errorf("%+v %v", end, log)
+	}
+}
+
 // allTools has a pretend Claude Code, Codex and OpenCode, of which only Claude Code is connected.
 func allTools(t *testing.T) *session {
 	w, _ := openCodeProject(t)
@@ -63,7 +101,7 @@ func (w *session) chosenTools() string {
 func TestConnectingCodingTools(t *testing.T) {
 	w := allTools(t)
 	if now := w.chosenTools(); now != "[claude]" {
-		t.Fatalf("a computer from before must keep Claude Code: %s", now)
+		t.Fatal(now)
 	}
 	shown, err := w.asks(func() error { return w.runner.ConnectCodingTools(t.Context()) }, "no", "yes")
 	if err != nil {
@@ -265,9 +303,6 @@ func TestConnectingNamesTheRightRunner(t *testing.T) {
 		buildinfo.Version = version
 		w := connected(t)
 		w.install(t, "git", "claude")
-		if err := w.runner.DisconnectCodingTool(t.Context(), "claude"); err != nil {
-			t.Fatal(err)
-		}
 		if err := w.runner.mayUse(api.ToolClaude); err == nil || !strings.Contains(err.Error(), ": "+name+" coding-tools connect claude") {
 			t.Errorf("%s: %v", version, err)
 		}

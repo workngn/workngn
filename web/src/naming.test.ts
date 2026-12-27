@@ -7,6 +7,7 @@ import {
   toBox,
   toldBy,
   toStored,
+  typedByHand,
   typedOutsiders,
 } from "./naming";
 
@@ -149,4 +150,72 @@ test("an agent's name is no person, so nobody is told", () => {
 test("typing the stored channel mention also tells everyone", () => {
   expect(toldBy([], "Hello <@channel>").everyone).toBe(true);
   expect(toldBy([], "Hello @channel").everyone).toBe(false);
+});
+
+describe("a name typed in full by hand", () => {
+  const everybody = [
+    { id: bo, name: "Bo" },
+    { id: "cy", name: "Cy Ng" },
+    { id: "jose", name: "José" },
+    { id: "claude", name: "Claude", agent: true },
+    { id: "channel", name: "channel", everyone: true },
+  ];
+  const stored = (text: string, offered = everybody, chosen: Chosen[] = []) => {
+    const { names, unclear } = typedByHand({ text, names: chosen }, offered);
+    const all = [...chosen, ...names].sort((a, b) => a.start - b.start);
+    return [toStored(text, all), unclear];
+  };
+  const him = `<@person:${bo}>`;
+
+  test.each([
+    ["@channel the oven is off", "<@channel> the oven is off"],
+    ["Hi all. @CHANNEL", "Hi all. <@channel>"],
+    ["@Bo", him],
+    ["(@bo) @BO, @Bo's", `(${him}) ${him}, ${him}'s`],
+    ["**@Bo** _@Bo_\n@Bo.", `**${him}** _${him}_\n${him}.`],
+    ["@cy ng: hi", "<@person:cy>: hi"],
+    ["@JOSE\u0301! @josé", "<@person:jose>! <@person:jose>"],
+    ["@claude why?", "<@agent:claude> why?"],
+  ])("%j counts", (text, wanted) => {
+    expect(stored(text)).toEqual([wanted, []]);
+  });
+
+  test.each([
+    "@channels @Bob @bo-erik @bo.example @bo/types",
+    "mail@bo.example x@channel first.@bo",
+    "https://example.com/@bo https://example.com?to=@bo",
+    "`@bo` and `@channel`",
+    "```\n@channel\n```",
+    `Hello <@channel> <@person:${bo}>`,
+    "Bo and channel",
+  ])("%j stays as it is", (text) => {
+    expect(stored(text)).toEqual([text, []]);
+  });
+
+  test("nobody is told if it can mean two, and the line names it", () => {
+    const two = [...everybody, { id: otherBo, name: "BO" }];
+    expect(stored("@Bo hi", two)).toEqual(["@Bo hi", ["Bo"]]);
+    const longer = [...everybody, { id: otherBo, name: "Bo Larsen" }];
+    expect(stored("@Bo hi", longer)).toEqual(["@Bo hi", ["Bo"]]);
+    expect(stored("@Bo Larsen", longer)[0]).toBe(`<@person:${otherBo}>`);
+    expect(stored("@Cy hi")).toEqual(["@Cy hi", ["Cy"]]); // only a first name
+    const person = [...everybody, { id: "c", name: "Channel" }];
+    expect(stored("@channel", person)).toEqual(["@channel", ["channel"]]);
+  });
+
+  test("one chosen from the list stays the one that was chosen", () => {
+    const two = [...everybody, { id: otherBo, name: "Bo" }];
+    expect(stored("@Bo and @Bo", two, [at(0, otherBo)])).toEqual([
+      `<@person:${otherBo}> and @Bo`,
+      ["Bo"],
+    ]);
+  });
+
+  test("the page shows the real name, however it was typed", () => {
+    const { names } = typedByHand(
+      { text: "@JOSE\u0301", names: [] },
+      everybody,
+    );
+    expect(toldBy(names).people).toEqual([{ id: "jose", name: "José" }]);
+  });
 });

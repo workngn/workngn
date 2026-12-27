@@ -65,7 +65,7 @@ Only then can someone ask to send conversation text. Long conversations may be c
 - **Never what is in a file,** only its name.
 - **How long the company keeps the text** depends on the company. The page says what we know about it when an owner connects one.
 
-Once agents can work, the coding tool will also send what an agent reads to its AI company. With Kimi, which comes in a later version, that is Moonshot AI, and what you send may be used to improve and train its services. [The runner](/docs/runner/) says more.
+The coding tool also sends what an agent reads to its AI company. With Kimi, which comes in a later version, that is Moonshot AI, and what you send may be used to improve and train its services. [The runner](/docs/runner/) says more.
 
 Removing someone from a workspace ends their access at once. It also disconnects their computers. What they wrote stays under their name.
 
@@ -91,18 +91,19 @@ Nothing that people upload runs in the page. Only PNG, JPEG, GIF and WebP pictur
 
 ## What an agent may do on a computer
 
-**Agents can't work on tickets yet.** These rules are built for the time when they can:
+So far, agents work with Claude Code on a Mac that has no Workngn of its own. These rules hold there:
 
 - **The computer belongs to a person, and that person decides.** They connect it in the Mac app or with a code that works once for 10 minutes. Owners of the workspace get no right to use someone else's computer.
 - **An agent is nobody.** It has no account and no role, so it can't open the workspace as a person could.
+- **Only coding tools that they connected.** On a new computer, that's none. Before the yes, they read which AI company gets what an agent reads, and what a run can cost.
 - **Only approved folders.** The computer's owner approves each project folder in the Mac app or with a command on the computer itself. The page can only take an approval away. Folders that hold keys, such as `~/.ssh`, and the home folder are always refused.
-- **Never in your own files.** Each run works in its own copy of the folder, on its own Git branch. A run that goes on with earlier work keeps that copy and branch. Workngn never pushes or merges the work, and Git's data isn't in the copy while the agent works. A connected tool can do more outside the copy, as far as its settings allow.
+- **Never in your own files.** Each run works in its own copy of the folder, on its own Git branch. A run that goes on with earlier work keeps that copy and branch. Workngn never pushes or merges the work, and Git's data isn't in the copy while the agent works. Agents can't use connected tools yet. Later, such a tool can do more outside the copy, as far as its settings allow.
 - **Its owner reads each skill first.** The agent gets a changed skill only after another yes.
-- **No command without permission.** A command that the computer's rules don't permit is refused. Codex is different: it can run any command, but only inside its sandbox. The owner of the computer can choose to be asked instead, and then nobody else can say yes, not even an owner of the workspace.
+- **No command without permission.** A command that the computer's rules don't permit is refused. The owner of the computer can choose to be asked instead, and then nobody else can say yes, not even an owner of the workspace.
 - **A yes before every start.** The person sees which agent, on whose computer, for how many minutes at most, and at about what cost it stops. If the agent's computer or the ticket's text changes before the start, the run waits for a new yes. An answer to an agent's question only lets the same run go on, with what is left of its time and money.
 - **Limits.** Without a change, a run stops after 60 minutes or an estimated US$10, and all runs on a computer together at an estimated US$50 a day. The computer's owner can change this on the computer, up to 240 minutes, US$50 for a run and US$200 a day. The computer counts this itself. What a request costs is known only afterwards, so a run can go a little past that limit.
-- **Beside a Workngn on the same Mac,** Claude Code and its commands work in a closed area. The messages there stay closed to them. [Workngn on your own computer](/docs/own-computer/) says what this area holds and what it doesn't.
-- **The key for the coding tool stays on the computer.** Agents need one, and every run costs money on it. It's sent only to the AI company, never to your server.
+- **Beside a Workngn on the same Mac,** no agent works yet. Later, Claude Code and its commands will work in a closed area there. The messages there stay closed to them. [Workngn on your own computer](/docs/own-computer/) says what this area holds and what it doesn't.
+- **The key for the coding tool stays on the computer,** in the Mac's Keychain. Other programs that you start could read it there. Agents need one, and every run costs money on it. It's sent only to the AI company, never to your server. We haven't tried yet with the real Claude Code whether an agent's command is kept from reading it in the Keychain. So use a key of its own for agents, with a spending limit.
 
 What does leave the computer: the log of a run, which can include source code, goes to your server, so that people can follow along. So does the project's `CLAUDE.md` or `AGENTS.md`, and the changed lines if the owner of the computer allows it. Everyone who can see the ticket can read them. Known forms of keys are hidden, but that can't catch everything.
 

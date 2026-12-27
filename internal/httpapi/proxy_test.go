@@ -37,40 +37,61 @@ const publicHost = "team.example.com"
 // Limit the connection itself, so the limit also holds after an upgrade.
 type timedConnection struct {
 	net.Conn
-	timer *time.Timer
-	idle  time.Duration
+	busy, closed atomic.Bool
 }
 
 func (p *testProxy) limit(stream net.Conn) *timedConnection {
 	c := &timedConnection{Conn: stream}
-	limit := 5 * time.Minute / p.scale
 	if p.habit == "quiet" {
-		limit = time.Minute / p.scale
-		c.idle = limit
+		go c.closeAfterQuiet(time.Second / p.scale)
+	} else {
+		time.AfterFunc(5*time.Minute/p.scale, func() { stream.Close() })
 	}
-	c.timer = time.AfterFunc(limit, func() { stream.Close() })
 	return c
+}
+
+// closeAfterQuiet counts sixty seconds one by one instead of setting one timer. If the computer stands still for a
+// moment, the server can't send either, and that must not count as a quiet minute.
+func (c *timedConnection) closeAfterQuiet(second time.Duration) {
+	for quiet := 0; quiet < 60 && !c.closed.Load(); quiet++ {
+		time.Sleep(second)
+		if c.busy.Swap(false) {
+			quiet = 0
+		}
+	}
+	c.Conn.Close()
 }
 
 func (c *timedConnection) Read(buf []byte) (int, error) {
 	n, err := c.Conn.Read(buf)
-	if n > 0 && c.idle > 0 {
-		c.timer.Reset(c.idle)
+	if n > 0 {
+		c.busy.Store(true)
 	}
 	return n, err
 }
 
 func (c *timedConnection) Write(buf []byte) (int, error) {
 	n, err := c.Conn.Write(buf)
-	if n > 0 && c.idle > 0 {
-		c.timer.Reset(c.idle)
+	if n > 0 {
+		c.busy.Store(true)
 	}
 	return n, err
 }
 
 func (c *timedConnection) Close() error {
-	c.timer.Stop()
+	c.closed.Store(true)
 	return c.Conn.Close()
+}
+
+// onlyUpgrades sends requests that stay open through the limits. The others are over long before a real minute,
+// but not always before one of this fast clock.
+type onlyUpgrades struct{ limited http.RoundTripper }
+
+func (o onlyUpgrades) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Header.Get("Upgrade") == "" {
+		return http.DefaultTransport.RoundTrip(r)
+	}
+	return o.limited.RoundTrip(r)
 }
 
 func (p *testProxy) answer(r *http.Response) error {
@@ -154,14 +175,14 @@ func (p *testProxy) handler(t *testing.T, target *url.URL) http.Handler {
 	proxy.ModifyResponse = p.answer
 	proxy.Transport = http.DefaultTransport
 	if p.habit == "quiet" || p.habit == "five minutes" {
-		proxy.Transport = &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+		proxy.Transport = onlyUpgrades{&http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
 			var dialer net.Dialer
 			conn, err := dialer.DialContext(ctx, network, address)
 			if err != nil {
 				return nil, err
 			}
 			return p.limit(conn), nil
-		}}
+		}}}
 	}
 	proxy.Transport = contractTransport{proxy.Transport, t}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -261,7 +282,11 @@ func TestBehindProxy(t *testing.T) {
 		t.Run(habit, func(t *testing.T) {
 			t.Parallel()
 			p := &testProxy{habit: habit, scale: 1500}
-			if habit == "quiet" || habit == "five minutes" {
+			switch habit {
+			case "quiet":
+				// Its minute has to be long enough for a slow computer to miss no sign of life.
+				p.scale = 60
+			case "five minutes":
 				p.scale = 300
 			}
 			var apiServer http.Handler
@@ -353,7 +378,8 @@ func (p *testProxy) transfer(t *testing.T, b *browser, workspace string) {
 
 // liveConnection.run sends a ping and Alive every liveBeat. Read through
 // the proxy for a full hour, asking for changes since the last number after
-// each forced close. Send during the first gap to check catch-up too.
+// each forced close. Send during the first gap to check catch-up too. Five
+// minutes are enough for "quiet", which counts anew after each sign of life.
 func (p *testProxy) news(t *testing.T, ana, bo *browser, workspace, channel string) {
 	bo.header.Set("Origin", "https://"+publicHost)
 	path := channel + "/messages"
@@ -384,8 +410,12 @@ func (p *testProxy) news(t *testing.T, ana, bo *browser, workspace, channel stri
 			send()
 		}
 		cuts, beats, seen := 0, 0, 0
+		span := time.Hour
+		if p.habit == "quiet" {
+			span = 5 * time.Minute
+		}
 		start := time.Now()
-		for time.Since(start) < time.Hour/p.scale {
+		for time.Since(start) < span/p.scale {
 			update, err := stream.read()
 			if err != nil {
 				if p.habit != "five minutes" {

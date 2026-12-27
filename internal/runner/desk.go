@@ -33,9 +33,10 @@ type desk struct {
 	home    func(run string) string   // our own folder of a run. Its list of programs is the proof that nobody works any more
 	allowed func(project string) bool // whether the person still allows us to touch this project
 	// rights says if a ticket's project may still use its folder, and if people may read the changed lines.
-	rights func(folder, ticket string) (allowed, shown bool)
-	helper []string // our own program, which looks after the prepare command
-	say    func(format string, args ...any)
+	rights        func(folder, ticket string) (allowed, shown bool)
+	helper        []string // our own program, which looks after the prepare command
+	say           func(format string, args ...any)
+	prepareFailed func(name, command string, err error, last *tail) // only for the desktop app
 	// saveProject shows people the project's file that an agent gets. Without it, no agent gets one.
 	saveProject func(ctx context.Context, run, name, text string) error
 	// values are those that must stay on this computer, such as the person's API key and the secrets of an agent.
@@ -49,7 +50,9 @@ type desk struct {
 func (r *Runner) desk(home func(string) string, own Key) (desk, error) {
 	c, err := copies.New(filepath.Join(r.home, "workbench-runs"), r.store.folder)
 	self, err2 := os.Executable()
-	return desk{copies: c, home: home, helper: []string{self, HelperCommand}, allowed: r.allowsPath, rights: r.rightsOf, say: r.say, values: r.values(own), notes: r.secretNotes(), codex: r.codexFolder(), openCode: r.openCodeFolder(), kimi: r.kimiFolder()}, errors.Join(err, err2)
+	return desk{copies: c, home: home, helper: []string{self, HelperCommand}, allowed: r.allowsPath, rights: r.rightsOf, say: r.say,
+		prepareFailed: r.tellPrepareFailure,
+		values:        r.values(own), notes: r.secretNotes(), codex: r.codexFolder(), openCode: r.openCodeFolder(), kimi: r.kimiFolder()}, errors.Join(err, err2)
 }
 
 // allowsPath says if a project's folder is still approved, and still the same.
@@ -151,7 +154,13 @@ func (d desk) prepareRecord(run string) string {
 // install runs the prepare command in a new copy, with all rights of the person, except that a Workngn on this
 // computer stays closed to it. When it returns, everything
 // that it started has ended, or the record is still there and nobody touches the copy.
-func (d desk) install(ctx context.Context, made copies.Copy, run, command string) error {
+func (d desk) install(ctx context.Context, made copies.Copy, run, command string) (err error) {
+	var last tail
+	defer func() {
+		if err != nil && !errors.Is(err, context.Canceled) && d.prepareFailed != nil {
+			d.prepareFailed(made.Name, command, err, &last)
+		}
+	}()
 	ctx, cancel := context.WithTimeout(ctx, prepareLimit)
 	defer cancel()
 	env := slices.DeleteFunc(os.Environ(), func(setting string) bool { return strings.HasPrefix(setting, "GIT_") })
@@ -166,7 +175,6 @@ func (d desk) install(ctx context.Context, made copies.Copy, run, command string
 	}
 	program.Stdin.Close()
 	defer context.AfterFunc(ctx, program.Stop)()
-	var last tail
 	var reading sync.WaitGroup
 	reading.Go(func() { io.Copy(&last, program.Stdout) })
 	reading.Go(func() { io.Copy(&last, program.Stderr) })
@@ -193,6 +201,18 @@ func (d desk) installResult(stopped error, end process.End, last *tail) error {
 		return d.failed(err, last)
 	}
 	return nil
+}
+
+// tellPrepareFailure keeps the command and its output out of the run log.
+func (r *Runner) tellPrepareFailure(name, command string, err error, last *tail) {
+	if r.app == nil {
+		return
+	}
+	text := fmt.Sprintf("Couldn't prepare %s. The command was:\n%s\n%s", name, command, visible.Text(Sentence(err)))
+	if len(last.text) > 0 {
+		text += "\nLast lines:\n" + last.lines()
+	}
+	r.tell("prepareFailed", fields{"text": text})
 }
 
 // failed shows the owner the last lines of the prepare command, and what they may mean.

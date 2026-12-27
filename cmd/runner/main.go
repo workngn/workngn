@@ -72,6 +72,11 @@ Use https unless the server runs on this computer. For localhost and loopback
 addresses such as 127.0.0.1 and [::1], http works too.
 For other http addresses, use connect --insecure only on a network you trust.`
 
+// keyUsage is only shown by a runner that may start the real Claude Code.
+const keyUsage = `  key                save your API key for Claude Code, or replace it
+  key --delete       delete it from this computer
+`
+
 // kimiUsage is only shown by a runner that may start Kimi.
 const kimiUsage = `  kimi key           save your API key of Moonshot AI for Kimi, or replace it
   kimi key --delete  delete it from this computer
@@ -81,6 +86,9 @@ const kimiUsage = `  kimi key           save your API key of Moonshot AI for Kim
 func help() string {
 	usage := fmt.Sprintf(usageFormat, runner.ProgramName())
 	more := ""
+	if tool.IsReal() {
+		more += keyUsage
+	}
 	if tool.OpenCodeIsOn() {
 		more += openCodeUsage
 	}

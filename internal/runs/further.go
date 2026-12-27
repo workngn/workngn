@@ -123,7 +123,7 @@ func (o *Offer) addComments(ctx context.Context, tx pgx.Tx, workspaceID, ticketI
 	if err != nil {
 		return Run{}, err
 	}
-	list, err := comments(ctx, tx, "WHERE c.run_id = ANY ($1::uuid[]) AND NOT "+sent, []string{from.ID, chosen.ID})
+	list, err := comments(ctx, tx, "WHERE (c.run_id = ANY ($1::uuid[]) OR c.sent_with = ANY ($1::uuid[])) AND NOT "+sent, []string{from.ID, chosen.ID})
 	if err != nil {
 		return Run{}, err
 	}

@@ -6,16 +6,15 @@ import {
   useState,
 } from "react";
 import { Link } from "react-router";
-import { moved, newestOf } from "./accept";
+import { canTalk, moved, newestOf } from "./accept";
 import { type Agent, usableAgents } from "./agents";
-import { needsYes } from "./asking";
+import { checkAfter, needsYes } from "./asking";
 import { Card, Question, SendButton } from "./design";
 import { focusOn, onFocusLost } from "./focus";
 import type { Live } from "./live";
 import { type Message, newId, type Thread } from "./messages";
 import { toBox } from "./naming";
 import { answeredWords, isAbout, openQuestion } from "./questions";
-import { canTalk } from "./RunDecision";
 import { Exact, QuestionText } from "./RunQuestion";
 import { placeOfComments } from "./runWords";
 import { showHidden } from "./showHidden";
@@ -259,7 +258,9 @@ export function SendQuestion(props: { message: Message; onClose: () => void }) {
       {!changed && (
         <SendButton
           kind="main"
-          send={() => api.sendToAgent(run.id, message.id, saw)}
+          send={() =>
+            checkAfter(api.sendToAgent(run.id, message.id, saw), onChange)
+          }
           onDone={() => {
             onClose();
             onChange();
@@ -345,7 +346,6 @@ export function UseQuestion(props: {
 }) {
   const { message, target, onClose, onExpired } = props;
   const found = useWaitingRun(message);
-  useCloseWhenGone(!!found, onClose);
   const [saw] = useState(message.text); // the server refuses it if it's another text by then
   const expired =
     found?.run.id !== target.runId ||
@@ -353,8 +353,10 @@ export function UseQuestion(props: {
   // The news of the person's own answer can be faster than the reply to it.
   const [answering, setAnswering] = useState(false);
   useEffect(() => {
-    if (expired && !answering) onExpired();
-  }, [expired, answering, onExpired]);
+    if (!expired) return;
+    if (answering) onClose();
+    else onExpired();
+  }, [expired, answering, onClose, onExpired]);
   if (expired) return null;
   const { run, api, onChange } = found;
   const { name } = run.agent;
@@ -386,7 +388,10 @@ export function UseQuestion(props: {
               text: saw,
               messageId: message.id,
             });
-            if (!result.ok) setAnswering(false);
+            if (!result.ok) {
+              if (result.unreachable) onChange();
+              else setAnswering(false);
+            }
             return result;
           }}
           onDone={() => {

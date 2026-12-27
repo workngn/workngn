@@ -86,7 +86,7 @@ test("from a shared invitation to the team's first result", async ({
   await expect(ana.heading("No projects yet")).toHaveCount(0);
 
   const laptop = newRunner();
-  laptop.installClaude("pretend");
+  await laptop.connectClaude();
   await page.route("**/computers", (route) => route.abort());
   await openAgents(ana);
   await expect(ana.heading("Your computers can't be shown")).toBeVisible();

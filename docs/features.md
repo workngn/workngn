@@ -2,9 +2,9 @@
 
 This document says exactly how the product should behave. [Architecture](architecture.md) says how the code does it, and the [roadmap](roadmap.md) says when. If they disagree about behaviour, this document wins.
 
-**Not everything here works yet.** The [README](../README.md#what-works-today) and the [website](https://workngn.ai/features/) say what does. Above all, agents can't work with a real coding tool yet.
+**Not everything here works yet.** The [README](../README.md#what-works-today) and the [website](https://workngn.ai/features/) say what does. Agents work with Claude Code on a Mac so far.
 
-- Sections 1 to 11 are the first version. Section 12 lists what comes later.
+- Sections 1 to 11 are the plan for the first version. The [notes of a version](releases/README.md) say what it lacks and which bugs we know. Section 12 lists what comes later.
 - IDs such as F3.4 match the roadmap.
 
 ## 1. Words we use
@@ -18,7 +18,7 @@ This document says exactly how the product should behave. [Architecture](archite
 | **Ticket** | A piece of work, such as `APP-12`, with exactly one thread |
 | **Agent** | An AI teammate that can be assigned tickets. It works through a coding tool |
 | **Computer** | A machine connected to the workspace that agents run on. The program on it is the runner |
-| **Coding tool** | The program that does an agent's work: Claude Code, Codex or OpenCode |
+| **Coding tool** | The program that does an agent's work. In 0.1, that's only Claude Code |
 | **AI service** | An AI company's service, connected with a key, that powers built-in help such as summaries |
 | **Run** | One attempt by an agent at a ticket |
 
@@ -120,7 +120,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - While the server can't be reached, the last 20 channels, conversations, threads, tickets, ticket lists and boards that were open in this tab still show what was there. A line on top says since when it may be old. A ticket also shows what agents did. A run that hadn't ended says "Unknown" instead of "Working", there may be newer ones, and nobody can stop, answer or decide anything there until the server answers. It's never stored: it goes with a reload, with signing out, and as soon as the server says that the person can't see it any more.
 
 **Threads (F2.1)**
-- Replies open in the side panel. The channel shows the number of replies and the latest reply time.
+- Replies open in the side panel. The channel shows the number of replies and the latest reply time. Lines that the product writes itself, such as "Claude started on APP-12", don't count.
 - You follow a thread when you start it, reply to it or are mentioned in it by name, and you can stop following it. In a conversation, everyone follows a thread from its next reply on, because all of them are meant. After you stopped, a mention, someone else's reply or a ticket assignment doesn't start it again, but a reply of your own does.
 - When you create a ticket, even from someone else's thread, or become its assignee, you follow its thread from then on unless you stopped following it. You keep following when the assignment changes or ends. Agents don't follow threads. The inbox names the ticket by number and current title for replies if you can see the ticket.
 - A reply can also be sent to the channel.
@@ -129,6 +129,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **Mentions (F2.3)**
 - `@name` notifies one person, and `@channel` notifies everyone in the channel after a confirmation.
+- A name typed in full by hand counts like a chosen one, whatever its capitals, but not in code or in an address. If it can mean two people, it notifies nobody, and the page says so before sending. An agent's name typed by hand is only a name: only choosing it from the list asks the agent.
 - Mentioning someone who isn't in a private channel or conversation doesn't notify them. The sender is told, also while they type the name by hand.
 - Adding a mention to a sent message notifies that person, and taking it out takes the mention from their inbox. The message stays there if it reaches them for another reason, such as a thread that they follow.
 
@@ -220,7 +221,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Each person chooses that for a workspace, and it counts on all their devices. "Until tomorrow, 8:00" follows the clock of their own device.
 - The browser asks for permission only after a click on "Allow notifications". Over plain HTTP, browsers don't show any, and the page says so.
 - One event gives one notification, also with several tabs open, and none for what the person is looking at. More than three at once become one with the number. So do more than three results or questions of agents that come one after another, such as in the night. In a browser, that one goes as soon as the first of them is settled.
-- Right before showing one, the page asks the server again. So nothing appears from a channel the person has lost, or after they signed out. In a browser, a notification goes when its item is read or done. The desktop app takes them all away together, once nothing is unread or the person loses a channel.
+- Right before showing one, the page asks the server again. So nothing appears from a channel the person has lost, or after they signed out. In a browser, a notification goes when its item is read or done. The desktop app takes them all away together, once nothing is unread or the person loses a channel. It shows at most five in a minute. About a minute later, one more says how many of the others still wait, and leads to the inbox.
 - "Show the message in notifications" can be switched off. Then they say only "New message in Workngn", or how many new things there are.
 
 ## 6. Tickets
@@ -257,6 +258,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 **Board and list (F3.5, F3.6, F3.7)**
 - The board has one column for each status. Cards move by dragging or by keyboard, and the order is shared by everyone.
 - "Create ticket" above the board starts a ticket in Todo, and "Add" does so in any column. On a phone, which shows one column, the board opens on one with tickets in it, work before what is over.
+- A project opens as the board or the list, whichever the person chose last in this browser. A saved address shows what it names.
 - The board and list share filters for status, assignee, priority and label. Filters are part of the page address, so they can be shared. On the board, the columns take the place of the filter for the status.
 - Choose several labels to find tickets with any of them. You can also find tickets that nobody has.
 - The list starts with the newest ticket. It can also start with the oldest, or with the highest priority. The address keeps that too.
@@ -351,7 +353,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 
 **What the agent receives (F4.8, F4.10)**
 - Its standing instructions, the ticket, up to 40,000 characters of the thread and linked tickets that everyone who can see this ticket can see too. The first message and the newest replies that fit go along. Files in the thread aren't sent yet.
-- The project's own rules: for Claude Code the file `CLAUDE.md` in the project's top folder, or `AGENTS.md` if there is none. Codex and OpenCode get only `AGENTS.md`. The computer reads it as people committed it before the first run of the ticket, never from the open folder, and follows no link. At most 40,000 characters are sent, and known kinds of secrets are hidden. Like the ticket, it can't change our rules, permissions or limits. If the rules can't be read or saved, the log says the agent went without them.
+- The project's own rules: for Claude Code the file `CLAUDE.md` in the project's top folder, or `AGENTS.md` if there is none. The computer reads it as people committed it before the first run of the ticket, never from the open folder, and follows no link. At most 40,000 characters are sent, and known kinds of secrets are hidden. Like the ticket, it can't change our rules, permissions or limits. If the rules can't be read or saved, the log says the agent went without them.
 - Of linked tickets, it gets the title and the description. Descriptions stop after 20,000 characters together, and at most 50 tickets are sent. If a linked ticket changes, or not everyone here can see it any more, its text goes away here too.
 - The ticket shows exactly what was sent.
 - Later edits and replies aren't sent unless someone steers the agent. If the title, description or agreed computer changes before work begins, the run waits. To use the change, stop the run and move the ticket to Todo again. A follow-up also waits if all chosen comments changed or disappeared.
@@ -429,11 +431,11 @@ AI is used in two separate ways:
 The two never share keys. The key for a coding tool stays on the computer and goes only to its AI company. Everything outside these two uses works with no AI connected.
 
 **Coding tools (F6.1, F6.2, F6.3, F6.4)**
-- **No release starts a coding tool yet.** Claude Code comes first. OpenAI Codex, OpenCode and Kimi aren't switched on in any release.
+- **Version 0.1 starts only Claude Code,** and only on a Mac that has no Workngn of its own. More coding tools come later.
 - Each computer shows which tools it found. Once a version can start one, it also shows the tool's version, and whether it is ready, has no key yet or is too old.
-- With Claude Code, an agent works on a ticket, shows a log, asks questions, can be stopped, goes on after a review and hands over a result. It can use skills, the workspace's tools and connected tools.
+- With Claude Code, an agent works on a ticket, shows a log, asks questions, can be stopped, goes on after a review and hands over a result. It can use skills. The workspace's tools and connected tools aren't switched on in 0.1.
 - For Claude Code, being signed in on the computer isn't enough. It needs an API key.
-- An agent's coding tool can be changed. Its next run then starts a new session with the ticket's history, not the old tool's memory.
+- Once there are more, an agent's coding tool can be changed. Its next run then starts a new session with the ticket's history, not the old tool's memory.
 
 **Model and effort (F6.5)**
 - "Tool's default" is the initial choice. For Claude Code, its short names are in the list, and the agent's owner can type a full name.

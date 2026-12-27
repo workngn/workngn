@@ -574,7 +574,8 @@ function ThreadLinks({ message, thread }: LinksProps) {
   const link = thread.linkTo(message.threadId ?? message.id);
   const summary = message.threadId
     ? "Replied in a thread"
-    : replySummary(message);
+    : // Lines by the product are no replies, but news among them still needs a way there.
+      replySummary(message) || (thread.unread ? "Open thread" : "");
   if (!summary && !thread.unsent) return null;
   return (
     <p className="thread-links">
@@ -686,7 +687,7 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   const from = own ? message.text : seen;
   const { busy, problem, submit, forget } = useSubmit(
     async () => {
-      const { text, names } = naming.written();
+      const { text, names } = naming.toSend();
       const { text: stored, tooLong } = checkMessage(toStored(text, names));
       if (tooLong) return { ok: false as const, message: tooLong };
       setSent(stored);
@@ -708,6 +709,9 @@ function EditBox({ message, channelId, start: began, ...props }: BoxProps) {
   const visibleProblem = !gone && !conflict && problem;
   function save(event: FormEvent<HTMLFormElement>) {
     if (gone || conflict) return event.preventDefault();
+    const again = () => form.current?.requestSubmit();
+    if (!asked.current && naming.mustWait(again, again))
+      return event.preventDefault();
     if (!asked.current && naming.mustAsk()) return event.preventDefault();
     asked.current = false;
     submit(event);

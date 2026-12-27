@@ -1,5 +1,6 @@
 import { holdsWords } from "./design";
 import type { Person } from "./members";
+import { byName } from "./nameOrder";
 
 export const personWords = ["person", "people"] as const;
 
@@ -27,6 +28,6 @@ export function orderedMembers(
         const difference = Date.parse(b.joinedAt) - Date.parse(a.joinedAt);
         if (difference) return difference;
       }
-      return a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+      return byName(a, b);
     });
 }

@@ -5,9 +5,10 @@ name: Postgres for the Mac
 on:
   pull_request:
     paths: &paths [scripts/postgres.sh, .github/workflows/postgres.yml, cmd/licenses/postgres.txt]
-  push:
-    branches: [main]
-    paths: *paths
+  # Paused, as in check.yml. To take it back, add these three lines again:
+  #   push:
+  #     branches: [main]
+  #     paths: *paths
   workflow_dispatch: # by hand
   workflow_call: # so that the desktop app can take the files
     inputs:

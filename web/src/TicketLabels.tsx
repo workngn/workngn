@@ -29,6 +29,7 @@ import { type LabelDraft, labelEdit } from "./labelEdits";
 import type { LabelList, TicketLabel } from "./labels";
 import type { Live } from "./live";
 import { newId } from "./messages";
+import { byName } from "./nameOrder";
 import type { ProjectChanges, Typed } from "./projectChanges";
 import type { Owner } from "./remembered";
 import { formSave, useSaveFeedback } from "./SaveFeedback";
@@ -436,7 +437,7 @@ export function ProjectLabels(props: OfProjectProps) {
                 labels: [
                   ...old.labels.filter((one) => one.id !== id),
                   savedLabel,
-                ].sort((a, b) => a.name.localeCompare(b.name)),
+                ].sort(byName),
               }
             : old,
         );

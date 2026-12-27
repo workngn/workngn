@@ -5,8 +5,9 @@ name: CodeQL
 
 on:
   pull_request:
-  push:
-    branches: [main]
+  # Paused, as in check.yml. To take it back, add these two lines again:
+  #   push:
+  #     branches: [main]
   workflow_dispatch: # by hand
 
 permissions: {}

@@ -55,6 +55,9 @@ func (t Tool) lookBeside(ctx context.Context, version string) tool.Found {
 	if err != nil {
 		return tool.Found{State: tool.Unclear}
 	}
+	if local != nil && t.NotBeside {
+		return tool.Found{State: tool.OnlyFound}
+	}
 	if local != nil {
 		if slices.ContainsFunc(t.theirSettings(home), something) {
 			return tool.Found{State: tool.OnlyFound}
@@ -300,7 +303,7 @@ func (job work) environmentBeside(get func(string) string, between *relay.Relay)
 			return job.memory()
 		}
 		return get(name)
-	}, job.Temp)
+	}, job.Temp, job.Temp)
 	return append(env, "GIT_CEILING_DIRECTORIES="+filepath.Dir(job.Copy),
 		"ANTHROPIC_BASE_URL=http://"+between.Place(), "ANTHROPIC_API_KEY="+between.Word,
 		"ENABLE_TOOL_SEARCH=false", "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS=1", "CLAUDE_CODE_DISABLE_FAST_MODE=1",
@@ -352,11 +355,11 @@ func (l language) follow(to *tool.Working) (settle func(seen *tool.Seen, good bo
 			wait = lastRequest
 		}
 		if l.relay.IsBroken() && seen.Wrong == "" && !good {
-			seen.Ended, seen.Why, seen.Result = true, tool.WithError, "The runner's connection between Claude Code and the AI service broke."
+			seen.Ended, seen.Why, seen.Own = true, tool.WithError, "The runner's connection between Claude Code and the AI service broke."
 		}
 		l.relay.Close(wait)
 		if problem := l.relay.Problem(); problem != "" && seen.Ended && seen.Wrong == "" && !good && seen.Why != tool.CostLimit {
-			seen.Why, seen.Result = tool.WithError, problem // Claude Code would only name a number, or say that it isn't signed in
+			seen.Why, seen.Own = tool.WithError, problem // Claude Code would only name a number, or say that it isn't signed in
 		}
 		cost, known, answered := l.relay.Sum()
 		seen.Tokens, seen.Used = l.relay.Tokens(), nil

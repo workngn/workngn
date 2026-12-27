@@ -45,7 +45,7 @@ all() {
   fi
   local out=${CARGO_TARGET_DIR:-target}/$1.txt
   node --test --test-reporter=spec "test/$1.mjs" 2>&1 | tee "$out"
-  if [ "$1" = attack ] && grep -F "﹣" "$out" | grep -vF "a window that isn't in front leaves its page alone"; then # only the Mac has that
+  if [ "$1" = attack ] && grep -F "﹣" "$out" | grep -vE "a window that isn't in front leaves its page alone|the page gets what is dropped on it|dropped on the app's own page"; then # only on a Mac
     echo "An attack was skipped."
     exit 1
   fi

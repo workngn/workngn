@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -407,11 +406,14 @@ func lockComputer(ctx context.Context, tx pgx.Tx, workspaceID, userID, computerI
 // tools are the coding tools that an agent can have, where the computer can work with them.
 var tools = []string{"claude", "codex", "opencode", "kimi"}
 
-// canUse returns an error if an agent on this computer can't have the coding tool. Claude Code can before it's
-// installed. The others need a computer that says they work there, and so far no released runner says that: for it,
-// they are only "found". None can be chosen where the computer says that its owner hasn't connected it. The runner
-// decides again before each start.
+// canUse returns an error if an agent on this computer can't have the coding tool. Claude Code always can, also before
+// it's installed or connected, so that people can prepare an agent. The others need a computer that says they work
+// there, and so far no released runner says that: for it, they are only "found". They can't be chosen where the
+// computer says that its owner hasn't connected them. The runner decides again before each start.
 func canUse(ctx context.Context, tx pgx.Tx, computerID, tool string) error {
+	if tool == "claude" {
+		return nil
+	}
 	var ready, refused bool
 	err := tx.QueryRow(ctx, `
 		SELECT coalesce(bool_or(state = 'ready'), false), coalesce(bool_or(NOT connected), false)
@@ -419,7 +421,7 @@ func canUse(ctx context.Context, tx pgx.Tx, computerID, tool string) error {
 	switch {
 	case err != nil:
 		return err
-	case tool != "claude" && !ready:
+	case !ready:
 		return ErrToolNotYet
 	case refused:
 		return ErrNotConnected
@@ -438,8 +440,8 @@ func checkModel(tool, model, level string) error {
 }
 
 func cleanName(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if !names.Visible(name) || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, unicode.IsControl) {
+	name, ok := names.Clean(name)
+	if !ok {
 		return "", ErrInvalidName
 	}
 	return name, nil

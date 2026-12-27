@@ -14,7 +14,9 @@ import {
   choose,
   follow,
   inCode,
+  startsByHand,
   toldBy,
+  typedByHand,
   typedOutsiders,
   type Written,
 } from "./naming";
@@ -54,11 +56,14 @@ export function useNaming(options: Options) {
   const [code, setCode] = useState(false); // "@" means nobody there
 
   const request = useRef(0);
+  const people = useRef<Nameable>(undefined);
   const load = useCallback(async () => {
     const mine = ++request.current;
     const found = await whoToName(channelId);
     // Without an answer, the old ones are better.
-    if (found && mine === request.current) setPeople(found);
+    if (!found || (people.current && mine !== request.current)) return;
+    people.current = found;
+    setPeople(found);
   }, [whoToName, channelId]);
   useEffect(() => {
     // The channel list can change while the box still has focus.
@@ -122,9 +127,21 @@ export function useNaming(options: Options) {
   const cannotSee = typedOutsiders({ text, names }, outside, inside);
   const namesAgent =
     asks && typedOutsiders({ text, names }, silent, inside).length > 0;
+  const byHand = typedByHand({ text, names }, all);
   const before = toldBy(known);
-  const now = toldBy(names, text);
+  const now = toldBy([...names, ...byHand.names], text);
   const everyone = now.everyone && !before.everyone;
+  /** What is in the box, with the names typed by hand. Right after loading, "all" is still the old one. */
+  function withByHand(): Written {
+    const { text, names } = written.current;
+    const more = typedByHand(written.current, people.current?.offered ?? []);
+    return {
+      text,
+      names: [...names, ...more.names].sort((a, b) => a.start - b.start),
+    };
+  }
+  const waiting = useRef("");
+  const unchecked = useRef("");
   const [others, setOthers] = useState<number>(); // in the channel, once it's known
   useEffect(() => {
     if (!everyone || !reach) return;
@@ -150,8 +167,13 @@ export function useNaming(options: Options) {
     (one) => !before.people.some((other) => other.id === one.id),
   );
 
+  // Only a choice from the list asks an agent. A name typed by hand never starts one.
+  const chosenAgents = toldBy(names).agents;
+  const notAsked = now.agents.filter(
+    (one) => !chosenAgents.some((other) => other.id === one.id),
+  );
   const asked: Asking = asks
-    ? whatIsAsked(now.agents, agents, { projectId, files: asks.files })
+    ? whatIsAsked(chosenAgents, agents, { projectId, files: asks.files })
     : { kind: "nobody" };
   const projects = "projects" in asked ? asked.projects : undefined;
 
@@ -160,6 +182,11 @@ export function useNaming(options: Options) {
     namesAgent && "Agents work on tickets, and don't answer in channels yet.",
     (everyone || told.length > 0) &&
       whoIsTold(everyone ? audience : undefined, told),
+    byHand.unclear.length > 0 &&
+      `${words.format(byHand.unclear.map((name) => `@${nameInList(name)}`))} ${byHand.unclear.length > 1 ? "tell" : "tells"} nobody yet. To tell somebody, choose the name from the list after "@".`,
+    asks &&
+      notAsked.length > 0 &&
+      `This doesn't ask ${namesOf(notAsked)}. To ask, choose the name from the list after "@".`,
     cannotSee.length > 0 &&
       `${namesOf(cannotSee)} can't see this, so this doesn't tell them.`,
   ].filter(Boolean);
@@ -202,10 +229,34 @@ export function useNaming(options: Options) {
       setProjectId("");
     },
     written: () => written.current,
+    /** The same for sending, where a name typed in full by hand counts too. */
+    toSend: withByHand,
+    /**
+     * Somebody can type "@channel" and send before the page knows whom it means. Then it answers true,
+     * and sends once it knows. If that fails, sending the same text again goes on without it.
+     */
+    mustWait(send: () => void, failed: () => void) {
+      const { text } = written.current;
+      if (people.current || unchecked.current === text) return false;
+      if (startsByHand(written.current).length === 0) return false;
+      if (waiting.current === text) return true;
+      waiting.current = text;
+      void load().then(() => {
+        if (waiting.current !== text) return;
+        waiting.current = "";
+        if (written.current.text !== text) return; // they went on writing
+        if (people.current) return send();
+        unchecked.current = text;
+        failed();
+      });
+      return true;
+    },
     /** Asks first if the message tells everyone. Answers true if it has to wait for that. */
     mustAsk() {
-      if (everyone) setAsking(true);
-      return everyone;
+      const { text, names } = withByHand();
+      const asks = toldBy(names, text).everyone && !before.everyone;
+      if (asks) setAsking(true);
+      return asks;
     },
     /** Belongs to the box, so that a screen reader reads it there. */
     describedBy: lines.length > 0 ? id : undefined,

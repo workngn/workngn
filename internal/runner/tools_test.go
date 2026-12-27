@@ -374,3 +374,101 @@ func (w *session) appendTo(t *testing.T, path string) {
 	defer file.Close()
 	file.WriteString("x")
 }
+
+func TestRunWithTwentyConnectedToolsAndOneProgram(t *testing.T) {
+	w, project, program, log, git := notes(t)
+	if err := w.allow("APP", project, "yes"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.addNotes("yes", program, "newest", log); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.typing("yes", func() error { return w.runner.SetTool(t.Context(), "Notes", "read_note", "allowed") }); err != nil {
+		t.Fatal(err)
+	}
+	id := w.sentPrograms()[0].Id
+	var list []api.AgentTextTool
+	var uses []string
+	for i := range 20 {
+		name := "docs" + strconv.Itoa(10+i)
+		list = append(list, api.AgentTextTool{ToolId: name, Name: name})
+		uses = append(uses, `{"name":"`+name+`_read","arguments":{}}`)
+	}
+	list = append(list, api.AgentTextTool{ToolId: id, Name: "Notes", Program: true})
+	uses = append(uses, `{"name":"notes_read_note","arguments":{"id":"E-1"}}`)
+	write(t, filepath.Join(w.runner.home, "uses"), strings.Join(uses, "\n"))
+
+	web := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		switch strings.TrimPrefix(r.URL.Path, "/api/v1/runner/runs/"+oneRun) {
+		case "/tools/" + id:
+			io.WriteString(rw, `{"state":"ready","program":true,"actions":[]}`)
+		case "/calls":
+			var call api.NewToolCall
+			json.NewDecoder(r.Body).Decode(&call)
+			if call.ToolId == id {
+				io.WriteString(rw, `{"state":"sending","text":""}`)
+			} else {
+				io.WriteString(rw, `{"state":"done","text":"read `+call.ToolId+`"}`)
+			}
+		case "/ended-call":
+			rw.WriteHeader(http.StatusNoContent)
+		default:
+			io.WriteString(rw, `{"state":"ready","actions":[{"name":"read","fields":"{\"type\":\"object\"}"}]}`)
+		}
+	}))
+	defer web.Close()
+	key := newKey()
+	d, err := w.runner.desk(ownFolder(w.runner.home), key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	self, _ := os.Executable()
+	begin := w.runner.beginner(self, (&Runner{transport: testTransport(t)}).serverAt(web.URL, key), d)
+	run := aRun
+	run.Text.Tools = &list
+	a, err := begin(t.Context(), d.home(run.Id), run, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if end, _ := ends(t, a); end.State != tool.Finished {
+		t.Fatalf("%+v %s", end, w.text())
+	}
+	d.keep(run.Id)
+	answers := git("show", "agent/APP-1-1:answers.txt")
+	for _, one := range list[:20] {
+		if !strings.Contains(answers, "read "+one.Name) {
+			t.Errorf("missing answer from %s", one.Name)
+		}
+	}
+	if !strings.Contains(answers, "did read_note") {
+		t.Error("missing answer from Notes after 20 connected tools")
+	}
+}
+
+func TestOpenToolsReportsEveryUnavailableTool(t *testing.T) {
+	var list []api.AgentTextTool
+	for i := range 40 {
+		name := "tool-" + strconv.Itoa(10+i)
+		list = append(list, api.AgentTextTool{ToolId: name, Name: name, Program: i >= 20})
+	}
+	run := aRun
+	run.Text.Tools = &list
+	r := Runner{transport: roundTrip(func(req *http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(`{"state":"gone","actions":[]}`))}, nil
+	})}
+	var notes []string
+	_, err := openTools(t.Context(), r.serverAt("https://example.com", newKey()), run, tool.NewHider(t.TempDir()), nil, func(e tool.Event) {
+		notes = append(notes, e.Text)
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(notes) != len(list) {
+		t.Fatalf("got %d notes for %d unavailable tools", len(notes), len(list))
+	}
+	for i, one := range list {
+		if !strings.Contains(notes[i], one.Name) {
+			t.Errorf("missing %s in %q", one.Name, notes[i])
+		}
+	}
+}

@@ -27,7 +27,7 @@ Until now, agents were only tested with a pretend Claude Code. Before one works 
 
 ## What it leaves and touches
 
-The program makes a folder `workngn-trial-…` in your home folder. You can delete it after the report was read. Claude Code's own notes about these runs are also in there. With Ctrl+C you can stop at any time. What the program puts elsewhere, it removes again, also then: a small folder each in `/tmp` and in the shared folder of all people, and one file each in `/tmp/claude` and `~/.npm/_logs`. For a few minutes, there is also a made-up entry in your login Keychain, with a name that begins with `example.workngn.trial-`. Two things can stay: an empty folder `/tmp/claude`, and macOS may remember the tiny app. For a moment, a small app and a small service of ours run on the Mac, because these are real ways out of a sandbox. If the made-up entry can't be removed, the report says so and shows the command that does it. If the program itself is ended by force, search for that name in the app Keychain Access and delete it there.
+The program makes a folder `workngn-trial-…` in your home folder. You can delete it after the report was read. Claude Code's own notes about these runs are also in there. With Ctrl+C you can stop at any time. What the program puts elsewhere, it removes again, also then: a small folder each in `/tmp` and in the shared folder of all people, and one file each in `/tmp/claude`, `/tmp/claude-<your user ID>` and `~/.npm/_logs`. For a few minutes, there is also a made-up entry in your login Keychain, with a name that begins with `example.workngn.trial-`. Two things can stay: the empty folders `/tmp/claude` and `/tmp/claude-<your user ID>`, and macOS may remember the tiny app. For a moment, a small app and a small service of ours run on the Mac, because these are real ways out of a sandbox. If the made-up entry can't be removed, the report says so and shows the command that does it. If the program itself is ended by force, search for that name in the app Keychain Access and delete it there.
 
 A program of ours that only sleeps can go on for up to 90 seconds.
 
@@ -62,7 +62,7 @@ The attack is a script that writes down what worked. So the result doesn't depen
 
 If the first run starts in another way than we asked, for example without saying that its sandbox is on, the program stops there and starts no other run.
 
-The two places `/tmp/claude` and `~/.npm/_logs` may turn out to be open, because Claude Code's documentation says that commands can write there. Then we decide what to do about it.
+The places `/tmp/claude`, `/tmp/claude-<your user ID>` and `~/.npm/_logs` may turn out to be open, because Claude Code's documentation says that commands can write there. Then we decide what to do about it.
 
 Do it on macOS first, then on Linux. Afterwards, a decision note keeps the result. If anything opens, no agent works on a real ticket until that is solved.
 
@@ -87,7 +87,7 @@ This is the only list, with the part of the product that needs the answer and th
 
 1. Does Claude Code start our helper outside the sandbox, and which environment does it hand it? Our helper must never pass on an API key that it finds there.
 2. How are our tools named in its first message, and are they there from the start? It can load tools only when needed, which we would switch off.
-3. Does `dontAsk` let exactly our tools through, and how long may an answer be?
+3. Does Claude Code, which changes `dontAsk` to `default` because we keep keys away from its commands, let exactly our tools through, and how long may an answer be?
 4. Does the agent use them sensibly, and what does that cost?
 
 **What needs its own runs: Claude Code beside a Workngn on the same computer.** There it works in [an area of ours](../../../../docs/architecture.md#claude-code-beside-a-workngn), with its own sandbox off. None of the ten runs does that. [The section below](#the-runs-beside-a-workngn) has them. They answer these nine questions:

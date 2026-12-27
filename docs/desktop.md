@@ -40,7 +40,7 @@ In `desktop/`, `src/` holds the Rust shell, `pages/` the app's own pages and `te
 | `src/main.rs` | Registers requests and handles menus, closing and quitting |
 | `pages/index.html`, `pages/own.css`, `pages/own.js` | The app's forms and questions, their styles and the script that shows them and sends answers |
 
-The runner beside the app holds the computer's key and manages agents. Current builds can connect on macOS and Linux, but can't start real coding tools yet. [How the desktop app talks to the runner](architecture.md#how-the-desktop-app-talks-to-the-runner) lists their messages.
+The runner beside the app holds the computer's key and manages agents. It connects on macOS and Linux. Only the Mac app of a version, a beta or a canary starts a coding tool, Claude Code. Your own builds and those of pull requests never do. [How the desktop app talks to the runner](architecture.md#how-the-desktop-app-talks-to-the-runner) lists their messages.
 
 ## What the page can ask
 

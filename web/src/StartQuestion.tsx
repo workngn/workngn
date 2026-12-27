@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { AgentTextView } from "./AgentText";
 import type { Agent } from "./agents";
+import type { Computer } from "./computers";
 import { Button, Buttons, Disclosure, Note, Question } from "./design";
 import { RunModel } from "./ModelFields";
 import { NotYet } from "./NotYet";
 import { beforeStart } from "./offlineAgent";
-import {
-  getsWords,
-  leavesWords,
-  startWords,
-  toolWords,
-  workspaceWords,
-} from "./runWords";
+import { getsWords, leavesWords, reach, startWords } from "./runWords";
 import { canStart, changedWords, stateOf } from "./starts";
 import { endsRun } from "./suggestions";
 import type {
@@ -199,9 +194,14 @@ export async function changeWithQuestions(
 }
 
 /** "agents" are those that the person may use. Without them, no other can be chosen. */
-type Props = { asked: Asked; name: string; agents?: Agent[] };
+type Props = {
+  asked: Asked;
+  name: string;
+  agents?: Agent[];
+  computers: Computer[];
+};
 
-export function TicketQuestion({ asked, name, agents = [] }: Props) {
+export function TicketQuestion({ asked, name, agents = [], computers }: Props) {
   const { prompt, answer } = asked;
   if ("stop" in prompt)
     return (
@@ -225,6 +225,7 @@ export function TicketQuestion({ asked, name, agents = [] }: Props) {
       }
       answer={answer}
       name={name}
+      computers={computers}
     />
   );
 }
@@ -235,14 +236,17 @@ function StartQuestion({
   others,
   answer,
   name,
+  computers,
 }: {
   preview: Preview;
   news: string | undefined;
   others: Agent[];
   answer: Asked["answer"];
   name: string;
+  computers: Computer[];
 }) {
   const [start, setStart] = useState(preview.start);
+  const { words, text } = reach(preview, computers);
   return (
     <Question
       title={`Start ${preview.agentName} on ${name}?`}
@@ -250,11 +254,18 @@ function StartQuestion({
       detail={
         <>
           {news && <Note>{news}</Note>}
-          <NotYet start={preview.agentName} />
+          <NotYet
+            computer={computers.find(
+              (one) => one.id === preview.start.computerId,
+            )}
+            tool={preview.start.tool ?? "claude"}
+            start={preview.agentName}
+          />
           {preview.leaves && <Note>{leavesWords(preview)}</Note>}
           <p>{getsWords(preview.text)}</p>
-          {preview.start.workspace && <p>{workspaceWords(preview)}</p>}
-          {preview.text.tools && <p>{toolWords(preview.text)}</p>}
+          {words.map((one) => (
+            <p key={one}>{one}</p>
+          ))}
         </>
       }
       afterDetail={
@@ -282,11 +293,7 @@ function StartQuestion({
             </Disclosure>
           )}
           <Disclosure name="See the text">
-            <AgentTextView
-              text={preview.text}
-              tool={preview.start.tool}
-              asked
-            />
+            <AgentTextView text={text} tool={preview.start.tool} asked />
           </Disclosure>
         </>
       }

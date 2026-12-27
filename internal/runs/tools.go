@@ -39,16 +39,21 @@ const (
 var ErrInvalidCall = errors.New("an agent can't call this")
 
 // toolsFor returns what an agent has now. On a ticket that not everyone can see, that is nothing, because a
-// tool sends what it gets to someone else.
-func toolsFor(ctx context.Context, tx pgx.Tx, workspaceID, ticketID, agentID, personID string) ([]Tool, error) {
-	if open, err := isPublic(ctx, tx, workspaceID, ticketID); err != nil || !open {
-		return nil, err
+// tool sends what it gets to someone else. Then leftOut says whether it has any elsewhere.
+func toolsFor(ctx context.Context, tx pgx.Tx, workspaceID, ticketID, agentID, personID string) (list []Tool, leftOut bool, err error) {
+	open, err := isPublic(ctx, tx, workspaceID, ticketID)
+	if err != nil {
+		return nil, false, err
 	}
-	return readTools(ctx, tx, `SELECT id, name, false, program, problem = ANY ($3) FROM (
+	list, err = readTools(ctx, tx, `SELECT id, name, false, program, problem = ANY ($3) FROM (
 			SELECT t.id::text, t.name, false, t.problem FROM agent_tools AS g JOIN connected_tools AS t ON t.id = g.tool_id WHERE g.agent_id = $1 AND t.removed_at IS NULL
 			UNION ALL SELECT p.id::text, p.name, true, '' FROM agent_programs AS g JOIN computer_programs AS p ON p.computer_id = g.computer_id AND p.id = g.program_id
 			JOIN agents AS a ON a.id = g.agent_id AND a.computer_id = g.computer_id WHERE a.id = $1 AND a.owner_id = $2
 		) AS t (id, name, program, problem) ORDER BY lower(name), id`, agentID, personID, connected.NeedOwner)
+	if !open {
+		return nil, len(list) > 0, err
+	}
+	return list, false, err
 }
 
 // isPublic says if everyone in the workspace can see a ticket and its thread.

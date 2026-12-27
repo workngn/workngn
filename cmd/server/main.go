@@ -198,14 +198,23 @@ func checkBackup(out io.Writer) error {
 		return err
 	}
 	fmt.Fprintf(out, "The backup is whole. It holds the database and %s.\n", uploaded(report.Files))
+	notInIt(out, report)
+	return nil
+}
+
+// notInIt says which files a whole backup doesn't have. Only what is missing without a reason is a warning.
+func notInIt(out io.Writer, report backup.Report) {
 	if report.Missing > 0 {
 		fmt.Fprintf(out, "Warning: files that were already missing when the backup was made: %d.\n", report.Missing)
 	}
-	return nil
+	if report.Deleted > 0 {
+		fmt.Fprintf(out, "Files that people deleted while the backup was made, so it doesn't have them: %d.\n", report.Deleted)
+	}
 }
 
 // backupSummary says "complete" only if no file is missing.
 func backupSummary(out io.Writer, report backup.Report, folder string) {
+	defer notInIt(out, backup.Report{Deleted: report.Deleted})
 	if report.Missing > 0 {
 		fmt.Fprintf(out, "The backup holds the database and %s. Some files were missing from %s.\n", uploaded(report.Files), folder)
 		fmt.Fprintf(out, "The backup is missing %s.\n", uploaded(report.Missing))
@@ -242,9 +251,7 @@ func restoreFrom(ctx context.Context, settings config.Config, in io.Reader, out 
 		fmt.Fprintln(out, "This backup came from the app on somebody's own computer. Enter the keys for AI services and connected tools again, and connect the computer again. Agents' runs that waited or were paused are stopped. Start them again.")
 	}
 	fmt.Fprintf(out, "Restored the database and %s. You can start the server now.\n", uploaded(report.Files))
-	if report.Missing > 0 {
-		fmt.Fprintf(out, "Warning: files that were already missing when the backup was made: %d.\n", report.Missing)
-	}
+	notInIt(out, report)
 	return nil
 }
 

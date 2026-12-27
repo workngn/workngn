@@ -24,12 +24,12 @@ Every piece of work begins with an issue that has the label `ready`. When you st
 ## Before you say it's finished
 
 12. Try it in a real browser if people can see it, also on a narrow screen and with the keyboard. Use a throwaway database. Take one wide and one narrow picture, in light colors, and in dark ones only if colors changed.
-13. Run what your change can break: the style and type checks, all page tests, the Go tests of the packages you changed, and the browser tests that touch it. Browser tests go through the queue that all copies share: `scripts/queue.sh scripts/e2e.sh <files>`. Whoever comes first goes first. With `--release`, a maintainer who merges goes before everyone who waits. Two copies with the same number in `.dev/copy` use the same ports, so give every copy its own number; the queue never runs two with the same one at once. `scripts/queue.sh --list` shows who runs and who waits. Don't run the full `make check`: GitHub runs its parts, first those that fit the pull request, and all on `main`.
+13. Run what your change can break: the style and type checks, all page tests, the Go tests of the packages you changed, and the browser tests that touch it. Browser tests go through the queue that all copies share: `scripts/queue.sh scripts/e2e.sh <files>`. Whoever comes first goes first. With `--release`, whoever merges goes before everyone who waits. Two copies with the same number in `.dev/copy` use the same ports, so give every copy its own number; the queue never runs two with the same one at once. `scripts/queue.sh --list` shows who runs and who waits. Don't run the full `make check`: GitHub runs its parts, first those that fit the pull request, and all on `main`.
 14. Hand your work in as a pull request:
     - **One topic each,** on a branch of its own that starts from the newest `main`. Its title says what people can do now, because it becomes the commit on `main`. The template asks for the rest, and it ends with "Closes #" and the number of its issue. Then set `in-review` on the issue.
     - **Push when a piece is ready,** not after every commit. A newer push stops the older run.
     - **Don't wait for the result.** Go on, and look later. The job "All checks" must be green. If it isn't, the names of the other jobs say what failed, and repairing it is your job.
-    - **Only a maintainer merges.** Nobody pushes to `main`. Never push with force to a branch that others use, and never skip a check with `--no-verify` or `--admin`.
+    - **Only the coordinating agent merges,** for the owner: once the checks are green, and dangerous work only after a second reader's written yes. Nobody pushes to `main`. Never push with force to a branch that others use, and never skip a check with `--no-verify` or `--admin`.
     - Commits carry the name that is set in this project. [AGENTS.md](../AGENTS.md#hand-it-in) says how to set it in a new clone.
 15. Stop what you started: servers, the page, and the database with `make stop`. Remove your throwaway databases.
 16. Report in plain language, in at most 15 lines: what people can do now, the files to read first, what you tested and what you didn't, the choices you made, and what is missing or unsure.
@@ -41,7 +41,7 @@ As much as this stage needs. There is no release yet.
 | Kind of work | Tests | Review |
 |---|---|---|
 | **Dangerous:** who may see what, sign-in, keys, losing people's work, money, database changes, and the runner's code that ends programs or deletes files | What people do, what must be refused, and two people at once. One storm of at most 30 seconds, and at most 5 deliberate breaks | One review of at most 45 minutes, only of the dangerous part |
-| **Normal:** all other features | What people do, and the most likely mistakes. No storms. At most 2 breaks | None. A maintainer reads the change |
+| **Normal:** all other features | What people do, and the most likely mistakes. No storms. At most 2 breaks | None. Whoever merges reads the change |
 | **Looks and words** | Types, style, and a look at the page | None |
 
 A storm is many requests at the same moment. A break is a mistake that you put into your code on purpose.

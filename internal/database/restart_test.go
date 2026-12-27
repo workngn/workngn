@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -42,6 +43,41 @@ func TestConnectionBreaksDuringAQuery(t *testing.T) {
 		if Unavailable(other) {
 			t.Errorf("%v isn't about the database", other)
 		}
+	}
+}
+
+// An attempt from the time of the outage gives up when the database is there again. The log must not say
+// that it's gone.
+func TestLateFailureAfterTheReturn(t *testing.T) {
+	var log bytes.Buffer
+	before := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&log, nil)))
+	defer slog.SetDefault(before)
+	o := new(outage)
+	open := func() context.Context { return o.TraceConnectStart(t.Context(), pgx.TraceConnectStartData{}) }
+	end := func(ctx context.Context, err error) { o.TraceConnectEnd(ctx, pgx.TraceConnectEndData{Err: err}) }
+	wait := func() context.Context { return o.TraceAcquireStart(t.Context(), nil, pgxpool.TraceAcquireStartData{}) }
+	stop := func(ctx context.Context) {
+		o.TraceAcquireEnd(ctx, nil, pgxpool.TraceAcquireEndData{Err: errSilent})
+	}
+	end(open(), nil)
+	time.Sleep(time.Millisecond) // some clocks are coarse
+	first, late, inLine := open(), open(), wait()
+	end(first, context.DeadlineExceeded)
+	time.Sleep(time.Millisecond)
+	end(open(), nil)
+	end(late, context.DeadlineExceeded)
+	stop(inLine)
+	if got := log.String(); strings.Count(got, "\n") != 2 || !strings.HasSuffix(got, "msg=\"database available again\"\n") {
+		t.Errorf("the log says %s", got)
+	}
+
+	// The next outage still counts.
+	log.Reset()
+	time.Sleep(time.Millisecond)
+	stop(wait())
+	if got := log.String(); strings.Count(got, "\n") != 1 || !strings.Contains(got, "database unavailable") {
+		t.Errorf("after the next outage, the log says %s", got)
 	}
 }
 
