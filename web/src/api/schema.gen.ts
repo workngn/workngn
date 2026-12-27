@@ -4262,8 +4262,12 @@ export interface components {
             about: string;
             /** Format: date-time */
             askedAt: string;
-            /** @description False if the agent got nothing, because it wasn't available */
+            /** @description True if the agent got what it asked for */
             done: boolean;
+            /** @description True if the server could not answer the request */
+            failed?: boolean;
+            /** @description Set once per exhausted limit, on the last counted request of its kind */
+            limitReached?: boolean;
             /** @description How many messages or tickets it got */
             found: number;
             thread?: components["schemas"]["RequestedThread"];
