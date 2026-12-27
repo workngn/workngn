@@ -1,5 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
+import { byName } from "./nameOrder";
 import { failure, hasTexts, limit } from "./replies";
 
 export type Channel = components["schemas"]["Channel"];
@@ -21,6 +22,7 @@ export function createChannels(
   fetchFn: typeof fetch = fetch,
 ) {
   const client = connect(baseUrl, accountId, onSignedOut, fetchFn);
+  let previous: Channel[] = [];
   const all = () => ({ params: { path: { workspaceId } }, ...limit() });
   const only = (channelId: string) => ({
     params: { path: { workspaceId, channelId } },
@@ -36,7 +38,17 @@ export function createChannels(
         );
         const channels: unknown = data?.channels;
         if (Array.isArray(channels) && channels.every(isChannel)) {
-          return { ok: true, channels };
+          // A refresh can change membership or notifications without changing names.
+          const fresh = new Map(channels.map((one) => [one.id, one]));
+          if (
+            previous.length === channels.length &&
+            previous.every(({ id, name }) => fresh.get(id)?.name === name)
+          ) {
+            previous = previous.map(({ id }) => fresh.get(id) as Channel);
+          } else {
+            previous = channels.sort(byName);
+          }
+          return { ok: true, channels: previous };
         }
         return failure(error);
       } catch {
@@ -73,9 +85,12 @@ export function createChannels(
  * only goes, because they can't see it any more.
  */
 export function putChannel(list: Channel[], channel: Channel): Channel[] {
-  const others = list.filter((other) => other.id !== channel.id);
-  if (channel.private && !channel.joined) return others;
-  return others.concat(channel).sort((a, b) => a.name.localeCompare(b.name));
+  const index = list.findIndex((one) => one.id === channel.id);
+  if (channel.private && !channel.joined)
+    return list.filter((one) => one.id !== channel.id);
+  if (list[index]?.name === channel.name) return list.with(index, channel);
+  const others = list.filter((one) => one.id !== channel.id);
+  return others.concat(channel).sort(byName);
 }
 
 async function channelFrom(

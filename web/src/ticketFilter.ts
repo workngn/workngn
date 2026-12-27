@@ -1,3 +1,4 @@
+import { byName } from "./nameOrder";
 import type { Priority, Status, Ticket } from "./tickets";
 import { nameWithLeft, priorityWords, statusWords } from "./ticketWords";
 
@@ -108,9 +109,7 @@ export function assigneesOf(tickets: Ticket[]) {
   const names = new Map<string, string>();
   for (const { assignee } of tickets)
     if (assignee) names.set(assignee.id, nameWithLeft(assignee));
-  return [...names]
-    .map(([id, name]) => ({ id, name }))
-    .sort((a, b) => a.name.localeCompare(b.name));
+  return [...names].map(([id, name]) => ({ id, name })).sort(byName);
 }
 
 /** Keep the open ticket at its old position, but only while the server still lists it. */
