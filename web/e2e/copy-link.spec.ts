@@ -433,6 +433,32 @@ test("review a ticket before copying it for Claude Code or Codex", {
     });
     await expect(close).toBeInViewport({ ratio: 1 });
     await picture(ana, panel ? "handoff-narrow" : "handoff-wide");
+    const separate = page.getByText("Work in a separate Git checkout", {
+      exact: true,
+    });
+    const commands = page
+      .locator("details")
+      .filter({ has: separate })
+      .locator("code");
+    await expect(separate).toBeVisible();
+    await expect(commands.first()).toBeHidden();
+    await field.fill("Review PAY-1 $(echo hello)");
+    await separate.press("Enter");
+    await expect(commands).toHaveText([
+      "claude --worktree",
+      "codex --worktree",
+    ]);
+    await expect(commands.last()).toBeVisible();
+    await expect(field).toHaveValue("Review PAY-1 $(echo hello)");
+    expect(await copied(ana)).toBe("");
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await picture(ana, panel ? "worktree-narrow" : "worktree-wide");
+    await separate.press("Enter");
+    await expect(commands.first()).toBeHidden();
     await close.press("Escape");
     await expect(start).toBeFocused();
     expect(await copied(ana)).toBe("");

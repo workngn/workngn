@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { writeText } from "./CopyLink";
 import { toolNames } from "./computers";
-import { Button, LongField, Question } from "./design";
+import { Button, Disclosure, LongField, Question } from "./design";
 import { showHidden } from "./showHidden";
 import { titleOf } from "./ticketWords";
 
@@ -82,6 +82,27 @@ function Preview({
       text={`Workngn only copies text. Remove private details first. Open ${tools} in your project’s terminal. Paste into the chat, never the shell. Your tool may send the text to its provider and charge you.`}
       afterDetail={
         <>
+          <Disclosure name="Work in a separate Git checkout">
+            <p>
+              To keep edits apart, open a terminal in a Git project you trust.
+              If your tool supports worktrees, type one of these commands before
+              copying the ticket.
+            </p>
+            <ul>
+              <li>
+                <code>claude --worktree</code>
+              </li>
+              <li>
+                <code>codex --worktree</code>
+              </li>
+            </ul>
+            <p>
+              Check the starting branch or commit and your account. Paste the
+              reviewed text into the chat. If HEAD is detached, create a branch
+              there. Commit your changes on a branch before removing the
+              checkout.
+            </p>
+          </Disclosure>
           <LongField
             ref={field}
             label="Text to copy"
