@@ -430,6 +430,14 @@ export function sentWords(one: SentMessage, agent: string): string {
   return `${what}${by}: ${states[one.state]}.`;
 }
 
+const waitsOnComputer = (run: Run) =>
+  run.state === "waiting" &&
+  !run.computerChanged &&
+  !run.textChanged &&
+  !run.commentsGone &&
+  !run.needsFolder &&
+  !run.blockedBy;
+
 /** Only the owner of the computer can bring it online, so only they get the step. */
 export const canWake = (
   run: Run,
@@ -437,15 +445,25 @@ export const canWake = (
   me: string,
   computers: Computer[],
 ) =>
-  run.state === "waiting" &&
-  !run.computerChanged &&
-  !run.textChanged &&
-  !run.commentsGone &&
-  !run.needsFolder &&
-  !run.blockedBy &&
+  waitsOnComputer(run) &&
   agent?.status === "offline" &&
   agent.ownerId === me &&
-  !isTooEarly(run, agent, computers);
+  !isTooEarly(run, agent, computers) &&
+  !missingTool(run, agent, computers);
+
+export function missingTool(
+  run: Run,
+  agent: Agent | undefined,
+  computers: Computer[],
+): string | undefined {
+  if (!waitsOnComputer(run) || !agent || agent.status === "needs_computer")
+    return undefined;
+  const computer = computers.find((one) => one.id === agent.computerId);
+  const tool = run.tool ?? "claude";
+  return toolOn(computer?.tools, tool)?.state === "missing"
+    ? toolNames[tool]
+    : undefined;
+}
 
 /**
  * Why a run waits, in a few words for people who hear the page. The reasons and their order are those of
@@ -470,6 +488,8 @@ export function waitsBecause(
   if (computers.length === 0) return undefined;
   if (isTooEarly(run, agent, computers))
     return `because agents can't work on ${on} yet`;
+  const missing = missingTool(run, agent, computers);
+  if (missing) return `because ${missing} is missing on ${on}`;
   if (agent.status === "offline") return `because ${on} is offline`;
   if (run.pausedUntil) return `because of the cost limit of ${on}`;
   return `for its turn on ${on}`;
@@ -494,6 +514,11 @@ function waitingWords(
     isTooEarly(run, agent, computers)
   )
     return `It waits because agents can't work on ${agent.computerName} yet. It starts by itself when they can.`;
+  const missing = missingTool(run, agent, computers);
+  if (agent && missing) {
+    const whose = agent.ownerId === accountId ? "your" : `${agent.ownerName}'s`;
+    return `We didn't find ${missing} on ${whose} computer ${agent.computerName}. It starts by itself when ${missing} is ready.`;
+  }
   if (agent?.status === "offline")
     return agent.ownerId === accountId
       ? `It waits because your computer ${agent.computerName} is offline. To bring it online, open the ${appName(computers.find((one) => one.id === agent.computerId))} app there, or run this and keep the window open:`

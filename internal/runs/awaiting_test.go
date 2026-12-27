@@ -254,3 +254,23 @@ func TestOvernightConnectionLost(t *testing.T) {
 		t.Fatalf("missing interruption or end time: %+v, %v", list, err)
 	}
 }
+
+func TestAwaitingMissingTool(t *testing.T) {
+	t.Parallel()
+	w := newWorld(t)
+	w.exec("INSERT INTO agent_users (workspace_id, agent_id, user_id) VALUES ($1, $2, $3)", w.acme, w.claude, w.ana)
+	run := w.waiting()
+	w.exec("UPDATE tickets SET agent_id = $2 WHERE id = $1", run.TicketID, run.AgentID)
+	w.exec("INSERT INTO computer_tools (computer_id, git, git_version, checked_at) VALUES ($1, 'ready', '', now())", w.laptop.ID)
+	w.exec("INSERT INTO computer_coding_tools (computer_id, tool, state, version, key) VALUES ($1, 'claude', 'missing', '', 'unsupported')", w.laptop.ID)
+	check := func(want string) {
+		t.Helper()
+		list, err := w.withRuns().Awaiting(t.Context(), w.acme, w.ana)
+		if err != nil || len(list) != 1 || list[0].Waiting != want {
+			t.Fatalf("want %s, got %+v, %v", want, list, err)
+		}
+	}
+	check("missing-claude")
+	w.exec("UPDATE computer_coding_tools SET state = 'ready', version = '2.1.400' WHERE computer_id = $1", w.laptop.ID)
+	check("turn")
+}

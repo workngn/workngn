@@ -1,3 +1,4 @@
+import { toolNames } from "./computers";
 import { timeWords } from "./costWords";
 import { endReason } from "./runWords";
 import { sentWhen } from "./sentWhen";
@@ -10,6 +11,12 @@ const waits: Record<string, string> = {
   folder: "No folder is approved for this project on the agent's computer.",
   offline: "The agent's computer is offline.",
   "day-limit": "It would put the computer over its cost limit for today.",
+  ...Object.fromEntries(
+    Object.entries(toolNames).map(([tool, name]) => [
+      `missing-${tool}`,
+      `${name} is missing on the agent's computer.`,
+    ]),
+  ),
   turn: "It waits for its turn.",
 };
 
@@ -17,7 +24,8 @@ const waits: Record<string, string> = {
 export function RunFacts({ run }: { run: MyRun }) {
   const { waiting, ended, reason, detail, since, workedSeconds } = run;
   const why = waiting
-    ? run.ticket.blocked && waiting === "turn"
+    ? run.ticket.blocked &&
+      (waiting === "turn" || waiting.startsWith("missing-"))
       ? "Another ticket blocks it."
       : Object.hasOwn(waits, waiting)
         ? waits[waiting]

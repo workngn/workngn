@@ -119,6 +119,12 @@ export function pretendComputer() {
       }));
       await send("PUT", "folders", { folders });
     },
+    /** The result of checking for Claude Code. */
+    reportClaude: (state: "missing" | "found") =>
+      send("PUT", "tools", {
+        git: "ready",
+        tools: [{ tool: "claude", state, version: "", key: "unsupported" }],
+      }),
     /** Takes the question that waits. */
     async take(...projects: string[]) {
       const { answer } = await send("POST", "answers/take", { projects });
