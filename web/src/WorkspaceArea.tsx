@@ -43,7 +43,7 @@ import { MenuHeading, useMenuGroups } from "./MenuHeading";
 import { personChat } from "./MessagePerson";
 import { createMembers, type MemberList } from "./members";
 import { createMessages } from "./messages";
-import { NotLoaded } from "./NotLoaded";
+import { loadProblem, NotLoaded } from "./NotLoaded";
 import { createNoticeChoice, type NoticeChoice, readChoice } from "./notices";
 import { OnlyOwners } from "./OnlyOwners";
 import { openOutbox } from "./openOutbox";
@@ -632,6 +632,7 @@ export function WorkspaceArea(props: Props) {
         <SideLink to={`${base}/channels`}>All channels</SideLink>
       </SideList>
       <DirectLinks
+        problem={loadProblem("Conversations", direct, reloadDirect)}
         group={group("Direct messages")}
         base={base}
         conversations={direct?.ok ? direct.conversations : []}
@@ -640,6 +641,7 @@ export function WorkspaceArea(props: Props) {
       />
       <SideList name="Projects">
         <MenuHeading group={projectGroup}>Projects</MenuHeading>
+        {loadProblem("The projects", projects.result, projects.reload)}
         {listed.map((project) => (
           <SideLink
             currentOnly={

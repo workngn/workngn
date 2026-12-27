@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CopyDetails } from "./CopyDetails";
-import { Button, ErrorState, LoadingState } from "./design";
+import { Button, ErrorState, LoadingState, Note } from "./design";
 import { focusOn } from "./focus";
 
 type Problem = { message: string };
@@ -58,6 +58,21 @@ export function CantShow(props: {
     >
       {keepsTrying(props.message)}
     </ErrorState>
+  );
+}
+
+/** A missing part of a page whose other answers are still useful. */
+export function loadProblem(
+  name: string,
+  answer: { ok: true } | ({ ok: false } & Problem) | undefined,
+  reload: () => void,
+) {
+  if (!answer || answer.ok) return null;
+  return (
+    <Note kind="problem">
+      {name} can't be shown. {keepsTrying(answer.message)}{" "}
+      <TryAgain problem={answer} onTry={reload} />
+    </Note>
   );
 }
 

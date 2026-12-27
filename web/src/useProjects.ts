@@ -50,5 +50,5 @@ export function useProjects(
     },
     [setResult, reload],
   );
-  return { api, result, save };
+  return { api, result, save, reload };
 }

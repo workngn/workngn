@@ -678,7 +678,11 @@ function ProjectMore(props: {
   api: Tickets;
   live: Live;
 }) {
-  const { labels } = useLabels(props.api, props.live, props.projectId);
+  const { labels, labelProblem } = useLabels(
+    props.api,
+    props.live,
+    props.projectId,
+  );
   // A label may have been deleted while the draft was being written.
   const {
     suggested,
@@ -690,5 +694,10 @@ function ProjectMore(props: {
     const kept = labelIds.filter((id) => labels.some((one) => one.id === id));
     if (kept.length !== labelIds.length) choose({ labelIds: kept });
   }, [suggested, labels, labelIds, choose]);
-  return <More {...props} labels={labels} />;
+  return (
+    <>
+      {labelProblem}
+      <More {...props} labels={labels} />
+    </>
+  );
 }

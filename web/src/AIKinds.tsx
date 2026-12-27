@@ -98,7 +98,7 @@ export function KindSection(props: {
   const { heading: title, help } = words[kind];
   const [result, reload] = useChosen(api, kind, props.live);
   const heading = useRef<HTMLHeadingElement>(null);
-  const limit = useLimit(api, props.live);
+  const { limit, limitProblem } = useLimit(api, props.live);
   const [offer, setOffer] = useState<Offer>();
   const [message, setMessage] = useState("");
   const use = result?.ok ? result.use : undefined;
@@ -187,6 +187,7 @@ export function KindSection(props: {
       )}
       {offer && (
         <Card soft>
+          {limitProblem}
           <KindForm
             {...offer}
             kind={kind}

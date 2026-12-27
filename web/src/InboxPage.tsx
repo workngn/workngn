@@ -42,7 +42,7 @@ import { inboxEntries, inboxRuns } from "./inboxOrder";
 import { howMany, whatHappened, whereIs } from "./inboxWords";
 import type { Live } from "./live";
 import { speakerOf } from "./messages";
-import { CantShow, Loading } from "./NotLoaded";
+import { CantShow, Loading, loadProblem } from "./NotLoaded";
 import { RunFacts } from "./RunFacts";
 import { placeOfRun } from "./runWords";
 import { sentWhen } from "./sentWhen";
@@ -116,8 +116,8 @@ const noRuns = (answer: MyRunList) => !answer.ok;
 
 /** What waits for the person: mentions, replies, direct messages and tickets. */
 export function InboxPage(props: Props & Pick<Tickets, "myRuns">) {
-  const [mine, , refresh, failed] = useAnswer(props.myRuns, noRuns);
-  const runs = mine?.ok && !failed ? mine.runs : [];
+  const [mine, , refresh] = useAnswer(props.myRuns, noRuns);
+  const runs = mine?.ok ? mine.runs : [];
   const { mark, live } = props;
   const api = useInbox(props);
   const [place, keep] = useSavedList(props);
@@ -162,17 +162,20 @@ export function InboxPage(props: Props & Pick<Tickets, "myRuns">) {
   );
 
   return (
-    <InboxList
-      runs={runs}
-      base={props.base}
-      channels={props.channels}
-      conversations={props.conversations}
-      view={mine ? view : undefined}
-      api={api}
-      onChange={(make) => change((old) => old && make(old))}
-      onUndone={reload}
-      keep={keep}
-    />
+    <>
+      {loadProblem("The runs that wait for you", mine, refresh)}
+      <InboxList
+        runs={runs}
+        base={props.base}
+        channels={props.channels}
+        conversations={props.conversations}
+        view={mine ? view : undefined}
+        api={api}
+        onChange={(make) => change((old) => old && make(old))}
+        onUndone={reload}
+        keep={keep}
+      />
+    </>
   );
 }
 

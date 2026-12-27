@@ -65,7 +65,7 @@ import {
   type TicketPageProps,
   useProjectTickets,
 } from "./TicketPages";
-import { useAgents, useComputers } from "./TicketRuns";
+import { useAgentList, useComputerList } from "./TicketRuns";
 import { isFiltered, matches } from "./ticketFilter";
 import type { Status, Ticket } from "./tickets";
 import { assigneeWords, statusWords, titleOf } from "./ticketWords";
@@ -95,15 +95,12 @@ type OpenProps = Props & { project: Project; home: Channel | undefined };
 
 function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   const { base, api, live, computerApi } = rest;
-  const agents = useAgents(rest.agentApi, live);
-  const computers = useComputers(computerApi, live);
+  const { agents, agentProblem } = useAgentList(rest.agentApi, live);
+  const { computers, computerProblem } = useComputerList(computerApi, live);
   const heading = useOutletContext<RefObject<HTMLHeadingElement | null>>();
   const open = useOpenCard(`${base}/p/${project.id}/board`, rest, heading);
-  const { result, setResult, reload, moreTickets, runMark } = useProjectTickets(
-    api,
-    project,
-    live,
-  );
+  const { result, setResult, reload, moreTickets, runMark, runProblem } =
+    useProjectTickets(api, project, live);
   const show = (ticket: Ticket, add = false) =>
     setResult((old) =>
       old?.ok ? { ...old, tickets: putTicket(old.tickets, ticket, add) } : old,
@@ -119,7 +116,7 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
     const ticket = tickets.find((one) => one.id === id);
     return ticket ? nameOf(project, ticket) : "this ticket";
   };
-  const { labels } = useLabels(api, live, project.id);
+  const { labels, labelProblem } = useLabels(api, live, project.id);
   const [chosen, setFilter] = useFilter(labels);
   // The columns say the status already. It stays in the address, for the list.
   const filter = { ...chosen, status: "" as const };
@@ -153,6 +150,10 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
   return (
     <>
       <section className="board-main" aria-label="Board">
+        {runProblem}
+        {labelProblem}
+        {agentProblem}
+        {computerProblem}
         {!result && <Loading />}
         {result && !result.ok && (
           <CantShow title="The board can't be shown" message={result.message} />

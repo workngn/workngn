@@ -117,7 +117,7 @@ function Services({ api, live }: { api: AI; live: Live }) {
   const [connected, setConnected] = useState(""); // the ID of the newest one
   const [message, setMessage] = useState("");
   const services = result?.ok ? result.services : [];
-  const limit = useLimit(api, live);
+  const { limit, limitProblem } = useLimit(api, live);
   const [summaries] = useChosen(api, "summaries", live);
   const [drafts] = useChosen(api, "drafts", live);
   /** The kinds of help that end with a service. */
@@ -220,6 +220,7 @@ function Services({ api, live }: { api: AI; live: Live }) {
           )}
           {usable && connecting && (
             <Card soft>
+              {limitProblem}
               <ConnectForm
                 connected={services.map((service) => service.company)}
                 limit={limit}

@@ -30,7 +30,7 @@ import { focusOn, neighborOf } from "./focus";
 import { fileNames } from "./inbox";
 import type { Live } from "./live";
 import type { MemberList, Members, Person } from "./members";
-import { CantShow } from "./NotLoaded";
+import { CantShow, loadProblem } from "./NotLoaded";
 import { skipToPage } from "./newPage";
 import type { Project } from "./projects";
 import { Sign } from "./QuickSwitcher";
@@ -235,6 +235,7 @@ export function SearchPage(props: Props) {
           Search
         </Button>
       </form>
+      {loadProblem("People", people, reloadPeople)}
       {!isEmpty(search) && !daysReversed(search) && (
         <Results
           key={key}
