@@ -26,6 +26,7 @@ export type Upload = {
   type: string; // what the browser thinks. The server looks for itself
   file?: File; // missing after a reload. Then only the server has it
   state: "uploading" | "ready" | "failed";
+  queued?: true; // waiting for a turn, also on a retry
   done: number; // from 0 to 1
   saved?: SavedFile;
   problem?: string;
@@ -53,6 +54,21 @@ const notHere: UploadResult = {
 };
 const keyOf = (place: Place) => place.threadId ?? place.channelId;
 
+// A phone can give different pictures the same name and size. Compare a piece at a time.
+async function samePicture(a: File, b: File) {
+  const piece = 64 * 1024;
+  try {
+    for (let i = 0; i < a.size; i += piece) {
+      const left = new Uint8Array(await a.slice(i, i + piece).arrayBuffer());
+      const right = new Uint8Array(await b.slice(i, i + piece).arrayBuffer());
+      if (left.some((byte, at) => byte !== right[at])) return false;
+    }
+    return true;
+  } catch {
+    return false; // Don't refuse a file we couldn't compare.
+  }
+}
+
 /**
  * Sends files as soon as someone chose them, and keeps them for their channel or thread, also
  * while the person looks elsewhere. "isOpen" says whether their page is still there. After that
@@ -72,6 +88,7 @@ export function createUploads(
   const boxes = new Map<string, KeptFiles>();
   for (const { place, files } of before)
     boxes.set(keyOf(place), { place, files: files.map(asLeft) });
+  const all = () => [...boxes.values()];
   const none: readonly Upload[] = [];
   const listeners = new Set<() => void>();
   const stops = new Map<string, () => void>(); // of the ones that go up now
@@ -86,57 +103,65 @@ export function createUploads(
   }
 
   function change(key: string, news: Partial<Upload>) {
-    for (const [name, box] of boxes) {
-      if (!box.files.some((one) => one.key === key)) continue;
+    const box = boxOf(key);
+    if (box) {
       const files = box.files.map((one) =>
         one.key === key ? { ...one, ...news } : one,
       );
-      boxes.set(name, { ...box, files });
+      boxes.set(keyOf(box.place), { ...box, files });
       if (news.state) keep(); // not with every bit of progress
       tell();
     }
   }
-  const isHere = (key: string) =>
-    [...boxes.values()].some(({ files }) =>
-      files.some((one) => one.key === key),
-    );
+  const boxOf = (key: string) =>
+    all().find((box) => box.files.some((one) => one.key === key));
 
   /** Waits for its turn, and then sends the file. */
-  function send(
-    file: File,
-    onProgress: (done: number) => void,
-    onStart: (stop: () => void) => void,
-    isWanted: () => boolean,
-  ): Promise<UploadResult> {
-    return new Promise((resolve) => {
-      queue.push(async () => {
-        if (!isWanted() || !isOpen()) return resolve(tooLate);
-        running++;
-        const { answer, stop } = api.upload(file, onProgress);
-        onStart(stop);
-        const result = await answer;
-        running--;
-        resolve(result);
-        next();
+  async function send(file: File, key?: string): Promise<UploadResult> {
+    if (running < atOnce) running++;
+    else await new Promise<void>((resolve) => queue.push(resolve));
+    try {
+      if (!isOpen() || (key && !boxOf(key))) return tooLate;
+      const { answer, stop } = api.upload(file, (done) => {
+        if (key) change(key, { done });
       });
-      next();
-    });
-  }
-  function next() {
-    while (running < atOnce && queue.length > 0) queue.shift()?.();
+      if (key) {
+        stops.set(key, stop);
+        change(key, { queued: undefined });
+      }
+      return await answer;
+    } finally {
+      const next = queue.shift();
+      if (next) next();
+      else running--;
+    }
   }
 
   async function start(one: Upload) {
     const { key, file } = one;
     if (!file) return;
-    const result = await send(
-      file,
-      (done) => change(key, { done }),
-      (stop) => stops.set(key, stop),
-      () => isHere(key),
-    );
+    if (file.type.startsWith("image/")) {
+      for (const other of boxOf(key)?.files ?? none) {
+        if (other.key === key) break;
+        if (
+          other.file &&
+          other.name === file.name &&
+          other.size === file.size &&
+          (await samePicture(other.file, file)) &&
+          boxOf(other.key)
+        ) {
+          change(key, {
+            state: "failed",
+            queued: undefined,
+            problem: "You already chose this photo. Remove this copy.",
+          });
+          return;
+        }
+      }
+    }
+    const result = await send(file, key);
     stops.delete(key);
-    if (!isHere(key)) {
+    if (!boxOf(key)) {
       if (result.ok && isOpen()) api.remove(result.file.id); // it arrived after all
     } else if (result.ok)
       change(key, { state: "ready", done: 1, saved: result.file });
@@ -147,15 +172,20 @@ export function createUploads(
   }
 
   function startAgain(one: Upload, tried?: true) {
-    const fresh = { problem: undefined, waits: undefined, tried };
-    change(one.key, { state: "uploading", done: 0, ...fresh });
+    const fresh: Partial<Upload> = {
+      state: "uploading",
+      done: 0,
+      problem: undefined,
+      waits: undefined,
+      tried,
+      queued: true,
+    };
+    change(one.key, fresh);
     start({ ...one, ...fresh });
   }
 
   const waitingForServer = () =>
-    [...boxes.values()].flatMap(({ files }) =>
-      files.filter(({ waits }) => waits),
-    );
+    all().flatMap(({ files }) => files.filter(({ waits }) => waits));
 
   function lookLater() {
     if (timer !== undefined) return;
@@ -181,7 +211,7 @@ export function createUploads(
     waiting: (place: Place) => boxes.get(keyOf(place))?.files ?? none,
     /** What a reload keeps. The storage takes no contents, only what the server has already. */
     kept: (): KeptFiles[] =>
-      [...boxes.values()].map(({ place, files }) => ({
+      all().map(({ place, files }) => ({
         place,
         files: files.map(withoutContents),
       })),
@@ -191,7 +221,7 @@ export function createUploads(
       look();
     },
     /** Where files wait. */
-    places: () => [...boxes.values()].map(({ place }) => place),
+    places: () => all().map(({ place }) => place),
     subscribe(listener: () => void) {
       listeners.add(listener);
       return () => {
@@ -209,6 +239,7 @@ export function createUploads(
           type,
           file,
           state: "uploading",
+          queued: true,
           done: 0,
           ...(picture && { preview: URL.createObjectURL(file) }),
         };
@@ -220,9 +251,7 @@ export function createUploads(
       for (const one of more) start(one);
     },
     retry(key: string) {
-      const one = [...boxes.values()]
-        .flatMap(({ files }) => files)
-        .find((file) => file.key === key);
+      const one = boxOf(key)?.files.find((file) => file.key === key);
       if (one?.state === "failed" && one.file) startAgain(one);
     },
     /** Takes files out of their box, and back from the server. */
@@ -239,7 +268,7 @@ export function createUploads(
     },
     /** For places that the person can't write in any more. */
     clear(isGone: (place: Place) => boolean) {
-      const gone = [...boxes.values()].filter(({ place }) => isGone(place));
+      const gone = all().filter(({ place }) => isGone(place));
       if (gone.length > 0)
         this.remove(gone.flatMap(({ files }) => files.map(({ key }) => key)));
     },
@@ -250,8 +279,9 @@ export function createUploads(
     /** For files that no message needs any more, and that aren't sent. */
     discard(files: readonly Upload[]) {
       this.forget(files);
-      for (const { key, saved } of files) {
-        stops.get(key)?.();
+      for (const { key, saved, done } of files) {
+        // Once all bytes are sent, aborting loses the ID we need to take it back.
+        if (done < 1) stops.get(key)?.();
         if (saved && isOpen()) api.remove(saved.id);
       }
     },
@@ -273,19 +303,10 @@ export function createUploads(
       files: readonly Upload[],
     ): Promise<{ ok: true; files: Upload[] } | Failure> {
       const results = await Promise.all(
-        files.map(({ file }) =>
-          file
-            ? send(
-                file,
-                () => {},
-                () => {},
-                () => true,
-              )
-            : notHere,
-        ),
+        files.map(({ file }) => (file ? send(file) : notHere)),
       );
       const failed = results.find((result) => !result.ok);
-      if (failed && !failed.ok) return failed;
+      if (failed) return failed;
       return {
         ok: true,
         files: files.map((one, i) => {
@@ -305,4 +326,10 @@ export const withoutContents = ({ file: _, preview: __, ...one }: Upload) =>
 const asLeft = (one: Upload): Upload =>
   one.state === "ready" && one.saved
     ? one
-    : { ...one, state: "failed", problem: cutOff, waits: undefined };
+    : {
+        ...one,
+        state: "failed",
+        problem: cutOff,
+        waits: undefined,
+        queued: undefined,
+      };
