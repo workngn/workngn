@@ -4,11 +4,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"syscall"
+	"unicode"
+
+	"golang.org/x/text/unicode/bidi"
+	"golang.org/x/text/width"
 
 	"workbench/internal/api"
 	"workbench/internal/visible"
@@ -73,5 +78,92 @@ func (r *Runner) warn(format string, args ...any) {
 		r.say(format, args...)
 		return
 	}
-	fmt.Fprintf(r.Diagnostics, format, args...)
+	fmt.Fprint(r.Diagnostics, displayed(r.Diagnostics, fmt.Sprintf(format, args...)))
+}
+
+func screenWidth(out io.Writer) int {
+	if file, ok := out.(*os.File); ok {
+		return columns(file)
+	}
+	return 0
+}
+
+func displayed(out io.Writer, text string) string {
+	if cols := screenWidth(out); cols > 0 {
+		text, _ = onScreen(text, cols)
+	}
+	return text
+}
+
+// onScreen keeps the original spacing except where a line breaks. A single
+// long word (often a path) stays whole for the terminal to scroll or wrap.
+// What goes on in the next line is indented a little more. So a name from someone
+// else can't look like the beginning of one of our lines.
+func onScreen(text string, cols int) (string, int) {
+	var shown strings.Builder
+	used, indent := 0, 0
+	for len(text) > 0 {
+		if text[0] == '\n' {
+			shown.WriteByte('\n')
+			used = 0
+			text = text[1:]
+			continue
+		}
+		rest := strings.TrimLeft(text, " ")
+		gap := len(text) - len(rest)
+		end := strings.IndexAny(rest, " \n")
+		if end < 0 {
+			end = len(rest)
+		}
+		word := rest[:end]
+		cells := 0
+		for _, r := range word {
+			if unicode.IsMark(r) {
+				continue
+			}
+			cells++
+			switch width.LookupRune(r).Kind() {
+			case width.EastAsianWide, width.EastAsianFullwidth:
+				cells++
+			}
+		}
+		if used > 0 && used+gap+cells > cols {
+			shown.WriteString("\n" + strings.Repeat(" ", indent))
+			used = indent
+		} else {
+			if used == 0 {
+				indent = gap + 2
+			}
+			shown.WriteString(text[:gap])
+			used += gap
+		}
+		shown.WriteString(ordered(word))
+		used += cells
+		text = rest[end:]
+	}
+	return shown.String(), used
+}
+
+// Keep right-to-left text inside its word and its path component. Only
+// terminals get direction isolates. A pipe or file gets the original path.
+func ordered(word string) string {
+	var shown strings.Builder
+	rtl := false
+	for _, r := range word {
+		p, _ := bidi.LookupRune(r)
+		next := p.Class() == bidi.R || p.Class() == bidi.AL || p.Class() == bidi.AN || rtl && unicode.IsMark(r)
+		if next != rtl {
+			if next {
+				shown.WriteRune('\u2068')
+			} else {
+				shown.WriteRune('\u2069')
+			}
+			rtl = next
+		}
+		shown.WriteRune(r)
+	}
+	if rtl {
+		shown.WriteRune('\u2069')
+	}
+	return shown.String()
 }

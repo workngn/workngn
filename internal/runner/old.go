@@ -143,13 +143,17 @@ func (r *Runner) RemoveCopy(ctx context.Context, name string) error {
 			const shown = 20
 			r.say("These files are on no branch, and would be gone for good:\n")
 			for _, file := range asks.Files[:min(len(asks.Files), shown)] {
-				r.say("    %s\n", visible.Text(file))
+				r.say("    %s\n", visible.Written(file))
 			}
 			if more := asks.Count - shown; more > 0 {
 				r.say("    and %d more\n", more)
 			}
 		}
-		if !openWindow(r.in, r.out).isYes(ctx, "Remove the copy "+quoted(name)+"?") {
+		w := openWindow(r.in, r.out)
+		if !w.isYes(ctx, "Remove the copy "+quoted(name)+"?") {
+			if w.ended {
+				return w.cancelled(ending{"refused", "nothing was removed"})
+			}
 			r.say("\n")
 			return ending{"refused", "nothing was removed"}
 		}
