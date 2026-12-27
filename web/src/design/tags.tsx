@@ -1,6 +1,7 @@
 // Colored labels for tickets. People call them "labels"; in the code they are "tags",
 // because Label is already the short word about a state.
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { byName } from "../nameOrder";
 import { holdsWords, rowsToSearch } from "./find";
 import { Icon } from "./icons";
 import { Button, Field } from "./parts";
@@ -28,7 +29,7 @@ export function tagOrder(
       (a, b) =>
         place(a.id) - place(b.id) ||
         Number(chosen.includes(b.id)) - Number(chosen.includes(a.id)) ||
-        a.name.localeCompare(b.name),
+        byName(a, b),
     )
     .map((one) => one.id);
 }

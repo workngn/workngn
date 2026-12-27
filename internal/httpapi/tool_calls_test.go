@@ -307,6 +307,28 @@ func TestNoToolsForPrivateTickets(t *testing.T) {
 	}
 }
 
+// The question before a start says that the agent's tools stay out, and only if it has any.
+func TestToolsLeftOutOfAPrivateTicket(t *testing.T) {
+	t.Parallel()
+	c := newCallers(t)
+	ticket := c.acme + "/tickets/" + c.ana.createTicket(c.acme+"/projects/"+c.project, `{"id":"`+newID()+`","title":"Login fails","status":"backlog"}`).Id
+	c.bo.expect("PATCH", ticket, `{"agentId":"`+c.claude+`"}`, 200, "")
+	says := func(leftOut, named bool) {
+		t.Helper()
+		text := c.bo.read("GET", ticket+"/run-preview", "")
+		if !strings.HasPrefix(text, "200 ") || strings.Contains(text, `"toolsLeftOut":true`) != leftOut || strings.Contains(text, "Sentry") != named {
+			t.Error(text)
+		}
+	}
+	says(false, false)
+	c.bo.expect("PUT", c.mine(), `{"on":true}`, 200, "")
+	says(false, true)
+	c.ana.exec("UPDATE channels SET private = true WHERE name = 'app'")
+	says(true, false)
+	c.bo.expect("PUT", c.mine(), `{"on":false}`, 200, "")
+	says(false, false)
+}
+
 // The tool changes an action right before a start. A yes for the old one doesn't count any more.
 func TestAToolThatChanged(t *testing.T) {
 	t.Parallel()

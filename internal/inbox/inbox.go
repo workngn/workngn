@@ -186,6 +186,32 @@ func LoseOwner(ctx context.Context, tx pgx.Tx, workspaceID, personID string) err
 	return end(ctx, tx, workspaceID, "kind = ANY($2) AND user_id = $3", []string{AINeedsOwner, ToolNeedsOwner}, personID)
 }
 
+// GainOwner tells a new owner what the other owners were told and nobody has repaired yet. Otherwise it would be
+// lost when they leave. Whatever is repaired has no items any more, see EndForAll.
+func GainOwner(ctx context.Context, tx pgx.Tx, workspaceID, personID string) error {
+	if err := takeCounter(ctx, tx, workspaceID); err != nil {
+		return err
+	}
+	rows, _ := tx.Query(ctx, `
+		SELECT DISTINCT ON (kind, about) kind, about, text FROM inbox_items AS i
+		WHERE workspace_id = $1 AND kind = ANY($2)
+			AND NOT EXISTS (SELECT 1 FROM inbox_items AS o WHERE o.workspace_id = $1 AND o.user_id = $3 AND o.kind = i.kind AND o.about = i.about)
+		ORDER BY kind, about, id DESC`, workspaceID, []string{AINeedsOwner, ToolNeedsOwner}, personID) // CollectRows reports the error
+	open, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (news News, err error) {
+		news.People = []string{personID}
+		return news, row.Scan(&news.Kind, &news.About, &news.Text)
+	})
+	if err != nil {
+		return fmt.Errorf("look for what waits for an owner: %w", err)
+	}
+	for _, news := range open {
+		if err := Add(ctx, tx, workspaceID, news); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // Settle marks what a person was told about one thing as done, because they have just decided about it
 // themselves, or because it doesn't wait for them any more. about is the start of what the items are about, such as a ticket for all of its runs.
 func Settle(ctx context.Context, tx pgx.Tx, workspaceID, kind, about, personID string) error {

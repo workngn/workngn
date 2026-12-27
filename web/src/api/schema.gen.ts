@@ -4322,6 +4322,8 @@ export interface components {
             secrets?: components["schemas"]["AgentTextSecret"][];
             /** @description The connected tools that the agent may use. Missing if there is none */
             tools?: components["schemas"]["AgentTextTool"][];
+            /** @description The agent has connected tools, but not for this ticket, because not everyone in the workspace can see it. Only before a start, and missing otherwise */
+            toolsLeftOut?: boolean;
         };
         AgentTextSecret: {
             name: string;

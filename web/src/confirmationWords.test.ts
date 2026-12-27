@@ -16,7 +16,7 @@ test("resetting a password affects every workspace", () => {
 
 test("leaving and removing someone explain whose work is affected", () => {
   for (const me of [true, false]) {
-    const words = removeMember("Acme", "Bo", me);
+    const words = removeMember("Acme", "Bo", me, false);
     expect(words).toContain(me ? "Leave Acme?" : "Remove Bo from Acme?");
     expect(words).toContain(me ? "You lose access" : "They lose access");
     expect(words).toContain("invite links stop working");
@@ -27,6 +27,7 @@ test("leaving and removing someone explain whose work is affected", () => {
     expect(words).toContain("stops");
     expect(words).toContain("Open tickets stay assigned");
     expect(words.includes("only one in a private channel")).toBe(me);
+    expect(words).not.toContain("Connected tools"); // members enter no keys there
   }
 });
 

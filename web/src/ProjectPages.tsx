@@ -82,8 +82,8 @@ type Props = {
 const prefixHint =
   "2 to 6 letters from A to Z. Every ticket number starts with it, such as APP-12.";
 
-function projectProblems({ name = "", prefix = "" }: Typed) {
-  const nameError = nameProblem(name);
+function projectProblems({ name, prefix = "" }: Typed) {
+  const nameError = name ? nameProblem(name, "project") : undefined;
   const prefixError =
     prefix && !/^[a-zA-Z]{2,6}$/.test(prefix.trim())
       ? "Use 2 to 6 letters from A to Z."
@@ -202,7 +202,10 @@ function CreateProject(
       name,
       projects.filter((one) => one.id !== last.id),
     );
-  const { nameError, prefixError, invalid } = projectProblems({ name, prefix });
+  const { nameError, prefixError, invalid } = projectProblems({
+    name: typed.name,
+    prefix,
+  });
   const [field, setField] = useState<"channel" | "prefix" | undefined>();
   const { busy, problem, submit, forget } = useSubmit(
     async (text) => {

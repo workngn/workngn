@@ -1,7 +1,12 @@
 import type { AcceptResult } from "./accept";
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
-import type { AnswerResult, Asking, Decision } from "./asking";
+import {
+  type AnswerResult,
+  type Asking,
+  type Decision,
+  lostDecision,
+} from "./asking";
 import { createChanges } from "./changes";
 import { createComments } from "./comments";
 import { createLabels } from "./labels";
@@ -13,6 +18,7 @@ import {
   noAnswer,
   refusal,
 } from "./replies";
+import { dateRuns } from "./runTime";
 import { createSuggestions } from "./suggestions";
 
 export type Ticket = components["schemas"]["Ticket"];
@@ -48,6 +54,7 @@ type Failure = {
   message: string;
   missing?: true;
   unreachable?: true;
+  decision?: true;
   refused?: true;
 };
 export type TicketList =
@@ -111,18 +118,6 @@ export function createTickets(
   fetchFn: typeof fetch = fetch,
 ) {
   const client = connect(baseUrl, accountId, onSignedOut, fetchFn);
-  // The callers supply a path with the run ID already filled in, so it won't match the schema's path template.
-  async function tell(path: string, body: object): Promise<AnswerResult> {
-    try {
-      const { response, error } = await client.POST(
-        `/api/v1/workspaces/${workspaceId}/runs/${path}` as never,
-        { body, ...limit() } as never,
-      );
-      return response.ok ? { ok: true } : failure(error);
-    } catch {
-      return failure();
-    }
-  }
   return {
     labels: createLabels(client, workspaceId),
     changes: createChanges(client, workspaceId),
@@ -224,7 +219,7 @@ export function createTickets(
           body: changes,
           ...limit(),
         }),
-        "change",
+        changes.start || changes.stop ? "decision" : "change",
       ),
     /**
      * What would happen if an agent started. Without its ID, it's the one that the ticket has. "goOn"
@@ -257,14 +252,14 @@ export function createTickets(
     /** What agents did for a ticket. */
     async runs(ticketId: string): Promise<RunList> {
       try {
-        const { data, error } = await client.GET(`${one}/runs`, {
+        const { data, error, response } = await client.GET(`${one}/runs`, {
           params: { path: { workspaceId, ticketId } },
           ...limit(),
         });
         const runs: unknown = data?.runs;
-        return Array.isArray(runs) && runs.every(isRun)
-          ? { ok: true, runs }
-          : failure(error);
+        if (!Array.isArray(runs) || !runs.every(isRun)) return failure(error);
+        dateRuns(runs, response);
+        return { ok: true, runs };
       } catch (error) {
         return noAnswer(error);
       }
@@ -331,65 +326,61 @@ export function createTickets(
     },
     /** Accepts what a run left behind, as the person read it. Asking twice does no harm. */
     accept: (runId: string, commit: string): Promise<AcceptResult> =>
-      tell(`${runId}/accept`, { commit }),
+      decisionFrom(
+        client.POST(`${workspace}/runs/{runId}/accept`, {
+          params: { path: { workspaceId, runId } },
+          body: { commit },
+          ...limit(),
+        }),
+      ),
     /** Lets a paused run go on. With "messageId", the text is a reply of the ticket's thread. */
-    async answer(
+    answer: (
       runId: string,
       answer: components["schemas"]["NewRunAnswer"],
-    ): Promise<AnswerResult> {
-      try {
-        const { response, error } = await client.POST(
-          `${workspace}/runs/{runId}/answer`,
-          {
-            params: { path: { workspaceId, runId } },
-            body: answer,
-            ...limit(),
-          },
-        );
-        return response.ok ? { ok: true } : failure(error);
-      } catch (error) {
-        return noAnswer(error);
-      }
-    },
+    ): Promise<AnswerResult> =>
+      decisionFrom(
+        client.POST(`${workspace}/runs/{runId}/answer`, {
+          params: { path: { workspaceId, runId } },
+          body: answer,
+          ...limit(),
+        }),
+        "answer",
+      ),
     /** Says yes or no to one command. Only the owner of the computer can. */
     decide: (
       runId: string,
       question: number,
       decision: Decision,
     ): Promise<AnswerResult> =>
-      tell(`${runId}/decision`, { question, decision }),
+      decisionFrom(
+        client.POST(`${workspace}/runs/{runId}/decision`, {
+          params: { path: { workspaceId, runId } },
+          body: { question, decision },
+          ...limit(),
+        }),
+      ),
     /** Ends a waiting run at once. A working one ends in a moment, and the news say when. */
-    async stop(runId: string): Promise<StopResult> {
-      try {
-        const { response, error } = await client.POST(
-          `${workspace}/runs/{runId}/stop`,
-          { params: { path: { workspaceId, runId } }, ...limit() },
-        );
-        return response.ok ? { ok: true } : failure(error);
-      } catch {
-        return failure();
-      }
-    },
+    stop: (runId: string): Promise<StopResult> =>
+      decisionFrom(
+        client.POST(`${workspace}/runs/{runId}/stop`, {
+          params: { path: { workspaceId, runId } },
+          ...limit(),
+        }),
+      ),
     /** Sends a message of the ticket's thread, as the person sees it, to an agent that works or has a question. */
-    async sendToAgent(
+    sendToAgent: (
       runId: string,
       messageId: string,
       text: string,
-    ): Promise<StopResult> {
-      try {
-        const { response, error } = await client.POST(
-          `${workspace}/runs/{runId}/messages`,
-          {
-            params: { path: { workspaceId, runId } },
-            body: { messageId, text },
-            ...limit(),
-          },
-        );
-        return response.ok ? { ok: true } : failure(error);
-      } catch {
-        return failure();
-      }
-    },
+    ): Promise<StopResult> =>
+      decisionFrom(
+        client.POST(`${workspace}/runs/{runId}/messages`, {
+          params: { path: { workspaceId, runId } },
+          body: { messageId, text },
+          ...limit(),
+        }),
+        "message",
+      ),
     /** The newest changes of a ticket, or the ones before a number. */
     async history(ticketId: string, before?: number): Promise<TicketHistory> {
       try {
@@ -453,13 +444,33 @@ async function ticketsFrom(
   }
 }
 
+async function decisionFrom(
+  request: Promise<{ response: Response; error?: unknown }>,
+  what: "answer" | "message" | "decision" = "decision",
+): Promise<AnswerResult> {
+  try {
+    const { response, error } = await request;
+    if (response.ok) return { ok: true };
+    if (isProblem(error) && error.code !== "server_error")
+      return failure(error);
+  } catch {
+    // The reply may have broken off after the server saved the decision.
+  }
+  return lostDecision(what);
+}
+
 async function ticketFrom(
   request: Promise<{ data?: unknown; error?: unknown }>,
-  operation?: "change",
+  operation?: "change" | "decision",
 ): Promise<TicketResult> {
   try {
     const { data, error } = await request;
     if (isTicket(data)) return { ok: true, ticket: data };
+    if (
+      operation === "decision" &&
+      (!isProblem(error) || error.code === "server_error")
+    )
+      return lostDecision();
     if (operation === "change" && !isProblem(error))
       return { ...failure(), unreachable: true };
     const code = isProblem(error) ? error.code : undefined;
@@ -471,6 +482,7 @@ async function ticketFrom(
       ...(code === "changed_meanwhile" && { changed: true }),
     };
   } catch (error) {
+    if (operation === "decision") return lostDecision();
     if (operation === "change") return { ...failure(), unreachable: true };
     return noAnswer(error);
   }

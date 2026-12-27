@@ -1,5 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
+import { localFormat } from "./localTime";
 import type { Role } from "./members";
 import { failure, hasTexts, isProblem, limit } from "./replies";
 
@@ -214,13 +215,12 @@ export function lastSeen(
 export function timeOf(text: string, now: Date, locale?: string) {
   const seen = new Date(text);
   const today = seen.toDateString() === now.toDateString();
-  const time = new Intl.DateTimeFormat(locale, {
-    ...(today ? {} : { day: "numeric", month: "long" }),
-    ...(seen.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }),
-    hour: "numeric",
-    minute: "2-digit",
-  });
-  return time.format(seen);
+  const style = today
+    ? "clock"
+    : seen.getFullYear() === now.getFullYear()
+      ? "seen"
+      : "seenYear";
+  return localFormat(style, locale).format(seen);
 }
 
 function isFolder(value: unknown): value is Folder {

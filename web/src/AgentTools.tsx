@@ -1,11 +1,12 @@
-import { useEffect, useId, useMemo } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { Link } from "react-router";
 import { ActionWords } from "./ActionWords";
 import type { AgentProps } from "./AgentsPage";
 import type { Agent } from "./agents";
 import { CopyDetails } from "./CopyDetails";
+import type { Computer } from "./computers";
 import { type ActionLevel, levels, type ToolAction } from "./connectedTools";
-import { ChoiceField, Disclosure, Note } from "./design";
+import { ChoiceField, Disclosure, Field, Note } from "./design";
 import { useSaveChoice } from "./SaveFeedback";
 import {
   type AgentTool,
@@ -14,11 +15,13 @@ import {
   choicesFor,
   createAgentTools,
   levelFor,
+  matchingActions,
+  unsupportedTools,
 } from "./toolsOfAgent";
 import "./notices.css";
 import { useAnswer } from "./useAnswer";
 
-type Props = AgentProps & { agent: Agent; runner: string };
+type Props = AgentProps & { agent: Agent; runner: string; computer?: Computer };
 type Row = {
   tool: AgentTool;
   api: Api;
@@ -27,6 +30,7 @@ type Row = {
   onAnswer: (now: AgentToolList) => void;
 };
 
+const few = 8; // so many actions need no search
 const isProblem = (result: AgentToolList) => !result.ok;
 
 /** Which connected tools an agent may use. Only its owner sees this, and nobody if there is no tool. */
@@ -65,6 +69,14 @@ export function AgentTools(props: Props) {
   const all = result.ok ? result.tools : [];
   const connected = all.filter((tool) => !tool.program);
   const programs = all.filter((tool) => tool.program);
+  const warning = unsupportedTools(agent.tool, props.computer);
+  if (warning)
+    return all.length > 0 ? (
+      <section className="agents-users" aria-labelledby={id}>
+        <h2 id={id}>Connected tools</h2>
+        <p>{warning}</p>
+      </section>
+    ) : null;
   const rows = (tools: AgentTool[]) =>
     tools.map((tool) => (
       <Tool
@@ -114,6 +126,8 @@ export function AgentTools(props: Props) {
 
 function Tool(props: Row) {
   const { tool, api, onAnswer, workspace, agentName } = props;
+  const [query, setQuery] = useState("");
+  const matches = new Set(matchingActions(tool.actions, query));
   const { pending, choose, problem, status } = useSaveChoice(
     async (value: boolean) => {
       const result = await api.turn(tool.id, value);
@@ -166,7 +180,7 @@ function Tool(props: Row) {
         !tool.program &&
         tool.actions.length === 0 && (
           <p className="quiet">
-            Nobody has asked {tool.name} yet what it can do.
+            {tool.name} has no actions yet that an agent could use.
           </p>
         )}
       {tool.on && tool.actions.length > 0 && (
@@ -176,13 +190,29 @@ function Tool(props: Row) {
             something needs approval, the run pauses, and you have 30 minutes to
             allow or refuse exactly that one call.
           </p>
-          <ul className="tools-list">
-            {tool.actions.map((action) => (
-              <li key={action.name}>
-                <Action {...props} action={action} />
-              </li>
-            ))}
-          </ul>
+          <div className="tools-list">
+            {tool.actions.length > few && (
+              <>
+                <Field
+                  type="search"
+                  label={`Find an action of ${tool.name}`}
+                  hint={`Search names and descriptions. These are ${tool.name}'s own words. Check what an action does before allowing it, even if the tool says it only reads.`}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <p role="status">
+                  {matches.size} of {tool.actions.length} actions
+                </p>
+              </>
+            )}
+            <ul className="tools-list">
+              {tool.actions.map((action) => (
+                <li key={action.name} hidden={!matches.has(action)}>
+                  <Action {...props} action={action} />
+                </li>
+              ))}
+            </ul>
+          </div>
         </Disclosure>
       )}
     </div>
@@ -204,6 +234,7 @@ function Action({ tool, action, api, onAnswer }: Row & { action: ToolAction }) {
       <div className="tools-action-words">
         <h3>
           <code>{action.name}</code>
+          {action.changed && " (changed by the tool)"}
         </h3>
         <ActionWords action={action} />
       </div>

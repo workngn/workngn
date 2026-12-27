@@ -20,14 +20,17 @@ import (
 
 // Service does the work. Create it with New.
 type Service struct {
-	db       *pgxpool.Pool
-	log      *events.Log
+	db  *pgxpool.Pool
+	log interface {
+		Save(context.Context, string, func(pgx.Tx) error) error
+	}
 	accounts *accounts.Service
 
 	waitingLimit int // for the codes of all computers together
 
-	mu   sync.Mutex
-	open map[string]*Connection // the computers that are online, by ID
+	mu      sync.Mutex
+	closing map[string]*Connection // offline, waiting for the change to be saved
+	open    map[string]*Connection // the computers that are online, by ID
 }
 
 // New returns a Service. From now on, resetting a password also disconnects the person's computers.

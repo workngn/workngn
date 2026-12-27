@@ -11317,6 +11317,11 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/AgentTextTool"
+        toolsLeftOut:
+          description: >
+            The agent has connected tools, but not for this ticket, because not everyone in the workspace can
+            see it. Only before a start, and missing otherwise
+          type: boolean
 
     AgentTextSecret:
       type: object

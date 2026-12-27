@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useCopy } from "./CopyLink";
+import { inviteLifetime } from "./confirmationWords";
 import { Button, Card, Field, Note } from "./design";
 import { limitInput } from "./excess";
 import {
@@ -138,10 +139,7 @@ export function InvitePeople(props: Props) {
           "Invite people"
         )}
       </h2>
-      <p>
-        Anyone who has the link can join as a member. A link works for 7 days,
-        and you can cancel it at any time.
-      </p>
+      <p>Anyone who has the link can join as a member. {inviteLifetime}</p>
       <OnlyHere />
       <form onFocus={() => setExpanded(true)} onSubmit={submit}>
         <Welcome

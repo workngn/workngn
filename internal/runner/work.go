@@ -469,7 +469,9 @@ func (w *worker) take(ctx context.Context) error {
 		return w.tell(ctx)
 	}
 	w.say("Preparing to start an agent on %s.\n", name)
-	w.busy(name)
+	if _, preparingCopy := started.(*preparing); !preparingCopy {
+		w.busy(name)
+	}
 	w.now, w.of, w.with, w.taken = started, run.ProjectId, codingOf(*run), false
 	go func(log *journal) { w.over <- log.follow(ctx, w.server, started) }(w.log)
 	if run.Messages != nil { // sent while the run waited for the answer
@@ -856,9 +858,14 @@ func (r *Runner) beginWith(pretend string, from server, desk desk, start func(to
 				}
 			}}, nil
 		}
+		// Report preparation before the goroutine can report that the agent started.
+		name := visible.Text(run.Ticket)
+		r.tell("work", fields{"tickets": []string{name}, "preparing": true})
 		return startPreparing(ctx, func(ctx context.Context, tell func(tool.Event)) (agent, error) {
 			started, err := begin(ctx, tell)
-			if err != nil && ctx.Err() == nil {
+			if err == nil {
+				r.tellWork(name)
+			} else if ctx.Err() == nil {
 				r.say("The agent couldn't start on %s: %s.\n", visible.Text(run.Ticket), visible.Text(err.Error()))
 			}
 			return started, err
