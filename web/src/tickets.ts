@@ -582,11 +582,14 @@ const isCall = (value: unknown): value is ToolCall =>
 
 function isLookup(value: unknown): value is Lookup {
   if (!hasTexts(value, ["kind", "about", "askedAt"])) return false;
-  const { number, done, found, thread, ticket } = value as Lookup;
+  const { number, done, found, thread, ticket, failed, limitReached } =
+    value as Lookup;
   return (
     typeof number === "number" &&
     typeof found === "number" &&
     typeof done === "boolean" &&
+    (failed === undefined || typeof failed === "boolean") &&
+    (limitReached === undefined || typeof limitReached === "boolean") &&
     (thread === undefined ||
       hasTexts(thread, ["channelId", "channelName", "messageId"])) &&
     (ticket === undefined || hasTexts(ticket, ["id", "projectId", "name"]))

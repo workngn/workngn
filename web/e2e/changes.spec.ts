@@ -553,3 +553,43 @@ test("a long ticket title stays out of both commands", async ({
     "git push origin agent/PAY-1-1",
   );
 });
+
+test("a file missing while a run replaces its changes opens when listed again", {
+  tag: "@webkit",
+}, async ({ open, newRunner }) => {
+  const { ana } = await finishedRun(open, newRunner());
+  const { page } = ana;
+  const changed = file(1, "retry.txt");
+  let ready = false;
+  await page.route(/\/runs\/[^/]+\/changes$/, (route) =>
+    route.fulfill({ json: { state: "here", files: [changed] } }),
+  );
+  await page.route(/\/runs\/[^/]+\/changes\/1$/, (route) =>
+    ready
+      ? route.fulfill({
+          json: {
+            file: changed,
+            parts: [
+              {
+                oldStart: 1,
+                newStart: 1,
+                lines: ["-Try", "+Try again"],
+                hidden: [],
+              },
+            ],
+          },
+        })
+      : route.fulfill({
+          status: 404,
+          json: { code: "not_found", message: "This run doesn't exist." },
+        }),
+  );
+  await main(ana).getByRole("link", { name: "Read the changes" }).click();
+  await expect(main(ana).getByText("This run doesn't exist.")).toBeVisible();
+  ready = true;
+  // A fresh list still has file 1, but now its lines are available.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(
+    main(ana).getByRole("table", { name: "retry.txt" }),
+  ).toContainText("Try again");
+});

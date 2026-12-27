@@ -5567,13 +5567,19 @@ type WorkspaceRequest struct {
 	About   string    `json:"about"`
 	AskedAt time.Time `json:"askedAt"`
 
-	// Done False if the agent got nothing, because it wasn't available
+	// Done True if the agent got what it asked for
 	Done bool `json:"done"`
 
+	// Failed True if the server could not answer the request
+	Failed *bool `json:"failed,omitempty"`
+
 	// Found How many messages or tickets it got
-	Found  int                  `json:"found"`
-	Kind   WorkspaceRequestKind `json:"kind"`
-	Number int                  `json:"number"`
+	Found int                  `json:"found"`
+	Kind  WorkspaceRequestKind `json:"kind"`
+
+	// LimitReached Set once per exhausted limit, on the last counted request of its kind
+	LimitReached *bool `json:"limitReached,omitempty"`
+	Number       int   `json:"number"`
 
 	// Thread The thread that an agent read. Missing if this person can't see it
 	Thread *RequestedThread `json:"thread,omitempty"`

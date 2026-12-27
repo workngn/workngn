@@ -48,7 +48,11 @@ func TestAppPreparation(t *testing.T) {
 			}
 			continue
 		}
-		if end.State != tool.Failed || end.Detail != "" || next.Kind != "prepareFailed" || !strings.Contains(next.Text, command) || !strings.Contains(next.Text, "error 3") || strings.Count(next.Text, "private") != 2 || strings.Count(next.Text, "registry") != 2 {
+		const public = "It didn't start, because the command that prepares the project didn't work. The computer's owner can try it in the project, and change it in the project's rules. Then retry."
+		if end.State != tool.Failed || end.Reason != "no-start" || end.Detail != public || end.Cost != 0 {
+			t.Fatalf("wrong public reason for the failed run: %+v", end)
+		}
+		if next.Kind != "prepareFailed" || !strings.Contains(next.Text, command) || !strings.Contains(next.Text, "error 3") || strings.Count(next.Text, "private") != 2 || strings.Count(next.Text, "registry") != 2 {
 			t.Fatalf("wrong preparation failure: %+v, %+v", end, next)
 		}
 	}

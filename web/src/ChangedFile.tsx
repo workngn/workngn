@@ -4,6 +4,7 @@ import {
   memo,
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -183,6 +184,16 @@ const NearLines = memo(function NearLines(props: LineProps) {
   const { file, runId, api } = props;
   const box = useRef<HTMLDivElement>(null);
   const [result, setResult] = useState<PiecesResult>();
+  // After a question, the runner replaces the files of the same run. A file can
+  // disappear between the list and its lines. Try again if a newer list has it.
+  const requested = useRef(file);
+  const rememberFile = useEffectEvent(() => {
+    requested.current = file;
+  });
+  useEffect(() => {
+    if (result && !result.ok && result.missing && requested.current !== file)
+      setResult(undefined);
+  }, [file, result]);
   useEffect(() => {
     const node = box.current;
     if (!node || result) return;
@@ -191,6 +202,7 @@ const NearLines = memo(function NearLines(props: LineProps) {
       (entries) => {
         if (!current || !entries.some((entry) => entry.isIntersecting)) return;
         watch.disconnect();
+        rememberFile();
         api.file(runId, file.number).then((next) => {
           if (!current) return;
           // Keep the next file in place even in browsers without scroll anchoring. A place

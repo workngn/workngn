@@ -121,7 +121,7 @@ If the agent asks you something, waiting for your answer doesn't count towards i
 
 ## Choose rules for the project
 
-By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workngn-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. The command that prepares a copy runs with all your rights. It also asks about:
+By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workngn-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. The command that prepares a copy runs with all your rights. It only runs if you chose a branch, can't ask you anything, and may take at most 10 minutes. It also asks about:
 
 - **Commands** it may run without asking, such as `go test *`. Even without any, it can create, move and remove files in its copy. An allowed command can start other programs.
 - **Show changes**, so that people can read the changed lines on the page.
@@ -158,6 +158,11 @@ Without a change, a run may work for 60 minutes and cost an estimated US$10, and
 If a run is stopped or cut off, the runner may not know what it cost. Then it counts the whole limit of that run. A new run waits until the next day if there isn't room for its whole limit in what's left today. You can raise the limit if you don't want to wait.
 
 ## Give it skills
+
+Use a skill for a task several agents repeat, such as adding tables.
+Put a rule for every run of one agent in its instructions.
+Put rules for everyone working on one project in its `CLAUDE.md` or `AGENTS.md`.
+Keep each rule in one place so you only have to change it once.
 
 A skill is a text that says how your team does something, such as "how we write database changes". You find them under "Skills" in the menu. On the agent's page, choose one under "Give a skill" and then "Read it". You read all of it before the agent gets it. If somebody changes the skill later, the agent keeps the old version until you have read the new one and said yes. Everyone in the workspace can read a skill, so don't write passwords or anything private.
 

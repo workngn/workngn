@@ -64,6 +64,18 @@ export function AgentTextView({ text, tool = "claude", asked }: Props) {
           {showHidden(part.text)}
         </SentPart>
       ))}
+      {text.skills?.some((skill) => !skill.takenAway) &&
+        (tool !== "claude" ? (
+          <p>{toolNames[tool]} can't use workspace skills.</p>
+        ) : (
+          !asked && (
+            <p>
+              We don't know which skills the agent opened unless the coding tool
+              tells us. Look in the log for “Read” and the skill name followed
+              by /SKILL.md.
+            </p>
+          )
+        ))}
       {text.skills?.map((skill) => (
         <SentPart
           key={skill.skillId}

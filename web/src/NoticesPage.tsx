@@ -109,10 +109,13 @@ export function ThisBrowser(props: {
 
 const minutes = (count: number) => () => new Date(Date.now() + count * 60_000);
 const pauses = [
-  { name: "30 minutes", end: minutes(30) },
-  { name: "1 hour", end: minutes(60) },
-  { name: "4 hours", end: minutes(240) },
-  { name: "Until tomorrow, 8:00", end: () => morningAfter(new Date()) },
+  { name: "Pause for 30 minutes", end: minutes(30) },
+  { name: "Pause for 1 hour", end: minutes(60) },
+  { name: "Pause for 4 hours", end: minutes(240) },
+  {
+    name: "Pause until tomorrow, 8:00",
+    end: () => morningAfter(new Date()),
+  },
 ];
 
 export function Pause(props: Props & { choice: NoticeChoice }) {
@@ -142,7 +145,7 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
       {choice.off || paused ? (
         <Buttons>
           <Button ref={button} onClick={() => choose({ off: false, hideText })}>
-            Turn on again
+            Turn on notifications
           </Button>
         </Buttons>
       ) : (
@@ -170,7 +173,7 @@ export function Pause(props: Props & { choice: NoticeChoice }) {
               ref={button}
               onClick={() => choose({ off: true, hideText })}
             >
-              Turn off
+              Turn off notifications
             </Button>
           </Buttons>
         </>

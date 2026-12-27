@@ -317,7 +317,7 @@ export function LinkedTicket(props: {
   title: string;
   status: string;
   stage: TicketStage;
-  assignee?: { name: string; sign: ReactNode };
+  assignee?: { name: string; sign: ReactNode; agent?: boolean };
   href: string;
   link?: ComponentType<RowLinkProps>;
   onRemove?: () => void;
@@ -334,7 +334,10 @@ export function LinkedTicket(props: {
       {props.assignee && (
         <span className="w-ticket-link-who" title={props.assignee.name}>
           {props.assignee.sign}
-          <span className="w-hidden-text">, {props.assignee.name} has it</span>
+          <span className="w-hidden-text">
+            , {props.assignee.agent && "Agent "}
+            {props.assignee.name} has it
+          </span>
         </span>
       )}
       {props.onRemove && (

@@ -13,6 +13,7 @@ import {
   DropPlace,
   fieldFeedback,
   fileKind,
+  Icon,
   Note,
   WaitingFile,
   WaitingFiles,
@@ -38,12 +39,34 @@ function watchWidth(listener: () => void) {
   return () => screen.removeEventListener("change", listener);
 }
 
-/** What a screen reader says once all chosen files are uploaded. One that failed says so itself. */
-export function readyWords(files: readonly Pick<Upload, "name" | "state">[]) {
-  if (!files.length || files.some(({ state }) => state !== "ready")) return "";
-  return files.length === 1
-    ? `${files[0]?.name} is ready to send.`
-    : `${files.length} files are ready to send.`;
+type StatusFile = Pick<Upload, "name" | "state" | "waits" | "problem" | "file">;
+
+const uploadingNow = (one: StatusFile) => one.state === "uploading";
+const failedUpload = (one: StatusFile) => one.state === "failed";
+const waits = (one: StatusFile) => one.waits;
+
+/** Announce the group once the current round ends. */
+export function readyWords(files: readonly StatusFile[]) {
+  const count = files.length;
+  if (!count || files.some(uploadingNow)) return "";
+  const failed = files.filter(failedUpload);
+  const waiting = failed.filter(waits).length;
+  const help = failed.length - waiting;
+  if (!failed.length)
+    return count === 1
+      ? `${files[0]?.name} is ready to send.`
+      : `${count} files are ready to send.`;
+  if (count === 1 || !failed[0]?.problem) return "";
+  const pause = waiting
+    ? `${waiting} ${waiting === 1 ? "file is" : "files are"} waiting for the connection.`
+    : "";
+  if (!help) return pause;
+  const next = failed.some((one) => one.file && !one.waits)
+    ? "Try again or remove the failed files."
+    : help === 1
+      ? "Remove it and add it again."
+      : "Remove them and add them again.";
+  return `${pause} ${help} ${help === 1 ? "file needs" : "files need"} attention. ${next}`.trim();
 }
 
 type Props = {
@@ -88,14 +111,24 @@ export function WriteBox(props: Props) {
         }
       : one,
   );
-  const uploading = files.some(({ state }) => state === "uploading");
-  const failed = files.find(({ state }) => state === "failed");
-  const problem =
-    typeof warning === "string"
-      ? warning
-      : failed?.key === warning.fileKey
-        ? `Nothing was sent. "${failed.name}" isn't uploaded. ${failed.file ? "Try it again, or remove it." : "Remove it, and add it again."}`
-        : "";
+  const uploading = files.some(uploadingNow);
+  const failures = files.filter(failedUpload);
+  const waitingCount = failures.filter(waits).length;
+  const failed = failures[0];
+  const groupProblems =
+    files.length > 1 && (uploading || waitingCount > 0 || failures.length > 1);
+  let problem = typeof warning === "string" ? warning : "";
+  if (typeof warning !== "string" && failed?.key === warning.fileKey) {
+    const next = failed.waits
+      ? "Wait for the connection, then send again."
+      : failed.file
+        ? "Try it again, or remove it."
+        : "Remove it, and add it again.";
+    problem =
+      failed.waits && groupProblems
+        ? `Nothing was sent. ${next}`
+        : `Nothing was sent. "${failed.name}" isn't uploaded. ${next}`;
+  }
   useEffect(() => {
     if (!uploading && problem === uploadWarning) setProblem("");
   }, [uploading, problem]);
@@ -180,32 +213,102 @@ export function WriteBox(props: Props) {
     <form className={below ? "write write-stacked" : "write"} onSubmit={submit}>
       {files.length > 0 && (
         <WaitingFiles>
-          {files.map(({ key, ...one }) => (
-            <WaitingFile
-              key={key}
-              {...one}
-              onRemove={() => {
-                uploads?.remove([key]);
-                setProblem("");
-                box.current?.focus();
-              }}
-              onRetry={
-                one.file && // only the server's copy is left after a reload
-                (() => {
-                  uploads?.retry(key);
-                  setProblem("");
-                  box.current?.focus();
-                })
-              }
-            />
-          ))}
+          {files.map(({ key, ...one }, index) => {
+            const sameName = files.filter((file) => file.name === one.name);
+            const name =
+              sameName.length > 1
+                ? `${one.name} (${index + 1} of ${files.length})`
+                : one.name;
+            const onRemove = () => {
+              uploads?.remove([key]);
+              setProblem("");
+              box.current?.focus();
+            };
+            const onRetry =
+              one.file && !one.waits && !one.queued
+                ? () => {
+                    uploads?.retry(key);
+                    setProblem("");
+                    box.current?.focus();
+                  }
+                : undefined;
+            if (!one.queued && !(groupProblems && one.state === "failed"))
+              return (
+                <WaitingFile
+                  key={key}
+                  {...one}
+                  name={name}
+                  onRemove={onRemove}
+                  onRetry={onRetry}
+                />
+              );
+            // Queued files have no progress yet. Group errors share one announcement below.
+            return (
+              <li
+                key={key}
+                className={
+                  one.queued || one.waits
+                    ? "w-waiting-file"
+                    : "w-waiting-file w-waiting-failed"
+                }
+              >
+                <span className="w-file-sign">
+                  {one.preview ? (
+                    <img src={one.preview} alt="" />
+                  ) : (
+                    <Icon name="file" size={20} />
+                  )}
+                </span>
+                <span className="w-file-facts">
+                  <span className="w-file-name">{name}</span>
+                  <span
+                    className={
+                      one.queued || one.waits
+                        ? "w-file-size"
+                        : "w-waiting-problem"
+                    }
+                  >
+                    {one.queued
+                      ? "Waiting to upload"
+                      : one.waits && waitingCount > 1
+                        ? "Waiting for the connection"
+                        : one.problem}
+                    {onRetry && (
+                      <button
+                        type="button"
+                        className="w-waiting-retry"
+                        aria-label={`Try again with ${name}`}
+                        onClick={onRetry}
+                      >
+                        Try again
+                      </button>
+                    )}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="w-waiting-remove"
+                  aria-label={`Remove ${name}`}
+                  title="Remove"
+                  onClick={onRemove}
+                >
+                  <Icon name="close" />
+                </button>
+              </li>
+            );
+          })}
         </WaitingFiles>
       )}
       {/* It must be there before the first file. Otherwise a screen reader doesn't say it. */}
       {uploads && (
         <p className="w-hidden-text" role="status">
-          {readyWords(files)}
+          {failed && !groupProblems ? "" : readyWords(files)}
         </p>
+      )}
+      {groupProblems && waitingCount > 0 && (
+        <Note>
+          {waitingCount} of {files.length} waiting for the connection.
+        </Note>
       )}
       {!below && clip}
       <div className="w-people-place">

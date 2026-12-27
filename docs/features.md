@@ -219,7 +219,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - A quieter choice leaves what is already in the inbox, until it's read or done.
 - Whoever reads a public channel without joining has the default. Direct messages have no choice, because all of them reach the inbox.
 - System notifications can be paused for a time or turned off. "An agent needs you" still reaches the inbox.
-- Each person chooses that for a workspace, and it counts on all their devices. "Until tomorrow, 8:00" follows the clock of their own device.
+- Each person chooses that for a workspace, and it counts on all their devices. "Pause until tomorrow, 8:00" follows the clock of their own device.
 - The browser asks for permission only after a click on "Allow notifications". Over plain HTTP, browsers don't show any, and the page says so.
 - One event gives one notification, also with several tabs open, and none for what the person is looking at. More than three at once become one with the number. So do more than three results or questions of agents that come one after another, such as in the night. In a browser, that one goes as soon as the first of them is settled.
 - Right before showing one, the page asks the server again. So nothing appears from a channel the person has lost, or after they signed out. In a browser, a notification goes when its item is read or done. The desktop app takes them all away together, once nothing is unread or the person loses a channel. It shows at most five in a minute. About a minute later, one more says how many of the others still wait, and leads to the inbox.
@@ -509,6 +509,7 @@ The two never share keys. The key for a coding tool stays on the computer and go
 - **Systems (F7.1, F7.2, F7.9):** macOS, Windows and Linux, with everything the web version has. The first version has no app for Windows. Agents can't work on Windows yet, so a computer with it can't be connected either.
 - **Server (F7.3):** to join a team, paste an invite link or enter the server's address. The app remembers it.
 - On a Mac, "Use it on this computer" starts a server for one person. The app stops it when you quit. You can save a backup with messages, tickets and uploaded files while you work. Before opening a backup or updating the database, Workngn saves what you have now.
+- **Window:** it opens where you left it, with the same size, and filling the screen if it did. If that screen is gone, it opens on one that is there. Some Linux desktops (Wayland) don't let an app choose its place, so only the size comes back.
 - **Built-in runner (F7.4):** choose "Connect this computer" and confirm in the app's own window, with the same warning as above. You don't need to type a code.
 - **Folders (F7.11):** the owner approves a folder in the app's own window, with the same rules as above. They also choose there what agents may do in each project, with the same choices and warnings as in the terminal, and the limits of time and money for this computer.
 - **Setup check (F7.5):** shows whether Git and Claude Code are there and whether there is a key, with a fix for each problem.

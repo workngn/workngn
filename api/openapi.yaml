@@ -11194,7 +11194,13 @@ components:
           type: string
           format: date-time
         done:
-          description: False if the agent got nothing, because it wasn't available
+          description: True if the agent got what it asked for
+          type: boolean
+        failed:
+          description: True if the server could not answer the request
+          type: boolean
+        limitReached:
+          description: Set once per exhausted limit, on the last counted request of its kind
           type: boolean
         found:
           description: How many messages or tickets it got

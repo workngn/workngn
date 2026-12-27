@@ -69,6 +69,7 @@ import {
   TicketTexts,
 } from "./TicketFields";
 import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
+import { TicketHandoff } from "./TicketHandoff";
 import { LabelTags, TicketLabels, useLabels } from "./TicketLabels";
 import { useAssignees } from "./TicketMore";
 import { TicketRuns, useAgentList, useComputerList } from "./TicketRuns";
@@ -440,7 +441,11 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
                         {ticket.assignee && (
                           <span className="ticket-assignee">
                             {ticket.assignee.kind === "agent" ? (
-                              <AgentSign name={ticket.assignee.name} small />
+                              <AgentSign
+                                name={ticket.assignee.name}
+                                small
+                                hiddenWord
+                              />
                             ) : (
                               <PersonSign name={ticket.assignee.name} small />
                             )}
@@ -1000,6 +1005,12 @@ export function OpenTicket(props: OpenProps) {
             </div>
           )}
         </TicketTexts>
+        <TicketHandoff
+          key={ticket.id}
+          number={name}
+          title={ticket.title}
+          description={ticket.description}
+        />
         {!readOnly && (
           <TicketSuggestions
             acceptMove={(status, accept) =>

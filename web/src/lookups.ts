@@ -8,9 +8,25 @@ export const isWriting = ({ kind }: Lookup) =>
 
 /** Such as "Claude used the workspace, 12 requests, 1 refused". */
 export function lookupsName(agent: string, all: Lookup[]): string {
-  const refused = all.filter((one) => !one.done).length;
+  const refused = all.filter((one) => !one.done && !one.failed).length;
+  const failed = all.filter((one) => one.failed).length;
   const count = all.length === 1 ? "1 request" : `${all.length} requests`;
-  return `${agent} used the workspace, ${count}${refused ? `, ${refused} refused` : ""}`;
+  const parts = [`${agent} used the workspace`, count];
+  if (refused) parts.push(`${refused} refused`);
+  if (failed) parts.push(`${failed} failed`);
+  for (const { kind, limitReached } of all) {
+    if (!limitReached) continue;
+    const name =
+      kind === "comment"
+        ? "comment"
+        : kind === "create-ticket"
+          ? "new ticket"
+          : kind === "suggest-change"
+            ? "suggestion"
+            : "lookup";
+    parts.push(`${name} limit reached`);
+  }
+  return parts.join(", ");
 }
 
 type Line = {
@@ -27,7 +43,7 @@ export function lookupLine(one: Lookup, base: string): Line {
       ? `messages for “${one.about}”`
       : `tickets for “${one.about}”`;
   if (!one.done) {
-    const refused = {
+    const wanted = {
       "search-messages": `a search in ${search}`,
       "search-tickets": `a search in ${search}`,
       "read-thread": "a thread", // people can do nothing with its ID
@@ -37,9 +53,9 @@ export function lookupLine(one: Lookup, base: string): Line {
       "suggest-change": `a change to “${one.about}”`,
     };
     return {
-      kind: "refused",
-      what: refused[one.kind],
-      result: "not available",
+      kind: one.failed ? "asked" : "refused",
+      what: wanted[one.kind],
+      result: one.failed ? "failed" : "not available",
     };
   }
   if (one.kind === "read-thread") {

@@ -1,6 +1,7 @@
 import { createFileApi } from "./files";
 import { createMessages } from "./messages";
 import { remembered } from "./remembered";
+import { createSkills } from "./skills";
 import type { Own } from "./unsaved";
 import type { Workspace } from "./workspaces";
 
@@ -21,7 +22,8 @@ export function openOutbox(
 
 /**
  * After a reload, only the workspace on the page has its outbox. This opens the others where
- * something was left, so that it goes out without a visit.
+ * something was left, so that it goes out without a visit. Restore skill drafts too, so signing
+ * out asks before losing work in another workspace.
  */
 export function openLeftOutboxes(
   unsaved: Own,
@@ -29,7 +31,19 @@ export function openLeftOutboxes(
   accountId: string,
   onSessionEnded: () => void,
 ) {
-  for (const workspace of workspaces)
-    if (remembered.unsent({ accountId, workspaceId: workspace.id }))
+  for (const workspace of workspaces) {
+    const owner = { accountId, workspaceId: workspace.id };
+    if (remembered.unsent(owner))
       openOutbox(unsaved, workspace, accountId, onSessionEnded);
+    if (remembered.unsent(owner, "skills"))
+      unsaved.skillForms(
+        workspace.id,
+        createSkills(
+          window.location.origin,
+          workspace.id,
+          accountId,
+          onSessionEnded,
+        ),
+      );
+  }
 }

@@ -19,10 +19,11 @@ import (
 
 // Config holds the server's settings.
 type Config struct {
-	DatabaseURL string
-	ListenAddr  string
-	OpenSignUp  bool   // anyone may create an account, not only the first person
-	PublicURL   string // where people open the page, without a slash at the end
+	DatabaseURL       string
+	ListenAddr        string
+	OpenSignUp        bool   // anyone may create an account, not only the first person
+	PublicURL         string // where people open the page, without a slash at the end
+	PreviousPublicURL string // former origin of links in messages
 	// OnlyPublicURL refuses requests to any other address than PublicURL.
 	OnlyPublicURL bool
 	SourceURL     string // where the source of a changed program is. Empty means ours
@@ -72,8 +73,21 @@ func Load(lookup func(string) (string, bool)) (Config, error) {
 		return Config{}, errors.New("OPEN_SIGN_UP must be true or false")
 	}
 	var err error
-	if config.PublicURL, err = publicURL(getenv("PUBLIC_URL")); err != nil {
+	if config.PublicURL, err = publicURL("PUBLIC_URL", getenv("PUBLIC_URL")); err != nil {
 		return Config{}, err
+	}
+	if before := getenv("PREVIOUS_PUBLIC_URL"); before != "" {
+		if config.PreviousPublicURL, err = publicURL("PREVIOUS_PUBLIC_URL", before); err != nil {
+			return Config{}, err
+		}
+		current, _ := url.Parse(config.PublicURL)
+		if current.Scheme != "https" {
+			return Config{}, errors.New("when changing the address, set PUBLIC_URL to the new https address, like https://chat.example.com")
+		}
+		host := strings.TrimSuffix(current.Hostname(), ".")
+		if strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback() {
+			return Config{}, errors.New("PUBLIC_URL points to this computer. Replace localhost or the loopback address with the server name that everyone can reach")
+		}
 	}
 	switch getenv("ONLY_PUBLIC_URL") {
 	case "", "false":
@@ -201,7 +215,7 @@ func trustedProxies(value string) (list []netip.Prefix, err error) {
 
 // publicURL checks the address and removes a slash at the end. The error doesn't repeat the
 // address, because someone may have put a password in it.
-func publicURL(value string) (string, error) {
+func publicURL(name, value string) (string, error) {
 	if value == "" {
 		return "", nil
 	}
@@ -209,7 +223,7 @@ func publicURL(value string) (string, error) {
 	if err != nil || address.Hostname() == "" || (address.Port() == "" && strings.HasSuffix(address.Host, ":")) ||
 		(address.Port() != "" && !validPort(address.Port())) || (address.Scheme != "https" && address.Scheme != "http") ||
 		address.String() != address.Scheme+"://"+address.Host {
-		return "", errors.New("PUBLIC_URL must look like https://chat.example.com, with nothing after the name and port")
+		return "", errors.New(name + " must look like https://chat.example.com, with nothing after the name and port")
 	}
 	return address.String(), nil
 }

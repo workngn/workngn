@@ -35,9 +35,23 @@ import type { Skill, SkillFile, SkillVersion } from "./skills";
 import { useAlone } from "./useAlone";
 
 export const nameHint =
-  "Small letters, digits and hyphens, such as database-changes. It can't be changed later.";
+  "Choose a permanent name like database-changes using up to 64 characters (a–z and 0–9 with single hyphens between words).";
 export const descriptionHint =
-  "One sentence of up to 300 characters. An agent reads it to know whether it needs this skill.";
+  "Tell the agent when to open this skill in up to 300 characters, for example “When a ticket changes the database schema”.";
+
+function whenHint(description: string) {
+  const words = description
+    .trim()
+    .replace(/[.!?]+$/, "")
+    .split(/\s+/);
+  // A label like “Our rules” gives the agent no occasion to open the skill.
+  const generic =
+    /^(our|my|the|a|this|team|general|use|useful|good|best|important|rules?|skills?|guidelines?|practices?|instructions?|standards?|always|everything|as|when|needed|relevant)$/i;
+  return words.every((word) => generic.test(word))
+    ? descriptionHint +
+        " Try naming the task so the agent knows when to open it."
+    : descriptionHint;
+}
 
 export function SkillTotal({ problem }: { problem: string }) {
   return (
@@ -175,7 +189,7 @@ function SkillForm(props: FormProps) {
         )}
         <Field
           label="When to use it"
-          hint={descriptionHint}
+          hint={whenHint(content.description)}
           value={content.description}
           onChange={(event) =>
             edit({ content: { description: event.target.value } })
@@ -186,6 +200,7 @@ function SkillForm(props: FormProps) {
         />
         <LongField
           label="Instructions"
+          hint="Say what to do, for example “Leave existing tables alone and add new ones.”"
           value={content.instructions}
           onChange={(event) =>
             edit({ content: { instructions: event.target.value } })
@@ -200,7 +215,7 @@ function SkillForm(props: FormProps) {
             <legend>File {i + 1}</legend>
             <Field
               label="File name"
-              hint="It may be in a folder, such as scripts/check.sh."
+              hint="Give the file a path the instructions can refer to, such as examples/tables.sql."
               value={file.path}
               onChange={(event) => setFile(i, { path: event.target.value })}
               autoCapitalize="none"
@@ -210,6 +225,7 @@ function SkillForm(props: FormProps) {
             />
             <LongField
               label="Text"
+              hint="Write the file contents, for example “CREATE TABLE orders (id integer PRIMARY KEY)”."
               value={file.text}
               onChange={(event) => setFile(i, { text: event.target.value })}
               problem={limits.files[i]}
