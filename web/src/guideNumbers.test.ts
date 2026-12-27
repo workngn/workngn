@@ -193,8 +193,8 @@ test("guide limits match the code and the words on the page", () => {
     { "SignInPages.tsx": "The limit is # bytes." },
   );
   check(
-    accounts,
-    /RuneCountInString\(name\) > (\d+)/,
+    "names/names.go",
+    /CleanLine\(name, (\d+)\)/,
     { "own-computer": "name of up to # characters" },
     { "SignInPages.tsx": "maxLength={#}" },
   );

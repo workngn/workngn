@@ -15,6 +15,7 @@ import (
 
 	"workbench/internal/accounts"
 	"workbench/internal/channels"
+	"workbench/internal/members"
 	"workbench/internal/messages"
 	"workbench/internal/names"
 	"workbench/internal/unread"
@@ -93,7 +94,7 @@ func (s *Service) CancelInvitation(ctx context.Context, workspace Workspace, use
 		// The link comes before the person here, because joining also locks them in that order.
 		// If the person may not do this, nothing is saved.
 		var cancelled bool
-		if id := cleanID(invitationID); id != "" {
+		if id := members.CleanID(invitationID); id != "" {
 			result, err := tx.Exec(ctx, "DELETE FROM invitations WHERE id = $1 AND workspace_id = $2", id, workspace.ID)
 			if err != nil {
 				return err
