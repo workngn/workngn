@@ -6,7 +6,7 @@ const shownFor = 3000; // milliseconds
 const blockedWords =
   "Your browser blocked copying. The link is selected: copy it.";
 
-async function writeText(text: string) {
+export async function writeText(text: string) {
   try {
     await navigator.clipboard.writeText(text);
     return true;

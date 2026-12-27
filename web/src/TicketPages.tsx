@@ -68,6 +68,7 @@ import {
   TicketTexts,
 } from "./TicketFields";
 import { TicketFilters, ticketsAtOnce, useFilter } from "./TicketFilters";
+import { TicketHandoff } from "./TicketHandoff";
 import { LabelTags, TicketLabels, useLabels } from "./TicketLabels";
 import { useAssignees } from "./TicketMore";
 import { TicketRuns, useAgentList, useComputerList } from "./TicketRuns";
@@ -1003,6 +1004,12 @@ export function OpenTicket(props: OpenProps) {
             </div>
           )}
         </TicketTexts>
+        <TicketHandoff
+          key={ticket.id}
+          number={name}
+          title={ticket.title}
+          description={ticket.description}
+        />
         {!readOnly && (
           <TicketSuggestions
             acceptMove={(status, accept) =>
