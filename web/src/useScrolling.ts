@@ -12,7 +12,10 @@ export const readByKeyboard = ":focus-visible:not(textarea, input)";
 /** Even at the end, someone can be reading a message with the keyboard. */
 function reading(box: HTMLElement) {
   const list = box === page ? ".channel .history" : ".history";
-  return box.querySelector(`${list} ${readByKeyboard}`);
+  // Behind a large picture, the place stays as it was, also with a mouse or a finger.
+  return box.querySelector(
+    `${list} ${readByKeyboard}, dialog.w-picture-view[open]`,
+  );
 }
 
 /**
