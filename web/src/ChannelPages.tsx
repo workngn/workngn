@@ -539,7 +539,7 @@ function ChannelSettings(props: SettingsProps) {
         <NameForm
           title="Rename this channel"
           button="Rename"
-          hint={channelNameHint}
+          hint={`${channelNameHint} ${channel.private ? "Only people in this channel see the new name." : "Everyone in this workspace can see the new name."}`}
           checkName={channelNameProblem}
           startName={name}
           send={(newName, from) => api.rename(id, newName, from)}

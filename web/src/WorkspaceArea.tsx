@@ -731,6 +731,7 @@ export function WorkspaceArea(props: Props) {
     ),
     onSessionEnded,
   };
+  const settings = props.unsaved.settings(workspace.id);
   const forSkills = { base, workspace, live, api: skills, forms: skillForms };
   const ticketProps = {
     workspaceId: workspace.id,
@@ -981,6 +982,7 @@ export function WorkspaceArea(props: Props) {
         path="members"
         element={
           <MembersPage
+            welcome={settings.welcome}
             hasPassword={props.hasPassword}
             chatWithPerson={chatWithPerson}
             workspace={workspace}
@@ -1033,6 +1035,7 @@ export function WorkspaceArea(props: Props) {
         path="tools"
         element={
           <ConnectedToolsPage
+            draft={settings.tool}
             workspace={workspace}
             members={members}
             accountId={accountId}
@@ -1072,6 +1075,7 @@ export function WorkspaceArea(props: Props) {
         element={
           workspace.role === "owner" ? (
             <WorkspaceSettings
+              rename={settings.rename}
               hasPassword={props.hasPassword}
               workspace={workspace}
               api={props.api}

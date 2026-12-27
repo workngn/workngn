@@ -12,6 +12,7 @@ import { createNewTickets, type NewTickets } from "./newTickets";
 import { createOutbox, editKey, type Outbox, wordsOf } from "./outbox";
 import { createProjectChanges, type ProjectChanges } from "./projectChanges";
 import { remembered } from "./remembered";
+import { createSettingsDrafts, type SettingsDrafts } from "./settingsDrafts";
 import { createSkillForms, type SkillForms } from "./skillForms";
 import type { Skills } from "./skills";
 import { createThreadDrafts } from "./threadDrafts";
@@ -61,6 +62,7 @@ function createOwn(accountId: string) {
   const ticketEdits = new Map<string, TicketEdits>(); // the same
   const runs = new Map<string, KeptRunTexts>(); // the same
   const runTexts = () => [...runs.values()].flatMap((one) => one.texts());
+  const settings = new Map<string, SettingsDrafts>();
   const projects = new Map<string, ProjectChanges>(); // the same
   const agents = new Map<string, AgentForms>(); // the same
   const skills = new Map<string, SkillForms>(); // the same
@@ -122,6 +124,7 @@ function createOwn(accountId: string) {
   const nothingLeft = (allowStoredDrafts: boolean) =>
     typedNow().length === 0 &&
     typed.every((one) => one.isSaved?.()) &&
+    [...settings.values()].every((one) => one.isEmpty()) &&
     [...projects.values()].every((one) => one.isEmpty()) &&
     runTexts().every((text) => !text.trim()) &&
     [...ticketEdits.values()].every((one) => one.isEmpty()) &&
@@ -153,7 +156,7 @@ function createOwn(accountId: string) {
     },
     isHere: () => here,
     /** For the workspaces that the person still has. Of the others, nothing is stored any more. */
-    storeOnly(open: ReadonlySet<string>) {
+    storeOnly(open: ReadonlySet<string>, owners = open) {
       isLost = (workspaceId) => !open.has(workspaceId);
       for (const [id, outbox] of outboxes) {
         if (open.has(id)) continue;
@@ -163,6 +166,8 @@ function createOwn(accountId: string) {
         for (const entry of outbox.entries())
           outbox.uploads?.forget(entry.files ?? []);
       }
+      for (const id of settings.keys())
+        if (!owners.has(id)) settings.delete(id);
       for (const id of projects.keys()) if (isLost(id)) projects.delete(id);
       for (const id of agents.keys()) if (isLost(id)) agents.delete(id);
       for (const id of skills.keys()) if (isLost(id)) skills.delete(id);
@@ -251,6 +256,11 @@ function createOwn(accountId: string) {
       ask: Parameters<typeof createThreadDrafts>[0],
     ) {
       return createThreadDrafts(ask, keptFor(workspaceId));
+    },
+    settings(workspaceId: string) {
+      const forms = settings.get(workspaceId) ?? createSettingsDrafts();
+      settings.set(workspaceId, forms);
+      return forms;
     },
     /** What they typed for projects that exist. */
     projectChanges(workspaceId: string) {

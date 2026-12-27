@@ -76,8 +76,10 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
     const touched = new Set<HTMLInputElement | HTMLTextAreaElement>();
     const remember = ({ target }: Event) => {
       if (
-        target instanceof HTMLInputElement ||
-        target instanceof HTMLTextAreaElement
+        (target instanceof HTMLInputElement ||
+          target instanceof HTMLTextAreaElement) &&
+        target.type !== "password" &&
+        !target.hasAttribute("data-settings-draft")
       )
         touched.add(target);
     };
@@ -123,7 +125,10 @@ export function SignedIn({ account, session, unsaved, ...props }: Props) {
   useEffect(() => {
     if (!list) return;
     const open = new Set(list.map(({ id }) => id));
-    unsaved.storeOnly(open);
+    unsaved.storeOnly(
+      open,
+      new Set(list.filter((one) => one.role === "owner").map((one) => one.id)),
+    );
     remembered.forget(
       ({ accountId, workspaceId }) =>
         accountId === account.id && !open.has(workspaceId),
