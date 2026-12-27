@@ -890,7 +890,10 @@ export function OpenTicket(props: OpenProps) {
   async function send(changes: TicketChanges) {
     const saved = await change(ticket, changes, runs);
     if (saved.ok) show(saved.ticket);
-    else reload(); // the ticket may be gone, or not what the page shows
+    else {
+      reload(); // the ticket may be gone, or not what the page shows
+      if (saved.decision) work.reload();
+    }
     return saved;
   }
   const name = nameOf(project, ticket);

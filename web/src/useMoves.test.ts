@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { lostDecision } from "./asking";
 import type { Ticket, TicketResult } from "./tickets";
 import { useMoves } from "./useMoves";
 
@@ -34,6 +35,17 @@ test("a failed correction still says why after the first move was saved", async 
     await vi.waitFor(() => expect(refused).toHaveBeenCalledOnce());
     expect(moves.feedback(saved).problem).toBe("Offline");
     expect(moves.feedback({ ...saved, version: 3 }).problem).toBeUndefined();
+
+    // A lost start leaves one doubt on the card, until news about the ticket arrives.
+    change.mockResolvedValueOnce(lostDecision());
+    moves.move(saved, { status: "todo", place: {} });
+    await vi.waitFor(() => expect(refused).toHaveBeenCalledTimes(2));
+    expect(moves.feedback(saved)).toEqual({
+      notice: lostDecision().message,
+    });
+    expect(moves.feedback({ ...saved, version: 3, status: "todo" })).toEqual({
+      notice: "This ticket is now in Todo.",
+    });
   } finally {
     vi.unstubAllGlobals();
   }
