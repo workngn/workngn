@@ -512,22 +512,27 @@ test("Try again asks once more before an agent starts, and a lost answer starts 
   await expect(
     ana.page.getByLabel("Assignee").locator("option:checked"),
   ).toHaveText("Claude");
+  // The select shows the choice before the server has saved it.
+  await expect(ana.button("Start agent…")).toBeVisible();
   let lost = 0;
   await ana.page.route(/\/tickets\/[^/]+$/, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
-    const yes = route.request().postDataJSON().start !== undefined;
-    if (lost === 0 || yes) {
-      lost++;
-      if (yes) await route.fetch(); // it arrives, and only the answer is lost
-      return route.abort();
-    }
-    return route.fallback();
+    expect(route.request().postDataJSON().start).toBeDefined();
+    lost++;
+    // The first yes never arrives. The second arrives but its reply is lost.
+    if (lost === 2) await route.fetch();
+    return route.abort();
   });
   await status.selectOption("Todo");
-  await expect(ana.page.getByText("Todo may have been saved")).toBeVisible();
   const question = ana.page.getByRole("group", {
     name: /^Start Claude on PAY-1/,
   });
+  await expect(question).toBeVisible();
+  expect(lost).toBe(0);
+  await ana.button("Start Claude").click();
+  await expect(
+    ana.page.getByText("your decision may not have arrived"),
+  ).toBeVisible();
   await expect(question).toHaveCount(0);
   await ana.button("Try again").click();
   await expect(question).toBeVisible();
