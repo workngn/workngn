@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { startTeam, test } from "./journey";
 import { accountButton } from "./menu";
 import type { Person } from "./person";
-import { signIn, signOut } from "./signing";
+import { missSignOut, signIn, signOut } from "./signing";
 import { threadsOf } from "./thread";
 import { afterAnswer } from "./wait";
 
@@ -28,8 +28,11 @@ async function holdAnswers(page: Page) {
   return { answer, firstSaved };
 }
 
-/** A page of Bo that hears nothing new, as if its connection hangs. */
-const hearNothing = (page: Page) => page.routeWebSocket(/\/live/, () => {});
+/** A page of Bo that hears nothing new, as if its connection hangs, and nothing from other tabs. */
+async function hearNothing(page: Page) {
+  await page.routeWebSocket(/\/live/, () => {});
+  await missSignOut(page);
+}
 
 async function expectOnly(ana: Person, texts: string[], not: string[]) {
   await ana.page.reload();

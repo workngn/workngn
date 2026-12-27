@@ -103,6 +103,14 @@ export function App({ unsaved }: { unsaved: Unsaved }) {
     [setState],
   );
 
+  // Another tab hears it from the server too, but not while its connection is broken.
+  const here = state?.kind === "signed-in" ? state.account.id : undefined;
+  useEffect(
+    () =>
+      here ? remembered.watch(here, () => onSessionEnded(here)) : undefined,
+    [here, onSessionEnded],
+  );
+
   /** Someone chose to sign out. "refused" says that the server had someone else by then, or nobody. */
   const onSignedOut = (accountId: string, refused: boolean) => {
     unsaved.forget(accountId);
