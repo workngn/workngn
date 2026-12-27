@@ -115,9 +115,15 @@ async function bookmark(
       if (path.endsWith("/versions/1"))
         await expect(tab.getByRole("main")).toContainText("This is version 1.");
     };
+    const openSaved = async (tab: Page) => {
+      // Playwright's new tab already has about:blank in its history.
+      // Replace it so there really is no page before the bookmark.
+      await tab.evaluate((url) => location.replace(url), saved);
+      await verify(tab);
+      expect(await tab.evaluate(() => history.length)).toBe(1);
+    };
     try {
-      await page.goto(saved);
-      await verify(page);
+      await openSaved(page);
       const landed = page.url();
       if (name === "Home") expect(landed).toBe(new URL("/", saved).href);
       else if (menu && /^\/w\/[^/]+$/.test(path))
@@ -129,8 +135,7 @@ async function bookmark(
       await page.reload();
       await verify(page);
       await expect(page).toHaveURL(landed);
-      await second.goto(saved);
-      await verify(second);
+      await openSaved(second);
       await expect(second).toHaveURL(landed);
       // Put a distinct document between visits, so both directions are observable.
       const away = new URL(
