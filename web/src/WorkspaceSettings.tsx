@@ -4,11 +4,13 @@ import { Card } from "./design";
 import { ExportWorkspace } from "./ExportWorkspace";
 import { OnlyHere } from "./InvitePeople";
 import { NameForm } from "./NameForm";
+import type { SettingsDrafts } from "./settingsDrafts";
 import { useHealth } from "./useHealth";
 import { WorkspaceTitle } from "./WorkspaceTitle";
 import type { Workspace, Workspaces } from "./workspaces";
 
 type Props = {
+  rename: SettingsDrafts["rename"];
   /** Someone whose account only the app opens has none. */
   hasPassword: boolean;
   workspace: Workspace;
@@ -59,6 +61,8 @@ export function WorkspaceSettings(props: Props) {
         <NameForm
           title="Rename this workspace"
           button="Rename workspace"
+          draft={props.rename}
+          hint="Everyone in this workspace sees the new name."
           startName={workspace.name}
           savedMessage="Workspace renamed."
           send={(name, from) => api.rename(workspace.id, name, from)}

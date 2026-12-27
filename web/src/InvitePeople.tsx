@@ -15,6 +15,7 @@ import { localFormat } from "./localTime";
 import { keepsTrying } from "./NotLoaded";
 import { unreachable } from "./replies";
 import { formSave } from "./SaveFeedback";
+import { type SettingsDrafts, useDraft } from "./settingsDrafts";
 import { useAnswer } from "./useAnswer";
 import { useRowFocus } from "./useRowFocus";
 import { useSubmit } from "./useSubmit";
@@ -22,6 +23,7 @@ import { useSubmit } from "./useSubmit";
 const isProblem = (result: InvitationList) => !result.ok;
 
 type Props = {
+  welcome?: SettingsDrafts["welcome"];
   workspaceId: string;
   accountId: string;
   live: Live;
@@ -49,7 +51,8 @@ export function InvitePeople(props: Props) {
   const [cancellations, setCancellations] = useState<
     Record<string, { busy: boolean; problem?: string }>
   >({});
-  const [expanded, setExpanded] = useState(false);
+  const [draft, words] = useDraft(props.welcome);
+  const [expanded, setExpanded] = useState(!!words);
   const list = result?.ok ? result.invitations : [];
 
   const { heading, rowRef } = useRowFocus(
@@ -58,7 +61,11 @@ export function InvitePeople(props: Props) {
   );
 
   const { busy, problem, submit, blocked } = useInvite(
-    (welcome) => api.create(workspaceId, welcome),
+    async (welcome) => {
+      const answer = await api.create(workspaceId, welcome);
+      if (answer.ok) draft.saved(welcome);
+      return answer;
+    },
     ({ invitation, code }) => {
       setExpanded(true);
       setCreated({
@@ -143,6 +150,8 @@ export function InvitePeople(props: Props) {
       <OnlyHere />
       <form onFocus={() => setExpanded(true)} onSubmit={submit}>
         <Welcome
+          value={words ?? ""}
+          onEdit={draft.edit}
           readOnly={saving.readOnly}
           hint="One sentence, if you like. They read it before they join."
         />
@@ -219,7 +228,11 @@ export const OnlyHere = () =>
 export const Welcome = ({
   hint,
   readOnly,
+  value,
+  onEdit,
 }: {
+  value?: string;
+  onEdit?: (words?: string) => void;
   hint: string;
   readOnly: boolean;
 }) => (
@@ -228,7 +241,12 @@ export const Welcome = ({
     hint={hint}
     readOnly={readOnly}
     name="welcome"
-    onChange={({ currentTarget }) => limitInput(currentTarget, 200)}
+    data-settings-draft={onEdit ? "" : undefined}
+    value={value}
+    onChange={({ currentTarget }) => {
+      const words = limitInput(currentTarget, 200);
+      onEdit?.(words || undefined);
+    }}
     autoComplete="off"
   />
 );

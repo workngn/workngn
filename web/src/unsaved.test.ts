@@ -317,3 +317,53 @@ test("the text to copy after a session ends belongs only to the open edit", () =
   expect(outbox.edit(place, "m")).toBeUndefined();
   expect(outbox.edit(thread, "m")).toBeDefined();
 });
+
+test("settings drafts belong to one person and workspace until sign-out", () => {
+  const unsaved = createUnsaved();
+  const ana = unsaved.of("ana");
+  const forms = ana.settings("acme");
+  forms.rename.edit({ name: "Shop", from: "Acme" });
+  forms.welcome.edit("Start in general");
+  forms.tool.edit({ name: "Reports", address: "https://example.com/mcp" });
+  expect(ana.canReload()).toBe(false);
+  expect(unsaved.isEmpty()).toBe(false);
+  const back = unsaved.of("ana").settings("acme");
+  expect(back.rename.read()).toEqual({ name: "Shop", from: "Acme" });
+  expect(back.welcome.read()).toBe("Start in general");
+  expect(back.tool.read()).toEqual({
+    name: "Reports",
+    address: "https://example.com/mcp",
+  });
+  expect(ana.settings("other").isEmpty()).toBe(true);
+  expect(unsaved.of("bo").settings("acme").isEmpty()).toBe(true);
+  unsaved.forget("ana");
+  expect(unsaved.of("ana").settings("acme").isEmpty()).toBe(true);
+});
+
+test("a late save leaves newer settings alone, and leaving drops them", () => {
+  const ana = createUnsaved().of("ana");
+  const { welcome } = ana.settings("acme");
+  welcome.edit("First");
+  welcome.edit("Second");
+  welcome.saved("First");
+  expect(welcome.read()).toBe("Second");
+  welcome.saved("Second");
+  expect(ana.canReload()).toBe(true);
+  welcome.edit("Third");
+  ana.storeOnly(new Set());
+  expect(ana.settings("acme").isEmpty()).toBe(true);
+});
+
+test("an older tool reply cannot clear new edits or keep them after a role change", () => {
+  const ana = createUnsaved().of("ana");
+  const forms = ana.settings("acme");
+  const first = { name: "Reports", address: "https://example.com/mcp" };
+  forms.tool.edit(first);
+  const next = { ...first, name: "Stats" };
+  forms.tool.edit(next);
+  forms.tool.saved(first);
+  expect(forms.tool.read()).toBe(next);
+  ana.storeOnly(new Set(["acme"]), new Set());
+  expect(ana.settings("acme").isEmpty()).toBe(true);
+  expect(ana.canReload()).toBe(true);
+});

@@ -48,12 +48,14 @@ import { localFormat } from "./localTime";
 import type { Members } from "./members";
 import { CantShow, Loading } from "./NotLoaded";
 import { OnlyOwners } from "./OnlyOwners";
+import { type SettingsDrafts, useDraft } from "./settingsDrafts";
 import { useAnswer } from "./useAnswer";
 import { useOpen } from "./useOpen";
 import { useSubmit } from "./useSubmit";
 import type { Workspace } from "./workspaces";
 
 type Props = {
+  draft: SettingsDrafts["tool"];
   workspace: Workspace;
   members: Members;
   accountId: string;
@@ -78,7 +80,12 @@ export function ConnectedToolsPage(props: Props) {
     <div className="stack tools">
       <title>{`Connected tools in ${nameInList(workspace.name)} – Workngn`}</title>
       {workspace.role === "owner" ? (
-        <Tools api={api} live={live} workspaceId={workspace.id} />
+        <Tools
+          draft={props.draft}
+          api={api}
+          live={live}
+          workspaceId={workspace.id}
+        />
       ) : (
         <>
           <h1>Connected tools</h1>
@@ -97,6 +104,7 @@ export function ConnectedToolsPage(props: Props) {
 const isProblem = (result: { ok: boolean }) => !result.ok;
 
 function Tools(props: {
+  draft: SettingsDrafts["tool"];
   api: ConnectedTools;
   live: Live;
   workspaceId: string;
@@ -112,7 +120,8 @@ function Tools(props: {
   );
   const heading = useRef<HTMLHeadingElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const [adding, setAdding] = useState(false);
+  const { draft } = props;
+  const [adding, setAdding] = useState(() => !!draft.read());
   const [message, setMessage] = useState("");
   // Someone who comes back from a tool. It counts once, so it leaves the address.
   const [arrival, setArrival] = useState(() =>
@@ -258,18 +267,28 @@ function Tools(props: {
       {usable && adding && (
         <Card soft>
           <KeyForm
-            isNew
+            newTool={draft}
             action="Connect this tool"
             cancel="Cancel"
-            send={(entered, text) =>
-              api.add(text("name"), text("address"), entered)
-            }
-            onCancel={closeForm}
+            send={async (entered, text) => {
+              const typed = draft.read();
+              const answer = await api.add(
+                text("name"),
+                text("address"),
+                entered,
+              );
+              if (answer.ok) draft.saved(typed);
+              return answer;
+            }}
+            onCancel={() => {
+              draft.edit();
+              closeForm();
+            }}
             onDone={(tool) => {
               setMessage(`You connected ${tool.name}.`);
               put(tool);
               setFresh(tool.id);
-              closeForm();
+              if (!draft.read()) closeForm();
             }}
             onLate={(tool) => {
               setMessage(`You connected ${tool.name}.`);
@@ -810,7 +829,7 @@ function ActionRow(props: CardProps & { action: ToolAction }) {
 }
 
 type KeyProps = {
-  isNew?: boolean; // asks for the name and the address too
+  newTool?: SettingsDrafts["tool"];
   header?: string;
   action: string;
   cancel: string;
@@ -826,9 +845,24 @@ type KeyProps = {
 
 /** Asks for a key. The page never keeps it: it goes from the field to the server. */
 function KeyForm(props: KeyProps) {
+  const [draft, typed] = useDraft(props.newTool);
+  const [restored] = useState(!!typed);
+  // A URL with credentials, a query or a fragment may contain a key. Keep it only in the open field.
+  const [privateAddress, setPrivateAddress] = useState<string>();
+  function edit(field: "name" | "address", value: string) {
+    if (field === "address") {
+      const sensitive = /[@?#]/.test(value);
+      setPrivateAddress(sensitive ? value : undefined);
+      if (sensitive) value = "";
+    }
+    const next = { name: "", address: "", ...typed, [field]: value };
+    draft.edit(next.name || next.address ? next : undefined);
+  }
   const form = useRef<HTMLFormElement>(null);
   const open = useOpen();
-  useEffect(() => form.current?.querySelector("input")?.focus(), []);
+  useEffect(() => {
+    if (!restored) form.current?.querySelector("input")?.focus();
+  }, [restored]);
   const { busy, problem, submit } = useSubmit(
     async (text) => {
       const answer = await props.send(
@@ -850,11 +884,15 @@ function KeyForm(props: KeyProps) {
         if (event.key === "Escape") props.onCancel();
       }}
     >
-      {props.isNew && (
+      {props.newTool && (
         <>
           <Field
             label="Name"
             name="name"
+            data-settings-draft=""
+            readOnly={busy}
+            value={typed?.name ?? ""}
+            onChange={(event) => edit("name", event.target.value)}
             autoComplete="off"
             required
             placeholder="Sentry"
@@ -862,24 +900,33 @@ function KeyForm(props: KeyProps) {
           <Field
             label="Address"
             name="address"
+            data-settings-draft=""
+            readOnly={busy}
+            value={privateAddress ?? typed?.address ?? ""}
+            onChange={(event) => edit("address", event.target.value)}
             inputMode="url"
             autoComplete="off"
             spellCheck={false}
             required
             placeholder="https://tool.example.com/mcp"
-            hint="The tool's own instructions name its address for MCP. It can't be changed later, because the key is only for this address."
+            hint={
+              privateAddress
+                ? "This address may contain a key. It won't be kept if you leave this page."
+                : "The tool's own instructions name its address for MCP. It can't be changed later, because the key is only for this address."
+            }
           />
         </>
       )}
       <Field
         label="Key, if the tool needs one"
+        readOnly={busy}
         name="key"
         type="password"
         autoComplete="new-password" // so the browser doesn't fill in the account's password
         spellCheck={false}
         hint={
-          props.isNew
-            ? "Make a key only for Workngn, with as few rights as possible, best only to read. It is stored encrypted, and nobody can see it again. Leave this empty if the tool offers a sign-in in the browser."
+          props.newTool
+            ? "A key isn't kept when you leave this form. Make a key only for Workngn, with as few rights as possible, best only to read. It is stored encrypted, and nobody can see it again. Leave this empty if the tool offers a sign-in in the browser."
             : "Make a key only for Workngn, with as few rights as possible, best only to read. It is stored encrypted, and nobody can see it again."
         }
       />
@@ -900,7 +947,7 @@ function KeyForm(props: KeyProps) {
       <Buttons>
         <Button
           type="submit"
-          kind={props.isNew ? "main" : "plain"}
+          kind={props.newTool ? "main" : "plain"}
           aria-disabled={busy}
         >
           {props.action}

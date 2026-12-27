@@ -3,6 +3,7 @@ import { Button, Field, Note } from "./design";
 import { Meanwhile } from "./Meanwhile";
 import { nameProblem } from "./nameProblem";
 import { formSave } from "./SaveFeedback";
+import { type SettingsDrafts, useDraft } from "./settingsDrafts";
 import { useSubmit } from "./useSubmit";
 
 type Props<Success> = {
@@ -12,6 +13,7 @@ type Props<Success> = {
   second?: boolean;
   hint?: string;
   checkName?: (name: string) => string | undefined;
+  draft?: SettingsDrafts["rename"];
   startName?: string;
   savedMessage?: string;
   /** "from" is the name that the new one started from. */
@@ -26,27 +28,34 @@ type Props<Success> = {
 export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
   const { startName, checkName = nameProblem } = props;
   const [saved, setSaved] = useState<string>();
+  const [draft, change] = useDraft(props.draft);
+  const typed = change?.name;
+  const from = change?.from;
   const [first] = useState(startName);
   const box = useRef<HTMLInputElement>(null);
-  const [typed, setTyped] = useState<string>(); // only what is different
-  const [from, setFrom] = useState<string>(); // the name when they began to type
   const { busy, problem, submit, forget } = useSubmit(
-    (text) => props.send(text("name"), from ?? startName),
+    async (text) => {
+      const result = await props.send(text("name"), from ?? startName);
+      if (result.ok && startName !== undefined) draft.saved(change);
+      return result;
+    },
     (result) => {
       props.onDone(result);
       setSaved(typed?.trim());
-      setFrom(undefined);
-      // What they typed in the meantime stays.
-      if (startName !== undefined && box.current?.value === typed)
-        setTyped(undefined);
     },
   );
   // Without a text of their own, the field follows other people's changes.
   useEffect(() => {
-    if (typed !== undefined || startName === undefined || !box.current) return;
+    if (
+      props.draft ||
+      typed !== undefined ||
+      startName === undefined ||
+      !box.current
+    )
+      return;
     box.current.defaultValue = startName;
     box.current.value = startName;
-  }, [typed, startName]);
+  }, [props.draft, typed, startName]);
   // An empty box isn't a mistake yet. The browser asks for a name when they send it.
   const nameError = typed ? checkName(typed) : undefined;
   const conflict =
@@ -77,13 +86,10 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
       {conflict && (
         <Meanwhile
           says="Someone else changed the name while you were typing."
-          onMine={() => decide(() => setFrom(startName))}
-          onTheirs={() =>
-            decide(() => {
-              setTyped(undefined);
-              setFrom(undefined);
-            })
+          onMine={() =>
+            decide(() => draft.edit({ name: typed, from: startName }))
           }
+          onTheirs={() => decide(() => draft.edit())}
         >
           <p className="text">{startName}</p>
         </Meanwhile>
@@ -94,12 +100,18 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
         label={conflict ? "Your name for it" : "Name"}
         hint={props.hint}
         name="name"
-        defaultValue={first}
+        data-settings-draft={props.draft ? "" : undefined}
+        {...(props.draft
+          ? { value: typed ?? startName }
+          : { defaultValue: first })}
         onChange={(event) => {
           const text = event.target.value;
           setSaved(undefined);
-          setTyped(text === startName ? undefined : text);
-          setFrom(text === startName ? undefined : (from ?? startName));
+          draft.edit(
+            text === startName
+              ? undefined
+              : { name: text, from: from ?? startName },
+          );
         }}
         problem={nameError}
         autoComplete="off"

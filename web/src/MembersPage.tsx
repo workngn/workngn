@@ -40,6 +40,7 @@ import {
   personWords,
 } from "./personList";
 import { goneWords } from "./secrets";
+import type { SettingsDrafts } from "./settingsDrafts";
 import { createTickets, type Tickets } from "./tickets";
 import { useAnswer } from "./useAnswer";
 import { leftPath, useLeftOpen } from "./useLeftOpen";
@@ -48,6 +49,7 @@ import { WorkspaceTitle } from "./WorkspaceTitle";
 import type { Workspace } from "./workspaces";
 
 type Props = {
+  welcome?: SettingsDrafts["welcome"];
   /** Without one, the server is only for the app on this computer. */
   hasPassword?: boolean;
   chatWithPerson: PersonChat;
@@ -312,6 +314,7 @@ export function MembersPage(props: Props) {
             </section>
           ) : (
             <InvitePeople
+              welcome={props.welcome}
               workspaceId={workspace.id}
               accountId={accountId}
               live={live}
