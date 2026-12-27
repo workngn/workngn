@@ -32,7 +32,7 @@ func (r *Runner) appCodex(ctx context.Context, command string, words []string) e
 		return notConnected()
 	}
 	connection := c.codexConnection()
-	risks := []string{fmt.Sprintf("Workspace %q on %s.", visible.Text(c.Workspace), visible.Text(c.Server))}
+	risks := []string{fmt.Sprintf("Workspace %s on %s.", quoted(c.Workspace), visible.Text(c.Server))}
 	var action, ticket string
 	switch {
 	case command == "codex-approve" && len(words) == 1 && codexTicket.MatchString(words[0]):
