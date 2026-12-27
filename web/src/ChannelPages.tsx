@@ -31,6 +31,7 @@ import {
   Disclosure,
   FindRows,
   LongField,
+  nameInList,
   rowsToSearch,
   SendButton,
 } from "./design";
@@ -255,7 +256,7 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
   );
   const page = (
     <div className="channel">
-      <WorkspaceTitle>{`${threadId ? "Thread in " : people ? "People in " : ""}#${name}`}</WorkspaceTitle>
+      <WorkspaceTitle>{`${threadId ? "Thread in " : people ? "People in " : ""}#${nameInList(name)}`}</WorkspaceTitle>
       <header>
         {/* On a phone the menu is closed, so the way back to the channels stands here too. */}
         <Link className="narrow" to={`${base}/channels`}>
@@ -314,7 +315,7 @@ function OpenChannel({ base, channel, api, onSaved, ...chat }: OpenProps) {
         ) : channel.joined ? (
           <WriteBox
             place={{ channelId: id }}
-            label={`Message #${name}`}
+            label={`Message #${nameInList(name)}`}
             outbox={chat.outbox}
           />
         ) : (
@@ -417,7 +418,7 @@ function OpenThread({ list, channel, threadId, help, ...props }: ThreadProps) {
   });
   return (
     <ThreadPanel
-      title={`Thread in #${name}`}
+      title={`Thread in #${nameInList(name)}`}
       opened={props.opened}
       onClose={props.onClose}
       actions={button}
@@ -451,7 +452,7 @@ function OpenThread({ list, channel, threadId, help, ...props }: ThreadProps) {
                 place={{ channelId: id, threadId }}
                 label="Reply"
                 outbox={outbox}
-                alsoLabel={`Also send to #${name}`}
+                alsoLabel={`Also send to #${nameInList(name)}`}
               />
             ) : (
               <CannotReply place={{ channelId: id, threadId }} outbox={outbox}>
@@ -506,7 +507,7 @@ function ChannelSettings(props: SettingsProps) {
           {channel.joined && channel.private && (
             <AskFirst
               button="Leave channel"
-              text={`Leave #${name}? You lose it at once. Only someone in it can add you again.`}
+              text={`Leave #${nameInList(name)}? You lose it at once. Only someone in it can add you again.`}
               yes="Leave channel"
               keep="Stay in channel"
               send={() => api.leave(id)}
@@ -524,7 +525,7 @@ function ChannelSettings(props: SettingsProps) {
             <div ref={thenToHeading} style={{ display: "contents" }}>
               <AskFirst
                 button="Archive channel"
-                text={`Archive #${name}? The channel, its projects and their tickets become read-only for everyone. The tickets leave My work, and runs that wait, work or are paused stop. You can restore the channel later: it stays under "Archived" in "All channels".`}
+                text={`Archive #${nameInList(name)}? The channel, its projects and their tickets become read-only for everyone. The tickets leave My work, and runs that wait, work or are paused stop. You can restore the channel later: it stays under "Archived" in "All channels".`}
                 yes="Archive channel"
                 keep="Keep channel open"
                 send={() => api.archive(id)}

@@ -1,5 +1,6 @@
 import type { Message } from "./messages";
 import { messageWords, shorten } from "./messageWords";
+import { nameInList } from "./people";
 
 const most = 3;
 
@@ -11,7 +12,9 @@ export function inWords(messages: Message[]): string[] {
     const lines = messageWords(message, { lines: "keep" });
     const text = shorten(lines, 400, "…", 6).replace(/\s+/g, " ").trim();
     if (message.answer)
-      return `${message.answer.agent.name}, an agent: ${text}`;
-    return message.notice ? text : `${message.author.name}: ${text}`;
+      return `${nameInList(message.answer.agent.name)}, an agent: ${text}`;
+    return message.notice
+      ? text
+      : `${nameInList(message.author.name)}: ${text}`;
   });
 }

@@ -1,6 +1,8 @@
+import { nameInList } from "./people";
+
 /** The place comes first, because a long name of a workspace would hide it. */
 export const namedPlace = (place: string, workspace?: string) =>
-  workspace ? `${place} – ${workspace}` : place;
+  workspace ? `${place} – ${nameInList(workspace)}` : place;
 
 /** One line of the menu, as the bar on a phone needs it. */
 export type MenuRow = {

@@ -15,6 +15,7 @@ import {
   Fact,
   Field,
   Note,
+  nameInList,
   OwnComputer,
   SendButton,
 } from "./design";
@@ -86,7 +87,7 @@ export function ConnectComputer(props: Props) {
 
   return (
     <div className="stack">
-      <title>{`Connect a computer to ${workspace.name} – Workngn`}</title>
+      <title>{`Connect a computer to ${nameInList(workspace.name)} – Workngn`}</title>
       {step.name === "here" && (
         <div className="stack computers-step">
           <FocusHeading>Connect this computer</FocusHeading>

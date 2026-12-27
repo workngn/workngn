@@ -1,3 +1,4 @@
+import { nameInList } from "./people";
 import { showHidden } from "./showHidden";
 import type { TicketChange, TicketHistory } from "./tickets";
 import { priorityWords, statusWords } from "./ticketWords";
@@ -57,7 +58,7 @@ export function describeChange(
 ): string {
   const did = inOneSentence.format([change, ...more].map(whatChanged));
   return change.suggestedBy
-    ? `${did}, as the agent ${change.suggestedBy.name} suggested`
+    ? `${did}, as the agent ${nameInList(change.suggestedBy.name)} suggested`
     : did;
 }
 
@@ -65,20 +66,20 @@ function whatChanged(change: TicketChange): string {
   const { field } = change;
   if (field === "description") return "changed the description";
   const link = Object.hasOwn(linkWords, field)
-    ? linkWords[field]?.(change.to ?? change.from ?? "")
+    ? linkWords[field]?.(nameInList(change.to ?? change.from ?? ""))
     : undefined;
   if (link) return change.to ? link[0] : link[1];
   if (field === "labels")
     return change.to
-      ? `added the label “${change.to}”`
-      : `removed the label “${change.from}”`;
+      ? `added the label “${nameInList(change.to)}”`
+      : `removed the label “${nameInList(change.from ?? "")}”`;
   if (!["title", "assignee", "priority", "status"].includes(field))
     return "changed the ticket";
   const word = (value: string | undefined) => {
-    if (field === "assignee") return value ?? "Nobody";
+    if (field === "assignee") return nameInList(value ?? "Nobody");
     const words: Record<string, string> =
       field === "status" ? statusWords : priorityWords;
-    if (field === "title") return `“${showHidden(value ?? "")}”`;
+    if (field === "title") return `“${nameInList(showHidden(value ?? ""))}”`;
     return value && Object.hasOwn(words, value) ? words[value] : undefined;
   };
   const from = word(change.from);
@@ -104,8 +105,8 @@ export function historyEntries(changes: TicketChange[]) {
   }
   return saves.map(([first, ...more]) => {
     const who = first.agent
-      ? `The agent ${first.agent.name}`
-      : first.person?.name;
+      ? `The agent ${nameInList(first.agent.name)}`
+      : first.person && nameInList(first.person.name);
     return {
       number: first.number,
       changedAt: first.changedAt,

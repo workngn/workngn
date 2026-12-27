@@ -464,6 +464,7 @@ a.w-mention:hover {
   font-size: 0.875rem;
 }
 .w-inbox-who {
+  unicode-bidi: isolate;
   color: var(--w-text);
   font-weight: var(--w-weight-heading);
 }

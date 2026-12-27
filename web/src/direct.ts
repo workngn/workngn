@@ -74,19 +74,13 @@ function isConversation(value: unknown): value is Conversation {
 export type PersonNote = (person: { id: string }) => string | undefined;
 
 export function directName(name: string, note?: string) {
-  return note ? `${nameInList(name)} (${note})` : name;
+  const plain = nameInList(name);
+  return note ? `${plain} (${note})` : plain;
 }
 
 /** A conversation has no name of its own. It's called by the others in it. */
 export const namesOf = ({ people }: Conversation, noteFor?: PersonNote) =>
-  people
-    .map((person) => {
-      const note = noteFor?.(person);
-      return people.length > 1 && !note
-        ? nameInList(person.name)
-        : directName(person.name, note);
-    })
-    .join(", ");
+  people.map((person) => directName(person.name, noteFor?.(person))).join(", ");
 
 /** Until the first message, the list can't tell us about departures or returns. */
 export function emptyConversation(
@@ -107,7 +101,8 @@ export function emptyConversation(
 /** Why nobody can write in a closed conversation. Whoever deleted their account never comes back. */
 export function whyClosed({ people }: Conversation): string {
   const [one, ...others] = people;
-  const who = one && others.length === 0 ? one.name : "Someone here";
+  const who =
+    one && others.length === 0 ? nameInList(one.name) : "Someone here";
   return `${who} isn't in this workspace any more, so nobody can write here.`;
 }
 

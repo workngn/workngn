@@ -84,7 +84,10 @@ function productLabels() {
       .replace(/^\s*\/\/.*$/gm, "")
       // A beta has another name. The guides are about the stable app.
       .replace(/"([^"\n]*)\{\}", channel::NAME/g, '"$1Workngn"')
-      .replace(/\/\*[\s\S]*?\*\//g, "");
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      // These only keep the direction of a name.
+      .replace(/<\/?bdi>/g, "")
+      .replace(/nameInList\(([\w.]+)\)/g, "$1");
     const patterns = [/"([^"\n]+)"/g, /`([^`\n]+)`/g];
     if (/\.(tsx|html)$/.test(file)) patterns.push(/>([^<>]+)</g);
     for (const pattern of patterns) {

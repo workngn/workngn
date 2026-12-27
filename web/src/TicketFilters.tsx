@@ -15,6 +15,7 @@ import {
   TagChoice,
 } from "./design";
 import type { TicketLabel } from "./labels";
+import { nameInList } from "./people";
 import {
   assigneesOf,
   type Filter,
@@ -114,7 +115,7 @@ export function TicketFilters(props: Props) {
         <option value={nobody}>Nobody</option>
         {people.map((one) => (
           <option key={one.id} value={one.id}>
-            {one.name}
+            {one.label ?? nameInList(one.name)}
           </option>
         ))}
         {isUnknown && (

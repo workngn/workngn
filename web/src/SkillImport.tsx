@@ -1,7 +1,16 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { agentTextWarning } from "./agentTextWarning";
-import { Button, Buttons, Card, Fact, Field, Note, Waiting } from "./design";
+import {
+  Button,
+  Buttons,
+  Card,
+  Fact,
+  Field,
+  Note,
+  nameInList,
+  Waiting,
+} from "./design";
 import { FocusHeading } from "./FocusHeading";
 import { newId } from "./messages";
 import { skillNameProblem } from "./nameProblem";
@@ -83,7 +92,7 @@ export function SkillImport(props: SkillProps) {
 
   return (
     <div className="stack">
-      <title>{`Import a skill into ${workspace.name} – Workngn`}</title>
+      <title>{`Import a skill into ${nameInList(workspace.name)} – Workngn`}</title>
       <FocusHeading>Import a skill</FocusHeading>
       <p className="skills-lead">
         A skill is a folder with a file SKILL.md at its top. You see everything

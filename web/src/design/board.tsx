@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 import { Icon } from "./icons";
+import { nameInList } from "./names";
 import { Button, Help, Label, type RowLinkProps } from "./parts";
 
 function join(...names: (string | false | undefined)[]): string {
@@ -250,7 +251,9 @@ export function TicketLink(props: {
       {props.assignee && (
         <span className="w-ticket-link-who" title={props.assignee.name}>
           {props.assignee.sign}
-          <span className="w-hidden-text">, {props.assignee.name} has it</span>
+          <span className="w-hidden-text">
+            , {nameInList(props.assignee.name)} has it
+          </span>
         </span>
       )}
     </Link>

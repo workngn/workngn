@@ -35,6 +35,7 @@ import {
   Card,
   Fact,
   Note,
+  nameInList,
   Question,
   SendButton,
 } from "./design";
@@ -100,7 +101,7 @@ export function AgentPage(props: AgentProps) {
 
   return (
     <div className="stack">
-      <title>{`${agent ? agent.name : "Agent"} – ${workspace.name} – Workngn`}</title>
+      <title>{`${agent ? nameInList(agent.name) : "Agent"} – ${nameInList(workspace.name)} – Workngn`}</title>
       {!result && <Loading />}
       {result && !result.ok && <AgentsProblem message={result.message} />}
       {result?.ok && !agent && (

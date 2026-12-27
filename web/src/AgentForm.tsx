@@ -32,6 +32,7 @@ import {
   Field,
   LongField,
   Note,
+  nameInList,
   Scene,
 } from "./design";
 import { FocusHeading } from "./FocusHeading";
@@ -73,7 +74,7 @@ export function CreateAgent(props: AgentProps) {
   const noComputer = computers?.length === 0 && !started && !lost;
   return (
     <div className="stack">
-      <title>{`Create an agent in ${workspace.name} – Workngn`}</title>
+      <title>{`Create an agent in ${nameInList(workspace.name)} – Workngn`}</title>
       {(!computers || noComputer) && (
         <FocusHeading>Create an agent</FocusHeading>
       )}
@@ -123,7 +124,7 @@ export function EditAgent(props: AgentProps) {
   const failed = (result && !result.ok && result.message) || problem;
   return (
     <div className="stack">
-      <title>{`Edit an agent of ${workspace.name} – Workngn`}</title>
+      <title>{`Edit an agent of ${nameInList(workspace.name)} – Workngn`}</title>
       {!failed && !(agent && computers) && <Loading />}
       {failed && <AgentsProblem message={failed} />}
       {agent && computers && (

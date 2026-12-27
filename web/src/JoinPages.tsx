@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useMemo } from "react";
 import { Link, useLocation } from "react-router";
 import { BrandSide } from "./BrandSide";
-import { Button, LoadingState, Note } from "./design";
+import { Button, LoadingState, Note, nameInList } from "./design";
 import { codeFromHash, createInvitations, type LookUp } from "./invitations";
 import { InvitedBy, SignUp } from "./SignInPages";
 import type { Account, Session } from "./session";
@@ -98,8 +98,10 @@ function Member({ account, onSessionEnded, onJoined }: MemberProps) {
   }
   return (
     <div className="stack">
-      <title>{`Join ${found.workspaceName} – Workngn`}</title>
-      <h1>Join {found.workspaceName}</h1>
+      <title>{`Join ${nameInList(found.workspaceName)} – Workngn`}</title>
+      <h1>
+        Join <bdi>{found.workspaceName}</bdi>
+      </h1>
       {found.invitedBy && (
         <InvitedBy
           name={found.invitedBy}
@@ -108,14 +110,14 @@ function Member({ account, onSessionEnded, onJoined }: MemberProps) {
         />
       )}
       <p>
-        You'll join as {account.name}
+        You'll join as <bdi>{account.name}</bdi>
         {account.email &&
           ` (${account.email}). To use another account, sign out first`}
         .
       </p>
       <form onSubmit={submit}>
         <Button type="submit" kind="main" aria-disabled={busy}>
-          Join {found.workspaceName}
+          Join <bdi>{found.workspaceName}</bdi>
         </Button>
         {problem && <Note kind="problem">{problem}</Note>}
       </form>

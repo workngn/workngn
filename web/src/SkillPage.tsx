@@ -9,6 +9,7 @@ import {
   ChoiceField,
   Label,
   Note,
+  nameInList,
   Question,
   SendButton,
 } from "./design";
@@ -38,14 +39,14 @@ export function SkillPage(props: SkillProps) {
       (Number.isInteger(against) && against > 0 && against <= skill.version)) &&
     (wanted === undefined ||
       (Number.isInteger(wanted) && wanted > 0 && wanted <= skill.version));
-  let title = skill ? skill.name : "Skill";
+  let title = skill ? nameInList(skill.name) : "Skill";
   if (exists && wanted !== undefined) {
     title += `, version ${wanted}`;
     if (against !== undefined) title += ` compared with version ${against}`;
   }
   return (
     <div className="stack skill-page">
-      <title>{`${title} – ${workspace.name} – Workngn`}</title>
+      <title>{`${title} – ${nameInList(workspace.name)} – Workngn`}</title>
       {!result && <Loading />}
       {result && !result.ok && <SkillsProblem message={result.message} />}
       {result?.ok && !exists && (
@@ -413,7 +414,7 @@ function Actions(props: {
   if (asking)
     return (
       <Question
-        text={`Archive ${skill.name}?`}
+        text={`Archive ${nameInList(skill.name)}?`}
         detail="Nobody can edit it or give it to an agent until someone restores it. Agents that have it keep it."
         keep="Keep skill"
         onKeep={() => setAsking(false)}
