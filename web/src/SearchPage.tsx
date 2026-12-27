@@ -672,7 +672,7 @@ function Row(
     <InboxRow
       sign={
         answer || message.byAgent ? (
-          <AgentSign name={name} />
+          <AgentSign name={name} hiddenWord />
         ) : (
           <PersonSign name={name} />
         )

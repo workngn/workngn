@@ -67,7 +67,7 @@ func TestImportFromGitHub(t *testing.T) {
 	got, err := pretend.read(t.Context(), "bo", "https://github.com/acme/tools/tree/main/skills/release")
 	want := Imported{
 		Folder: "release", Source: "https://github.com/acme/tools/tree/" + commit + "/skills/release",
-		Files: []File{{"SKILL.md", "---\nname: release\n---\nWrite it.\n"}, {"scripts/list.sh", "git log\n"}},
+		Files: []File{{"SKILL.md", "---\nname: release\n---\r\nWrite it.\n"}, {"scripts/list.sh", "git log\n"}},
 		LeftOut: []LeftOut{
 			{".git/", Hidden}, {"a\ufffdb.md", BadName}, {"../", Hidden}, {"picture.png", NotText}, {"large.txt", Large}, {"link.md", NotPlain},
 		},

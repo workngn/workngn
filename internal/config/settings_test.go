@@ -37,6 +37,7 @@ func TestAllSettings(t *testing.T) {
 		{"LISTEN_ADDR", addr, bad, ":65536", accept, accept, accept, accept, accept, "OPEN_SIGN_UP", bad, "OPEN_SIGN_UP"},
 		{"OPEN_SIGN_UP", "true", bad, long, accept, accept, reject, reject, reject, "ONLY_PUBLIC_URL", "true", "PUBLIC_URL"},
 		{"PUBLIC_URL", site, bad, site + ":65536", accept, accept, reject, reject, reject, "MAIL_FROM", "a@example.com", "MAIL_SERVER"},
+		{"PREVIOUS_PUBLIC_URL", "http://old.example.com", bad, site + ":65536", accept, accept, reject, reject, reject, "PUBLIC_URL", "", "PUBLIC_URL"},
 		{"ONLY_PUBLIC_URL", "true", bad, long, accept, accept, reject, reject, reject, "PUBLIC_URL", "", "PUBLIC_URL"},
 		{"SOURCE_URL", site + "/src", bad, site + ":65536/src", accept, accept, reject, reject, reject, "ONLY_PUBLIC_URL", "true", "PUBLIC_URL"},
 		{"SECRETS_KEY", key, bad, long, accept, accept, accept, reject, reject, "SECRETS_KEY_FILE", file, "SECRETS_KEY_FILE"},
@@ -66,6 +67,8 @@ func TestAllSettings(t *testing.T) {
 			case strings.HasPrefix(row.name, "MAIL_"):
 				base = withMail(nil)
 			case row.name == "ONLY_PUBLIC_URL":
+				base["PUBLIC_URL"] = site
+			case row.name == "PREVIOUS_PUBLIC_URL":
 				base["PUBLIC_URL"] = site
 			case row.name == "FILES_LIMIT_GB":
 				base["FILES_FOLDER"] = "uploads"

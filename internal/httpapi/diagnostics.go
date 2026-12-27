@@ -43,6 +43,7 @@ var diagnoses = map[string]diagnosis{
 	"export a workspace":                               {"export", "archive transfer interrupted", "check the download connection and file storage"},
 	"database unavailable":                             {"database", "it can't be reached", "check the database logs and connection"},
 	"database available again":                         {"database", "it answers again", "nothing, the server goes on by itself"},
+	"forwarded visitor address ignored":                {"proxy", "the proxy is not in TRUSTED_PROXIES, so everyone behind it shares one sign-in limit", "add the address of the proxy to TRUSTED_PROXIES"},
 	"write reply":                                      {"reply", "could not encode reply", "report the time and request to the maintainers"},
 	"send reply":                                       {"reply", "could not send reply", "check the client connection and proxy"},
 	"request failed":                                   {"request", "unexpected server error", "check the database and server logs at this time"},

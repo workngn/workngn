@@ -92,7 +92,7 @@ func (r *Runner) stay(ctx context.Context, computer saved) error {
 		case refusedWith(err, api.UnknownKey):
 			return unknownComputer()
 		}
-		problem := "Check your network connection or VPN."
+		problem := "Check your network connection or VPN. If the server moved, check its new address under Computers."
 		var advice networkAdvice
 		if errors.As(err, &advice) {
 			problem = Sentence(advice)

@@ -13,6 +13,7 @@ mod linux;
 mod local;
 mod notices;
 mod picker;
+mod placement;
 mod quiet;
 mod saving;
 mod service;

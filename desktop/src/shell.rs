@@ -12,6 +12,7 @@ use crate::{
     key::{self, Key},
     local::{self, Local},
     notices::{self, Limit, Notice},
+    placement::{Movement, Placement, Screen, UNIT, Unit},
     quiet,
     saving,
     service::{self, Service},
@@ -92,6 +93,7 @@ pub struct Shell {
 #[derive(Default)]
 struct Inside {
     settings: Settings,
+    movement: Movement,
     view: View,
     /// The open workspace. Every server gets a window with a new name, so no permission outlives its server.
     workspace: Option<(String, Url)>,
@@ -126,10 +128,24 @@ impl Shell {
     }
 
     pub fn save(&self) {
-        let settings = self.with(|i| i.settings.clone());
+        self.with(|i| self.write(&i.settings));
+    }
+
+    // All writers share the temporary file. Hold the same lock through the rename.
+    fn write(&self, settings: &Settings) {
         if let Err(e) = settings.write(&self.file) {
             eprintln!("settings not saved: {e}");
         }
+    }
+
+    pub fn save_window(&self, quitting: bool) {
+        self.with(|i| {
+            if let Some(place) = i.movement.take(Instant::now(), quitting)
+                && i.settings.window.replace(place) != Some(place)
+            {
+                self.write(&i.settings);
+            }
+        });
     }
 
     /// Whether the person uses the server on this computer.
@@ -951,7 +967,14 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
     let builder = builder.data_directory(private_folder(app, server)?);
     #[cfg(target_os = "windows")]
     let builder = builder.data_directory(private_folder(app, server)?).additional_browser_args(ENGINE);
-    let window = quiet::build(builder, true)?;
+    shell.save_window(true); // the person may just have moved the window of the server before
+    let saved = shell.with(|i| i.movement.last().or(i.settings.window));
+    let window = quiet::build(builder, saved.is_none())?;
+    let restored = saved.and_then(|place| restore_window(&window, place));
+    if saved.is_some() {
+        quiet::front(&window)?;
+    }
+    watch_window(&window, restored);
     #[cfg(target_os = "windows")]
     crate::windows::load(&window, server, &page, new)?;
     if window.theme().is_ok_and(|theme| theme == Theme::Dark) {
@@ -961,6 +984,95 @@ fn show_workspace(app: &AppHandle, server: &Url) -> tauri::Result<String> {
     window.set_zoom(size)?;
     keep_painted(window);
     Ok(name)
+}
+
+// Wayland leaves placement to the compositor, even when GTK reports an origin of (0, 0).
+fn knows_position() -> bool {
+    #[cfg(target_os = "linux")]
+    return std::env::var_os("WAYLAND_DISPLAY").is_none() && std::env::var_os("DISPLAY").is_some();
+    #[cfg(not(target_os = "linux"))]
+    true
+}
+
+fn screens_of(monitors: Vec<tauri::Monitor>) -> Vec<Screen> {
+    let screen = |monitor: &tauri::Monitor| {
+        let area = monitor.work_area();
+        UNIT.screen((area.position.x, area.position.y), (area.size.width, area.size.height), monitor.scale_factor())
+    };
+    monitors.iter().map(screen).collect()
+}
+
+fn put(window: &WebviewWindow, x: i32, y: i32) {
+    let _ = match UNIT {
+        Unit::Points => window.set_position(tauri::LogicalPosition::new(x, y)),
+        Unit::Pixels => window.set_position(tauri::PhysicalPosition::new(x, y)),
+    };
+}
+
+/// Returns the place that the window got.
+fn restore_window(window: &WebviewWindow, mut place: Placement) -> Option<Placement> {
+    if !knows_position() {
+        place.position = None;
+        place.maximized = false;
+    }
+    let monitors = if place.position.is_none() {
+        window.current_monitor().ok().flatten().or_else(|| window.primary_monitor().ok().flatten()).into_iter().collect()
+    } else {
+        window.available_monitors().unwrap_or_default()
+    };
+    let screens = screens_of(monitors);
+    // Move first so the frame is measured at the destination scale.
+    if let Some((x, y)) = place.fit(&screens, (0, 0)).and_then(|fit| fit.position) {
+        put(window, x, y);
+    }
+    let (Ok(outer), Ok(inner), Ok(scale)) = (window.outer_size(), window.inner_size(), window.scale_factor()) else { return None };
+    let frame = UNIT.size((outer.width.saturating_sub(inner.width), outer.height.saturating_sub(inner.height)), scale);
+    let fit = place.fit(&screens, frame)?;
+    let (w, h) = fit.size;
+    if w < 360 || h < 480 {
+        let _ = window.set_min_size(Some(LogicalSize::new(w.min(360), h.min(480))));
+    }
+    let _ = window.set_size(LogicalSize::new(w, h));
+    if let Some((x, y)) = fit.position {
+        put(window, x, y);
+    }
+    if fit.maximized {
+        let _ = window.maximize();
+    }
+    Some(fit)
+}
+
+fn normal_window(window: &WebviewWindow) -> Option<Placement> {
+    let scale = window.scale_factor().ok()?;
+    let size = window.inner_size().ok()?.to_logical::<u32>(scale);
+    let position = if knows_position() { window.outer_position().ok().map(|p| UNIT.position((p.x, p.y), scale)) } else { None };
+    Some(Placement { position, size: (size.width, size.height), maximized: false }).filter(Placement::valid)
+}
+
+fn watch_window(window: &WebviewWindow, restored: Option<Placement>) {
+    use tauri::WindowEvent;
+    let app = window.app_handle().clone();
+    let name = window.label().to_owned();
+    // A window that fills the screen can't say where it would be otherwise. On a Mac, it only fills it a moment later.
+    let first = restored.filter(|place| place.maximized).or_else(|| normal_window(window));
+    app.state::<Shell>().with(|i| i.movement = Movement::begin(first));
+    window.on_window_event(move |event| {
+        if !matches!(event, WindowEvent::Moved(_) | WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }) {
+            return;
+        }
+        let Some(window) = app.get_webview_window(&name) else { return };
+        if !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(true) || window.is_fullscreen().unwrap_or(true) {
+            return;
+        }
+        let Ok(maximized) = window.is_maximized() else { return };
+        if maximized && !knows_position() { return; }
+        let normal = if maximized { None } else { normal_window(&window) };
+        app.state::<Shell>().with(|i| {
+            if i.workspace.as_ref().is_some_and(|(label, _)| label == &name) {
+                i.movement.observe(normal, maximized, Instant::now());
+            }
+        });
+    });
 }
 
 /// Only this person may look into it. On Windows, that is true for everything in the folder for local data.
@@ -998,6 +1110,8 @@ pub fn paint(window: &WebviewWindow) {
 fn keep_painted(window: WebviewWindow) {
     thread::spawn(move || {
         while window.app_handle().get_webview_window(window.label()).is_some() {
+            // The same timer can save a finished move, even after the window was hidden.
+            window.state::<Shell>().save_window(false);
             if window.is_focused().unwrap_or(false) {
                 paint(&window);
             }

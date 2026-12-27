@@ -68,6 +68,7 @@ services:
       prepare: { condition: service_completed_successfully }
       database: { condition: service_healthy }
     environment:
+      PREVIOUS_PUBLIC_URL: ${PREVIOUS_PUBLIC_URL:-}
       PUBLIC_URL: ${PUBLIC_URL:-}
       OPEN_SIGN_UP: ${OPEN_SIGN_UP:-false}
       MAIL_SERVER: ${MAIL_SERVER:-}
