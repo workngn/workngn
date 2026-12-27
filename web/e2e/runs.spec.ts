@@ -3,6 +3,7 @@ import { connectComputer, createAgent, letUseWorkspace } from "./agentPages";
 import { agentTeam, approve, work } from "./agentRuns";
 import { startTeam, test } from "./journey";
 import type { Person } from "./person";
+import { pretendComputer } from "./pretendComputer";
 import { main, openProject, startProject, title } from "./ticketing";
 
 const slowStart = { timeout: 30_000 };
@@ -1038,4 +1039,44 @@ test("A full log stays quiet and keeps the focused output as it grows", {
   lines.push({ ...first, number: 521, text: "Still going on" });
   await expect(rows.last()).toContainText("Still going on");
   laptop.letAgentFinish();
+});
+
+test("a waiting ticket changes when the computer finds Claude Code", async ({
+  open,
+}) => {
+  const { ana, bo } = await startTeam(open);
+  const computer = pretendComputer();
+  await computer.connect(ana);
+  await createAgent(ana, "Claude");
+  await startProject(ana);
+  const project = /\/p\/([^/]+)/.exec(ana.page.url())?.[1] ?? "";
+  await computer.approve(false, project);
+  await computer.reportClaude("missing");
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await expect(work(ana)).toContainText(
+    "We didn't find Claude Code on your computer Bos-MacBook. It starts by itself when Claude Code is ready.",
+  );
+  const link = work(ana).getByRole("link", { name: "See Computers" });
+  await expect(link).toHaveAttribute("href", /\/computers$/);
+  await bo.page.goto(ana.page.url());
+  await expect(bo.heading("Paying fails")).toBeVisible();
+  await expect(work(bo)).toContainText(
+    "We didn't find Claude Code on Ana's computer Bos-MacBook.",
+  );
+  await expect(
+    work(bo).getByRole("link", { name: "See Computers" }),
+  ).toHaveCount(0);
+
+  // The answer to Check again arrives while both tickets stay open.
+  await computer.reportClaude("found");
+  for (const person of [ana, bo]) {
+    await expect(work(person)).toContainText(
+      "It waits because agents can't work on Bos-MacBook yet.",
+    );
+  }
+  await expect(link).toHaveCount(0);
 });

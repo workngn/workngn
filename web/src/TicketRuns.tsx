@@ -45,6 +45,7 @@ import { runnerName } from "./runnerName";
 import {
   canWake,
   leftBehind,
+  missingTool,
   oldRunWords,
   placeOfComments,
   placeOfWork,
@@ -269,6 +270,10 @@ export function TicketRuns(props: Props) {
               run.state === "waiting" &&
               (run.computerChanged || run.textChanged || run.commentsGone);
             const wake = !readOnly && canWake(run, agent, accountId, computers);
+            const install =
+              !readOnly &&
+              agent?.ownerId === accountId &&
+              missingTool(run, agent, computers);
             const look = ticketLook(
               run,
               lastContact !== undefined,
@@ -337,7 +342,12 @@ export function TicketRuns(props: Props) {
                         {wake && (
                           <>
                             {" "}
-                            <code>{`${runnerName(computers.find((one) => one.id === agent?.computerId))} run`}</code>{" "}
+                            <code>{`${runnerName(computers.find((one) => one.id === agent?.computerId))} run`}</code>
+                          </>
+                        )}
+                        {(wake || install) && (
+                          <>
+                            {" "}
                             <Link to={`${base}/computers`}>See Computers</Link>
                           </>
                         )}
