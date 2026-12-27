@@ -2731,7 +2731,10 @@ type ChangedFile struct {
 
 	// OldName Only if it was renamed
 	OldName *string `json:"oldName,omitempty"`
-	Removed int     `json:"removed"`
+
+	// Prepared The project preparation command changed this file before the agent started. The agent may have changed it too. Absent if unknown or not reported
+	Prepared *bool `json:"prepared,omitempty"`
+	Removed  int   `json:"removed"`
 }
 
 // ChangedFileKind defines model for ChangedFile.Kind.

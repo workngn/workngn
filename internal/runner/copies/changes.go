@@ -19,6 +19,7 @@ type Change struct {
 	Kind           string // added, changed, deleted or renamed
 	Added, Removed int    // lines
 	Executable     bool   // it can be started as a program now, and couldn't before
+	Prepared       bool   // preparation changed this path. The agent may have edited it too
 
 	from, to string // the content in Git. Only zeros if there is none
 	module   bool   // another Git project inside this one, so there is no content
@@ -62,6 +63,10 @@ func (c *Copies) OpenChanges(ctx context.Context, saved Copy) (*Changes, error) 
 		return nil, err
 	}
 	all := &Changes{run: r}
+	prepared := saved.PreparedPaths
+	if saved.RunID == r.RunID {
+		prepared = r.PreparedPaths // the caller may still have the Copy from Make
+	}
 	if r.Stage != Saved {
 		err = ErrNotSaved
 	} else {
@@ -71,11 +76,18 @@ func (c *Copies) OpenChanges(ctx context.Context, saved Copy) (*Changes, error) 
 		}
 		if err != nil && began != saved.Start && saved.Result.Commit != "" { // a person removed the first one
 			all.Files, err = r.changedFiles(saved.Start, saved.Result.Commit)
+			prepared = nil // the narrower comparison starts after preparation
 		}
 	}
 	if err != nil {
 		r.close()
 		return nil, explain(err)
+	}
+	if len(prepared) != 0 {
+		for i := range all.Files {
+			file := &all.Files[i]
+			file.Prepared = prepared[pathMark(file.Name)] || file.OldName != "" && prepared[pathMark(file.OldName)]
+		}
 	}
 	return all, nil
 }

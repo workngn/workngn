@@ -149,6 +149,10 @@ func (s *sender) sendOne(ctx context.Context, server server, one copies.Copy) er
 		}
 	}
 	run, _, _ := runOf(one.RunID) // the server knows only one run, whatever its stretches are called here
+	lostAccess := func() bool {
+		stillAllowed, stillShown := s.desk.rights(one.Project, one.Ticket)
+		return allowed && !stillAllowed || whole.Shown && !stillShown
+	}
 	files := whole.Files
 	for {
 		piece, size := whole, 0
@@ -161,10 +165,24 @@ func (s *sender) sendOne(ctx context.Context, server server, one copies.Copy) er
 		}
 		piece.Last = len(files) == 0
 		// The person may have said no in the meantime.
-		if _, shown := s.desk.rights(one.Project, one.Ticket); whole.Shown && !shown {
+		if lostAccess() {
 			return s.sendOne(ctx, server, one) // it begins again, so the server forgets the earlier pieces
 		}
-		err := server.ask(ctx, "POST", "/api/v1/runner/runs/"+run+"/changes", piece, http.StatusNoContent, nil)
+		send := func() error {
+			return server.ask(ctx, "POST", "/api/v1/runner/runs/"+run+"/changes", piece, http.StatusNoContent, nil)
+		}
+		err := send()
+		// Older servers reject unknown fields before storing a piece. Retry
+		// once without the optional label, preserving the diff and counts.
+		if refusedWith(err, api.InvalidRequest) && slices.ContainsFunc(piece.Files, func(change api.RunChange) bool { return change.File.Prepared != nil }) {
+			for i := range piece.Files {
+				piece.Files[i].File.Prepared = nil
+			}
+			if lostAccess() {
+				return s.sendOne(ctx, server, one)
+			}
+			err = send()
+		}
 		if refusedWith(err, api.NotFound) {
 			break // the ticket was deleted, or this computer was connected again since
 		}
@@ -225,6 +243,9 @@ func (s *sender) read(ctx context.Context, run copies.Copy, cleaner tool.CodeCle
 	for i, one := range all.Files {
 		file := api.ChangedFile{
 			Number: i + 1, Name: cleaner.Name(one.Name), Kind: api.ChangedFileKind(one.Kind), Added: one.Added, Removed: one.Removed, Executable: one.Executable,
+		}
+		if one.Prepared {
+			file.Prepared = new(true)
 		}
 		if one.OldName != "" {
 			old := cleaner.Name(one.OldName)

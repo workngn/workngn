@@ -1,6 +1,7 @@
 package copies
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"io"
@@ -26,6 +27,15 @@ import (
 //
 // The command has all rights of the person. It's the project's own script, from before the agent.
 func (c *Copies) Prepare(ctx context.Context, name, command string, limit time.Duration, mayRead []string, out io.Writer) error {
+	return c.prepare(ctx, name, command, limit, mayRead, out, command != "")
+}
+
+// AfterInstall checks a copy after the runner ran the owner's command itself.
+func (c *Copies) AfterInstall(ctx context.Context, name string, mayRead []string) error {
+	return c.prepare(ctx, name, "", 0, mayRead, nil, true)
+}
+
+func (c *Copies) prepare(ctx context.Context, name, command string, limit time.Duration, mayRead []string, out io.Writer, installed bool) error {
 	r, err := c.open(ctx, name, false)
 	if err != nil {
 		return err
@@ -34,7 +44,7 @@ func (c *Copies) Prepare(ctx context.Context, name, command string, limit time.D
 	if r.Stage != Made {
 		return fmt.Errorf("%s can't be prepared, because it is already %s", name, r.Stage)
 	}
-	if command != "" && (r.GoesOn || r.First != r.Start) {
+	if installed && (r.GoesOn || r.First != r.Start) {
 		return errors.New("a prepare command must not run on an agent's work")
 	}
 	if err := r.isOurs(); err != nil {
@@ -69,9 +79,46 @@ func (c *Copies) Prepare(ctx context.Context, name, command string, limit time.D
 			return explain(err)
 		}
 	}
+	if installed {
+		if err := r.notePrepared(); err != nil {
+			return explain(err)
+		}
+	}
+	r.Hydrated = nil
 	r.at("prepare: done")
 	r.Stage = Ready
 	return explain(r.write())
+}
+
+// Use the original bytes, even when two names would look alike after cleaning.
+// Keep private names out of the notes for a later review.
+func pathMark(name string) string { return fmt.Sprintf("%x", sha256.Sum256([]byte(name))) }
+
+// notePrepared only reads the copy. Keep the original index and base so the
+// final commit and review include all edits, even on a file changed twice.
+func (r *run) notePrepared() error {
+	out, err := r.inCopy(nil, "ls-files", "-z", "--modified", "--others", "--exclude-standard")
+	if err != nil {
+		return err
+	}
+	r.PreparedPaths = map[string]bool{}
+	for _, name := range fields(out) {
+		if err := r.ctx.Err(); err != nil {
+			return err
+		}
+		mark := pathMark(name)
+		if before, ok := r.Hydrated[mark]; ok && r.isPlainFile(name) {
+			same, err := r.sameLarge(name, before)
+			if err != nil {
+				return err
+			}
+			if same {
+				continue
+			}
+		}
+		r.PreparedPaths[mark] = true
+	}
+	return nil
 }
 
 // The first process waits until we end, however that happens, and then ends the whole group. It

@@ -4,10 +4,14 @@ package runner
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -33,9 +37,11 @@ func installingProject(t *testing.T, script string) *installProject {
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
 	w.project = filepath.Join(w.home, "project")
 	write(t, filepath.Join(w.project, "install.sh"), script)
+	write(t, filepath.Join(w.project, "packages.lock"), "original\n")
+	write(t, filepath.Join(w.project, ".gitignore"), "cache/\n")
 	for _, args := range [][]string{
 		{"init", "-q", "-b", "main"},
-		{"add", "install.sh"},
+		{"add", "install.sh", "packages.lock", ".gitignore"},
 		{"config", "user.name", "Test"},
 		{"config", "user.email", "test@example.com"},
 		{"commit", "-qm", "Install packages"},
@@ -118,7 +124,10 @@ func TestInstallingBeforeAgentAndRetry(t *testing.T) {
 	w := installingProject(t, `test -f "$HOME/repaired" || exit 1
 echo ready > "$HOME/installing"
 while ! test -f "$HOME/go"; do sleep 0.1; done
-echo changed > packages.lock`)
+echo changed > packages.lock
+echo generated > generated.txt
+mkdir cache
+echo private > cache/log`)
 	if err := w.prepare(t.Context(), aRun, func(tool.Event) {}); err == nil {
 		t.Fatal("install succeeded")
 	}
@@ -158,10 +167,92 @@ echo changed > packages.lock`)
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if work := w.d.keep(secondRun); work == nil || !work.Saved {
-		t.Fatal(work)
-	} else {
-		t.Logf("Files counted as agent work after installation alone: %d", work.Files)
+	list, err := w.d.copies.List()
+	if err != nil || len(list) != 1 {
+		t.Fatalf("after preparation: %d copies, %v", len(list), err)
+	}
+	// The agent edits the lockfile again and adds a file of its own.
+	write(t, filepath.Join(list[0].Folder, "packages.lock"), "changed\nagent\n")
+	write(t, filepath.Join(list[0].Folder, "answer.txt"), "answer\n")
+	if work := w.d.keep(secondRun); work == nil || !work.Saved || work.Files != 3 {
+		t.Fatalf("the full result should count three files: %+v", work)
+	}
+	list, err = w.d.copies.List()
+	if err != nil || len(list) != 1 {
+		t.Fatalf("after saving: %d copies, %v", len(list), err)
+	}
+	for _, shown := range []bool{false, true} {
+		whole := api.NewRunChanges{Shown: shown}
+		s := sender{desk: w.d, home: w.home}
+		if err := s.read(t.Context(), list[0], tool.NewCodeCleaner(w.home), &whole); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]bool{"packages.lock": true, "generated.txt": true, "answer.txt": false}
+		for _, change := range whole.Files {
+			f := change.File
+			prepared, known := want[f.Name]
+			if !known || prepared != (f.Prepared != nil) || f.Prepared != nil && !*f.Prepared {
+				t.Errorf("shown %v: unexpected file or origin: %+v", shown, f)
+			}
+			delete(want, f.Name)
+			if f.Name == "packages.lock" && (f.Added != 2 || f.Removed != 1) {
+				t.Errorf("lost overlapping changes: %+v", f)
+			}
+			if !shown && len(change.Parts) != 0 {
+				t.Error("lines sent against the owner's choice")
+			}
+		}
+		if len(want) > 0 {
+			t.Errorf("missing files: %v", want)
+		}
+	}
+	for _, revoke := range []bool{false, true} {
+		w.tryOlderServer(t, list[0], revoke)
+	}
+}
+
+// An older server rejects the new field. The retry sends every file unless
+// the owner revoked access in the meantime, even for a names-only review.
+func (w *installProject) tryOlderServer(t *testing.T, saved copies.Copy, revoke bool) {
+	var revoked atomic.Bool
+	var attempts []api.NewRunChanges
+	old := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var piece api.NewRunChanges
+		if err := json.NewDecoder(r.Body).Decode(&piece); err != nil {
+			t.Error(err)
+		}
+		attempts = append(attempts, piece)
+		if len(attempts) == 1 {
+			revoked.Store(revoke)
+			problem(w, 400, api.InvalidRequest, "Unknown field.")
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer old.Close()
+	w.d.rights = func(_, _ string) (bool, bool) { return !revoked.Load(), !revoke }
+	s := sender{desk: w.d, folder: t.TempDir(), home: w.home, done: map[string]bool{}}
+	server := (&Runner{limit: patient, transport: testTransport(t)}).serverAt(old.URL, newKey())
+	if err := s.sendOne(t.Context(), server, saved); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	if len(attempts) != 2 || len(attempts[0].Files) != 3 || !attempts[1].Last {
+		t.Fatalf("unexpected number of attempts or files")
+	}
+	if revoke {
+		if len(attempts[1].Files) != 0 {
+			t.Error("sent file names after approval was revoked")
+		}
+		return
+	}
+	if len(attempts[1].Files) != 3 {
+		t.Fatalf("incomplete retry: %+v", attempts)
+	}
+	for _, change := range attempts[1].Files {
+		if change.File.Prepared != nil {
+			t.Error("sent an unsupported field again")
+		}
 	}
 }
 

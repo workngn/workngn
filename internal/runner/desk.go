@@ -118,6 +118,7 @@ func (d desk) prepareWith(ctx context.Context, project string, run api.RunForRun
 	if len(made.MissingLarge) > 0 {
 		note("%d large files were never downloaded on this computer. The agent has only their pointers.", len(made.MissingLarge))
 	}
+	installed := false
 	switch {
 	case chosen.Prepare == "":
 	case chosen.From == "": // the open one can be anything, also an agent's work that someone looks at
@@ -134,11 +135,17 @@ func (d desk) prepareWith(ctx context.Context, project string, run api.RunForRun
 			d.discard(made.Name, run.Id)
 			return made, noCopy{err}
 		}
+		installed = true
 		note("Prepared the copy.")
 	}
 	checking, cancel := context.WithTimeout(ctx, makeLimit)
 	defer cancel()
-	if err := d.copies.Prepare(checking, made.Name, "", 0, chosen.Read, nil); err != nil {
+	if installed {
+		err = d.copies.AfterInstall(checking, made.Name, chosen.Read)
+	} else {
+		err = d.copies.Prepare(checking, made.Name, "", 0, chosen.Read, nil)
+	}
+	if err != nil {
 		d.discard(made.Name, run.Id)
 		return made, noCopy{err}
 	}
