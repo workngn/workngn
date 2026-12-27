@@ -121,7 +121,7 @@ If the agent asks you something, waiting for your answer doesn't count towards i
 
 ## Choose rules for the project
 
-By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workngn-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. The command that prepares a copy runs with all your rights. It also asks about:
+By default, the rules allow changes in the copy but no test commands. To choose what it may do, type `workngn-runner rules APP --change` on the computer and answer the questions. Press Enter to keep what is shown. It asks which branch a run starts from, what prepares a copy, and which other folders and websites an agent may reach. The command that prepares a copy runs with all your rights. It only runs if you chose a branch, can't ask you anything, and may take at most 10 minutes. It also asks about:
 
 - **Commands** it may run without asking, such as `go test *`. Even without any, it can create, move and remove files in its copy. An allowed command can start other programs.
 - **Show changes**, so that people can read the changed lines on the page.

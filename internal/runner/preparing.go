@@ -82,6 +82,8 @@ func notStarted(err error, stopped bool) tool.End {
 		return tool.End{State: tool.Failed, Reason: earlier.reason, How: how}
 	case errors.As(err, &none) && errors.Is(none.error, copies.ErrNoName): // the Mac app shows nothing of what a terminal does, so the ticket says it
 		return tool.End{State: tool.Failed, Reason: "no-start", Detail: "It didn't start. " + strings.Replace(copies.ErrNoName.Error(), "this computer", "its computer", 1) + ".", How: how}
+	case errors.As(err, &none) && errors.As(none.error, new(notPrepared)):
+		return tool.End{State: tool.Failed, Reason: "no-start", Detail: "It didn't start, because the command that prepares the project didn't work. The computer's owner can try it in the project, and change it in the project's rules. Then retry.", How: how}
 	case errors.As(err, &none):
 		for cause, words := range noCopyWords {
 			if errors.Is(none.error, cause) {

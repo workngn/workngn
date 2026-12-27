@@ -405,7 +405,7 @@ func TestAPrepareCommandThatDoesNotFinish(t *testing.T) {
 	choose("echo hidden words; exit 3")
 	a, _ := w.begin(aRun)
 	end, _ := ends(t, a)
-	if end.State != tool.Failed || end.Reason != "no-copy" || end.Detail != "" || !end.Known() || end.Cost != 0 {
+	if end.State != tool.Failed || end.Reason != "no-start" || !strings.Contains(end.Detail, "prepares the project") || strings.Contains(end.Detail, "hidden") || !end.Known() || end.Cost != 0 {
 		t.Errorf("%+v", end)
 	}
 	if !strings.Contains(w.text(), "hidden words") {
