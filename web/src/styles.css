@@ -1207,6 +1207,12 @@ textarea {
 
 /* At the width where WriteBox stacks its controls, keep the full line for reading. */
 @media (max-width: 18rem) {
+  /* Leave room for the New message button and its focus ring beside Direct messages. */
+  .sidebar .w-side-heading {
+    gap: var(--w-gap-tight);
+    margin-left: 0;
+  }
+
   .message.w-message-row:has(> :is(.byline, .w-message-time, .from-product)) {
     padding-inline: 0;
   }
