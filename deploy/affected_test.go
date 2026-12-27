@@ -80,6 +80,7 @@ func TestEachFolderStartsItsChecks(t *testing.T) {
 		"docs/guides/export.md":               "go web",
 		"docs/own-server.md":                  "go",
 		"docs/architecture.md":                "web",
+		"docs/features.md":                    "web",
 		"docs/settings.md":                    "go",
 		"LICENSE":                             "image app",
 		"Dockerfile":                          everyJob,
