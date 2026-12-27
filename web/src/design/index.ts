@@ -5,6 +5,7 @@ export {
   BoardCard,
   BoardColumn,
   type CardState,
+  ChoiceMenu,
   DropLine,
   HiddenBlocker,
   LinkedTicket,

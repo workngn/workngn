@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
 import type { Channel } from "./channels";
-import { icon } from "./desktopApp";
+import { icon, insideApp, showInApp } from "./desktopApp";
 import type { Conversation } from "./direct";
-import { createInbox, readInbox } from "./inbox";
+import { createHeld } from "./heldNotices";
+import { createInbox, type InboxItem, readInbox } from "./inbox";
 import type { Live } from "./live";
 import { canShow, claim, isWanted, readChoice, showNotice } from "./notices";
 import {
   createTeller,
   isAt,
   manyNotice,
+  type Notice,
   noticeFor,
   workspaceNotice,
 } from "./teller";
@@ -49,28 +51,37 @@ export function useNotices(props: Props) {
   useEffect(() => {
     let choice: ReturnType<typeof readChoice>;
     let isHere = true;
-    const teller = createTeller({
+    const both = {
       list: inbox.list,
       isWanted: () => canShow() && isWanted(choice, Date.now()),
-      isLookedAt: (item) =>
+      isLookedAt: (item: InboxItem) =>
         isWatched() && isAt(window.location.pathname, base, item),
+      manyNotice: (count: number) => manyNotice(count, base),
+    };
+    const named = (notice: Notice) =>
+      workspaceNotice(notice, latest.current.workspaceName, !!choice?.hideText);
+    const held = createHeld({
+      ...both,
+      isWanted: () => choice && both.isWanted(),
+      show: (notice) => showInApp(named(notice)),
+    });
+    const teller = createTeller({
+      ...both,
       isDirect: ({ channelId }) =>
         latest.current.conversations.some(({ id }) => id === channelId),
       noticeFor: (item) => {
         const { channels, conversations } = latest.current;
         return noticeFor(item, base, channels, conversations);
       },
-      manyNotice: (count) => manyNotice(count, base),
       claim: (ids) => claim({ accountId, workspaceId }, ids, () => isHere),
-      show: (notice) =>
-        showNotice(
-          workspaceNotice(
-            notice,
-            latest.current.workspaceName,
-            !!choice?.hideText,
-          ),
-          (page) => latest.current.navigate(page),
-        ),
+      show(notice, ids) {
+        if (!insideApp())
+          return showNotice(named(notice), (page) =>
+            latest.current.navigate(page),
+          );
+        held.show(notice, ids);
+        return () => {}; // the app removes them only all together, see "icon" in desktopApp.ts
+      },
       wait: () => new Promise((resolve) => setTimeout(resolve, pause)),
     });
     const unsubscribe = live.subscribe((news) => {
@@ -86,6 +97,7 @@ export function useNotices(props: Props) {
       isHere = false;
       unsubscribe();
       teller.stop();
+      held.stop();
       icon.end();
     };
   }, [inbox, base, live, accountId, workspaceId]);

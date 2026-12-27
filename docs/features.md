@@ -221,7 +221,7 @@ There are two roles. The person who creates a workspace is its first **owner**, 
 - Each person chooses that for a workspace, and it counts on all their devices. "Until tomorrow, 8:00" follows the clock of their own device.
 - The browser asks for permission only after a click on "Allow notifications". Over plain HTTP, browsers don't show any, and the page says so.
 - One event gives one notification, also with several tabs open, and none for what the person is looking at. More than three at once become one with the number. So do more than three results or questions of agents that come one after another, such as in the night. In a browser, that one goes as soon as the first of them is settled.
-- Right before showing one, the page asks the server again. So nothing appears from a channel the person has lost, or after they signed out. In a browser, a notification goes when its item is read or done. The desktop app takes them all away together, once nothing is unread or the person loses a channel.
+- Right before showing one, the page asks the server again. So nothing appears from a channel the person has lost, or after they signed out. In a browser, a notification goes when its item is read or done. The desktop app takes them all away together, once nothing is unread or the person loses a channel. It shows at most five in a minute. About a minute later, one more says how many of the others still wait, and leads to the inbox.
 - "Show the message in notifications" can be switched off. Then they say only "New message in Workngn", or how many new things there are.
 
 ## 6. Tickets

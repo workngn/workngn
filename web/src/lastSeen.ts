@@ -1,4 +1,5 @@
 import { connection } from "./api/client";
+import { localFormat } from "./localTime";
 import type { Owner } from "./remembered";
 
 const limit = 20; // places
@@ -156,9 +157,8 @@ export const oldSince = () =>
 /** Such as "The server can't be reached. What you see is from 08:23 and may be old." */
 export function oldText(at: number, today = new Date(), locale?: string) {
   const day = new Date(at);
-  const time = new Intl.DateTimeFormat(locale, {
-    ...(day.toDateString() !== today.toDateString() && { dateStyle: "medium" }),
-    timeStyle: "short",
-  }).format(day);
+  const style =
+    day.toDateString() === today.toDateString() ? "time" : "history";
+  const time = localFormat(style, locale).format(day);
   return `The server can't be reached. What you see is from ${time} and may be old. This page keeps trying.`;
 }

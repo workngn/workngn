@@ -24,7 +24,7 @@ Single keys do nothing while you write, or while a window or a list is open. If 
 
 If a single key does nothing, close open windows and lists and leave the field. Then look under "Keyboard shortcuts" in your account's menu whether single keys are on.
 
-Tab moves forward and Shift+Tab goes back. Enter follows a link. Enter or Space presses a button. The buttons on a message are one stop for Tab. Use Left and Right to move between them.
+Tab moves forward and Shift+Tab goes back. In the Mac app and in Safari, Tab alone skips links and buttons, so press Option+Tab there. Enter follows a link. Enter or Space presses a button. The buttons on a message are one stop for Tab. Use Left and Right to move between them.
 
 Tab to a menu heading and press Enter or Space to fold or open the group. In "All channels", joining leaves the keyboard on the channel name. If you open a channel and go back, the list remembers your filters and puts the keyboard back on that row.
 

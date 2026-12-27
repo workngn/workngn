@@ -31,6 +31,8 @@ Creating a ticket or getting it assigned to you makes you follow its thread unle
 
 ## Work on a ticket
 
+On a ticket's page or beside the board, choose "Copy…" next to "Copy link", even on a read-only ticket. Choose the number (`PAY-12`), the number and title for a commit (`PAY-12 Checkout is slow on a phone`), or a branch name (`pay-12-checkout-is-slow-on-a-phone`). The branch name stops at a whole word within 60 characters. If no words fit, you get `pay-12`. If your browser blocks copying, the text is selected for you to copy.
+
 If the project's home channel is archived, its tickets are read-only. Otherwise, open a ticket to change these:
 
 - **Status.** Backlog, Todo, In progress, In review, Done or Cancelled.

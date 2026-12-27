@@ -35,8 +35,10 @@ import { createChannelPeople, privateQuestion, whoCanBeAdded } from "./people";
 import { orderedMembers } from "./personList";
 import { InvitedBy } from "./SignInPages";
 import { TicketTexts } from "./TicketFields";
+import { TicketFilters } from "./TicketFilters";
 import { noticeFor } from "./teller";
 import { createTicketEdits } from "./ticketEdits";
+import { assigneesOf, noFilter } from "./ticketFilter";
 import { describeChange } from "./ticketHistory";
 import type { Ticket } from "./tickets";
 import { assigneeWords } from "./ticketWords";
@@ -61,6 +63,8 @@ const samples = [
   ["👩🏽‍💻Bo", "👩🏽‍💻", false],
   ["a\u0323\u0301na", "A\u0323\u0301", false],
 ] as const;
+
+vi.mock("./useNarrow", () => ({ useNarrow: () => false }));
 
 vi.mock("./useAnswer", () => ({
   useAnswer: () => [
@@ -335,8 +339,8 @@ for (const [name, first, rtl] of samples)
 
     test("confirmation questions", () => {
       const questions = [
-        removeMember(name, name, false),
-        removeMember(name, name, true),
+        removeMember(name, name, false, false),
+        removeMember(name, name, true, true),
         changeRole(name, "owner"),
         changeRole(name, "member"),
         privateQuestion(name, 2),
@@ -401,4 +405,27 @@ test("members and people to add put accented and capital letters with their neig
       "Fred",
       "Zulu",
     ]);
+});
+
+test("the filter sorts by the original names and keeps the notes after them", () => {
+  const name = "نور 42!";
+  const plain = `\u2068${name}\u2069`;
+  const tickets = [
+    { id: "a", name, kind: "person", left: true },
+    { id: "b", name, kind: "person" },
+    { id: "c", name, kind: "agent", left: true },
+  ].map((assignee) => ({ assignee }) as Ticket);
+  expect(assigneesOf(tickets).map((one) => one.id)).toEqual(["a", "b", "c"]);
+  const html = draw(
+    make(TicketFilters, {
+      tickets,
+      filter: noFilter,
+      shown: tickets.length,
+      labels: [],
+      onChange: vi.fn(),
+    }),
+  );
+  expect(html).toContain(`value="a">${plain} (left)</option>`);
+  expect(html).toContain(`value="b">${plain}</option>`);
+  expect(html).toContain(`value="c">${plain} (archived)</option>`);
 });

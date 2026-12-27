@@ -38,6 +38,7 @@ export function AgentFolders(
   const mine = agent.ownerId === accountId;
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
+  const lastRemoval = useRef<Folder | undefined>(undefined);
   const [message, setMessage] = useState("");
   const api = useMemo(
     () =>
@@ -49,7 +50,17 @@ export function AgentFolders(
       ),
     [workspace.id, accountId, onSessionEnded],
   );
-  const load = useCallback(() => api.folders(computerId), [api, computerId]);
+  const load = useCallback(async () => {
+    // A request started before removal can still show the old approval.
+    const folder = lastRemoval.current;
+    const result = await api.folders(computerId);
+    if (folder && folder === lastRemoval.current && result.ok) {
+      const notice = removalMessage(folder, result.folders);
+      if (!notice) lastRemoval.current = undefined;
+      setMessage(notice);
+    }
+    return result;
+  }, [api, computerId]);
   const [result, , reload] = useAnswer<FolderList>(load, isProblem);
   useEffect(
     () =>
@@ -73,7 +84,8 @@ export function AgentFolders(
     props.projects?.some((one) => one.id === folder.projectId);
 
   function removed(folder: Folder) {
-    setMessage(`No new work starts in ${folder.name}.`);
+    lastRemoval.current = folder;
+    setMessage(removalMessage(folder));
     reload();
     heading.current?.focus(); // the button is gone
   }
@@ -154,6 +166,12 @@ export function AgentFolders(
       </div>
     </section>
   );
+}
+
+export function removalMessage(folder: Folder, folders: Folder[] = []) {
+  if (folders.some((one) => one.projectId === folder.projectId && !one.removed))
+    return "";
+  return `No new work starts in ${folder.name}.`;
 }
 
 function RemoveFolder(props: {

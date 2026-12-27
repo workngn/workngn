@@ -80,3 +80,64 @@ for (const width of [360, 960]) {
     await expect(open).toBeVisible();
   });
 }
+
+for (const input of ["mouse", "keyboard"]) {
+  test(`removing a folder waits a second for the ${input} @webkit`, async ({
+    page,
+  }) => {
+    await page.clock.install({ time: new Date("2026-01-01T12:00:00Z") });
+    await page.clock.pauseAt(new Date("2026-01-01T12:01:00Z"));
+    await page.route("**/*", (route) => {
+      const file = new URL(route.request().url()).pathname.slice(1);
+      if (["index.html", "own.js", "own.css"].includes(file))
+        return route.fulfill({ path: `../desktop/pages/${file}` });
+      if (["fonts.css", "base.css", "tokens.css", "parts.css"].includes(file))
+        return route.fulfill({ path: `src/design/${file}` });
+      return route.abort();
+    });
+    await page.addInitScript(() => {
+      const app = window as unknown as { show(view: object): void };
+      const entry = {
+        project: "App",
+        prefix: "APP",
+        allowed: true,
+        folder: ["work", "app"],
+      };
+      const view = {
+        page: "folders",
+        folders: { state: "list", list: [entry], text: "" },
+      };
+      Object.assign(window, {
+        __TAURI_INTERNALS__: {
+          async invoke(request: string) {
+            if (request === "own_view") return view;
+            if (request === "own_forbid") {
+              entry.allowed = false;
+              entry.folder = [];
+              app.show(view);
+            }
+          },
+        },
+      });
+    });
+    await page.goto("https://desktop.example.com/index.html");
+    await page.clock.fastForward(2000);
+    await page
+      .getByRole("button", { name: "Remove folder for App (APP)" })
+      .click();
+    await expect(page.locator("#forbid h1")).toBeFocused();
+    const yes = page.getByRole("button", {
+      name: "Remove folder",
+      exact: true,
+    });
+    const confirm = () =>
+      input === "mouse" ? yes.click({ force: true }) : yes.press("Enter");
+    await page.clock.fastForward(999);
+    await confirm();
+    await expect(yes).toBeDisabled();
+    await page.clock.fastForward(11);
+    await expect(yes).toBeEnabled();
+    await confirm();
+    await expect(page.getByText("No folder yet")).toBeVisible();
+  });
+}

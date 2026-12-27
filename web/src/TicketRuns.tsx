@@ -15,6 +15,7 @@ import {
   type Agents,
   usableAgents,
 } from "./agents";
+import { checkAfter } from "./asking";
 import { CopyDetails } from "./CopyDetails";
 import type { Computer, ComputerList, Computers } from "./computers";
 import { costWords, totalWords } from "./costWords";
@@ -34,7 +35,7 @@ import {
 import type { Live } from "./live";
 import { runModelWords } from "./models";
 import { CantShow, Loading } from "./NotLoaded";
-import { lookOf } from "./questions";
+import { answeredWords, lookOf } from "./questions";
 import { ReadChanges } from "./ReadChanges";
 import { RunCalls } from "./RunCalls";
 import { canTalk, DecisionOnTicket } from "./RunDecision";
@@ -215,6 +216,9 @@ export function TicketRuns(props: Props) {
     result?.ok && lastContact === undefined
       ? waitReason(result.runs[0], agents, computers)
       : undefined,
+    result?.ok && lastContact === undefined
+      ? decisionNews(result.runs[0])
+      : undefined,
   );
   const works =
     lastContact === undefined &&
@@ -344,7 +348,8 @@ export function TicketRuns(props: Props) {
                   action={
                     old || !allowed ? undefined : canStop ? (
                       <SendButton
-                        send={() => api.stop(run.id)}
+                        key="stop"
+                        send={() => checkAfter(api.stop(run.id), reload)}
                         onDone={() => {
                           // The button goes away now, and the keyboard would have to start again at the top.
                           const row = list.current?.children[index];
@@ -452,32 +457,48 @@ export function TicketRuns(props: Props) {
 }
 
 /** What a screen reader says when the newest run changes. It says nothing about how it was at the start. */
-function useStateNews(state: string | undefined, reason?: string): string {
+function useStateNews(
+  state: string | undefined,
+  reason?: string,
+  decision?: string,
+): string {
   const known = useRef<StateSaid>(undefined);
   const [news, setNews] = useState("");
   useEffect(() => {
     if (state === undefined) return;
-    const next = nextNews(known.current, state, reason);
+    const next = nextNews(known.current, state, reason, decision);
     known.current = next.known;
     if (next.say !== undefined) setNews(next.say);
-  }, [state, reason]);
+  }, [state, reason, decision]);
   return news;
 }
 
-type StateSaid = { state: string; reason?: string } | undefined;
+type StateSaid =
+  { state: string; reason?: string; decision?: string } | undefined;
 
-/** What to say after a change, and what is known then. A reason that only got loaded isn't news. */
+/** What to say after a change, and what is known then. What only got loaded isn't news. */
 export function nextNews(
   known: StateSaid,
   state: string,
   reason: string | undefined,
+  decision?: string,
 ): { say?: string; known: StateSaid } {
   const same = known?.state === state;
-  const next = { state, reason: reason ?? (same ? known.reason : undefined) };
+  const next = {
+    state,
+    reason: reason ?? (same ? known.reason : undefined),
+    decision: decision ?? known?.decision,
+  };
+  const decided =
+    known?.decision !== undefined && next.decision !== known.decision
+      ? next.decision
+      : "";
   const isNews =
-    known && (!same || (known.reason && next.reason !== known.reason));
+    known &&
+    (!same || decided || (known.reason && next.reason !== known.reason));
+  const now = `${state}${reason ? ` ${reason}` : ""}`;
   return {
-    say: isNews ? `${state}${reason ? ` ${reason}` : ""}` : undefined,
+    say: isNews ? (decided ? `${now}. ${decided}` : now) : undefined,
     known: next,
   };
 }
@@ -518,6 +539,22 @@ export function stateNews(
       ? runStates[look].word
       : stateWords[run.state];
   return `Run ${run.number} by ${nameInList(run.agent.name)}: ${words}`;
+}
+
+/** A decision can arrive without changing the state of the run. */
+export function decisionNews(run: Run | undefined): string {
+  if (!run) return "";
+  if (run.accepted) return `Accepted by ${run.accepted.person.name}.`;
+  if (run.stopping) return "It was asked to stop.";
+  if (!isActive(run)) return "";
+  const message = run.messages?.at(-1);
+  if (
+    run.question?.answer &&
+    (!message ||
+      Date.parse(run.question.answer.answeredAt) >= Date.parse(message.sentAt))
+  )
+    return answeredWords(run.question);
+  return message ? sentWords(message, run.agent.name) : "";
 }
 
 /** What people sent to the agent while it worked, and whether it has it. */

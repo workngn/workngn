@@ -117,7 +117,7 @@
 .skills-given > p {
   margin: 0;
 }
-.skills-given > .skills-message:empty {
+.skills-given .skills-message:empty {
   display: contents; /* no gap for nothing */
 }
 .w-needs-card .skills-review {

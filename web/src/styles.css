@@ -1319,3 +1319,20 @@ textarea {
     background-image: none;
   }
 }
+
+/* In the middle of the page, where the picture was. It goes by itself, and clicks go through it. */
+.picture-gone {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  width: fit-content;
+  height: fit-content;
+  max-width: calc(100% - 2rem);
+  box-sizing: border-box;
+  margin: auto;
+  padding: var(--w-gap);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  pointer-events: none;
+}

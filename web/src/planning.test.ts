@@ -139,3 +139,9 @@ test("six boards converge after 200 changes with late replies and a reconnect", 
       );
   }
 });
+
+test("news replaces a lost agent decision with the card’s current column", () => {
+  const lost = { message: "No reply", version: 1, decision: true as const };
+  expect(moveNotice(lost, card)).toBe("No reply");
+  expect(moveNotice(lost, changed)).toBe("This ticket is now in Done.");
+});

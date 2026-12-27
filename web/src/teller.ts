@@ -21,8 +21,8 @@ type Ways = {
   manyNotice: (count: number) => Notice;
   /** Takes these items for this tab, and returns the ones that no other tab had taken. */
   claim: (ids: string[]) => Promise<string[]>;
-  /** Shows it, and returns what takes it off the screen again. */
-  show: (notice: Notice) => () => void;
+  /** Shows it, and returns what takes it off the screen again. "ids" are the items that it is about. */
+  show: (notice: Notice, ids: string[]) => () => void;
   /** Gives the tab where the person looks the time to go first. */
   wait: () => Promise<void>;
 };
@@ -171,7 +171,7 @@ export function createTeller(ways: Ways) {
   }
 
   function show(notice: Notice, ids: string[]) {
-    onScreen.set(ways.show(notice), ids);
+    onScreen.set(ways.show(notice, ids), ids);
   }
 
   function takeAway(close: () => void) {
@@ -213,7 +213,7 @@ export function noticeFor(
 
 export const manyNotice = (count: number, base: string): Notice => ({
   id: `many:${base}`,
-  title: `${count} new things in your inbox`,
+  title: `${count} new ${count === 1 ? "thing" : "things"} in your inbox`,
   text: "",
   page: `${base}/inbox`,
 });

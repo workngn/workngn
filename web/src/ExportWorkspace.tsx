@@ -15,7 +15,8 @@ export function ExportWorkspace(props: { workspaceId: string }) {
         <a
           className="w-button"
           href={`/api/v1/workspaces/${props.workspaceId}/export`}
-          download
+          target="_blank" // a refusal can be read there, and this page stays
+          rel="noreferrer"
         >
           Download export
         </a>

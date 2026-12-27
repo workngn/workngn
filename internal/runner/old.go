@@ -143,13 +143,17 @@ func (r *Runner) RemoveCopy(ctx context.Context, name string) error {
 			const shown = 20
 			r.say("These files are on no branch, and would be gone for good:\n")
 			for _, file := range asks.Files[:min(len(asks.Files), shown)] {
-				r.say("    %s\n", visible.Text(file))
+				r.say("    %s\n", visible.Written(file))
 			}
 			if more := asks.Count - shown; more > 0 {
 				r.say("    and %d more\n", more)
 			}
 		}
-		if !openWindow(r.in, r.out).isYes(ctx, "Remove the copy "+quoted(name)+"?") {
+		w := openWindow(r.in, r.out)
+		if !w.isYes(ctx, "Remove the copy "+quoted(name)+"?") {
+			if w.ended {
+				return w.cancelled(ending{"refused", "nothing was removed"})
+			}
 			r.say("\n")
 			return ending{"refused", "nothing was removed"}
 		}
@@ -214,12 +218,19 @@ func stateOf(one copies.Copy) string {
 	return "An agent works here, or its work isn't saved yet."
 }
 
+// sizeText writes a size as "fileSize" on the page does (web/src/numbers.ts).
 func sizeText(bytes int64) string {
 	switch {
-	case bytes >= 1e9:
-		return fmt.Sprintf("%.1f GB", float64(bytes)/1e9)
-	case bytes >= 1e5:
-		return fmt.Sprintf("%.1f MB", float64(bytes)/1e6)
+	case bytes == 1:
+		return "1 byte"
+	case bytes < 1000:
+		return fmt.Sprintf("%d bytes", bytes)
+	case bytes < 999_500:
+		return fmt.Sprintf("%d kB", (bytes+500)/1000)
+	case bytes < 999_950_000:
+		tenths := (bytes + 50_000) / 100_000
+		return fmt.Sprintf("%d.%d MB", tenths/10, tenths%10)
 	}
-	return "less than 0.1 MB"
+	tenths := (bytes/10_000_000 + 5) / 10
+	return fmt.Sprintf("%d.%d GB", tenths/10, tenths%10)
 }

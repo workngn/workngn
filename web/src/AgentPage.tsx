@@ -26,7 +26,7 @@ import { AgentWorkspace } from "./AgentWorkspace";
 import { type Agent, type Agents, sharedWords, usableAgents } from "./agents";
 import { agentTextWarning } from "./agentTextWarning";
 import { createComputers, toolNames } from "./computers";
-import { archiveAgent } from "./confirmationWords";
+import { archiveAgent, departedOwner } from "./confirmationWords";
 import { DefaultAgent } from "./DefaultAgent";
 import {
   AgentSign,
@@ -48,6 +48,7 @@ import { runnerName } from "./runnerName";
 import { goneWords } from "./secrets";
 import { useComputers } from "./TicketRuns";
 import { useAlone } from "./useAlone";
+import { useMemberIds } from "./useMemberIds";
 import { useNarrow } from "./useNarrow";
 
 /** Everything about one agent. Only its owner gets buttons. */
@@ -85,6 +86,8 @@ export function AgentPage(props: AgentProps) {
     (one) => agent && one.id === agent.computerId,
   );
 
+  const members = useMemberIds(props, !!agent && agent.archived);
+  const departure = agent && departedOwner("agent", agent.ownerId, members);
   const mine = !!agent && agent.ownerId === accountId;
   const edit = `${base}/agents/${agentId}/edit`;
   const unsaved = !busy && Object.values(typed).some(Boolean); // typed in the form to edit it
@@ -129,6 +132,7 @@ export function AgentPage(props: AgentProps) {
                 <Link to={fromRun.address}>Back to run {fromRun.number}</Link>
               )}
             </div>
+            {agent.archived && departure && <p>{departure}</p>}
             {mine && !agent.archived && unsaved && (
               <div className="agents-unsaved">
                 <Note kind={problems.other ? "problem" : "plain"}>
@@ -213,16 +217,15 @@ export function AgentPage(props: AgentProps) {
               api={api}
               onChanged={put}
             />
-            {mine &&
-              !agent.archived &&
-              agent.tool === "claude" && ( // no other coding tool can use them yet
-                <AgentTools
-                  {...props}
-                  key={`tools ${agent.id}`}
-                  agent={agent}
-                  runner={runnerName(computer)}
-                />
-              )}
+            {mine && !agent.archived && (
+              <AgentTools
+                {...props}
+                computer={computer}
+                key={`tools ${agent.id}`}
+                agent={agent}
+                runner={runnerName(computer)}
+              />
+            )}
             <AgentSkills {...props} key={`skills ${agent.id}`} agent={agent} />
             {workspace.agentSecrets && mine && !agent.archived && (
               <AgentSecrets

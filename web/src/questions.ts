@@ -2,7 +2,7 @@ import { mayDoWords } from "./accept";
 import { type Agent, usableAgents } from "./agents";
 import { needsYes, type RunQuestion } from "./asking";
 import type { Message } from "./messages";
-import { runTime } from "./runTime";
+import { runTime, serverNow } from "./runTime";
 import type { Run } from "./tickets";
 
 export const timeOf = (time: string) => runTime(time);
@@ -11,9 +11,20 @@ export const timeOf = (time: string) => runTime(time);
 export const openQuestion = (run: Run): RunQuestion | undefined =>
   run.state === "paused" && !run.question?.answer ? run.question : undefined;
 
-/** Nobody decided about a command in time. The server writes it down a moment later. */
-const isTooLate = ({ until, answer }: RunQuestion) =>
-  !answer && until !== undefined && Date.parse(until) <= Date.now();
+/**
+ * Nobody decided about a command in time. The server writes it down a moment later. Only its clock counts. While
+ * that isn't known, people can still answer, and the server says whether it's too late.
+ */
+export function isTooLate(run: Run) {
+  const { until, answer } = run.question ?? {};
+  const now = serverNow(run);
+  return (
+    !answer &&
+    until !== undefined &&
+    now !== undefined &&
+    Date.parse(until) <= now
+  );
+}
 
 /** Whether this person can answer. About a command or a tool, only the owner of the computer decides. */
 const canAnswer = (run: Run, agents: Agent[], me: string) =>
@@ -30,7 +41,7 @@ export const lookOf = (run: Run, agents: Agent[], me: string) => {
   if (state !== "paused") return state;
   return question &&
     !question.answer &&
-    !isTooLate(question) &&
+    !isTooLate(run) &&
     canAnswer(run, agents, me)
     ? ("needs-you" as const)
     : ("waiting" as const);
@@ -64,11 +75,11 @@ export function pausedWords(
   accountId: string,
 ): string {
   const { question, holdReason, pausedUntil, computerOwner } = run;
-  if (question && isTooLate(question) && agent?.status === "offline") {
+  if (question && isTooLate(run) && agent?.status === "offline") {
     const what = question.kind === "action" ? "this" : "the command";
     return `Nobody decided in time, so ${what} was refused. It waits for the computer to come online.`;
   }
-  if (question && isTooLate(question))
+  if (question && isTooLate(run))
     return question.kind === "action"
       ? "Nobody decided in time. It goes on without that in a moment."
       : "Nobody decided in time. It goes on without the command in a moment.";

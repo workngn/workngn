@@ -74,7 +74,11 @@ function Confirm(props: Props & { onKeep: () => void }) {
         <p>
           Code on people's computers stays there. If you want a copy of the
           public channels,{" "}
-          <a href={`/api/v1/workspaces/${workspace.id}/export`} download>
+          <a
+            href={`/api/v1/workspaces/${workspace.id}/export`}
+            target="_blank"
+            rel="noreferrer"
+          >
             download the export
           </a>{" "}
           first.

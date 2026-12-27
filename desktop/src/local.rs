@@ -337,7 +337,11 @@ pub fn save_backup(app: &AppHandle) -> Result<(), &'static str> {
 
 /// Stops the server, and starts it again with this backup. It saves what is there now first.
 pub fn open_backup(app: &AppHandle, name: &str) -> Result<(), &'static str> {
-    if !app.state::<computer::Computer>().shown().work.is_empty() {
+    let computer = app.state::<computer::Computer>().shown();
+    if computer.preparing {
+        return Err("This computer is preparing a project. Wait until the run has finished, then try again.");
+    }
+    if !computer.work.is_empty() {
         return Err("An agent is working on this computer. Wait until it has finished, then try again.");
     }
     app.state::<Local>().with(|i| {

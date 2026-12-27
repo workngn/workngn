@@ -667,7 +667,6 @@ function ProgramForm(props: ProgramProps) {
         autoComplete="off"
         spellCheck={false}
         required
-        maxLength={2000}
         defaultValue={tool.program?.id}
       />
       <Field
@@ -676,7 +675,6 @@ function ProgramForm(props: ProgramProps) {
         type="password"
         autoComplete="new-password" // so the browser doesn't fill in the account's password
         spellCheck={false}
-        maxLength={2000}
         hint={`It is stored encrypted, only goes to ${unknown.service}, and nobody can see it again.`}
       />
       <Buttons>
@@ -858,7 +856,6 @@ function KeyForm(props: KeyProps) {
             label="Name"
             name="name"
             autoComplete="off"
-            maxLength={40}
             required
             placeholder="Sentry"
           />

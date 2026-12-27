@@ -150,8 +150,10 @@ function Choice(props: {
       if (!result.ok && !result.unreachable && next.current)
         feedback.refused(result.message);
       if (!result.ok && !next.current && known.current === before) {
-        if (result.unreachable) setRetry(wanted);
-        else {
+        if (result.unreachable) {
+          setRetry(wanted);
+          if (result.decision) setProblem(result.message);
+        } else {
           if (props.latest.retryRefused) setRetry(wanted);
           setProblem(
             props.inList

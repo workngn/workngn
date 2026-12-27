@@ -3,6 +3,7 @@ import type { CodingTool } from "./computers";
 import { excess } from "./excess";
 import { newId } from "./messages";
 import type { Level } from "./models";
+import { nameProblem } from "./nameProblem";
 
 /** The key of the form for a new agent. All others have the ID of their agent. */
 export const newAgent = "new";
@@ -55,11 +56,11 @@ export function createAgentForms(
     });
   }
 
-  /** Marks the form as busy, unless it already is or something is too long. */
+  /** Marks the form as busy, unless it already is or a field has a problem. */
   function begin(key: string) {
     const { busy, typed } = read(key);
     if (busy) return false;
-    const problems = tooLong(typed);
+    const problems = fieldProblems(typed);
     const good = !problems.name && !problems.instructions;
     put(key, { busy: good, problems });
     return good;
@@ -198,9 +199,9 @@ function missing(agent: Agent, typed: Typed, sent?: Typed): Typed {
   return rest;
 }
 
-function tooLong({ name, instructions }: Typed) {
+function fieldProblems({ name, instructions }: Typed) {
   return {
-    name: excess(name?.to.trim() ?? "", "A name", 80),
+    name: name && nameProblem(name.to, "agent"),
     instructions: excess(instructions?.to.trim() ?? "", "Instructions", 10_000),
   };
 }

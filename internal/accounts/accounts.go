@@ -400,7 +400,7 @@ func checkDetails(name, email, password string) error {
 }
 
 func checkName(name string) error {
-	if name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, unicode.IsControl) || !names.Visible(name) {
+	if _, ok := names.Clean(name); !ok {
 		return InvalidError{"The name needs a visible character, and at most 80 in all."}
 	}
 	return nil

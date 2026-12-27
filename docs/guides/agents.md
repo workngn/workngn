@@ -47,6 +47,8 @@ The agent's name, state and owner are at the top, along with "Edit agent" for th
 
 ## What a run costs
 
+As a member, open "Agents" and choose "Your use of agents" to see the runs you started, their working time and their estimated cost by month. This works even when AI help is off. Workspace owners can see everyone's totals under "AI help" → "Use by agents".
+
 **A waiting run doesn't use Claude Code.** Running Claude Code through Workngn requires a key from Anthropic, which it calls an API key. Being signed in to Claude Code on your computer, for example with a subscription, isn't enough. The key belongs to the owner of the computer, who pays for its use even when somebody else starts a shared agent.
 
 Save the key once on the Mac where the agent works. In the Mac app, open "This Computer…", then "Check programs", and choose "Add key". Without the app, run `workngn-runner key` in a terminal and type the key there. It stays invisible, and lies in the Mac's Keychain. Other programs that you start could read it there too. `workngn-runner key --delete` removes it from the Mac.

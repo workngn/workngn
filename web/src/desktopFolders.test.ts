@@ -178,7 +178,7 @@ test("allow shows the replacement warning, everyone affected and only answers th
 });
 
 test("keeping a folder sends nothing and a refreshed list replaces the removal question", () => {
-  const { show, one, press, calls } = pretendDesktop();
+  const { show, one, press, calls, wait } = pretendDesktop();
   const remove = () =>
     one("f-list").children[0]?.children.at(-1)?.children.at(-1)?.fire("click");
   show(list);
@@ -190,8 +190,14 @@ test("keeping a folder sends nothing and a refreshed list replaces the removal q
   remove();
   show(folders("list", { list: [{ ...entry, folder: ["new"] }] }));
   expect(one("forbid").visible).toBe(false);
+  wait();
   remove();
   expect(one("r-folder").textContent).toBe("/new");
+  press("r-yes");
+  expect(calls).toHaveLength(1);
+  expect(one("r-yes").getAttribute("aria-disabled")).toBe("true");
+  wait();
+  expect(one("r-yes").getAttribute("aria-disabled")).not.toBe("true");
   press("r-yes");
   expect(calls.at(-1)).toMatchObject({
     request: "own_forbid",

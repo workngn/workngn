@@ -13,9 +13,10 @@ import { TicketRunContext } from "./AgentText";
 import { type Agents, defaultFirst, usableAgents } from "./agents";
 import { putTicket } from "./board";
 import { CannotReply } from "./CannotReply";
-import { CopyLink } from "./CopyLink";
+import { TicketCopy } from "./CopyLink";
 import type { Channel, ChannelResult, Channels } from "./channels";
 import type { Computers } from "./computers";
+import { departedOwner } from "./confirmationWords";
 import {
   AgentSign,
   AgentWord,
@@ -103,6 +104,7 @@ import { useAlone } from "./useAlone";
 import { useAnswer } from "./useAnswer";
 import { useKept } from "./useKept";
 import { useReturnToRow, useSavedList } from "./useListPlace";
+import { useWorkspaceIds } from "./useMemberIds";
 import { useNarrow } from "./useNarrow";
 import { useRowFocus } from "./useRowFocus";
 import { WorkspaceTitle } from "./WorkspaceTitle";
@@ -880,6 +882,13 @@ export function OpenTicket(props: OpenProps) {
   );
   const { skip, projectLink, navigation } = useTicketOrder(props, result);
   const usable = defaultFirst(usableAgents(agents, rest.accountId), defaultId);
+  const assigned = result?.ok ? result.ticket.assignee : undefined;
+  const archived =
+    assigned?.kind === "agent" &&
+    agents.find((one) => one.id === assigned.id && one.archived);
+  const present = useWorkspaceIds(members, live, !!archived);
+  const departure =
+    archived && departedOwner("ticket", archived.ownerId, present);
   if (!result || skip) return <Loading />;
   if (!result.ok && !result.missing)
     return <LoadProblem message={result.message} />;
@@ -891,7 +900,10 @@ export function OpenTicket(props: OpenProps) {
   async function send(changes: TicketChanges) {
     const saved = await change(ticket, changes, runs);
     if (saved.ok) show(saved.ticket);
-    else reload(); // the ticket may be gone, or not what the page shows
+    else {
+      reload(); // the ticket may be gone, or not what the page shows
+      if (saved.decision) work.reload();
+    }
     return saved;
   }
   const name = nameOf(project, ticket);
@@ -912,6 +924,7 @@ export function OpenTicket(props: OpenProps) {
           middle={
             <>
               {away && <p>{away}</p>}
+              {departure && <p>{departure}</p>}
               {ticket.blocked && (
                 <p>
                   <Blocked />
@@ -975,8 +988,9 @@ export function OpenTicket(props: OpenProps) {
               <p>
                 {projectLink} <span className="ticket-number">{name}</span>
               </p>
-              <CopyLink
-                label="Link to this ticket"
+              <TicketCopy
+                number={name}
+                title={ticket.title}
                 link={ticketAddress(base, project.id, id)}
               />
             </div>
