@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"workbench/internal/runner/apikey"
+	"workbench/internal/runner/testenv"
 )
 
 const key = "sk-ant-api03-made-up_KEY-0123456789"
@@ -36,7 +37,7 @@ func TestMain(m *testing.M) {
 	case "silent": // it waits for a password that nobody types
 		time.Sleep(time.Minute)
 	}
-	os.Exit(m.Run())
+	os.Exit(testenv.Run(m))
 }
 
 // pretend does what security does with these words. The entry lies in a file beside it.
