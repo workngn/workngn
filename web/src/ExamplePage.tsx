@@ -197,8 +197,7 @@ function Result() {
           </table>
         </div>
         <p className="changes-hint">
-          No agent did this. We wrote it as an example, because agents can't
-          work yet.
+          No agent did this. We wrote it as an example.
         </p>
       </div>
     </div>

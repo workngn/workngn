@@ -88,6 +88,7 @@ test("Ana finds what Claude finished for her under My work, until it's decided",
   await connectComputer(ana, laptop);
   await createAgent(ana, "Claude");
   await startProject(ana);
+  await laptop.connectClaude();
   expect(
     await laptop.command("allow", "PAY", laptop.newProject("checkout")),
   ).toContain("Allowed.");

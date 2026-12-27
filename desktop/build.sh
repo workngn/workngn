@@ -61,6 +61,10 @@ esac
 runner() {
   local more=
   [ "$1" != pretend ] || more=" -X main.name=$test"
+  # Only the Mac app of a version, a beta or a canary starts the real Claude Code, and never what a pull request made.
+  if [ "$2" = ./cmd/runner ] && [ "$(uname)" = Darwin ] && [[ $version != dev && $version != *-pull.* ]]; then
+    more+=" -X workbench/internal/runner/tool.may=start-real"
+  fi
   case $(uname -sm) in
   "Darwin arm64") system=aarch64-apple-darwin ;;
   Darwin*) system=x86_64-apple-darwin ;;
@@ -150,6 +154,11 @@ app | installer)
   fi
   touch build.rs # packs the pages again. Otherwise, the test clicks of another build could stay in them
   runner real ./cmd/runner
+  if [ "$(uname)" = Darwin ] && [ -z "$other" ]; then # it can be started here
+    may=yes
+    [[ $version != dev && $version != *-pull.* ]] || may=no
+    ../scripts/may-start.sh "programs/real/$runner-$system" $may
+  fi
   if [ -n "$packs" ]; then
     server
     WORKNGN_SIGN_AS=$name ./sign-parts.sh "$PWD/programs/postgres" # Tauri signs only what is beside the app's own program

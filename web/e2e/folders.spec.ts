@@ -110,7 +110,7 @@ test("on a computer with Workngn Beta, the commands name its runner", async ({
     "With Workngn or Workngn Canary, the command begins with workngn-runner or workngn-runner-canary.",
   );
   const runner = newRunner();
-  runner.installClaude("pretend"); // without one, the steps say to install it first
+  await runner.connectClaude(); // without one, the steps say to install it first
   await connectComputer(bo, runner);
   await createAgent(bo, "Claude");
   const approve = main(bo).getByText("workngn-runner-beta allow APP .");

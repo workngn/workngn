@@ -14,6 +14,7 @@ import {
 } from "./accept";
 import type { Agent } from "./agents";
 import type { RunComment } from "./comments";
+import type { Computer } from "./computers";
 import { Button, Card, CopyButton, Note, Question, SendButton } from "./design";
 import type { Live } from "./live";
 import { RunTalk, useTalk } from "./RunTalk";
@@ -40,6 +41,7 @@ type Props = {
   hasComments: boolean;
   name: string; // of the ticket, such as APP-12
   agents: Agent[];
+  computers: Computer[];
   accountId: string;
   api: Tickets;
   /** What the person should know before saying yes. */
@@ -117,6 +119,7 @@ export function RunDecision(props: Props) {
   ) : (
     <SendBack
       agent={agent}
+      computers={props.computers}
       run={run}
       ticketId={props.ticketId}
       name={props.name}

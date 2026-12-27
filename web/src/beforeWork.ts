@@ -6,7 +6,13 @@ import {
 } from "./computers";
 import type { StepState } from "./design";
 import type { Project } from "./projects";
-import { keyLine, programLines, type ReadinessLine, toolOn } from "./readiness";
+import {
+  keyLine,
+  notConnected,
+  programLines,
+  type ReadinessLine,
+  toolOn,
+} from "./readiness";
 import { appName, runnerName } from "./runnerName";
 
 export type StepBefore = {
@@ -74,7 +80,13 @@ export function beforeWork(
     tools,
     tool === "claude" && coding?.state === "found",
     tool,
+    runner,
   );
+  const onlyConnect =
+    programs.length === 1 &&
+    coding?.state === "ready" &&
+    notConnected(tools, tool) &&
+    tools?.git === "ready";
   const key = keyLine(coding?.key, runner);
   const steps: (Omit<StepBefore, "state"> & { done: boolean })[] = [
     {
@@ -97,7 +109,7 @@ export function beforeWork(
     },
     {
       kind: "programs",
-      name: `Install Git and ${toolNames[tool]}`,
+      name: `${onlyConnect ? "Connect" : "Install Git and"} ${toolNames[tool]}`,
       done: Boolean(connected) && programs.length === 0,
       lines: programs,
       page: "computers",

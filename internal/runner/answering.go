@@ -71,7 +71,7 @@ const readingRules = `You answer one question of a team in its chat.
 // answerer answers one question at a time.
 type answerer struct {
 	*Runner
-	pretend string // Claude Code
+	pretend string // plays Claude Code, unless this runner starts the real one
 	key     Key    // of this computer. It must never appear in an answer
 	copies  *copies.Copies
 	spent   *spending
@@ -97,7 +97,7 @@ func (r *answerer) answer(ctx context.Context, ask asking) (got chatAnswer, err 
 	if err != nil {
 		return got, err
 	}
-	if chosen == nil || !chosen.Answers {
+	if chosen == nil || !chosen.Answers || r.real && !triedAnswers {
 		return got, noAnswer{"off", errAnswersOff}
 	}
 	if err := r.mayUse(api.ToolClaude); err != nil {
@@ -167,8 +167,12 @@ func (r *answerer) answer(ctx context.Context, ask asking) (got chatAnswer, err 
 	if err != nil {
 		return got, noAnswer{"no-start", err}
 	}
+	program, err := r.programFor(ctx, coding, r.pretend)
+	if err != nil {
+		return got, noAnswer{"no-start", err}
+	}
 	run, err := tool.Start(coding, tool.Job{
-		Program: r.pretend, Helper: []string{self, HelperCommand}, Run: ask.ID, Session: newUUID(), OnlyReads: true,
+		Program: program, Helper: []string{self, HelperCommand}, Run: ask.ID, Session: newUUID(), OnlyReads: true,
 		Folder: own, Copy: made.Folder, Temp: made.Temp, Closed: r.closedFor(made.Closed),
 		Instructions: instructions, Task: task, Time: answerTime, Budget: answerCost, APIKey: key, Secrets: []string{r.key.reveal()},
 	})

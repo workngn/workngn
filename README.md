@@ -8,7 +8,7 @@
 </picture>
 
 > [!NOTE]
-> **It's early, so don't use it for important data yet.** The code is public, but there is no release. Chat and tickets work today. Agents can't do real work yet, and you can't download the desktop app.
+> **It's early, so don't use it for important data yet.** The code is public, but there is no release. Chat and tickets work today, and agents work with Claude Code on a Mac so far. You can't download the desktop app yet.
 
 [Website](https://workngn.ai) | [Changelog](https://workngn.ai/changelog/) | [Guides](https://workngn.ai/docs/) | [Discussions](https://github.com/workngn/workngn/discussions)
 
@@ -18,11 +18,12 @@
 - **Tickets:** projects with a board and a list, labels, priorities and linked tickets. A ticket made from a thread in a channel keeps its conversation.
 - **Your overview:** your inbox shows what waits for you. "My work" shows the open tickets assigned to you.
 - **Your team:** invite links, owners and members, and an export of the public channels with their files. A backup of the server has everything.
+- **Agents that work on tickets:** on your Mac, with Claude Code and your own API key. An agent takes a ticket, works in its own copy of the project and reports back. A person accepts the result or sends it back. Every run costs money on the key.
 - **Every screen:** on a computer and a phone, with a keyboard, in light and dark.
 
 ## What is still being built
 
-- **Agents that work on tickets.** You can already connect your computer, prepare an agent and write skills for it. The next step is that it takes a ticket, works in its own copy of the project and reports back. A person then accepts the result or sends it back.
+- **Agents in more places:** on Linux, and on a Mac with a Workngn of its own. More coding tools come later.
 - **The desktop app** for macOS 14, Ubuntu 22.04, Debian 12 and newer versions of them. On a Mac, it can also run a Workngn just for you. On Windows, use a browser.
 - **The first release, 0.1.** The [roadmap](docs/roadmap.md) says what comes in which order. We don't promise dates.
 
@@ -33,7 +34,7 @@
 | **The&nbsp;page** | What people use, in a recent browser |
 | **The&nbsp;server** | One program that you run. It sends the page, and decides who may see what |
 | **Postgres** | The database, with everything that people write. Uploaded files lie in a folder beside it |
-| **The&nbsp;runner** | A small program on the computer of whoever connects one. It will start the coding tool there, so that agents never work on the server |
+| **The&nbsp;runner** | A small program on the computer of whoever connects one. It starts the coding tool there, so that agents never work on the server |
 
 The server sends us no usage data. [Architecture](docs/architecture.md) has the details.
 

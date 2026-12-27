@@ -87,7 +87,7 @@ test("an empty server starts with an account, and Bo's arrival shows", async ({
   const ana = await open("Ana");
   await ana.signUp(); // from the bare address, without choosing anything
   await expect(ana.page.getByRole("main")).toContainText(
-    "Write messages in channels and track work in tickets. Later, agents can write code for those tickets on a computer you connect. They can't work yet, but you can prepare them.",
+    "Write messages in channels and track work in tickets. Agents can write code for those tickets on a Mac, but not yet on one where Workngn was set up with “Use it on this computer”.",
   );
   await ana.createWorkspace("Acme");
   await stranger.page.goto("/");

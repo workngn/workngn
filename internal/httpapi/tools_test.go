@@ -249,7 +249,8 @@ func TestAnAgentWithOpenCode(t *testing.T) {
 	laptop.expect("POST", "/api/v1/runner/claims", claim(2, `"claude","opencode"`), 200, `"tool":"opencode"`)
 }
 
-// What isn't connected can't be chosen, although it's ready. An older runner doesn't say it, and nothing changes there.
+// What isn't connected can't be chosen, although it's ready. Only Claude Code can, so that people can prepare an agent
+// before they say yes on the computer. An older runner doesn't say it, and nothing changes there.
 func TestOnlyConnectedToolsCanBeChosen(t *testing.T) {
 	t.Parallel()
 	ana, bo, acme, _ := twoInAcmeWith(t, time.Minute)
@@ -263,12 +264,12 @@ func TestOnlyConnectedToolsCanBeChosen(t *testing.T) {
 	const yes, no, refused = `,"connected":true`, `,"connected":false`, "isn't connected on this computer"
 	bos.expect("PUT", runnerTools, coding(tool("claude", no)+","+tool("codex", no)), 204, "")
 	bo.expect("POST", acme+"/agents", agent("Rex", "codex"), 400, refused)
-	bo.expect("POST", acme+"/agents", agent("Rex", "claude"), 400, refused)
+	bo.expect("POST", acme+"/agents", agent("Rex", "claude"), 201, `"tool":"claude"`)
+	bo.expect("PATCH", acme+"/agents/"+unknownID, `{"tool":{"from":"claude","to":"codex"}}`, 400, refused)
 	ana.expect("GET", acme+"/computers", "", 200, `"connected":false`)
 
 	bos.expect("PUT", runnerTools, coding(tool("claude", no)+","+tool("codex", yes)), 204, "")
-	bo.expect("POST", acme+"/agents", agent("Rex", "codex"), 201, `"tool":"codex"`)
-	bo.expect("PATCH", acme+"/agents/"+unknownID, `{"tool":{"from":"codex","to":"claude"}}`, 400, refused)
+	bo.expect("PATCH", acme+"/agents/"+unknownID, `{"tool":{"from":"claude","to":"codex"}}`, 200, `"tool":"codex"`)
 	bos.expect("PUT", runnerTools, coding(tool("claude", yes)+","+tool("codex", no)), 204, "")
 	bo.expect("PATCH", acme+"/agents/"+unknownID, `{"name":{"from":"Rex","to":"Max"}}`, 200, `"tool":"codex"`) // it keeps what it has
 	bos.expect("PUT", runnerTools, coding(tool("claude", "")+","+tool("codex", "")), 204, "")

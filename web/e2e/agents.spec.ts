@@ -6,7 +6,6 @@ import {
   lines,
   link,
   main,
-  notYet,
   openAgents,
   warning,
 } from "./agentPages";
@@ -24,7 +23,6 @@ test("Bo prepares an agent, and Ana sees its state change", async ({
   await openAgents(ana);
   await expect(ana.heading("No agents yet")).toBeVisible();
   await openAgents(bo);
-  await expect(main(bo)).toContainText(notYet);
 
   // An agent needs a computer first.
   await expect(main(bo)).toContainText("Connect your computer first");
@@ -34,7 +32,6 @@ test("Bo prepares an agent, and Ana sees its state change", async ({
   await openAgents(bo);
   await link(bo, "Create an agent").click();
   await expect(bo.heading("Create an agent")).toBeFocused();
-  await expect(main(bo)).toContainText(notYet);
   await expect(bo.page.getByLabel("Computer")).not.toHaveValue(""); // his only one
   const instructions = bo.page.getByLabel("Instructions");
   await expect(instructions).toHaveAccessibleDescription(warning);

@@ -75,6 +75,7 @@ test("Bo answers while Ana's computer is offline and Ana sees who answered", asy
   const { ana, bo } = await startTeam(open);
   const laptop = newRunner();
   laptop.letAgentAsk();
+  await laptop.connectClaude();
   await connectComputer(ana, laptop);
   await createAgent(ana, "Claude");
   await ana.page.getByLabel("Share with").selectOption("Bo");

@@ -43,7 +43,7 @@ type Step =
 const start = (): Step => ({ name: insideApp() ? "start" : "code" });
 
 const notice =
-  "Connect only your own computer. Agents will work on it later. The logs of their runs are sent to this server, and can include source code.";
+  "Connect only your own computer. Agents can work on it if it's a Mac without a Workngn of its own. The logs of their runs are sent to this server, and can include source code.";
 
 /** Lets the app show its code, and enters that code for the person who is signed in. */
 async function connectHere(api: Computers) {

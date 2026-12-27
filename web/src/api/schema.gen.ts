@@ -2090,7 +2090,7 @@ export interface paths {
         /** Every agent of the workspace, also the archived ones, sorted by name */
         get: operations["listAgents"];
         put?: never;
-        /** Create an agent on one of your own computers. It can't work yet */
+        /** Create an agent on one of your own computers */
         post: operations["createAgent"];
         delete?: never;
         options?: never;

@@ -2,7 +2,7 @@
 
 This document says exactly how the product should behave. [Architecture](architecture.md) says how the code does it, and the [roadmap](roadmap.md) says when. If they disagree about behaviour, this document wins.
 
-**Not everything here works yet.** The [README](../README.md#what-works-today) and the [website](https://workngn.ai/features/) say what does. Above all, agents can't work with a real coding tool yet.
+**Not everything here works yet.** The [README](../README.md#what-works-today) and the [website](https://workngn.ai/features/) say what does. Agents work with Claude Code on a Mac so far.
 
 - Sections 1 to 11 are the plan for the first version. The [notes of a version](releases/README.md) say what it lacks and which bugs we know. Section 12 lists what comes later.
 - IDs such as F3.4 match the roadmap.
@@ -431,9 +431,9 @@ AI is used in two separate ways:
 The two never share keys. The key for a coding tool stays on the computer and goes only to its AI company. Everything outside these two uses works with no AI connected.
 
 **Coding tools (F6.1, F6.2, F6.3, F6.4)**
-- **No release starts a coding tool yet.** Claude Code comes first, and it's the only one in 0.1. More coding tools come later.
+- **Version 0.1 starts only Claude Code,** and only on a Mac that has no Workngn of its own. More coding tools come later.
 - Each computer shows which tools it found. Once a version can start one, it also shows the tool's version, and whether it is ready, has no key yet or is too old.
-- With Claude Code, an agent works on a ticket, shows a log, asks questions, can be stopped, goes on after a review and hands over a result. It can use skills, the workspace's tools and connected tools.
+- With Claude Code, an agent works on a ticket, shows a log, asks questions, can be stopped, goes on after a review and hands over a result. It can use skills. The workspace's tools and connected tools aren't switched on in 0.1.
 - For Claude Code, being signed in on the computer isn't enough. It needs an API key.
 - Once there are more, an agent's coding tool can be changed. Its next run then starts a new session with the ticket's history, not the old tool's memory.
 

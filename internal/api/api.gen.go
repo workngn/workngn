@@ -6162,7 +6162,7 @@ type ServerInterface interface {
 	// ListAgents Every agent of the workspace, also the archived ones, sorted by name
 	// (GET /api/v1/workspaces/{workspaceId}/agents)
 	ListAgents(w http.ResponseWriter, r *http.Request, workspaceId string)
-	// CreateAgent Create an agent on one of your own computers. It can't work yet
+	// CreateAgent Create an agent on one of your own computers
 	// (POST /api/v1/workspaces/{workspaceId}/agents)
 	CreateAgent(w http.ResponseWriter, r *http.Request, workspaceId string)
 	// ChangeAgent Change your agent, or move it to another of your computers. What you leave out stays

@@ -157,7 +157,7 @@ To connect a computer from the browser, you need `workngn-runner` on it. On "Con
 go build -o bin/workngn-runner ./cmd/runner
 ```
 
-Use the full path to `bin/workngn-runner` in place of `workngn-runner`. This build can connect your computer but can't start a real coding tool.
+Use the full path to `bin/workngn-runner` in place of `workngn-runner`. This build can connect your computer but never starts a real coding tool.
 
 ## Settings
 

@@ -116,7 +116,7 @@ test("the same with Kimi, which says plainly what happens with what it reads", a
   await wholeTicket(ana, laptop, "Coding tool: Kimi. Model: kimi-k3", training);
 });
 
-/** Claude Code is connected from the start, so this asks only about the other tool. */
+/** This runner may start no Claude Code here, so it asks only about the other tool. */
 async function connectTool(laptop: Runner) {
   expect(await laptop.command("coding-tools", "connect")).toContain(
     "Connected: ",

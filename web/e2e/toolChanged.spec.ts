@@ -13,10 +13,13 @@ test("the computer shows a newer Claude Code after a check", async ({
   await link(ana, "See all computers").click();
   await expect(ana.heading("Computers")).toBeVisible();
   const main = ana.page.getByRole("main");
-  await expect(main).toContainText("can't use Claude Code yet", {
-    timeout: 20_000,
-  });
-  runner.installClaude("pretend");
+  await expect(main).toContainText(
+    "can't use Claude Code on this computer yet",
+    {
+      timeout: 20_000,
+    },
+  );
+  await runner.connectClaude();
   await main.getByRole("button", { name: /^Check again/ }).click();
   await expect(main).toContainText(
     "Git and Claude Code 2.1.400 are installed.",

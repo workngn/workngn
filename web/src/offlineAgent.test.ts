@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, test } from "vitest";
 import type { Agent } from "./agents";
+import type { Computer, ToolOnComputer } from "./computers";
 import { localFormat } from "./localTime";
 import { offlineCard, offlineTicket, offlineWords } from "./offlineAgent";
 import { pausedWords } from "./questions";
@@ -43,6 +45,7 @@ test("the start question warns before a yes, even when the board only changes st
       createElement(TicketQuestion, {
         name: "PAY-1",
         agents: [one],
+        computers: [],
         asked: {
           ticketId: "t",
           prompt: { preview, agentId },
@@ -60,6 +63,45 @@ test("the start question warns before a yes, even when the board only changes st
   expect(show({ ...agent, computerId: "other" })).not.toContain(
     "offline since",
   );
+});
+
+test("the start question promises no tools that the real Claude Code doesn't get yet", () => {
+  const tools: Preview["text"]["tools"] = [
+    { toolId: "s", name: "Sentry", takenAway: false },
+  ];
+  const show = (key: ToolOnComputer["key"], more: Partial<Preview> = {}) => {
+    const claude = { tool: "claude", state: "ready", version: "2", key };
+    const found = { git: "ready", checkedAt: "2027-01-01", tools: [claude] };
+    return renderToStaticMarkup(
+      createElement(TicketQuestion, {
+        name: "PAY-1",
+        computers: [{ id: "c", name: "Laptop", tools: found } as Computer],
+        asked: {
+          ticketId: "t",
+          prompt: { preview: { ...preview, ...more } },
+          answer: () => {},
+        },
+      }),
+    );
+  };
+  const start = { ...preview.start, workspace: true };
+  const text = { ...preview.text, tools };
+  const not =
+    "On Laptop, Claude can&#x27;t search the workspace, create tickets or use connected tools yet.";
+  for (const more of [{ start }, { text }, { start, text }]) {
+    const real = show("there", more);
+    expect(real).toContain(not);
+    expect(real).not.toContain("public channels");
+    expect(real).not.toContain("Sentry");
+  }
+  expect(show("there")).not.toContain(not);
+  const pretend = show("unsupported", { start, text });
+  expect(pretend).toContain("all public channels");
+  expect(pretend).toContain("the connected tool Sentry");
+  expect(pretend).not.toContain(not);
+  // Whoever opens the tools for the real one also changes reach in runWords.ts.
+  const runner = new URL("../../internal/runner/real.go", import.meta.url);
+  expect(readFileSync(runner, "utf8")).toMatch(/triedWorkspace\s*= false/);
 });
 
 test("a timed out approval cannot promise to resume while the computer is offline", () => {

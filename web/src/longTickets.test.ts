@@ -60,6 +60,8 @@ test("the board draws 50 cards per column and counts all matches", () => {
     base: "",
     projects: { ok: true, projects: [project] },
     channels: [],
+    computerApi: { list: async () => ({ computers: [] }) },
+    live: { subscribe: () => () => {} },
     forms: { read: () => ({ draft: { title: "" } }) },
   } as unknown as ComponentProps<typeof BoardPage>;
   const html = renderToStaticMarkup(

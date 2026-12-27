@@ -4,7 +4,7 @@ import { type Computer, toolNames } from "./computers";
 import type { Message } from "./messages";
 import { nameInList } from "./people";
 import { pausedWords } from "./questions";
-import { mustWait } from "./readiness";
+import { mustWait, toolOn } from "./readiness";
 import { appName, runnerName } from "./runnerName";
 import { sentWhen } from "./sentWhen";
 import { showHidden } from "./showHidden";
@@ -118,6 +118,30 @@ export function toolWords({ tools }: AgentText): string {
       `${names(broken)} ${broken.length === 1 ? "doesn't" : "don't"} work until an owner of the workspace puts ${broken.length === 1 ? "it" : "them"} right under Connected tools. The agent works without ${broken.length === 1 ? "it" : "them"}.`,
     );
   return words.join(" ");
+}
+
+/**
+ * What it can use besides the ticket, and its text without what it doesn't get. The real Claude Code gets no tools for
+ * the workspace and no connected ones yet, see triedWorkspace in the runner's real.go. Only a runner that starts the
+ * real one has a place for its key, so the pretend one says "unsupported".
+ */
+export function reach(
+  preview: Preview,
+  computers: Computer[],
+): { words: string[]; text: AgentText } {
+  const { start, text, agentName, computerName } = preview;
+  const computer = computers.find((one) => one.id === start.computerId);
+  const key =
+    (start.tool ?? "claude") === "claude" &&
+    toolOn(computer?.tools, "claude")?.key;
+  if (!key || key === "unsupported")
+    return {
+      words: [workspaceWords(preview), toolWords(text)].filter(Boolean),
+      text,
+    };
+  const { tools, ...rest } = text;
+  const not = `On ${computerName}, ${agentName} can't search the workspace, create tickets or use connected tools yet.`;
+  return { words: start.workspace || tools ? [not] : [], text: rest };
 }
 
 /** What a linked ticket is to the agent's one. */

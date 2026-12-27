@@ -4,17 +4,19 @@ import { AgentTextView } from "./AgentText";
 import type { Agent } from "./agents";
 import { count } from "./changes";
 import { type Offered, offeredComments, placeWords } from "./comments";
+import type { Computer } from "./computers";
 import { Disclosure, Note, Question, SendButton } from "./design";
 import { RunModel } from "./ModelFields";
 import type { Choice } from "./models";
 import { beforeStart } from "./offlineAgent";
-import { goOnWords, toolWords, workspaceWords } from "./runWords";
+import { goOnWords, reach } from "./runWords";
 import { showHidden } from "./showHidden";
 import type { Preview, Run, Tickets } from "./tickets";
 
 type Props = {
   run: Run;
   agent?: Agent;
+  computers: Computer[];
   ticketId: string;
   name: string; // of the ticket, such as APP-12
   api: Tickets;
@@ -120,6 +122,7 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
   }
   const current = preview ?? first;
   const away = beforeStart(current, props.agent ? [props.agent] : []);
+  const can = reach(current, props.computers);
   const words = [away, goOnWords(current, name, run.work?.branch)]
     .filter(Boolean)
     .join(" ");
@@ -155,10 +158,11 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
         )
       }
       detail={
-        (current.start.workspace || current.text.tools || problem) && (
+        (can.words.length > 0 || problem) && (
           <>
-            {current.start.workspace && <p>{workspaceWords(current)}</p>}
-            {current.text.tools && <p>{toolWords(current.text)}</p>}
+            {can.words.map((one) => (
+              <p key={one}>{one}</p>
+            ))}
             {problem && <Note kind="problem">{problem}</Note>}
           </>
         )
@@ -173,11 +177,7 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
           />
           {preview && (
             <Disclosure name="See the text">
-              <AgentTextView
-                text={preview.text}
-                tool={preview.start.tool}
-                asked
-              />
+              <AgentTextView text={can.text} tool={preview.start.tool} asked />
             </Disclosure>
           )}
         </>

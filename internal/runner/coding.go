@@ -47,15 +47,15 @@ func (r *Runner) besideOwn() bool {
 }
 
 // besideOwnToo says whether we have an area for a tool, which keeps it away from a Workngn on this same computer.
-func besideOwnToo(name api.CodingTool) bool {
-	return name == api.ToolClaude || name == api.ToolOpenCode || name == api.ToolKimi
+func (r *Runner) besideOwnToo(name api.CodingTool) bool {
+	return name == api.ToolClaude && (triedBeside || !r.real) || name == api.ToolOpenCode || name == api.ToolKimi
 }
 
 // startsHere are the coding tools that can start on this computer now. A Workngn can come and go meanwhile.
 func (r *Runner) startsHere() []api.CodingTool {
 	all := r.codingTools()
 	if r.besideOwn() {
-		all = slices.DeleteFunc(all, func(one api.CodingTool) bool { return !besideOwnToo(one) })
+		all = slices.DeleteFunc(all, func(one api.CodingTool) bool { return !r.besideOwnToo(one) })
 	}
 	return all
 }
@@ -111,10 +111,10 @@ const madeUpKey = "pretend-key-that-opens-nothing"
 // noKey is why a run with Claude Code has no key.
 type noKey struct{ error }
 
-// keyForClaude returns the key for a run in our area. A program for tests, which can't reach the company, takes one that
+// keyForClaude returns the key for a run. A program for tests, which can't reach the company, takes one that
 // opens nothing.
 func (r *Runner) keyForClaude(ctx context.Context) (string, error) {
-	if r.keys == nil && !tool.IsReal() {
+	if r.keys == nil && !r.real {
 		r.usedKeys.add(madeUpKey)
 		return madeUpKey, nil
 	}
@@ -151,7 +151,7 @@ func (r *Runner) keyFor(ctx context.Context, coding tool.Tool) (func() string, e
 			return nil, err
 		}
 	case claude.Tool:
-		if !r.besideOwn() { // it signs in by itself
+		if !r.real && !r.besideOwn() { // the pretend one needs it only in our area
 			return nil, nil
 		}
 		var err error

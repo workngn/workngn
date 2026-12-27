@@ -131,6 +131,7 @@ func TestFirstTicket(t *testing.T) {
 			computer, err := w.runner.connectedComputer()
 			must(err)
 			must(w.runner.addFolder(t.Context(), *computer, approval{ID: newApprovalID(), ProjectID: appID, Project: "App", Prefix: "APP", Folder: place}))
+			w.connects(api.ToolClaude)
 			root := project
 			switch test.name {
 			case "plain":

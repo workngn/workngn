@@ -30,6 +30,7 @@ async function startClaude(
   await connectComputer(person, laptop);
   await createAgent(person, "Claude");
   await startProject(person);
+  await laptop.connectClaude();
   await laptop.command("allow", "PAY", laptop.newProject("checkout"));
   await prepare();
   await title(person).fill("Paying fails");
@@ -927,6 +928,7 @@ test("Bo reads in the channel's thread what Claude asks, and what Ana answered",
 }) => {
   const { ana, bo } = await startTeam(open);
   const laptop = newRunner();
+  await laptop.connectClaude();
   await connectComputer(ana, laptop);
   await createAgent(ana, "Claude");
   await startProject(ana);

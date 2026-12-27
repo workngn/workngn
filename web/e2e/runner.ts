@@ -173,6 +173,13 @@ export function createRunner({
       rmSync(`${programs}/claude`, { force: true });
       symlinkSync(path, `${programs}/claude`);
     },
+    /** The pretend one, with the owner's yes to it. Without that, no agent starts. */
+    async connectClaude() {
+      this.installClaude("pretend");
+      expect(await this.command("coding-tools", "connect", "claude")).toContain(
+        "Connected: Claude Code.",
+      );
+    },
     /** Makes a Git project with one commit in the person's home folder, and returns its path. */
     newProject(name: string, rules?: string, largeReview = false) {
       const path = `${env.HOME}/${name}`;

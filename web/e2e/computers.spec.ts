@@ -168,11 +168,14 @@ test("the page says what a computer needs for agents, and Bo lets it look again"
   await runner.answer("yes");
   await link(bo, "See all computers").click();
   // The computer answers only after it has tried each program, and a busy one is slow at that.
-  await expect(listOf(ana)).toContainText("can't use Claude Code yet", {
-    timeout: 20_000,
-  });
+  await expect(listOf(ana)).toContainText(
+    "can't use Claude Code on this computer yet",
+    {
+      timeout: 20_000,
+    },
+  );
   await expect(listOf(ana)).toContainText("We found Codex.");
-  await expect(listOf(ana)).toContainText("only use Claude Code so far");
+  await expect(listOf(ana)).toContainText("No coding tool is connected");
   await expect(listOf(ana)).toContainText(/Checked \d?\d:\d\d/);
   await expect(listOf(ana)).not.toContainText("installed");
   await expect(listOf(ana).getByRole("link")).toHaveCount(0);
@@ -184,6 +187,11 @@ test("the page says what a computer needs for agents, and Bo lets it look again"
   await listOf(bo).getByRole("button", again).click();
   await expect(listOf(bo).locator(".w-late")).toHaveCount(0); // the button has its answer
   await expect(listOf(bo).getByRole("status")).toHaveText("Checking…");
+  await expect(listOf(bo)).toContainText("Claude Code isn't connected.", {
+    timeout: 20_000,
+  });
+  await expect(listOf(bo).getByRole("status")).toHaveText(/^Checked/);
+  await runner.connectClaude(); // the page hears it without a click
   const good = "Git and Claude Code 2.1.400 are installed.";
   await expect(listOf(bo)).toContainText(good, { timeout: 20_000 });
   await expect(listOf(bo).getByRole("status")).toHaveText(/^Checked/);

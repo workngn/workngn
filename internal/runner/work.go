@@ -130,7 +130,7 @@ func (r *Runner) spending() *spending {
 // It stops them when ctx ends.
 func (r *Runner) startWork(ctx context.Context, server server) (wait func()) {
 	pretend := tool.Pretend()
-	if pretend == "" {
+	if pretend == "" && !r.real {
 		r.say("This version can't start Claude Code yet, so agents can't work on this computer.\n")
 		return func() {}
 	}
@@ -671,8 +671,9 @@ func cleanUp(home string) error {
 // noFolder says why the approved folder can't be used.
 type noFolder struct{ error }
 
-// beginner starts the pretend coding tool in a copy of the project, but like the real one only if the
-// project's folder is approved and still the same. It returns before the copy is there, see preparing.
+// beginner starts the coding tool in a copy of the project, but only if the project's folder is approved and still the
+// same. pretend is the program that plays it, unless this runner starts the real one. It returns before the copy is
+// there, see preparing.
 func (r *Runner) beginner(pretend string, from server, desk desk) func(ctx context.Context, home string, run api.RunForRunner, log *journal) (agent, error) {
 	return r.beginWith(pretend, from, desk, tool.Start)
 }
@@ -695,6 +696,10 @@ func (r *Runner) beginWith(pretend string, from server, desk desk, start func(to
 			return nil, err
 		}
 		key, err := r.keyFor(ctx, coding)
+		if err != nil {
+			return nil, err
+		}
+		program, err := r.programFor(ctx, coding, pretend)
 		if err != nil {
 			return nil, err
 		}
@@ -776,6 +781,7 @@ func (r *Runner) beginWith(pretend string, from server, desk desk, start func(to
 			}()
 			if usesTools(run, may) && !coding.Can().Workspace {
 				tell(tool.Event{Kind: tool.Note, Text: coding.Name().Title() + " can't use connected tools yet, so the agent works without them."})
+				run.Text.Tools = nil
 			} else if usesTools(run, may) {
 				if others, err = openTools(ctx, from, run, hider, mine, tell); err != nil {
 					desk.leave(copy, run)
@@ -787,6 +793,9 @@ func (r *Runner) beginWith(pretend string, from server, desk desk, start func(to
 					desk.leave(copy, run)
 					return nil, err
 				}
+			}
+			if !coding.Can().Workspace {
+				run.Workspace = nil // otherwise its rules would name tools that it hasn't got
 			}
 			instructions, task, err := forAgent(run, remembers, word, may, given, own)
 			if err == nil {
@@ -809,7 +818,7 @@ func (r *Runner) beginWith(pretend string, from server, desk desk, start func(to
 			var ours *tool.Server
 			done := func() {}
 			var ask workspace.Ask
-			if usesWorkspace(run, may) && coding.Can().Workspace {
+			if usesWorkspace(run, may) {
 				ask = from.lookUp(run)
 			}
 			if ask != nil || others.Any() {
@@ -824,7 +833,7 @@ func (r *Runner) beginWith(pretend string, from server, desk desk, start func(to
 				}
 			}
 			started, err := start(coding, tool.Job{
-				Program: pretend, Helper: []string{self, HelperCommand}, Run: localName(run),
+				Program: program, Helper: []string{self, HelperCommand}, Run: localName(run),
 				Session: number, GoesOn: remembers, SessionOf: coding.Name(), Spent: earlier.Spent, Used: earlier.Used, APIKey: key,
 				Folder: filepath.Join(home, "own"), Copy: copy.Folder, Temp: copy.Temp, Skills: skills,
 				Commands: commands, Once: may.Once, Read: chosen.Read, Websites: chosen.Websites,

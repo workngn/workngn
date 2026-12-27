@@ -380,6 +380,7 @@ for (const row of rows) {
                   newest: !earlier,
                   latest: !earlier,
                   hasComments: true,
+                  computers: [],
                   next: undefined,
                   know: [],
                   onChange: vi.fn(),
