@@ -5,6 +5,9 @@ use tauri::AppHandle;
 
 /// The first line of the icon's menu.
 pub fn line(shown: &Shown) -> String {
+    if shown.preparing {
+        return format!("Preparing the project for {}", shown.work.join(", "));
+    }
     if !shown.work.is_empty() {
         return working(&shown.work);
     }
@@ -470,6 +473,7 @@ mod tests {
 
     #[test]
     fn says_what_this_computer_does() {
+        assert_eq!(line(&Shown { preparing: true, work: vec!["APP-1".into()], ..Default::default() }), "Preparing the project for APP-1");
         let with = |state, work: &[&str]| line(&Shown { state, work: work.iter().map(|t| t.to_string()).collect(), ..Default::default() });
         assert_eq!(with("online", &[]), "This computer is online");
         assert_eq!(with("none", &[]), "This computer isn't connected");

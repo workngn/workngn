@@ -37,6 +37,7 @@ pub struct Message {
     pub people: Vec<String>,
     pub list: Vec<Message>,
     pub tickets: Vec<String>,
+    pub preparing: bool,
     pub git: String,
     pub git_version: String,
     pub claude: String,
@@ -126,8 +127,11 @@ pub struct Shown {
     pub email: String,
     pub name: String,
     pub text: String,
-    /// The tickets that agents work on right now on this computer, or "a question in a channel".
+    /// Includes preparation so quitting and updating still wait for the run.
     pub work: Vec<String>,
+    pub preparing: bool,
+    /// The latest failed command stays in this window after the run ends.
+    pub preparation_failure: String,
 }
 
 /// What the page gets. It enters the code for the person who is signed in.
@@ -359,7 +363,7 @@ fn stay(app: &AppHandle, mut before: Option<End>) {
             return;
         }
         if !app.state::<Computer>().shown().work.is_empty() {
-            set(app, |s| s.work.clear()); // no runner, no agent
+            set(app, |s| (s.work, s.preparing) = (Vec::new(), false)); // no runner, no agent
         }
         if still_ends(&end, begin.elapsed()) {
             set(app, |s| (s.state, s.text) = ("offline", "The last agent's work is still being saved, or the runner is open in a terminal. The app keeps trying.".into()));
@@ -445,7 +449,13 @@ fn hear(app: &AppHandle, message: Message, connecting: Option<(&Url, &Waiting)>)
         ("online", _) => set(app, |s| (s.state, s.text) = ("online", String::new())),
         ("offline", _) => set(app, |s| (s.state, s.text) = ("offline", plain(&message.text))),
         // Always the whole list. Without a connection, an agent goes on for a while.
-        ("work", _) => set(app, |s| s.work = message.tickets.iter().take(20).map(|ticket| cut(ticket, 40)).collect()),
+        ("work", _) => set(app, |s| {
+            s.work = message.tickets.iter().take(20).map(|ticket| cut(ticket, 40)).collect();
+            s.preparing = message.preparing && !s.work.is_empty();
+        }),
+        ("prepareFailed", _) => set(app, |s| {
+            s.preparation_failure = message.text.lines().take(20).map(|line| cut(line, 4100)).collect::<Vec<_>>().join("\n");
+        }),
         ("code", Some((_, waiting))) => {
             let code = Code { code: plain(&message.code), seconds_left: message.seconds_left };
             app.state::<Computer>().with(|i| i.code = Some((code.clone(), Instant::now())));
