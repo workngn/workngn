@@ -80,12 +80,16 @@ export async function codeFromApp(): Promise<
   return { ok: false, message };
 }
 
-/** Shows a notification of the computer. A click on it opens the page in the app. */
+/**
+ * Shows a notification of the computer. A click on it opens the page in the app. The answer says whether the app left
+ * it out because there were too many in this minute. If they're turned off on this computer, the inbox has it anyway.
+ */
 export async function showInApp({ title, text, page }: Notice) {
   try {
     await app()?.invoke("notify", { title, text, page });
-  } catch {
-    // Turned off on this computer, or too many in a minute. The inbox has it anyway.
+    return false;
+  } catch (reason) {
+    return reason === "Too many notifications. Wait a minute."; // the same words as in desktop/src/shell.rs
   }
 }
 
