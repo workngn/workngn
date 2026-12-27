@@ -95,10 +95,13 @@ const harmless = [
   "internal/mail",
   "internal/mailtest",
   "internal/models",
+  "internal/moving/chat",
+  "internal/moving/tables",
   "internal/names",
   "internal/page",
   "internal/places",
   "internal/porttest",
+  "internal/readable",
   "scripts/pack",
   "web",
 ];
