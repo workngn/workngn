@@ -233,6 +233,7 @@ function Group(
               assignee={
                 other.assignee && {
                   name: assigneeWords(other),
+                  agent: other.assignee.kind === "agent",
                   sign:
                     other.assignee.kind === "agent" ? (
                       <AgentSign name={other.assignee.name} small />

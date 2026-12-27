@@ -654,7 +654,7 @@ function Row(props: Props & { found: Found; search: Search }) {
     <InboxRow
       sign={
         answer || message.byAgent ? (
-          <AgentSign name={name} />
+          <AgentSign name={name} hiddenWord />
         ) : (
           <PersonSign name={name} />
         )

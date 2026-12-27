@@ -589,7 +589,7 @@ function Cards(props: CardsProps) {
               assignee && (
                 <>
                   {assignee.kind === "agent" ? (
-                    <AgentSign name={assignee.name} small />
+                    <AgentSign name={assignee.name} small hiddenWord />
                   ) : (
                     <PersonSign name={assignee.name} small />
                   )}

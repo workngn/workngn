@@ -437,7 +437,11 @@ export function ProjectTickets(props: InProject & { create?: Creation }) {
                         {ticket.assignee && (
                           <span className="ticket-assignee">
                             {ticket.assignee.kind === "agent" ? (
-                              <AgentSign name={ticket.assignee.name} small />
+                              <AgentSign
+                                name={ticket.assignee.name}
+                                small
+                                hiddenWord
+                              />
                             ) : (
                               <PersonSign name={ticket.assignee.name} small />
                             )}
