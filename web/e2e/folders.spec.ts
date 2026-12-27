@@ -64,16 +64,24 @@ test("Bo approves a folder on his computer, and removes it on the page", async (
   await bo.button("Remove approval").click();
   await expect(main(bo)).toContainText("No new work starts in web-app.");
   await expect(bo.heading("Approved folders")).toBeFocused();
+  const notice = main(bo)
+    .locator('[aria-live="polite"]')
+    .getByText("No new work starts in web-app.", { exact: true });
+  await expect(notice).toHaveCount(1);
   await runner.shows("The folder for APP was removed on the page");
   await expect(main(ana)).toContainText(ask);
   expect(await runner.command("folders")).toContain("No folder is allowed");
+  await expect(notice).toBeVisible();
 
   // While the computer is offline, the page says that it still has to hear it.
   await runner.command("allow", "APP", folder);
+  await expect(remove).toBeVisible();
+  await expect(main(bo)).not.toContainText("No new work starts in web-app.");
   await runner.close();
   await bo.button("Remove the folder for APP").click();
   await bo.button("Remove approval").click();
   await expect(main(ana)).toContainText("The computer confirms it");
+  await expect(notice).toBeVisible();
   await runner.run();
   await expect(main(ana)).toContainText(ask);
 });
