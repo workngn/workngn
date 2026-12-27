@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import { sentHere, useChosen } from "./AIKinds";
+import { sentHere } from "./AIKinds";
 import type { AI, AllowedAnswer } from "./ai";
 import { Button, Buttons, Card, SendButton } from "./design";
 import type { Live } from "./live";
 import { useAnswer } from "./useAnswer";
+import { useChosen } from "./useChosen";
 
 const isProblem = (result: { ok: boolean }) => !result.ok;
 
