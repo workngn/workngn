@@ -213,6 +213,9 @@ export function AgentsPage(props: AgentProps) {
       <title>{`Agents of ${workspace.name} – Workngn`}</title>
       <div className="w-page-head">
         <h1>Agents</h1>
+        {workspace.role === "member" && (
+          <Link to={`${base}/ai`}>Your use of agents</Link>
+        )}
         {active && create}
       </div>
       {!result && <Loading />}
