@@ -239,7 +239,9 @@ export function createOutbox(
 
   function draftAt(place: Place): Draft | undefined {
     const draft = drafts.get(keyOf(place));
-    const files = (uploads?.waiting(place) ?? []).map(({ name }) => name);
+    const files = (uploads?.waiting(place) ?? []).map(
+      ({ name, saved }) => saved?.name ?? name,
+    );
     if (!draft && files.length === 0) return undefined;
     const { place: _, ...rest } = draft ?? {
       place,

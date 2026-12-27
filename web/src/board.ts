@@ -38,9 +38,13 @@ export function hiddenByFilter(
 
 export type MoveResult =
   | Pick<Ticket, "version" | "status" | "place">
-  | { message: string; version: number };
+  | { message: string; version: number; decision?: true };
 export function moveNotice(saved: MoveResult, now: Ticket) {
-  if ("message" in saved) return saved.message || undefined;
+  if ("message" in saved) {
+    if (saved.decision && now.version > saved.version)
+      return `This ticket is now in ${statusWords[now.status]}.`;
+    return saved.message || undefined;
+  }
   // An agent that begins its ticket goes on with the move. It doesn't replace it.
   if (
     saved.status === "todo" &&

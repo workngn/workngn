@@ -23,6 +23,7 @@ type Props = {
   /** Says when the question opens and closes. */
   onOpen?: (open: boolean) => void;
   onDone: () => void;
+  onCheck: () => void;
 };
 
 /**
@@ -111,6 +112,7 @@ function Asked(props: Props & { first: Preview; onClose: () => void }) {
       status: "todo",
       start: { ...preview.start, ...choice },
     });
+    if (!result.ok && result.unreachable) props.onCheck();
     if (result.ok || !(result.needsYes || result.changed)) return result;
     setLeft([]);
     setChoice(undefined);

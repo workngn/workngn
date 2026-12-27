@@ -100,7 +100,6 @@ export function SkillImport(props: SkillProps) {
           hint="Such as https://github.com/owner/project/tree/main/skills/name. The project must be public."
           value={address}
           onChange={(event) => setAddress(event.target.value)}
-          maxLength={300}
           inputMode="url"
           autoCapitalize="none"
           autoComplete="off"

@@ -99,7 +99,7 @@ test("guide limits match the code and the words on the page", () => {
     { "design/files.tsx": "mostFiles = #;" },
   );
   check(filesGo, /UnsentLimit\s+= (\d+)/, {
-    chat: "Up to # files can wait",
+    chat: "Up to # unsent files can wait",
   });
   check(
     "web/src/outbox.ts",
@@ -126,7 +126,7 @@ test("guide limits match the code and the words on the page", () => {
     },
     {
       "InvitePage.tsx": "for # days.",
-      "InvitePeople.tsx": "A link works for # days",
+      "confirmationWords.ts": "A link works for up to # days",
     },
   );
   check(

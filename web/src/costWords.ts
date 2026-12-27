@@ -1,4 +1,5 @@
 import { cent } from "./money";
+import { serverNow } from "./runTime";
 import type { Run } from "./tickets";
 
 /** How long a run worked and what it cost, such as "after 12 min, about US$1.40". Nothing if it never worked. */
@@ -34,11 +35,13 @@ export function totalWords(runs: Run[]): string | undefined {
 
 /**
  * In milliseconds, without the time that the agent waited for an answer. What is still open counts until
- * now, by this computer's clock, which can be behind the server's.
+ * now, by the server's clock. If that isn't known, it's this computer's, which can be wrong.
  */
-const workedFor = (run: Run, now = new Date()) =>
-  (run.workedSeconds ?? 0) * 1000 +
-  Math.max(0, now.getTime() - new Date(run.workingSince ?? now).getTime());
+function workedFor(run: Run, now = new Date()) {
+  const end = serverNow(run) ?? now.getTime();
+  const since = run.workingSince ? Date.parse(run.workingSince) : end;
+  return (run.workedSeconds ?? 0) * 1000 + Math.max(0, end - since);
+}
 
 export function timeWords(milliseconds: number): string {
   const minutes = Math.floor(milliseconds / 60_000);

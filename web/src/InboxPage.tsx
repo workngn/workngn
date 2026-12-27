@@ -161,20 +161,23 @@ export function InboxPage(props: Props & Pick<Tickets, "myRuns">) {
     [live, reload, change, refresh],
   );
 
+  const inbox = (
+    <InboxList
+      runs={runs}
+      base={props.base}
+      channels={props.channels}
+      conversations={props.conversations}
+      view={mine ? view : undefined}
+      api={api}
+      onChange={(make) => change((old) => old && make(old))}
+      onUndone={reload}
+      keep={keep}
+    />
+  );
   return (
     <>
       {loadProblem("The runs that wait for you", mine, refresh)}
-      <InboxList
-        runs={runs}
-        base={props.base}
-        channels={props.channels}
-        conversations={props.conversations}
-        view={mine ? view : undefined}
-        api={api}
-        onChange={(make) => change((old) => old && make(old))}
-        onUndone={reload}
-        keep={keep}
-      />
+      {inbox}
     </>
   );
 }

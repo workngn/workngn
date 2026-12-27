@@ -33,13 +33,23 @@ test("retrying labels brings the choice back on the same ticket", async ({
   await expect(ana.heading("Check the receipt")).toBeVisible();
   const { page } = ana;
   const path = "**/projects/*/labels";
+  const suggestions = "**/tickets/*/suggestions";
   await page.route(path, (route) => route.abort());
+  await page.route(suggestions, (route) => route.abort());
   await page.reload();
   await expect(ana.heading("Check the receipt")).toBeVisible();
   await expect(page.getByText(/Labels can't be shown/)).toBeVisible();
+  const retryChanges = ana.button("Try again: Suggested changes");
+  await expect(retryChanges).toBeVisible();
   await page.unroute(path);
-  await ana.button("Try again").press("Enter");
+  await ana.button("Try again: Labels").press("Enter");
   await expect(ana.button("New label")).toBeVisible();
+  await expect(retryChanges).toBeVisible();
+  await page.unroute(suggestions);
+  await retryChanges.press("Enter");
+  await expect(page.getByText(/Suggested changes can't be shown/)).toHaveCount(
+    0,
+  );
 });
 
 test("the list after @ says when names are missing", async ({ open }) => {

@@ -73,6 +73,11 @@ func TestBackupSummary(t *testing.T) {
 			t.Errorf("missing %d: %s", missing, text)
 		}
 	}
+	var out bytes.Buffer
+	backupSummary(&out, backup.Report{Files: 1, Deleted: 2}, "uploads")
+	if text := out.String(); !strings.HasPrefix(text, "The backup is complete.") || !strings.Contains(text, "people deleted") || !strings.HasSuffix(text, ": 2.\n") {
+		t.Errorf("deleted meanwhile: %s", text)
+	}
 }
 
 func TestBackupHelp(t *testing.T) {

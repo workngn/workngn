@@ -1,8 +1,9 @@
 import { type Agent, usableAgents } from "./agents";
+import type { AnswerResult } from "./asking";
 import { nameInList } from "./people";
 import type { Run, Ticket, Work } from "./tickets";
 
-export type AcceptResult = { ok: true } | { ok: false; message: string };
+export type AcceptResult = AnswerResult;
 
 /** Whether the result of this run waits for someone's decision. The server checks it too. */
 export const waitsForDecision = (

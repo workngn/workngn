@@ -16,7 +16,7 @@ import (
 const (
 	toolLimit  = 90 * time.Second // the server waits for a tool itself, for about a minute
 	toolAnswer = 16 << 20         // bytes, for everything that a tool can do
-	mostTools  = 20               // in a workspace
+	mostTools  = 20               // programs on this computer
 )
 
 // usesTools says if this start gets connected tools.
@@ -38,10 +38,7 @@ func (s server) patient() server {
 func openTools(ctx context.Context, from server, run api.RunForRunner, hide *tool.Hider, mine *localPrograms, tell func(tool.Event)) (*workspace.Connected, error) {
 	from = from.patient()
 	all := &workspace.Connected{Outgoing: hide.Outgoing}
-	for i, one := range *run.Text.Tools {
-		if i == mostTools {
-			break
-		}
+	for _, one := range *run.Text.Tools {
 		var got api.RunTool
 		err := from.askUpTo(ctx, toolAnswer, "POST", "/api/v1/runner/runs/"+run.Id+"/tools/"+url.PathEscape(one.ToolId), nil, http.StatusOK, &got)
 		if ctx.Err() != nil {

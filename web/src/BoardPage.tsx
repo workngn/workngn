@@ -28,7 +28,7 @@ import {
   statuses,
   withMove,
 } from "./board";
-import { CopyLink } from "./CopyLink";
+import { TicketCopy } from "./CopyLink";
 import type { Channel } from "./channels";
 import {
   AgentSign,
@@ -229,9 +229,10 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
           title={shown ? nameOf(project, shown) : "Ticket"}
           actions={
             shown && (
-              <CopyLink
+              <TicketCopy
                 key={shown.id}
-                label="Link to this ticket"
+                number={nameOf(project, shown)}
+                title={shown.title}
                 link={ticketAddress(base, project.id, shown.id)}
               />
             )
@@ -483,7 +484,9 @@ function Cards(props: CardsProps) {
       const at = positions.get(id);
       if (next === id && at) {
         setColumn(at.status);
-        setSaid(`${nameById(id)} is in ${whereIs(columns, id)}.`);
+        // A move that didn't work says more than the place where the card is back.
+        if (!(speech.move === id && (feedback?.problem || feedback?.notice)))
+          setSaid(`${nameById(id)} is in ${whereIs(columns, id)}.`);
       } else {
         setSaid(props.leftBoard(id));
         if (!next) focusOn(page.current);
@@ -549,6 +552,7 @@ function Cards(props: CardsProps) {
           state,
           problem,
           notice,
+          !!notice && speech.move === id,
           isTabStop,
           at?.status,
           at?.index === 0,
@@ -617,7 +621,11 @@ function Cards(props: CardsProps) {
                 <>
                   {mark}
                   {away && <span className="quiet">{away}</span>}
-                  {notice && <span role="status">{notice}</span>}
+                  {notice && (
+                    <span role={speech.move === id ? undefined : "status"}>
+                      {notice}
+                    </span>
+                  )}
                   {ticket.blocked && <Blocked />}
                   <LabelTags
                     ticket={ticket}

@@ -39,6 +39,62 @@ const main = ({ page }: Person) => page.getByRole("main");
 const linkTo = (person: Person, name: string | RegExp) =>
   main(person).getByRole("link", { name, exact: true });
 
+test("copy a number, commit title or branch from a ticket and its board panel", {
+  tag: "@webkit",
+}, async ({ open }) => {
+  const { ana } = await startTeam(open);
+  const { page } = ana;
+  const name = "Check café & prices!";
+  const commit = `PAY-1 ${name}`;
+  const branch = "pay-1-check-cafe-prices";
+  await startProject(ana);
+  await title(ana).fill(name);
+  await ana.button("Create ticket").click();
+  await expect(ana.heading(name)).toBeVisible();
+  await catchCopies(ana);
+  const copy = ana.button("Copy…");
+  const list = page.getByRole("group", { name: "Copy", exact: true });
+  await copy.click();
+  await expect(list.getByRole("button")).toHaveText(["PAY-1", commit, branch]);
+  await ana.button(commit).click();
+  await expect(ana.button("Copied.")).toBeVisible();
+  expect(await copied(ana)).toBe(commit);
+
+  await page.goto(page.url().replace("/t/", "/board/t/"));
+  await expect(ana.heading(name)).toBeVisible();
+  await catchCopies(ana);
+  await copy.press("Enter");
+  await expect(list).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(ana.button("PAY-1")).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(ana.button(branch)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(copy).toBeFocused();
+  await expect(ana.heading(name)).toBeVisible();
+  await copy.click();
+  // Something else scrolls, and the button stays where it is.
+  await page.evaluate(() => document.dispatchEvent(new Event("scroll")));
+  await ana.button(branch).click();
+  await expect(ana.button("Copied.")).toBeFocused();
+  expect(await copied(ana)).toBe(branch);
+
+  await catchCopies(ana, true);
+  await page.keyboard.press("Enter");
+  await expect(list).toBeVisible();
+  await ana.button("PAY-1").click();
+  const field = page.getByLabel("Text to copy");
+  await expect(field).toHaveValue("PAY-1");
+  await expect(field).toBeFocused();
+  expect(
+    await field.evaluate((input: HTMLInputElement) => [
+      input.selectionStart,
+      input.selectionEnd,
+    ]),
+  ).toEqual([0, 5]);
+});
+
 test("Ana copies links to a message, a reply and a ticket, and Bo opens them", async ({
   open,
 }) => {

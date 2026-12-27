@@ -632,12 +632,12 @@ export function WorkspaceArea(props: Props) {
         <SideLink to={`${base}/channels`}>All channels</SideLink>
       </SideList>
       <DirectLinks
-        problem={loadProblem("Conversations", direct, reloadDirect)}
         group={group("Direct messages")}
         base={base}
         conversations={direct?.ok ? direct.conversations : []}
         places={places}
         outbox={outbox}
+        problem={loadProblem("Conversations", direct, reloadDirect)}
       />
       <SideList name="Projects">
         <MenuHeading group={projectGroup}>Projects</MenuHeading>
@@ -1100,6 +1100,7 @@ export function WorkspaceArea(props: Props) {
           workspace.example ? (
             <ExamplePage
               base={base}
+              general={general ? `${base}/c/${general.id}` : base}
               noProjects={visible?.length === 0}
               workspace={workspace}
               state={workspace.example}
