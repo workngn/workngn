@@ -56,6 +56,7 @@ type Report struct {
 	Local   bool // saved on one computer
 	Files   int
 	Missing int // files that people sent, but that weren't in the folder any more
+	Deleted int // files that people deleted while the backup was made, before it came to them
 }
 
 type header struct {
@@ -69,6 +70,7 @@ type header struct {
 type trailer struct {
 	SHA256  string `json:"sha256"` // of every entry before this one
 	Missing int    `json:"missing"`
+	Deleted int    `json:"deleted,omitempty"`
 }
 
 // Write makes a backup of a server, which may go on running. If it fails, out is incomplete, and
@@ -116,6 +118,7 @@ func write(ctx context.Context, address string, folder *files.Folder, out io.Wri
 		return Report{}, err
 	}
 	report := Report{Local: local}
+	var gone []string
 	for _, id := range ids {
 		found, err := addFile(ctx, pool, folder, to, id)
 		if err != nil {
@@ -124,13 +127,23 @@ func write(ctx context.Context, address string, folder *files.Folder, out io.Wri
 		if found {
 			report.Files++
 		} else {
-			report.Missing++
+			gone = append(gone, id)
 		}
 	}
 	if err := dump(ctx, address, snapshot, to); err != nil {
 		return Report{}, err
 	}
-	if err := to.addJSON(lastName, trailer{hex.EncodeToString(to.sum.Sum(nil)), report.Missing}); err != nil {
+	if len(gone) > 0 {
+		// The snapshot isn't needed any more, and it can't see what was deleted since.
+		if err := moment.Rollback(ctx); err != nil {
+			return Report{}, fmt.Errorf("read database: %w", err)
+		}
+		if err := pool.QueryRow(ctx, "SELECT count(*) FROM files WHERE id = ANY($1::uuid[]) AND removed_at IS NULL", gone).Scan(&report.Missing); err != nil {
+			return Report{}, fmt.Errorf("look for missing files: %w", err)
+		}
+		report.Deleted = len(gone) - report.Missing
+	}
+	if err := to.addJSON(lastName, trailer{hex.EncodeToString(to.sum.Sum(nil)), report.Missing, report.Deleted}); err != nil {
 		return Report{}, err
 	}
 	if err := to.tar.Close(); err != nil {
@@ -198,7 +211,7 @@ func Check(in io.Reader) (Report, error) {
 	if err != nil {
 		return Report{}, err
 	}
-	return check(from, first.Local)
+	return check(from, first)
 }
 
 // CheckNewerToo says whether a backup is whole, also if only a newer program can restore it.
@@ -207,7 +220,7 @@ func CheckNewerToo(in io.Reader) (Report, error) {
 	if err != nil && !errors.Is(err, database.ErrNewer) {
 		return Report{}, err
 	}
-	return check(from, first.Local)
+	return check(from, first)
 }
 
 // About is what a backup says about itself at its beginning.
@@ -224,8 +237,8 @@ func Look(in io.Reader, latest int64) (About, error) {
 	return About{first.Made, first.Database, first.Files}, err
 }
 
-// Missing reads only the end of a backup: how many files that people sent it doesn't have, because their content was gone
-// already. The last entry is short, so together with the end of the archive it fills four blocks of 512 bytes.
+// Missing reads only the end of a backup: how many files that people sent it doesn't have, because their content was
+// gone. The last entry is short, so together with the end of the archive it fills four blocks of 512 bytes.
 func Missing(in io.ReadSeeker) (int, error) {
 	if _, err := in.Seek(-4*512, io.SeekEnd); err != nil {
 		return 0, damaged(err)
@@ -235,12 +248,11 @@ func Missing(in io.ReadSeeker) (int, error) {
 	if name, err := from.next(); err != nil || name != lastName || from.readJSON(&last) != nil {
 		return 0, errDamaged
 	}
-	return last.Missing, nil
+	return last.Missing + last.Deleted, nil
 }
 
-func check(from *reader, local bool) (Report, error) {
-	report := Report{Local: local}
-	pieces := 0
+func check(from *reader, first header) (Report, error) {
+	copied, pieces := 0, 0
 	for {
 		name, err := from.next()
 		if err != nil {
@@ -248,15 +260,12 @@ func check(from *reader, local bool) (Report, error) {
 		}
 		switch {
 		case name == lastName:
-			sum := hex.EncodeToString(from.sum.Sum(nil))
-			var last trailer
-			if err := from.readJSON(&last); err != nil || last.SHA256 != sum || pieces == 0 {
+			if pieces == 0 {
 				return Report{}, errDamaged
 			}
-			report.Missing = last.Missing
-			return report, nil
+			return from.finish(first, copied)
 		case strings.HasPrefix(name, filePrefix) && pieces == 0 && files.IsID(strings.TrimPrefix(name, filePrefix)):
-			report.Files++
+			copied++
 		case strings.HasPrefix(name, databaseName):
 			pieces++
 		default:
@@ -270,7 +279,7 @@ func check(from *reader, local bool) (Report, error) {
 
 // begin reads the header, and refuses what this program can't restore. With database.ErrNewer, the rest can be read.
 func begin(in io.Reader, latest int64) (*reader, header, error) {
-	from := &reader{tar: tar.NewReader(in), sum: sha256.New()}
+	from := &reader{in: in, tar: tar.NewReader(in), sum: sha256.New()}
 	var first header
 	if name, err := from.next(); err != nil || name != firstName || from.readJSON(&first) != nil || first.Format < 1 {
 		return nil, header{}, errNotOne
@@ -337,12 +346,14 @@ func restore(ctx context.Context, address string, folder *files.Folder, in io.Re
 		}
 		switch {
 		case name == lastName:
-			sum := hex.EncodeToString(from.sum.Sum(nil))
-			var last trailer
-			if err := from.readJSON(&last); err != nil || last.SHA256 != sum || into.program == nil {
+			if into.program == nil {
 				return Report{}, errDamaged
 			}
-			return Report{Local: first.Local, Files: there + len(saved), Missing: last.Missing}, into.finish()
+			report, err := from.finish(first, there+len(saved))
+			if err != nil {
+				return Report{}, err
+			}
+			return report, into.finish()
 		case strings.HasPrefix(name, filePrefix) && into.program == nil && folder != nil:
 			id := strings.TrimPrefix(name, filePrefix)
 			if !files.IsID(id) {
@@ -561,6 +572,7 @@ func (w *writer) addJSON(name string, value any) error {
 
 // reader is the other side of writer. Read gives the content of the current entry.
 type reader struct {
+	in   io.Reader
 	tar  *tar.Reader
 	sum  hash.Hash
 	size int64 // of the current entry
@@ -590,4 +602,19 @@ func (r *reader) readJSON(value any) error {
 		return err
 	}
 	return json.Unmarshal(text, value)
+}
+
+// finish reads the last entry and the end of the archive, and says whether everything came. The end is two empty
+// blocks. The tar package doesn't mind if they are cut off, but then the backup didn't end well.
+func (r *reader) finish(first header, copied int) (Report, error) {
+	sum := hex.EncodeToString(r.sum.Sum(nil))
+	var last trailer
+	if err := r.readJSON(&last); err != nil || last.SHA256 != sum || copied+last.Missing+last.Deleted != first.Files {
+		return Report{}, errDamaged
+	}
+	rest := make([]byte, (512-r.size%512)%512+2*512) // the last entry fills its block first
+	if _, err := io.ReadFull(r.in, rest); err != nil {
+		return Report{}, damaged(err)
+	}
+	return Report{Local: first.Local, Files: copied, Missing: last.Missing, Deleted: last.Deleted}, nil
 }
