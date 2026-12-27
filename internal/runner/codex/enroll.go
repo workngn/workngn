@@ -58,7 +58,7 @@ func (t Tool) SignIn(ctx context.Context, id string) error {
 	if _, err = os.Lstat(filepath.Join(parent, id)); !errors.Is(err, os.ErrNotExist) {
 		return errors.New("cancel the existing sign-in before preparing another one")
 	}
-	tmp, err := os.MkdirTemp(parent, "login-")
+	tmp, err := os.MkdirTemp(parent, "sign-in-")
 	if err != nil {
 		return err
 	}
@@ -238,7 +238,7 @@ func ClearPending(home string, all bool) error {
 	}
 	for _, e := range entries {
 		path := filepath.Join(dir, e.Name())
-		if !e.IsDir() || !(enrollment.MatchString(e.Name()) || strings.HasPrefix(e.Name(), "login-")) {
+		if !e.IsDir() || !(enrollment.MatchString(e.Name()) || strings.HasPrefix(e.Name(), "sign-in-")) {
 			continue
 		}
 		if all || !fresh(path) {

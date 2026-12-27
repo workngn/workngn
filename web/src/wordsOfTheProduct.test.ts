@@ -57,6 +57,13 @@ function check(file: string, source = readFileSync(file, "utf8")) {
     if (/^\S*[/:]\S*$|^\(\?/.test(words)) continue;
     if (!words || words.includes("(?!") || words.includes("(?<!")) continue;
     const before = source.slice(0, match.index);
+    // The Codex CLI requires this subcommand. It is never shown as page copy.
+    if (
+      file.endsWith("/codex/enroll.go") &&
+      words === "login" &&
+      before.endsWith("exec.CommandContext(ctx, path, ")
+    )
+      continue;
     const button = jsx
       ? /<(button|\w*Button)\b[^<]*$/.test(before)
       : /\bbutton=$|<\w*[Bb]utton\b[^<]*aria-label=$/.test(before);
@@ -104,4 +111,12 @@ test("texts of the page and the runner follow docs/brand.md", () => {
     }
   }
   deepStrictEqual(problems, []);
+});
+
+test("the Codex subcommand is exempt only as a program argument", () => {
+  const file = "../internal/runner/codex/enroll.go";
+  deepStrictEqual(check(file, 'exec.CommandContext(ctx, path, "login")'), []);
+  deepStrictEqual(check(file, 'return "login"'), [
+    "../internal/runner/codex/enroll.go:1 login → sign in",
+  ]);
 });

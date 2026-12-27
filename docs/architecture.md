@@ -534,8 +534,8 @@ Released runners keep Codex off. The [adapter](../internal/runner/codex/codex.go
 The runner must have both the real tool and Codex enabled. Connect the computer, connect Codex in the terminal and allow Codex in the project's rules. The computer must be able to run an agent away from the local server's data.
 
 1. Check the ticket, its project, the agent and who can start it. Anyone allowed to start a run on this ticket could use the reservation. Plan limits and additional charges may apply.
-2. On that computer, run `workngn-runner codex-login APP-1` with the actual ticket number. Confirm in the terminal and sign in through the browser that Codex opens. The runner never imports your personal Codex folder.
-3. Start the ticket within 30 minutes. To cancel an unused reservation, run `workngn-runner codex-login APP-1 --cancel`. The expiry prevents a new start. The runner removes expired reservations on startup and at the next sign-in. Disconnecting Codex removes pending reservations.
+2. On that computer, run `workngn-runner codex-sign-in APP-1` with the actual ticket number. Confirm in the terminal and sign in through the browser that Codex opens. The runner never imports your personal Codex folder.
+3. Start the ticket within 30 minutes. To cancel an unused reservation, run `workngn-runner codex-sign-in APP-1 --cancel`. The expiry prevents a new start. The runner removes expired reservations on startup and at the next sign-in. Disconnecting Codex removes pending reservations.
 4. Check the result and request changes in the same session. Codex keeps the sign-in in a separate private folder until the runner removes the session. Canceling a pending reservation does not stop a running agent or sign you out of other sessions.
 
 ### What the runner checks

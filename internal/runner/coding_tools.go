@@ -249,7 +249,7 @@ func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]strin
 		}
 		if name == api.ToolCodex {
 			if r.real {
-				risks[1] = "Sign in with ChatGPT for each ticket using " + ProgramName() + " codex-login APP-1. " + planRisk
+				risks[1] = "Sign in with ChatGPT for each ticket using " + ProgramName() + " codex-sign-in APP-1. " + planRisk
 				risks = append(risks, "One response can exceed a limit before the runner sees its usage.")
 			} else {
 				risks = append(risks, codexCostRisk)

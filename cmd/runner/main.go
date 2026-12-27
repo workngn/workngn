@@ -89,7 +89,7 @@ func help() string {
 	if tool.IsReal() {
 		more += keyUsage
 		if tool.CodexIsOn() {
-			more += "  codex-login <ticket> [--cancel]\n                     sign in with ChatGPT for a ticket or cancel an unused sign-in\n"
+			more += "  codex-sign-in <ticket> [--cancel]\n                     sign in with ChatGPT for a ticket or cancel an unused sign-in\n"
 		}
 	}
 	if tool.OpenCodeIsOn() {
@@ -236,7 +236,7 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 
 	var do func(r *runner.Runner) error
 	switch command {
-	case "codex-login":
+	case "codex-sign-in":
 		if !tool.IsReal() || !tool.CodexIsOn() {
 			return unknownCommand(stderr, command)
 		}
