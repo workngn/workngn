@@ -218,12 +218,19 @@ func stateOf(one copies.Copy) string {
 	return "An agent works here, or its work isn't saved yet."
 }
 
+// sizeText writes a size as "fileSize" on the page does (web/src/numbers.ts).
 func sizeText(bytes int64) string {
 	switch {
-	case bytes >= 1e9:
-		return fmt.Sprintf("%.1f GB", float64(bytes)/1e9)
-	case bytes >= 1e5:
-		return fmt.Sprintf("%.1f MB", float64(bytes)/1e6)
+	case bytes == 1:
+		return "1 byte"
+	case bytes < 1000:
+		return fmt.Sprintf("%d bytes", bytes)
+	case bytes < 999_500:
+		return fmt.Sprintf("%d kB", (bytes+500)/1000)
+	case bytes < 999_950_000:
+		tenths := (bytes + 50_000) / 100_000
+		return fmt.Sprintf("%d.%d MB", tenths/10, tenths%10)
 	}
-	return "less than 0.1 MB"
+	tenths := (bytes/10_000_000 + 5) / 10
+	return fmt.Sprintf("%d.%d GB", tenths/10, tenths%10)
 }
