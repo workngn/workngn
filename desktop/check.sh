@@ -56,6 +56,10 @@ all() {
 }
 echo "== Attacks on the running app"
 all attack
+if [ "$(uname)" = Darwin ]; then
+  echo "== The window opens where it was"
+  node --test test/placement.mjs
+fi
 echo "== Connecting this computer, with a pretend runner"
 node --test test/connect.mjs
 if [ "$(uname)" = Darwin ]; then

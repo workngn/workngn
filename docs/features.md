@@ -509,6 +509,7 @@ The two never share keys. The key for a coding tool stays on the computer and go
 - **Systems (F7.1, F7.2, F7.9):** macOS, Windows and Linux, with everything the web version has. The first version has no app for Windows. Agents can't work on Windows yet, so a computer with it can't be connected either.
 - **Server (F7.3):** to join a team, paste an invite link or enter the server's address. The app remembers it.
 - On a Mac, "Use it on this computer" starts a server for one person. The app stops it when you quit. You can save a backup with messages, tickets and uploaded files while you work. Before opening a backup or updating the database, Workngn saves what you have now.
+- **Window:** it opens where you left it, with the same size, and filling the screen if it did. If that screen is gone, it opens on one that is there. Some Linux desktops (Wayland) don't let an app choose its place, so only the size comes back.
 - **Built-in runner (F7.4):** choose "Connect this computer" and confirm in the app's own window, with the same warning as above. You don't need to type a code.
 - **Folders (F7.11):** the owner approves a folder in the app's own window, with the same rules as above. They also choose there what agents may do in each project, with the same choices and warnings as in the terminal, and the limits of time and money for this computer.
 - **Setup check (F7.5):** shows whether Git and Claude Code are there and whether there is a key, with a fix for each problem.
