@@ -999,7 +999,7 @@ test("A full log stays quiet and keeps the focused output as it grows", {
   });
   const first = lines[0];
   if (!first) throw new Error("Missing first line");
-  lines.push({ ...first, number: 319, text: "The end" });
+  lines.push({ ...first, kind: "ran", number: 319, text: "The end" });
   await expect(rows.last()).toContainText("The end");
   await expect(log.locator("[data-announced]")).toHaveCount(0);
   await expect(rows.last()).toHaveText(/The end$/);
@@ -1024,11 +1024,14 @@ test("A full log stays quiet and keeps the focused output as it grows", {
   const output = log.getByText("Output", { exact: true });
   await output.press("Enter");
   await expect(output).toBeFocused();
-  for (let number = 320; number <= 519; number++)
+  // The output for the last visible command arrives on the next page.
+  lines.push({ ...first, number: 320, kind: "output", text: "Late output" });
+  for (let number = 321; number <= 519; number++)
     lines.push({ ...first, number, text: `Step ${number}` });
-  await expect(work(ana)).toContainText("of 518");
-  await expect(output).toBeFocused();
-  await expect(log.locator("details pre")).toContainText("Step 201 ");
+  await expect(work(ana)).toContainText("of 517");
+  await expect(output.first()).toBeFocused();
+  await expect(log.locator("details pre").first()).toContainText("Step 201 ");
+  await expect(rows.last()).toContainText("Late output");
   await ana.button("Later lines").press("Enter");
   await expect(rows.last()).toContainText("Step 519");
   await expect(log).toHaveAttribute("aria-live", "off");
