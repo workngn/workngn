@@ -1,6 +1,7 @@
 import type { Channel } from "./channels";
 import { type Conversation, namesOf } from "./direct";
 import type { InboxItem } from "./inbox";
+import { nameInList } from "./people";
 
 /** Says what someone did. Kinds that this page doesn't know bring their own line. */
 export function whatHappened({ kind, message, text }: InboxItem): string {
@@ -11,7 +12,7 @@ export function whatHappened({ kind, message, text }: InboxItem): string {
     );
   if (kind === "mention") return "mentioned you";
   if (kind === "reply")
-    return text ? `replied in ${text}` : "replied in a thread";
+    return text ? `replied in ${nameInList(text)}` : "replied in a thread";
   return kind === "direct" ? "wrote to you" : (text ?? "wrote");
 }
 
@@ -33,7 +34,7 @@ export function whereIs(
 ): string | undefined {
   if (kind === "reply" && text) return undefined;
   const channel = channels.find(({ id }) => id === channelId);
-  if (channel) return `#${channel.name}`;
+  if (channel) return `#${nameInList(channel.name)}`;
   const direct = conversations.find(({ id }) => id === channelId);
   if (direct && direct.people.length > 1)
     return `your group with ${namesOf(direct)}`;

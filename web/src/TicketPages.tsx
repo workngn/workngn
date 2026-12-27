@@ -32,6 +32,7 @@ import {
   ListRow,
   LongField,
   Note,
+  nameInList,
   PersonSign,
   Priority,
   type RowLinkProps,
@@ -899,7 +900,7 @@ export function OpenTicket(props: OpenProps) {
   const readOnly = home?.archived === true;
   return (
     <div className="ticket">
-      <WorkspaceTitle>{`${name} ${titleOf(ticket)}`}</WorkspaceTitle>
+      <WorkspaceTitle>{`${name} ${nameInList(titleOf(ticket))}`}</WorkspaceTitle>
       <div className="projects">
         <TicketTexts
           navigation={navigation}

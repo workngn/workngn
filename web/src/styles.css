@@ -506,6 +506,7 @@ h3 {
   padding: 0;
   list-style: none;
 }
+.message .byline strong,
 .message a {
   unicode-bidi: isolate; /* text around a link can't turn its name around */
 }

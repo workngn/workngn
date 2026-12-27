@@ -27,6 +27,7 @@ import {
   Field,
   ListRow,
   Note,
+  nameInList,
   Scene,
   Waiting,
 } from "./design";
@@ -161,7 +162,7 @@ function ProjectRows({ base, channels, projects }: RowsProps) {
                 end={home && <ChannelName channel={home} />}
               >
                 <span>
-                  {project.prefix} {project.name}
+                  {project.prefix} <bdi>{project.name}</bdi>
                 </span>
               </ListRow>
             </li>
@@ -436,7 +437,7 @@ function OpenProject(props: OpenProps) {
     >
       <header className="projects">
         {!beside && (
-          <WorkspaceTitle>{`${project.name}${settings ? ", settings" : board ? ", board" : ""}`}</WorkspaceTitle>
+          <WorkspaceTitle>{`${nameInList(project.name)}${settings ? ", settings" : board ? ", board" : ""}`}</WorkspaceTitle>
         )}
         <h1 ref={heading}>{project.name}</h1>
         <p className="project-about">
@@ -487,7 +488,7 @@ function OpenProject(props: OpenProps) {
             <section>
               <h2>Name and prefix</h2>
               <p>
-                {project.name} ({project.prefix})
+                <bdi>{project.name}</bdi> ({project.prefix})
               </p>
             </section>
           ) : (

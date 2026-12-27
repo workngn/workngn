@@ -15,6 +15,7 @@ import {
   Field,
   FindRows,
   Note,
+  nameInList,
   Question,
   rowsToSearch,
   SendButton,
@@ -543,7 +544,7 @@ export function ProjectLabels(props: OfProjectProps) {
                 </>
               ) : open.deleting ? (
                 <Question
-                  text={`Delete the label “${one.name}”? Everyone loses this label on all tickets in the project. Its name stays in the history. You can't undo this.`}
+                  text={`Delete the label “${nameInList(one.name)}”? Everyone loses this label on all tickets in the project. Its name stays in the history. You can't undo this.`}
                   afterDetail={tickets(one)}
                   keep="Keep label"
                   onKeep={() => close(one.id)}

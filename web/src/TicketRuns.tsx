@@ -21,6 +21,7 @@ import { costWords, totalWords } from "./costWords";
 import {
   Card,
   Disclosure,
+  nameInList,
   type RunFact,
   RunFold,
   RunHead,
@@ -516,7 +517,7 @@ export function stateNews(
     look === "unknown" || run.state === "paused"
       ? runStates[look].word
       : stateWords[run.state];
-  return `Run ${run.number} by ${run.agent.name}: ${words}`;
+  return `Run ${run.number} by ${nameInList(run.agent.name)}: ${words}`;
 }
 
 /** What people sent to the agent while it worked, and whether it has it. */
@@ -627,7 +628,7 @@ function OneRun(props: OneRunProps) {
     state: look,
   };
   const model = runModelWords(run);
-  const started = `Started by ${run.starter.name}${run.computerName && !run.work ? ` on ${run.computerName}` : ""}${run.continues ? `. It goes on from run ${run.continues}` : ""}${model && `. ${model}`}`;
+  const started = `Started by ${nameInList(run.starter.name)}${run.computerName && !run.work ? ` on ${nameInList(run.computerName)}` : ""}${run.continues ? `. It goes on from run ${run.continues}` : ""}${model && `. ${model}`}`;
   if (open)
     return (
       <>

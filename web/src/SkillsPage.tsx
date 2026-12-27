@@ -9,6 +9,7 @@ import {
   FindRows,
   holdsWords,
   ListRow,
+  nameInList,
   rowsToSearch,
   Scene,
 } from "./design";
@@ -121,7 +122,7 @@ export function SkillsPage(props: SkillProps & { accountId: string }) {
       className="stack"
       onClickCapture={keep({ skills: { search, recent, showArchived } })}
     >
-      <title>{`Skills of ${workspace.name} – Workngn`}</title>
+      <title>{`Skills of ${nameInList(workspace.name)} – Workngn`}</title>
       <div className="w-page-head">
         <h1>Skills</h1>
         {(finding || inUse.length > 0) && actions}

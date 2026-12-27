@@ -501,7 +501,7 @@ const shortTime = (time: Date) =>
 
 /** For screen readers, where the name stands only above an earlier message. */
 export const HiddenName = (props: { name: string }) => (
-  <span className="w-hidden-text">{props.name} </span>
+  <span className="w-hidden-text">{nameInList(props.name)} </span>
 );
 
 /** Who wrote a message, above its text, with their sign in front. A notice comes from nobody. */

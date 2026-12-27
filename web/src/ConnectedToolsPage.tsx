@@ -37,6 +37,7 @@ import {
   Field,
   Label,
   Note,
+  nameInList,
   Question,
   Scene,
   SendButton,
@@ -75,7 +76,7 @@ export function ConnectedToolsPage(props: Props) {
   );
   return (
     <div className="stack tools">
-      <title>{`Connected tools in ${workspace.name} – Workngn`}</title>
+      <title>{`Connected tools in ${nameInList(workspace.name)} – Workngn`}</title>
       {workspace.role === "owner" ? (
         <Tools api={api} live={live} workspaceId={workspace.id} />
       ) : (

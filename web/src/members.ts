@@ -1,5 +1,6 @@
 import { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
+import { nameInList } from "./people";
 import { done, failure, hasTexts, limit } from "./replies";
 
 export type Person = components["schemas"]["Person"];
@@ -60,7 +61,7 @@ export function inviteHint(members: Person[]): string {
   const who =
     owners.length > 2
       ? "The owners"
-      : owners.map((owner) => owner.name).join(" and ");
+      : owners.map((owner) => nameInList(owner.name)).join(" and ");
   return `${who} can invite people and change roles.`;
 }
 
@@ -81,7 +82,7 @@ export function askOwner(members: Person[], people?: { id: string }[]): string {
   }
   return owners.length > 2 || owners.length === 0
     ? "Ask one of them."
-    : `Ask ${owners.map((owner) => owner.name).join(" or ")}.`;
+    : `Ask ${owners.map((owner) => nameInList(owner.name)).join(" or ")}.`;
 }
 
 function isPerson(value: unknown): value is Person {

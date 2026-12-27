@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { SendButton } from "./design";
+import { nameInList, SendButton } from "./design";
 import { type Conversation, type Direct, freshState } from "./direct";
 import type { Somebody } from "./people";
 import type { Owner } from "./remembered";
@@ -37,7 +37,7 @@ export function MessagePerson({
     <SendButton
       buttonRef={button}
       kind="quiet"
-      label={`Message ${person.name}`}
+      label={`Message ${nameInList(person.name)}`}
       send={() => chat.start(person.id)}
       onDone={(result) => {
         // A late reply mustn't take someone away from another page.

@@ -41,6 +41,7 @@ import {
   ChoiceField,
   DropLine,
   MoveMenu,
+  nameInList,
   PersonSign,
   Priority,
   SidePanel,
@@ -694,7 +695,7 @@ function Cards(props: CardsProps) {
             ? "Use the arrows to move between tickets. Enter opens a ticket."
             : "Use the arrows to move between tickets. Enter opens a ticket. Space picks it up."}
         </p>
-        <Board name={`Board of ${project.name}`}>
+        <Board name={`Board of ${nameInList(project.name)}`}>
           {statuses.map((status) => {
             const cards = visible[status];
             const more = all[status].length - cards.length;

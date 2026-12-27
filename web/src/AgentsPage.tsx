@@ -25,6 +25,7 @@ import {
   FindRows,
   holdsWords,
   Label,
+  nameInList,
   PersonSign,
   rowsToSearch,
   Scene,
@@ -210,7 +211,7 @@ export function AgentsPage(props: AgentProps) {
       })}
     >
       <KeepListRow items={agents} />
-      <title>{`Agents of ${workspace.name} – Workngn`}</title>
+      <title>{`Agents of ${nameInList(workspace.name)} – Workngn`}</title>
       <div className="w-page-head">
         <h1>Agents</h1>
         {active && create}

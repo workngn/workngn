@@ -15,6 +15,7 @@ import {
   Field,
   LongField,
   Note,
+  nameInList,
   Waiting,
 } from "./design";
 import { FocusHeading } from "./FocusHeading";
@@ -50,7 +51,7 @@ export function SkillTotal({ problem }: { problem: string }) {
 export function CreateSkill(props: SkillProps) {
   return (
     <div className="stack">
-      <title>{`Write a skill in ${props.workspace.name} – Workngn`}</title>
+      <title>{`Write a skill in ${nameInList(props.workspace.name)} – Workngn`}</title>
       <SkillForm {...props} />
     </div>
   );
@@ -65,7 +66,7 @@ export function EditSkill(props: SkillProps) {
     return <Navigate to={`${base}/skills/${skillId}`} replace />;
   return (
     <div className="stack">
-      <title>{`Edit a skill of ${workspace.name} – Workngn`}</title>
+      <title>{`Edit a skill of ${nameInList(workspace.name)} – Workngn`}</title>
       {!result && <Loading />}
       {result && !result.ok && <SkillsProblem message={result.message} />}
       {skill && (

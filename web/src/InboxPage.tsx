@@ -7,6 +7,7 @@ import {
   Button,
   EmptyState,
   Icon,
+  nameInList,
   PersonSign,
   InboxRow as Row,
   InboxList as Rows,
@@ -441,7 +442,8 @@ type ItemProps = {
 function Item({ ref, row, run, base, where, send, onDone }: ItemProps) {
   const { message, done, group } = row;
   const place = placeOf(row);
-  const who = message && speakerOf(message).name;
+  const name = message && speakerOf(message).name;
+  const who = name && nameInList(name); // in a sentence
   const Sign = message?.answer ? AgentSign : PersonSign;
   const doneWords = done ? "Take back" : "Mark as done";
   const what = whatHappened(row);
@@ -452,8 +454,8 @@ function Item({ ref, row, run, base, where, send, onDone }: ItemProps) {
   return (
     <Row
       ref={ref}
-      sign={who ? <Sign name={who} /> : <Icon name="about" size={20} />}
-      who={who ?? ""}
+      sign={name ? <Sign name={name} /> : <Icon name="about" size={20} />}
+      who={name ?? ""}
       what={what}
       where={message && where}
       when={

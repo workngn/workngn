@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { firstPage } from "./arrival";
-import { Button, Buttons, Note } from "./design";
+import { Button, Buttons, Note, nameInList } from "./design";
 import { NewLink, OnlyHere, useInvite, Welcome } from "./InvitePeople";
 import { createInvitations, inviteLink } from "./invitations";
 import { formSave } from "./SaveFeedback";
@@ -39,11 +39,11 @@ export function InvitePage(props: Props) {
   const saving = formSave(busy);
   return (
     <div className="stack">
-      <title>{`Invite people – ${workspace.name} – Workngn`}</title>
+      <title>{`Invite people – ${nameInList(workspace.name)} – Workngn`}</title>
       <h1>Invite people</h1>
       <p>
-        Anyone who has the link can join {workspace.name} for 7 days. You can
-        make another one later, under Members.
+        Anyone who has the link can join <bdi>{workspace.name}</bdi> for 7 days.
+        You can make another one later, under Members.
       </p>
       <OnlyHere />
       {link ? (

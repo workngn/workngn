@@ -19,6 +19,7 @@ import {
   Field,
   LongField,
   Note,
+  nameInList,
   SendButton,
   Waiting,
 } from "./design";
@@ -314,7 +315,7 @@ export function TicketChoices(props: ChoicesProps) {
       ? {
           value: choiceOf({ kind: "agent", id: first.id }),
           word: first.name,
-          words: `Give to ${first.name}`,
+          words: `Give to ${nameInList(first.name)}`,
         }
       : undefined;
   return (
@@ -369,10 +370,10 @@ export function TicketChoices(props: ChoicesProps) {
                 : [
                     assignee?.left &&
                       assignee.kind === "person" &&
-                      `${assignee.name} can't see this ticket any more, so choose somebody else.`,
+                      `${nameInList(assignee.name)} can't see this ticket any more, so choose somebody else.`,
                     assignee?.kind === "agent" &&
                       lacksWorker(ticket) &&
-                      `${assignee.name} is archived, so choose somebody else.`,
+                      `${nameInList(assignee.name)} is archived, so choose somebody else.`,
                     agents.length > 0 &&
                       "An agent starts in Todo. Backlog keeps the ticket for later.",
                     props.hasOtherAgents &&
@@ -406,7 +407,9 @@ export function TicketChoices(props: ChoicesProps) {
                 key={one.id}
                 value={choiceOf({ kind: "person", id: one.id })}
               >
-                {[one.name, personNote(one)].filter(Boolean).join(", ")}
+                {[nameInList(one.name), personNote(one)]
+                  .filter(Boolean)
+                  .join(", ")}
               </option>
             ))}
             {agents.length > 0 && (
@@ -416,7 +419,9 @@ export function TicketChoices(props: ChoicesProps) {
                     key={one.id}
                     value={choiceOf({ kind: "agent", id: one.id })}
                   >
-                    {[one.name, agentNote(one)].filter(Boolean).join(", ")}
+                    {[nameInList(one.name), agentNote(one)]
+                      .filter(Boolean)
+                      .join(", ")}
                     {one.id === defaultId && " (your default)"}
                   </option>
                 ))}

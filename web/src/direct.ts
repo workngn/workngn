@@ -73,9 +73,7 @@ function isConversation(value: unknown): value is Conversation {
 
 /** A conversation has no name of its own. It's called by the others in it. */
 export const namesOf = ({ people }: Conversation) =>
-  people
-    .map(({ name }) => (people.length > 1 ? nameInList(name) : name))
-    .join(", ");
+  people.map(({ name }) => nameInList(name)).join(", ");
 
 /** Until the first message, the list can't tell us about departures or returns. */
 export function emptyConversation(
@@ -96,7 +94,8 @@ export function emptyConversation(
 /** Why nobody can write in a closed conversation. Whoever deleted their account never comes back. */
 export function whyClosed({ people }: Conversation): string {
   const [one, ...others] = people;
-  const who = one && others.length === 0 ? one.name : "Someone here";
+  const who =
+    one && others.length === 0 ? nameInList(one.name) : "Someone here";
   return `${who} isn't in this workspace any more, so nobody can write here.`;
 }
 

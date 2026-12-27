@@ -6,6 +6,7 @@ import {
   type Choosable,
   FindRows,
   Note,
+  nameInList,
   PersonSign,
   rowsToSearch,
   SendButton,
@@ -77,14 +78,20 @@ export function ChannelPeople(props: Props) {
   const problem = [here, all].find((result) => result && !result.ok);
   if (problem && !problem.ok) {
     return (
-      <SidePanel title={`People in #${channel.name}`} onClose={props.onClose}>
+      <SidePanel
+        title={`People in #${nameInList(channel.name)}`}
+        onClose={props.onClose}
+      >
         <CantShow title="The people can't be shown" message={problem.message} />
       </SidePanel>
     );
   }
   if (!here?.ok || !all?.ok)
     return (
-      <SidePanel title={`People in #${channel.name}`} onClose={props.onClose}>
+      <SidePanel
+        title={`People in #${nameInList(channel.name)}`}
+        onClose={props.onClose}
+      >
         <Loading />
       </SidePanel>
     );
@@ -102,17 +109,17 @@ export function ChannelPeople(props: Props) {
       onAdded={({ id, name }) =>
         changed(
           (old) => [...old.filter((one) => one.id !== id), { id, name }],
-          `You added ${name}.`,
+          `You added ${nameInList(name)}.`,
         )
       }
       onRemoved={({ id, name }) =>
         changed(
           (old) => old.filter((one) => one.id !== id),
-          `You removed ${name}.`,
+          `You removed ${nameInList(name)}.`,
         )
       }
       onPrivate={(now) => {
-        setMessage(`#${now.name} is private now.`);
+        setMessage(`#${nameInList(now.name)} is private now.`);
         props.onPrivate(now);
       }}
       onClose={props.onClose}
@@ -163,7 +170,10 @@ export function PeoplePanel(props: PanelProps) {
   }, [onClose]);
 
   return (
-    <SidePanel title={`People in #${channel.name}`} onClose={onClose}>
+    <SidePanel
+      title={`People in #${nameInList(channel.name)}`}
+      onClose={onClose}
+    >
       <h3 className="people-count" ref={heading} tabIndex={-1}>
         {people.length === 1 ? "1 person" : `${people.length} people`}
       </h3>
@@ -184,7 +194,7 @@ export function PeoplePanel(props: PanelProps) {
             <div className="member">
               <PersonSign name={person.name} />
               <span>
-                <strong>{person.name}</strong>
+                <strong dir="auto">{person.name}</strong>
                 {person.id === accountId && " (you)"}
               </span>
             </div>
@@ -196,12 +206,15 @@ export function PeoplePanel(props: PanelProps) {
                     button={
                       <span>
                         Remove
-                        <span className="w-hidden-text"> {person.name}</span>
+                        <span className="w-hidden-text">
+                          {" "}
+                          {nameInList(person.name)}
+                        </span>
                       </span>
                     }
                     text={removeQuestion(person, channel)}
-                    yes={`Remove ${person.name}`}
-                    keep={`Keep ${person.name}`}
+                    yes={`Remove ${nameInList(person.name)}`}
+                    keep={`Keep ${nameInList(person.name)}`}
                     send={() => api.remove(channel.id, person.id)}
                     onDone={() => props.onRemoved(person)}
                     onFocusLost={toHeading}
@@ -243,7 +256,7 @@ function removeQuestion(person: Somebody, channel: Channel): string {
   const then = channel.private
     ? "They lose the channel at once, and only someone in it can add them again."
     : "They can still read it and join again.";
-  return `Remove ${person.name} from #${channel.name}? ${then}`;
+  return `Remove ${nameInList(person.name)} from #${nameInList(channel.name)}? ${then}`;
 }
 
 type AddProps = PanelProps & { onFocusLost: () => void };
@@ -254,7 +267,9 @@ function AddPerson(props: AddProps) {
   const { channel, addable } = props;
   if (channel.general)
     return (
-      <p className="quiet">Everyone in the workspace is in #{channel.name}.</p>
+      <p className="quiet">
+        Everyone in the workspace is in #{nameInList(channel.name)}.
+      </p>
     );
   if (channel.archived)
     return (
@@ -293,7 +308,7 @@ function AddForm({ channel, addable, api, onAdded, onFocusLost }: AddProps) {
         <option value="">Choose a person</option>
         {addable.map((one) => (
           <option key={one.id} value={one.id}>
-            {[one.name, one.note].filter(Boolean).join(", ")}
+            {[nameInList(one.name), one.note].filter(Boolean).join(", ")}
           </option>
         ))}
       </ChoiceField>

@@ -48,6 +48,7 @@ export {
 } from "./find";
 export { Icon, type IconName, iconNames } from "./icons";
 export { mentionAt, useMentionList } from "./mentions";
+export { nameInList } from "./names";
 export * from "./parts";
 export {
   AgentAtWork,

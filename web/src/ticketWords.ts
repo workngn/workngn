@@ -1,5 +1,6 @@
 import type { Channel } from "./channels";
 import type { TicketStage } from "./design";
+import { nameInList } from "./people";
 import { showHidden } from "./showHidden";
 import type { Priority, Status, Ticket } from "./tickets";
 
@@ -48,7 +49,9 @@ export const nameWithLeft = ({
   name,
   left,
 }: NonNullable<Ticket["assignee"]>) =>
-  left ? `${name} (${kind === "agent" ? "archived" : "left"})` : name;
+  left
+    ? `${nameInList(name)} (${kind === "agent" ? "archived" : "left"})`
+    : nameInList(name);
 
 /** Whether an open ticket waits for somebody who left, or for an archived agent. */
 export const lacksWorker = ({
@@ -63,7 +66,7 @@ export const assigneeWords = (ticket: Pick<Ticket, "assignee" | "status">) =>
     ? ""
     : lacksWorker(ticket)
       ? nameWithLeft(ticket.assignee)
-      : ticket.assignee.name;
+      : nameInList(ticket.assignee.name);
 
 /** What a ticket's thread says about itself while nobody has replied. */
 export const whoReads = (
@@ -74,8 +77,8 @@ export const whoReads = (
     ? "Keep notes about this ticket here."
     : `Talk about this ticket here. ${
         channel.private
-          ? `Only the people in #${channel.name} can read it.`
-          : `Everyone who can see #${channel.name} can read it.`
+          ? `Only the people in #${nameInList(channel.name)} can read it.`
+          : `Everyone who can see #${nameInList(channel.name)} can read it.`
       }`;
 
 export const addressOf = (base: string, ticket: Ticket) =>
