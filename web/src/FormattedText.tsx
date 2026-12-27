@@ -1,7 +1,9 @@
-import { Fragment, memo, type ReactNode, useMemo } from "react";
-import { Mention } from "./design";
+import { Fragment, memo, type ReactNode, useMemo, useState } from "react";
+import { useCopyButton } from "./CopyLink";
+import { Button, Disclosure, Mention } from "./design";
 import { type Block, type Inline, readMessage } from "./formatting";
 import type { Message } from "./messages";
+import { messageWords } from "./messageWords";
 import { TextLink } from "./PlaceLink";
 import { showHidden } from "./showHidden";
 import { TicketText } from "./TicketText";
@@ -45,13 +47,67 @@ export const FormattedText = memo((props: Props) => {
   };
   const words: Leaves["words"] = (typed) =>
     tickets ? <TicketText text={showHidden(typed)} /> : showHidden(typed);
-  return showBlocks(blocks, {
-    mention,
-    words,
-    plainLinks,
-    names: tickets === true,
+  const leaves = { mention, words, plainLinks, names: tickets === true };
+  if (!me) return showBlocks(blocks, leaves); // ticket descriptions and previews stay as they are
+  // What a person wrote around a log stays in view.
+  const content = showAll(blocks, (block) => {
+    if (!isLong(block)) return showBlock(block, leaves);
+    return (
+      <LongPart name={block.label || "Code"} text={block.text}>
+        {showBlock({ ...block, label: "" }, leaves)}
+      </LongPart>
+    );
   });
+  const folded = blocks.filter(isLong).map((block) => linesOf(block.text));
+  const left = folded.reduce((all, lines) => all - lines, linesOf(text));
+  if (left <= mostLines) return content;
+  const start = messageWords(
+    { text, mentions },
+    { lines: "first", longest: 60 },
+  );
+  return (
+    <LongPart name={start} text={text}>
+      {content}
+    </LongPart>
+  );
 });
+
+const mostLines = 100; // more than this fold, so a pasted log doesn't push everything else away
+const linesOf = (text: string) => text.split("\n").length;
+const isLong = (block: Block): block is Extract<Block, { kind: "code" }> =>
+  block.kind === "code" && linesOf(block.text) > mostLines;
+
+/** A line that opens a long text, with a button to copy it. */
+function LongPart(props: { name: string; text: string; children: ReactNode }) {
+  const text = showHidden(props.text);
+  const [blocked, setBlocked] = useState(false);
+  const { press, word, status } = useCopyButton(
+    text,
+    () => setBlocked(true),
+    "Copy text",
+  );
+  return (
+    <Disclosure name={`${showHidden(props.name)} (${linesOf(text)} lines)`}>
+      {blocked ? (
+        <textarea
+          aria-label="Text to copy"
+          readOnly
+          value={text}
+          ref={(field) => field?.select()}
+        />
+      ) : (
+        <Button kind="quiet" onClick={press}>
+          {word}
+        </Button>
+      )}
+      {status}
+      {/* biome-ignore lint/a11y/noNoninteractiveTabindex: the keyboard must reach it to scroll */}
+      <div className="long-message" tabIndex={0}>
+        {props.children}
+      </div>
+    </Disclosure>
+  );
+}
 
 /** How to show the smallest parts. */
 type Leaves = {

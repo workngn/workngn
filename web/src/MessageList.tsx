@@ -149,7 +149,11 @@ export function MessageList(props: Props) {
             )}
             <div className="quiet">
               {entry.text && (
-                <FormattedText text={entry.text} mentions={entry.mentions} />
+                <FormattedText
+                  text={entry.text}
+                  me={props.me}
+                  mentions={entry.mentions}
+                />
               )}
               <FilesOf files={savedOf(entry)} />
             </div>

@@ -458,6 +458,10 @@ h3 {
   position: relative;
   max-width: 48rem;
 }
+.message .long-message {
+  max-height: 50vh;
+  overflow: auto;
+}
 .message .text {
   white-space: pre-wrap;
 }
