@@ -127,7 +127,7 @@ function createOwn(accountId: string) {
     [...ticketEdits.values()].every((one) => one.isEmpty()) &&
     [...tickets.values()].every((one) => one.drafts().length === 0) &&
     [...agents.values()].every((one) => one.texts().length === 0) &&
-    [...skills.values()].every((one) => one.texts().length === 0) &&
+    [...skills.values()].every((one) => one.isEmpty()) &&
     [...outboxes].every(
       ([workspaceId, one]) =>
         one.edits().length === 0 &&

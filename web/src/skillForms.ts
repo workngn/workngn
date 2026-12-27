@@ -135,6 +135,8 @@ export function createSkillForms(
         listeners.delete(listener);
       };
     },
+    // Removing a file or clearing a field leaves no new text to copy.
+    isEmpty: () => ![...drafts.values()].some(changedSkill),
     /** All that was typed and isn't saved. */
     texts: () => [...drafts.values()].flatMap(typedIn),
     /** "now" is the newest version, for a form that nobody typed in yet. */

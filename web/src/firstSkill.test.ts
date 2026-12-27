@@ -2,6 +2,7 @@ import { createElement as make } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { AgentSkills } from "./AgentSkills";
 import { AgentTextView } from "./AgentText";
+import { openLeftOutboxes } from "./openOutbox";
 import {
   agent,
   agentProps,
@@ -202,4 +203,52 @@ test("a reload during the first save keeps the ID and later edits for review", a
     from: 1,
     content: { instructions: "Add a second table." },
   });
+});
+
+test("signing out after a reload checks drafts in other workspaces", () => {
+  vi.stubGlobal("window", {
+    localStorage: memory(),
+    sessionStorage: memory(),
+    location: { origin: "https://example.com" },
+  });
+  const before = createUnsaved().of("ana");
+  before.arrive();
+  before.skillForms("shop", api).edit(newSkill, { name: "tables", content });
+
+  const workspaces = [workspace, { ...workspace, id: "shop" }];
+  const after = createUnsaved();
+  const own = after.of("ana");
+  own.arrive();
+  own.skillForms(workspace.id, api);
+  openLeftOutboxes(own, workspaces, "ana", vi.fn());
+  expect(own.isEmpty()).toBe(false);
+  expect(after.isEmpty()).toBe(false);
+  const bo = after.of("bo");
+  openLeftOutboxes(bo, workspaces, "bo", vi.fn());
+  expect(bo.isEmpty()).toBe(true);
+  const forms = own.skillForms("shop", api);
+  expect(forms.read(newSkill)?.content).toEqual(content);
+  forms.discard(newSkill);
+  expect(own.isEmpty()).toBe(true);
+});
+
+test("signing out asks about removed files and cleared text", () => {
+  const own = createUnsaved().of("ana");
+  const forms = own.skillForms("shop", api);
+  const saved = {
+    from: 1,
+    name: skill.name,
+    content: {
+      ...content,
+      files: [{ path: "rules.txt", text: "Use short names." }],
+    },
+  };
+  forms.edit(skill.id, { content: { files: [] } }, saved);
+  expect(own.isEmpty()).toBe(false);
+  forms.edit(skill.id, { content: saved.content }, saved);
+  expect(own.isEmpty()).toBe(true);
+  forms.edit(skill.id, { content: { instructions: "" } }, saved);
+  expect(own.isEmpty()).toBe(false);
+  forms.discard(skill.id);
+  expect(own.isEmpty()).toBe(true);
 });
