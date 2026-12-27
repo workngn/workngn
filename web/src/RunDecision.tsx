@@ -334,7 +334,15 @@ function Merging(props: { run: Run; accountId: string; wentOn: boolean }) {
   const { work } = run;
   if (!work || work.files === 0)
     return <p>It changed no files, so there is nothing to merge.</p>;
-  const { merge, push } = mergeWords(run, wentOn);
+  const commands = mergeWords(run, wentOn);
+  if (!commands)
+    return (
+      <p>
+        Accepting merged nothing. The full commit ID is missing or invalid.
+        Check the accepted changes in the project before merging or pushing.
+      </p>
+    );
+  const { merge, push } = commands;
   return (
     <>
       <p>Accepting merged nothing. {whereWords(run, accountId)}</p>
