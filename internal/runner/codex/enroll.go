@@ -247,13 +247,39 @@ func readAccount(in io.Writer, out io.Reader, home, id string) string {
 
 const reservationLife = 30 * time.Minute
 
+// ApprovalDeadline reports an unused remembered approval on this connection.
+// It neither signs in nor renews the reservation. Starting a run checks again.
+func ApprovalDeadline(root, id, connection string) time.Time {
+	if !enrollment.MatchString(id) || !enrollment.MatchString(connection) {
+		return time.Time{}
+	}
+	home, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return time.Time{}
+	}
+	dir := filepath.Join(home, "pending", id)
+	c := Tool{Home: home, LoginID: id, Connection: connection}
+	gen, err := c.generation(dir)
+	if err != nil || gen == "" || !privateHome(filepath.Join(home, "profiles", gen, "home")) {
+		return time.Time{}
+	}
+	return deadline(dir)
+}
+
 func fresh(path string) bool {
+	return !deadline(path).IsZero()
+}
+
+func deadline(path string) time.Time {
 	info, err := os.Lstat(path)
 	if err != nil || !info.IsDir() {
-		return false
+		return time.Time{}
 	}
 	age := time.Since(info.ModTime())
-	return age >= 0 && age < reservationLife
+	if age < 0 || age >= reservationLife {
+		return time.Time{}
+	}
+	return info.ModTime().Add(reservationLife)
 }
 
 // ClearPending never visits the sessions of running or completed jobs.

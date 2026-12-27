@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"workbench/internal/runner/process"
 	"workbench/internal/runner/tool"
@@ -220,5 +221,58 @@ func TestCanceledBrowserApproval(t *testing.T) {
 		if err != nil || len(entries) != 0 {
 			t.Fatal("left files behind", dir, err)
 		}
+	}
+}
+
+func TestApprovalDeadline(t *testing.T) {
+	c, _, _, _ := rememberedJob(t)
+	dir := filepath.Join(c.Home, "pending", c.LoginID)
+	stamp := time.Now().Add(-11 * time.Minute).Truncate(time.Second)
+	set := func(at time.Time) {
+		if err := os.Chtimes(dir, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set(stamp)
+	for range 2 {
+		if got := ApprovalDeadline(c.Home, c.LoginID, c.Connection); !got.Equal(stamp.Add(30 * time.Minute)) {
+			t.Fatalf("wrong expiry: %v", got)
+		}
+	}
+	if !ApprovalDeadline(c.Home, c.LoginID, strings.Repeat("d", 64)).IsZero() {
+		t.Fatal("different connection")
+	}
+	for _, at := range []time.Time{stamp.Add(-20 * time.Minute), stamp.Add(time.Hour)} {
+		set(at)
+		if !ApprovalDeadline(c.Home, c.LoginID, c.Connection).IsZero() {
+			t.Fatal("invalid time")
+		}
+	}
+	set(stamp)
+	bad := filepath.Join(dir, "extra")
+	if err := os.WriteFile(bad, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	if !ApprovalDeadline(c.Home, c.LoginID, c.Connection).IsZero() {
+		t.Fatal("unexpected file")
+	}
+	if err := os.Remove(bad); err != nil {
+		t.Fatal(err)
+	}
+	set(stamp)
+	if err := claimLogin(c.Home, c.LoginID, "taken"); err != nil {
+		t.Fatal(err)
+	}
+	if !ApprovalDeadline(c.Home, c.LoginID, c.Connection).IsZero() {
+		t.Fatal("claimed")
+	}
+	if err := os.Rename(filepath.Join(c.Home, "taken"), dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := ForgetConnection(c.Home, c.Connection); err != nil {
+		t.Fatal(err)
+	}
+	if !ApprovalDeadline(c.Home, c.LoginID, c.Connection).IsZero() {
+		t.Fatal("revoked")
 	}
 }

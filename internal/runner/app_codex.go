@@ -37,6 +37,9 @@ func (r *Runner) appCodex(ctx context.Context, command string, words []string) e
 	switch {
 	case command == "codex-approve" && len(words) == 1 && codexTicket.MatchString(words[0]):
 		action, ticket = "approve", words[0]
+		if r.showApproval(ticket, c.codexTicketID(ticket), connection) {
+			return nil
+		}
 		risks = append(risks,
 			"Codex opens your browser the first time. Workngn remembers a separate ChatGPT sign-in for this connection. Only one run can use it at a time.",
 			"Anyone who can start "+ticket+" within 30 minutes can use this approval. Feedback uses the same sign-in. Ticket details and relevant files may go to OpenAI.",
@@ -82,6 +85,8 @@ func (r *Runner) appCodex(ctx context.Context, command string, words []string) e
 		}
 		return signing.Err()
 	}
-	r.closing("Ready for " + ticket + ". Start it in Workngn within 30 minutes.")
+	if !r.showApproval(ticket, id, connection) {
+		return errors.New("check the ticket in Workngn. Its approval may already be in use")
+	}
 	return nil
 }
