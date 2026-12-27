@@ -254,7 +254,7 @@ const faults = {
   ],
   portsTaken: [
     "Another program is in the way",
-    "It uses the address that Workngn needs on this computer. Quit programs that you don't need now, then try again.",
+    "Workngn may be open in another account on this Mac. If so, ask that person to quit Workngn there before you try again. Another program may also be using the address Workngn needs. Quit programs you don't need, then try again.",
   ],
   agentsWork: [
     "A runner is connected on this computer",
