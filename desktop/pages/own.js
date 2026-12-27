@@ -433,6 +433,7 @@ const asked = { number: 0, since: 0 };
 const careful = [
   "yes",
   "a-yes",
+  "r-yes",
   "k-yes",
   "x-yes",
   "d-yes",
@@ -1205,10 +1206,13 @@ function remove(entry) {
   revision++;
   pending = new Set();
   one("r-problem").textContent = "";
-  one("r-yes").onclick = () =>
-    send("r-problem", "own_forbid", { prefix: entry.prefix });
+  one("r-yes").onclick = () => {
+    if (performance.now() - asked.since > 1000)
+      send("r-problem", "own_forbid", { prefix: entry.prefix });
+  };
   one("folders").hidden = true;
   one("forbid").hidden = false;
+  wait();
   document.querySelector("#forbid h1").focus();
 }
 // The rules of a project. The runner suggests and checks them, and it names the risks.
