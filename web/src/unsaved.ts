@@ -33,8 +33,8 @@ export type Own = ReturnType<Unsaved["of"]>;
 /**
  * Keeps what each person wrote but didn't send, also after someone else signed in to the same
  * browser. It only gives it to its writer. It lives in this tab's memory, so closing the tab ends
- * it. While the writer is signed in, messages, tickets and texts about runs are also in the browser's storage for this one tab,
- * see keptUnsent.ts.
+ * it. While the writer is signed in, messages, tickets, skill drafts
+ * and texts about runs are also in the browser's storage for this one tab, see keptUnsent.ts.
  */
 export function createUnsaved() {
   const people = new Map<string, ReturnType<typeof createOwn>>();
@@ -127,7 +127,7 @@ function createOwn(accountId: string) {
     [...ticketEdits.values()].every((one) => one.isEmpty()) &&
     [...tickets.values()].every((one) => one.drafts().length === 0) &&
     [...agents.values()].every((one) => one.texts().length === 0) &&
-    [...skills.values()].every((one) => one.texts().length === 0) &&
+    [...skills.values()].every((one) => one.isEmpty()) &&
     [...outboxes].every(
       ([workspaceId, one]) =>
         one.edits().length === 0 &&
@@ -145,6 +145,7 @@ function createOwn(accountId: string) {
       typedNow = typedOnPage;
       for (const drafts of kept.values()) drafts.save();
       for (const texts of runs.values()) texts.save();
+      for (const forms of skills.values()) forms.keep();
       for (const outbox of outboxes.values()) {
         outbox.save();
         outbox.wake();
@@ -266,8 +267,13 @@ function createOwn(accountId: string) {
     },
     /** The forms about skills, with what was typed in them. */
     skillForms(workspaceId: string, api: Pick<Skills, "create" | "edit">) {
-      const forms =
-        skills.get(workspaceId) ?? createSkillForms(api, tellLateSave);
+      const known = skills.get(workspaceId);
+      if (known) return known;
+      const forms: SkillForms = createSkillForms(api, tellLateSave, {
+        owner: { accountId, workspaceId },
+        active: () =>
+          here && !isLost(workspaceId) && skills.get(workspaceId) === forms,
+      });
       skills.set(workspaceId, forms);
       return forms;
     },

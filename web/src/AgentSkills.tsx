@@ -9,6 +9,7 @@ import {
 import { Link } from "react-router";
 import type { AgentProps } from "./AgentsPage";
 import type { Agent } from "./agents";
+import { toolNames } from "./computers";
 import {
   Button,
   Buttons,
@@ -34,13 +35,22 @@ import { useAnswer } from "./useAnswer";
 
 type Props = AgentProps & { agent: Agent };
 
-const skillTiming = (
-  <p className="quiet">
-    New runs use what you change here, also when you continue earlier work. A
-    run that has already begun or waits keeps its versions. But if you take a
-    skill away, no run can fetch it any more.
-  </p>
-);
+function SkillTiming({ agent }: { agent: Agent }) {
+  if (agent.tool !== "claude")
+    return (
+      <Note>
+        {toolNames[agent.tool]} can't use workspace skills. Giving one to{" "}
+        {agent.name} won't change its runs.
+      </Note>
+    );
+  return (
+    <p className="quiet">
+      New runs use what you change here, also when you continue earlier work. A
+      run that has already begun or waits keeps its versions. But if you take a
+      skill away, no run can fetch it any more.
+    </p>
+  );
+}
 
 const givenProblem = (result: GivenList) => !result.ok;
 
@@ -103,7 +113,9 @@ export function AgentSkills(props: Props) {
       <h2 id={id} ref={heading} tabIndex={-1}>
         Skills
       </h2>
-      {mine && !agent.archived && !reading && skillTiming}
+      {!reading && ((mine && !agent.archived) || agent.tool !== "claude") && (
+        <SkillTiming agent={agent} />
+      )}
       {!mine && !agent.archived && (
         <p className="quiet">
           Only {agent.ownerName} can decide which skills {agent.name} uses.
@@ -250,7 +262,7 @@ function Review(props: {
   const problem = answer && !answer.ok && (
     <Note kind="problem">{answer.message}</Note>
   );
-  const first = `Read all of it first. ${agent.name} follows it while it works on your computer.`;
+  const first = "Read all of it first, including any files.";
   const actions = (
     <>
       {content && (
@@ -296,7 +308,7 @@ function Review(props: {
                 <SkillTexts content={content} open />
               </div>
               <p className="skills-remark">{first}</p>
-              {skillTiming}
+              <SkillTiming agent={agent} />
             </>
           )}
         </div>
@@ -314,7 +326,7 @@ function Review(props: {
             <SkillTexts content={content} open />
           </Card>
           <Note>{first}</Note>
-          {skillTiming}
+          <SkillTiming agent={agent} />
         </>
       )}
       <Buttons>{actions}</Buttons>
