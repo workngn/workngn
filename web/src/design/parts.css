@@ -1769,6 +1769,8 @@ a.w-mention:hover {
   font-weight: var(--w-weight-strong);
 }
 .w-move-choice {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
   min-height: var(--w-control);
   padding: 0 var(--w-gap-small);
   border: 0;

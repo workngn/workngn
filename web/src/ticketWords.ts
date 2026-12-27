@@ -36,6 +36,35 @@ export const ticketPath = (projectId: string, ticketId: string) =>
 export const ticketNumber = (prefix: string, number: number) =>
   `${prefix}-${number}`;
 
+// Letters that don't fall apart into a plain letter and an accent.
+const plainLetters: Record<string, string> = {
+  ß: "ss",
+  æ: "ae",
+  œ: "oe",
+  ø: "o",
+  ł: "l",
+  đ: "d",
+  ð: "d",
+  þ: "th",
+  ı: "i",
+};
+
+/** A name for a branch, such as "pay-12-checkout-is-slow". It ends at a whole word. */
+export function ticketBranch(number: string, title: string) {
+  let name = number.toLowerCase();
+  const words = title
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, (sign) => plainLetters[sign] ?? sign)
+    .match(/[a-z0-9]+/g);
+  for (const word of words ?? []) {
+    if (name.length + 1 + word.length > 60) break;
+    name += `-${word}`;
+  }
+  return name;
+}
+
 export const titleLimit = 200; // characters, as on the server
 
 /** A ticket's title for people to read. Fields to change it have the title itself. */

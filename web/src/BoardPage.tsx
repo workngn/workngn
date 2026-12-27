@@ -28,7 +28,7 @@ import {
   statuses,
   withMove,
 } from "./board";
-import { CopyLink } from "./CopyLink";
+import { TicketCopy } from "./CopyLink";
 import type { Channel } from "./channels";
 import {
   AgentSign,
@@ -228,9 +228,10 @@ function OpenBoard({ project, home, forms, projects, ...rest }: OpenProps) {
           title={shown ? nameOf(project, shown) : "Ticket"}
           actions={
             shown && (
-              <CopyLink
+              <TicketCopy
                 key={shown.id}
-                label="Link to this ticket"
+                number={nameOf(project, shown)}
+                title={shown.title}
                 link={ticketAddress(base, project.id, shown.id)}
               />
             )
