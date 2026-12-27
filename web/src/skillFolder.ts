@@ -26,7 +26,7 @@ export type FolderResult =
 const reasons: Record<FolderOnGitHub["leftOut"][number]["why"], string> = {
   hidden: "hidden",
   name: "its name doesn't work on every computer",
-  large: "larger than 200 KB",
+  large: "larger than 200 kB",
   not_text: "not text",
   not_plain: "a link, or something else that isn't a plain file",
 };

@@ -6,6 +6,7 @@ import { mayAccept, mayContinue, turnWords } from "./accept";
 import type { Agent } from "./agents";
 import { lookOf } from "./questions";
 import { RunQuestion } from "./RunQuestion";
+import { dateRuns } from "./runTime";
 import type { Run, Tickets, Work } from "./tickets";
 
 const owner = { id: "bo", name: "Bo" };
@@ -89,6 +90,10 @@ test("an expired command needs no decision even before the server reports it", (
     ...run,
     question: { ...command, until: "2025-01-01T10:30:00Z" },
   };
+  dateRuns(
+    [expired],
+    new Response("", { headers: { Date: "Wed, 01 Jan 2025 10:30:00 GMT" } }),
+  );
   expect(lookOf(expired, [agent], owner.id)).toBe("waiting");
   const html = show(expired);
   expect(html).toContain("the command is refused");

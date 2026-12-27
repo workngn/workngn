@@ -574,9 +574,11 @@ test("ten tickets by keyboard and one Back to the last card", {
       `Todo, ${i + 1} of 10`,
     );
     if (i === 9) break;
-    // From the panel heading, past Copy link, Close and, after the first ticket, Previous.
+    // From the panel heading, past both copy buttons, Close and then Previous.
     await press(ana, tab);
     await expect(ana.button("Copy link")).toBeFocused();
+    await press(ana, tab);
+    await expect(ana.button("Copy…")).toBeFocused();
     await press(ana, tab);
     await expect(ana.button("Close")).toBeFocused();
     if (i > 0) {

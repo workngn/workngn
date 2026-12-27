@@ -1,25 +1,30 @@
 import { useEffect, useRef, useState } from "react";
-import { Button, Card, Field } from "./design";
+import { Button, Buttons, Card, ChoiceMenu, Field } from "./design";
+import { ticketBranch, titleOf } from "./ticketWords";
 
 const shownFor = 3000; // milliseconds
 const blockedWords =
   "Your browser blocked copying. The link is selected: copy it.";
+
+async function writeText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    // Browsers allow copying only over HTTPS or on this computer.
+    return false;
+  }
+}
 
 /** Copies a link. If the browser refuses, the link is selected in the field, so the person can do it. */
 export function useCopy(link: string) {
   const field = useRef<HTMLInputElement>(null);
   const [state, setState] = useState<"copied" | "blocked">();
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(link);
-      setState("copied");
-      return true;
-    } catch {
-      // Browsers allow copying only over HTTPS or on this computer.
-      field.current?.select();
-      setState("blocked");
-      return false;
-    }
+    const copied = await writeText(link);
+    if (!copied) field.current?.select();
+    setState(copied ? "copied" : "blocked");
+    return copied;
   }
   const said = state === "copied" ? "Copied." : state && blockedWords;
   return { field, said, copy };
@@ -34,17 +39,21 @@ export function useCopyButton(
   onBlocked: () => void,
   label = "Copy link",
 ) {
+  const { press, said, status } = useCopyFeedback(onBlocked);
+  return { press: () => press(link), word: said || label, status };
+}
+
+function useCopyFeedback(onBlocked: (text: string) => void) {
   // Empty while it copies: a screen reader only reads what comes into a part that is there already.
   const [said, setSaid] = useState<"" | "Copied.">();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const { copy } = useCopy(link);
-  async function press() {
+  async function press(text: string) {
     clearTimeout(timer.current);
     setSaid("");
-    if (!(await copy())) {
+    if (!(await writeText(text))) {
       setSaid(undefined);
-      onBlocked();
+      onBlocked(text);
       return;
     }
     setSaid("Copied.");
@@ -52,7 +61,7 @@ export function useCopyButton(
   }
   return {
     press,
-    word: said || label,
+    said,
     status: said !== undefined && (
       <span className="w-hidden-text" role="status">
         {said}
@@ -65,6 +74,7 @@ export function useCopyButton(
 export function BlockedLink(props: {
   label: string;
   link: string;
+  message?: string;
   onClose: () => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
@@ -77,30 +87,60 @@ export function BlockedLink(props: {
       <div className="new-link">
         <Field label={props.label} ref={field} readOnly value={props.link} />
         <Button onClick={props.onClose}>Close</Button>
-        <p role="alert">{blockedWords}</p>
+        <p role="alert">{props.message ?? blockedWords}</p>
       </div>
     </Card>
   );
 }
 
-/** A button of its own that copies a link, such as the one of a ticket. */
-export function CopyLink({ label, link }: { label: string; link: string }) {
+/** Copies a ticket's link, its number, a name for a commit or one for a branch. */
+export function TicketCopy(props: {
+  link: string;
+  number: string;
+  title: string;
+}) {
   const button = useRef<HTMLButtonElement>(null);
-  const [blocked, setBlocked] = useState(false);
-  const { press, word, status } = useCopyButton(link, () => setBlocked(true));
+  const menu = useRef<HTMLButtonElement>(null);
+  const [blocked, setBlocked] = useState<string>();
+  const copy = useCopyFeedback(setBlocked);
+  const [isLink, setIsLink] = useState(false);
+  function press(text: string) {
+    setBlocked(undefined);
+    setIsLink(text === props.link);
+    return copy.press(text);
+  }
+  const choices = [
+    props.number,
+    `${props.number} ${titleOf(props)}`,
+    ticketBranch(props.number, props.title),
+  ].map((name) => ({ id: name, name }));
   return (
     <>
-      <Button kind="quiet" ref={button} onClick={press}>
-        {word}
-      </Button>
-      {status}
+      <Buttons>
+        <Button kind="quiet" ref={button} onClick={() => press(props.link)}>
+          {(isLink && copy.said) || "Copy link"}
+        </Button>
+        <ChoiceMenu
+          label={(!isLink && copy.said) || "Copy…"}
+          buttonRef={menu}
+          groups={[{ name: "Copy", choices }]}
+          onChoose={press}
+        />
+        {copy.status}
+      </Buttons>
       {blocked && (
         <BlockedLink
-          label={label}
-          link={link}
+          key={blocked}
+          label={isLink ? "Link to this ticket" : "Text to copy"}
+          link={blocked}
+          message={
+            isLink
+              ? blockedWords
+              : "Your browser blocked copying. The text is selected: copy it."
+          }
           onClose={() => {
-            setBlocked(false);
-            button.current?.focus();
+            setBlocked(undefined);
+            (isLink ? button : menu).current?.focus();
           }}
         />
       )}

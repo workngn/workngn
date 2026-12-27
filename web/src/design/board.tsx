@@ -5,6 +5,7 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
   useEffect,
   useEffectEvent,
   useId,
@@ -409,10 +410,37 @@ export function MoveMenu(props: {
   /** Open at the start, for a picture of it. */
   startOpen?: boolean;
 }) {
+  return (
+    <ChoiceMenu
+      {...props}
+      onChoose={props.onMove}
+      buttonClass="w-move-button"
+      label={
+        <>
+          <span className="w-move-word">
+            Move<span className="w-hidden-text"> {props.card}</span>
+          </span>
+          <Icon name="more" />
+        </>
+      }
+    />
+  );
+}
+
+export function ChoiceMenu(props: {
+  label: ReactNode;
+  buttonClass?: string;
+  buttonRef?: RefObject<HTMLButtonElement | null>;
+  groups: { name: string; choices: MoveChoice[] }[];
+  onChoose: (id: string) => void;
+  onOpenChange?: (open: boolean) => void;
+  startOpen?: boolean;
+}) {
   const id = useId();
   const [open, setOpen] = useState(props.startOpen ?? false);
   const place = useRef<HTMLSpanElement>(null);
-  const button = useRef<HTMLButtonElement>(null);
+  const ownButton = useRef<HTMLButtonElement>(null);
+  const button = props.buttonRef ?? ownButton;
   const list = useRef<HTMLDivElement>(null);
   const [where, setWhere] = useState<CSSProperties>();
 
@@ -435,7 +463,10 @@ export function MoveMenu(props: {
     const up = below < height + gap && at.top > below;
     setWhere({
       position: "fixed",
-      right: Math.max(0, window.innerWidth - at.right),
+      right: Math.max(
+        0,
+        window.innerWidth - Math.max(at.right, list.current.offsetWidth),
+      ),
       ...(up
         ? { top: "auto", bottom: window.innerHeight - at.top + gap }
         : { top: at.bottom }),
@@ -445,6 +476,14 @@ export function MoveMenu(props: {
       // Scrolling inside the list itself is fine.
       if (event.target instanceof Node && list.current?.contains(event.target))
         return;
+      // So is what scrolls elsewhere, as long as the button stays where it is.
+      const now = button.current?.getBoundingClientRect();
+      if (
+        event.type === "scroll" &&
+        now?.top === at.top &&
+        now.left === at.left
+      )
+        return;
       setOpen(false);
     };
     window.addEventListener("scroll", away, true);
@@ -453,7 +492,7 @@ export function MoveMenu(props: {
       window.removeEventListener("scroll", away, true);
       window.removeEventListener("resize", away);
     };
-  }, [open]);
+  }, [button, open]);
 
   // A tap or a click outside closes it.
   useEffect(() => {
@@ -483,7 +522,8 @@ export function MoveMenu(props: {
       // Only the menu closes, not what the board is in.
       close();
     } else if (step && choices.length > 0) {
-      choices[(at + step + choices.length) % choices.length]?.focus();
+      const from = at < 0 && step < 0 ? 0 : at;
+      choices[(from + step + choices.length) % choices.length]?.focus();
     } else {
       return;
     }
@@ -498,15 +538,15 @@ export function MoveMenu(props: {
       <Button
         ref={button}
         kind="quiet"
-        className="w-move-button"
+        className={props.buttonClass}
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        onClick={() => setOpen(!open)}
+        onClick={(event) => {
+          event.currentTarget.focus();
+          setOpen(!open);
+        }}
       >
-        <span className="w-move-word">
-          Move<span className="w-hidden-text"> {props.card}</span>
-        </span>
-        <Icon name="more" />
+        {props.label}
       </Button>
       {open && (
         <div className="w-move-list" id={id} ref={list} style={where}>
@@ -525,7 +565,7 @@ export function MoveMenu(props: {
                   onClick={() => {
                     if (choice.disabled) return;
                     close();
-                    props.onMove(choice.id);
+                    props.onChoose(choice.id);
                   }}
                 >
                   {choice.name}

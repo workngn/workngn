@@ -26,6 +26,10 @@ test("find shortcuts and turn plain keys off on this device", {
   await help.getByRole("checkbox").uncheck();
   await keyboard.press("Escape");
   await expect(help).toHaveCount(0);
+  // A closed window takes its step out of the history a moment later. That would stop the reload.
+  await expect
+    .poll(() => page.evaluate(() => !!history.state?.overPage))
+    .toBe(false);
   await page.reload();
   await ana.button("Jump to…").focus();
   await keyboard.press("Shift+Slash");
