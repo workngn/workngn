@@ -53,6 +53,7 @@ while read -r file; do
 	desktop/pages/*) web=true app=true ;; # a test of the page reads them
 	desktop/src/*) go=true web=true app=true ;; # the page's test of the guides looks for the names in it, and Go tests read it
 	desktop/*) go=true app=true ;; # tests in deploy read its scripts and settings
+	internal/runner/keychain/keychain_test.go) go=true mac=true ;; # its real Keychain test runs only in the Mac job
 	cmd/*_test.go | internal/*_test.go | web/*_test.go) go=true ;; # not part of any program
 	internal/api/*) go=true generated=true web=true browser=true builds=true image=true later=true ;;
 	cmd/licenses/*) go=true generated=true web=true builds=true image=true later=true ;; # which licenses are allowed
