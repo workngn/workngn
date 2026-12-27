@@ -265,6 +265,9 @@ const (
 // writeProblem turns an error into a reply. Unexpected errors go to the log, never to the browser.
 func writeProblem(w http.ResponseWriter, err error) {
 	reply := func(status int, code api.ProblemCode, message string) {
+		if out, ok := w.(requestWriter); ok && exportProblem(out, status, message, err) {
+			return
+		}
 		writeJSON(w, status, api.Problem{Code: code, Message: message})
 	}
 	var invalid accounts.InvalidError
