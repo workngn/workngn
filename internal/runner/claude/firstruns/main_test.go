@@ -24,6 +24,7 @@ import (
 
 	"workbench/internal/runner/keyplaces"
 	"workbench/internal/runner/process"
+	"workbench/internal/runner/testenv"
 	"workbench/internal/runner/tool"
 	"workbench/internal/runner/workspace"
 )
@@ -59,7 +60,7 @@ func TestMain(m *testing.M) {
 			os.Exit(workspace.Pass(os.Args[2], os.Stdin, os.Stdout))
 		}
 	}
-	os.Exit(m.Run())
+	os.Exit(testenv.Run(m))
 }
 
 type object = map[string]any
