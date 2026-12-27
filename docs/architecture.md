@@ -527,33 +527,45 @@ Each coding tool means another company that reads the project, another key and o
 
 ## Codex as the second coding tool
 
-This is connected and switched off. The code is in the package [codex](../internal/runner/codex/codex.go). It was only tried with a pretend Codex. What we know about the real one comes from its public source, version 0.180.0.
+Released runners keep Codex off. The [adapter](../internal/runner/codex/codex.go) targets Codex 0.180.0. A local check with the real program confirmed the isolated home, settings and signed-out state. Checks that start a ticket and resume after feedback use a simulated program.
 
-- **One switch:** a runner can work with Codex only if it was built with `-X workbench/internal/runner/tool.codex=on`. No release is. Such a runner says that Codex is `ready`, and only then does the page offer it and the server accept it. A second lock is that a runner starts only the one pretend program that it was built for.
+### Trying ChatGPT sign-in in a development build
+
+The runner must have both the real tool and Codex enabled. Connect the computer, connect Codex in the terminal and allow Codex in the project's rules. The computer must be able to run an agent away from the local server's data.
+
+1. Check the ticket, its project, the agent and who can start it. Anyone allowed to start a run on this ticket could use the reservation. Plan limits and additional charges may apply.
+2. On that computer, run `workngn-runner codex-login APP-1` with the actual ticket number. Confirm in the terminal and sign in through the browser that Codex opens. The runner never imports your personal Codex folder.
+3. Start the ticket within 30 minutes. To cancel an unused reservation, run `workngn-runner codex-login APP-1 --cancel`. The expiry prevents a new start. The runner removes expired reservations on startup and at the next sign-in. Disconnecting Codex removes pending reservations.
+4. Check the result and request changes in the same session. Codex keeps the sign-in in a separate private folder until the runner removes the session. Canceling a pending reservation does not stop a running agent or sign you out of other sessions.
+
+### What the runner checks
+
+- **One switch:** a runner can work with Codex only if it was built with `-X workbench/internal/runner/tool.codex=on`. No release is. Such a runner says that Codex is `ready`, and only then does the page offer it and the server accept it. A test runner can only start the simulated program it was built for. A real runner additionally needs the build setting `tool.may=start-real`.
 - **The computer's owner allows it for each project,** in the terminal: `workngn-runner rules APP --change`. It's off until then, and the question names what can't be closed. The runner looks before each start, and it doesn't ask the server. The desktop app asks the same in its own window, if its runner says that it can start Codex.
 - **The yes is for one tool.** It means another company, so the question before the start names Codex, and the run keeps its tool (`runs.tool`), also if the agent gets another one meanwhile. The runner says which tools it can start, and the server hands out no other run. So an older runner never starts Claude Code for an agent with Codex.
 - **What it can't do yet:** use skills, use the workspace's own tools, ask for one command, and answer questions in channels. The run's log says if the agent's skills are missing.
 - **Going on:** Codex goes on with its own memory. If the agent had another tool before, it starts anew with the summary.
 
-- **How we talk to it:** `codex app-server`, one line of JSON for each message. First it says who it is, then what it loaded, then it gets the key, then it opens a session, and the task comes last. If any answer isn't what we expect, it ends before the task, and nothing was paid.
+- **How we talk to it:** `codex app-server`, one line of JSON for each message. First it says who it is, then what it loaded, then it confirms the account, then it opens a session, and the task comes last. If any answer isn't what we expect, it ends before the task, and nothing was paid.
 - **Its own folder:** each session has its settings and its memory in a folder of ours, never in `~/.codex`. The agent can't open it. It goes away when no copy of its runs is left, so usually 7 days after the ticket is finished. A setting from anywhere else (the project, the system, a company) ends the run. So does anything in `/etc/codex`, because Codex loads rules from there without saying so.
 - **What the agent can open:** the copy, its temporary folder, and the folders in the rules. `.git` and the places for keys stay closed. Codex enforces this with the system's sandbox.
 - **Websites:** only those in the rules, and no others.
 - **Commands are only advice.** In Codex, a rule that allows a command also takes it out of the sandbox. So we never write one, and we never answer yes when it asks for more.
-- **The key** goes over the open connection and stays in Codex's memory. It must be a key of the OpenAI platform. Nothing can store it on the computer yet, so the pretend Codex gets a made-up one. The saved key is one of Anthropic, and is never given to Codex. If Codex leaves a key on the disk, the file is deleted and the run fails.
+- **ChatGPT sign-in.** Codex manages its own credentials in a separate home for this session. The runner reserves that home for a ticket on one connection and checks the account before sending instructions or ticket text. It compares a local fingerprint of the email reported by Codex. Changes to that email stop the session. No sign-in or API key is sent by the workspace. The API key path in the simulated program uses a made-up value.
+- **Plan usage.** Dollar figures are estimates based on API rates. They cannot tell you your remaining plan allowance or your actual charges.
 - **The cost is our estimate:** Codex counts tokens, and [prices](../internal/prices/prices.go) has the price. Repeated text counts in full, so it is rather too high. A model without a known price doesn't start. Our prices hold only for requests of up to 100,000 tokens, so Codex shortens its memory at 80,000. The cost counts as unknown, and so as the whole limit, if a request is longer all the same, if one broke or the turn failed, and if Codex shortened its memory. Its count may miss a request then.
 - **One request can pass the limit:** Codex counts a request only when it's over, and only then can we stop the run. With the most expensive models, one long answer can cost many dollars.
 - **Never a dearer speed:** if Codex says that it uses another service tier than the usual one, the run ends before the task.
 - **Models:** only the four in [models.go](../internal/models/models.go), because each needs a price.
 - **Never silently another model:** if OpenAI answers with another one than the agent's, the run ends. If the agent has no model of its own, the log says so.
 
-Before it's switched on, a computer needs a place for a key of OpenAI. Then a run with the real Codex must show:
+Before enabling this in a release, verify with the real Codex that
 
 1. The sandbox really holds, on a Mac and on Linux.
 2. It takes our settings, and says so in the shape that we expect.
-3. No key is left on the disk, in its folder or elsewhere.
-4. The four models work with a key of the platform, and which thinking levels each one has.
-5. Its count of tokens fits the bill, and it names the service tier.
+3. Commands cannot read the sign-in, and removing a session also removes its credentials.
+4. The offered models and thinking levels work on the chosen plan.
+5. Token counts and service tier match Codex, and a plan limit stops the run.
 6. It repeats the ID of a message, says its version as we read it, goes on with an earlier session, and ends when we ask it to.
 
 ## OpenCode as the third coding tool

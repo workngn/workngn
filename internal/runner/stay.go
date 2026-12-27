@@ -35,6 +35,9 @@ const (
 
 // Run goes online again, for example after a restart.
 func (r *Runner) Run(ctx context.Context) error {
+	if err := r.clearCodexLogins(false); err != nil {
+		return err
+	}
 	unlock, err := r.store.lock()
 	if err != nil {
 		return err
@@ -262,6 +265,9 @@ func (r *Runner) keepFolders(ctx context.Context, computer saved, look <-chan st
 // Disconnect ends the connection for good. It works while another window is online, and also if
 // the server doesn't answer. Then only the key is deleted.
 func (r *Runner) Disconnect(ctx context.Context) error {
+	if err := r.clearCodexLogins(true); err != nil {
+		return err
+	}
 	if err := r.store.cleanUp(); err != nil {
 		return err
 	}

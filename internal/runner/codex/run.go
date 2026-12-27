@@ -43,6 +43,9 @@ func request(id int, method string, params any) []byte {
 
 func written(text string) []any { return []any{table{"type": "text", "text": text}} }
 
+// DiscardStderr keeps Codex's private sign-in diagnostics off the ticket.
+func (l *language) DiscardStderr() bool { return l.job.chatGPT }
+
 // Task says hello. The task itself follows in Read.
 func (l *language) Task(string) []byte {
 	return request(hello, "initialize", table{
@@ -88,6 +91,7 @@ type message struct {
 		Message string `json:"message"`
 	} `json:"error"`
 	Params struct {
+		AuthMode  string   `json:"authMode"`
 		Thread    string   `json:"threadId"`
 		In        string   `json:"turnId"`
 		Item      item     `json:"item"`
@@ -161,6 +165,15 @@ func (o opened) check(job work) string {
 	return ""
 }
 
+// A sign-in is checked without asking for credentials or keeping account details.
+func (m message) chatGPTAccount() bool {
+	var got struct {
+		Account  struct{ Type string } `json:"account"`
+		Required bool                  `json:"requiresOpenaiAuth"`
+	}
+	return m.Error == nil && json.Unmarshal(m.Result, &got) == nil && got.Required && got.Account.Type == "chatgpt"
+}
+
 var agentVersion = regexp.MustCompile(`^[^/]*/(\d+\.\d+\.\d+)`)
 
 // Read follows the messages until the program closes its output.
@@ -169,7 +182,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 	t := translator{job: job, hide: to.Hide}
 	bill := bill{at: time.Now}
 	lines := bufio.NewReaderSize(from, 64<<10)
-	begun, checked, skipped := false, false, 0
+	begun, skipped := false, 0
 	ours := "" // the ID of our turn
 	defer func() {
 		if job.forgetKey() { // it promised to keep it in its memory
@@ -193,7 +206,12 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			seen.Tokens = bill.tokens()
 		}
 	}()
+	// A managed sign-in can put account details in any diagnostic. Keep task
+	// output, but explain protocol and provider failures in our own words.
 	wrong := func(why string) {
+		if job.chatGPT {
+			why = "we couldn't verify its settings or response"
+		}
 		seen.Wrong = why
 		to.Wrong()
 	}
@@ -209,9 +227,40 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		}
 		return false
 	}
+	failed := func(why tool.Reason, detail string) {
+		seen.Ended, seen.Why = true, why
+		if !job.chatGPT {
+			seen.Result = detail
+			return
+		}
+		switch why {
+		case tool.SignedOut:
+			seen.Own = "Sign in to Codex with ChatGPT on this computer."
+		case tool.UsageLimit:
+			seen.Own = "ChatGPT reached a usage limit. Try again later."
+		default:
+			seen.Own = "Codex couldn't complete the request. Try again."
+		}
+	}
+	signedOut := func() {
+		failed(tool.SignedOut, "")
+		to.Result(false)
+		if begun {
+			bill.miss() // a final count may still be missing
+			to.Wrong()  // don't keep working under another account
+		}
+	}
+	// One answer at a time. A thread reply must never skip the account check.
+	next := hello
 	answers := func(m message) {
+		if next == steers {
+			return // a steering message is confirmed by the message itself
+		}
 		var id int
-		json.Unmarshal(m.ID, &id)
+		if json.Unmarshal(m.ID, &id) != nil || id != next {
+			wrong("it answered a different request")
+			return
+		}
 		switch id {
 		case hello:
 			var got struct {
@@ -232,6 +281,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 				return
 			}
 			to.Send([]byte(`{"method":"initialized","params":{}}` + "\n"))
+			next = settingsThere
 			to.Send(request(settingsThere, "config/read", table{"includeLayers": true, "cwd": job.Copy}))
 		case settingsThere:
 			var got loaded
@@ -242,6 +292,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 				wrong(why)
 				return
 			}
+			next = companyLimits
 			to.Send(request(companyLimits, "configRequirements/read", nil))
 		case companyLimits:
 			var got struct {
@@ -250,22 +301,34 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			if !first(m, &got) {
 				return
 			}
-			if string(got.Limits) != "null" { // they can bring programs and websites of their own
+			if string(got.Limits) != "null" && !(job.chatGPT && onlyChatGPT(got.Limits)) { // they can bring programs and websites of their own
 				wrong("a company or an administrator has set limits for it")
 				return
 			}
-			checked = true // only now it gets the key
-			to.Send(request(signIn, "account/login/start", table{"type": "apiKey", "apiKey": job.APIKey()}))
+			next = signIn
+			if job.chatGPT {
+				to.Send(request(signIn, "account/read", table{"refreshToken": false}))
+			} else {
+				to.Send(request(signIn, "account/login/start", table{"type": "apiKey", "apiKey": job.APIKey()}))
+			}
 		case signIn:
-			var got struct{ Type string }
-			if m.Error != nil {
-				seen.Ended, seen.Result, seen.Why = true, m.Error.Message, tool.SignedOut
-				to.Result(false)
-				return
+			if job.chatGPT {
+				if !m.chatGPTAccount() || !m.matchesChatGPT(job.home) {
+					signedOut()
+					return
+				}
+			} else {
+				var got struct{ Type string }
+				if m.Error != nil {
+					failed(tool.SignedOut, m.Error.Message)
+					to.Result(false)
+					return
+				}
+				if !first(m, &got) {
+					return
+				}
 			}
-			if !first(m, &got) || !checked {
-				return
-			}
+			next = openThread
 			method, params := "thread/start", table{"cwd": job.Copy, "developerInstructions": job.instructions()}
 			if job.GoesOn {
 				method, params["threadId"], params["excludeTurns"] = "thread/resume", job.Session, true
@@ -291,18 +354,20 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 			l.mu.Lock()
 			l.thread = got.Thread.ID
 			l.mu.Unlock()
+			next = startTurn
 			begun = true
 			to.Send(request(startTurn, "turn/start", table{"threadId": got.Thread.ID, "input": written(job.Task)}))
 		case startTurn:
+			next = steers
 			var got struct{ Turn turn }
 			if m.Error != nil {
-				seen.Ended, seen.Result = true, m.Error.Message
+				failed("", m.Error.Message)
 				to.Result(false)
 			} else if first(m, &got) {
 				seen.Turns, ours = 1, got.Turn.ID
 				l.began(got.Turn.ID, to)
 			}
-		} // The answer to a message says little. Only the message itself shows that the agent has it.
+		}
 	}
 	for {
 		line, tooLong, err := tool.ReadLine(lines)
@@ -314,6 +379,10 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		}
 		var m message
 		if tooLong || json.Unmarshal(line, &m) != nil {
+			if job.chatGPT && strings.HasPrefix(m.Method, "account/") {
+				signedOut()
+				continue
+			}
 			if m.Method == "thread/tokenUsage/updated" && begun {
 				bill.miss()
 				wrong("we can't read the token counts needed to check the limit")
@@ -334,16 +403,27 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 		}
 		asks, tells := len(m.ID) > 0 && string(m.ID) != "null" && m.Method != "", m.Method != ""
 		switch {
+		case job.chatGPT && m.Method == "account/chatgptAuthTokens/refresh":
+			signedOut() // only an external sign-in asks us for tokens
+		case m.Method == "account/updated":
+			// Even another ChatGPT sign-in could belong to someone else. A
+			// notification doesn't identify the account we just checked.
+			if job.chatGPT && (m.Params.AuthMode != "chatgpt" || next == openThread || begun) {
+				signedOut()
+			}
 		case asks:
 			to.Send(refusal(m))
-			to.Tell(tool.Event{Kind: tool.Note, Text: "Codex asked for something that nobody answers here (" + tool.Short(m.Method) + "). It was refused."})
+			note := "Codex asked for something that nobody answers here"
+			if !job.chatGPT {
+				note += " (" + tool.Short(m.Method) + ")"
+			}
+			to.Tell(tool.Event{Kind: tool.Note, Text: note + ". It was refused."})
 		case !tells:
 			answers(m)
 		case m.Method == "configWarning" && !begun:
 			wrong("it warns about our settings: " + m.Params.Summary)
 		case m.Params.Thread != "" && begun && m.Params.Thread != seen.Session:
 			wrong("it started another agent")
-		case m.Method == "account/updated": // confirms the sign-in
 		case strings.HasPrefix(m.Method, "item/") && !begun:
 			wrong("it began before the task")
 		case m.Method == "item/started" || m.Method == "item/completed":
@@ -404,7 +484,7 @@ func (l *language) Read(from io.Reader, to *tool.Working) (seen tool.Seen) {
 				bill.miss()
 			}
 			if p := m.Params.Turn.Error; !good && p != nil {
-				seen.Result, seen.Why = p.Message, p.why()
+				failed(p.why(), p.Message)
 				if string(p.Info) == `"modelNotFound"` && seen.Model != "" {
 					seen.Own = tool.Codex.MissingModel(seen.Model)
 				}
@@ -438,4 +518,23 @@ func (p problem) why() tool.Reason {
 		return tool.UsageLimit
 	}
 	return ""
+}
+
+// Codex 0.180.0 reports forced_login_method as a requirement with its
+// default for local execution. Never accept an additional active policy.
+func onlyChatGPT(data json.RawMessage) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(data, &fields) != nil {
+		return false
+	}
+	var methods []string
+	if json.Unmarshal(fields["allowedLoginMethods"], &methods) != nil || len(methods) != 1 || methods[0] != "chatgpt" || string(fields["allowLocal"]) != "true" {
+		return false
+	}
+	for name, v := range fields {
+		if name != "allowedLoginMethods" && name != "allowLocal" && string(v) != "null" {
+			return false
+		}
+	}
+	return true
 }

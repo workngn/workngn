@@ -211,6 +211,8 @@ func (r *Runner) openCodeMissing(ctx context.Context) error {
 	return errors.New("OpenCode couldn't be checked, so we don't know whether it works")
 }
 
+const planRisk = "Codex uses your ChatGPT plan and may use credits. Dollar limits use estimated API prices. They cannot measure your remaining plan allowance."
+
 // connectRisks say what a yes to one tool means: who reads, what it costs, and where it ends.
 func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]string, error) {
 	limits, err := r.spending().limits()
@@ -246,7 +248,12 @@ func (r *Runner) connectRisks(ctx context.Context, name api.CodingTool) ([]strin
 				who, (least.Input * million).Down(), (most.Input * million).Down(), (least.Output * million).Down(), (most.Output * million).Down()),
 		}
 		if name == api.ToolCodex {
-			risks = append(risks, codexCostRisk)
+			if r.real {
+				risks[1] = "Sign in with ChatGPT for each ticket using " + ProgramName() + " codex-login APP-1. " + planRisk
+				risks = append(risks, "One response can exceed a limit before the runner sees its usage.")
+			} else {
+				risks = append(risks, codexCostRisk)
+			}
 		} else if name == api.ToolKimi {
 			risks = append(slices.Insert(risks, 1, kimi.Training), openCodeCostRisk)
 		} else {
@@ -369,6 +376,13 @@ func (r *Runner) DisconnectCodingTool(ctx context.Context, word string) error {
 	})
 	if err != nil {
 		return err
+	}
+	if name == api.ToolCodex && r.real {
+		if err = r.clearCodexLogins(true); err != nil {
+			return err
+		}
+		r.closing("Codex is disconnected. Unused sign-ins were removed. A run already in progress continues.")
+		return nil
 	}
 	r.closing("Agents can't start with " + titleOf(name) + " on this computer any more. A run that already works goes on, and an API key stays saved.")
 	return nil

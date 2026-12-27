@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"workbench/internal/runner/claude"
+	"workbench/internal/runner/codex"
 	"workbench/internal/runner/tool"
 )
 
@@ -21,6 +22,9 @@ const (
 func (r *Runner) programFor(ctx context.Context, coding tool.Tool, pretend string) (string, error) {
 	if !r.real {
 		return pretend, nil
+	}
+	if c, ok := coding.(codex.Tool); ok && r.codexOn && c.ChatGPT && !r.besideOwn() {
+		return c.Program(ctx)
 	}
 	real, ok := coding.(claude.Tool)
 	if !ok {

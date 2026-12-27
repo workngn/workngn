@@ -163,6 +163,13 @@ func (r *Working) follow() {
 	go r.watchTime(now, now.Round(0))
 	problems := make(chan string, 1)
 	go func() {
+		// Some programs manage their own sign-in. We don't know what private
+		// details to hide in their diagnostics, so only drain the pipe.
+		if private, ok := r.language.(interface{ DiscardStderr() bool }); ok && private.DiscardStderr() {
+			io.Copy(io.Discard, r.program.Stderr)
+			problems <- ""
+			return
+		}
 		text, _ := r.Hide.last(r.program.Stderr, mostRead, mostErrors)
 		problems <- text
 	}()

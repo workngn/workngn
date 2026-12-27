@@ -88,6 +88,9 @@ func help() string {
 	more := ""
 	if tool.IsReal() {
 		more += keyUsage
+		if tool.CodexIsOn() {
+			more += "  codex-login <ticket> [--cancel]\n                     sign in with ChatGPT for a ticket or cancel an unused sign-in\n"
+		}
 	}
 	if tool.OpenCodeIsOn() {
 		more += openCodeUsage
@@ -233,6 +236,14 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 
 	var do func(r *runner.Runner) error
 	switch command {
+	case "codex-login":
+		if !tool.IsReal() || !tool.CodexIsOn() {
+			return unknownCommand(stderr, command)
+		}
+		if forApp || len(args) != 1 && !(len(args) == 2 && args[1] == "--cancel") {
+			return wrongUse("give one ticket number, such as APP-1, in the terminal\n")
+		}
+		do = func(r *runner.Runner) error { return r.CodexLogin(ctx, args[0], len(args) == 2) }
 	case "opencode":
 		if !tool.OpenCodeIsOn() {
 			return unknownCommand(stderr, command)

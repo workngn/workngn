@@ -134,10 +134,30 @@ func (p *pretend) play() {
 	for {
 		method, id, params := p.asked()
 		answer := func(result object) { write(object{"id": id, "result": p.changed(method, result)}) }
+		if p.settings["forced_login_method"] == "chatgpt" {
+			if problem := p.changed("rpc/error", object{}); problem["method"] == method {
+				write(object{"id": id, "error": problem})
+				continue
+			}
+		}
 		switch method {
 		case "initialize":
 			answer(object{"userAgent": "workbench_runner/0.180.0 (Mac OS 27.2.0; arm64) unknown", "codexHome": home, "platformFamily": "unix", "platformOs": "macos"})
 		case "initialized":
+		case "account/read":
+			if len(params) != 1 || params["refreshToken"] != false || p.settings["forced_login_method"] != "chatgpt" || p.settings["cli_auth_credentials_store"] != "file" {
+				write(object{"id": id, "error": object{"message": "wrong sign-in settings"}})
+				continue
+			}
+			if problem := p.changed("account/error", object{}); len(problem) != 0 {
+				write(object{"id": id, "error": problem})
+				continue
+			}
+			if ask := p.changed("account/request", object{}); len(ask) != 0 {
+				write(ask)
+			}
+			p.signedIn = true
+			answer(object{"account": object{"type": "chatgpt", "email": "ana@example.test", "planType": "plus"}, "requiresOpenaiAuth": true})
 		case "account/login/start":
 			p.signedIn = params["type"] == "apiKey" && params["apiKey"] != ""
 			os.WriteFile(filepath.Join(home, "..", "signed-in"), nil, 0o600)
@@ -152,8 +172,18 @@ func (p *pretend) play() {
 			}
 			answer(object{"config": p.changed("config", config), "origins": object{}, "layers": append([]any{mine, system}, p.more()...)})
 		case "configRequirements/read":
+			if early := p.changed("early account", object{}); len(early) != 0 {
+				write(object{"id": signIn, "result": early})
+				continue
+			}
 			answer(object{"requirements": nil, "supportsIndependentSpeedModes": true})
 		case "thread/start", "thread/resume":
+			if p.settings["forced_login_method"] == "chatgpt" {
+				os.WriteFile(filepath.Join(home, "..", "opened"), nil, 0o600)
+				if update := p.changed("account/updated", object{}); len(update) != 0 {
+					write(object{"method": "account/updated", "params": update})
+				}
+			}
 			if !p.signedIn {
 				write(object{"id": id, "error": object{"code": -32600, "message": "not signed in"}})
 				continue
@@ -328,8 +358,17 @@ func (p *pretend) act() {
 		p.item("contextCompaction", object{}, object{})
 		p.uses(usual...)
 		p.ends("completed", nil)
+	case "account-change":
+		p.says("Working.")
+		p.uses(usual...)
+		p.tell("account/updated", object{"authMode": p.rest})
+		p.says("After the change.")
+		p.ends("completed", nil)
 	case "no-result":
 		p.says("Working.")
+		if p.rest != "" {
+			fmt.Fprintln(os.Stderr, p.rest)
+		}
 		os.Exit(2)
 	case "garbage":
 		os.Stdout.WriteString("no JSON\n\n[]\n\"text\"\n{\"method\":7}\n\xff\xfe\x00\n{\"method\":\"item/completed\",\"params\":7}\n{\"id\":\"x\",\"result\":[]}\n")
