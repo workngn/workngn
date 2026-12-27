@@ -512,22 +512,27 @@ test("Try again asks once more before an agent starts, and a lost answer starts 
   await expect(
     ana.page.getByLabel("Assignee").locator("option:checked"),
   ).toHaveText("Claude");
+  // The select shows the choice before the server has saved it.
+  await expect(ana.button("Start agent…")).toBeVisible();
   let lost = 0;
   await ana.page.route(/\/tickets\/[^/]+$/, async (route) => {
     if (route.request().method() !== "PATCH") return route.fallback();
-    const yes = route.request().postDataJSON().start !== undefined;
-    if (lost === 0 || yes) {
-      lost++;
-      if (yes) await route.fetch(); // it arrives, and only the answer is lost
-      return route.abort();
-    }
-    return route.fallback();
+    expect(route.request().postDataJSON().start).toBeDefined();
+    lost++;
+    // The first yes never arrives. The second arrives but its reply is lost.
+    if (lost === 2) await route.fetch();
+    return route.abort();
   });
   await status.selectOption("Todo");
-  await expect(ana.page.getByText("Todo may have been saved")).toBeVisible();
   const question = ana.page.getByRole("group", {
     name: /^Start Claude on PAY-1/,
   });
+  await expect(question).toBeVisible();
+  expect(lost).toBe(0);
+  await ana.button("Start Claude").click();
+  await expect(
+    ana.page.getByText("your decision may not have arrived"),
+  ).toBeVisible();
   await expect(question).toHaveCount(0);
   await ana.button("Try again").click();
   await expect(question).toBeVisible();
@@ -819,11 +824,17 @@ test("a late yes stops nobody, and the question comes again with what changed", 
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
   await expect(ana.heading("Paying fails")).toBeVisible();
-  await page.getByLabel("Status").selectOption("Backlog");
-  await page.getByLabel("Assignee").selectOption("Claude");
-  await expect(
-    page.getByLabel("Assignee").locator("option:checked"),
-  ).toHaveText("Claude");
+  const status = page.getByLabel("Status");
+  await status.selectOption("Backlog");
+  await expect(status).toHaveAttribute("aria-busy", "false");
+  // The next preview reads the saved assignee, not the optimistic selection.
+  const assignee = page.getByLabel("Assignee");
+  async function assign(name: string) {
+    await assignee.selectOption(name);
+    await expect(assignee).toHaveAttribute("aria-busy", "false");
+    await expect(assignee.locator("option:checked")).toHaveText(name);
+  }
+  await assign("Claude");
   const second = await page.context().newPage();
   await second.goto(page.url());
   await second.getByRole("button", { name: "Start agent…" }).click();
@@ -832,11 +843,8 @@ test("a late yes stops nobody, and the question comes again with what changed", 
   ).toBeVisible();
 
   // Meanwhile, the ticket goes to Betty, who starts.
-  await page.getByLabel("Assignee").selectOption("Betty");
-  await expect(
-    page.getByLabel("Assignee").locator("option:checked"),
-  ).toHaveText("Betty");
-  await page.getByLabel("Status").selectOption("Todo");
+  await assign("Betty");
+  await status.selectOption("Todo");
   await ana.button("Start Betty").click();
   await expect(work(ana)).toContainText("Waiting");
 
