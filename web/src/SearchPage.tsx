@@ -24,7 +24,13 @@ import {
   PersonSign,
   SendButton,
 } from "./design";
-import { type Conversation, type Direct, freshState, namesOf } from "./direct";
+import {
+  type Conversation,
+  type Direct,
+  freshState,
+  namesOf,
+  type PersonNote,
+} from "./direct";
 import { limitInput } from "./excess";
 import { focusOn, neighborOf } from "./focus";
 import { fileNames } from "./inbox";
@@ -73,7 +79,7 @@ import { useLocalDay } from "./useCalendar";
 import { useReturnToRow, useSavedList } from "./useListPlace";
 import { useOpen } from "./useOpen";
 import { WorkspaceTitle } from "./WorkspaceTitle";
-import { personChoices } from "./whoToName";
+import { personChoices, personNotes } from "./whoToName";
 
 export { SearchField } from "./SearchField";
 
@@ -150,9 +156,13 @@ export function SearchPage(props: Props) {
       ),
     [workspaceId, accountId, onSessionEnded],
   );
+  const noteFor = personNotes(people?.ok ? people.members : []);
   const places = [
     ...channels.map(({ id, name }) => ({ id, name: `#${name}` })),
-    ...conversations.map((one) => ({ id: one.id, name: namesOf(one) })),
+    ...conversations.map((one) => ({
+      id: one.id,
+      name: namesOf(one, noteFor),
+    })),
   ];
   return (
     <div className="stack">
@@ -237,6 +247,7 @@ export function SearchPage(props: Props) {
       </form>
       {!isEmpty(search) && !daysReversed(search) && (
         <Results
+          noteFor={noteFor}
           key={key}
           {...props}
           reversed={reversed}
@@ -294,7 +305,11 @@ function Choice(props: {
 
 const isProblem = (view: SearchView | TicketsView) => !view.ok;
 
-type ResultProps = Props & { api: MessageSearch; search: Search };
+type ResultProps = Props & {
+  noteFor: PersonNote;
+  api: MessageSearch;
+  search: Search;
+};
 
 /** Groups, because places, tickets and messages look different. It waits for all, so nothing moves later. */
 function Results(
@@ -641,7 +656,9 @@ function Marked({ pieces }: { pieces: Piece[] }) {
   ));
 }
 
-function Row(props: Props & { found: Found; search: Search }) {
+function Row(
+  props: Props & { noteFor: PersonNote; found: Found; search: Search },
+) {
   useLocalDay();
   const { message, channelId } = props.found;
   const { answer, author, sentAt } = message;
@@ -661,7 +678,12 @@ function Row(props: Props & { found: Found; search: Search }) {
       }
       who={isMine ? "You" : name}
       what={message.threadId ? "replied in a thread" : "wrote"}
-      where={whereIs(channelId, props.channels, props.conversations)}
+      where={searchWhere(
+        channelId,
+        props.channels,
+        props.conversations,
+        props.noteFor,
+      )}
       when={<time dateTime={sentAt}>{sentWhen(new Date(sentAt))}</time>}
       action={
         <Link
@@ -695,18 +717,19 @@ function Row(props: Props & { found: Found; search: Search }) {
   );
 }
 
-function whereIs(
+export function searchWhere(
   channelId: string,
   channels: Channel[],
   conversations: Conversation[],
+  noteFor: PersonNote,
 ): string {
   const channel = channels.find(({ id }) => id === channelId);
   if (channel) return `#${channel.name}`;
   const direct = conversations.find(({ id }) => id === channelId);
   if (!direct) return "a direct message";
   return direct.people.length > 1
-    ? `your group with ${namesOf(direct)}`
-    : `your conversation with ${namesOf(direct)}`;
+    ? `your group with ${namesOf(direct, noteFor)}`
+    : `your conversation with ${namesOf(direct, noteFor)}`;
 }
 
 /** Loads the results below. */

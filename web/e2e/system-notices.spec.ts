@@ -276,6 +276,7 @@ test("groups of three and four with two Cems at 390 pixels", async ({
   const people = await Promise.all(
     [ana, cem, dan].map(async (person) => (await person.ask("GET", "/me")).id),
   );
+  const twoCems = /Bo, Cem \(joined [^)]+\), Cem \(joined [^)]+\)/;
   for (const size of [3, 4]) {
     const talk = await bo.ask("POST", `${acme}/direct-messages`, {
       people: people.slice(0, size - 1),
@@ -292,7 +293,8 @@ test("groups of three and four with two Cems at 390 pixels", async ({
       .getByRole("navigation", { name: "Direct messages" })
       .locator(`a[href$="/c/${talk.id}"]`);
     await expect(row.locator(".w-sign-group")).toHaveText(String(size - 1));
-    await expect(row).toContainText(names);
+    // Two people called Cem are told apart by when they joined.
+    await expect(row).toContainText(size === 3 ? names : twoCems);
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await page.keyboard.press("ControlOrMeta+k");
@@ -302,7 +304,7 @@ test("groups of three and four with two Cems at 390 pixels", async ({
   await expect(groups).toHaveCount(2);
   const three = groups.filter({ hasText: /^2/ });
   await expect(three).toContainText("Bo, Cem");
-  await expect(groups.filter({ hasText: /^3/ })).toContainText("Bo, Cem, Cem");
+  await expect(groups.filter({ hasText: /^3/ })).toContainText(twoCems);
   if ((await three.getAttribute("aria-selected")) !== "true")
     await page.keyboard.press("ArrowDown");
   await expect(three).toHaveAttribute("aria-selected", "true");

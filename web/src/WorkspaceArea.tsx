@@ -75,7 +75,12 @@ import { useNotices } from "./useNotices";
 import { useProjects } from "./useProjects";
 import { useReturn } from "./useReturn";
 import { WorkspaceName, WorkspaceTitle } from "./WorkspaceTitle";
-import { channelReach, createWhoToName, WhoToNameContext } from "./whoToName";
+import {
+  channelReach,
+  createWhoToName,
+  personNotes,
+  WhoToNameContext,
+} from "./whoToName";
 import type { Workspace, Workspaces } from "./workspaces";
 
 const CreateAgent = loadPage(() =>
@@ -476,6 +481,10 @@ export function WorkspaceArea(props: Props) {
     members.list,
     isProblem,
   );
+  const noteFor = useMemo(
+    () => personNotes(roster?.ok ? roster.members : []),
+    [roster],
+  );
   const alone = roster?.ok && roster.members.length === 1;
   const people = useMemo(
     () =>
@@ -632,6 +641,7 @@ export function WorkspaceArea(props: Props) {
         <SideLink to={`${base}/channels`}>All channels</SideLink>
       </SideList>
       <DirectLinks
+        noteFor={noteFor}
         group={group("Direct messages")}
         base={base}
         conversations={direct?.ok ? direct.conversations : []}
@@ -795,6 +805,7 @@ export function WorkspaceArea(props: Props) {
         path="inbox"
         element={
           <InboxPage
+            noteFor={noteFor}
             myRuns={tickets.myRuns}
             base={base}
             workspaceId={workspace.id}
@@ -811,6 +822,7 @@ export function WorkspaceArea(props: Props) {
         path="inbox/done"
         element={
           <DoneInboxPage
+            noteFor={noteFor}
             live={live}
             base={base}
             workspaceId={workspace.id}
