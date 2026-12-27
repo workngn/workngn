@@ -29,10 +29,12 @@ The app shows your workspace in a window of its own. It adds:
 ## Install it
 
 1. Choose the file for your Mac: one is for Apple chips (M1 or later), the other for Intel. "About This Mac" in the Apple menu says which you have.
-2. Open the file, and move Workngn to the Applications folder. Opened from the downloaded file, the app can't update itself.
-3. Open Workngn from Applications.
+2. Open the file, and move Workngn to the Applications folder.
+3. Open Workngn from Applications. If macOS blocks it, Apple hasn't checked this version. The [notes of the version](https://github.com/workngn/workngn/releases) then say so near the end. Check the file with `SHA256SUMS` first, as they describe. Then close the message, open **Privacy & Security** in System Settings, and choose **Open Anyway** beside Workngn.
 
-The app looks for a new version when it opens and once a day, and downloads it. It installs nothing until you choose "Restart and update" under "Updates…" in the "Workngn" menu. There you can also stop it from looking by itself.
+**Version 0.1 doesn't update itself yet.** Look at the [download page](/download/) from time to time. To update, quit Workngn, download the new version, and replace the app in Applications. Your workspace and your settings stay. Make a [backup](/docs/own-computer/) first if Workngn runs on this Mac.
+
+Later versions will look for a new one when they open and once a day, and download it. They install nothing until you choose "Restart and update" under "Updates…" in the "Workngn" menu. There you will also be able to stop them from looking by themselves.
 :::
 
 ## Set it up
