@@ -99,7 +99,7 @@ func (d desk) prepare(ctx context.Context, project string, run api.RunForRunner,
 	if err != nil {
 		return made, noCopy{err}
 	}
-	note("Made a copy of %s, from %s at %.7s.", filepath.Base(made.Project), made.From, made.Start)
+	note("Made a copy of %s, from %s at %.7s.", folderLabel(made.Project), made.From, made.Start)
 	if made.Uncommitted {
 		note("The project has changes that aren't committed. The agent doesn't have them.")
 	}

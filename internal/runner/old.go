@@ -98,7 +98,7 @@ func (r *Runner) Copies() error {
 	for _, one := range list {
 		size := d.copies.Size(one)
 		all += size
-		r.say("%s, %s, %s\n    %s\n    %s\n", quoted(one.Entry()), quoted(filepath.Base(one.Project)), sizeText(size), one.Folder, stateOf(one))
+		r.say("%s, %s, %s\n    %s\n    %s\n", quoted(one.Entry()), quoted(folderLabel(one.Project)), sizeText(size), one.Folder, stateOf(one))
 	}
 	r.say("Together they use %s. A copy is removed 7 days after its ticket is Done or Cancelled, and its branch stays.\n"+
 		"A copy with work that is on no branch stays too. To remove one: %s copies --remove %s\n", sizeText(all), ProgramName(), list[0].Entry())
