@@ -3,6 +3,7 @@ package runner
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"io/fs"
@@ -78,6 +79,10 @@ func (d desk) giveSkills(ctx context.Context, from server, copy copies.Copy, run
 	}
 	// Also without any: then what an earlier run got goes away.
 	if folder, err = d.copies.WriteSkills(ctx, copy.Name, files); err != nil {
+		var failed copies.SkillWriteError
+		if errors.As(err, &failed) {
+			tell(tool.Event{Kind: tool.Note, Text: fmt.Sprintf("Couldn't write the skill file %q.", failed.Path)})
+		}
 		return "", nil, noSkills{err}
 	}
 	for i := range list {

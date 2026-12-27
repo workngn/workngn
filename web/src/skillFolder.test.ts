@@ -41,7 +41,7 @@ test("a folder becomes a skill, and what is left out is named", async () => {
         instructions: "# How\n\nTest it.",
         files: [
           { path: "Notes.md", text: "" },
-          { path: "scripts/run.sh", text: "echo hi\n" },
+          { path: "scripts/run.sh", text: "echo hi\r\n" },
         ],
       },
       leftOut: [
