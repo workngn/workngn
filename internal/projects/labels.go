@@ -13,7 +13,7 @@ import (
 	"workbench/internal/members"
 )
 
-const labelLimit = 30 // characters in a name
+const labelLimit = 30 // Labels are shorter because several fit beside one ticket.
 
 var (
 	ErrInvalidLabelName = errors.New("a label's name must have 1 to 30 characters, and one that can be seen")

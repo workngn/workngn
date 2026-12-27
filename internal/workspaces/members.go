@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"workbench/internal/agents"
 	"workbench/internal/channels"
@@ -15,6 +14,7 @@ import (
 	"workbench/internal/events"
 	"workbench/internal/files"
 	"workbench/internal/inbox"
+	"workbench/internal/members"
 	"workbench/internal/tickets"
 )
 
@@ -60,7 +60,7 @@ func (s *Service) ChangeRole(ctx context.Context, workspace Workspace, userID, p
 		if err := mustOwn(roles, userID); err != nil {
 			return err
 		}
-		personID = cleanID(personID)
+		personID = members.CleanID(personID)
 		before, found := roles[personID]
 		if !found {
 			return ErrNoSuchMember
@@ -97,14 +97,14 @@ func (s *Service) Remove(ctx context.Context, workspace Workspace, userID, perso
 	err := s.log.Save(ctx, workspace.ID, func(tx pgx.Tx) error {
 		// The links come before the people here, because joining also locks them in that order. If the
 		// removal is refused, nothing is saved. joinIn refuses a link that somebody makes from here on.
-		if err := endInvitations(ctx, tx, workspace.ID, cleanID(personID)); err != nil {
+		if err := endInvitations(ctx, tx, workspace.ID, members.CleanID(personID)); err != nil {
 			return err
 		}
 		roles, err := lockMembers(ctx, tx, workspace.ID)
 		if err != nil {
 			return err
 		}
-		personID = cleanID(personID)
+		personID = members.CleanID(personID)
 		role, found := roles[personID]
 		if leaves := found && personID == userID; !leaves {
 			if err := mustOwn(roles, userID); err != nil {
@@ -215,16 +215,6 @@ func mustOwn(roles map[string]Role, userID string) error {
 	default:
 		return ErrNotFound // they were removed a moment ago
 	}
-}
-
-// cleanID writes an ID the way the database does, because "A1" and "a1" are the same one.
-// The result is empty if it isn't an ID.
-func cleanID(text string) string {
-	var id pgtype.UUID
-	if id.Scan(text) != nil {
-		return ""
-	}
-	return id.String()
 }
 
 func isLastOwner(roles map[string]Role) bool {

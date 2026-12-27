@@ -5,9 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -169,8 +166,8 @@ func lockOwner(ctx context.Context, tx pgx.Tx, workspaceID, userID string) error
 }
 
 func cleanName(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if name == "" || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, unicode.IsControl) || !names.Visible(name) {
+	name, ok := names.Clean(name)
+	if !ok {
 		return "", ErrInvalidName
 	}
 	return name, nil

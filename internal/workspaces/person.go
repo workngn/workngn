@@ -11,6 +11,7 @@ import (
 
 	"workbench/internal/accounts"
 	"workbench/internal/channels"
+	"workbench/internal/members"
 	"workbench/internal/tickets"
 )
 
@@ -168,7 +169,7 @@ func mayGo(places []place, userID string, saw []string) error {
 	}
 	seen := map[string]bool{}
 	for _, id := range saw {
-		seen[cleanID(id)] = true
+		seen[members.CleanID(id)] = true
 	}
 	if !maps.Equal(alone, seen) {
 		return ErrOthersNow

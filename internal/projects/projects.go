@@ -8,8 +8,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -288,7 +286,7 @@ func taken(err error) error {
 }
 
 func cleanName(name string) (string, error) {
-	name, ok := CleanLine(name, 80)
+	name, ok := names.Clean(name)
 	if !ok {
 		return "", ErrInvalidName
 	}
@@ -298,11 +296,7 @@ func cleanName(name string) (string, error) {
 // CleanLine removes spaces around a name or title. It must be one line that isn't too long, with at least
 // one character that can be seen.
 func CleanLine(text string, limit int) (clean string, ok bool) {
-	text = strings.TrimSpace(text)
-	if utf8.RuneCountInString(text) > limit || strings.ContainsFunc(text, unicode.IsControl) || !names.Visible(text) {
-		return "", false
-	}
-	return text, true
+	return names.CleanLine(text, limit)
 }
 
 var allowedPrefix = regexp.MustCompile(`^[A-Za-z]{2,6}$`)

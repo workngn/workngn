@@ -6,7 +6,6 @@ import (
 	"fmt"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 
 	"workbench/internal/events"
 	"workbench/internal/inbox"
@@ -50,7 +49,7 @@ func Add(ctx context.Context, tx pgx.Tx, workspaceID, channelID, userID, personI
 	if !channel.Joined {
 		return "", ErrNotJoined
 	}
-	personID = cleanID(personID)
+	personID = members.CleanID(personID)
 	var by, name string
 	var already bool
 	// They are locked, so nobody can remove them from the workspace between this and the end.
@@ -96,7 +95,7 @@ func (s *Service) RemovePerson(ctx context.Context, workspaceID, channelID, user
 		if !channel.Joined {
 			return ErrNotJoined
 		}
-		personID = cleanID(personID)
+		personID = members.CleanID(personID)
 		gone, err := leave(ctx, tx, workspaceID, channel, personID)
 		if err != nil || !gone {
 			return err
@@ -104,7 +103,7 @@ func (s *Service) RemovePerson(ctx context.Context, workspaceID, channelID, user
 		if err := record(ctx, tx, workspaceID, channel.ID); err != nil {
 			return err
 		}
-		if note := removalNotice(channel, cleanID(userID), personID); note != nil {
+		if note := removalNotice(channel, members.CleanID(userID), personID); note != nil {
 			return inbox.Add(ctx, tx, workspaceID, *note)
 		}
 		return nil
@@ -250,13 +249,4 @@ func unfollowOutside(ctx context.Context, tx pgx.Tx, workspaceID, channelID stri
 		WHERE m.workspace_id = $1 AND m.channel_id = $2 AND f.workspace_id = m.workspace_id AND f.thread_id = m.id AND f.following
 			AND NOT EXISTS (SELECT 1 FROM channel_members AS p WHERE p.channel_id = $2 AND p.user_id = f.user_id)`, workspaceID, channelID)
 	return err
-}
-
-// cleanID writes an ID the way the database does. The result is empty if it isn't an ID.
-func cleanID(text string) string {
-	var id pgtype.UUID
-	if id.Scan(text) != nil {
-		return ""
-	}
-	return id.String()
 }

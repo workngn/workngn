@@ -68,7 +68,7 @@ func (s *Service) ListDirect(ctx context.Context, workspaceID, userID string) ([
 func (s *Service) StartDirect(ctx context.Context, workspaceID, userID string, others []string) (Conversation, error) {
 	group := []string{userID}
 	for _, other := range others {
-		id := cleanID(other)
+		id := members.CleanID(other)
 		if id == "" {
 			return Conversation{}, ErrNoSuchPerson
 		}
