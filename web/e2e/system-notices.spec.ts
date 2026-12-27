@@ -114,13 +114,13 @@ test("Bo allows notifications, gets each one once, and pauses them", async ({
   await second.close();
 
   // A pause ends them, and the inbox goes on.
-  await bo.button("1 hour").click();
+  await bo.button("Pause for 1 hour").click();
   await expect(page.getByText(/^Paused until /)).toBeVisible();
   const before = await shownIn(page);
   await ana.say("<@channel> Four");
   const inbox = page.getByRole("link", { name: /^Inbox/ });
   await expect(inbox).toHaveAccessibleName("Inbox 4 waiting for you");
-  await bo.button("Turn on again").click();
+  await bo.button("Turn on notifications").click();
   await expect(
     page.getByText("Notifications from this workspace are on."),
   ).toBeVisible();
@@ -144,7 +144,7 @@ test("Bo allows notifications, gets each one once, and pauses them", async ({
   // Turned off stays off.
   await inbox.click();
   await page.getByRole("link", { name: "Notification settings" }).click();
-  await bo.button("Turn off").click();
+  await bo.button("Turn off notifications").click();
   const off = page.getByText("Notifications from this workspace are off.");
   await expect(off).toBeVisible();
   await page.reload();
@@ -246,11 +246,13 @@ test("the keyboard follows the notification buttons", {
   const { ana } = await startTeam(open);
   await ana.page.getByRole("link", { name: /^Inbox/ }).click();
   await ana.page.getByRole("link", { name: "Notification settings" }).click();
-  for (const name of ["1 hour", "Turn off"]) {
+  await expect(ana.heading("Notifications")).toBeVisible();
+  await expect(ana.button("Pause for 4 hours")).toBeVisible();
+  for (const name of ["Pause for 1 hour", "Turn off notifications"]) {
     await ana.button(name).press("Enter");
-    await expect(ana.button("Turn on again")).toBeFocused();
+    await expect(ana.button("Turn on notifications")).toBeFocused();
     await ana.page.keyboard.press("Enter");
-    await expect(ana.button("30 minutes")).toBeFocused();
+    await expect(ana.button("Pause for 30 minutes")).toBeFocused();
   }
 });
 
@@ -339,7 +341,7 @@ test("Bo finds where to get notifications and how to start a project on a phone"
   ).toBeVisible();
   await expect(page.getByText("Your inbox keeps everything")).toBeVisible();
   await expect(bo.heading("Settings for all your devices")).toBeVisible();
-  await expect(bo.button("30 minutes")).toBeEnabled();
+  await expect(bo.button("Pause for 30 minutes")).toBeEnabled();
 
   await openMenu(page);
   await page.getByRole("link", { name: "All projects", exact: true }).tap();
@@ -452,7 +454,7 @@ test("turning off notices and leaving Acme keep Beta's settings and draft", asyn
   };
   await writeBox.fill("Old Acme draft");
   await notifications("Acme");
-  await bo.button("Turn off").click();
+  await bo.button("Turn off notifications").click();
   await expect(
     page.getByText("Notifications from this workspace are off."),
   ).toBeVisible();
@@ -538,7 +540,7 @@ test("from a noisy channel to a quiet night and one new alert", async ({
       }),
     };
   });
-  await bo.button("Until tomorrow, 8:00").click();
+  await bo.button("Pause until tomorrow, 8:00").click();
   for (const tab of tabs) {
     await expect(tab.getByText(`Paused until ${morning.label}.`)).toBeVisible();
     await expect(
@@ -601,7 +603,9 @@ test("from a noisy channel to a quiet night and one new alert", async ({
     .toEqual(["New message in Workngn: "]);
   await expect.poll(() => dealtWith(page)).toBe(2);
 
-  await second.getByRole("button", { name: "Turn off", exact: true }).click();
+  await second
+    .getByRole("button", { name: "Turn off notifications", exact: true })
+    .click();
   await expect(
     page.getByText("Notifications from this workspace are off."),
   ).toBeVisible();
@@ -634,16 +638,16 @@ test("a late pause reply cannot undo a restart in another tab", async ({
     await route.fulfill({ response });
   });
   try {
-    await bo.button("1 hour").click();
+    await bo.button("Pause for 1 hour").click();
     await expect(page.getByText("Saving…")).toBeVisible();
     await expect(page.getByText(/^Paused until /)).toBeVisible();
-    await second.getByRole("button", { name: "Turn on again" }).click();
-    await expect(bo.button("1 hour")).toBeVisible();
+    await second.getByRole("button", { name: "Turn on notifications" }).click();
+    await expect(bo.button("Pause for 1 hour")).toBeVisible();
   } finally {
     release();
   }
   await expect(page.getByText("Saving…")).toBeHidden();
-  await expect(bo.button("1 hour")).toBeVisible();
+  await expect(bo.button("Pause for 1 hour")).toBeVisible();
   await second.close();
 });
 
