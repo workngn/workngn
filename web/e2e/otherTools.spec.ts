@@ -42,6 +42,22 @@ test("a ticket goes from start to accepted result with Codex, with one round of 
   await ana.button("Create agent").click();
   await expect(ana.heading("Rex Agent")).toBeVisible();
   await expect(main(ana)).toContainText("Codex");
+  await expect(ana.heading("Connected tools")).toHaveCount(0); // the workspace has none
+  const tools = "**/agents/*/tools";
+  await ana.page.route(tools, (route) =>
+    route.fulfill({
+      json: {
+        tools: [
+          { id: "s", name: "Sentry", address: "", on: false, actions: [] },
+        ],
+      },
+    }),
+  );
+  await ana.page.reload();
+  await expect(ana.heading("Connected tools")).toBeVisible();
+  await expect(main(ana)).toContainText("Codex can't use connected tools.");
+  await expect(ana.page.getByLabel("Let it use Sentry")).toHaveCount(0);
+  await ana.page.unroute(tools);
   await wholeTicket(ana, laptop, "Coding tool: Codex. Model: gpt-6.2");
 });
 
@@ -136,6 +152,7 @@ async function wholeTicket(
   expect(await laptop.command("allow", "PAY", allowed)).toContain("Allowed.");
   await title(ana).fill("Paying fails");
   await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
   await ana.page.getByLabel("Assignee").selectOption("Rex");
   await expect(main(ana)).toContainText(words);
   await expect(main(ana)).toContainText(warning);

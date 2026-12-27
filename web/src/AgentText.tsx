@@ -26,6 +26,7 @@ export function AgentTextView({ text, tool = "claude", asked }: Props) {
   const run = useContext(TicketRunContext).find((one) => one.id === text.runId);
   if (text.parts.length === 0)
     return <p>The text was deleted, because the run ended 90 days ago.</p>;
+  const tools = tool === "claude" ? text.tools : undefined;
   const shown = text.parts.filter((part) => part.gone || part.text);
   return (
     <>
@@ -87,7 +88,7 @@ export function AgentTextView({ text, tool = "claude", asked }: Props) {
           {`Only for ${secret.website}. The agent can use it there, but can't read it.`}
         </SentPart>
       ))}
-      {text.tools?.map((tool) => (
+      {tools?.map((tool) => (
         <SentPart
           key={tool.toolId}
           title={`${tool.program ? "Program" : "Connected tool"} ${showHidden(tool.name)}`}

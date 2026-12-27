@@ -212,16 +212,15 @@ export function AgentPage(props: AgentProps) {
               api={api}
               onChanged={put}
             />
-            {mine &&
-              !agent.archived &&
-              agent.tool === "claude" && ( // no other coding tool can use them yet
-                <AgentTools
-                  {...props}
-                  key={`tools ${agent.id}`}
-                  agent={agent}
-                  runner={runnerName(computer)}
-                />
-              )}
+            {mine && !agent.archived && (
+              <AgentTools
+                {...props}
+                computer={computer}
+                key={`tools ${agent.id}`}
+                agent={agent}
+                runner={runnerName(computer)}
+              />
+            )}
             <AgentSkills {...props} key={`skills ${agent.id}`} agent={agent} />
             {workspace.agentSecrets && mine && !agent.archived && (
               <AgentSecrets

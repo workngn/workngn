@@ -2378,6 +2378,9 @@ type AgentText struct {
 
 	// Tools The connected tools that the agent may use. Missing if there is none
 	Tools *[]AgentTextTool `json:"tools,omitempty"`
+
+	// ToolsLeftOut The agent has connected tools, but not for this ticket, because not everyone in the workspace can see it. Only before a start, and missing otherwise
+	ToolsLeftOut *bool `json:"toolsLeftOut,omitempty"`
 }
 
 // AgentTextPart defines model for AgentTextPart.
