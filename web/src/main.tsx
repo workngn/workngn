@@ -1,16 +1,17 @@
-import { StrictMode } from "react";
+import { StrictMode, useState, useSyncExternalStore } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { App } from "./App";
 import { describeBreak } from "./breaking";
 import { HelpBeside } from "./CopyDetails";
 import { focusOnClick } from "./clickFocus";
-import { ProblemHelp } from "./design";
+import { Button, Note, ProblemHelp } from "./design";
+import { remembered } from "./remembered";
 import { SafetyNet, UnsentContext } from "./SafetyNet";
 import "./pageStyles"; // before styles.css
 import "./styles.css";
 import { watchBack } from "./closeWithBack";
-import { applyTheme, readTheme } from "./theme";
+import { applyTheme, readTheme, watchTheme } from "./theme";
 import { watchTouch } from "./touch";
 import { createUnsaved } from "./unsaved";
 
@@ -18,6 +19,7 @@ const root = document.getElementById("root");
 if (!root) throw new Error("index.html has no element with the id root");
 
 applyTheme(readTheme()); // before anything is drawn
+watchTheme(applyTheme);
 watchTouch();
 focusOnClick();
 
@@ -33,6 +35,21 @@ window.addEventListener("beforeunload", (event) => {
 });
 const unsent = { isEmpty: unsaved.isEmpty, beforeBreak: () => () => {} };
 
+function StorageWarning() {
+  const failed = useSyncExternalStore(remembered.onFailure, remembered.failed);
+  const [closed, close] = useState(false);
+  if (!failed || closed) return null;
+  return (
+    <div role="alert" className="storage-warning">
+      <Note kind="warning">
+        This browser couldn't save a change. Drafts and settings may be lost
+        when you reload or close this tab.{" "}
+        <Button onClick={() => close(true)}>Dismiss</Button>
+      </Note>
+    </div>
+  );
+}
+
 createRoot(root, {
   // React would write the whole error, and that can quote what people wrote.
   onCaughtError: (error, { componentStack, errorBoundary }) => {
@@ -44,6 +61,7 @@ createRoot(root, {
     console.error(describeBreak(error, undefined, componentStack)),
 }).render(
   <StrictMode>
+    <StorageWarning />
     <UnsentContext value={unsent}>
       <SafetyNet name="the whole page" size="page">
         <BrowserRouter>

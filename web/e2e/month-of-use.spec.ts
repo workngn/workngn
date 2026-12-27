@@ -1,5 +1,7 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
+import { link, openAgents } from "./agentPages";
 import { startTeam, test } from "./journey";
+import type { Person } from "./person";
 
 // The page gets monthly totals, without ticket names, states or dates.
 // Bo started a failed run. Dee stopped one with no known cost or tokens.
@@ -58,7 +60,8 @@ const request = {
   cost: 14_000_000,
 };
 
-async function openMonth(page: Page, owner: boolean) {
+async function openMonth(person: Person, owner: boolean) {
+  const { page } = person;
   const use = owner ? shared : failed;
   await page.route(/\/agent-use(\?|$)/, (route) => {
     const past = route.request().url().includes("month=2026-11");
@@ -114,7 +117,12 @@ async function openMonth(page: Page, owner: boolean) {
       },
     });
   });
-  await page.goto(`${new URL(page.url()).pathname.split("/c/")[0]}/ai`);
+  if (owner) {
+    await page.goto(`${new URL(page.url()).pathname.split("/c/")[0]}/ai`);
+  } else {
+    await openAgents(person);
+    await link(person, "Your use of agents").press("Enter");
+  }
   await expect(
     page.getByRole("heading", { name: "AI help", exact: true }),
   ).toBeVisible();
@@ -144,7 +152,7 @@ async function openMonth(page: Page, owner: boolean) {
 
 test("Ana can read the month by starter, agent and model", async ({ open }) => {
   const { ana, bo } = await startTeam(open);
-  const agents = await openMonth(ana.page, true);
+  const agents = await openMonth(ana, true);
   await expect(agents).toContainText("3 runs, 8 min, at least $0.03");
   await expect(agents).toContainText("The cost of 1 run");
   await expect(agents).toContainText("The tokens of 1 run");
@@ -171,7 +179,7 @@ test("Ana can read the month by starter, agent and model", async ({ open }) => {
   await expect(table.getByRole("row").nth(2)).toContainText("cost unknown");
 
   await bo.page.setViewportSize({ width: 390, height: 844 });
-  const own = await openMonth(bo.page, false);
+  const own = await openMonth(bo, false);
   await expect(own).toContainText("runs that you started");
   await expect(own).not.toContainText("By person");
   await expect(own).not.toContainText("Dee");

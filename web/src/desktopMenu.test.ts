@@ -396,3 +396,12 @@ test("a late refusal cannot enter a second restore question", async () => {
   press("restore-yes");
   equal(calls[0]?.content, { name: "second" });
 });
+
+test("waiting for another runner is distinct from losing the server", () => {
+  const { show, one } = menu();
+  show({ page: "computer", computer: { state: "offline", work: [] } });
+  equal(one("c-state").text, "No connection to the server");
+  show({ page: "computer", computer: { state: "waiting", work: [] } });
+  equal(one("c-state").text, "Waiting for the other runner");
+  match(one("c-text").text, /The app keeps trying/);
+});

@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { Link, useNavigate } from "react-router";
-import { changeRole, removeMember } from "./confirmationWords";
+import { createAgents } from "./agents";
+import { createComputers } from "./computers";
+import { changeRole, departureCounts, removeMember } from "./confirmationWords";
 import {
   Button,
   Card,
@@ -16,6 +18,7 @@ import {
   SendButton,
 } from "./design";
 import { InvitePeople, OnlyHere } from "./InvitePeople";
+import { createInvitations } from "./invitations";
 import type { Live } from "./live";
 import { localFormat } from "./localTime";
 import { MessagePerson, type PersonChat } from "./MessagePerson";
@@ -60,6 +63,58 @@ type Props = {
 type Action = "remove" | "step down" | Role;
 type Place = { person: Person; index: number };
 type Notice = Place & { text: React.ReactNode };
+
+/** Ask only while the question is open. A missing list isn't a zero. */
+function DepartureCounts({ page, person }: { page: Props; person: string }) {
+  const { workspace, accountId, onSessionEnded, live } = page;
+  const [text, setText] = useState("");
+  useEffect(() => {
+    const origin = window.location.origin;
+    const args = [origin, workspace.id, accountId, onSessionEnded] as const;
+    const computers = createComputers(...args);
+    const agents = createAgents(...args);
+    const invites = createInvitations(origin, accountId, onSessionEnded);
+    let latest = 0;
+    async function load() {
+      const request = ++latest;
+      const [machines, workers, links, mine] = await Promise.all([
+        computers.list(),
+        agents.list(),
+        workspace.role === "owner" ? invites.list(workspace.id) : undefined,
+        person === accountId ? createTickets(...args).mine() : undefined,
+      ]);
+      if (request !== latest) return;
+      setText(
+        departureCounts(
+          person,
+          machines.ok ? machines.computers : undefined,
+          workers.ok ? workers.agents : undefined,
+          links?.ok ? links.invitations.length : undefined,
+          mine?.ok ? mine.tickets.length : undefined,
+        ),
+      );
+    }
+    load();
+    const stop = live.subscribe(({ kind }) => {
+      if (
+        [
+          "computers",
+          "agents",
+          "members",
+          "tickets",
+          "channels",
+          "reload",
+        ].includes(kind)
+      )
+        load();
+    });
+    return () => {
+      latest++;
+      stop();
+    };
+  }, [workspace.id, workspace.role, accountId, onSessionEnded, live, person]);
+  return <span aria-live="polite">{text && `${text} `}</span>;
+}
 
 function Removal({
   workspaceId,
@@ -359,6 +414,12 @@ export function MembersPage(props: Props) {
                   alone={members.length === 1}
                   mustStay={onlyOwner(members, person)}
                   workspaceName={workspace.name}
+                  counts={
+                    open &&
+                    active.asking === "remove" && (
+                      <DepartureCounts page={props} person={person.id} />
+                    )
+                  }
                   secretsGone={goneWords(
                     workspace,
                     person.id === accountId ? "Your agents'" : "Their agents'",
@@ -410,6 +471,7 @@ type RowProps = {
   alone: boolean;
   mustStay: boolean;
   workspaceName: string;
+  counts: React.ReactNode;
   secretsGone: string; // what to say about their agents before removing them
   api: Members;
   onRole: (role: Role) => void;
@@ -534,8 +596,19 @@ function PersonRow(props: RowProps) {
       )}
       {canRemove && asking === "remove" && (
         <Question
-          text={removeMember(workspaceName, person.name, me)}
-          detail={`${me ? "Your" : "Their"} messages stay. Coming back takes a new invite link.${props.secretsGone}`}
+          text={removeMember(
+            workspaceName,
+            person.name,
+            me,
+            person.role === "owner",
+          )}
+          detail={
+            <>
+              {props.counts}
+              {me ? "Your" : "Their"} messages stay. Coming back takes a new
+              invite link.{props.secretsGone}
+            </>
+          }
           keep={me ? `Stay in ${workspaceName}` : `Keep ${person.name}`}
           onKeep={stop}
         >

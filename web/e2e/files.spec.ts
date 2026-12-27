@@ -593,10 +593,13 @@ test("ten files survive a channel change and reload, then leave the other screen
     text("تقرير"),
     text("📦.txt"),
     text("nine"),
-    text("ten"),
+    text("ten", "x".repeat(1000)),
   ]);
   const ready = ana.page.getByText("10 files are ready to send.");
   await expect(ready).toBeAttached();
+  await expect(waiting(ana)).toContainText("0 bytes");
+  await expect(waiting(ana)).toContainText("1 kB");
+  await expect(waiting(ana)).toContainText("26.2 MB");
   await ana.page.getByRole("link", { name: "All channels" }).click();
   await ana.button("Create channel").click();
   await ana.page.getByLabel("Name").fill("other");
@@ -626,6 +629,7 @@ test("ten files survive a channel change and reload, then leave the other screen
     await ana.say("Ten attachments");
     await expect(image).toHaveAttribute("width", "480");
     await expect(image).toHaveAttribute("height", "640");
+    await expect(message).toContainText("1 kB");
     await image.scrollIntoViewIfNeeded();
     reserved = await height();
   } finally {

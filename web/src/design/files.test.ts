@@ -48,15 +48,15 @@ test("pictures and PDFs open, everything else is only downloaded", () => {
   const html = draw(make(MessageFiles, { files: [pdf, zip] }));
   expect(html).toMatch(/<a[^>]*href="\/files\/2"[^>]*target="_blank"/);
   expect(html).toMatch(/<a[^>]*href="\/files\/3"[^>]*download="export.zip"/);
-  expect(html).toContain("PDF, 1.2 MB");
+  expect(html).toContain("PDF, 1.3 MB");
   expect(html).toContain("ZIP file, 900 bytes");
   expect(html).not.toContain("<img"); // a PDF has no preview picture
 });
 
 test("sizes read as on a computer", () => {
   expect(fileSize(1)).toBe("1 byte");
-  expect(fileSize(348_160)).toBe("340 KB");
-  expect(fileSize(biggestFile)).toBe("25 MB");
+  expect(fileSize(348_160)).toBe("348 kB");
+  expect(fileSize(biggestFile)).toBe("26.2 MB");
   expect(fileWord("plan", "application/octet-stream")).toBe("File");
 });
 
@@ -65,7 +65,7 @@ test("a picture keeps its place free and has a text for screen readers", () => {
   expect(html).toContain("aspect-ratio:384 / 216");
   expect(html).toContain("width:384px");
   expect(html).toContain('alt="sketch.png"');
-  expect(html).toContain("340 KB");
+  expect(html).toContain("348 kB");
   const described = {
     ...picture,
     picture: { ...picture.picture, text: "A sketch of the board" },
@@ -107,7 +107,7 @@ test("the large view names the picture and can be closed and walked", () => {
   );
   expect(html).toContain('src="/files/1/large"');
   expect(html).toContain('alt="sketch.png"');
-  expect(html).toContain("2 of 4, 340 KB");
+  expect(html).toContain("2 of 4, 348 kB");
   expect(html).toContain("Close");
   // Off, but not "disabled": the focus stays in the view when the walk reaches an end.
   expect(html).toMatch(/<button[^>]*aria-disabled="true"[^>]*>Previous/);

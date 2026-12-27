@@ -43,6 +43,8 @@ type Text struct {
 	Skills  []Skill  `json:",omitempty"`
 	Secrets []Secret `json:",omitempty"` // only names, never a value
 	Tools   []Tool   `json:",omitempty"` // the connected ones
+	// The agent has tools, but not for this ticket, because not everyone can see it. Only for the question before a start.
+	ToolsLeftOut bool `json:"-"`
 }
 
 // threadLimit is how many characters of the thread an agent gets.
@@ -89,7 +91,7 @@ func textFor(ctx context.Context, tx pgx.Tx, workspaceID, ticketID, agentID, per
 	if text.Secrets, err = secretsFor(ctx, tx, agentID, personID); err != nil {
 		return Text{}, err
 	}
-	if text.Tools, err = toolsFor(ctx, tx, workspaceID, ticketID, agentID, personID); err != nil {
+	if text.Tools, text.ToolsLeftOut, err = toolsFor(ctx, tx, workspaceID, ticketID, agentID, personID); err != nil {
 		return Text{}, err
 	}
 	return text, nameMentions(ctx, tx, workspaceID, text.Parts)

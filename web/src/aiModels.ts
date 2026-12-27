@@ -1,12 +1,11 @@
 import type { AIModel, AIService } from "./ai";
+import { byName } from "./nameOrder";
 
 /** The cheapest first, because the first one is chosen until an owner takes another. Those without a price come last. */
 export function byPrice(models: AIModel[]): AIModel[] {
   const cost = ({ price }: AIModel) =>
     price ? price.input + price.output : Number.POSITIVE_INFINITY;
-  return [...models].sort((a, b) =>
-    cost(a) === cost(b) ? a.name.localeCompare(b.name) : cost(a) - cost(b),
-  );
+  return [...models].sort((a, b) => cost(a) - cost(b) || byName(a, b));
 }
 
 /** The model that worked in the last test, or the first one that didn't fail in it. */

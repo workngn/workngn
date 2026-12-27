@@ -1,5 +1,6 @@
-import { excess } from "./excess";
+import { trimSpace } from "./excess";
 import type { TicketLabel } from "./labels";
+import { nameProblem } from "./nameProblem";
 
 export type LabelDraft = Partial<Pick<TicketLabel, "name" | "color">>;
 
@@ -15,10 +16,10 @@ export function labelEdit(
   const problem =
     original && !latest
       ? "Someone deleted this label. You can still copy the name you typed."
-      : excess(name.trim(), "A label name", 30);
+      : draft.name && nameProblem(name, "label");
   if (problem) return { name, color, problem };
   const changes = {
-    ...(name.trim() !== latest?.name && { name }),
+    ...(trimSpace(name) !== latest?.name && { name }),
     ...(color !== latest?.color && { color }),
   };
   return { name, color, changes };

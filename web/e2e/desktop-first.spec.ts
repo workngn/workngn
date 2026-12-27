@@ -61,6 +61,21 @@ for (const width of [360, 960]) {
     await expect(page.locator(".address:visible")).toHaveText(
       "https://chat.example.com",
     );
+
+    await page.evaluate(() => {
+      const app = window as unknown as { show(view: object): void };
+      app.show({
+        page: "local",
+        local: { step: "fault", reason: "portsTaken" },
+      });
+    });
+    await expect(heading).toHaveText("Another program is in the way");
+    await expect(heading).toBeFocused();
+    await expect(
+      page.getByText(/another account on this Mac.*quit Workngn there/),
+    ).toBeVisible();
+    await press(tabKey(page));
+    await expect(page.getByRole("button", { name: "Try again" })).toBeFocused();
   });
 }
 

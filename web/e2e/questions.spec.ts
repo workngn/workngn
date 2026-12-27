@@ -3,6 +3,7 @@ import type { RunQuestion } from "../src/asking";
 import { connectComputer, createAgent, fits } from "./agentPages";
 import { work } from "./agentRuns";
 import { startTeam, test } from "./journey";
+import { tabKey } from "./keys";
 import type { Person } from "./person";
 import type { Runner } from "./runner";
 import {
@@ -38,6 +39,35 @@ async function startClaude(
   await expect(person.heading("Paying fails")).toBeVisible();
   await person.page.getByLabel("Assignee").selectOption("Claude");
   await person.button("Start Claude").click();
+}
+
+for (const width of [950, 360]) {
+  test(`Answer stays in view when the note opens at ${width}px`, async ({
+    open,
+    newRunner,
+  }) => {
+    const { ana } = await startTeam(open);
+    const laptop = newRunner();
+    laptop.letAgentAsk();
+    await startClaude(ana, laptop);
+    await expect(card(ana)).toBeVisible(slowStart);
+    await ana.page.setViewportSize({ width, height: 660 });
+    const send = ana.button("Answer Claude");
+    const older = card(ana).getByRole("radio", { name: "The older one" });
+    await send.evaluate((button) => button.scrollIntoView({ block: "end" }));
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await older.press("Space");
+    const note = card(ana).getByLabel("Add something, if you like");
+    await expect(note).toBeVisible();
+    await expect(send).toBeInViewport({ ratio: 1 });
+    await ana.page.keyboard.press(tabKey(ana.page));
+    await expect(note).toBeFocused();
+    await ana.page.keyboard.press(tabKey(ana.page));
+    await expect(send).toBeFocused();
+    await ana.page.keyboard.press("Enter");
+    await expect(thread(ana)).toContainText("Ana answered. “The older one”");
+    laptop.letAgentFinish();
+  });
 }
 
 /** Runs in the page. Marks it as soon as a line appears in a log that is read out. */
@@ -207,6 +237,7 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
   let asked: RunQuestion | undefined;
   const sent: unknown[] = [];
   let refusal = "";
+  let later = 0; // how far the server's clock went on
   let response = Promise.resolve();
   const holdResponse = () => {
     let release!: () => void;
@@ -227,7 +258,10 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
           question: asked,
           computerOwner: runs[0].starter, // Ana, who has the laptop
         });
-      return route.fulfill({ json: { runs } });
+      return route.fulfill({
+        headers: { Date: new Date(Date.now() + later).toUTCString() },
+        json: { runs },
+      });
     });
     await page.route(/\/runs\/[^/]+\/(answer|decision)$/, async (route) => {
       sent.push(route.request().postDataJSON());
@@ -423,7 +457,9 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
 
   await ana.page.clock.install();
   for (const button of ["Allow once", "Refuse", "Stop Claude"]) {
-    const now = await ana.page.evaluate(() => Date.now());
+    // Her clock is 20 minutes fast, so by her clock the time is over at once.
+    const now = Date.now() + later;
+    await ana.page.clock.setSystemTime(now + 20 * 60_000);
     await ask({
       kind: "command",
       text: "go test ./...",
@@ -432,6 +468,7 @@ test("Ana answers a waiting agent, also with a reply, and decides about a comman
     });
     await expect(ana.button("Allow once")).toBeVisible();
     await ana.button(button).focus();
+    later += 70_000;
     await ana.page.clock.fastForward(70_000);
     const refused = main(ana).getByText(
       /Nobody decided in time, so the command is refused/,

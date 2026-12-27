@@ -10,7 +10,7 @@ import {
 } from "./agentPages";
 import { type NewRunner, type Open, startTeam, test } from "./journey";
 import type { Person } from "./person";
-import { signIn, signOut } from "./signing";
+import { missSignOut, signIn, signOut } from "./signing";
 import { afterAnswer } from "./wait";
 
 // What someone types about an agent is never lost, cut or silently replaced.
@@ -301,6 +301,7 @@ test("a half-finished agent comes back only to its writer", async ({
   await connectComputer(ana, newRunner());
   const { page } = ana;
   await page.routeWebSocket(/\/live/, () => {}); // so nothing warns this tab
+  await missSignOut(page);
   await page.reload();
   await openNew(ana);
   await nameOf(ana).fill("Secret plan");

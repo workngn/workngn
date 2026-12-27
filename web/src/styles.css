@@ -147,6 +147,14 @@ button[aria-disabled="true"] {
   clip-path: inset(50%);
   pointer-events: none;
 }
+/* It can come on every page, also before somebody signs in. */
+.storage-warning {
+  position: fixed;
+  inset: 1rem 1rem auto;
+  z-index: 10;
+  max-width: 40rem;
+  margin-inline: auto;
+}
 .frame main {
   --notice-line: 2rem;
   --notice-extra: max(0px, var(--notice-height, 0px) - var(--notice-line));
@@ -1309,4 +1317,21 @@ textarea {
     appearance: auto;
     background-image: none;
   }
+}
+
+/* In the middle of the page, where the picture was. It goes by itself, and clicks go through it. */
+.picture-gone {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  width: fit-content;
+  height: fit-content;
+  max-width: calc(100% - 2rem);
+  box-sizing: border-box;
+  margin: auto;
+  padding: var(--w-gap);
+  border: var(--w-border-width) solid var(--w-border);
+  border-radius: var(--w-corner);
+  background: var(--w-page);
+  pointer-events: none;
 }

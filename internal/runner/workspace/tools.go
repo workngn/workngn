@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"workbench/internal/api"
 	"workbench/internal/runner/tool"
@@ -26,12 +28,19 @@ type one struct {
 
 type field struct{ name, about string }
 
+// Match Lookup.clean and the names of project labels. Status and priority are choices.
+var maxCharacters = map[string]int{
+	"words": 200, "message": 200, "name": 200, "ticket": 200,
+	"text": 4_000, "title": 200, "description": 10_000,
+	"add_label": 30, "remove_label": 30,
+}
+
 var tools = []one{
-	{"search_messages", "Search the messages of the workspace that you may read. The newest come first.",
-		api.WorkspaceRequestKindSearchMessages, true, []field{{"words", "The words to look for. A message must have all of them."}}},
-	{"search_tickets", "Search the tickets of the workspace that you may read.",
-		api.WorkspaceRequestKindSearchTickets, true, []field{{"words", "The words to look for. A ticket must have all of them."}}},
-	{"read_thread", "Read a thread: a message and the replies to it.",
+	{"search_messages", "Search the messages of the workspace that you may read. You get up to 20, the newest first. If cut is true, read_thread has the whole text.",
+		api.WorkspaceRequestKindSearchMessages, true, []field{{"words", "The words to look for. A message must have all of them. The beginning of a word is enough."}}},
+	{"search_tickets", "Search the titles and descriptions of the tickets that you may read. You get up to 10, the newest first. read_ticket has the description.",
+		api.WorkspaceRequestKindSearchTickets, true, []field{{"words", "The words to look for. A ticket must have all of them. The beginning of a word is enough. With the name of a ticket, such as APP-12, that one comes first."}}},
+	{"read_thread", "Read a thread: a message and the replies to it. If thereIsMore is true, the thread is too long and older replies are missing.",
 		api.WorkspaceRequestKindReadThread, true, []field{{"message", "The id of a message in the thread, or the threadId of a ticket, as another tool gave it to you."}}},
 	{"read_ticket", "Read one ticket with its description.",
 		api.WorkspaceRequestKindReadTicket, true, []field{{"name", "The name of the ticket, such as APP-12."}}},
@@ -167,26 +176,31 @@ func (d *Desk) use(ctx context.Context, name string, arguments json.RawMessage) 
 	asked := tools[i]
 	var values map[string]any
 	json.Unmarshal(arguments, &values) // without it, the first field is missing
-	value := func(at int) string {
-		text, _ := values[asked.fields[at].name].(string)
-		return strings.TrimSpace(d.clean(text)) // also what it searches, because people see that in the list
+	value := make([]string, len(asked.fields))
+	for i, f := range asked.fields {
+		raw, _ := values[f.name].(string)
+		value[i] = strings.TrimSpace(d.clean(raw))
+		if i == 0 && value[i] == "" {
+			return f.name + " is missing.", false
+		}
+		limit := maxCharacters[f.name]
+		if n := utf8.RuneCountInString(value[i]); limit > 0 && n > limit {
+			return fmt.Sprintf("%s has %d characters. Shorten it to %d or fewer and try again.", f.name, n, limit), false
+		}
 	}
-	if value(0) == "" {
-		return asked.fields[0].name + " is missing.", false
-	}
-	request := api.NewWorkspaceRequest{Kind: asked.kind, About: value(0)}
+	request := api.NewWorkspaceRequest{Kind: asked.kind, About: value[0]}
 	switch asked.kind {
 	case api.WorkspaceRequestKindComment:
 		text := request.About
 		request.About, request.Text = "", &text
 	case api.WorkspaceRequestKindCreateTicket:
-		if text := value(1); text != "" {
+		if text := value[1]; text != "" {
 			request.Text = &text
 		}
 	case api.WorkspaceRequestKindSuggestChange:
 		change := api.ChangeForTicket{}
 		for i, to := range []**string{&change.Title, &change.Description, &change.Status, &change.Priority, &change.AddLabel, &change.RemoveLabel} {
-			if text := value(i + 1); text != "" {
+			if text := value[i+1]; text != "" {
 				*to = &text
 			}
 		}
@@ -197,6 +211,8 @@ func (d *Desk) use(ctx context.Context, name string, arguments json.RawMessage) 
 	}
 	answer, err := d.ask(ctx, request)
 	switch {
+	case errors.Is(err, ErrWrong) && asked.kind == api.WorkspaceRequestKindSuggestChange:
+		return "That isn't possible. Take status and priority from the lists in this tool's description, and don't add and remove the same label.", false
 	case errors.Is(err, ErrWrong):
 		return "That isn't possible. Perhaps a text is too long, or a value doesn't exist.", false
 	case errors.Is(err, ErrOver):
@@ -204,9 +220,18 @@ func (d *Desk) use(ctx context.Context, name string, arguments json.RawMessage) 
 	case err != nil && !asked.reads:
 		return "There was no answer, so nobody knows if this was written. Don't try it again. Go on with your work.", false
 	case err != nil:
-		return "There was no answer. Go on with your work without it.", false
+		return "There was no answer. Perhaps the server is away for a moment, so you can try once more later. Until then, go on with your work without it.", false
 	case answer.State == api.WorkspaceAnswerStateLimit:
-		return "You have used this as often as one run may. Go on with your work without it.", false
+		limit := "100 lookups across searches and reads"
+		switch asked.kind {
+		case api.WorkspaceRequestKindComment:
+			limit = "5 comments"
+		case api.WorkspaceRequestKindCreateTicket:
+			limit = "10 tickets"
+		case api.WorkspaceRequestKindSuggestChange:
+			limit = "10 suggestions"
+		}
+		return "You have used this as often as one run may (" + limit + "). Asking again won't help. Go on with your work without it. Other limits are separate.", false
 	case answer.State != api.WorkspaceAnswerStateDone && asked.kind == api.WorkspaceRequestKindSuggestChange:
 		return "Not available. Perhaps the ticket is like that already, or its project has no such label.", false
 	case answer.State != api.WorkspaceAnswerStateDone:
@@ -223,9 +248,19 @@ func (d *Desk) use(ctx context.Context, name string, arguments json.RawMessage) 
 	case api.WorkspaceRequestKindSuggestChange:
 		return "Your suggestion is on the ticket. A person decides about it, and nobody will tell you. Go on with your work.", true
 	}
-	var found any = object{"messages": answer.Messages, "thereIsMore": answer.More}
+	found := object{"messages": answer.Messages, "thereIsMore": answer.More}
+	kind, count := "messages", len(answer.Messages)
 	if asked.kind == api.WorkspaceRequestKindSearchTickets || asked.kind == api.WorkspaceRequestKindReadTicket {
 		found = object{"tickets": answer.Tickets, "thereIsMore": answer.More}
+		kind, count = "tickets", len(answer.Tickets)
+	}
+	if asked.kind == api.WorkspaceRequestKindSearchMessages || asked.kind == api.WorkspaceRequestKindSearchTickets {
+		switch {
+		case count == 0:
+			found["summary"] = fmt.Sprintf("None of the %s that you may read has all the words of %q. Try fewer or other words.", kind, request.About)
+		case answer.More:
+			found["summary"] = fmt.Sprintf("Only the first %d matching %s are shown. Add words to narrow the search.", count, kind)
+		}
 	}
 	var packed bytes.Buffer
 	to := json.NewEncoder(&packed)

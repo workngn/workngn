@@ -47,7 +47,8 @@ export function NameForm<Success extends { ok: true }>(props: Props<Success>) {
     box.current.defaultValue = startName;
     box.current.value = startName;
   }, [typed, startName]);
-  const nameError = checkName(typed ?? "");
+  // An empty box isn't a mistake yet. The browser asks for a name when they send it.
+  const nameError = typed ? checkName(typed) : undefined;
   const conflict =
     !busy &&
     typed !== undefined &&

@@ -1,5 +1,6 @@
 import type { connect } from "./api/client";
 import type { components } from "./api/schema.gen";
+import { byName } from "./nameOrder";
 import { failure, hasTexts, limit } from "./replies";
 
 /** A colored label. It belongs to one project. */
@@ -29,7 +30,7 @@ export function createLabels(
         });
         const labels: unknown = data?.labels;
         return Array.isArray(labels) && labels.every(isLabel)
-          ? { ok: true, labels }
+          ? { ok: true, labels: labels.sort(byName) }
           : failure(error);
       } catch {
         return failure();

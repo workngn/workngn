@@ -16,7 +16,6 @@ import (
 	"slices"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -441,8 +440,8 @@ func checkModel(tool, model, level string) error {
 }
 
 func cleanName(name string) (string, error) {
-	name = strings.TrimSpace(name)
-	if !names.Visible(name) || utf8.RuneCountInString(name) > 80 || strings.ContainsFunc(name, unicode.IsControl) {
+	name, ok := names.Clean(name)
+	if !ok {
 		return "", ErrInvalidName
 	}
 	return name, nil

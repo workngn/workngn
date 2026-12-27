@@ -27,3 +27,9 @@ export async function signIn(page: Page, name: keyof typeof passwords) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(accountButton(page)).toBeVisible();
 }
+
+/** After the next load, the page isn't told when somebody signs out in another tab. */
+export const missSignOut = (page: Page) =>
+  page.addInitScript(() =>
+    window.addEventListener("storage", (e) => e.stopImmediatePropagation()),
+  );

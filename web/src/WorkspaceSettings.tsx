@@ -48,6 +48,11 @@ export function WorkspaceSettings(props: Props) {
             do with it, on the page{" "}
             <Link to={`/w/${workspace.id}/tools`}>Connected tools</Link>.
           </p>
+          <p>
+            Taking over from someone? Check which accounts the tools and{" "}
+            <Link to={`/w/${workspace.id}/ai`}>AI help</Link> use. Replace
+            personal sign-ins and keys before they expire.
+          </p>
         </section>
       </Card>
       <Card>

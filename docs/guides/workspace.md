@@ -42,6 +42,8 @@ Open "Members", choose "Leave workspace" next to your name and confirm. If you'r
 
 You lose access at once, your computers are disconnected and your agents are archived. A runner that is still open stops and says why. Your messages and tickets stay. If you're the only one in a private channel, nobody can open it any more. To come back, you need a new invite link.
 
+The question before you leave says how many computers, agents and invite links stop working. If you're an owner, ask another owner to look at "Connected tools" and "AI help" too: sign-ins and keys that you entered there stay in use. A new owner finds in the inbox which tools and AI services need an owner at that moment.
+
 Open tickets stay assigned to whoever left or was removed, with "(left)" after the name. If any are visible outside archived projects, the owner who removes someone sees a link to them. When someone leaves, each owner who can see such tickets gets the link in the inbox. Give each ticket to somebody else. Everyone can also find them in a project: choose the name under "Assignee" in its filters. Do that too for whoever left only the private channel of a project. Leaving the workspace archives that person's agents. Each agent keeps its open tickets, with "(archived)" after its name.
 
 ## Private channels
