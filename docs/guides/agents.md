@@ -12,6 +12,8 @@ An agent uses a coding tool on a computer that you own. You connect the computer
 
 **Begin with a small ticket and a low limit.** We tested the whole way with a program that plays Claude Code, and tried the real one by hand. Nobody has gone the whole way with a real API key yet.
 
+**Already using a coding chat?** Open a ticket and choose **Copy for Claude Code or Codex…**. You can [review the text before copying it](/docs/tickets/) and paste it into your own chat. Workngn does not connect to your subscription or start an agent when you copy. Your provider's limits and charges still apply.
+
 ## From no agent to the first result
 
 You need a Mac without a Workngn of its own. It has Claude Code, Git that knows your name and email address, and a Git project with at least one commit. You also need an API key from Anthropic, and each run costs money. Get [Workngn's app](/docs/mac-app/) and open your workspace in it. Or stay in your browser and get [the runner](/docs/runner/).

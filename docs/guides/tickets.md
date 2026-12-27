@@ -33,6 +33,15 @@ Creating a ticket or getting it assigned to you makes you follow its thread unle
 
 On a ticket's page or beside the board, choose "Copy…" next to "Copy link", even on a read-only ticket. Choose the number (`PAY-12`), the number and title for a commit (`PAY-12 Checkout is slow on a phone`), or a branch name (`pay-12-checkout-is-slow-on-a-phone`). The branch name stops at a whole word within 60 characters. If no words fit, you get `pay-12`. If your browser blocks copying, the text is selected for you to copy.
 
+To discuss a ticket in a coding chat you already use, choose **Copy for Claude Code or Codex…** below the description.
+
+1. Read the preview. It asks for a plan and includes the ticket number and title. Choose "Add saved description" only if you want that text too. The preview leaves out replies, attachments and the ticket link.
+2. Edit the text to remove private details or any instructions you don't want to follow. Choose "Close preview" to cancel. Editing the preview leaves the ticket unchanged.
+3. Choose "Copy text". If copying is blocked, copy the selected text yourself.
+4. Open Claude Code or Codex in your project and paste into the chat. **Never paste ticket text at a shell prompt.** Check it again before sending. The provider can receive what you send and may charge you.
+
+Copying starts no [agent](/docs/agents/). If you want a record of the answer in Workngn, review it and add a reply to the ticket.
+
 If the project's home channel is archived, its tickets are read-only. Otherwise, open a ticket to change these:
 
 - **Status.** Backlog, Todo, In progress, In review, Done or Cancelled.
