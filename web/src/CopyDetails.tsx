@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useCopyButton } from "./CopyLink";
 import { Button } from "./design";
-import { details, helpFor } from "./details";
+import { appVersion, details, helpFor } from "./details";
 
 type Props = {
   message: string;
@@ -38,7 +38,7 @@ export function HelpBeside({ message }: { message: string }) {
 
 function Copy(props: Required<Props> & { instruction: string }) {
   // Keep the time and connection of the failure, even if the next retry is much later.
-  const [lines] = useState(() =>
+  const [lines, setLines] = useState(() =>
     details(
       props.message,
       {
@@ -49,6 +49,14 @@ function Copy(props: Required<Props> & { instruction: string }) {
       new Date(),
     ),
   );
+  useEffect(() => {
+    appVersion().then((version) => {
+      if (version)
+        setLines((lines) =>
+          lines?.replace("Desktop app: unknown", `Desktop app: ${version}`),
+        );
+    });
+  }, []);
   const [blocked, setBlocked] = useState(false);
   const { after } = props;
   const [due, setDue] = useState(after === 0);

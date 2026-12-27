@@ -1,13 +1,33 @@
+import { insideApp } from "./desktopApp";
+
 // The server delivers the page. Keep its first and last reported versions in this tab only.
 let first: string | undefined;
 let latest: string | undefined;
 
+function isVersion(version: unknown): version is string {
+  return (
+    typeof version === "string" &&
+    /^(dev|\d+\.\d+\.\d+(-(rc|beta|canary|pull)\.\d+)?)$/.test(version)
+  );
+}
+
+export async function appVersion() {
+  if (!globalThis.window || !insideApp()) return;
+  try {
+    const app = window as {
+      __TAURI_INTERNALS__?: {
+        invoke(request: "about"): Promise<{ version?: unknown }>;
+      };
+    };
+    const version = (await app.__TAURI_INTERNALS__?.invoke("about"))?.version;
+    if (isVersion(version)) return version;
+  } catch {
+    // The report still works if the app can't answer.
+  }
+}
+
 export function noteVersion(version: unknown) {
-  if (
-    typeof version !== "string" ||
-    !/^(dev|\d+\.\d+\.\d+(-(rc|beta|canary|pull)\.\d+)?)$/.test(version)
-  )
-    return;
+  if (!isVersion(version)) return;
   first ??= version;
   latest = version;
 }
@@ -152,7 +172,9 @@ export function details(message: string, device: Device, at: Date) {
     `Problem: ${help.sentence}`,
     `Page version: ${first ?? "unknown"}`,
     `Server version: ${latest ?? "unknown"}`,
-    `Browser: ${browser(device.userAgent)}`,
+    globalThis.window && insideApp()
+      ? "Desktop app: unknown"
+      : `Browser: ${browser(device.userAgent)}`,
     `Network: ${device.onLine ? "online" : "offline"}`,
   ].join("\n");
 }
