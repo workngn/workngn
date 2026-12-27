@@ -6,7 +6,10 @@ const read = (file: string) =>
 const html = read("index.html");
 const script = read("own.js");
 
-type Listener = (event: { preventDefault(): void }) => void;
+type Listener = (event: {
+  preventDefault(): void;
+  stopPropagation?(): void;
+}) => void;
 
 class Part {
   get text(): string {
@@ -15,6 +18,29 @@ class Part {
 
   find(tag: string): Part[] {
     return this.children.flatMap((p) => (p.tag === tag ? [p] : p.find(tag)));
+  }
+
+  querySelectorAll(tag: string) {
+    return this.find(tag);
+  }
+
+  className = "";
+  isEqualNode(other: Part): boolean {
+    return (
+      this.tag === other.tag &&
+      this.className === other.className &&
+      this.attributes.size === other.attributes.size &&
+      [...this.attributes].every(
+        ([name, value]) => other.getAttribute(name) === value,
+      ) &&
+      this.contents.length === other.contents.length &&
+      this.contents.every((item, i) => {
+        const next = other.contents[i];
+        return typeof item === "string"
+          ? item === next
+          : next instanceof Part && item.isEqualNode(next);
+      })
+    );
   }
 
   hidden: boolean;
@@ -115,6 +141,25 @@ class Part {
 
   addEventListener(event: string, listener: Listener) {
     this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
+  }
+
+  /** As a browser does it: whatever the button stands in hears of it first. A click by keyboard has no detail. */
+  press({ detail = 0, repeat = false } = {}) {
+    const way: Part[] = [];
+    for (let part = this.parent; part; part = part.parent) way.unshift(part);
+    const heard = (event: string, fields: object) => {
+      let goesOn = true;
+      const stop = () => {
+        goesOn = false;
+      };
+      for (const part of way)
+        for (const run of part.listeners.get(event) ?? [])
+          run({ ...fields, preventDefault: stop, stopPropagation: stop });
+      return goesOn;
+    };
+    if (detail) heard("pointerdown", {});
+    else if (!heard("keydown", { key: "Enter", repeat })) return;
+    if (heard("click", { detail })) this.fire("click");
   }
 
   select() {} // marks the text of a field, which nothing here checks

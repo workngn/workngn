@@ -7,6 +7,7 @@ import type { Computer, ToolOnComputer } from "./computers";
 import { localFormat } from "./localTime";
 import { offlineCard, offlineTicket, offlineWords } from "./offlineAgent";
 import { pausedWords } from "./questions";
+import { dateRuns } from "./runTime";
 import { reach } from "./runWords";
 import { TicketQuestion } from "./StartQuestion";
 import type { Preview, Run, Ticket } from "./tickets";
@@ -146,6 +147,10 @@ test("a timed out approval cannot promise to resume while the computer is offlin
       state: "paused",
       question: { kind, until: "2020-01-01T00:00:00Z" },
     } as Run;
+    dateRuns(
+      [run],
+      new Response("", { headers: { Date: "Wed, 01 Jan 2020 00:00:00 GMT" } }),
+    );
     expect(pausedWords(run, agent, "bo")).toMatch(/refused.*online/);
   }
 });

@@ -1,3 +1,4 @@
+import { count } from "./numbers";
 import type { Work } from "./tickets";
 
 export type WorkWords = {
@@ -72,6 +73,3 @@ export function notOnBranch(work: Work): string[] {
     );
   return notes;
 }
-
-const count = (number: number, what: string) =>
-  `${number} ${what}${number === 1 ? "" : "s"}`;

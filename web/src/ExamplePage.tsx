@@ -13,6 +13,7 @@ import {
   PersonSign,
   SendButton,
 } from "./design";
+import { exampleWindows, saveExample } from "./exampleTour";
 import { useSaveChoice } from "./SaveFeedback";
 import { WorkspaceTitle } from "./WorkspaceTitle";
 import {
@@ -34,6 +35,7 @@ type Props = {
   onSaved: (workspace: Workspace) => void;
   /** Loads the workspace again, because the example may be gone. */
   onStale: () => void;
+  general?: string; // the address of #general, if it is known
 };
 
 /**
@@ -42,7 +44,45 @@ type Props = {
  * them, and no button here starts anything.
  */
 export function ExamplePage(props: Props) {
-  const { workspace, state, api, onSaved } = props;
+  const { workspace, state, api, onSaved, onStale } = props;
+  const windows = useRef<ReturnType<typeof exampleWindows>>(undefined);
+  const deciding = useRef(false);
+  const [gone, setGone] = useState("");
+  useEffect(() => {
+    const other = exampleWindows(workspace.id, () => {
+      // A late decision gets its own explanation before leaving the page.
+      if (!deciding.current) onStale();
+    });
+    windows.current = other;
+    return () => {
+      windows.current = undefined;
+      other.close();
+    };
+  }, [workspace.id, onStale]);
+
+  // Leaving by the menu must clear the old entry too.
+  useEffect(() => {
+    if (gone) return onStale;
+  }, [gone, onStale]);
+
+  async function decide(decision: ExampleDecision) {
+    deciding.current = true;
+    const result = await saveExample(api, workspace.id, decision);
+    deciding.current = false;
+    if (result.ok) windows.current?.changed();
+    else if (result.gone) setGone(result.message);
+    return result;
+  }
+
+  if (gone)
+    return (
+      <>
+        <WorkspaceTitle>{exampleName}</WorkspaceTitle>
+        <h1>{exampleName}</h1>
+        <Note kind="problem">{gone}</Note>
+        <Link to={props.base}>Back to {workspace.name}</Link>
+      </>
+    );
   return (
     <>
       <WorkspaceTitle>{exampleName}</WorkspaceTitle>
@@ -56,8 +96,9 @@ export function ExamplePage(props: Props) {
               you remove it, you find it again behind your name in the menu.
             </p>
             <SendButton
-              send={() => api.removeExample(workspace.id)}
+              send={() => saveExample(api, workspace.id)}
               onDone={() => {
+                windows.current?.changed();
                 const { example: _, ...rest } = workspace;
                 onSaved(rest);
               }}
@@ -83,7 +124,7 @@ export function ExamplePage(props: Props) {
             <Result />
           </Stop>
           <Stop title="You decide" yours={state === "open"}>
-            <Decision {...props} />
+            <Decision {...props} decide={decide} />
           </Stop>
         </ol>
       </div>
@@ -215,8 +256,12 @@ const outcomes: Record<ExampleDecision, { title: string; text: string }> = {
   },
 };
 
-function Decision(props: Props) {
-  const { base, workspace, state, api, onSaved, onStale } = props;
+function Decision(
+  props: Props & {
+    decide: (decision: ExampleDecision) => ReturnType<typeof saveExample>;
+  },
+) {
+  const { base, workspace, state, onSaved } = props;
   const [again, setAgain] = useState(false);
   const outcome = useRef<HTMLHeadingElement>(null);
   const choice = useRef<HTMLParagraphElement>(null);
@@ -230,9 +275,8 @@ function Decision(props: Props) {
 
   const { pending, choose, status, problem } = useSaveChoice(
     async (decision: ExampleDecision) => {
-      const result = await api.decideExample(workspace.id, decision);
-      if (!result.ok) onStale();
-      else {
+      const result = await props.decide(decision);
+      if (result.ok) {
         moved.current = true;
         setAgain(false);
         onSaved({ ...workspace, example: decision });
@@ -256,7 +300,7 @@ function Decision(props: Props) {
           <Link to={`${base}/projects`}>Open your projects</Link>.{" "}
         </>
       )}
-      <Link to={base}>Go to # general</Link>
+      <Link to={props.general ?? base}>Go to # general</Link>
       {props.noProjects && " to write a message first."}
     </p>
   );

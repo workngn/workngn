@@ -1,12 +1,16 @@
 const clock = { hour: "numeric", minute: "2-digit" } as const;
+const longDay = { day: "numeric", month: "long", ...clock } as const;
 const day = { day: "numeric", month: "short" } as const;
 const styles = {
   time: { timeStyle: "short" },
   clock,
+  seconds: { hour: "numeric", minute: "numeric", second: "numeric" },
+  seen: longDay,
+  seenYear: { ...longDay, year: "numeric" },
   log: { ...clock, hour: "2-digit" },
   weekday: { weekday: "long" },
   pause: { weekday: "long", ...clock },
-  invite: { day: "numeric", month: "long", ...clock },
+  invite: longDay,
   day,
   date: { dateStyle: "medium" },
   long: { dateStyle: "long" },
@@ -29,10 +33,10 @@ export function watchZone(next?: string) {
   zone = next;
 }
 
-export function localFormat(style: Style) {
-  const known = formats.get(style);
+export function localFormat(style: Style, locale?: string) {
+  const known = locale === undefined && formats.get(style);
   if (known) return known;
-  const format = new Intl.DateTimeFormat(undefined, styles[style]);
-  if (zone) formats.set(style, format);
+  const format = new Intl.DateTimeFormat(locale, styles[style]);
+  if (zone && locale === undefined) formats.set(style, format);
   return format;
 }

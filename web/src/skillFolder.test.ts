@@ -51,7 +51,7 @@ test("a folder becomes a skill, and what is left out is named", async () => {
           path: "Übersicht.md",
           why: "its name doesn't work on every computer",
         },
-        { path: "large.txt", why: "larger than 200 KB" },
+        { path: "large.txt", why: "larger than 200 kB" },
         { path: "picture.png", why: "not text" },
       ],
       unused: ["allowed-tools"],
@@ -128,6 +128,6 @@ test("an oversized SKILL.md says how large it may be", async () => {
     await readFolder([file("notes/SKILL.md", "a".repeat(200_001))]),
   ).toEqual({
     ok: false,
-    message: "SKILL.md is larger than 200 KB.",
+    message: "SKILL.md is larger than 200 kB.",
   });
 });
