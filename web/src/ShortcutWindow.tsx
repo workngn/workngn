@@ -8,6 +8,7 @@ import {
 import { createPortal, flushSync } from "react-dom";
 import { useCloseWithBack } from "./closeWithBack";
 import { Button } from "./design";
+import { insideApp } from "./desktopApp";
 import { useJump } from "./QuickSwitcher";
 import {
   type Action,
@@ -195,6 +196,10 @@ export function ShortcutWindow({ menuOpen }: { menuOpen: boolean }) {
 
 function List(props: { enabled: boolean; onClose: () => void }) {
   const { enabled, onClose } = props;
+  const agent = navigator.userAgent;
+  const showOptionTab =
+    agent.includes("Macintosh") &&
+    (insideApp() || /Version\/\d+.* Safari\//.test(agent));
   const dialog = useRef<HTMLDialogElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -224,6 +229,11 @@ function List(props: { enabled: boolean; onClose: () => void }) {
           </h2>
           <Button onClick={onClose}>Close</Button>
         </div>
+        {showOptionTab && (
+          <p className="w-field-hint">
+            Press Option+Tab to reach links and buttons.
+          </p>
+        )}
         <div className="shortcuts-groups">
           {groups.map((group) => (
             <section key={group}>
