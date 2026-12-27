@@ -237,3 +237,43 @@ func TestProgramsFromNvm(t *testing.T) {
 	}
 
 }
+
+func TestProgramsFromFnm(t *testing.T) {
+	t.Parallel()
+	for _, root := range []string{".local/share/fnm", "Library/Application Support/fnm"} {
+		home := t.TempDir()
+		if path := WiderPath("", home); strings.Contains(path, root) {
+			t.Fatalf("without fnm: %s", path)
+		}
+		install := func(folder, tool string) string {
+			t.Helper()
+			bin := filepath.Join(home, folder, "bin")
+			if err := os.MkdirAll(bin, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(bin, tool), nil, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			return bin
+		}
+		fnm := func(version, tool string) string {
+			return install(filepath.Join(root, "node-versions", version, "installation"), tool)
+		}
+		fnm("v20.9.0", "codex")
+		codex := fnm("v20.10.0", "codex")
+		fnm("v24.0.0", "node")
+		fnm("v21.0.0", "kimi")
+		if !Beside(home, "kimi") {
+			t.Error("missing Kimi in fnm")
+		}
+		fnm("v99.0.0:extra", "codex")
+		if path := WiderPath("", home); !strings.HasSuffix(path, ":"+codex) || strings.Count(path, root) != 1 {
+			t.Errorf("from fnm: %s", path)
+		}
+		claude := install(".nvm/versions/node/v18.0.0", "claude")
+		fnm("v22.0.0", "claude")
+		if path := WiderPath("/bin", home); !strings.HasPrefix(path, "/bin:") || !strings.HasSuffix(path, ":"+claude+":"+codex) {
+			t.Errorf("with nvm: %s", path)
+		}
+	}
+}
