@@ -373,7 +373,8 @@ export function PictureView(props: {
       }}
     >
       <div className="w-picture-view-head">
-        <span className="w-file-facts">
+        {/* Read out with each step, because the focus stays on the button. */}
+        <span className="w-file-facts" aria-live="polite" aria-atomic="true">
           <span className="w-file-name">{file.name}</span>
           <span className="w-file-size">
             {props.place ? `${props.place}, ` : ""}
