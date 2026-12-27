@@ -94,7 +94,7 @@ func (m *Mailer) Send(ctx context.Context, to, subject, text string) error {
 		if err := client.Auth(smtp.PlainAuth("", m.settings.User, m.settings.Password, host)); err != nil {
 			// Never try a refused password again, whatever the reason. It could lock the mail account.
 			if refused := (*textproto.Error)(nil); errors.As(err, &refused) {
-				return deliveryError("sign-in", err, fmt.Errorf("sign in to the mail server: it refused with code %d", refused.Code))
+				return deliveryError("sign-in", err, fmt.Errorf("sign in to the mail server: it refused with code %d. Check MAIL_USER and MAIL_PASSWORD", refused.Code))
 			}
 			return fmt.Errorf("sign in to the mail server: %w", explain(err))
 		}
