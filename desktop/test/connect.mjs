@@ -1039,6 +1039,7 @@ test("a page can't choose or remove an AI service", async () => {
 /** The same for the coding tools: a list, questions one after the other, and an end that says "It worked." */
 const tools = (person, script = "", question = {}, claude = "ready") => {
   const done = { kind: "ended", reason: "done", text: "Done. It worked." };
+  const approval = person === "approve" || person === "forget";
   const tool = (name, title, connected) => ({
     tool: name,
     name: title,
@@ -1076,7 +1077,7 @@ const tools = (person, script = "", question = {}, claude = "ready") => {
           kind: "codingTools",
           list: [
             tool("claude", "Claude Code", true),
-            tool("codex", "Codex", false),
+            { ...tool("codex", "Codex", approval), codexApproval: approval },
             tool("opencode", "OpenCode", false),
           ],
           others: [{ name: "Kimi", text: "Found Kimi." }],
@@ -1092,6 +1093,19 @@ const tools = (person, script = "", question = {}, claude = "ready") => {
         done,
       ],
       "coding-tools disconnect": [done],
+      [`codex-${person}`]: [
+        {
+          kind: "codexQuestion",
+          tool: "codex",
+          name: "Codex",
+          action: person,
+          ticket: person === "approve" ? "APP-1" : "",
+          risks: ["Only this connection."],
+          challenge: "a".repeat(64),
+        },
+        "hear",
+        done,
+      ],
     },
     `await pause(500); await ask("connect"); ${script}`,
   );
@@ -1102,6 +1116,18 @@ const toolLists = () =>
   log().filter((line) => line === "[coding-tools --app]").length;
 const yes = '{"kind":"answer","yes":true}';
 const no = '{"kind":"answer","yes":false}';
+
+for (const action of ["approve", "forget"]) {
+  test(`the local window confirms the Codex ${action} question`, async () => {
+    await tools(action);
+    await until("the third list", () => toolLists() === 3);
+    const ticket = action === "approve" ? " APP-1" : "";
+    assert.ok(log().includes(`[codex-${action}${ticket} --app]`));
+    assert.deepEqual(toolSteps().map((line) => JSON.parse(line)), [
+      { kind: "answer", yes: true, challenge: "a".repeat(64) },
+    ]);
+  });
+}
 
 test("a coding tool is connected after its question and a yes", async () => {
   await tools("one");
@@ -1143,10 +1169,11 @@ test("where agents can't work, the app offers no coding tools", async () => {
   assert.equal(toolLists(), 0);
 });
 
-test("a page can't connect or disconnect a coding tool", async () => {
+test("a page can't connect a tool, approve a ticket, forget a sign-in or disconnect", async () => {
   const page = await tools(
     "nobody",
     `await pause(5000); const tries = [await ask("own_coding"), await ask("own_connect_tool", { tool: "codex" }), await ask("own_connect_tool", { tool: null }), await ask("own_disconnect_tool", { tool: "claude" })];
+     tries.push(await ask("own_codex", { action: "approve", ticket: "APP-1" }), await ask("own_codex", { action: "forget", ticket: "" }));
      for (let number = 0; number < 4; number++) tries.push(await ask("own_answer_tool", { number, yes: true }));
      tries.push(await ask("connect")); tell("/tries", tries);`,
   );

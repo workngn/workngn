@@ -62,8 +62,9 @@ func (r *Runner) tellWork(tickets ...string) {
 
 // app is what the runner hears from the app.
 type app struct {
-	asking  chan struct{} // holds something while a question waits
-	answers chan bool
+	challenge string        // binds a local Codex answer to this prompt
+	asking    chan struct{} // holds something while a question waits
+	answers   chan bool
 
 	askingKey chan struct{} // the same for the API key
 	keys      chan string
@@ -91,6 +92,9 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 		askingRules: make(chan struct{}, 1), rules: make(chan typedRules, 1),
 		askingLimits: make(chan struct{}, 1), limits: make(chan typedLimits, 1),
 		askingService: make(chan struct{}, 1), service: make(chan aiService, 1)}
+	if command == "codex-approve" || command == "codex-forget" {
+		r.app.challenge = codexChallenge()
+	}
 	go r.app.listen(r.in, stop)
 
 	err := notHere(command, claude.System())
@@ -144,6 +148,8 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 		default:
 			err = r.EnterCompanyKey(ctx, prices.Company(words[1]))
 		}
+	case "codex-approve", "codex-forget":
+		err = r.appCodex(ctx, command, words)
 	case "coding-tools":
 		switch {
 		case len(words) == 0:
@@ -172,7 +178,7 @@ func (r *Runner) ForApp(ctx context.Context, command string, words ...string) er
 	if known.reason == "refused" && command == "allow" {
 		text = "Nothing was allowed."
 	}
-	if known.reason == "refused" && (command == "key" || command == "kimi" || command == "opencode") {
+	if known.reason == "refused" && (command == "codex-approve" || command == "codex-forget" || command == "key" || command == "kimi" || command == "opencode") {
 		text = "Nothing was changed."
 	}
 	if known.reason == "done" && r.app.but != "" {
@@ -214,12 +220,13 @@ func (a *app) listen(in io.Reader, stop func()) {
 			return // half a line at the end doesn't count
 		}
 		var message struct {
-			Kind    string       `json:"kind"`
-			Yes     bool         `json:"yes"`
-			Key     string       `json:"key"`
-			Rules   *typedRules  `json:"rules"`
-			Limits  *typedLimits `json:"limits"`
-			Service *aiService   `json:"service"`
+			Kind      string       `json:"kind"`
+			Challenge string       `json:"challenge"`
+			Yes       bool         `json:"yes"`
+			Key       string       `json:"key"`
+			Rules     *typedRules  `json:"rules"`
+			Limits    *typedLimits `json:"limits"`
+			Service   *aiService   `json:"service"`
 		}
 		if json.Unmarshal(line, &message) != nil {
 			continue
@@ -230,7 +237,7 @@ func (a *app) listen(in io.Reader, stop func()) {
 		case "answer":
 			select {
 			case <-a.asking:
-				a.answers <- message.Yes
+				a.answers <- message.Yes && message.Challenge == a.challenge
 			default: // nobody asked
 			}
 		case "rules":

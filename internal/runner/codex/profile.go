@@ -99,17 +99,37 @@ func ForgetConnection(root, connection string) error {
 	}
 	// Invalidate unfinished browser sign-ins before checking current. Linking
 	// the permit into current either happened first or can no longer succeed.
-	if connection == "" {
-		entries, err := os.ReadDir(folder)
-		if err != nil {
-			return errProfileGone
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return errProfileGone
+	}
+	for _, e := range entries {
+		gen, ok := strings.CutPrefix(e.Name(), "authorizing-")
+		if !ok || !enrollment.MatchString(gen) {
+			continue
 		}
-		for _, e := range entries {
-			if name, ok := strings.CutPrefix(e.Name(), "authorizing-"); ok && enrollment.MatchString(name) {
-				if err := os.Remove(filepath.Join(folder, e.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
-					return errProfileGone
+		permit := filepath.Join(folder, e.Name())
+		if connection != "" {
+			dir := filepath.Join(folder, gen)
+			if privateDirectory(dir) == nil {
+				if _, err := os.Lstat(permit); errors.Is(err, os.ErrNotExist) {
+					continue
 				}
+				return errProfileGone
 			}
+			bound, err := profileID(filepath.Join(dir, "connection"))
+			if err != nil {
+				if _, err := os.Lstat(permit); errors.Is(err, os.ErrNotExist) {
+					continue
+				}
+				return errProfileGone
+			}
+			if bound != connection {
+				continue
+			}
+		}
+		if err := os.Remove(permit); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return errProfileGone
 		}
 	}
 	current := filepath.Join(folder, "current")
@@ -124,8 +144,14 @@ func ForgetConnection(root, connection string) error {
 	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
 		return errProfileGone
 	}
-	if connection != "" && !activeProfile(root, gen, connection) {
-		return nil
+	if connection != "" {
+		bound, e := profileID(filepath.Join(dir, "connection"))
+		if e != nil {
+			return errProfileGone
+		}
+		if bound != connection {
+			return nil
+		}
 	}
 	// A crash releases the advisory lock. The durable marker refuses new
 	// starts until a later forget finishes the interrupted revocation.
@@ -160,6 +186,17 @@ func ForgetConnection(root, connection string) error {
 // A separate profile never inherits personal settings or tool connections.
 // Only Codex creates, reads and refreshes its own credentials.
 func (t Tool) Approve(ctx context.Context, id, connection string) error {
+	return t.prepareApproval(ctx, id, connection, login)
+}
+
+// ApproveFromApp keeps browser sign-in output off the runner's app channel.
+func (t Tool) ApproveFromApp(ctx context.Context, id, connection string) error {
+	return t.prepareApproval(ctx, id, connection, func(ctx context.Context, path, home string) error {
+		return browserLogin(ctx, path, home, false)
+	})
+}
+
+func (t Tool) prepareApproval(ctx context.Context, id, connection string, first signInFunc) error {
 	if !tool.IsReal() || !enrollment.MatchString(id) || !enrollment.MatchString(connection) {
 		return errProfileGone
 	}
@@ -173,7 +210,7 @@ func (t Tool) Approve(ctx context.Context, id, connection string) error {
 	if t.Home, err = filepath.EvalSymlinks(t.Home); err != nil {
 		return err
 	}
-	return t.approve(ctx, path, id, connection, login)
+	return t.approve(ctx, path, id, connection, first)
 }
 
 type signInFunc func(context.Context, string, string) error
@@ -241,6 +278,9 @@ func (t Tool) approve(ctx context.Context, path, id, connection string, first si
 			return err
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err = os.Rename(tmp, filepath.Join(pending, id)); err != nil {
 		return errors.New("couldn't reserve this ticket")
 	}
@@ -274,12 +314,18 @@ func (t Tool) createProfile(ctx context.Context, path, profiles, connection stri
 	if err := checkSystemSettings(t.system); err != nil {
 		return "", err
 	}
+	if err := os.WriteFile(filepath.Join(dir, "connection"), []byte(connection), 0600); err != nil {
+		return "", err
+	}
 	marker := filepath.Join(profiles, "authorizing-"+gen)
 	if err := os.WriteFile(marker, []byte(gen), 0600); err != nil {
 		return "", err
 	}
 	defer os.Remove(marker)
 	if err := first(ctx, path, home); err != nil {
+		return "", err
+	}
+	if err := ctx.Err(); err != nil {
 		return "", err
 	}
 	if !privateHome(home) || checkSystemSettings(t.system) != nil {
@@ -295,10 +341,10 @@ func (t Tool) createProfile(ctx context.Context, path, profiles, connection stri
 	if err := resetProfileHome(home); err != nil {
 		return "", err
 	}
-	if err := os.WriteFile(filepath.Join(dir, "connection"), []byte(connection), 0600); err != nil {
+	// Publish a complete generation once. Only this random identifier is linked.
+	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	// Publish a complete generation once. Only this random identifier is linked.
 	if err := os.Link(marker, filepath.Join(profiles, "current")); err != nil {
 		return "", errors.New("the Codex sign-in was canceled or replaced. Try again")
 	}

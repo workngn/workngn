@@ -27,9 +27,13 @@ func (r *Runner) codexIDs(ticket string) (id, connection string, err error) {
 	if c == nil || c.Unfinished {
 		return "", "", notConnected()
 	}
-	id = fmt.Sprintf("%x", sha256.Sum256([]byte(c.Key.reveal()+"\x00"+ticket)))
-	connection = fmt.Sprintf("%x", sha256.Sum256([]byte("codex-profile\x00"+c.Key.reveal())))
-	return id, connection, nil
+	return c.codexTicketID(ticket), c.codexConnection(), nil
+}
+func (c saved) codexTicketID(ticket string) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(c.Key.reveal()+"\x00"+ticket)))
+}
+func (c saved) codexConnection() string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte("codex-profile\x00"+c.Key.reveal())))
 }
 
 func (r *Runner) loginFor(ticket string) (string, error) {

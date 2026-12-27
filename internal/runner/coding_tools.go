@@ -105,12 +105,13 @@ func (r *Runner) mayUse(name api.CodingTool) error {
 
 // shownTool is one line of the list. The app gets it too.
 type shownTool struct {
-	Tool      api.CodingTool `json:"tool"`
-	Title     string         `json:"name"`
-	State     api.ToolState  `json:"state"`
-	Version   string         `json:"version"`
-	Connected bool           `json:"connected"`
-	Problem   string         `json:"problem"` // why agents can't use it now, or empty
+	CodexApproval bool           `json:"codexApproval,omitempty"`
+	Tool          api.CodingTool `json:"tool"`
+	Title         string         `json:"name"`
+	State         api.ToolState  `json:"state"`
+	Version       string         `json:"version"`
+	Connected     bool           `json:"connected"`
+	Problem       string         `json:"problem"` // why agents can't use it now, or empty
 }
 
 // CodingTools lists what agents could work with here, and what the owner has chosen.
@@ -128,7 +129,9 @@ func (r *Runner) CodingTools(ctx context.Context) error {
 		if !slices.Contains(r.codingTools(), one.Tool) && !now.has(one.Tool) {
 			continue // if it's there, it stands among the other programs
 		}
-		list = append(list, shownTool{one.Tool, titleOf(one.Tool), one.State, one.Version, now.has(one.Tool), r.toolProblem(ctx, one)})
+		connected := now.has(one.Tool)
+		list = append(list, shownTool{Tool: one.Tool, Title: titleOf(one.Tool), State: one.State, Version: one.Version, Connected: connected, Problem: r.toolProblem(ctx, one),
+			CodexApproval: one.Tool == api.ToolCodex && connected && r.real && r.codexOn && !r.besideOwn()})
 	}
 	others := []otherProgram{} // never null
 	for _, other := range r.otherPrograms(found) {

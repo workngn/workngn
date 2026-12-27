@@ -321,6 +321,133 @@ test("disconnect keeps the original name and choice while the list changes", asy
   equal(calls.length, 0);
 });
 
+const codex = {
+  tool: "codex",
+  name: "Codex",
+  connected: true,
+  ready: true,
+  codexApproval: true,
+};
+
+test("only a connected Codex offering approvals shows the ticket controls", () => {
+  const { show, one, calls, press } = menu();
+  const list = (changes = {}) =>
+    coding([{ ...codex, ...changes }], { state: "list" });
+  for (const view of [
+    list({ tool: "other" }),
+    list({ connected: false }),
+    list({ codexApproval: undefined }),
+    coding([codex], { state: "looking" }),
+  ]) {
+    show(view);
+    equal(one("o-codex").visible, false);
+  }
+  show(list());
+  const field = one("o-ticket");
+  for (const ticket of [
+    "",
+    "APP-0",
+    "APP-01",
+    "APP-1 ",
+    "app-1",
+    "2A-1",
+    "APP-1-2",
+    `${"A".repeat(21)}-1`,
+    `APP-${"1".repeat(20)}`,
+  ]) {
+    field.value = ticket;
+    press("o-approve");
+    equal(field.getAttribute("aria-invalid"), "true");
+    ok(one("o-ticket-problem").text);
+  }
+  field.value = "APP2-42";
+  field.fire("input");
+  equal(one("o-ticket-problem").text, "");
+  show(list());
+  equal(field.value, "APP2-42");
+  press("o-approve");
+  press("o-approve");
+  press("o-forget");
+  equal(calls.length, 1);
+  equal(calls[0]?.request, "own_codex");
+  equal(calls[0]?.content, { action: "approve", ticket: "APP2-42" });
+  show(coding([], { state: "working", action: "approve", ticket: "APP2-42" }));
+  match(one("working").text, /APP2-42.*ChatGPT/);
+  show(list({ ready: false }));
+  equal(field.visible, false);
+  equal(field.value, "");
+  press("o-forget");
+  equal(calls[1]?.request, "own_codex");
+  equal(calls[1]?.content, { action: "forget", ticket: "" });
+  show(coding([], { state: "working", action: "forget", ticket: "" }));
+  match(one("working-title").text, /Forgetting/);
+  show({
+    page: "service",
+    service: { state: "working" },
+    coding: { state: "working", action: "approve", ticket: "APP-1" },
+  });
+  equal(one("working-title").text, "One moment…");
+  equal(one("working-hint").visible, false);
+  show({ page: "key", key: { state: "working" }, coding: null });
+  equal(one("working-title").text, "One moment…");
+  equal(one("working-hint").visible, false);
+});
+
+test("the owner confirms the exact Codex action after reading the runner's warnings", () => {
+  const { show, one, press, calls, wait } = menu();
+  const question = { state: "question", question: codex, risks: [strange] };
+  show(
+    coding([], { ...question, number: 8, action: "approve", ticket: "APP-1" }),
+  );
+  match(one("m-title").text, /APP-1.*Codex/);
+  equal(one("m-yes").text, "Approve APP-1");
+  equal(one("m-risks").text, strange);
+  press("m-yes");
+  equal(calls.length, 0);
+  wait();
+  press("m-yes");
+  press("m-yes");
+  show(coding([], { ...question, number: 9, action: "forget", ticket: "" }));
+  match(one("m-title").text, /Forget.*Codex/);
+  equal(one("m-yes").text, "Forget sign-in");
+  press("m-no");
+  equal(
+    calls.map((c) => c.content),
+    [
+      { number: 8, yes: true },
+      { number: 9, yes: false },
+    ],
+  );
+  show(coding([], { ...question, number: 10 }));
+  equal(one("m-no").text, "Don't connect");
+  equal(one("m-yes").text, "Connect Codex");
+});
+
+test("a mismatched Codex question can only be cancelled", () => {
+  const { show, one, wait, calls } = menu();
+  const question = {
+    state: "question",
+    question: codex,
+    number: 1,
+    action: "approve",
+    ticket: "APP-1",
+    risks: ["Details"],
+  };
+  for (const wrong of [
+    { action: "forget" },
+    { ticket: "APP-01" },
+    { action: "other" },
+    { question: other },
+  ]) {
+    show(coding([], { ...question, ...wrong }));
+    equal(one("m-yes").visible, false);
+    wait();
+    one("m-yes").fire("click");
+    equal(one("m-no").text, "Cancel");
+  }
+  equal(calls.length, 0);
+});
+
 test("each tool has its own warnings and accepts only one answer", () => {
   const app = menu();
   const { show, one, press, calls, wait } = app;

@@ -43,6 +43,14 @@ In `desktop/`, `src/` holds the Rust shell, `pages/` the app's own pages and `te
 
 The runner beside the app holds the computer's key and manages agents. It connects on macOS and Linux. Only the Mac app of a version, a beta or a canary starts a coding tool, Claude Code. Your own builds and those of pull requests never do. [How the desktop app talks to the runner](architecture.md#how-the-desktop-app-talks-to-the-runner) lists their messages.
 
+### Approving a ticket in the Codex pilot
+
+In an experimental Mac build with the real Codex runner enabled, open **This Computer… → Check programs → Coding tools**. Connect Codex, allow it in the project’s rules and enter the ticket number. Before approving, check the workspace, server and who can start that ticket. The first approval opens the official sign-in in your browser. The desktop app receives no browser output. Start within 30 minutes. Charges may apply. See [the pilot requirements](architecture.md#trying-chatgpt-sign-in-in-a-development-build).
+
+Choose **Forget Codex sign-in…** to revoke unused approvals and future feedback with that sign-in. Work already in progress continues. This option leaves separate ticket sign-ins alone.
+
+Only the app’s own window can ask through the desktop bridge. The runner supplies a fresh challenge for each question, and the app returns it with the owner’s answer. This rejects stale replies. As with other local runner commands, programs running under the owner’s operating system account must be trusted.
+
 ## What the page can ask
 
 Both pages use `window.__TAURI_INTERNALS__.invoke`. **Workspace** means only the chosen server in its workspace window. **App** means only the app's own page in its own window.
@@ -69,6 +77,7 @@ Both pages use `window.__TAURI_INTERNALS__.invoke`. **Workspace** means only the
 | App | `own_service`, `own_typed_service`, `own_save_service` | Opens, submits and confirms an OpenCode service |
 | App | `own_remove_service`, `own_service_key` | Removes the service or asks for its key |
 | App | `own_coding`, `own_connect_tool`, `own_answer_tool`, `own_disconnect_tool` | Lists tools, connects one or all, answers or disconnects |
+| App | `own_codex` | In the development pilot, asks the owner to approve a ticket or forget a remembered sign-in. Only available for a connected Codex when the runner offers it |
 
 The workspace uses [desktopApp.ts](../web/src/desktopApp.ts).
 

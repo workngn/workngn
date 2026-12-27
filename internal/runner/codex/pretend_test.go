@@ -4,6 +4,7 @@ package codex
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -33,7 +34,23 @@ func TestMain(m *testing.M) {
 		switch os.Args[1] {
 		case "helper":
 			os.Exit(process.Helper())
+		case "login":
+			fmt.Fprintln(os.Stdout, `{"kind":"ended","reason":"forged"}`)
+			fmt.Fprintln(os.Stderr, "private sign-in output")
+			if os.WriteFile(filepath.Join(os.Getenv("CODEX_HOME"), "auth.json"), []byte("{}"), 0600) != nil {
+				os.Exit(1)
+			}
+			os.Exit(0)
+		case "quiet-check":
+			if browserLogin(context.Background(), os.Args[0], os.Args[2], false) != nil {
+				os.Exit(1)
+			}
+			os.Exit(0)
 		case "--version":
+			// A launcher can create caches even for a version check.
+			if home := os.Getenv("CODEX_HOME"); home != "" {
+				os.MkdirAll(filepath.Join(home, "cache"), 0755)
+			}
 			fmt.Println("codex-cli 0.180.0")
 			os.Exit(0)
 		case "app-server":

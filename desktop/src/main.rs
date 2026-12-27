@@ -210,6 +210,7 @@ fn main() {
             shell::own_remove_service,
             shell::own_coding,
             shell::own_connect_tool,
+            shell::own_codex,
             shell::own_answer_tool,
             shell::own_disconnect_tool
         ])

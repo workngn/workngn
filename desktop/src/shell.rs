@@ -1699,6 +1699,12 @@ pub fn own_connect_tool(window: WebviewWindow, tool: Option<String>) -> Result<(
     change_tools(&window, |app| coding::connect(app, tool))
 }
 
+/// Only the app's own coding tools window can request a Codex question.
+#[tauri::command]
+pub fn own_codex(window: WebviewWindow, action: String, ticket: String) -> Result<(), &'static str> {
+    change_tools(&window, |app| coding::codex(app, action, ticket))
+}
+
 #[tauri::command]
 pub fn own_answer_tool(window: WebviewWindow, number: u32, yes: bool) -> Result<(), &'static str> {
     is_own(&window)?;

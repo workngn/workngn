@@ -292,10 +292,18 @@ func CancelPending(home, id string) error {
 }
 
 func login(ctx context.Context, path, home string) error {
+	return browserLogin(ctx, path, home, true)
+}
+
+// The desktop reads the runner's standard output as trusted messages.
+// The CLI can print private sign-in details on either stream.
+func browserLogin(ctx context.Context, path, home string, terminal bool) error {
 	cmd := exec.CommandContext(ctx, path, "login")
 	cmd.Dir = home
 	cmd.Env = environment(os.Getenv, home, os.TempDir())
-	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if terminal {
+		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	}
 	if err := cmd.Run(); err != nil || !privateLogin(home) {
 		return errors.New("Codex did not finish signing in with ChatGPT")
 	}

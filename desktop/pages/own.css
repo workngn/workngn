@@ -179,6 +179,28 @@ bdi {
 #o-list .w-fact-name {
   color: var(--w-text);
 }
+#o-codex:not([hidden]) {
+  display: grid;
+  gap: var(--w-gap-small);
+}
+#o-approval[hidden] {
+  display: none;
+}
+#o-ticket {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+#o-forget {
+  justify-self: start;
+  margin-inline-start: calc(-1 * var(--w-gap-tight));
+}
+#m-title,
+#m-risks,
+#m-yes,
+#working-title,
+#o-text {
+  overflow-wrap: anywhere;
+}
 #o-others:not([hidden]) {
   display: grid;
   gap: 0.375rem;

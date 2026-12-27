@@ -244,13 +244,13 @@ func run(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.
 		}
 		switch command {
 		case "codex-forget":
-			if forApp || len(args) != 0 {
-				return wrongUse("run codex-forget in a terminal with nothing after it\n")
+			if len(args) != 0 {
+				return wrongUse("run codex-forget with nothing after it\n")
 			}
 			do = func(r *runner.Runner) error { return r.CodexForget(ctx) }
 		case "codex-approve":
-			if forApp || len(args) != 1 {
-				return wrongUse("give one ticket number, such as APP-1, in the terminal\n")
+			if len(args) != 1 {
+				return wrongUse("give one ticket number, such as APP-1\n")
 			}
 			do = func(r *runner.Runner) error { return r.CodexApprove(ctx, args[0]) }
 		default:
