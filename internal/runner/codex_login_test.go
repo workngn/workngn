@@ -206,3 +206,29 @@ func TestForgottenCodexFolders(t *testing.T) {
 		}
 	}
 }
+
+func TestCodexDesktopConsent(t *testing.T) {
+	r := testCodexRunner(t)
+	r.app = &app{}
+	for _, enabled := range []bool{true, false} {
+		r.codexOn = enabled
+		risks, err := r.connectRisks(t.Context(), api.ToolCodex)
+		if err != nil {
+			t.Fatal(err)
+		}
+		text := strings.Join(risks, " ")
+		for _, words := range []string{"OpenAI", planRisk, "exceed a limit", "rules of each", "Connecting", "one run at a time"} {
+			if !strings.Contains(text, words) {
+				t.Errorf("missing %q in desktop consent", words)
+			}
+		}
+		if strings.Contains(text, "codex-") || strings.Contains(text, "terminal") {
+			t.Error("sent desktop owners to the terminal")
+		}
+		for _, words := range []string{"Approve ticket", "Forget Codex sign-in", "browser", "Ticket number"} {
+			if strings.Contains(text, words) != enabled {
+				t.Errorf("unexpected guidance for %q with approval enabled=%t", words, enabled)
+			}
+		}
+	}
+}
