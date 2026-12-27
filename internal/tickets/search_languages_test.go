@@ -112,7 +112,11 @@ func TestSearchWideTicketNumber(t *testing.T) {
 	s := setUp(t)
 	s.create(t, s.ana, "Check the invoice")
 	s.create(t, s.ana, "See WEB-1")
+	s.create(t, s.ana, "See WEB-２")
 	if got := s.finds(t, s.bo, messages.Search{Words: "ＷＥＢ‑１"}); got != "Check the invoice|See WEB-1" {
 		t.Errorf("wide ticket number finds %q", got)
+	}
+	if got := s.finds(t, s.bo, messages.Search{Words: "WEB-2"}); got != "See WEB-1|See WEB-２" {
+		t.Errorf("ordinary ticket number finds %q", got)
 	}
 }

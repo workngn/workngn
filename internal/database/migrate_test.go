@@ -481,3 +481,56 @@ func TestAnOldGitWithoutItsColumn(t *testing.T) {
 	}
 	want("unknown")
 }
+
+func TestSearchKeepsNumbersInOldTexts(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	const change = 89
+	db, provider, err := newProvider(dbtest.Empty(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := provider.UpTo(ctx, change-1); err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.ExecContext(ctx, `
+		INSERT INTO users (name, email, password_hash) VALUES ('Ana', 'ana@example.com', 'x');
+		INSERT INTO workspaces (name) VALUES ('Acme');
+		INSERT INTO members (workspace_id, user_id, role) SELECT w.id, u.id, 'owner' FROM workspaces w, users u;
+		INSERT INTO channels (workspace_id, name) SELECT id, 'shop' FROM workspaces;
+		INSERT INTO projects (workspace_id, id, name, prefix, home_channel_id)
+			SELECT workspace_id, uuidv7(), 'Web', 'WEB', id FROM channels WHERE name = 'shop';
+		INSERT INTO messages (workspace_id, id, channel_id, author_id, number, text)
+			SELECT workspace_id, uuidv7(), home_channel_id, u.id, 1, 'Room １２' FROM projects, users u;
+		INSERT INTO tickets (workspace_id, id, project_id, number, title, description, creator_id, thread_id, place)
+			SELECT m.workspace_id, uuidv7(), p.id, 1, 'Check', 'Room １２', m.author_id, m.id, 'nnnnnnnn'
+			FROM messages m, projects p;
+		INSERT INTO files (workspace_id, uploader_id, name, size, type, message_id, place)
+			SELECT workspace_id, author_id, 'room_１２.pdf', 10, 'application/pdf', id, 1 FROM messages`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, change); err != nil {
+		t.Fatal(err)
+	}
+	// Use the file name index too. A sequential scan would hide a stale entry.
+	tx, err := db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, "SET LOCAL enable_seqscan = off"); err != nil {
+		t.Fatal(err)
+	}
+	for _, query := range []string{
+		"SELECT count(*) FROM messages WHERE text = 'Room １２' AND words @@ 'room & 12'::tsquery",
+		"SELECT count(*) FROM tickets WHERE description = 'Room １２' AND words @@ 'room & 12'::tsquery",
+		"SELECT count(*) FROM files WHERE message_id IS NOT NULL AND removed_at IS NULL AND search_words(name) @@ 'room & 12'::tsquery",
+	} {
+		var count int
+		if err := tx.QueryRowContext(ctx, query).Scan(&count); err != nil || count != 1 {
+			t.Errorf("%s: got %d, %v", query, count, err)
+		}
+	}
+}

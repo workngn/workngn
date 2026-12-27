@@ -465,7 +465,10 @@ test("wide digits and a nonbreaking hyphen find messages and tickets", async ({
   open,
 }) => {
   const { ana } = await startTeam(open);
-  await ana.say("Please check PAY-1 today.");
+  await ana.sayAll([
+    "Please check PAY-1 today.",
+    "Please check PAY-２ tomorrow.",
+  ]);
   await ana.hasSentAll();
   await startProject(ana);
   await title(ana).fill("Check the invoice");
@@ -476,7 +479,11 @@ test("wide digits and a nonbreaking hyphen find messages and tickets", async ({
   await search.find("PAY‑１");
   await expect(search.tickets.first()).toContainText("Check the invoice");
   await expect(search.result("Please check PAY-1 today.")).toHaveCount(1);
+  await expect(search.result("Please check PAY-２ tomorrow.")).toHaveCount(0);
   await expect(search.words).toHaveValue("PAY‑１");
+  await search.find("PAY-2");
+  await expect(search.result("Please check PAY-２ tomorrow.")).toHaveCount(1);
+  await expect(search.result("Please check PAY-1 today.")).toHaveCount(0);
 });
 
 test("Search and Jump to explain signs and find quoted names and numbers", async ({
