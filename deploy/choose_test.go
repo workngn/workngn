@@ -167,6 +167,7 @@ func TestWhatAPullRequestRuns(t *testing.T) {
 		{"deploy/notes.md", "", "./deploy", "./internal/tickets"},
 		{"desktop/src/main.rs", "", "./deploy", "./internal/tickets"},
 		{"docs/settings.md", "", "./internal/config ./deploy", "./internal/tickets"},
+		{"CONTRIBUTING.md", "", "./deploy", "./internal/tickets"},
 		{"docs/own-server.md", "", "./deploy", "./internal/tickets"},
 		{"docs/guides/backup.md", "", "./deploy", "./internal/tickets"},
 		{".github/workflows/canary.yml", "", "./deploy", "./internal/tickets"},
