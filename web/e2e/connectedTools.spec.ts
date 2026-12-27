@@ -270,6 +270,56 @@ test("in the app, the person's own browser signs in, and the app finishes it", a
   await expect(page.getByText("Works", { exact: true })).toBeVisible();
 });
 
+test("a long paste stays in each tool field until the owner corrects it", async ({
+  open,
+  fake,
+}) => {
+  const fullID = "i".repeat(2000);
+  const fullSecret = "s".repeat(2000);
+  fake.wantSignIn();
+  fake.onlyLetIn(fullID, fullSecret);
+  const ana = await open("Ana");
+  await ana.signUp();
+  await ana.createWorkspace("Acme");
+  await openTools(ana);
+  const { page, button } = ana;
+  await button("Connect a tool").click();
+  const name = page.getByLabel("Name");
+  await expect(name).toBeFocused();
+  await page.getByLabel("Address").fill(`http://${fake.address}/mcp`);
+  const saved = `${"a".repeat(38)}e\u0301`;
+  const typed = `🙂${saved}`;
+  await name.fill(`${typed}x`);
+  await name.press("Enter");
+  await expect(name).toHaveValue(`${typed}x`);
+  await expect(page.getByRole("alert")).toContainText("40 characters");
+  await name.fill(typed);
+  await button("Connect this tool").click();
+  const signIn = button(`Sign in to ${saved}`);
+  await expect(signIn).toBeVisible();
+  await signIn.click();
+  const id = page.getByLabel("Client ID");
+  const secret = page.getByLabel("Client secret");
+  await expect(id).toBeFocused();
+  await id.fill(`${fullID}x`);
+  await signIn.click();
+  await expect(id).toHaveValue(`${fullID}x`);
+  await expect(page.getByRole("alert")).toContainText("at most 2,000");
+  await id.fill(fullID);
+  await secret.fill(`${fullSecret}x`);
+  await secret.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("at most 2,000");
+  expect(
+    await secret.evaluate((input: HTMLInputElement) => input.value.length),
+  ).toBe(2001);
+  await secret.fill(fullSecret);
+  await signIn.click();
+  const yes = page.getByRole("link", { name: "Yes" });
+  await expect(yes).toBeVisible();
+  await yes.click();
+  await expect(page.getByText("Works", { exact: true })).toBeVisible();
+});
+
 test("an owner enters what they got when they registered Workngn at a tool", async ({
   open,
   fake,
