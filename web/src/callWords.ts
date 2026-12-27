@@ -1,3 +1,4 @@
+import { count, numberText } from "./numbers";
 import type { ToolCall } from "./tickets";
 
 const reasons: Record<NonNullable<ToolCall["reason"]>, string> = {
@@ -37,9 +38,9 @@ export function endOf({ state, reason, decidedBy }: ToolCall): string {
 /** Such as "Claude used connected tools, 12 calls, 1 refused". */
 export function callsName(agent: string, all: ToolCall[]): string {
   const refused = all.filter((one) => one.state === "refused").length;
-  const count = all.length === 1 ? "1 call" : `${all.length} calls`;
+  const calls = count(all.length, "call");
   const used = all.some(
     (one) => !["asked", "refused", "limit"].includes(one.state),
   );
-  return `${agent} ${used ? "used" : "asked to use"} connected tools, ${count}${refused ? `, ${refused} refused` : ""}`;
+  return `${agent} ${used ? "used" : "asked to use"} connected tools, ${calls}${refused ? `, ${numberText(refused)} refused` : ""}`;
 }

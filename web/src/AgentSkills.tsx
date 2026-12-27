@@ -19,6 +19,7 @@ import {
   Note,
   SendButton,
 } from "./design";
+import { SkillChanges } from "./SkillChanges";
 import { useSkills } from "./SkillsPage";
 import { SkillTexts, useVersion } from "./SkillTexts";
 import {
@@ -88,6 +89,14 @@ export function AgentSkills(props: Props) {
     stopReading();
   }
   const given = result?.ok ? result.skills : [];
+  const current = given.find((one) => one.skill.id === reading?.skillId);
+  const archived = current?.skill.archived;
+  useEffect(() => {
+    if (archived) {
+      setReading(undefined);
+      heading.current?.focus();
+    }
+  }, [archived]);
 
   return (
     <section className="skills-given" aria-labelledby={id}>
@@ -95,6 +104,11 @@ export function AgentSkills(props: Props) {
         Skills
       </h2>
       {mine && !agent.archived && !reading && skillTiming}
+      {!mine && !agent.archived && (
+        <p className="quiet">
+          Only {agent.ownerName} can decide which skills {agent.name} uses.
+        </p>
+      )}
       <div className="skills-message" aria-live="polite">
         {message && <Note kind="good">{message}</Note>}
       </div>
@@ -118,15 +132,13 @@ export function AgentSkills(props: Props) {
           </ul>
         </Card>
       )}
-      {reading && (
+      {reading && !archived && (
         <Review
           key={`${reading.skillId} ${reading.version}`}
           api={api}
           agent={agent}
           reading={reading}
-          before={
-            given.find((one) => one.skill.id === reading.skillId)?.accepted
-          }
+          given={current}
           onStop={stopReading}
           onGiven={changed}
         />
@@ -160,7 +172,10 @@ function Row(props: {
         </Link>
         <p className="skills-small quiet">
           Version {accepted}
-          {skill.archived && ". This skill is archived"}
+          <span aria-live="polite">
+            {skill.archived &&
+              `. This skill is archived. ${agent.name} keeps version ${accepted}. ${mine ? "You" : agent.ownerName} can still take it away.`}
+          </span>
         </p>
         {waits && (
           <p className="skills-small skills-waits">
@@ -219,11 +234,12 @@ function Review(props: {
   api: Skills;
   agent: Agent;
   reading: Reading;
-  before?: number; // the version that the agent has
+  given?: GivenSkill;
   onStop: () => void;
   onGiven: (now: GivenList, what: string) => void;
 }) {
-  const { api, agent, reading, before } = props;
+  const { api, agent, reading, given } = props;
+  const before = given?.accepted;
   const { skillId, name, version } = reading;
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -265,6 +281,14 @@ function Review(props: {
       >
         <div className="skills-review">
           {problem}
+          <div className="skills-message" aria-live="polite">
+            {given && given.skill.version > version && (
+              <Note>
+                Version {given.skill.version} is newer. Your yes only covers
+                version {version}.
+              </Note>
+            )}
+          </div>
           {content && (
             <>
               <Changes {...{ api, skillId, before }} now={content} />
@@ -307,13 +331,19 @@ function Changes(props: {
   const old = useVersion(props.api, props.skillId, props.before);
   if (!old) return null;
   if (!old.ok) return <Note kind="problem">{old.message}</Note>;
+  if (old.version.step.number !== props.before) return null;
   const parts = changedParts(old.version.content, props.now);
   return (
-    <p className="skills-remark">
-      {parts.length > 0
-        ? `Different from version ${props.before}: ${parts.join(", ")}.`
-        : `The content is the same as in version ${props.before}.`}
-    </p>
+    <>
+      <p className="skills-remark">
+        {parts.length > 0
+          ? `Different from version ${props.before}: ${parts.join(", ")}.`
+          : `The content is the same as in version ${props.before}.`}
+      </p>
+      {parts.length > 0 && (
+        <SkillChanges before={old.version.content} after={props.now} />
+      )}
+    </>
   );
 }
 

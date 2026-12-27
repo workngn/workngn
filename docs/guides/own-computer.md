@@ -121,7 +121,7 @@ If you use agents, a few things don't come along:
 | "Not enough space on this computer" | Free space on your Mac, then choose "Try again" |
 | "Your workspace didn't start" | Read the reason below it, then choose "Try again". If no shared memory is left for another database, restart the Mac first |
 | "A runner is connected on this computer" | This happens only at the first start, while a runner on this Mac is open. Quit other Workngn apps, stop a runner in the Terminal with Ctrl+C, then choose "Try again" |
-| "Another program is in the way" | Quit programs you don't need, then choose "Try again" |
+| "Another program is in the way" | If Workngn is open in another account on this Mac, ask that person to quit Workngn there before you choose "Try again". Otherwise, quit programs you don't need, then choose "Try again" |
 | "Workngn is still saving" | Another copy is starting or finishing. Wait a moment and choose "Try again" |
 | "Workngn already runs on this computer." | This message in Terminal gives the address to open. The app opens the running workspace itself |
 | "Your workspace has stopped" | The database may have ended by itself. Choose "Try again" to restart it |

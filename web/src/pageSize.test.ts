@@ -42,12 +42,13 @@ test("opening a channel leaves other pages behind", async () => {
     }
     // On 26 December 2026 everything together was about 334,000 bytes, and every page needed all of it.
     // The limits stand a little above what was reached then: 156,000, 223,000 and 264,000.
+    // The last one is 290,000 since 27 December, because channels got many small things and no other page's code.
     // Whoever has to raise one should look first which page's code slipped into the others.
     expect(size([])).toBeLessThan(166000);
     const workspace = ["SignedIn", "WorkspaceArea"];
     expect(size([...workspace, "InboxPage"])).toBeLessThan(235000);
     expect(size([...workspace, "DirectPages", "ChannelPages"])).toBeLessThan(
-      275000,
+      290000,
     );
     for (const file of output) {
       if (file.type === "chunk" && needed.has(file.fileName))

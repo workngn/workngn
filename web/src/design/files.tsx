@@ -12,12 +12,14 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { fileSize } from "../numbers";
 import { Icon } from "./icons";
 import { Help } from "./parts";
 
 /** The server's rules. It checks them again. */
 export const mostFiles = 10;
-export const biggestFile = 25 * 1024 * 1024;
+export const biggestFile = 25 * 1024 * 1024; // in words always "25 MB", as in the guides and the server's answer
+export { fileSize };
 
 export type FileKind = "picture" | "pdf" | "other";
 
@@ -27,14 +29,6 @@ const pictures = ["image/png", "image/jpeg", "image/gif", "image/webp"];
 export function fileKind(type: string): FileKind {
   if (pictures.includes(type)) return "picture";
   return type === "application/pdf" ? "pdf" : "other";
-}
-
-/** "340 KB" or "1.2 MB", as people know it from their computer. */
-export function fileSize(bytes: number): string {
-  if (bytes < 1024) return bytes === 1 ? "1 byte" : `${bytes} bytes`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
-  const mb = bytes / (1024 * 1024);
-  return `${mb < 10 ? Math.round(mb * 10) / 10 : Math.round(mb)} MB`;
 }
 
 /** "Picture", "PDF", or the ending of the name, like "ZIP file". */
@@ -57,9 +51,7 @@ export function chooseFiles<One extends { name: string; size: number }>(
   const problems: string[] = [];
   const small = files.filter((one) => {
     if (one.size <= biggestFile) return true;
-    problems.push(
-      `"${one.name}" is larger than ${fileSize(biggestFile)}, so it can't be sent.`,
-    );
+    problems.push(`"${one.name}" is larger than 25 MB, so it can't be sent.`);
     return false;
   });
   const room = Math.max(0, mostFiles - already);

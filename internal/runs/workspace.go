@@ -315,8 +315,11 @@ func foundTicket(one tickets.Ticket, prefixes map[string]string) FoundTicket {
 // ticket reads one ticket by its name, such as APP-12. A search for a name has it first.
 func ticket(ctx context.Context, tx pgx.Tx, run Run, scope *messages.Scope, name string) (FoundTicket, string, error) {
 	page, err := tickets.SearchIn(ctx, tx, run.WorkspaceID, run.StarterID, messages.Search{Words: name, Scope: scope}, "")
-	if err != nil || len(page.Tickets) == 0 {
-		return FoundTicket{}, "", errors.Join(err, ErrNotFound)
+	if err != nil {
+		return FoundTicket{}, "", err
+	}
+	if len(page.Tickets) == 0 {
+		return FoundTicket{}, "", ErrNotFound
 	}
 	prefixes, err := prefixesOf(ctx, tx, page.Tickets[:1])
 	if err != nil {
