@@ -102,8 +102,11 @@ function isChangeList(value: unknown): value is ChangeList {
 
 function isFile(value: unknown): value is ChangedFile {
   if (!hasTexts(value, ["name", "kind"])) return false;
-  const { number, added, removed, hidden } = value as ChangedFile;
-  return areNumbers([number, added, removed, hidden]);
+  const { number, added, removed, hidden, prepared } = value as ChangedFile;
+  return (
+    areNumbers([number, added, removed, hidden]) &&
+    (prepared === undefined || typeof prepared === "boolean")
+  );
 }
 
 function isPart(value: unknown): value is ChangePart {

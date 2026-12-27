@@ -135,6 +135,8 @@ Before you type yes, it says what these rules mean. New rules count when a run s
 
 If **Show changes** is on for the project, choose **Read the changes** on the ticket. Otherwise people see only the names of the files. From five files on, **Files by folder** lets you jump to a file. From 10 on, you can also search by name.
 
+**Preparation** means the command that set up the project changed this file before the agent started. The agent may have edited it too. The totals include both sets of changes. Review the whole file before accepting the result. Older runners and servers do not show this label.
+
 **Mark as read** closes the file. **Mark as unread** opens it again. **Next unread file** goes through the files and starts again at the top if you missed one. You can accept a result without marking any files.
 
 This browser remembers your marks, the open files and your place for each run until you sign out. Nobody else on the team sees your marks.

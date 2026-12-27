@@ -97,6 +97,7 @@ export function FileName({
         </span>
       </span>
       {kindWords[file.kind] && <Label>{kindWords[file.kind]}</Label>}
+      {file.prepared && <Label>Preparation</Label>}
       {file.hidden > 0 && (
         <Label icon="private">Hidden in {count(file.hidden, "line")}</Label>
       )}

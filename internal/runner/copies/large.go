@@ -80,7 +80,7 @@ func (r *run) fillLarge() error {
 		return err
 	}
 	for _, name := range names {
-		filled, err := r.fillOne(filepath.Join(r.here(), name))
+		filled, err := r.fillOne(name)
 		if err != nil {
 			return fmt.Errorf("copy the large file %q: %w", name, err)
 		}
@@ -91,7 +91,8 @@ func (r *run) fillLarge() error {
 	return nil
 }
 
-func (r *run) fillOne(path string) (filled bool, err error) {
+func (r *run) fillOne(name string) (filled bool, err error) {
+	path := filepath.Join(r.here(), name)
 	file, err := os.Open(path)
 	if err != nil {
 		return false, err
@@ -120,7 +121,29 @@ func (r *run) fillOne(path string) (filled bool, err error) {
 	if fmt.Sprintf("%x", hash.Sum(nil)) != oid {
 		return false, errors.New("the content in Git LFS is damaged")
 	}
+	if r.Hydrated == nil {
+		r.Hydrated = map[string]string{}
+	}
+	r.Hydrated[pathMark(name)] = fmt.Sprintf("%t:%s", info.Mode()&0o100 != 0, oid)
 	return true, nil
+}
+
+// Git sees a hydrated file as modified because its index still holds the pointer.
+func (r *run) sameLarge(name, before string) (bool, error) {
+	file, err := os.Open(filepath.Join(r.here(), name))
+	if err != nil {
+		return false, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return false, err
+	}
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return false, err
+	}
+	return before == fmt.Sprintf("%t:%x", info.Mode()&0o100 != 0, hash.Sum(nil)), nil
 }
 
 type largeFile struct{ name, mode, hash string }

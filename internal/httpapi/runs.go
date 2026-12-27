@@ -264,6 +264,9 @@ func changedFile(one runs.ChangedFile) api.ChangedFile {
 	if one.OldName != "" {
 		file.OldName = &one.OldName
 	}
+	if one.Prepared {
+		file.Prepared = &one.Prepared
+	}
 	if missing := api.ChangedFileMissing(one.Missing); missing != "" {
 		file.Missing = &missing
 	}
@@ -673,6 +676,7 @@ func (s server) AddRunChanges(w http.ResponseWriter, r *http.Request, runID stri
 	for _, one := range body.Files {
 		change := runs.Change{ChangedFile: runs.ChangedFile{
 			Number: one.File.Number, Name: one.File.Name, Kind: string(one.File.Kind), Added: one.File.Added, Removed: one.File.Removed, Executable: one.File.Executable,
+			Prepared: one.File.Prepared != nil && *one.File.Prepared,
 		}}
 		if one.File.OldName != nil {
 			change.OldName = *one.File.OldName

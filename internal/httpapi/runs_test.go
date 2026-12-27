@@ -123,10 +123,18 @@ func TestARunFromBeginningToEnd(t *testing.T) {
 		{"file":{"number":1,"name":"a.go","kind":"added","added":1,"removed":0,"hidden":0,"executable":true},"parts":[{"oldStart":0,"newStart":1,"lines":["+x"],"hidden":[]}]}]}`
 	other.expect("POST", run+"/changes", piece, 404, "")
 	ana.expect("GET", runID+"/changes", "", 200, `{"files":[],"mayDelete":true,"state":"nothing"}`)
-	laptop.expect("POST", run+"/changes", piece, 204, "")
-	file := `{"added":1,"executable":true,"hidden":0,"kind":"added","name":"a.go","number":1,"removed":0}`
-	ana.expect("GET", runID+"/changes", "", 200, `{"files":[`+file+`],"mayDelete":true,"state":"here"}`)
-	ana.expect("GET", runID+"/changes/1", "", 200, `{"file":`+file+`,"parts":[{"hidden":[],"lines":["+x"],"newStart":1,"oldStart":0}]}`)
+	// A runner can resend the files. Only a reported change during preparation gets a mark.
+	for _, mark := range []struct{ sent, shown string }{
+		{"", ""}, // an older runner
+		{`"prepared":true,`, `"prepared":true,`},
+		{`"prepared":false,`, ""},
+	} {
+		sent := strings.Replace(piece, `"removed":0`, mark.sent+`"removed":0`, 1)
+		laptop.expect("POST", run+"/changes", sent, 204, "")
+		file := `{"added":1,"executable":true,"hidden":0,"kind":"added","name":"a.go","number":1,` + mark.shown + `"removed":0}`
+		ana.expect("GET", runID+"/changes", "", 200, `{"files":[`+file+`],"mayDelete":true,"state":"here"}`)
+		ana.expect("GET", runID+"/changes/1", "", 200, `{"file":`+file+`,"parts":[{"hidden":[],"lines":["+x"],"newStart":1,"oldStart":0}]}`)
+	}
 	for _, no := range []string{"0", "2", "x", "99999999999999999999"} {
 		ana.expect("GET", runID+"/changes/"+no, "", 404, "")
 	}

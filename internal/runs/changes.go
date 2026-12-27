@@ -25,6 +25,7 @@ type ChangedFile struct {
 	Added, Removed int
 	Hidden         int // lines with a hidden place
 	Executable     bool
+	Prepared       bool   // the runner saw the preparation command change this file
 	Missing        string // why its lines aren't here, or empty
 }
 
@@ -148,9 +149,9 @@ func (s *Service) AddChanges(ctx context.Context, computer computers.Known, runI
 		for _, one := range piece.Files {
 			parts := append([]Place{}, one.Parts...)
 			_, err := tx.Exec(ctx, `
-				INSERT INTO run_changes (workspace_id, run_id, number, name, old_name, kind, added, removed, hidden, executable, missing, parts)
-				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) ON CONFLICT DO NOTHING`,
-				computer.WorkspaceID, id, one.Number, one.Name, one.OldName, one.Kind, one.Added, one.Removed, one.Hidden, one.Executable, one.Missing, parts)
+				INSERT INTO run_changes (workspace_id, run_id, number, name, old_name, kind, added, removed, hidden, executable, prepared, missing, parts)
+				VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) ON CONFLICT DO NOTHING`,
+				computer.WorkspaceID, id, one.Number, one.Name, one.OldName, one.Kind, one.Added, one.Removed, one.Hidden, one.Executable, one.Prepared, one.Missing, parts)
 			if err != nil {
 				return err
 			}
@@ -200,7 +201,7 @@ type Changes struct {
 	MayDelete bool
 }
 
-const changedFile = "number, name, old_name, kind, added, removed, hidden, executable, missing"
+const changedFile = "number, name, old_name, kind, added, removed, hidden, executable, prepared, missing"
 
 // Changes returns the files that a run changed, for someone who can see its ticket.
 func (s *Service) Changes(ctx context.Context, workspaceID, userID, runID string) (all Changes, err error) {
@@ -264,7 +265,7 @@ func (s *Service) Change(ctx context.Context, workspaceID, userID, runID string,
 		f := &one.ChangedFile
 		err = tx.QueryRow(ctx, "SELECT "+changedFile+`, parts FROM run_changes WHERE run_id = $1 AND number = $2
 			AND EXISTS (SELECT 1 FROM runs WHERE id = $1 AND changes IN ('here', 'off') AND coalesce(ended_at >= now() - interval '90 days', true))`, run.ID, number).
-			Scan(&f.Number, &f.Name, &f.OldName, &f.Kind, &f.Added, &f.Removed, &f.Hidden, &f.Executable, &f.Missing, &one.Parts)
+			Scan(&f.Number, &f.Name, &f.OldName, &f.Kind, &f.Added, &f.Removed, &f.Hidden, &f.Executable, &f.Prepared, &f.Missing, &one.Parts)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return ErrNotFound
 		}

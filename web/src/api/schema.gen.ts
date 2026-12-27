@@ -4925,6 +4925,8 @@ export interface components {
             hidden: number;
             /** @description It can be started as a program now, and couldn't before */
             executable: boolean;
+            /** @description The project preparation command changed this file before the agent started. The agent may have changed it too. Absent if unknown or not reported */
+            prepared?: boolean;
             /**
              * @description Why its lines aren't here. Missing if they are. "off": see the state. "binary": it isn't text. "large": it's too large. "secret": such files usually hold keys. "full": the run changed too much
              * @enum {string}

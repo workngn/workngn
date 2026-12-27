@@ -25,7 +25,7 @@ const file = (
 });
 
 const files = [
-  file(1, "login.go", { hidden: 1 }),
+  file(1, "login.go", { hidden: 1, prepared: true }),
   file(2, ".env", { missing: "secret" }),
   file(3, "words.txt", { added: 1500, removed: 0, kind: "added" }),
 ];
@@ -94,6 +94,13 @@ test("Bo reads what an agent changed, on a wide and a narrow window", {
   await expect(main(bo)).toContainText("2 more files changed");
   await expect(main(bo)).toContainText("usually hold passwords or keys");
   await expect(main(bo)).toContainText("5 files changed");
+
+  // Only the file touched by the prepare command carries the mark.
+  await expect(main(bo)).toContainText("The agent may have changed them too.");
+  const prepared = main(bo)
+    .locator('[data-file="1"]')
+    .getByText("Preparation", { exact: true });
+  await expect(prepared).toHaveCount(1);
 
   // A question that failed can be asked again.
   await bo.button("Try again").click();
@@ -166,6 +173,7 @@ test("Bo reads what an agent changed, on a wide and a narrow window", {
   await bo.page.setViewportSize({ width: 375, height: 800 });
   await expect(bo.button("Side by side")).toHaveCount(0);
   await expect(lines.getByRole("row")).toHaveCount(6);
+  await expect(prepared).toBeVisible();
   await fits(bo);
   // There, a long line keeps its shape. With large text or in a very small window it wraps.
   const hidden = () =>

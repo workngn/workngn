@@ -27,6 +27,8 @@ type record struct {
 	Author     string
 	Email      string
 	Settings   [][2]string // the few harmless settings that we take over
+	// Hydrated remembers only until Prepare which Git LFS pointers Make filled.
+	Hydrated map[string]string `json:",omitempty"`
 	// MayGo means that the notes about files name exactly what may be deleted, and that we have begun.
 	MayGo bool
 	// GoesOn means that the folder is from an earlier run. So the ignore rules and hooks that we noted are

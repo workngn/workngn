@@ -89,8 +89,10 @@ type Copy struct {
 	// MissingLarge names files of Git LFS that this computer never downloaded. The copy has only
 	// their pointers.
 	MissingLarge []string
-	Result       Result
-	Session      Session // see Remember
+	// PreparedPaths marks paths changed by the owner's command before the agent started.
+	PreparedPaths map[string]bool `json:",omitempty"`
+	Result        Result
+	Session       Session // see Remember
 	// Runs are all runs whose files may still be in the folder, or whose words in the agent's memory.
 	Runs []string
 	// Kept is the copy's other name once no run goes on there any more, see keep.go.
@@ -246,7 +248,7 @@ func (r *run) create(found record, name, ticket string, number int, id string, m
 	found.Copy = Copy{
 		Name: name, Ticket: ticket, Run: number, RunID: id, Project: found.Project, Common: found.Common, From: found.From, Start: found.Start, Began: cmp.Or(found.Began, found.Start), First: found.First,
 		Folder: filepath.Join(r.runs, name), Branch: "agent/" + name, Stage: Making, Uncommitted: found.Uncommitted, Session: found.Session,
-		Runs: addRun(found.Runs, id),
+		Runs: addRun(found.Runs, id), PreparedPaths: found.PreparedPaths,
 	}
 	found.Temp = found.Folder + tempEnd
 	found.Closed = found.closed(r.runs)

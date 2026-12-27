@@ -223,6 +223,12 @@ function Files(props: FilesProps) {
               </fieldset>
             )}
           </div>
+          {files.some((file) => file.prepared) && (
+            <p className="changes-hint">
+              The command that prepared the project changed the files marked
+              “Preparation”. The agent may have changed them too.
+            </p>
+          )}
           {readable && props.talk?.open && (
             <p className="changes-hint">
               To comment on a line, choose its number. On a keyboard, the up and

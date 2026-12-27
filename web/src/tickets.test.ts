@@ -491,3 +491,24 @@ test("the list after a departure asks about just that person", async () => {
   expect(await api.mine("bo")).toEqual({ ok: true, tickets: [] });
   expect(await sent()).toBe("GET /my-tickets?left=bo");
 });
+
+test("a changed file can say whether preparation changed it, or leave that out", async () => {
+  const file = {
+    number: 1,
+    name: "example",
+    kind: "changed",
+    added: 1,
+    removed: 0,
+    hidden: 0,
+    executable: false,
+  };
+  for (const flag of [{}, { prepared: true }, { prepared: false }]) {
+    const changes = { state: "here", files: [{ ...file, ...flag }] };
+    expect(await setup(200, changes).api.changes.list("run")).toEqual({
+      ok: true,
+      changes,
+    });
+  }
+  const bad = { state: "here", files: [{ ...file, prepared: "false" }] };
+  expect((await setup(200, bad).api.changes.list("run")).ok).toBe(false);
+});

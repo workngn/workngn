@@ -111,6 +111,8 @@ func (c *Copies) Continue(ctx context.Context, further Further) (Continued, erro
 	if err := r.openElsewhere(found.Common, branch, folder); err != nil {
 		return Continued{}, err
 	}
+	// A fresh folder still shows the changes from the ticket's first commit.
+	found.PreparedPaths = r.PreparedPaths
 	moved := known && r.saved() != found.Start
 
 	_, err = os.Lstat(folder)
