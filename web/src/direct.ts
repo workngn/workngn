@@ -71,21 +71,21 @@ function isConversation(value: unknown): value is Conversation {
   );
 }
 
-type NoteFor = (person: { id: string }) => string | undefined;
+export type PersonNote = (person: { id: string }) => string | undefined;
 
 export function directName(name: string, note?: string) {
-  return note ? `${name} (${note})` : name;
+  return note ? `${nameInList(name)} (${note})` : name;
 }
 
 /** A conversation has no name of its own. It's called by the others in it. */
-export const namesOf = ({ people }: Conversation, noteFor?: NoteFor) =>
+export const namesOf = ({ people }: Conversation, noteFor?: PersonNote) =>
   people
-    .map((person) =>
-      directName(
-        people.length > 1 ? nameInList(person.name) : person.name,
-        noteFor?.(person),
-      ),
-    )
+    .map((person) => {
+      const note = noteFor?.(person);
+      return people.length > 1 && !note
+        ? nameInList(person.name)
+        : directName(person.name, note);
+    })
     .join(", ");
 
 /** Until the first message, the list can't tell us about departures or returns. */
