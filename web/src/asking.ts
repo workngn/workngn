@@ -13,3 +13,25 @@ export const needsYes = ({ kind }: RunQuestion) => kind !== "question";
 export type Decision = Schemas["NewRunDecision"]["decision"];
 export type AnswerResult =
   { ok: true } | { ok: false; message: string; unreachable?: true };
+
+/** A missing reply tells us nothing about whether the server saved the decision. */
+export function lostDecision(
+  what: "answer" | "decision" | "message" = "decision",
+) {
+  return {
+    ok: false,
+    unreachable: true,
+    decision: true,
+    message: `The server didn't reply, so your ${what} may not have arrived.`,
+  } as const;
+}
+
+/** Check the run even if the button didn't get a reply. Never repeat the request. */
+export async function checkAfter<T extends AnswerResult>(
+  request: Promise<T>,
+  reload: () => void,
+): Promise<T> {
+  const result = await request;
+  if (!result.ok && result.unreachable) reload();
+  return result;
+}

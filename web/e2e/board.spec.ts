@@ -816,3 +816,48 @@ test("a project opens in the view that the person chose last", async ({
   await project.click();
   await expect(view("List")).toHaveAttribute("aria-current", "page");
 });
+
+test("a lost stop on the board gives way to the confirmed column", async ({
+  open,
+  newRunner,
+}) => {
+  const { ana } = await agentTeam(open, newRunner());
+  await ana.page.setViewportSize({ width: 1900, height: 900 });
+  await title(ana).fill("Paying fails");
+  await ana.button("Create ticket").click();
+  await expect(ana.heading("Paying fails")).toBeVisible();
+  await ana.page.getByLabel("Assignee").selectOption("Claude");
+  await ana.button("Start Claude").click();
+  await expect(work(ana)).toContainText("Waiting");
+  await openBoard(ana);
+
+  let attempts = 0;
+  await ana.page.route(/\/tickets\/[^/]+$/, async (route) => {
+    const request = route.request();
+    if (request.method() !== "PATCH" || !request.postDataJSON().stop)
+      return route.fallback();
+    attempts++;
+    if (attempts === 2) await route.fetch();
+    await route.abort();
+  });
+  const ticket = card(ana, "Paying fails");
+  const stop = async () => {
+    await ana.button("Move PAY-1").click();
+    await ana.button("Done").click();
+    await ana.page
+      .getByRole("group", { name: "Stop Claude on PAY-1?" })
+      .getByRole("button", { name: "Stop Claude", exact: true })
+      .click();
+  };
+  await stop();
+  const doubt = "your decision may not have arrived";
+  await expect(ticket).toContainText(doubt);
+  await expect(ticket).not.toContainText("Not moved");
+  await expect(said(ana)).toContainText(doubt);
+  expect(attempts).toBe(1);
+  await stop();
+  await expect(cards(ana, "Done")).toContainText("Paying fails");
+  await expect(said(ana)).toHaveText("PAY-1. This ticket is now in Done.");
+  await expect(ticket).not.toContainText(doubt);
+  expect(attempts).toBe(2);
+});

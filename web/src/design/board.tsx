@@ -166,7 +166,7 @@ export function BoardCard(
           {assignee ?? <span className="w-ticket-nobody">Nobody</span>}
         </span>
       </div>
-      {state === "back" && problem && (
+      {(state === "back" || !state) && problem && (
         <p className="w-ticket-problem" role="alert">
           {problem}
           <Help message={problem} />

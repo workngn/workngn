@@ -85,6 +85,7 @@ export function useMoves(
             }
           : {
               message: result.message,
+              decision: result.decision,
               version: Math.max(ticket.version, queue.version),
             };
         setResults((all) => new Map(all).set(id, { reply }));
@@ -109,7 +110,9 @@ export function useMoves(
       if (state === "over") return { over: true };
       const message = moveNotice(reply, ticket);
       // A newer version may have moved too. Don't label it "Not moved".
-      return "message" in reply && reply.version === ticket.version
+      return "message" in reply &&
+        !reply.decision &&
+        reply.version === ticket.version
         ? { problem: message }
         : { notice: message };
     },

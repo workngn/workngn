@@ -482,7 +482,9 @@ function Cards(props: CardsProps) {
       const at = positions.get(id);
       if (next === id && at) {
         setColumn(at.status);
-        setSaid(`${nameById(id)} is in ${whereIs(columns, id)}.`);
+        // A move that didn't work says more than the place where the card is back.
+        if (!(speech.move === id && (feedback?.problem || feedback?.notice)))
+          setSaid(`${nameById(id)} is in ${whereIs(columns, id)}.`);
       } else {
         setSaid(props.leftBoard(id));
         if (!next) focusOn(page.current);
@@ -548,6 +550,7 @@ function Cards(props: CardsProps) {
           state,
           problem,
           notice,
+          !!notice && speech.move === id,
           isTabStop,
           at?.status,
           at?.index === 0,
@@ -616,7 +619,11 @@ function Cards(props: CardsProps) {
                 <>
                   {mark}
                   {away && <span className="quiet">{away}</span>}
-                  {notice && <span role="status">{notice}</span>}
+                  {notice && (
+                    <span role={speech.move === id ? undefined : "status"}>
+                      {notice}
+                    </span>
+                  )}
                   {ticket.blocked && <Blocked />}
                   <LabelTags
                     ticket={ticket}

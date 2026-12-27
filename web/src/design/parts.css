@@ -60,7 +60,7 @@
   flex-wrap: wrap;
   gap: var(--w-gap-small);
 }
-.w-buttons:where(:has(.w-send > .w-late)) {
+.w-buttons:where(:has(.w-send > :is(.w-late, .w-note))) {
   align-items: start;
 }
 

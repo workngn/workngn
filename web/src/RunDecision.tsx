@@ -109,6 +109,11 @@ export function RunDecision(props: Props) {
     );
   if (props.readOnly) return null;
   const agent = agents.find((one) => one.id === run.agent.id);
+  function check() {
+    // On the changes page the outcome takes focus. The ticket has its own live status.
+    asked.current = props.readable !== undefined;
+    onChange();
+  }
   // The server lets only the agent that has the ticket go on.
   const has = props.assignee === run.agent.id;
   const back = !has ? (
@@ -125,6 +130,7 @@ export function RunDecision(props: Props) {
       name={props.name}
       api={props.api}
       onOpen={setSendingBack}
+      onCheck={check}
       onDone={() => {
         asked.current = true;
         onChange();
@@ -186,6 +192,7 @@ export function RunDecision(props: Props) {
       {!sendingBack && (
         <Accept
           {...props}
+          onChange={check}
           onAccept={() => {
             asked.current = true;
             setRefused("");
@@ -306,7 +313,8 @@ function Accept(props: AcceptProps) {
         kind="main"
         send={async () => {
           const result = await api.accept(run.id, run.work?.commit ?? "");
-          if (!result.ok) {
+          if (!result.ok && result.unreachable) props.onChange();
+          else if (!result.ok) {
             close();
             onRefuse(result.message);
           }
